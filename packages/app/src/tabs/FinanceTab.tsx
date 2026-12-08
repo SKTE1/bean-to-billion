@@ -1,6 +1,7 @@
 import { PNL_ACCOUNTS, balanceSheet, type Account } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd, usd0 } from "../lib/format";
+import { BackupCard } from "../components/BackupCard";
 
 const LABEL: Partial<Record<Account, string>> = {
   revenue: "Sales (excl. tax)", cogs: "Ingredients", spoilage: "Spoilage", wages: "Wages & payroll tax", rent: "Rent",
@@ -48,6 +49,7 @@ export function FinanceTab() {
           ))}
         </div>
       )}
+      <BackupCard />
     </section>
   );
 }

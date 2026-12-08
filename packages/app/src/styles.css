@@ -148,3 +148,5 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .barista { animation: bob 1.6s ease-in-out infinite; }
 .barista:nth-child(2n) { animation-delay: .5s; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+.card.mentor { background: #fffaf0; box-shadow: inset 0 0 0 1px #f0e2c4; }
+.mentor-face { font-size: 28px; width: 40px; height: 40px; display: grid; place-items: center; background: #fff; border-radius: 50%; border: 1px solid #f0e2c4; }
