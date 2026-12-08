@@ -1,16 +1,18 @@
 import { create } from "zustand";
-import { SCHEMA_VERSION, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
 import { saveGame } from "./lib/saveStore";
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
-export type Department = "desk" | "finance" | "marketing" | "hr";
+export type Department = "desk" | "finance" | "marketing" | "hr" | "floors";
 /** A building / location on the city map that opens as its own page. */
 export type Place =
   | { kind: "office"; dept: Department }
   | { kind: "shop"; shopId: string }
   | { kind: "bank" }
   | { kind: "agency" }
+  | { kind: "land" }
+  | { kind: "plot"; plotId: string }
   | { kind: "lease"; listingId: string }
   | { kind: "exchange" }
   | { kind: "hub" };
@@ -41,6 +43,9 @@ interface AppStore {
   showWeekReport: boolean;
   place: Place | null;
   menuOpen: boolean;
+  toast: { text: string; tone: "good" | "bad" } | null;
+  /** Apply decisions immediately (bank, office floors) and show the outcome. */
+  act: (...d: Decision[]) => boolean;
   open: (p: Place | null) => void;
   setMenu: (open: boolean) => void;
   selectShop: (id: string) => void;
@@ -65,6 +70,17 @@ export const useApp = create<AppStore>((set, get) => ({
   showWeekReport: false,
   place: null,
   menuOpen: false,
+  toast: null,
+  act: (...ds) => {
+    const g = get().game;
+    if (!g) return false;
+    const r = applyInstant(g, ds);
+    const ok = r.warnings.length === 0;
+    set({ game: r.state, toast: { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
+    setTimeout(() => set({ toast: null }), 2600);
+    void saveGame(AUTOSAVE_SLOT, r.state);
+    return ok;
+  },
   open: (place) => set({ place, menuOpen: false, ...(place?.kind === "shop" ? { selectedShopId: place.shopId } : {}) }),
   setMenu: (menuOpen) => set({ menuOpen }),
   selectShop: (id) => set({ selectedShopId: id, place: { kind: "shop", shopId: id } }),

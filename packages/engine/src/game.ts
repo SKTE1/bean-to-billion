@@ -7,9 +7,11 @@ import {
 import { closeYear, emptyLedger, expense, post, profitOf } from "./ledger";
 import { modProduct, tickModifiers } from "./mods";
 import { resolvePendingEvents, rollEvents } from "./events";
-import { createDistricts, makeApplicant, seedListings, tickApplicants, tickListings, tickRivals } from "./market";
+import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
+import { closeOfficeFloor, payOffice, rentOfficeFloor } from "./office";
 import {
-  INSOLVENCY_WEEKS, OVERDRAFT_LIMIT, chargeOverdraft, quarterEnd, repayLoan, serviceLoans, takeLoan,
+  INSOLVENCY_WEEKS, OVERDRAFT_LIMIT, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, repayCredit, repayLoan,
+  serviceCreditLine, serviceLoans, takeLoan,
 } from "./finance";
 import {
   refPrice, reorderStock, requiredStaffHours, revalueInventory, simulateShopWeek, staffHours,
@@ -33,6 +35,7 @@ function makeEntity(id: string, name: string, kind: Entity["kind"], sector: Enti
     quarterPnl: {},
     taxLossCarryforward: 0,
     loans: [],
+    creditLine: null,
     weeksInsolvent: 0,
     bankrupt: false,
   };
@@ -58,6 +61,8 @@ export function newGame(opts: NewGameOptions): GameState {
     entities: { [holdingId]: holding, [mainCompanyId]: company },
     districts: {},
     listings: [],
+    landPlots: [],
+    office: null,
     applicants: [],
     shops: {},
     news: [],
@@ -72,6 +77,7 @@ export function newGame(opts: NewGameOptions): GameState {
   const market = new Rng(state.rng.market!);
   state.districts = createDistricts(opts.startCity, market);
   seedListings(state, opts.startCity, market);
+  seedLand(state, opts.startCity, market);
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, opts.startCity, market));
   state.rng.market = market.state;
   state.news.push({ week: 0, tone: "neutral", text: `${opts.companyName} is founded in ${CITIES[opts.startCity].name} with ${"$60,000"} of savings. Find a location to open your first café.` });
@@ -157,6 +163,8 @@ function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsIt
   }
 }
 
+const fmt = (c: Cents) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
 function applyDecision(state: GameState, d: Decision, warn: (t: string) => void, news: (t: string, tone?: NewsItem["tone"]) => void) {
   const company = state.entities[state.mainCompanyId]!;
   const shopOf = (id: string) => {
@@ -238,12 +246,54 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "resolveEvent":
       return; // handled in resolvePendingEvents
+    case "openCreditLine": {
+      const err = openCreditLine(state, company, d.limit);
+      if (err) return warn(err);
+      news(`Credit line of ${fmt(d.limit)} opened.`);
+      return;
+    }
+    case "drawCredit": {
+      const before = company.creditLine?.drawn ?? 0;
+      const err = drawCredit(company, d.amount);
+      if (err) return warn(err);
+      news(`Drew ${fmt((company.creditLine?.drawn ?? 0) - before)} from the credit line.`);
+      return;
+    }
+    case "repayCredit": {
+      const before = company.creditLine?.drawn ?? 0;
+      const err = repayCredit(company, d.amount);
+      if (err) return warn(err);
+      news(`Paid ${fmt(before - (company.creditLine?.drawn ?? 0))} back on the credit line.`);
+      return;
+    }
+    case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, (t) => news(t, "good")); if (err) warn(err); return; }
+    case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept); if (err) return warn(err); news(`Office floor given up; deposit returned.`); return; }
     case "repayLoan": {
+      const before = company.loans.find((l) => l.id === d.loanId)?.balance ?? 0;
       const err = repayLoan(company, d.loanId, d.amount);
-      if (err) warn(err);
+      if (err) return warn(err);
+      const after = company.loans.find((l) => l.id === d.loanId)?.balance ?? 0;
+      news(after === 0 ? `Loan fully repaid (${fmt(before)}).` : `Repaid ${fmt(before - after)} — ${fmt(after)} left on the loan.`);
       return;
     }
   }
+}
+
+/**
+ * Apply decisions right now, between weeks (bank actions, renting office floors).
+ * Pure: returns a new state plus any warnings/news.
+ */
+export function applyInstant(prev: GameState, decisions: Decision[]): { state: GameState; warnings: string[]; news: string[] } {
+  const state: GameState = structuredClone(prev);
+  const warnings: string[] = [];
+  const news: string[] = [];
+  for (const d of decisions) {
+    applyDecision(state, d, (t) => warnings.push(t), (t, tone = "neutral") => {
+      news.push(t);
+      state.news.push({ week: state.week, text: t, tone, scope: "company" });
+    });
+  }
+  return { state, warnings, news };
 }
 
 // ───────────────────────── Week resolution ─────────────────────────
@@ -311,10 +361,12 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     reorderStock(shop, state.entities[shop.ownerId]!, state);
   }
 
+  payOffice(state, company, weekPnl);
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
     serviceLoans(e, weekPnl);
+    serviceCreditLine(e, weekPnl);
     chargeOverdraft(e, weekPnl);
   }
 
@@ -346,6 +398,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickModifiers(state);
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);
+  tickLand(state, cities, rng.market);
   tickRivals(state, cities, rng.rivals);
   tickApplicants(state, cities, rng.staff);
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);

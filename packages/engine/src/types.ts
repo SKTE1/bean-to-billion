@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -25,7 +25,7 @@ export type Account =
   // assets (debit-positive)
   | "cash" | "inventory" | "fixed_assets" | "accum_depreciation" | "deposits"
   // liabilities & equity (credit → negative balances)
-  | "loans" | "vat_payable" | "equity_capital" | "retained_earnings"
+  | "loans" | "credit_line" | "vat_payable" | "equity_capital" | "retained_earnings"
   // income & expenses (closed into retained earnings each year)
   | "revenue" | "cogs" | "spoilage" | "wages" | "rent" | "utilities" | "marketing"
   | "maintenance" | "depreciation" | "interest" | "corporate_tax" | "fees" | "other_income";
@@ -55,9 +55,19 @@ export interface Entity {
   quarterPnl: Partial<Record<Account, Cents>>;
   taxLossCarryforward: Cents;
   loans: Loan[];
+  /** Revolving credit line (kaskrediet); drawn balance is a liability. */
+  creditLine: CreditLine | null;
   /** Consecutive weeks with negative cash. */
   weeksInsolvent: number;
   bankrupt: boolean;
+}
+
+export interface CreditLine {
+  limit: Cents;
+  drawn: Cents;
+  annualRate: number;
+  /** Yearly fee on the undrawn part. */
+  commitmentFee: number;
 }
 
 export interface Loan {
@@ -100,6 +110,30 @@ export interface Listing {
   weeksLeft: number;
   relists: number;
   prime: boolean;
+}
+
+export type BestUse = "office" | "residential" | "mall" | "hotel";
+
+/** Development land for the real-estate sector (build to rent out). */
+export interface LandPlot {
+  id: string;
+  city: CityId;
+  districtId: string;
+  address: string;
+  sizeM2: number;
+  price: Cents;
+  bestUse: BestUse;
+  weeksLeft: number;
+}
+
+export type Department = "finance" | "marketing" | "hr";
+
+/** Rented head-office space: one floor per department. */
+export interface OfficeState {
+  city: CityId;
+  address: string;
+  rentPerFloorWeek: Cents;
+  floors: { dept: Department; since: number }[];
 }
 
 export interface Applicant {
@@ -262,6 +296,8 @@ export interface GameState {
   entities: Record<EntityId, Entity>;
   districts: Record<string, DistrictState>;
   listings: Listing[];
+  landPlots: LandPlot[];
+  office: OfficeState | null;
   applicants: Applicant[];
   shops: Record<ShopId, Shop>;
   news: NewsItem[];
@@ -303,7 +339,12 @@ export type Decision =
   | { type: "upgradeMachine"; shopId: ShopId; tier: MachineTier }
   | { type: "takeLoan"; amount: Cents; years: number }
   | { type: "repayLoan"; loanId: string; amount: Cents }
-  | { type: "resolveEvent"; eventId: string; choice: number };
+  | { type: "resolveEvent"; eventId: string; choice: number }
+  | { type: "openCreditLine"; limit: Cents }
+  | { type: "drawCredit"; amount: Cents }
+  | { type: "repayCredit"; amount: Cents }
+  | { type: "rentOfficeFloor"; dept: Department }
+  | { type: "closeOfficeFloor"; dept: Department };
 
 export interface ReportLine {
   label: string;

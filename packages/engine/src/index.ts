@@ -12,3 +12,4 @@ export * from "./data/districts";
 export * from "./data/segments";
 export * from "./data/menu";
 export * from "./forecast";
+export * from "./office";

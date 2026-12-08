@@ -1,7 +1,7 @@
 import { mulRate, type Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { post, preTaxProfitOf, expense } from "./ledger";
-import type { Account, Entity, GameState, Loan } from "./types";
+import type { Account, Department, Entity, GameState, Loan } from "./types";
 
 /** Annual policy base rate per country (approximate). Spread is added by credit risk. */
 export const BASE_RATE: Record<string, number> = {
@@ -24,7 +24,65 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
 
 export function loanRate(state: GameState, entity: Entity): number {
   const country = CITIES[entity.hqCity].country;
-  return (BASE_RATE[country] ?? 0.035) + STARTER_SPREAD;
+  return (BASE_RATE[country] ?? 0.035) + STARTER_SPREAD - (hasDept(state, "finance") ? 0.005 : 0);
+}
+
+export const hasDept = (state: GameState, d: Department) => !!state.office?.floors.some((f) => f.dept === d);
+
+// ───────────────────────── Credit line (kaskrediet) ─────────────────────────
+
+export const CREDIT_LINE_MAX: Cents = 1_500_000; // $15k for starters
+export const CREDIT_LINE_SPREAD = 0.065;
+export const CREDIT_COMMITMENT_FEE = 0.005;
+
+export function creditLineMax(state: GameState): Cents {
+  return CREDIT_LINE_MAX + (hasDept(state, "finance") ? 1_000_000 : 0);
+}
+
+export function openCreditLine(state: GameState, entity: Entity, limit: Cents): string | null {
+  const max = creditLineMax(state);
+  if (limit <= 0 || limit > max) return `The bank offers a credit line up to $${(max / 100).toLocaleString("en-US")}.`;
+  if (entity.creditLine && entity.creditLine.drawn > limit) return "Repay the drawn amount below the new limit first.";
+  expense(entity, "fees", Math.round(limit * 0.01)); // 1% arrangement fee
+  entity.creditLine = {
+    limit,
+    drawn: entity.creditLine?.drawn ?? 0,
+    annualRate: (BASE_RATE[CITIES[entity.hqCity].country] ?? 0.035) + CREDIT_LINE_SPREAD,
+    commitmentFee: CREDIT_COMMITMENT_FEE,
+  };
+  return null;
+}
+
+export function drawCredit(entity: Entity, amount: Cents): string | null {
+  const cl = entity.creditLine;
+  if (!cl) return "Open a credit line first.";
+  const take = Math.min(amount, cl.limit - cl.drawn);
+  if (take <= 0) return "Your credit line is fully used.";
+  post(entity, [["cash", take], ["credit_line", -take]]);
+  cl.drawn += take;
+  return null;
+}
+
+export function repayCredit(entity: Entity, amount: Cents): string | null {
+  const cl = entity.creditLine;
+  if (!cl || cl.drawn <= 0) return "Nothing to repay on the credit line.";
+  const pay = Math.min(amount, cl.drawn, Math.max(0, entity.ledger.cash));
+  if (pay <= 0) return "Not enough cash.";
+  post(entity, [["credit_line", pay], ["cash", -pay]]);
+  cl.drawn -= pay;
+  return null;
+}
+
+/** Auto-draw to cover negative cash, then weekly interest on drawn + commitment fee on undrawn. */
+export function serviceCreditLine(entity: Entity, weekPnl: Partial<Record<Account, Cents>>): void {
+  const cl = entity.creditLine;
+  if (!cl) return;
+  if (entity.ledger.cash < 0) {
+    const take = Math.min(-entity.ledger.cash, cl.limit - cl.drawn);
+    if (take > 0) { post(entity, [["cash", take], ["credit_line", -take]]); cl.drawn += take; }
+  }
+  const interest = mulRate(cl.drawn, cl.annualRate / 52) + mulRate(cl.limit - cl.drawn, cl.commitmentFee / 52);
+  if (interest > 0) expense(entity, "interest", interest, weekPnl);
 }
 
 export function takeLoan(state: GameState, entity: Entity, amount: Cents, years: number): Loan | string {

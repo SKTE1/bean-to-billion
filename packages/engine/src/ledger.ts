@@ -4,7 +4,7 @@ import { PNL_ACCOUNTS } from "./types";
 
 export const ACCOUNTS: Account[] = [
   "cash", "inventory", "fixed_assets", "accum_depreciation", "deposits",
-  "loans", "vat_payable", "equity_capital", "retained_earnings",
+  "loans", "credit_line", "vat_payable", "equity_capital", "retained_earnings",
   ...PNL_ACCOUNTS,
 ];
 
@@ -72,7 +72,7 @@ export interface BalanceSheet {
 export function balanceSheet(e: Entity): BalanceSheet {
   const l = e.ledger;
   const assets = l.cash + l.inventory + l.fixed_assets + l.accum_depreciation + l.deposits;
-  const liabilities = -(l.loans + l.vat_payable);
+  const liabilities = -(l.loans + l.credit_line + l.vat_payable);
   const equity = assets - liabilities;
   return { assets, liabilities, equity };
 }

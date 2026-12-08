@@ -12,7 +12,7 @@ export function AgencyPlace() {
   const queued = new Set(pending.flatMap((d) => (d.type === "openShop" ? [d.listingId] : [])));
   const listings = game.listings.filter((l) => l.city === game.startCity).sort((a, b) => a.rentPerWeek - b.rentPerWeek);
   return (
-    <PlaceFrame title="Real estate agency" subtitle={`${listings.length} properties in ${CITIES[game.startCity].name}`} icon="🏠">
+    <PlaceFrame title="Coffee premises" subtitle={`${listings.length} shop units for lease in ${CITIES[game.startCity].name}`} icon="🔑">
       <section className="stack">
         <p className="tiny muted">Listings stay up a few weeks — then someone else takes them. Prime spots are rare and go fast.</p>
         {listings.map((l) => {

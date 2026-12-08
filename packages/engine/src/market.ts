@@ -1,8 +1,9 @@
 import { cents } from "./money";
+import { hasDept } from "./finance";
 import type { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import { DISTRICT_KINDS, DISTRICT_NAMES, DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
-import type { Applicant, CityId, DistrictState, GameState, Listing } from "./types";
+import type { Applicant, BestUse, CityId, DistrictState, GameState, LandPlot, Listing } from "./types";
 
 export function createDistricts(city: CityId, rng: Rng): Record<string, DistrictState> {
   const c = CITIES[city];
@@ -82,6 +83,51 @@ function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean)
   };
 }
 
+// ───────────────────────── Development land ─────────────────────────
+
+const BEST_USE: Record<DistrictState["kind"], BestUse> = {
+  business: "office", shopping: "mall", old_town: "hotel", residential: "residential", university: "residential",
+};
+const LAND_TARGET_PER_CITY = 3;
+
+function makeLandPlot(state: GameState, city: CityId, rng: Rng): LandPlot {
+  const c = CITIES[city];
+  const d = rng.pick(Object.values(state.districts).filter((x) => x.city === city));
+  const sizeM2 = Math.round(rng.range(400, 2400) / 50) * 50;
+  // Land value ≈ capitalised rent potential × land share of a project.
+  const perM2 = ((c.retailRentM2Month * 12) / 0.065) * 0.28 * d.rentMultiplier * rng.range(0.9, 1.1);
+  return {
+    id: `land${state.nextId++}`,
+    city,
+    districtId: d.id,
+    address: `${rng.int(2, 220)} ${rng.pick(STREET_NAMES[city])}`,
+    sizeM2,
+    price: cents(perM2 * sizeM2),
+    bestUse: BEST_USE[d.kind],
+    weeksLeft: rng.int(4, 9),
+  };
+}
+
+export function seedLand(state: GameState, city: CityId, rng: Rng): void {
+  for (let i = 0; i < LAND_TARGET_PER_CITY; i++) state.landPlots.push(makeLandPlot(state, city, rng));
+}
+
+/** Land changes hands slowly: a plot lasts 4–9 weeks, then is sold or relisted ~3% cheaper. */
+export function tickLand(state: GameState, cities: CityId[], rng: Rng): void {
+  state.landPlots = state.landPlots.filter((p) => {
+    p.weeksLeft -= 1;
+    if (p.weeksLeft > 0) return true;
+    if (rng.chance(0.5)) return false;
+    p.price = Math.round(p.price * 0.97);
+    p.weeksLeft = rng.int(3, 6);
+    return true;
+  });
+  for (const city of cities) {
+    const n = state.landPlots.filter((p) => p.city === city).length;
+    if (n < LAND_TARGET_PER_CITY && rng.chance(0.5)) state.landPlots.push(makeLandPlot(state, city, rng));
+  }
+}
+
 export function seedListings(state: GameState, city: CityId, rng: Rng): void {
   for (let i = 0; i < LISTING_TARGET_PER_CITY; i++) state.listings.push(makeListing(state, city, rng, true));
 }
@@ -142,6 +188,11 @@ export function tickApplicants(state: GameState, cities: CityId[], rng: Rng): vo
   state.applicants = state.applicants.filter((a) => (a.weeksLeft -= 1) > 0);
   for (const city of cities) {
     const n = state.applicants.filter((a) => a.city === city).length;
-    for (let i = n; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
+    const target = hasDept(state, "hr") ? 9 : 6;
+    for (let i = n; i < target; i++) {
+      const a = makeApplicant(state, city, rng);
+      if (hasDept(state, "hr")) a.skill = Math.min(1, Math.round((a.skill + 0.05) * 100) / 100);
+      state.applicants.push(a);
+    }
   }
 }

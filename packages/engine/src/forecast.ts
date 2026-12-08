@@ -30,7 +30,7 @@ export function forecastShop(state: GameState, listing: Listing, fitout: Fitout,
   const entity: Entity = {
     id: "forecast", name: "forecast", kind: "company", sector: "coffee", hqCity: listing.city,
     shareholders: {}, sharesOutstanding: 1, ledger: emptyLedger(), quarterPnl: {}, taxLossCarryforward: 0,
-    loans: [], weeksInsolvent: 0, bankrupt: false,
+    loans: [], creditLine: null, weeksInsolvent: 0, bankrupt: false,
   };
   const city = CITIES[listing.city];
   const crew = () => {

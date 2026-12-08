@@ -1,4 +1,4 @@
-import { CITIES, MACHINES, type Shop } from "@b2b/engine";
+import { CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, departmentStaffCost, floorDeposit, floorRent, hasDept, type Shop } from "@b2b/engine";
 import { useApp, type Department } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { DeskTab } from "../tabs/DeskTab";
@@ -6,31 +6,66 @@ import { FinanceTab } from "../tabs/FinanceTab";
 import { Stepper, TeamCard } from "../components/ShopCards";
 import { pct, stars, usd0 } from "../lib/format";
 
-const DEPTS: { id: Department; label: string; icon: string }[] = [
-  { id: "desk", label: "CEO Desk", icon: "🗂️" },
-  { id: "finance", label: "Finance", icon: "📊" },
-  { id: "marketing", label: "Marketing", icon: "📣" },
-  { id: "hr", label: "HR", icon: "👥" },
-];
-
 export function OfficePlace({ dept }: { dept: Department }) {
   const game = useApp((s) => s.game)!;
   const open = useApp((s) => s.open);
+  const floors = game.office?.floors.length ?? 0;
+  const tabs: { id: Department; label: string; icon: string; locked: boolean }[] = [
+    { id: "desk", label: "CEO Desk", icon: "🗂️", locked: false },
+    ...DEPARTMENT_IDS.map((d) => ({ id: d as Department, label: DEPARTMENTS[d].label, icon: DEPARTMENTS[d].icon, locked: !hasDept(game, d) })),
+    { id: "floors", label: "Floors", icon: "🏢", locked: false },
+  ];
+  const current = tabs.find((t) => t.id === dept);
+  const show: Department = current?.locked ? "floors" : dept;
+
   return (
-    <PlaceFrame title="Head office" subtitle={`${game.companyName} · ${CITIES[game.startCity].name}`} icon="🏢">
-      <div className="dept-tabs">
-        {DEPTS.map((d) => (
-          <button key={d.id} className={dept === d.id ? "on" : ""} onClick={() => open({ kind: "office", dept: d.id })}>
-            <span aria-hidden>{d.icon}</span>{d.label}
-            {d.id === "desk" && game.pendingEvents.length > 0 && <i className="dot-badge">{game.pendingEvents.length}</i>}
+    <PlaceFrame title={floors ? "Head office" : "Office tower"}
+      subtitle={floors ? `${game.office!.address} · ${floors} floor${floors > 1 ? "s" : ""} rented` : `Floors for rent in ${CITIES[game.startCity].name}'s business district`} icon="🏢">
+      <div className="dept-tabs five">
+        {tabs.map((t) => (
+          <button key={t.id} className={`${show === t.id ? "on" : ""} ${t.locked ? "locked" : ""}`} onClick={() => open({ kind: "office", dept: t.id })}>
+            <span aria-hidden>{t.locked ? "🔒" : t.icon}</span>{t.label}
+            {t.id === "desk" && game.pendingEvents.length > 0 && <i className="dot-badge">{game.pendingEvents.length}</i>}
           </button>
         ))}
       </div>
-      {dept === "desk" && <DeskTab />}
-      {dept === "finance" && <FinanceTab />}
-      {dept === "marketing" && <MarketingDept />}
-      {dept === "hr" && <HrDept />}
+      {show === "desk" && <DeskTab />}
+      {show === "finance" && <FinanceTab />}
+      {show === "marketing" && <MarketingDept />}
+      {show === "hr" && <HrDept />}
+      {show === "floors" && <FloorsDept highlight={current?.locked ? dept : undefined} />}
     </PlaceFrame>
+  );
+}
+
+function FloorsDept({ highlight }: { highlight?: Department }) {
+  const game = useApp((s) => s.game)!;
+  const act = useApp((s) => s.act);
+  const rent = floorRent(game);
+  const deposit = floorDeposit(game);
+  return (
+    <section className="stack">
+      <div className="card">
+        <strong>Office space</strong>
+        <p className="tiny muted">Each department needs its own floor (150 m²) and a specialist. You pay rent and salary every week; the deposit comes back when you give a floor up. Your CEO desk works from anywhere.</p>
+        <div className="row between small"><span className="muted">Rent per floor</span><span>{usd0(rent)}/wk</span></div>
+        <div className="row between small"><span className="muted">Deposit per floor</span><span>{usd0(deposit)}</span></div>
+      </div>
+      {DEPARTMENT_IDS.map((d) => {
+        const rented = hasDept(game, d);
+        const staff = departmentStaffCost(game, d);
+        return (
+          <div key={d} className={`card ${highlight === d ? "highlight" : ""}`}>
+            <div className="row between"><strong>{DEPARTMENTS[d].icon} {DEPARTMENTS[d].label}</strong>{rented ? <span className="badge">RENTED</span> : <span className="tiny muted">{usd0(rent + staff)}/wk</span>}</div>
+            <p className="small muted">{DEPARTMENTS[d].perk}</p>
+            <div className="row between tiny muted"><span>Floor rent {usd0(rent)} + specialist {usd0(staff)} per week</span></div>
+            {rented
+              ? <button className="mini" onClick={() => { if (confirm(`Give up the ${DEPARTMENTS[d].label} floor? You lose its perks.`)) act({ type: "closeOfficeFloor", dept: d }); }}>Give up floor</button>
+              : <button className="btn primary" onClick={() => act({ type: "rentOfficeFloor", dept: d })}>Rent a floor for {DEPARTMENTS[d].label}<span className="btn-sub">{usd0(deposit)} deposit now · {usd0(rent + staff)} per week</span></button>}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -48,7 +83,7 @@ function MarketingDept() {
     <section className="stack">
       <div className="card">
         <div className="row between"><strong>Marketing budget</strong><span>{usd0(total)}/wk</span></div>
-        <p className="tiny muted">Local marketing raises how many people in the district know your café — and how fast. Brand campaigns across cities arrive with the chain update (M3).</p>
+        <p className="tiny muted">Your marketing team makes every dollar work 25% harder. City-wide brand campaigns arrive with the chain update (M3).</p>
       </div>
       {shops.length === 0 && <p className="small muted">Open a café first.</p>}
       {shops.map((s) => (
@@ -78,6 +113,7 @@ function HrDept() {
         <div className="row between small"><span className="muted">Employees</span><span>{staff.length}</span></div>
         <div className="row between small"><span className="muted">Average mood</span><span>{pct(avgMood)}</span></div>
         <div className="row between small"><span className="muted">Gross wages / week</span><span>{usd0(Math.round(wageBill))}</span></div>
+        <p className="tiny muted">Your HR team attracts more and better applicants and keeps people happier.</p>
       </div>
       {shops.map((s) => (
         <div key={s.id} className="stack">

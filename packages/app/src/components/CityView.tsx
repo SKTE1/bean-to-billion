@@ -18,11 +18,10 @@ const ZONES: Zone[][] = [
 ];
 
 /** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
-const LANDMARKS: Record<"office" | "bank" | "agency" | "exchange" | "hub", [number, number, number, number]> = {
+const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub", [number, number, number, number]> = {
   office: [2, 1, 1, 1],
   bank: [3, 0, 0, 2],
   exchange: [2, 0, 1, 1],
-  agency: [1, 0, 2, 2],
   hub: [0, 1, 1, 1],
 };
 
@@ -40,7 +39,7 @@ function hash(s: string): number {
   return h;
 }
 
-interface Pin { key: string; x: number; y: number; z: number; icon: string; tone: "dark" | "light" | "gold" | "locked"; badge?: number; label?: string; place: Place }
+interface Pin { key: string; x: number; y: number; z: number; icon: string; tone: "dark" | "light" | "gold" | "locked" | "land"; badge?: number; label?: string; place: Place }
 
 function districtOfBlock(game: GameState, city: string, zone: Zone) {
   return Object.values(game.districts).find((d) => d.city === city && d.kind === zone);
@@ -76,6 +75,8 @@ function buildScene(game: GameState, city: string) {
 
   const shopsByDistrict = new Map<string, string[]>();
   for (const s of Object.values(game.shops)) if (s.city === city) shopsByDistrict.set(s.districtId, [...(shopsByDistrict.get(s.districtId) ?? []), s.id]);
+  const landByDistrict = new Map<string, string[]>();
+  for (const p of game.landPlots) if (p.city === city) landByDistrict.set(p.districtId, [...(landByDistrict.get(p.districtId) ?? []), p.id]);
   const listingsByDistrict = new Map<string, string[]>();
   for (const l of game.listings) if (l.city === city) listingsByDistrict.set(l.districtId, [...(listingsByDistrict.get(l.districtId) ?? []), l.id]);
 
@@ -136,6 +137,19 @@ function buildScene(game: GameState, city: string) {
       things.push({ key: lid, depth: x + y + 1, node: <IsoBox key={lid} x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={12} color="#e9e9ec" /> });
       pins.push({ key: `p${lid}`, x: x + 0.5, y: y + 0.5, z: 18, icon: "🔑", tone: l.prime ? "gold" : "light", place: { kind: "lease", listingId: lid } });
     }
+    for (const pid of d ? landByDistrict.get(d.id) ?? [] : []) {
+      const [x, y] = claim(pid);
+      const [cx, cy] = iso(x + 0.5, y + 0.5);
+      things.push({ key: pid, depth: x + y + 1, node: (
+        <g key={pid}>
+          <IsoTile x={x + 0.06} y={y + 0.06} w={0.88} d={0.88} fill="#d8c3a0" />
+          <IsoTile x={x + 0.2} y={y + 0.2} w={0.6} d={0.6} fill="#c9b08a" />
+          <rect x={cx - 1} y={cy - 16} width="2" height="16" fill="#f5c84c" />
+          <rect x={cx - 1} y={cy - 16} width="12" height="2" fill="#f5c84c" />
+        </g>
+      ) });
+      pins.push({ key: `p${pid}`, x: x + 0.5, y: y + 0.5, z: 22, icon: "🏗️", tone: "land", place: { kind: "plot", plotId: pid } });
+    }
     const pal = PALETTE[zone];
     zoneLots.forEach(([x, y], i) => {
       if (taken.has(i)) return;
@@ -162,18 +176,15 @@ function buildScene(game: GameState, city: string) {
   {
     const [x, y] = lm("office");
     things.push({ key: "office", depth: x + y + 1, node: <g key="office"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={34} color="#f4f4f5" /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={4} z={34} color="#111113" /></g> });
-    pins.push({ key: "pOffice", x: x + 0.5, y: y + 0.5, z: 46, icon: "🏢", tone: "dark", badge: pending || undefined, label: "Office", place: { kind: "office", dept: "desk" } });
+    const rented = (game.office?.floors.length ?? 0) > 0;
+    pins.push({ key: "pOffice", x: x + 0.5, y: y + 0.5, z: 46, icon: "🏢", tone: rented ? "dark" : "light", badge: pending || undefined, label: rented ? "Head office" : "Offices to let", place: { kind: "office", dept: rented ? "desk" : "floors" } });
   }
   {
     const [x, y] = lm("bank");
     things.push({ key: "bank", depth: x + y + 1, node: <g key="bank"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={22} color="#efe9dc" /><IsoBox x={x} y={y} w={1} d={1} h={5} z={22} color="#c8b88f" /></g> });
     pins.push({ key: "pBank", x: x + 0.5, y: y + 0.5, z: 36, icon: "🏦", tone: "light", label: "Bank", place: { kind: "bank" } });
   }
-  {
-    const [x, y] = lm("agency");
-    things.push({ key: "agency", depth: x + y + 1, node: <IsoBox key="agency" x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={18} color="#e3eef5" /> });
-    pins.push({ key: "pAgency", x: x + 0.5, y: y + 0.5, z: 30, icon: "🏠", tone: "light", label: "Real estate", place: { kind: "agency" } });
-  }
+
   {
     const [x, y] = lm("exchange");
     things.push({ key: "exchange", depth: x + y + 1, node: <g key="exchange"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={28} color="#e7e2d6" /><IsoBox x={x} y={y} w={1} d={1} h={4} z={28} color="#9a9488" /></g> });
@@ -306,6 +317,7 @@ const TONES = {
   light: { bg: "#ffffff", fg: "#111113", ring: "#111113" },
   gold: { bg: "#f5c84c", fg: "#111113", ring: "#c99a1d" },
   locked: { bg: "#e4e4e7", fg: "#6e6e76", ring: "#a1a1aa" },
+  land: { bg: "#fff4d6", fg: "#111113", ring: "#b08a3e" },
 };
 
 function MapPin({ pin, onTap }: { pin: Pin; onTap: () => void }) {

@@ -2,6 +2,7 @@ import { CITIES, START_YEAR } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { CityView } from "../components/CityView";
 import { WeekReportSheet } from "../components/WeekReportSheet";
+import { Toast } from "../components/Toast";
 import { usdShort } from "../lib/format";
 import { ShopPlace } from "../places/ShopPlace";
 import { OfficePlace } from "../places/OfficePlace";
@@ -9,6 +10,8 @@ import { BankPlace } from "../places/BankPlace";
 import { AgencyPlace } from "../places/AgencyPlace";
 import { LeasePlace } from "../places/LeasePlace";
 import { LockedPlace } from "../places/LockedPlace";
+import { LandListPlace, PlotPlace } from "../places/LandPlace";
+import { hasDept } from "@b2b/engine";
 
 export function GameShell() {
   const game = useApp((s) => s.game)!;
@@ -25,6 +28,7 @@ export function GameShell() {
       {menuOpen && <MenuSheet />}
       {place && <PlaceView place={place} />}
       {showReport && <WeekReportSheet />}
+      <Toast />
     </div>
   );
 }
@@ -35,6 +39,8 @@ function PlaceView({ place }: { place: Place }) {
     case "office": return <OfficePlace dept={place.dept} />;
     case "bank": return <BankPlace />;
     case "agency": return <AgencyPlace />;
+    case "land": return <LandListPlace />;
+    case "plot": return <PlotPlace plotId={place.plotId} />;
     case "lease": return <LeasePlace listingId={place.listingId} />;
     case "exchange": return <LockedPlace which="exchange" />;
     case "hub": return <LockedPlace which="hub" />;
@@ -53,7 +59,7 @@ function TopBar() {
   const year = START_YEAR + Math.floor(game.week / 52);
   return (
     <header className="hud-top">
-      <button className="hud-pill cashpill" onClick={() => open({ kind: "office", dept: "finance" })}>
+      <button className="hud-pill cashpill" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
         <span className="tiny muted">{game.companyName}</span>
         <b className={company.ledger.cash < 0 ? "neg" : ""}>{usdShort(company.ledger.cash)}</b>
       </button>
@@ -109,15 +115,17 @@ function MenuSheet() {
         <div className="sheet-grip" />
         <h3>Head office</h3>
         {item("🗂️", "CEO Desk", { kind: "office", dept: "desk" }, game.pendingEvents.length ? `${game.pendingEvents.length} decisions` : undefined)}
-        {item("📊", "Finance", { kind: "office", dept: "finance" })}
-        {item("📣", "Marketing", { kind: "office", dept: "marketing" })}
-        {item("👥", "HR", { kind: "office", dept: "hr" })}
+        {item(hasDept(game, "finance") ? "📊" : "🔒", "Finance", { kind: "office", dept: "finance" }, hasDept(game, "finance") ? undefined : "rent a floor")}
+        {item(hasDept(game, "marketing") ? "📣" : "🔒", "Marketing", { kind: "office", dept: "marketing" }, hasDept(game, "marketing") ? undefined : "rent a floor")}
+        {item(hasDept(game, "hr") ? "👥" : "🔒", "HR", { kind: "office", dept: "hr" }, hasDept(game, "hr") ? undefined : "rent a floor")}
+        {item("🏢", "Office floors", { kind: "office", dept: "floors" }, `${game.office?.floors.length ?? 0} rented`)}
         <h3>Your cafés</h3>
         {shops.length === 0 && <p className="small muted">No cafés yet — visit the real estate agency.</p>}
         {shops.map((s) => item("☕", s.name.replace(`${game.companyName} · `, ""), { kind: "shop", shopId: s.id }, game.districts[s.districtId]?.name))}
         <h3>City</h3>
         {item("🏦", "Bank", { kind: "bank" })}
-        {item("🏠", "Real estate agency", { kind: "agency" }, `${game.listings.length} listings`)}
+        {item("🔑", "Coffee premises", { kind: "agency" }, `${game.listings.length} for lease`)}
+        {item("🏗️", "Development land", { kind: "land" }, `${game.landPlots.length} plots`)}
         {item("📈", "Stock exchange", { kind: "exchange" }, "locked")}
         {item("🚀", "Startup hub", { kind: "hub" }, "locked")}
         <button className="btn ghost" onClick={() => { setMenu(false); go("title"); }}>Save & quit to title</button>

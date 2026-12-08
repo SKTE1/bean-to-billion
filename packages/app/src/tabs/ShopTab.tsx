@@ -40,16 +40,6 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
 
   return (
     <section className="stack">
-      {shops.length > 1 && (
-        <div className="chips">
-          {shops.map((s) => (
-            <button key={s.id} className={s.id === shop.id ? "chip on" : "chip"} onClick={() => selectShop(s.id)}>
-              <b>{streetOf(s.address)}</b>
-              <small>{game.districts[s.districtId]?.name}</small>
-            </button>
-          ))}
-        </div>
-      )}
       <div className="row between">
         <span className="small muted">{shop.address} · {game.districts[shop.districtId]?.name} · {shop.sizeM2} m²</span>
         <span className="badge">{shop.status === "open" ? "OPEN" : `OPENS IN ${shop.weeksUntilOpen + 1} WK`}</span>

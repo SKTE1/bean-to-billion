@@ -207,3 +207,10 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 /* Fade only — transforms in entry animations must never push fixed footers off-screen. */
 @keyframes slidein { from { opacity: .4; } to { opacity: 1; } }
 @keyframes rise { from { opacity: .5; } to { opacity: 1; } }
+.dept-tabs.five { grid-template-columns: repeat(5, 1fr); }
+.dept-tabs button.locked { color: var(--muted); }
+.meter { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; flex: 1; }
+.meter span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.fit-row { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; align-items: center; min-height: 30px; }
+.toast { position: fixed; left: 16px; right: 16px; top: calc(var(--sat) + 66px); z-index: 80; padding: 12px 14px; border-radius: 14px; font-weight: 650; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); animation: fade .15s ease-out; }
+.toast.good { background: #111113; color: #fff; } .toast.bad { background: #e5484d; color: #fff; }
