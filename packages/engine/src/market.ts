@@ -17,12 +17,41 @@ export function createDistricts(city: CityId, rng: Rng): Record<string, District
       footfall: Math.round(t.footfall * c.walkability * rng.range(0.9, 1.1)),
       rentMultiplier: t.rentMultiplier,
       competitors: Math.max(2, Math.round(t.competitors * c.sizeFactor * rng.range(0.85, 1.15))),
+      baseCompetitors: 0,
       // Tougher cities have more, and better, rivals.
       competitorQuality: Math.min(0.85, 0.36 + c.coffeeCulture * 0.18 + c.difficulty * 0.04 + rng.range(-0.04, 0.04)),
       competitorPriceIndex: 1,
     };
   });
+  for (const d of Object.values(out)) d.baseCompetitors = d.competitors;
   return out;
+}
+
+const RIVAL_PREFIX = ["Little", "Daily", "Golden", "Urban", "Corner", "Blue", "Copper", "Wild", "Slow", "North", "Velvet", "Lucky"];
+const RIVAL_SUFFIX = ["Grind", "Bean", "Roastery", "Brew Bar", "Crema", "Cup", "Espresso", "Coffee House", "Pour", "Kettle"];
+
+/**
+ * Rival cafés open and close over time. Districts drift around their base
+ * rival count; a profitable street (our high utilisation) attracts copycats.
+ */
+export function tickRivals(state: GameState, cities: CityId[], rng: Rng): void {
+  for (const d of Object.values(state.districts)) {
+    if (!cities.includes(d.city)) continue;
+    const ours = Object.values(state.shops).filter((s) => s.districtId === d.id && s.status === "open");
+    const hot = ours.some((s) => (s.history.at(-1)?.visits ?? 0) / 7 > 180);
+    const pOpen = (d.competitors < d.baseCompetitors * 1.3 ? 0.012 : 0.002) + (hot ? 0.01 : 0);
+    const pClose = d.competitors > d.baseCompetitors * 0.7 ? 0.01 : 0.002;
+    const name = `${rng.pick(RIVAL_PREFIX)} ${rng.pick(RIVAL_SUFFIX)}`;
+    if (rng.chance(pOpen)) {
+      d.competitors += 1;
+      state.news.push({ week: state.week, scope: "world", tone: ours.length ? "bad" : "neutral",
+        text: `New rival: "${name}" opened in ${d.name} (${d.competitors} cafés there now).` });
+    } else if (d.competitors > 2 && rng.chance(pClose)) {
+      d.competitors -= 1;
+      state.news.push({ week: state.week, scope: "world", tone: ours.length ? "good" : "neutral",
+        text: `"${name}" in ${d.name} closed its doors (${d.competitors} cafés left).` });
+    }
+  }
 }
 
 const LISTING_TARGET_PER_CITY = 7;
@@ -70,7 +99,7 @@ export function tickListings(state: GameState, cities: CityId[], rng: Rng): void
     if (rng.chance(takenChance) || l.relists >= 2) {
       if (l.prime) {
         const dist = state.districts[l.districtId];
-        state.news.push({ week: state.week, tone: "neutral", text: `Prime spot at ${l.address} (${dist?.name}) was snapped up by another business.` });
+        state.news.push({ week: state.week, scope: "world", tone: "neutral", text: `Prime spot at ${l.address} (${dist?.name}) was snapped up by another business.` });
       }
       continue;
     }

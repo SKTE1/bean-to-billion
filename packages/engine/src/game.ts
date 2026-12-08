@@ -5,7 +5,7 @@ import {
   DECOR, DEPOSIT_MONTHS, FIT_OUT_WEEKS, GRINDER_AND_SMALLWARES, MACHINES, MENU, MENU_IDS, SEAT_COST,
 } from "./data/menu";
 import { closeYear, emptyLedger, expense, post, profitOf } from "./ledger";
-import { createDistricts, makeApplicant, seedListings, tickApplicants, tickListings } from "./market";
+import { createDistricts, makeApplicant, seedListings, tickApplicants, tickListings, tickRivals } from "./market";
 import {
   INSOLVENCY_WEEKS, OVERDRAFT_LIMIT, chargeOverdraft, quarterEnd, repayLoan, serviceLoans, takeLoan,
 } from "./finance";
@@ -20,7 +20,7 @@ import {
 } from "./types";
 
 export const STARTING_CASH = cents(60_000);
-export const RNG_STREAMS = ["market", "demand", "staff"] as const;
+export const RNG_STREAMS = ["market", "demand", "staff", "rivals"] as const;
 
 function makeEntity(id: string, name: string, kind: Entity["kind"], sector: Entity["sector"], hqCity: CityId, owner: string): Entity {
   return {
@@ -147,7 +147,7 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       const id = `s${state.nextId++}`;
       state.shops[id] = {
         id, ownerId: company.id,
-        name: d.name.trim() || `${state.companyName} #${Object.keys(state.shops).length + 1}`,
+        name: d.name.trim() || `${state.companyName} · ${listing.address.replace(/^\d+\s+/, "")}`,
         city: listing.city, districtId: listing.districtId, address: listing.address,
         sizeM2: listing.sizeM2, visibility: listing.visibility, rentPerWeek: listing.rentPerWeek,
         status: "fitting_out", weeksUntilOpen: FIT_OUT_WEEKS, openedWeek: null, hoursPerDay: 12,
@@ -249,7 +249,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const cashStart = company.ledger.cash;
   const warnings: string[] = [];
   const weekNews: NewsItem[] = [];
-  const news = (text: string, tone: NewsItem["tone"] = "neutral") => weekNews.push({ week: state.week, text, tone });
+  const news = (text: string, tone: NewsItem["tone"] = "neutral") => weekNews.push({ week: state.week, text, tone, scope: "company" });
   const rng = Object.fromEntries(
     RNG_STREAMS.map((s) => [s, new Rng(state.rng[s] ?? seedState(state.seed, s))]),
   ) as Record<(typeof RNG_STREAMS)[number], Rng>;
@@ -328,6 +328,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   const cities = [...new Set([state.startCity, ...Object.values(state.shops).map((s) => s.city)])];
   tickListings(state, cities, rng.market);
+  tickRivals(state, cities, rng.rivals);
   tickApplicants(state, cities, rng.staff);
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
   state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);

@@ -15,3 +15,6 @@ Append-only. Each entry: date, decision, why.
 - **2026-12-08 — Fresh milk & food are bought within the week**; beans and cups follow a days-of-stock policy with 20% safety stock, reordered on *demand* (not on what sold).
 - **2026-12-08 — Foot traffic doesn't scale with city size**; big cities instead have more and better rivals. Car-centric cities (LA, Dubai) get lower walkability.
 - **2026-12-08 — Decisions queue in the UI and apply on Next Week**; Skip stops early on any warning.
+- **2026-12-08 — Clean white UI** with black/grey accents (user feedback). Week button top-right shows "W<n> <year>" and plays the week; no skip button. Every week opens a report sheet: income/expenses/net/cash, per-shop drill-down, "Your business" and "Around the world" news.
+- **2026-12-08 — Shops are named after their street** and the Shop tab has a shop picker.
+- **2026-12-08 — Rival cafés open and close** (real effect on district competition); profitable streets attract copycats. Schema v3.

@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -81,6 +81,8 @@ export interface DistrictState {
   rentMultiplier: number;
   /** Number of rival cafés (abstract until named rivals arrive in M3). */
   competitors: number;
+  /** The district's long-run rival count; openings/closures drift around it. */
+  baseCompetitors: number;
   /** Rival average quality 0..1 and price index (1 = city norm). */
   competitorQuality: number;
   competitorPriceIndex: number;
@@ -203,6 +205,8 @@ export interface NewsItem {
   week: number;
   text: string;
   tone: "good" | "bad" | "neutral";
+  /** "company" = about you; "world" = rivals, markets, city life. */
+  scope?: "company" | "world";
 }
 
 export interface GameState {

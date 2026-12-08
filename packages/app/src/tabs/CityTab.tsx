@@ -1,6 +1,6 @@
 import { CITIES, STARTER_LOAN_MAX, maxSeats, openingCost, type Fitout, type Listing } from "@b2b/engine";
 import { useApp } from "../store";
-import { usd0, pct } from "../lib/format";
+import { usd0, pct, shopNameFor } from "../lib/format";
 
 const standardFit = (l: Listing): Fitout => ({ machine: 2, decor: 1, seats: Math.min(maxSeats(l.sizeM2), 20), beanTier: "specialty" });
 
@@ -52,7 +52,7 @@ export function CityTab() {
                 onClick={() => {
                   const ds = [];
                   if (loan > 0) ds.push({ type: "takeLoan" as const, amount: loan, years: 5 });
-                  ds.push({ type: "openShop" as const, listingId: l.id, name: `${game.companyName}`, fitout: standardFit(l) });
+                  ds.push({ type: "openShop" as const, listingId: l.id, name: shopNameFor(game.companyName, l.address), fitout: standardFit(l) });
                   queue(...ds);
                 }}
               >

@@ -26,13 +26,17 @@ interface AppStore {
   lastReport: WeekReport | null;
   pending: Decision[];
   busy: boolean;
+  selectedShopId: string | null;
+  showWeekReport: boolean;
+  selectShop: (id: string) => void;
+  closeWeekReport: () => void;
   go: (screen: Screen) => void;
   setTab: (tab: Tab) => void;
   start: (opts: { city: CityId; companyName: string; playerName: string }) => void;
   load: (state: GameState) => void;
   queue: (...d: Decision[]) => void;
   unqueue: (pred: (d: Decision) => boolean) => void;
-  nextWeek: (count?: number) => Promise<void>;
+  nextWeek: () => Promise<void>;
 }
 
 export const useApp = create<AppStore>((set, get) => ({
@@ -42,14 +46,18 @@ export const useApp = create<AppStore>((set, get) => ({
   lastReport: null,
   pending: [],
   busy: false,
+  selectedShopId: null,
+  showWeekReport: false,
+  selectShop: (id) => set({ selectedShopId: id }),
+  closeWeekReport: () => set({ showWeekReport: false }),
   go: (screen) => set({ screen }),
   setTab: (tab) => set({ tab }),
   start: ({ city, companyName, playerName }) => {
     const game = newGame({ seed: (Math.random() * 2 ** 31) >>> 0, startCity: city, companyName, playerName });
-    set({ game, screen: "game", tab: "desk", lastReport: null, pending: [] });
+    set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false });
     void saveGame(AUTOSAVE_SLOT, game);
   },
-  load: (game) => set({ game, screen: "game", tab: "desk", lastReport: null, pending: [] }),
+  load: (game) => set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false }),
   queue: (...ds) => {
     let pending = [...get().pending];
     for (const d of ds) {
@@ -59,22 +67,13 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ pending });
   },
   unqueue: (pred) => set({ pending: get().pending.filter((d) => !pred(d)) }),
-  nextWeek: async (count = 1) => {
-    let game = get().game;
-    if (!game || get().busy || game.gameOver) return;
+  nextWeek: async () => {
+    const prev = get().game;
+    if (!prev || get().busy || prev.gameOver) return;
     set({ busy: true });
-    let report: WeekReport | null = null;
-    let decisions = get().pending;
-    for (let i = 0; i < count; i++) {
-      const r = resolveWeek(game, decisions);
-      decisions = [];
-      game = r.state;
-      report = r.report;
-      // Skipping stops as soon as something needs attention.
-      if (r.report.warnings.length || game.gameOver) break;
-    }
-    set({ game, lastReport: report, pending: [], busy: false });
-    await saveGame(AUTOSAVE_SLOT, game);
+    const r = resolveWeek(prev, get().pending);
+    set({ game: r.state, lastReport: r.report, pending: [], busy: false, showWeekReport: true });
+    await saveGame(AUTOSAVE_SLOT, r.state);
   },
 }));
 

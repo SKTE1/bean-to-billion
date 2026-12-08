@@ -1,6 +1,7 @@
-import { CITIES, weekToDate } from "@b2b/engine";
+import { CITIES, START_YEAR } from "@b2b/engine";
 import { useApp } from "../store";
 import { TabBar } from "../components/TabBar";
+import { WeekReportSheet } from "../components/WeekReportSheet";
 import { usdShort } from "../lib/format";
 import { DeskTab } from "../tabs/DeskTab";
 import { ShopTab } from "../tabs/ShopTab";
@@ -10,6 +11,7 @@ import { FinanceTab } from "../tabs/FinanceTab";
 export function GameShell() {
   const game = useApp((s) => s.game)!;
   const tab = useApp((s) => s.tab);
+  const showReport = useApp((s) => s.showWeekReport);
   const company = game.entities[game.mainCompanyId]!;
   const city = CITIES[game.startCity];
 
@@ -17,13 +19,10 @@ export function GameShell() {
     <div className="shell">
       <header className="topbar safe-top">
         <div>
-          <div className="tiny muted">{game.companyName}</div>
+          <div className="tiny muted">{game.companyName} · {city.flag} {city.name}</div>
           <div className={`cash ${company.ledger.cash < 0 ? "neg" : ""}`}>{usdShort(company.ledger.cash)}</div>
         </div>
-        <div className="right">
-          <div className="tiny muted">{city.flag} {city.name}</div>
-          <div className="small">Week {game.week + 1} · {weekToDate(game.week)}</div>
-        </div>
+        <WeekButton />
       </header>
 
       <main className="content">
@@ -33,31 +32,26 @@ export function GameShell() {
         {tab === "finance" && <FinanceTab />}
       </main>
 
-      <NextWeekBar />
       <TabBar />
+      {showReport && <WeekReportSheet />}
     </div>
   );
 }
 
-function NextWeekBar() {
+/** Shows the current week; tapping it plays the week. */
+function WeekButton() {
+  const game = useApp((s) => s.game)!;
   const busy = useApp((s) => s.busy);
   const pending = useApp((s) => s.pending.length);
-  const over = useApp((s) => !!s.game?.gameOver);
   const nextWeek = useApp((s) => s.nextWeek);
   const go = useApp((s) => s.go);
-  if (over) {
-    return (
-      <div className="nextweek">
-        <button className="btn primary grow" onClick={() => go("title")}>Back to title</button>
-      </div>
-    );
-  }
+  const weekOfYear = (game.week % 52) + 1;
+  const year = START_YEAR + Math.floor(game.week / 52);
+  if (game.gameOver) return <button className="weekbtn over" onClick={() => go("title")}>Game over</button>;
   return (
-    <div className="nextweek">
-      <button className="btn ghost" disabled={busy} onClick={() => nextWeek(4)}>Skip 4 wks</button>
-      <button className="btn primary grow" disabled={busy} onClick={() => nextWeek(1)}>
-        Next Week ›{pending > 0 && <span className="btn-sub">{pending} change{pending > 1 ? "s" : ""} queued</span>}
-      </button>
-    </div>
+    <button className="weekbtn" disabled={busy} onClick={() => nextWeek()} aria-label="Play this week">
+      <span className="wk">W{weekOfYear} <small>{year}</small></span>
+      <span className="go">{pending > 0 ? `${pending} queued` : "play"} ›</span>
+    </button>
   );
 }

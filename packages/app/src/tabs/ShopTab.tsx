@@ -1,14 +1,17 @@
 import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, refPrice, type BeanTier, type Decision, type MenuItemId } from "@b2b/engine";
 import { IsoShop } from "@b2b/art";
 import { useApp } from "../store";
-import { pct, usd, stars } from "../lib/format";
+import { pct, usd, stars, streetOf } from "../lib/format";
 
 export function ShopTab() {
   const game = useApp((s) => s.game)!;
   const pending = useApp((s) => s.pending);
   const queue = useApp((s) => s.queue);
   const setTab = useApp((s) => s.setTab);
-  const shop = Object.values(game.shops)[0];
+  const selectedId = useApp((s) => s.selectedShopId);
+  const selectShop = useApp((s) => s.selectShop);
+  const shops = Object.values(game.shops);
+  const shop = (selectedId && game.shops[selectedId]) || shops[0];
 
   if (!shop) {
     return (
@@ -35,6 +38,16 @@ export function ShopTab() {
 
   return (
     <section className="stack">
+      {shops.length > 1 && (
+        <div className="chips">
+          {shops.map((s) => (
+            <button key={s.id} className={s.id === shop.id ? "chip on" : "chip"} onClick={() => selectShop(s.id)}>
+              <b>{streetOf(s.address)}</b>
+              <small>{game.districts[s.districtId]?.name}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="row between">
         <h2>{shop.name}</h2>
         <span className="badge">{shop.status === "open" ? "OPEN" : `OPENS IN ${shop.weeksUntilOpen + 1} WK`}</span>
