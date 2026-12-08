@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
 import { saveGame } from "./lib/saveStore";
+import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
@@ -45,6 +46,13 @@ interface AppStore {
   menuOpen: boolean;
   toast: { text: string; tone: "good" | "bad" } | null;
   viewCity: CityId | null;
+  theme: ThemePref;
+  mentorOn: boolean;
+  /** Event decision pop-ups shown before the weekly report. */
+  showEvents: boolean;
+  setTheme: (t: ThemePref) => void;
+  setMentor: (on: boolean) => void;
+  finishEvents: () => void;
   citySheet: boolean;
   setViewCity: (c: CityId) => void;
   setCitySheet: (open: boolean) => void;
@@ -76,6 +84,12 @@ export const useApp = create<AppStore>((set, get) => ({
   menuOpen: false,
   toast: null,
   viewCity: null,
+  theme: loadTheme(),
+  mentorOn: loadMentor(),
+  showEvents: false,
+  setTheme: (theme) => { saveTheme(theme); set({ theme }); },
+  setMentor: (mentorOn) => { saveMentor(mentorOn); set({ mentorOn }); },
+  finishEvents: () => set({ showEvents: false, showWeekReport: true }),
   citySheet: false,
   setViewCity: (viewCity) => set({ viewCity, citySheet: false, place: null }),
   setCitySheet: (citySheet) => set({ citySheet }),
@@ -124,7 +138,8 @@ export const useApp = create<AppStore>((set, get) => ({
     if (!prev || get().busy || prev.gameOver) return;
     set({ busy: true });
     const r = resolveWeek(prev, get().pending);
-    set({ game: r.state, lastReport: r.report, pending: [], busy: false, showWeekReport: true });
+    const events = r.state.pendingEvents.length > 0;
+    set({ game: r.state, lastReport: r.report, pending: [], busy: false, place: null, showEvents: events, showWeekReport: !events });
     await saveGame(AUTOSAVE_SLOT, r.state);
   },
 }));

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
 import "./styles.css";
+import "./lib/settings";
 
 registerSW({ immediate: true });
 // Ask iOS/Chrome not to evict our saves under storage pressure.

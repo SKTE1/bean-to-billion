@@ -27,7 +27,9 @@ export function Mentor() {
   const game = useApp((s) => s.game)!;
   const report = useApp((s) => s.lastReport);
   const setTab = useApp((s) => s.setTab);
-  const [hidden, setHidden] = useState(() => localStorage.getItem("b2b.mentor.off") === "1");
+  const mentorOn = useApp((s) => s.mentorOn);
+  const setMentor = useApp((s) => s.setMentor);
+  const hidden = !mentorOn;
   const [dismissed, setDismissed] = useState<string[]>(() => JSON.parse(localStorage.getItem("b2b.mentor.seen") ?? "[]"));
   if (hidden || game.gameOver) return null;
   const tip = nextTip(game, report?.netProfit ?? null);
@@ -51,7 +53,7 @@ export function Mentor() {
         {tip.tab && <button className="mini dark" onClick={() => setTab(tip.tab!)}>{tip.action ?? "Show me"}</button>}
         <button className="mini" onClick={dismiss}>Got it</button>
         <span className="grow" />
-        <button className="link tiny" onClick={() => { localStorage.setItem("b2b.mentor.off", "1"); setHidden(true); }}>Turn off tips</button>
+        <button className="link tiny" onClick={() => setMentor(false)}>Turn off tips</button>
       </div>
     </div>
   );

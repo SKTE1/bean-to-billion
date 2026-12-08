@@ -2,7 +2,6 @@ import { useState } from "react";
 import { START_YEAR } from "@b2b/engine";
 import { useApp } from "../store";
 import { stars, usd0 } from "../lib/format";
-import { EventCards } from "./EventCards";
 
 export function WeekReportSheet() {
   const report = useApp((s) => s.lastReport);
@@ -28,7 +27,6 @@ export function WeekReportSheet() {
         </div>
 
         {report.warnings.map((w, i) => <div key={i} className="warn small">⚠ {w}</div>)}
-        <EventCards />
 
         <div className="summary">
           <div><small>Income</small><b>{usd0(income)}</b></div>
