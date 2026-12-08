@@ -99,6 +99,29 @@ function defaultMenu(city: CityId): Record<MenuItemId, MenuEntry> {
   ) as Record<MenuItemId, MenuEntry>;
 }
 
+/** Builds a new (fitting-out) shop for a listing. Does not book any money. */
+export function createShop(state: GameState, listing: Listing, f: Fitout, name: string, ownerId: string): Shop {
+  return {
+    id: `s${state.nextId++}`, ownerId,
+    name: name.trim() || `${state.companyName} · ${listing.address.replace(/^\d+\s+/, "")}`,
+    city: listing.city, districtId: listing.districtId, address: listing.address,
+    sizeM2: listing.sizeM2, visibility: listing.visibility, rentPerWeek: listing.rentPerWeek,
+    status: "fitting_out", weeksUntilOpen: FIT_OUT_WEEKS, openedWeek: null, hoursPerDay: 12,
+    machine: f.machine, seats: f.seats, decor: f.decor, beanTier: f.beanTier,
+    menu: defaultMenu(listing.city),
+    staff: [],
+    // The founder works the bar in their first café.
+    founderHours: Object.values(state.shops).some((x) => x.founderHours > 0) ? 0 : 45,
+    stock: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
+    policy: { stockDays: 7, autoFood: true, foodPerDay: 30, autoStaff: true },
+    marketingPerWeek: 0,
+    capex: fitoutCost(listing, f).total, depreciated: 0,
+    awareness: 0, rating: 3.8, reviewCount: 0,
+    lastDailyUsage: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
+    history: [],
+  };
+}
+
 // ───────────────────────── Decisions ─────────────────────────
 
 function hireApplicant(state: GameState, shop: Shop, a: Applicant, hoursPerWeek: number) {
@@ -144,26 +167,8 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       const cost = openingCost(listing, f);
       if (company.ledger.cash < cost.grandTotal) return warn("Not enough cash to sign the lease and fit out this place.");
       post(company, [["fixed_assets", cost.total], ["deposits", cost.deposit], ["cash", -cost.grandTotal]]);
-      const id = `s${state.nextId++}`;
-      state.shops[id] = {
-        id, ownerId: company.id,
-        name: d.name.trim() || `${state.companyName} · ${listing.address.replace(/^\d+\s+/, "")}`,
-        city: listing.city, districtId: listing.districtId, address: listing.address,
-        sizeM2: listing.sizeM2, visibility: listing.visibility, rentPerWeek: listing.rentPerWeek,
-        status: "fitting_out", weeksUntilOpen: FIT_OUT_WEEKS, openedWeek: null, hoursPerDay: 12,
-        machine: f.machine, seats: f.seats, decor: f.decor, beanTier: f.beanTier,
-        menu: defaultMenu(listing.city),
-        staff: [],
-        // The founder works the bar in their first café.
-        founderHours: Object.values(state.shops).some((x) => x.founderHours > 0) ? 0 : 45,
-        stock: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
-        policy: { stockDays: 7, autoFood: true, foodPerDay: 30, autoStaff: true },
-        marketingPerWeek: 0,
-        capex: cost.total, depreciated: 0,
-        awareness: 0, rating: 3.8, reviewCount: 0,
-        lastDailyUsage: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
-        history: [],
-      };
+      const shop = createShop(state, listing, f, d.name, company.id);
+      state.shops[shop.id] = shop;
       state.listings = state.listings.filter((l) => l !== listing);
       news(`Lease signed at ${listing.address}. Fit-out takes ${FIT_OUT_WEEKS} weeks.`, "good");
       return;

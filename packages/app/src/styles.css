@@ -124,3 +124,12 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .chev { color: var(--muted); width: 14px; }
 @keyframes rise { from { transform: translateY(40px); opacity: .6; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.kpi-grid.three { grid-template-columns: repeat(3, 1fr); }
+.seg button { padding: 4px 2px; line-height: 1.15; }
+.staff-row { display: flex; align-items: center; gap: 6px; min-height: 48px; border-top: 1px solid var(--line); padding-top: 6px; }
+.staff-row.off { opacity: .45; }
+.mini { min-height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; }
+.mini.dark { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.toggle { width: 50px; height: 30px; border-radius: 15px; border: 0; background: var(--surface-2); position: relative; padding: 0; transition: background .15s; }
+.toggle span { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
+.toggle.on { background: var(--accent); } .toggle.on span { left: 23px; }

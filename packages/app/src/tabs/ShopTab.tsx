@@ -2,6 +2,7 @@ import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, refPrice, type Bea
 import { IsoShop } from "@b2b/art";
 import { useApp } from "../store";
 import { pct, usd, stars, streetOf } from "../lib/format";
+import { OperationsCard, TeamCard } from "../components/ShopCards";
 
 export function ShopTab() {
   const game = useApp((s) => s.game)!;
@@ -99,22 +100,18 @@ export function ShopTab() {
         </div>
       </div>
 
-      <div className="card">
-        <strong>Team</strong>
-        {shop.founderHours > 0 && <div className="row between small"><span>You (founder)</span><span className="muted">{shop.founderHours} h/wk · unpaid</span></div>}
-        {shop.staff.map((b) => (
-          <div key={b.id} className="row between small">
-            <span>{b.name}</span>
-            <span className="muted">skill {Math.round(b.skill * 100)} · mood {Math.round(b.morale * 100)} · {b.hoursPerWeek} h · {usd(b.hourlyWage)}/h</span>
-          </div>
-        ))}
-        <p className="tiny muted">Auto-staffing is on: the shop hires to cover opening hours. Hiring screens arrive in M2.</p>
-      </div>
+      <TeamCard shop={shop} />
+      <OperationsCard shop={shop} />
 
       <div className="card">
         <strong>Equipment</strong>
-        <div className="row between small"><span>Machine</span><span className="muted">{MACHINES[shop.machine].label}</span></div>
+        <div className="row between small"><span>Machine</span><span className="muted">{MACHINES[shop.machine].label} · {MACHINES[shop.machine].drinksPerHour} drinks/h</span></div>
         <div className="row between small"><span>Interior</span><span className="muted">{DECOR[shop.decor].label} · {shop.seats} seats</span></div>
+        {shop.machine < 3 && (
+          <button className="btn ghost" onClick={() => queue({ type: "upgradeMachine", shopId: shop.id, tier: (shop.machine + 1) as 2 | 3 })}>
+            Upgrade to {MACHINES[(shop.machine + 1) as 2 | 3].label} · {usd(Math.round(MACHINES[(shop.machine + 1) as 2 | 3].cost * Math.sqrt(city.constructionIndex)) * 100)}
+          </button>
+        )}
       </div>
     </section>
   );
