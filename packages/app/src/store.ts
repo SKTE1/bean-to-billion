@@ -15,6 +15,7 @@ function decisionKey(d: Decision): string {
       return `${d.type}:${d.shopId}`;
     case "setPolicy": return `${d.type}:${d.shopId}:${Object.keys(d.policy).join(",")}`;
     case "openShop": return `open:${d.listingId}`;
+    case "resolveEvent": return `event:${d.eventId}`;
     default: return `${d.type}:${Math.random()}`;
   }
 }

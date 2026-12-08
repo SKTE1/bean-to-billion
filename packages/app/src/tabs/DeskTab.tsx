@@ -1,5 +1,6 @@
 import { useApp } from "../store";
 import { usd, usd0, stars } from "../lib/format";
+import { ActiveEffects, EventCards } from "../components/EventCards";
 
 export function DeskTab() {
   const game = useApp((s) => s.game)!;
@@ -26,6 +27,9 @@ export function DeskTab() {
           <button className="btn primary" onClick={() => setTab("city")}>Browse properties</button>
         </div>
       )}
+
+      <EventCards />
+      <ActiveEffects />
 
       {report && (
         <div className="card">

@@ -39,3 +39,22 @@ Targets: easy cities ≈0% bankrupt with modest returns; expensive cities carry 
 - Dubai and Brussels are a bit generous; named rivals that respond (M3) and events (M2) should add risk.
 - Flashy beats sensible in rich cities: premium positioning works too reliably until rivals react.
 - Founder works 45 unpaid hours in the first café; no founder salary yet.
+
+## After events (M2c, 2026-12-08)
+
+72 events (shop 33, district 10, city 12, world 17 incl. chains). Rates per week: 18% per open shop, 12% per active city, 7% world; max 1 new decision card per week. The sim bot always takes the default (usually passive) answer, so real players should do better.
+
+| City | sensible bankrupt | cash @104 |
+|---|---|---|
+| Lisbon | 0% | $96K |
+| Madrid | 0% | $86K |
+| Brussels | 0% | $130K |
+| Osaka | 0% | $133K |
+| Dubai | 3% | $150K |
+| Paris | 10% | $94K |
+| Sydney | 40% | $17K |
+| London | 43% | $41K |
+| Los Angeles | 50% | $30K |
+| New York | 37% | $84K |
+
+Hard cities are now genuinely risky for a passive single-shop player. Revisit once the mentor/tutorial and managers exist.

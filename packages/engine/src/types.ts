@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -199,6 +199,46 @@ export interface Shop {
   history: ShopKpis[];
 }
 
+// ───────────────────────── Events & modifiers ─────────────────────────
+
+export type ModKind =
+  | "demand" | `demand:${SegmentId}` | "capacity" | "quality"
+  | "beanCost" | "milkCost" | "cupCost" | "foodCost" | "utilityCost" | "wageLevel";
+
+/** A temporary (or long-lasting) effect on shops, districts, a city or the world. */
+export interface Modifier {
+  kind: ModKind;
+  value: number;
+  weeksLeft: number;
+  shopId?: ShopId;
+  districtId?: string;
+  city?: CityId;
+  label: string;
+}
+
+/** Where an event happened. */
+export interface EventTarget {
+  shopId?: ShopId;
+  districtId?: string;
+  city?: CityId;
+}
+
+export interface PendingEvent extends EventTarget {
+  id: string;
+  defId: string;
+  week: number;
+  title: string;
+  text: string;
+  choices: { label: string; detail: string }[];
+  /** Applied automatically if the player doesn't answer in time. */
+  defaultChoice: number;
+}
+
+export interface ScheduledEvent extends EventTarget {
+  defId: string;
+  week: number;
+}
+
 // ───────────────────────── Game ─────────────────────────
 
 export interface NewsItem {
@@ -225,6 +265,11 @@ export interface GameState {
   applicants: Applicant[];
   shops: Record<ShopId, Shop>;
   news: NewsItem[];
+  modifiers: Modifier[];
+  pendingEvents: PendingEvent[];
+  scheduledEvents: ScheduledEvent[];
+  /** defId → first week it may fire again. */
+  eventCooldowns: Record<string, number>;
   nextId: number;
   gameOver: null | { week: number; reason: string };
   rng: Record<string, RngState>;
@@ -257,7 +302,8 @@ export type Decision =
   | { type: "setFounderHours"; shopId: ShopId; hours: number }
   | { type: "upgradeMachine"; shopId: ShopId; tier: MachineTier }
   | { type: "takeLoan"; amount: Cents; years: number }
-  | { type: "repayLoan"; loanId: string; amount: Cents };
+  | { type: "repayLoan"; loanId: string; amount: Cents }
+  | { type: "resolveEvent"; eventId: string; choice: number };
 
 export interface ReportLine {
   label: string;

@@ -41,7 +41,7 @@ export function forecastShop(state: GameState, listing: Listing, fitout: Fitout,
   };
   crew();
   shop.lastDailyUsage = { beansG: 1800, milkMl: 12000, cups: 70, food: 0 };
-  reorderStock(shop, entity);
+  reorderStock(shop, entity, sandbox);
 
   const rng = Rng.fromSeed(Number(listing.id.replace(/\D/g, "")) || 1, "forecast");
   const upfront = openingCost(listing, fitout).grandTotal;
@@ -55,7 +55,7 @@ export function forecastShop(state: GameState, listing: Listing, fitout: Fitout,
   for (let w = 0; w < weeks; w++) {
     const res = simulateShopWeek({ ...sandbox, week: state.week + 2 + w }, shop, entity, rng);
     crew();
-    reorderStock(shop, entity);
+    reorderStock(shop, entity, sandbox);
     weeklyProfit.push(res.kpis.profit);
     visitsPerDay.push(Math.round(res.kpis.visits / 7));
     cash += res.kpis.profit;

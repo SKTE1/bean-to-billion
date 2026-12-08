@@ -5,6 +5,8 @@ import {
   DECOR, DEPOSIT_MONTHS, FIT_OUT_WEEKS, GRINDER_AND_SMALLWARES, MACHINES, MENU, MENU_IDS, SEAT_COST,
 } from "./data/menu";
 import { closeYear, emptyLedger, expense, post, profitOf } from "./ledger";
+import { modProduct, tickModifiers } from "./mods";
+import { resolvePendingEvents, rollEvents } from "./events";
 import { createDistricts, makeApplicant, seedListings, tickApplicants, tickListings, tickRivals } from "./market";
 import {
   INSOLVENCY_WEEKS, OVERDRAFT_LIMIT, chargeOverdraft, quarterEnd, repayLoan, serviceLoans, takeLoan,
@@ -20,7 +22,7 @@ import {
 } from "./types";
 
 export const STARTING_CASH = cents(60_000);
-export const RNG_STREAMS = ["market", "demand", "staff", "rivals"] as const;
+export const RNG_STREAMS = ["market", "demand", "staff", "rivals", "events"] as const;
 
 function makeEntity(id: string, name: string, kind: Entity["kind"], sector: Entity["sector"], hqCity: CityId, owner: string): Entity {
   return {
@@ -59,6 +61,10 @@ export function newGame(opts: NewGameOptions): GameState {
     applicants: [],
     shops: {},
     news: [],
+    modifiers: [],
+    pendingEvents: [],
+    scheduledEvents: [],
+    eventCooldowns: {},
     nextId: 1,
     gameOver: null,
     rng: Object.fromEntries(RNG_STREAMS.map((s) => [s, seedState(opts.seed, s)])),
@@ -130,7 +136,7 @@ function hireApplicant(state: GameState, shop: Shop, a: Applicant, hoursPerWeek:
     name: a.name,
     skill: a.skill,
     morale: 0.7,
-    hourlyWage: cents(CITIES[shop.city].baristaWageHourly * a.wageAsk),
+    hourlyWage: cents(CITIES[shop.city].baristaWageHourly * a.wageAsk * modProduct(state, { id: "", districtId: "", city: shop.city }, "wageLevel")),
     hoursPerWeek,
     weeksEmployed: 0,
   });
@@ -230,6 +236,8 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(`Bank loan of $${(d.amount / 100).toLocaleString("en-US")} approved at ${(r.annualRate * 100).toFixed(1)}%.`);
       return;
     }
+    case "resolveEvent":
+      return; // handled in resolvePendingEvents
     case "repayLoan": {
       const err = repayLoan(company, d.loanId, d.amount);
       if (err) warn(err);
@@ -264,6 +272,9 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   }
 
   for (const d of decisions) applyDecision(state, d, (t) => warnings.push(t), news);
+  const eventNews = (text: string, tone: NewsItem["tone"], scope: NewsItem["scope"]) => weekNews.push({ week: state.week, text, tone, scope });
+  const answers = new Map(decisions.flatMap((d) => (d.type === "resolveEvent" ? [[d.eventId, d.choice] as const] : [])));
+  resolvePendingEvents(state, answers, rng.events, eventNews);
 
   const weekPnl: Partial<Record<Account, Cents>> = {};
   const shopReports: WeekReport["shops"] = [];
@@ -278,7 +289,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
         autoStaff(state, shop, news);
         // Opening stock: rough estimate of a first week's usage.
         shop.lastDailyUsage = { beansG: 1800, milkMl: 12000, cups: 70, food: 0 };
-        reorderStock(shop, owner);
+        reorderStock(shop, owner, state);
         news(`🎉 ${shop.name} opens its doors in ${state.districts[shop.districtId]?.name}!`, "good");
       } else {
         expense(owner, "rent", shop.rentPerWeek, weekPnl);
@@ -297,7 +308,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
     autoStaff(state, shop, news);
-    reorderStock(shop, state.entities[shop.ownerId]!);
+    reorderStock(shop, state.entities[shop.ownerId]!, state);
   }
 
   for (const e of Object.values(state.entities)) {
@@ -332,6 +343,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   }
 
   const cities = [...new Set([state.startCity, ...Object.values(state.shops).map((s) => s.city)])];
+  tickModifiers(state);
+  rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);
   tickRivals(state, cities, rng.rivals);
   tickApplicants(state, cities, rng.staff);

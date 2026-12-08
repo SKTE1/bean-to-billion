@@ -9,6 +9,7 @@ import {
 } from "./data/menu";
 import { expense, post } from "./ledger";
 import { monthOf } from "./calendar";
+import { modProduct, modSum } from "./mods";
 import type {
   Account, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
 } from "./types";
@@ -19,18 +20,18 @@ import type {
 export const refPrice = (city: CityDef, item: MenuItemId): Cents => cents(city.cappuccinoPrice * MENU[item].priceRatio);
 
 /** Unit costs in dollars for a shop's current bean tier. */
-export function unitCosts(shop: Shop) {
+export function unitCosts(shop: Shop, state?: Pick<GameState, "modifiers">) {
   const idx = CITIES[shop.city].ingredientIndex;
   return {
-    beanPerG: (BEAN_TIERS[shop.beanTier].costPerKg / 1000) * idx,
-    milkPerMl: (INGREDIENT_COST.milkPerL / 1000) * idx,
-    cup: INGREDIENT_COST.cup * idx,
-    food: INGREDIENT_COST.foodUnit * idx,
+    beanPerG: (BEAN_TIERS[shop.beanTier].costPerKg / 1000) * idx * modProduct(state, shop, "beanCost"),
+    milkPerMl: (INGREDIENT_COST.milkPerL / 1000) * idx * modProduct(state, shop, "milkCost"),
+    cup: INGREDIENT_COST.cup * idx * modProduct(state, shop, "cupCost"),
+    food: INGREDIENT_COST.foodUnit * idx * modProduct(state, shop, "foodCost"),
   };
 }
 
-export function stockValue(shop: Shop): Cents {
-  const u = unitCosts(shop);
+export function stockValue(shop: Shop, state?: Pick<GameState, "modifiers">): Cents {
+  const u = unitCosts(shop, state);
   return cents(shop.stock.beansG * u.beanPerG + shop.stock.milkMl * u.milkPerMl + shop.stock.cups * u.cup + shop.stock.food * u.food);
 }
 
@@ -76,10 +77,10 @@ export interface ShopQualities {
   foodPriceIndex: number;
 }
 
-export function shopQualities(shop: Shop): ShopQualities {
+export function shopQualities(shop: Shop, state?: Pick<GameState, "modifiers">): ShopQualities {
   const city = CITIES[shop.city];
   const staffSkill = crewSkill(shop, true);
-  const quality = 0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * MACHINES[shop.machine].quality + 0.3 * staffSkill;
+  const quality = clamp01(0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * MACHINES[shop.machine].quality + 0.3 * staffSkill + modSum(state, shop, "quality"));
   const last = shop.history[shop.history.length - 1];
   const util = last?.utilization ?? 0.6;
   const speed = clamp01(1.15 - Math.max(0, util - 0.5) * 1.1);
@@ -137,7 +138,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const tmpl = DISTRICT_TEMPLATES[district.kind];
   const pnl: Partial<Record<Account, Cents>> = {};
   const events: string[] = [];
-  const u = unitCosts(shop);
+  const u = unitCosts(shop, state);
 
   // Food is prepared daily; buy the week's ingredients up front.
   const foodPerDay = shop.policy.autoFood
@@ -151,7 +152,8 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   }
 
   // ── Demand ──
-  const q = shopQualities(shop);
+  const q = shopQualities(shop, state);
+  const demandMod = modProduct(state, shop, "demand");
   const noise = Math.max(0.8, rng.normal(1, 0.05));
   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
   const passersPerDay = district.footfall * (0.6 + 0.6 * shop.visibility);
@@ -164,7 +166,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     const occasionsPerDay = passersPerDay * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     const share = eu / (eu + district.competitors);
-    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage;
+    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * modProduct(state, shop, `demand:${s}`);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;
   }
@@ -175,8 +177,9 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const peakStaff = Math.min(avgOnShift * 1.4, 4);
   const avgSkill = crewSkill(shop, false);
   const perBarista = 52 * (0.55 + 0.6 * avgSkill);
-  const capPeak = Math.min(MACHINES[shop.machine].drinksPerHour, peakStaff * perBarista);
-  const capOff = Math.min(MACHINES[shop.machine].drinksPerHour, avgOnShift * perBarista);
+  const capMod = modProduct(state, shop, "capacity");
+  const capPeak = Math.min(MACHINES[shop.machine].drinksPerHour, peakStaff * perBarista) * capMod;
+  const capOff = Math.min(MACHINES[shop.machine].drinksPerHour, avgOnShift * perBarista) * capMod;
   const peakShare = district.kind === "business" ? 0.17 : 0.12;
 
   const serveDay = (demand: number) => {
@@ -285,7 +288,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const wages = mulRate(Math.round(wageBill), 1 + city.employerPayrollTax);
   expense(entity, "wages", wages, pnl);
   expense(entity, "rent", shop.rentPerWeek, pnl);
-  expense(entity, "utilities", cents((UTILITIES_BASE_WEEK + UTILITIES_PER_M2_WEEK * shop.sizeM2) * city.constructionIndex), pnl);
+  expense(entity, "utilities", cents((UTILITIES_BASE_WEEK + UTILITIES_PER_M2_WEEK * shop.sizeM2) * city.constructionIndex * modProduct(state, shop, "utilityCost")), pnl);
   expense(entity, "maintenance", cents(MACHINES[shop.machine].maintenancePerWeek * city.constructionIndex), pnl);
   if (shop.marketingPerWeek > 0) expense(entity, "marketing", shop.marketingPerWeek, pnl);
   const dep = Math.min(shop.capex - shop.depreciated, Math.round(shop.capex / DEPRECIATION_WEEKS));
@@ -358,8 +361,8 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
 }
 
 /** End-of-week auto-reorder of beans, milk and cups up to the policy target. */
-export function reorderStock(shop: Shop, entity: Entity): void {
-  const u = unitCosts(shop);
+export function reorderStock(shop: Shop, entity: Entity, state?: Pick<GameState, "modifiers">): void {
+  const u = unitCosts(shop, state);
   const daily = shop.lastDailyUsage;
   const days = shop.policy.stockDays;
   const buy = {
@@ -379,7 +382,7 @@ export function reorderStock(shop: Shop, entity: Entity): void {
 /** Keep the ledger's inventory equal to the physical stock valuation (e.g. after a bean-tier switch). */
 export function revalueInventory(state: GameState, entity: Entity): void {
   let value = 0;
-  for (const s of Object.values(state.shops)) if (s.ownerId === entity.id) value += stockValue(s);
+  for (const s of Object.values(state.shops)) if (s.ownerId === entity.id) value += stockValue(s, state);
   const diff = value - entity.ledger.inventory;
   if (diff !== 0) post(entity, [["inventory", diff], ["cogs", -diff]]);
 }

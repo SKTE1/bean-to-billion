@@ -18,3 +18,4 @@ Append-only. Each entry: date, decision, why.
 - **2026-12-08 — Clean white UI** with black/grey accents (user feedback). Week button top-right shows "W<n> <year>" and plays the week; no skip button. Every week opens a report sheet: income/expenses/net/cash, per-shop drill-down, "Your business" and "Around the world" news.
 - **2026-12-08 — Shops are named after their street** and the Shop tab has a shop picker.
 - **2026-12-08 — Rival cafés open and close** (real effect on district competition); profitable streets attract copycats. Schema v3.
+- **2026-12-08 — Event system (M2c).** Data-driven `EventDef`s with conditions, cooldowns, chains and choice cards; effects are temporary modifiers (demand per segment, capacity, quality, ingredient/utility costs, wage level) or permanent changes (footfall, rents, wages, rivals). Unanswered decisions fall back to a default at the next week. Max one new decision card per week to keep turns short. Schema v4.
