@@ -2,13 +2,43 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
   | "dubai" | "osaka" | "sydney" | "new_york" | "los_angeles";
 
+export type DistrictKind = "old_town" | "business" | "university" | "residential" | "shopping";
+export type SegmentId = "students" | "office" | "tourists" | "snobs" | "families";
+export type MenuItemId =
+  | "espresso" | "cappuccino" | "latte" | "filter" | "cold_brew" | "tea" | "pastry" | "sandwich";
+export type BeanTier = "commodity" | "specialty" | "single_origin";
+export type MachineTier = 1 | 2 | 3;
+export type DecorTier = 0 | 1 | 2 | 3;
+
 export type EntityId = string;
+export type ShopId = string;
+
+// ───────────────────────── Accounting ─────────────────────────
+
+export type Account =
+  // assets (debit-positive)
+  | "cash" | "inventory" | "fixed_assets" | "accum_depreciation" | "deposits"
+  // liabilities & equity (credit → negative balances)
+  | "loans" | "vat_payable" | "equity_capital" | "retained_earnings"
+  // income & expenses (closed into retained earnings each year)
+  | "revenue" | "cogs" | "spoilage" | "wages" | "rent" | "utilities" | "marketing"
+  | "maintenance" | "depreciation" | "interest" | "corporate_tax" | "fees" | "other_income";
+
+export const PNL_ACCOUNTS: Account[] = [
+  "revenue", "other_income", "cogs", "spoilage", "wages", "rent", "utilities", "marketing",
+  "maintenance", "depreciation", "interest", "fees", "corporate_tax",
+];
+
+/** Signed double-entry: debit = +, credit = −. Sum of all balances is always 0. */
+export type Ledger = Record<Account, Cents>;
+
+// ───────────────────────── Entities ─────────────────────────
 
 /** Every business is its own legal entity with shareholders (holding owns stakes). */
 export interface Entity {
@@ -17,10 +47,162 @@ export interface Entity {
   kind: "holding" | "company";
   sector: "holding" | "coffee";
   hqCity: CityId;
-  cash: Cents;
-  /** shareholderId -> shares */
+  /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
   sharesOutstanding: number;
+  ledger: Ledger;
+  /** P&L of the current quarter, used for corporate tax. */
+  quarterPnl: Partial<Record<Account, Cents>>;
+  taxLossCarryforward: Cents;
+  loans: Loan[];
+  /** Consecutive weeks with negative cash. */
+  weeksInsolvent: number;
+  bankrupt: boolean;
+}
+
+export interface Loan {
+  id: string;
+  principal: Cents;
+  balance: Cents;
+  annualRate: number;
+  weeklyPayment: Cents;
+  weeksLeft: number;
+}
+
+// ───────────────────────── City & property market ─────────────────────────
+
+export interface DistrictState {
+  id: string; // `${city}:${kind}`
+  city: CityId;
+  kind: DistrictKind;
+  name: string;
+  /** Daily passers-by who are potential coffee buyers. */
+  footfall: number;
+  rentMultiplier: number;
+  /** Number of rival cafés (abstract until named rivals arrive in M3). */
+  competitors: number;
+  /** Rival average quality 0..1 and price index (1 = city norm). */
+  competitorQuality: number;
+  competitorPriceIndex: number;
+}
+
+export interface Listing {
+  id: string;
+  city: CityId;
+  districtId: string;
+  address: string;
+  sizeM2: number;
+  /** 0..1 — corner/main street = high. Drives awareness growth. */
+  visibility: number;
+  rentPerWeek: Cents;
+  weeksLeft: number;
+  relists: number;
+  prime: boolean;
+}
+
+export interface Applicant {
+  id: string;
+  city: CityId;
+  name: string;
+  skill: number; // 0..1
+  /** Multiplier on city barista wage they ask for. */
+  wageAsk: number;
+  weeksLeft: number;
+}
+
+// ───────────────────────── Shops ─────────────────────────
+
+export interface Barista {
+  id: string;
+  name: string;
+  skill: number;
+  morale: number;
+  hourlyWage: Cents;
+  hoursPerWeek: number;
+  weeksEmployed: number;
+}
+
+export interface MenuEntry {
+  enabled: boolean;
+  /** Customer price incl. sales tax, in cents. */
+  price: Cents;
+}
+
+export interface Stock {
+  beansG: number;
+  milkMl: number;
+  cups: number;
+  food: number;
+}
+
+export interface ShopPolicy {
+  /** Auto-reorder target in days of stock for beans/milk/cups. */
+  stockDays: number;
+  /** Prepare food to match recent demand (+10%). */
+  autoFood: boolean;
+  /** Pastries + sandwiches prepared per day when autoFood is off (unsold spoils). */
+  foodPerDay: number;
+  /** Keep enough staff hours to cover opening hours (auto-hire / let go). */
+  autoStaff: boolean;
+}
+
+export interface ShopKpis {
+  week: number;
+  visits: number;
+  lostCustomers: number;
+  revenueNet: Cents;
+  profit: Cents;
+  avgTicket: Cents;
+  utilization: number;
+  satisfaction: number;
+  stars: number;
+  stockoutRate: number;
+}
+
+export interface Shop {
+  id: ShopId;
+  ownerId: EntityId;
+  name: string;
+  city: CityId;
+  districtId: string;
+  address: string;
+  sizeM2: number;
+  visibility: number;
+  rentPerWeek: Cents;
+  status: "fitting_out" | "open" | "closed";
+  weeksUntilOpen: number;
+  openedWeek: number | null;
+  hoursPerDay: number;
+  machine: MachineTier;
+  seats: number;
+  decor: DecorTier;
+  beanTier: BeanTier;
+  menu: Record<MenuItemId, MenuEntry>;
+  staff: Barista[];
+  /** Unpaid hours the founder works here (only in one shop, max 60). */
+  founderHours: number;
+  stock: Stock;
+  policy: ShopPolicy;
+  marketingPerWeek: Cents;
+  /** Capitalised fit-out + equipment, and how much of it is depreciated. */
+  capex: Cents;
+  depreciated: Cents;
+  /** Share of the district that knows the shop, 0..1. */
+  awareness: number;
+  /** Weighted average review score 1..5 and count. */
+  rating: number;
+  reviewCount: number;
+  /** Rolling usage of last week, for auto-reorder. */
+  lastDailyUsage: Stock;
+  history: ShopKpis[];
+}
+
+// ───────────────────────── Game ─────────────────────────
+
+export interface NewsItem {
+  week: number;
+  text: string;
+  tone: "good" | "bad" | "neutral";
 }
 
 export interface GameState {
@@ -31,7 +213,16 @@ export interface GameState {
   playerName: string;
   companyName: string;
   holdingId: EntityId;
+  /** The founder's first operating company. */
+  mainCompanyId: EntityId;
   entities: Record<EntityId, Entity>;
+  districts: Record<string, DistrictState>;
+  listings: Listing[];
+  applicants: Applicant[];
+  shops: Record<ShopId, Shop>;
+  news: NewsItem[];
+  nextId: number;
+  gameOver: null | { week: number; reason: string };
   rng: Record<string, RngState>;
 }
 
@@ -42,12 +233,41 @@ export interface NewGameOptions {
   companyName: string;
 }
 
-export type Decision = { type: "noop" };
+export interface Fitout {
+  machine: MachineTier;
+  decor: DecorTier;
+  seats: number;
+  beanTier: BeanTier;
+}
+
+export type Decision =
+  | { type: "openShop"; listingId: string; name: string; fitout: Fitout }
+  | { type: "setPrice"; shopId: ShopId; item: MenuItemId; price: Cents }
+  | { type: "setMenuItem"; shopId: ShopId; item: MenuItemId; enabled: boolean }
+  | { type: "setBeanTier"; shopId: ShopId; tier: BeanTier }
+  | { type: "setPolicy"; shopId: ShopId; policy: Partial<ShopPolicy> }
+  | { type: "setHours"; shopId: ShopId; hoursPerDay: number }
+  | { type: "setMarketing"; shopId: ShopId; perWeek: Cents }
+  | { type: "hire"; shopId: ShopId; applicantId: string; hoursPerWeek: number }
+  | { type: "fire"; shopId: ShopId; baristaId: string }
+  | { type: "setFounderHours"; shopId: ShopId; hours: number }
+  | { type: "upgradeMachine"; shopId: ShopId; tier: MachineTier }
+  | { type: "takeLoan"; amount: Cents; years: number }
+  | { type: "repayLoan"; loanId: string; amount: Cents };
+
+export interface ReportLine {
+  label: string;
+  amount: Cents;
+}
 
 export interface WeekReport {
   week: number;
   cashStart: Cents;
   cashEnd: Cents;
-  lines: { label: string; amount: Cents }[];
-  news: string[];
+  /** Company-wide P&L for the week (positive = income). */
+  pnl: ReportLine[];
+  netProfit: Cents;
+  shops: { shopId: ShopId; name: string; kpis: ShopKpis }[];
+  news: NewsItem[];
+  warnings: string[];
 }

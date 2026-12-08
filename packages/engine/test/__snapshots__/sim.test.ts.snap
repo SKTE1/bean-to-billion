@@ -1,0 +1,12 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden master > 2-year Lisbon run is stable 1`] = `
+{
+  "cash": 9912881,
+  "listings": 5,
+  "nextId": 373,
+  "rating": 449,
+  "staff": 3,
+  "visitsLastWeek": 1397,
+}
+`;

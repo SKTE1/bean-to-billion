@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { IsoShop, LogoMark } from "@b2b/art";
 import { AUTOSAVE_SLOT, useApp } from "../store";
 import { getMeta, loadGame, type SaveMeta } from "../lib/saveStore";
-import { CITIES, type CityId } from "@b2b/engine";
+import { CITIES, SCHEMA_VERSION, type CityId } from "@b2b/engine";
 
 export function TitleScreen() {
   const go = useApp((s) => s.go);
@@ -27,7 +27,10 @@ export function TitleScreen() {
         <div className="title-shop"><IsoShop width={220} /></div>
       </div>
       <div className="stack">
-        {meta && (
+        {meta && meta.schemaVersion !== SCHEMA_VERSION && (
+          <p className="tiny muted center">Your save is from an older preview and can't be loaded. Start a new game.</p>
+        )}
+        {meta && meta.schemaVersion === SCHEMA_VERSION && (
           <button className="btn primary" onClick={resume}>
             Continue
             <span className="btn-sub">
@@ -35,9 +38,9 @@ export function TitleScreen() {
             </span>
           </button>
         )}
-        <button className={meta ? "btn" : "btn primary"} onClick={() => go("newGame")}>New Game</button>
+        <button className={meta?.schemaVersion === SCHEMA_VERSION ? "btn" : "btn primary"} onClick={() => go("newGame")}>New Game</button>
       </div>
-      <p className="tiny muted center">v0.0.1 · M0 preview</p>
+      <p className="tiny muted center">v0.1.0 · M1 preview</p>
     </main>
   );
 }

@@ -1,12 +1,50 @@
-import { cents } from "./money";
-import { seedState } from "./rng";
-import { SCHEMA_VERSION, type Decision, type GameState, type NewGameOptions, type WeekReport } from "./types";
+import { cents, mulRate, type Cents } from "./money";
+import { Rng, seedState } from "./rng";
+import { CITIES } from "./data/cities";
+import {
+  DECOR, DEPOSIT_MONTHS, FIT_OUT_WEEKS, GRINDER_AND_SMALLWARES, MACHINES, MENU, MENU_IDS, SEAT_COST,
+} from "./data/menu";
+import { closeYear, emptyLedger, expense, post, profitOf } from "./ledger";
+import { createDistricts, makeApplicant, seedListings, tickApplicants, tickListings } from "./market";
+import {
+  INSOLVENCY_WEEKS, OVERDRAFT_LIMIT, chargeOverdraft, quarterEnd, repayLoan, serviceLoans, takeLoan,
+} from "./finance";
+import {
+  refPrice, reorderStock, requiredStaffHours, revalueInventory, simulateShopWeek, staffHours,
+} from "./shop";
+import {
+  SCHEMA_VERSION,
+  type Account, type Applicant, type CityId, type Decision, type Entity, type Fitout, type GameState,
+  type Listing, type MenuEntry, type MenuItemId, type NewGameOptions, type NewsItem, type ReportLine,
+  type Shop, type WeekReport,
+} from "./types";
 
 export const STARTING_CASH = cents(60_000);
+export const RNG_STREAMS = ["market", "demand", "staff"] as const;
+
+function makeEntity(id: string, name: string, kind: Entity["kind"], sector: Entity["sector"], hqCity: CityId, owner: string): Entity {
+  return {
+    id, name, kind, sector, hqCity,
+    shareholders: { [owner]: 1_000_000 },
+    sharesOutstanding: 1_000_000,
+    ledger: emptyLedger(),
+    quarterPnl: {},
+    taxLossCarryforward: 0,
+    loans: [],
+    weeksInsolvent: 0,
+    bankrupt: false,
+  };
+}
 
 export function newGame(opts: NewGameOptions): GameState {
   const holdingId = "holding";
-  return {
+  const mainCompanyId = "co1";
+  const holding = makeEntity(holdingId, `${opts.companyName} Holding`, "holding", "holding", opts.startCity, "player");
+  const company = makeEntity(mainCompanyId, opts.companyName, "company", "coffee", opts.startCity, holdingId);
+  // The founder puts their savings into the operating company.
+  post(company, [["cash", STARTING_CASH], ["equity_capital", -STARTING_CASH]]);
+
+  const state: GameState = {
     schemaVersion: SCHEMA_VERSION,
     seed: opts.seed,
     week: 0,
@@ -14,30 +52,304 @@ export function newGame(opts: NewGameOptions): GameState {
     playerName: opts.playerName,
     companyName: opts.companyName,
     holdingId,
-    entities: {
-      [holdingId]: {
-        id: holdingId,
-        name: opts.companyName,
-        kind: "holding",
-        sector: "holding",
-        hqCity: opts.startCity,
-        cash: STARTING_CASH,
-        shareholders: { player: 1_000_000 },
-        sharesOutstanding: 1_000_000,
-      },
-    },
-    rng: { main: seedState(opts.seed, "main") },
+    mainCompanyId,
+    entities: { [holdingId]: holding, [mainCompanyId]: company },
+    districts: {},
+    listings: [],
+    applicants: [],
+    shops: {},
+    news: [],
+    nextId: 1,
+    gameOver: null,
+    rng: Object.fromEntries(RNG_STREAMS.map((s) => [s, seedState(opts.seed, s)])),
   };
+  const market = new Rng(state.rng.market!);
+  state.districts = createDistricts(opts.startCity, market);
+  seedListings(state, opts.startCity, market);
+  for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, opts.startCity, market));
+  state.rng.market = market.state;
+  state.news.push({ week: 0, tone: "neutral", text: `${opts.companyName} is founded in ${CITIES[opts.startCity].name} with ${"$60,000"} of savings. Find a location to open your first café.` });
+  return state;
 }
 
+// ───────────────────────── Costs helpers (shared with UI) ─────────────────────────
+
+export function fitoutCost(listing: Pick<Listing, "city" | "sizeM2">, f: Fitout) {
+  const c = CITIES[listing.city];
+  const ci = c.constructionIndex;
+  const interior = cents(listing.sizeM2 * DECOR[f.decor].costPerM2 * ci);
+  const seats = cents(f.seats * SEAT_COST * ci);
+  const equipment = cents((MACHINES[f.machine].cost + GRINDER_AND_SMALLWARES) * Math.sqrt(ci));
+  return { interior, seats, equipment, total: interior + seats + equipment };
+}
+
+export const depositFor = (rentPerWeek: Cents) => Math.round((rentPerWeek * 52 * DEPOSIT_MONTHS) / 12);
+export const maxSeats = (sizeM2: number) => Math.floor(sizeM2 * 0.6);
+
+/** Total cash needed to sign a lease and fit out (excluding opening stock). */
+export function openingCost(listing: Listing, f: Fitout) {
+  const fit = fitoutCost(listing, f);
+  const deposit = depositFor(listing.rentPerWeek);
+  return { ...fit, deposit, grandTotal: fit.total + deposit };
+}
+
+function defaultMenu(city: CityId): Record<MenuItemId, MenuEntry> {
+  return Object.fromEntries(
+    MENU_IDS.map((id) => [id, { enabled: MENU[id].enabledByDefault, price: Math.round(refPrice(CITIES[city], id) / 10) * 10 }]),
+  ) as Record<MenuItemId, MenuEntry>;
+}
+
+// ───────────────────────── Decisions ─────────────────────────
+
+function hireApplicant(state: GameState, shop: Shop, a: Applicant, hoursPerWeek: number) {
+  shop.staff.push({
+    id: `b${state.nextId++}`,
+    name: a.name,
+    skill: a.skill,
+    morale: 0.7,
+    hourlyWage: cents(CITIES[shop.city].baristaWageHourly * a.wageAsk),
+    hoursPerWeek,
+    weeksEmployed: 0,
+  });
+  state.applicants = state.applicants.filter((x) => x !== a);
+}
+
+/** Default policy: hire the best value applicants until opening hours are covered. */
+function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsItem["tone"]) => void) {
+  if (!shop.policy.autoStaff) return;
+  const need = requiredStaffHours(shop);
+  while (staffHours(shop) < need * 0.95) {
+    const pool = state.applicants.filter((a) => a.city === shop.city).sort((a, b) => b.skill / b.wageAsk - a.skill / a.wageAsk);
+    const best = pool[0];
+    if (!best) break;
+    const gap = need - staffHours(shop);
+    hireApplicant(state, shop, best, gap > 24 ? 38 : 20);
+    news(`${shop.name} hired ${best.name} (skill ${Math.round(best.skill * 100)}).`);
+  }
+}
+
+function applyDecision(state: GameState, d: Decision, warn: (t: string) => void, news: (t: string, tone?: NewsItem["tone"]) => void) {
+  const company = state.entities[state.mainCompanyId]!;
+  const shopOf = (id: string) => {
+    const s = state.shops[id];
+    if (!s) warn(`Shop ${id} not found.`);
+    return s;
+  };
+  switch (d.type) {
+    case "openShop": {
+      const listing = state.listings.find((l) => l.id === d.listingId);
+      if (!listing) return warn("That property is no longer available.");
+      const f = d.fitout;
+      if (f.seats < 0 || f.seats > maxSeats(listing.sizeM2)) return warn(`Seats must be between 0 and ${maxSeats(listing.sizeM2)}.`);
+      const cost = openingCost(listing, f);
+      if (company.ledger.cash < cost.grandTotal) return warn("Not enough cash to sign the lease and fit out this place.");
+      post(company, [["fixed_assets", cost.total], ["deposits", cost.deposit], ["cash", -cost.grandTotal]]);
+      const id = `s${state.nextId++}`;
+      state.shops[id] = {
+        id, ownerId: company.id,
+        name: d.name.trim() || `${state.companyName} #${Object.keys(state.shops).length + 1}`,
+        city: listing.city, districtId: listing.districtId, address: listing.address,
+        sizeM2: listing.sizeM2, visibility: listing.visibility, rentPerWeek: listing.rentPerWeek,
+        status: "fitting_out", weeksUntilOpen: FIT_OUT_WEEKS, openedWeek: null, hoursPerDay: 12,
+        machine: f.machine, seats: f.seats, decor: f.decor, beanTier: f.beanTier,
+        menu: defaultMenu(listing.city),
+        staff: [],
+        // The founder works the bar in their first café.
+        founderHours: Object.values(state.shops).some((x) => x.founderHours > 0) ? 0 : 45,
+        stock: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
+        policy: { stockDays: 7, autoFood: true, foodPerDay: 30, autoStaff: true },
+        marketingPerWeek: 0,
+        capex: cost.total, depreciated: 0,
+        awareness: 0, rating: 3.8, reviewCount: 0,
+        lastDailyUsage: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
+        history: [],
+      };
+      state.listings = state.listings.filter((l) => l !== listing);
+      news(`Lease signed at ${listing.address}. Fit-out takes ${FIT_OUT_WEEKS} weeks.`, "good");
+      return;
+    }
+    case "setPrice": {
+      const s = shopOf(d.shopId); if (!s) return;
+      const ref = refPrice(CITIES[s.city], d.item);
+      if (d.price < ref * 0.2 || d.price > ref * 4) return warn("Price is outside the allowed range.");
+      s.menu[d.item].price = Math.round(d.price);
+      return;
+    }
+    case "setMenuItem": { const s = shopOf(d.shopId); if (s) s.menu[d.item].enabled = d.enabled; return; }
+    case "setBeanTier": { const s = shopOf(d.shopId); if (s) s.beanTier = d.tier; return; }
+    case "setPolicy": {
+      const s = shopOf(d.shopId); if (!s) return;
+      s.policy = { ...s.policy, ...d.policy };
+      s.policy.stockDays = Math.min(21, Math.max(1, s.policy.stockDays));
+      s.policy.foodPerDay = Math.min(500, Math.max(0, Math.round(s.policy.foodPerDay)));
+      return;
+    }
+    case "setHours": { const s = shopOf(d.shopId); if (s) s.hoursPerDay = Math.min(18, Math.max(6, Math.round(d.hoursPerDay))); return; }
+    case "setMarketing": { const s = shopOf(d.shopId); if (s) s.marketingPerWeek = Math.max(0, Math.round(d.perWeek)); return; }
+    case "hire": {
+      const s = shopOf(d.shopId); if (!s) return;
+      const a = state.applicants.find((x) => x.id === d.applicantId && x.city === s.city);
+      if (!a) return warn("That applicant already found another job.");
+      hireApplicant(state, s, a, Math.min(40, Math.max(8, d.hoursPerWeek)));
+      return;
+    }
+    case "fire": {
+      const s = shopOf(d.shopId); if (!s) return;
+      const b = s.staff.find((x) => x.id === d.baristaId);
+      if (!b) return warn("Barista not found.");
+      const severance = mulRate(b.hoursPerWeek * b.hourlyWage * 2, 1 + CITIES[s.city].employerPayrollTax);
+      expense(company, "wages", severance);
+      s.staff = s.staff.filter((x) => x !== b);
+      for (const o of s.staff) o.morale = Math.max(0, o.morale - 0.05);
+      return;
+    }
+    case "setFounderHours": {
+      const s = shopOf(d.shopId); if (!s) return;
+      for (const o of Object.values(state.shops)) if (o !== s) o.founderHours = 0;
+      s.founderHours = Math.min(60, Math.max(0, Math.round(d.hours)));
+      return;
+    }
+    case "upgradeMachine": {
+      const s = shopOf(d.shopId); if (!s) return;
+      if (d.tier <= s.machine) return warn("You can only upgrade to a better machine.");
+      const cost = cents(MACHINES[d.tier].cost * Math.sqrt(CITIES[s.city].constructionIndex));
+      if (company.ledger.cash < cost) return warn("Not enough cash for that machine.");
+      post(company, [["fixed_assets", cost], ["cash", -cost]]);
+      s.capex += cost;
+      s.machine = d.tier;
+      return;
+    }
+    case "takeLoan": {
+      const r = takeLoan(state, company, d.amount, d.years);
+      if (typeof r === "string") return warn(r);
+      news(`Bank loan of $${(d.amount / 100).toLocaleString("en-US")} approved at ${(r.annualRate * 100).toFixed(1)}%.`);
+      return;
+    }
+    case "repayLoan": {
+      const err = repayLoan(company, d.loanId, d.amount);
+      if (err) warn(err);
+      return;
+    }
+  }
+}
+
+// ───────────────────────── Week resolution ─────────────────────────
+
+const PNL_LABELS: [Account, string][] = [
+  ["revenue", "Sales (excl. tax)"], ["other_income", "Other income"], ["cogs", "Ingredients"], ["spoilage", "Spoilage"],
+  ["wages", "Wages & payroll tax"], ["rent", "Rent"], ["utilities", "Utilities & insurance"], ["maintenance", "Maintenance"],
+  ["marketing", "Marketing"], ["depreciation", "Depreciation"], ["interest", "Interest"], ["fees", "Fees"],
+  ["corporate_tax", "Corporate tax"],
+];
+
 /** Pure: never mutates the input state. */
-export function resolveWeek(state: GameState, _decisions: Decision[]): { state: GameState; report: WeekReport } {
-  const next: GameState = structuredClone(state);
-  const holding = next.entities[next.holdingId]!;
-  const cashStart = holding.cash;
-  next.week += 1;
+export function resolveWeek(prev: GameState, decisions: Decision[]): { state: GameState; report: WeekReport } {
+  const state: GameState = structuredClone(prev);
+  const company = state.entities[state.mainCompanyId]!;
+  const cashStart = company.ledger.cash;
+  const warnings: string[] = [];
+  const weekNews: NewsItem[] = [];
+  const news = (text: string, tone: NewsItem["tone"] = "neutral") => weekNews.push({ week: state.week, text, tone });
+  const rng = Object.fromEntries(
+    RNG_STREAMS.map((s) => [s, new Rng(state.rng[s] ?? seedState(state.seed, s))]),
+  ) as Record<(typeof RNG_STREAMS)[number], Rng>;
+
+  if (state.gameOver) {
+    return { state, report: { week: state.week, cashStart, cashEnd: cashStart, pnl: [], netProfit: 0, shops: [], news: [], warnings: ["The game is over."] } };
+  }
+
+  for (const d of decisions) applyDecision(state, d, (t) => warnings.push(t), news);
+
+  const weekPnl: Partial<Record<Account, Cents>> = {};
+  const shopReports: WeekReport["shops"] = [];
+
+  for (const shop of Object.values(state.shops)) {
+    const owner = state.entities[shop.ownerId]!;
+    if (shop.status === "fitting_out") {
+      if (shop.weeksUntilOpen <= 0) {
+        shop.status = "open";
+        shop.openedWeek = state.week;
+        shop.awareness = 0.06 + 0.12 * shop.visibility;
+        autoStaff(state, shop, news);
+        // Opening stock: rough estimate of a first week's usage.
+        shop.lastDailyUsage = { beansG: 1800, milkMl: 12000, cups: 70, food: 0 };
+        reorderStock(shop, owner);
+        news(`🎉 ${shop.name} opens its doors in ${state.districts[shop.districtId]?.name}!`, "good");
+      } else {
+        expense(owner, "rent", shop.rentPerWeek, weekPnl);
+        shop.weeksUntilOpen -= 1;
+        continue;
+      }
+    }
+    if (shop.status !== "open") continue;
+    const res = simulateShopWeek(state, shop, owner, rng.demand);
+    for (const [k, v] of Object.entries(res.pnl)) weekPnl[k as Account] = (weekPnl[k as Account] ?? 0) + (v ?? 0);
+    for (const e of res.events) news(e, "bad");
+    shopReports.push({ shopId: shop.id, name: shop.name, kpis: res.kpis });
+  }
+
+  // End of week: restaff, restock, revalue.
+  for (const shop of Object.values(state.shops)) {
+    if (shop.status !== "open") continue;
+    autoStaff(state, shop, news);
+    reorderStock(shop, state.entities[shop.ownerId]!);
+  }
+
+  for (const e of Object.values(state.entities)) {
+    if (e.kind !== "company") continue;
+    revalueInventory(state, e);
+    serviceLoans(e, weekPnl);
+    chargeOverdraft(e, weekPnl);
+  }
+
+  const endOfQuarter = (state.week + 1) % 13 === 0;
+  const endOfYear = (state.week + 1) % 52 === 0;
+  if (endOfQuarter) {
+    for (const e of Object.values(state.entities)) {
+      if (e.kind !== "company") continue;
+      const { vat, tax } = quarterEnd(e, weekPnl);
+      news(`Quarter closed: paid $${Math.round(vat / 100).toLocaleString("en-US")} sales tax and $${Math.round(tax / 100).toLocaleString("en-US")} corporate tax.`);
+    }
+  }
+  if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
+
+  // Solvency
+  for (const e of Object.values(state.entities)) {
+    if (e.kind !== "company") continue;
+    if (e.ledger.cash < 0) {
+      e.weeksInsolvent += 1;
+      warnings.push(`${e.name} is overdrawn (${(e.ledger.cash / 100).toFixed(0)} USD). ${INSOLVENCY_WEEKS - e.weeksInsolvent} weeks until the bank pulls the plug.`);
+    } else e.weeksInsolvent = 0;
+    if (e.ledger.cash < OVERDRAFT_LIMIT || e.weeksInsolvent >= INSOLVENCY_WEEKS) {
+      e.bankrupt = true;
+      if (e.id === state.mainCompanyId) state.gameOver = { week: state.week, reason: `${e.name} went bankrupt.` };
+    }
+  }
+
+  const cities = [...new Set([state.startCity, ...Object.values(state.shops).map((s) => s.city)])];
+  tickListings(state, cities, rng.market);
+  tickApplicants(state, cities, rng.staff);
+  for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
+  state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);
+
+  for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
+  const reportWeek = state.week;
+  state.week += 1;
+
+  const pnl: ReportLine[] = PNL_LABELS
+    .filter(([a]) => (weekPnl[a] ?? 0) !== 0)
+    .map(([a, label]) => ({ label, amount: -(weekPnl[a] ?? 0) }));
   return {
-    state: next,
-    report: { week: next.week, cashStart, cashEnd: holding.cash, lines: [], news: [] },
+    state,
+    report: {
+      week: reportWeek,
+      cashStart,
+      cashEnd: company.ledger.cash,
+      pnl,
+      netProfit: profitOf(weekPnl),
+      shops: shopReports,
+      news: weekNews,
+      warnings,
+    },
   };
 }

@@ -28,6 +28,7 @@ export interface SaveMeta {
   week: number;
   companyName: string;
   city: string;
+  schemaVersion: number;
 }
 
 export const saveGame = (slot: string, state: GameState) =>
@@ -41,7 +42,7 @@ export async function loadGame(slot: string): Promise<GameState | null> {
 export async function getMeta(slot: string): Promise<SaveMeta | null> {
   const rec = await tx<{ state: GameState; savedAt: number } | undefined>("readonly", (s) => s.get(slot));
   if (!rec) return null;
-  return { slot, savedAt: rec.savedAt, week: rec.state.week, companyName: rec.state.companyName, city: rec.state.startCity };
+  return { slot, savedAt: rec.savedAt, week: rec.state.week, companyName: rec.state.companyName, city: rec.state.startCity, schemaVersion: rec.state.schemaVersion };
 }
 
 export const deleteSave = (slot: string) => tx("readwrite", (s) => s.delete(slot));

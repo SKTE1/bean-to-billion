@@ -10,3 +10,10 @@ export function weekToDate(week: number): string {
 }
 
 export const quarterOf = (week: number) => Math.floor((week % 52) / 13) + 1;
+
+/** Month index 0..11 for a game week. */
+export function monthOf(week: number): number {
+  const year = START_YEAR + Math.floor(week / 52);
+  const d = new Date(Date.UTC(year, 0, 4 + (week % 52) * 7 + 3));
+  return d.getUTCMonth();
+}

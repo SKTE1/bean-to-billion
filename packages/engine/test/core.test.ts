@@ -36,6 +36,6 @@ describe("game loop", () => {
     const { state: s1, report } = resolveWeek(s0, []);
     expect(JSON.stringify(s0)).toBe(frozen);
     expect(s1.week).toBe(1);
-    expect(report.week).toBe(1);
+    expect(report.week).toBe(0);
   });
 });

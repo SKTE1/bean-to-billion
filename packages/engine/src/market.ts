@@ -1,0 +1,118 @@
+import { cents } from "./money";
+import type { Rng } from "./rng";
+import { CITIES } from "./data/cities";
+import { DISTRICT_KINDS, DISTRICT_NAMES, DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
+import type { Applicant, CityId, DistrictState, GameState, Listing } from "./types";
+
+export function createDistricts(city: CityId, rng: Rng): Record<string, DistrictState> {
+  const c = CITIES[city];
+  const out: Record<string, DistrictState> = {};
+  DISTRICT_KINDS.forEach((kind, i) => {
+    const t = DISTRICT_TEMPLATES[kind];
+    const id = `${city}:${kind}`;
+    out[id] = {
+      id, city, kind,
+      name: DISTRICT_NAMES[city][i]!,
+      // Bigger cities don't send more people past one shop — they have more rivals.
+      footfall: Math.round(t.footfall * c.walkability * rng.range(0.9, 1.1)),
+      rentMultiplier: t.rentMultiplier,
+      competitors: Math.max(2, Math.round(t.competitors * c.sizeFactor * rng.range(0.85, 1.15))),
+      // Tougher cities have more, and better, rivals.
+      competitorQuality: Math.min(0.85, 0.36 + c.coffeeCulture * 0.18 + c.difficulty * 0.04 + rng.range(-0.04, 0.04)),
+      competitorPriceIndex: 1,
+    };
+  });
+  return out;
+}
+
+const LISTING_TARGET_PER_CITY = 7;
+
+function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean): Listing {
+  const c = CITIES[city];
+  const districts = Object.values(state.districts).filter((d) => d.city === city);
+  const d = rng.pick(districts);
+  const prime = rng.chance(0.1);
+  const visibility = prime ? rng.range(0.85, 1) : rng.range(0.3, 0.8);
+  const sizeM2 = Math.round((rng.chance(0.45) ? rng.range(25, 60) : rng.range(60, 140)) / 5) * 5;
+  // Rent: city base × district × visibility premium, monthly → weekly.
+  const monthly = c.retailRentM2Month * d.rentMultiplier * (0.75 + visibility * 0.5) * rng.range(0.92, 1.08);
+  const rentPerWeek = cents((monthly * sizeM2 * 12) / 52);
+  const street = rng.pick(STREET_NAMES[city]);
+  return {
+    id: `lst${state.nextId++}`,
+    city,
+    districtId: d.id,
+    address: `${rng.int(2, 220)} ${street}`,
+    sizeM2,
+    visibility: Math.round(visibility * 100) / 100,
+    rentPerWeek,
+    // Prime spots go fast; regular listings stay ~2–4 weeks (longer at game start).
+    weeksLeft: prime ? rng.int(1, 2) : rng.int(2, 4) + (initial ? rng.int(0, 3) : 0),
+    relists: 0,
+    prime,
+  };
+}
+
+export function seedListings(state: GameState, city: CityId, rng: Rng): void {
+  for (let i = 0; i < LISTING_TARGET_PER_CITY; i++) state.listings.push(makeListing(state, city, rng, true));
+}
+
+/**
+ * Calm weekly property market: listings age out (taken by someone else, or
+ * relisted at a discount), and ~1–2 new ones appear, so the board changes slowly.
+ */
+export function tickListings(state: GameState, cities: CityId[], rng: Rng): void {
+  const keep: Listing[] = [];
+  for (const l of state.listings) {
+    l.weeksLeft -= 1;
+    if (l.weeksLeft > 0) { keep.push(l); continue; }
+    const takenChance = l.prime ? 0.85 : 0.55;
+    if (rng.chance(takenChance) || l.relists >= 2) {
+      if (l.prime) {
+        const dist = state.districts[l.districtId];
+        state.news.push({ week: state.week, tone: "neutral", text: `Prime spot at ${l.address} (${dist?.name}) was snapped up by another business.` });
+      }
+      continue;
+    }
+    l.relists += 1;
+    l.rentPerWeek = Math.round(l.rentPerWeek * 0.95);
+    l.weeksLeft = rng.int(2, 3);
+    keep.push(l);
+  }
+  state.listings = keep;
+  for (const city of cities) {
+    const count = state.listings.filter((l) => l.city === city).length;
+    let fresh = rng.int(0, 2);
+    if (count < LISTING_TARGET_PER_CITY - 2) fresh += 1;
+    fresh = Math.max(fresh, 5 - count);
+    for (let i = 0; i < fresh && count + i < LISTING_TARGET_PER_CITY + 3; i++) {
+      state.listings.push(makeListing(state, city, rng, false));
+    }
+  }
+}
+
+const FIRST = ["Ana", "Ben", "Chloé", "Diego", "Emma", "Farah", "Gus", "Hana", "Ivo", "Jade", "Kenji", "Lena", "Malik", "Nora",
+  "Omar", "Pia", "Quinn", "Rosa", "Sami", "Tess", "Umar", "Vera", "Wes", "Ximena", "Yuki", "Zoe", "Liam", "Mia", "Noah", "Inès"];
+const LAST = ["Silva", "García", "Peeters", "Martin", "Smith", "Haddad", "Tanaka", "Nguyen", "Brown", "Rossi", "Kowalski",
+  "Dubois", "Jansen", "Costa", "Ali", "Kim", "Murphy", "Lopez", "Sato", "Walker"];
+
+export function makeApplicant(state: GameState, city: CityId, rng: Rng): Applicant {
+  const skill = Math.min(1, Math.max(0.1, rng.normal(0.45, 0.18)));
+  return {
+    id: `app${state.nextId++}`,
+    city,
+    name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`,
+    skill: Math.round(skill * 100) / 100,
+    // Better baristas ask for more.
+    wageAsk: Math.round((0.95 + skill * 0.45 + rng.range(-0.05, 0.08)) * 100) / 100,
+    weeksLeft: rng.int(2, 4),
+  };
+}
+
+export function tickApplicants(state: GameState, cities: CityId[], rng: Rng): void {
+  state.applicants = state.applicants.filter((a) => (a.weeksLeft -= 1) > 0);
+  for (const city of cities) {
+    const n = state.applicants.filter((a) => a.city === city).length;
+    for (let i = n; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
+  }
+}
