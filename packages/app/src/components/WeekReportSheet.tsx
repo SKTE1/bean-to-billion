@@ -20,7 +20,7 @@ export function WeekReportSheet() {
 
   return (
     <div className="sheet-backdrop" onClick={close}>
-      <div className="sheet safe-bottom" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet report" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="row between">
           <h2>Week {wk}, {yr}</h2>
@@ -89,7 +89,7 @@ export function WeekReportSheet() {
             : <p className="small muted">A quiet week in the coffee world.</p>}
         </div>
 
-        <button className="btn primary" onClick={close}>Continue</button>
+        <div className="sheet-foot"><button className="btn primary" onClick={close}>Continue</button></div>
       </div>
     </div>
   );

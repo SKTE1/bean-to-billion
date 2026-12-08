@@ -5,7 +5,7 @@ import { pct, usd, stars, streetOf } from "../lib/format";
 import { OperationsCard, TeamCard } from "../components/ShopCards";
 import { InteriorView } from "../components/InteriorView";
 
-export function ShopTab() {
+export function ShopTab({ shopId }: { shopId?: string } = {}) {
   const game = useApp((s) => s.game)!;
   const pending = useApp((s) => s.pending);
   const queue = useApp((s) => s.queue);
@@ -13,7 +13,7 @@ export function ShopTab() {
   const selectedId = useApp((s) => s.selectedShopId);
   const selectShop = useApp((s) => s.selectShop);
   const shops = Object.values(game.shops);
-  const shop = (selectedId && game.shops[selectedId]) || shops[0];
+  const shop = (shopId && game.shops[shopId]) || (selectedId && game.shops[selectedId]) || shops[0];
 
   if (!shop) {
     return (
@@ -51,10 +51,9 @@ export function ShopTab() {
         </div>
       )}
       <div className="row between">
-        <h2>{shop.name}</h2>
+        <span className="small muted">{shop.address} · {game.districts[shop.districtId]?.name} · {shop.sizeM2} m²</span>
         <span className="badge">{shop.status === "open" ? "OPEN" : `OPENS IN ${shop.weeksUntilOpen + 1} WK`}</span>
       </div>
-      <div className="small muted">{shop.address} · {game.districts[shop.districtId]?.name} · {shop.sizeM2} m²</div>
       <div className="interior-wrap"><InteriorView shop={shop} /></div>
 
       {last && (

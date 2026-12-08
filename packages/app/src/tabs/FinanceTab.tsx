@@ -18,7 +18,7 @@ export function FinanceTab() {
 
   return (
     <section className="stack">
-      <h2>Finance</h2>
+
       <div className="card">
         <strong>Balance sheet</strong>
         <div className="row between small"><span>Cash</span><span>{usd0(co.ledger.cash)}</span></div>

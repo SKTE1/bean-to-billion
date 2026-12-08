@@ -4,6 +4,16 @@ import { saveGame } from "./lib/saveStore";
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
+export type Department = "desk" | "finance" | "marketing" | "hr";
+/** A building / location on the city map that opens as its own page. */
+export type Place =
+  | { kind: "office"; dept: Department }
+  | { kind: "shop"; shopId: string }
+  | { kind: "bank" }
+  | { kind: "agency" }
+  | { kind: "lease"; listingId: string }
+  | { kind: "exchange" }
+  | { kind: "hub" };
 
 export const AUTOSAVE_SLOT = "autosave";
 
@@ -29,6 +39,10 @@ interface AppStore {
   busy: boolean;
   selectedShopId: string | null;
   showWeekReport: boolean;
+  place: Place | null;
+  menuOpen: boolean;
+  open: (p: Place | null) => void;
+  setMenu: (open: boolean) => void;
   selectShop: (id: string) => void;
   closeWeekReport: () => void;
   go: (screen: Screen) => void;
@@ -49,16 +63,29 @@ export const useApp = create<AppStore>((set, get) => ({
   busy: false,
   selectedShopId: null,
   showWeekReport: false,
-  selectShop: (id) => set({ selectedShopId: id }),
+  place: null,
+  menuOpen: false,
+  open: (place) => set({ place, menuOpen: false, ...(place?.kind === "shop" ? { selectedShopId: place.shopId } : {}) }),
+  setMenu: (menuOpen) => set({ menuOpen }),
+  selectShop: (id) => set({ selectedShopId: id, place: { kind: "shop", shopId: id } }),
   closeWeekReport: () => set({ showWeekReport: false }),
   go: (screen) => set({ screen }),
-  setTab: (tab) => set({ tab }),
+  // Legacy tab navigation maps onto places.
+  setTab: (tab) => {
+    const g = get().game;
+    const shopId = get().selectedShopId ?? (g ? Object.keys(g.shops)[0] : undefined);
+    const place: Place = tab === "city" ? { kind: "agency" }
+      : tab === "finance" ? { kind: "office", dept: "finance" }
+      : tab === "shop" && shopId ? { kind: "shop", shopId }
+      : tab === "shop" ? { kind: "agency" } : { kind: "office", dept: "desk" };
+    set({ tab, place, menuOpen: false });
+  },
   start: ({ city, companyName, playerName }) => {
     const game = newGame({ seed: (Math.random() * 2 ** 31) >>> 0, startCity: city, companyName, playerName });
-    set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false });
+    set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false });
     void saveGame(AUTOSAVE_SLOT, game);
   },
-  load: (game) => set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false }),
+  load: (game) => set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false }),
   queue: (...ds) => {
     let pending = [...get().pending];
     for (const d of ds) {

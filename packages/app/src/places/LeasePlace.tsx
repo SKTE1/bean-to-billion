@@ -5,17 +5,30 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { pct, shopNameFor, usd0 } from "../lib/format";
-import { Sparkline } from "./Sparkline";
+import { Sparkline } from "../components/Sparkline";
+import { PlaceFrame } from "../components/PlaceFrame";
 
-export function LeaseSheet({ listing, onClose }: { listing: Listing; onClose: () => void }) {
+export function LeasePlace({ listingId }: { listingId: string }) {
+  const game = useApp((s) => s.game)!;
+  const listing = game.listings.find((l) => l.id === listingId);
+  if (!listing) return <PlaceFrame title="Property"><p className="small muted">This property is no longer on the market.</p></PlaceFrame>;
+  return <LeaseDesigner listing={listing} />;
+}
+
+function LeaseDesigner({ listing }: { listing: Listing }) {
   const game = useApp((s) => s.game)!;
   const queue = useApp((s) => s.queue);
+  const unqueue = useApp((s) => s.unqueue);
+  const pending = useApp((s) => s.pending);
+  const open = useApp((s) => s.open);
   const company = game.entities[game.mainCompanyId]!;
   const d = game.districts[listing.districtId]!;
+  const ci = CITIES[listing.city].constructionIndex;
   const max = maxSeats(listing.sizeM2);
   const [fit, setFit] = useState<Fitout>({ machine: 2, decor: 1, seats: Math.min(max, 20), beanTier: "specialty" });
   const cost = openingCost(listing, fit);
   const forecast = useMemo(() => forecastShop(game, listing, fit), [game, listing, fit]);
+  const queued = pending.some((x) => x.type === "openShop" && x.listingId === listing.id);
 
   const buffer = 500_000; // keep $5k working capital
   const creditLeft = STARTER_LOAN_MAX - company.loans.reduce((s, l) => s + l.balance, 0);
@@ -28,27 +41,32 @@ export function LeaseSheet({ listing, onClose }: { listing: Listing; onClose: ()
     if (loan > 0) ds.push({ type: "takeLoan" as const, amount: loan, years: 5 });
     ds.push({ type: "openShop" as const, listingId: listing.id, name: shopNameFor(game.companyName, listing.address), fitout: fit });
     queue(...ds);
-    onClose();
+    open(null);
   };
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet safe-bottom" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
-        <div className="row between">
-          <div>
-            <h2>{listing.address.replace(/^\d+\s+/, "")}</h2>
-            <div className="small muted">{d.name} · {listing.sizeM2} m² · {usd0(listing.rentPerWeek)}/wk rent · visibility {pct(listing.visibility)}</div>
-          </div>
-          <button className="link" onClick={onClose}>Close</button>
-        </div>
-
+    <PlaceFrame
+      title={listing.address}
+      subtitle={`${d.name} · ${listing.sizeM2} m² · ${usd0(listing.rentPerWeek)}/wk · visibility ${pct(listing.visibility)}`}
+      icon="🔑"
+      footer={queued ? (
+        <button className="btn ghost" onClick={() => unqueue((x) => (x.type === "openShop" && x.listingId === listing.id) || x.type === "takeLoan")}>
+          Lease queued — tap to cancel<span className="btn-sub">It is signed when you play the week</span>
+        </button>
+      ) : (
+        <button className="btn primary" disabled={!affordable} onClick={sign}>
+          Sign lease · {usd0(cost.grandTotal)}
+          <span className="btn-sub">{affordable ? (loan > 0 ? `incl. ${usd0(loan)} bank loan · opens 2 weeks after signing` : "Opens 2 weeks after signing") : `Needs ${usd0(loan)} credit — ${usd0(Math.max(0, creditLeft))} available`}</span>
+        </button>
+      )}
+    >
+      <div className="stack">
         <div className="block">
           <h3>Espresso machine</h3>
           <div className="seg">
             {([1, 2, 3] as MachineTier[]).map((m) => (
               <button key={m} className={fit.machine === m ? "on" : ""} onClick={() => set({ machine: m })}>
-                {MACHINES[m].label.replace(" espresso", "")}<small>{MACHINES[m].drinksPerHour}/h · {usd0(Math.round(MACHINES[m].cost * Math.sqrt(CITIES[listing.city].constructionIndex)) * 100)}</small>
+                {MACHINES[m].label.replace(" espresso", "")}<small>{MACHINES[m].drinksPerHour}/h · {usd0(Math.round(MACHINES[m].cost * Math.sqrt(ci)) * 100)}</small>
               </button>
             ))}
           </div>
@@ -59,7 +77,7 @@ export function LeaseSheet({ listing, onClose }: { listing: Listing; onClose: ()
           <div className="seg">
             {([0, 1, 2, 3] as DecorTier[]).map((t) => (
               <button key={t} className={fit.decor === t ? "on" : ""} onClick={() => set({ decor: t })}>
-                {DECOR[t].label}<small>{usd0(Math.round(DECOR[t].costPerM2 * CITIES[listing.city].constructionIndex) * 100)}/m²</small>
+                {DECOR[t].label}<small>{usd0(Math.round(DECOR[t].costPerM2 * ci) * 100)}/m²</small>
               </button>
             ))}
           </div>
@@ -92,7 +110,6 @@ export function LeaseSheet({ listing, onClose }: { listing: Listing; onClose: ()
           <div className="row between small"><span className="muted">Equipment</span><span>{usd0(cost.equipment)}</span></div>
           <div className="row between small"><span className="muted">Rent deposit</span><span>{usd0(cost.deposit)}</span></div>
           <div className="row between"><b>Total upfront</b><b>{usd0(cost.grandTotal)}</b></div>
-          {loan > 0 && <div className="small muted">{affordable ? `Includes a ${usd0(loan)} bank loan (5 yrs)` : `Needs ${usd0(loan)} credit — you have ${usd0(Math.max(0, creditLeft))} left`}</div>}
         </div>
 
         <div className="card">
@@ -105,12 +122,7 @@ export function LeaseSheet({ listing, onClose }: { listing: Listing; onClose: ()
           </div>
           <p className="tiny muted">Estimates only — your prices, staff, rivals and events will change the outcome.</p>
         </div>
-
-        <button className="btn primary" disabled={!affordable} onClick={sign}>
-          Sign lease · {usd0(cost.grandTotal)}
-          <span className="btn-sub">Opens {2} weeks after signing</span>
-        </button>
       </div>
-    </div>
+    </PlaceFrame>
   );
 }

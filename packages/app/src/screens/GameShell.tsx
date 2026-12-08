@@ -1,57 +1,127 @@
 import { CITIES, START_YEAR } from "@b2b/engine";
-import { useApp } from "../store";
-import { TabBar } from "../components/TabBar";
+import { useApp, type Place } from "../store";
+import { CityView } from "../components/CityView";
 import { WeekReportSheet } from "../components/WeekReportSheet";
 import { usdShort } from "../lib/format";
-import { DeskTab } from "../tabs/DeskTab";
-import { ShopTab } from "../tabs/ShopTab";
-import { CityTab } from "../tabs/CityTab";
-import { FinanceTab } from "../tabs/FinanceTab";
+import { ShopPlace } from "../places/ShopPlace";
+import { OfficePlace } from "../places/OfficePlace";
+import { BankPlace } from "../places/BankPlace";
+import { AgencyPlace } from "../places/AgencyPlace";
+import { LeasePlace } from "../places/LeasePlace";
+import { LockedPlace } from "../places/LockedPlace";
 
 export function GameShell() {
   const game = useApp((s) => s.game)!;
-  const tab = useApp((s) => s.tab);
+  const place = useApp((s) => s.place);
+  const open = useApp((s) => s.open);
   const showReport = useApp((s) => s.showWeekReport);
-  const company = game.entities[game.mainCompanyId]!;
-  const city = CITIES[game.startCity];
+  const menuOpen = useApp((s) => s.menuOpen);
 
   return (
-    <div className="shell">
-      <header className="topbar safe-top">
-        <div>
-          <div className="tiny muted">{game.companyName} · {city.flag} {city.name}</div>
-          <div className={`cash ${company.ledger.cash < 0 ? "neg" : ""}`}>{usdShort(company.ledger.cash)}</div>
-        </div>
-        <WeekButton />
-      </header>
-
-      <main className="content">
-        {tab === "desk" && <DeskTab />}
-        {tab === "shop" && <ShopTab />}
-        {tab === "city" && <CityTab />}
-        {tab === "finance" && <FinanceTab />}
-      </main>
-
-      <TabBar />
+    <div className="game">
+      <CityView game={game} city={game.startCity} onOpen={open} />
+      <TopBar />
+      <BottomBar />
+      {menuOpen && <MenuSheet />}
+      {place && <PlaceView place={place} />}
       {showReport && <WeekReportSheet />}
     </div>
   );
 }
 
-/** Shows the current week; tapping it plays the week. */
-function WeekButton() {
+function PlaceView({ place }: { place: Place }) {
+  switch (place.kind) {
+    case "shop": return <ShopPlace shopId={place.shopId} />;
+    case "office": return <OfficePlace dept={place.dept} />;
+    case "bank": return <BankPlace />;
+    case "agency": return <AgencyPlace />;
+    case "lease": return <LeasePlace listingId={place.listingId} />;
+    case "exchange": return <LockedPlace which="exchange" />;
+    case "hub": return <LockedPlace which="hub" />;
+  }
+}
+
+function TopBar() {
   const game = useApp((s) => s.game)!;
   const busy = useApp((s) => s.busy);
   const pending = useApp((s) => s.pending.length);
   const nextWeek = useApp((s) => s.nextWeek);
+  const open = useApp((s) => s.open);
   const go = useApp((s) => s.go);
+  const company = game.entities[game.mainCompanyId]!;
   const weekOfYear = (game.week % 52) + 1;
   const year = START_YEAR + Math.floor(game.week / 52);
-  if (game.gameOver) return <button className="weekbtn over" onClick={() => go("title")}>Game over</button>;
   return (
-    <button className="weekbtn" disabled={busy} onClick={() => nextWeek()} aria-label="Play this week">
-      <span className="wk">W{weekOfYear} <small>{year}</small></span>
-      <span className="go">{pending > 0 ? `${pending} queued` : "play"} ›</span>
+    <header className="hud-top">
+      <button className="hud-pill cashpill" onClick={() => open({ kind: "office", dept: "finance" })}>
+        <span className="tiny muted">{game.companyName}</span>
+        <b className={company.ledger.cash < 0 ? "neg" : ""}>{usdShort(company.ledger.cash)}</b>
+      </button>
+      {game.gameOver ? (
+        <button className="weekbtn over" onClick={() => go("title")}>Game over</button>
+      ) : (
+        <button className="weekbtn" disabled={busy} onClick={() => nextWeek()} aria-label="Play this week">
+          <span className="wk">W{weekOfYear} <small>{year}</small></span>
+          <span className="go">{pending > 0 ? `${pending} queued` : "play"} ›</span>
+        </button>
+      )}
+    </header>
+  );
+}
+
+function BottomBar() {
+  const game = useApp((s) => s.game)!;
+  const open = useApp((s) => s.open);
+  const setMenu = useApp((s) => s.setMenu);
+  const city = CITIES[game.startCity];
+  const inbox = game.pendingEvents.length;
+  return (
+    <nav className="hud-bottom">
+      <button className="hud-round" onClick={() => open({ kind: "office", dept: "desk" })} aria-label="CEO desk">
+        🗂️{inbox > 0 && <i className="dot-badge">{inbox}</i>}
+      </button>
+      <div className="hud-pill citypill">
+        <span className="flag">{city.flag}</span>
+        <b>{city.name}</b>
+        <span className="tiny muted">more cities in M3</span>
+      </div>
+      <button className="hud-round" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
+    </nav>
+  );
+}
+
+function MenuSheet() {
+  const game = useApp((s) => s.game)!;
+  const open = useApp((s) => s.open);
+  const setMenu = useApp((s) => s.setMenu);
+  const go = useApp((s) => s.go);
+  const shops = Object.values(game.shops);
+  const item = (icon: string, label: string, place: Place, note?: string) => (
+    <button key={label} className="menu-item" onClick={() => open(place)}>
+      <span className="menu-icon">{icon}</span>
+      <span className="grow left"><b>{label}</b>{note && <small className="muted"> · {note}</small>}</span>
+      <span className="chev">›</span>
     </button>
+  );
+  return (
+    <div className="sheet-backdrop" onClick={() => setMenu(false)}>
+      <div className="sheet menu" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <h3>Head office</h3>
+        {item("🗂️", "CEO Desk", { kind: "office", dept: "desk" }, game.pendingEvents.length ? `${game.pendingEvents.length} decisions` : undefined)}
+        {item("📊", "Finance", { kind: "office", dept: "finance" })}
+        {item("📣", "Marketing", { kind: "office", dept: "marketing" })}
+        {item("👥", "HR", { kind: "office", dept: "hr" })}
+        <h3>Your cafés</h3>
+        {shops.length === 0 && <p className="small muted">No cafés yet — visit the real estate agency.</p>}
+        {shops.map((s) => item("☕", s.name.replace(`${game.companyName} · `, ""), { kind: "shop", shopId: s.id }, game.districts[s.districtId]?.name))}
+        <h3>City</h3>
+        {item("🏦", "Bank", { kind: "bank" })}
+        {item("🏠", "Real estate agency", { kind: "agency" }, `${game.listings.length} listings`)}
+        {item("📈", "Stock exchange", { kind: "exchange" }, "locked")}
+        {item("🚀", "Startup hub", { kind: "hub" }, "locked")}
+        <button className="btn ghost" onClick={() => { setMenu(false); go("title"); }}>Save & quit to title</button>
+      </div>
+    </div>
   );
 }

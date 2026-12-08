@@ -150,3 +150,60 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
 .card.mentor { background: #fffaf0; box-shadow: inset 0 0 0 1px #f0e2c4; }
 .mentor-face { font-size: 28px; width: 40px; height: 40px; display: grid; place-items: center; background: #fff; border-radius: 50%; border: 1px solid #f0e2c4; }
+
+/* ───────── City-map shell (pivot) ───────── */
+.game { position: fixed; inset: 0; overflow: hidden; background: #86cfe6; }
+.cityview { position: absolute; inset: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+.cityview-inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.cityview svg { display: block; }
+.mappin { transition: transform .1s; }
+.mappin:active { transform: translateY(-2px); }
+
+.hud-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--sat) + 8px) 12px 0; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; }
+.hud-top > * { pointer-events: auto; }
+.hud-pill { background: rgba(255,255,255,.96); border: 0; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.14); color: var(--text); font: inherit; }
+.cashpill { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 14px; min-height: 48px; }
+.cashpill b { font-size: 21px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hud-top .weekbtn { box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.hud-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px calc(max(var(--sab), 10px) + 6px); display: flex; gap: 10px; align-items: center; z-index: 10; }
+.hud-round { position: relative; width: 54px; height: 54px; flex: 0 0 54px; border-radius: 50%; border: 0; background: #111113; color: #fff; font-size: 22px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.citypill { flex: 1; min-height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 27px; background: #111113; color: #fff; }
+.citypill .flag { font-size: 22px; } .citypill b { font-size: 17px; } .citypill .muted { color: #a1a1aa; margin-left: auto; }
+.dot-badge { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 800; font-style: normal; display: grid; place-items: center; border: 2px solid #fff; }
+
+/* Place pages */
+.place { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; height: 100dvh; animation: slidein .2s ease-out; }
+.place-head { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: calc(var(--sat) + 6px) 16px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.back { align-self: flex-start; background: none; border: 0; font: inherit; font-weight: 650; color: var(--text); min-height: 36px; padding: 0; }
+.place-title { display: flex; align-items: center; gap: 10px; }
+.place-title h2 { font-size: 20px; }
+.place-icon { font-size: 24px; width: 42px; height: 42px; display: grid; place-items: center; background: var(--surface); border-radius: 12px; flex: 0 0 42px; }
+.place-body { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 24px; overscroll-behavior: contain; }
+.place-foot { flex: 0 0 auto; padding: 10px 16px calc(max(var(--sab), 10px) + 4px); border-top: 1px solid var(--line); background: var(--bg); }
+.place-foot .btn { width: 100%; }
+@keyframes slidein { from { transform: translateY(24px); opacity: .5; } to { transform: none; opacity: 1; } }
+
+.dept-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+.dept-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); border-radius: 12px; padding: 8px 2px; font: inherit; font-size: 12px; font-weight: 650; min-height: 56px; }
+.dept-tabs button span { font-size: 18px; }
+.dept-tabs button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+.card.tap { border: 0; font: inherit; color: var(--text); text-align: left; width: 100%; }
+.menu h3 { margin-top: 6px; }
+.menu-item { display: flex; align-items: center; gap: 12px; border: 0; background: var(--surface); border-radius: 12px; padding: 10px 12px; font: inherit; color: var(--text); min-height: 52px; width: 100%; }
+.menu-icon { font-size: 20px; width: 32px; text-align: center; }
+.locked-hero { font-size: 64px; position: relative; margin: 20px 0 8px; }
+.locked-hero span { position: absolute; right: -14px; bottom: -6px; font-size: 28px; }
+
+/* Sheets above place pages; fixed footer inside */
+.sheet-backdrop { z-index: 60; }
+.sheet { max-height: 88dvh; padding-bottom: 0; }
+.sheet.menu { padding-bottom: calc(max(var(--sab), 10px) + 10px); }
+.sheet-foot { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(max(var(--sab), 10px) + 4px); margin-top: -4px; border-top: 1px solid var(--line); }
+.sheet-foot .btn { width: 100%; }
+/* Let the scroll area shrink so header + footer always fit on screen. */
+.place-body { min-height: 0; }
+.place { height: auto; max-height: 100dvh; }
+/* Fade only — transforms in entry animations must never push fixed footers off-screen. */
+@keyframes slidein { from { opacity: .4; } to { opacity: 1; } }
+@keyframes rise { from { opacity: .5; } to { opacity: 1; } }

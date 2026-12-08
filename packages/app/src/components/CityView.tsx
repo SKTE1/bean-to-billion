@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useRef, type ReactElement } from "react";
+import { IsoBox, IsoTile, iso } from "@b2b/art";
+import type { DistrictKind, GameState } from "@b2b/engine";
+import type { Place } from "../store";
+
+// ───────────────────────── City layout ─────────────────────────
+// 4×4 blocks of 3×3 lots, separated by 1-tile roads → 16×16 tiles, with water around.
+const BLOCKS = 4;
+const STEP = 4; // 3 lots + 1 road
+const SIZE = BLOCKS * STEP;
+
+type Zone = DistrictKind | "park";
+const ZONES: Zone[][] = [
+  ["shopping", "shopping", "business", "business"],
+  ["university", "old_town", "old_town", "business"],
+  ["university", "old_town", "park", "residential"],
+  ["residential", "residential", "residential", "residential"],
+];
+
+/** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
+const LANDMARKS: Record<"office" | "bank" | "agency" | "exchange" | "hub", [number, number, number, number]> = {
+  office: [2, 1, 1, 1],
+  bank: [3, 0, 0, 2],
+  exchange: [2, 0, 1, 1],
+  agency: [1, 0, 2, 2],
+  hub: [0, 1, 1, 1],
+};
+
+const PALETTE: Record<DistrictKind, { walls: string[]; h: [number, number] }> = {
+  business: { walls: ["#bcd3e6", "#a9c1d9", "#d6dde5", "#8fb0cf", "#c9d6e2"], h: [40, 96] },
+  old_town: { walls: ["#efe2cf", "#e6c9a8", "#d9a98a", "#f2ebe0", "#c98f6b"], h: [14, 30] },
+  shopping: { walls: ["#f5f1ea", "#e8eef2", "#f3e3d3", "#dfe7ec"], h: [16, 34] },
+  university: { walls: ["#c9806a", "#b8735f", "#d9a08a", "#e8d2c0"], h: [16, 32] },
+  residential: { walls: ["#f1e6d8", "#e7d3bf", "#f6efe6", "#d9c3ad", "#efe9e1"], h: [10, 22] },
+};
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h;
+}
+
+interface Pin { key: string; x: number; y: number; z: number; icon: string; tone: "dark" | "light" | "gold" | "locked"; badge?: number; label?: string; place: Place }
+
+function districtOfBlock(game: GameState, city: string, zone: Zone) {
+  return Object.values(game.districts).find((d) => d.city === city && d.kind === zone);
+}
+
+/** Builds all static scenery + pins for the map. */
+function buildScene(game: GameState, city: string) {
+  const ground: ReactElement[] = [];
+  const things: { key: string; depth: number; node: ReactElement }[] = [];
+  const pins: Pin[] = [];
+
+  // Water + land
+  ground.push(<IsoTile key="water" x={-4} y={-4} w={SIZE + 8} d={SIZE + 8} fill="#86cfe6" />);
+  ground.push(<IsoTile key="land" x={-0.6} y={-0.6} w={SIZE + 0.2} d={SIZE + 0.2} fill="#d9dbd6" />);
+  // Roads
+  for (let i = 0; i <= BLOCKS; i++) {
+    const r = i * STEP - 1;
+    if (r >= 0) {
+      ground.push(<IsoTile key={`rx${i}`} x={r} y={-0.6} w={1} d={SIZE + 0.2} fill="#6d727a" />);
+      ground.push(<IsoTile key={`ry${i}`} x={-0.6} y={r} w={SIZE + 0.2} d={1} fill="#6d727a" />);
+    }
+  }
+  // Lane markings
+  for (let i = 1; i < BLOCKS; i++) {
+    const r = i * STEP - 0.5;
+    for (let t = 0; t < SIZE; t += 1.2) {
+      const [a, b] = iso(r, t), [c, d] = iso(r, t + 0.5);
+      ground.push(<line key={`lx${i}-${t}`} x1={a} y1={b} x2={c} y2={d} stroke="#c9ccd1" strokeWidth="0.8" />);
+      const [e, f] = iso(t, r), [g, h] = iso(t + 0.5, r);
+      ground.push(<line key={`ly${i}-${t}`} x1={e} y1={f} x2={g} y2={h} stroke="#c9ccd1" strokeWidth="0.8" />);
+    }
+  }
+
+  const shopsByDistrict = new Map<string, string[]>();
+  for (const s of Object.values(game.shops)) if (s.city === city) shopsByDistrict.set(s.districtId, [...(shopsByDistrict.get(s.districtId) ?? []), s.id]);
+  const listingsByDistrict = new Map<string, string[]>();
+  for (const l of game.listings) if (l.city === city) listingsByDistrict.set(l.districtId, [...(listingsByDistrict.get(l.districtId) ?? []), l.id]);
+
+  // Lots per district (excluding landmark lots), stable order.
+  const lots = new Map<Zone, [number, number][]>();
+  const landmarkAt = new Map<string, keyof typeof LANDMARKS>();
+  for (const [k, [bx, by, cx, cy]] of Object.entries(LANDMARKS)) landmarkAt.set(`${bx * STEP + cx},${by * STEP + cy}`, k as keyof typeof LANDMARKS);
+
+  for (let by = 0; by < BLOCKS; by++) {
+    for (let bx = 0; bx < BLOCKS; bx++) {
+      const zone = ZONES[by]![bx]!;
+      const ox = bx * STEP, oy = by * STEP;
+      ground.push(<IsoTile key={`blk${bx}${by}`} x={ox - 0.05} y={oy - 0.05} w={3.1} d={3.1} fill={zone === "park" ? "#a7d48f" : "#eceee9"} />);
+      for (let cy = 0; cy < 3; cy++) for (let cx = 0; cx < 3; cx++) {
+        const x = ox + cx, y = oy + cy;
+        if (landmarkAt.has(`${x},${y}`)) continue;
+        if (zone === "park") {
+          if (hash(`tree${x},${y}`) % 3 !== 0) {
+            const [tx, ty] = iso(x + 0.5, y + 0.5);
+            things.push({ key: `t${x}${y}`, depth: x + y + 1, node: (
+              <g key={`t${x}${y}`}><rect x={tx - 1} y={ty - 8} width="2" height="8" fill="#7a5a3c" /><circle cx={tx} cy={ty - 12} r={6} fill="#5fae5a" /><circle cx={tx - 2} cy={ty - 14} r={3} fill="#7cc46f" /></g>
+            ) });
+          }
+          continue;
+        }
+        lots.set(zone, [...(lots.get(zone) ?? []), [x, y]]);
+      }
+    }
+  }
+
+  for (const [zone, zoneLots] of lots) {
+    if (zone === "park") continue;
+    const d = districtOfBlock(game, city, zone);
+    const taken = new Set<number>();
+    const claim = (id: string) => {
+      let i = hash(id) % zoneLots.length;
+      for (let n = 0; n < zoneLots.length && taken.has(i); n++) i = (i + 1) % zoneLots.length;
+      taken.add(i);
+      return zoneLots[i]!;
+    };
+    for (const shopId of d ? shopsByDistrict.get(d.id) ?? [] : []) {
+      const shop = game.shops[shopId]!;
+      const [x, y] = claim(shopId);
+      things.push({ key: shopId, depth: x + y + 1, node: (
+        <g key={shopId}>
+          <IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={16} color="#fbf6ee" />
+          <IsoBox x={x + 0.1} y={y + 0.82} w={0.8} d={0.08} h={4} z={9} color="#e5604d" />
+          <IsoBox x={x + 0.82} y={y + 0.1} w={0.08} d={0.8} h={4} z={9} color="#e5604d" />
+        </g>
+      ) });
+      const k = shop.history.at(-1);
+      const issues = (k && k.stockoutRate > 0.05 ? 1 : 0) + (k && k.utilization > 0.95 ? 1 : 0) + (shop.staff.some((b) => b.morale < 0.4) ? 1 : 0);
+      pins.push({ key: `p${shopId}`, x: x + 0.5, y: y + 0.5, z: 22, icon: "☕", tone: "dark", badge: issues || undefined, label: shop.status === "open" ? undefined : "soon", place: { kind: "shop", shopId } });
+    }
+    for (const lid of d ? listingsByDistrict.get(d.id) ?? [] : []) {
+      const l = game.listings.find((x) => x.id === lid)!;
+      const [x, y] = claim(lid);
+      things.push({ key: lid, depth: x + y + 1, node: <IsoBox key={lid} x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={12} color="#e9e9ec" /> });
+      pins.push({ key: `p${lid}`, x: x + 0.5, y: y + 0.5, z: 18, icon: "🔑", tone: l.prime ? "gold" : "light", place: { kind: "lease", listingId: lid } });
+    }
+    const pal = PALETTE[zone];
+    zoneLots.forEach(([x, y], i) => {
+      if (taken.has(i)) return;
+      const h = hash(`${city}:${x},${y}`);
+      if (h % 9 === 0) {
+        const [tx, ty] = iso(x + 0.5, y + 0.5);
+        things.push({ key: `g${x}${y}`, depth: x + y + 1, node: <g key={`g${x}${y}`}><IsoTile x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} fill="#b6dba0" /><circle cx={tx} cy={ty - 9} r={5} fill="#5fae5a" /></g> });
+        return;
+      }
+      const height = pal.h[0] + (h % (pal.h[1] - pal.h[0]));
+      const wall = pal.walls[h % pal.walls.length]!;
+      const node = zone === "residential"
+        ? <g key={`b${x}${y}`}><IsoBox x={x + 0.12} y={y + 0.12} w={0.76} d={0.76} h={height} color={wall} /><IsoBox x={x + 0.12} y={y + 0.12} w={0.76} d={0.76} h={3} z={height} color={["#b5533c", "#8a5a44", "#6b6f78"][h % 3]!} /></g>
+        : zone === "shopping"
+          ? <g key={`b${x}${y}`}><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={height} color={wall} /><IsoBox x={x + 0.1} y={y + 0.84} w={0.8} d={0.06} h={3} z={8} color={["#e5604d", "#4fb395", "#f5c84c", "#7cc4e8"][h % 4]!} /></g>
+          : <IsoBox key={`b${x}${y}`} x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={height} color={wall} />;
+      things.push({ key: `b${x}${y}`, depth: x + y + 1, node });
+    });
+  }
+
+  // Landmarks
+  const lm = (k: keyof typeof LANDMARKS) => { const [bx, by, cx, cy] = LANDMARKS[k]; return [bx * STEP + cx, by * STEP + cy] as const; };
+  const pending = game.pendingEvents.length;
+  {
+    const [x, y] = lm("office");
+    things.push({ key: "office", depth: x + y + 1, node: <g key="office"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={34} color="#f4f4f5" /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={4} z={34} color="#111113" /></g> });
+    pins.push({ key: "pOffice", x: x + 0.5, y: y + 0.5, z: 46, icon: "🏢", tone: "dark", badge: pending || undefined, label: "Office", place: { kind: "office", dept: "desk" } });
+  }
+  {
+    const [x, y] = lm("bank");
+    things.push({ key: "bank", depth: x + y + 1, node: <g key="bank"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={22} color="#efe9dc" /><IsoBox x={x} y={y} w={1} d={1} h={5} z={22} color="#c8b88f" /></g> });
+    pins.push({ key: "pBank", x: x + 0.5, y: y + 0.5, z: 36, icon: "🏦", tone: "light", label: "Bank", place: { kind: "bank" } });
+  }
+  {
+    const [x, y] = lm("agency");
+    things.push({ key: "agency", depth: x + y + 1, node: <IsoBox key="agency" x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={18} color="#e3eef5" /> });
+    pins.push({ key: "pAgency", x: x + 0.5, y: y + 0.5, z: 30, icon: "🏠", tone: "light", label: "Real estate", place: { kind: "agency" } });
+  }
+  {
+    const [x, y] = lm("exchange");
+    things.push({ key: "exchange", depth: x + y + 1, node: <g key="exchange"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={28} color="#e7e2d6" /><IsoBox x={x} y={y} w={1} d={1} h={4} z={28} color="#9a9488" /></g> });
+    pins.push({ key: "pExchange", x: x + 0.5, y: y + 0.5, z: 40, icon: "📈", tone: "locked", label: "Exchange", place: { kind: "exchange" } });
+  }
+  {
+    const [x, y] = lm("hub");
+    things.push({ key: "hub", depth: x + y + 1, node: <IsoBox key="hub" x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={20} color="#d9e8dc" /> });
+    pins.push({ key: "pHub", x: x + 0.5, y: y + 0.5, z: 32, icon: "🚀", tone: "locked", label: "Startup hub", place: { kind: "hub" } });
+  }
+
+  things.sort((a, b) => a.depth - b.depth);
+  pins.sort((a, b) => a.x + a.y - (b.x + b.y));
+  return { ground, things, pins };
+}
+
+// ───────────────────────── View with pan & pinch zoom ─────────────────────────
+
+const [MIN_X] = iso(-4, SIZE + 4);
+const [MAX_X] = iso(SIZE + 4, -4);
+const [, MIN_Y] = iso(-4, -4);
+const [, MAX_Y] = iso(SIZE + 4, SIZE + 4);
+const VB_W = MAX_X - MIN_X;
+const VB_H = MAX_Y - MIN_Y + 110;
+
+export function CityView({ game, city, onOpen }: { game: GameState; city: string; onOpen: (p: Place) => void }) {
+  const scene = useMemo(() => buildScene(game, city), [game, city]);
+  const host = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const view = useRef({ x: 0, y: 0, s: 1, ready: false });
+  const moved = useRef(false);
+
+  useEffect(() => {
+    const el = host.current, content = inner.current;
+    if (!el || !content) return;
+    const v = view.current;
+    const apply = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      const cw = VB_W * v.s, ch = VB_H * v.s;
+      v.x = Math.min(40, Math.max(w - cw - 40, v.x));
+      v.y = Math.min(120, Math.max(h - ch - 120, v.y));
+      content.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
+    };
+    if (!v.ready) {
+      // Start zoomed in on the old town / head office, slightly right of centre so the business district peeks in.
+      v.s = 1.35;
+      const [fx] = iso(9.5, 6.5);
+      const [, fy] = iso(8, 8, 20);
+      v.x = el.clientWidth / 2 - (fx - MIN_X) * v.s;
+      v.y = el.clientHeight / 2 - (fy - (MIN_Y - 110)) * v.s;
+      v.ready = true;
+    }
+    apply();
+
+    const pts = new Map<number, { x: number; y: number }>();
+    let start = { x: 0, y: 0, vx: 0, vy: 0, dist: 0, s: 1, mx: 0, my: 0 };
+    const reset = () => {
+      const p = [...pts.values()];
+      if (p.length === 1) start = { ...start, x: p[0]!.x, y: p[0]!.y, vx: v.x, vy: v.y };
+      if (p.length === 2) {
+        const [a, b] = p as [{ x: number; y: number }, { x: number; y: number }];
+        start = { ...start, dist: Math.hypot(a.x - b.x, a.y - b.y), s: v.s, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, vx: v.x, vy: v.y };
+      }
+    };
+    const down = (e: PointerEvent) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved.current = false; reset(); };
+    const move = (e: PointerEvent) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = [...pts.values()];
+      if (p.length === 1) {
+        const dx = p[0]!.x - start.x, dy = p[0]!.y - start.y;
+        if (Math.hypot(dx, dy) > 6) moved.current = true;
+        v.x = start.vx + dx; v.y = start.vy + dy;
+      } else if (p.length === 2) {
+        moved.current = true;
+        const [a, b] = p as [{ x: number; y: number }, { x: number; y: number }];
+        const s = Math.min(3, Math.max(0.6, start.s * Math.hypot(a.x - b.x, a.y - b.y) / start.dist));
+        const rect = el.getBoundingClientRect();
+        const mx = start.mx - rect.left, my = start.my - rect.top;
+        v.x = mx - ((mx - start.vx) * s) / start.s;
+        v.y = my - ((my - start.vy) * s) / start.s;
+        v.s = s;
+      }
+      apply();
+    };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); reset(); };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const s = Math.min(3, Math.max(0.6, v.s * (e.deltaY < 0 ? 1.1 : 0.9)));
+      v.x = mx - ((mx - v.x) * s) / v.s;
+      v.y = my - ((my - v.y) * s) / v.s;
+      v.s = s;
+      apply();
+    };
+    el.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("resize", apply);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      el.removeEventListener("wheel", wheel);
+      window.removeEventListener("resize", apply);
+    };
+  }, []);
+
+  const tap = (p: Place) => { if (!moved.current) onOpen(p); };
+
+  return (
+    <div className="cityview" ref={host}>
+      <div className="cityview-inner" ref={inner} style={{ width: VB_W, height: VB_H }}>
+        <svg viewBox={`${MIN_X} ${MIN_Y - 110} ${VB_W} ${VB_H}`} width={VB_W} height={VB_H}>
+          {scene.ground}
+          {scene.things.map((t) => t.node)}
+          {scene.pins.map((p) => <MapPin key={p.key} pin={p} onTap={() => tap(p.place)} />)}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+const TONES = {
+  dark: { bg: "#111113", fg: "#ffffff", ring: "#111113" },
+  light: { bg: "#ffffff", fg: "#111113", ring: "#111113" },
+  gold: { bg: "#f5c84c", fg: "#111113", ring: "#c99a1d" },
+  locked: { bg: "#e4e4e7", fg: "#6e6e76", ring: "#a1a1aa" },
+};
+
+function MapPin({ pin, onTap }: { pin: Pin; onTap: () => void }) {
+  const [px, py] = iso(pin.x, pin.y);
+  const top = py - pin.z;
+  const t = TONES[pin.tone];
+  return (
+    <g className="mappin" onClick={onTap} style={{ cursor: "pointer" }}>
+      <ellipse cx={px} cy={py} rx={9} ry={4.5} fill="none" stroke={t.ring} strokeWidth="1.6" opacity="0.7" />
+      <line x1={px} y1={top} x2={px} y2={py} stroke={t.ring} strokeWidth="1.4" />
+      <rect x={px - 12} y={top - 26} width={24} height={24} rx={7} fill={t.bg} stroke={t.ring} strokeWidth="1.5" />
+      <path d={`M ${px - 4} ${top - 2.5} L ${px} ${top + 3} L ${px + 4} ${top - 2.5} Z`} fill={t.bg} />
+      <text x={px} y={top - 9} fontSize="13" textAnchor="middle" fill={t.fg}>{pin.icon}</text>
+      {pin.tone === "locked" && <text x={px + 10} y={top - 20} fontSize="8">🔒</text>}
+      {pin.badge ? (
+        <g><circle cx={px + 11} cy={top - 25} r={6.5} fill="#e5484d" stroke="#fff" strokeWidth="1.5" /><text x={px + 11} y={top - 22} fontSize="8" fontWeight="800" textAnchor="middle" fill="#fff">{pin.badge}</text></g>
+      ) : null}
+      {pin.label && (
+        <g>
+          <rect x={px - pin.label.length * 2.7 - 5} y={top + 4} width={pin.label.length * 5.4 + 10} height={12} rx={6} fill="rgba(255,255,255,.92)" stroke="#d4d4d8" strokeWidth="0.6" />
+          <text x={px} y={top + 12.5} fontSize="7.5" fontWeight="700" textAnchor="middle" fill="#3a3a40">{pin.label}</text>
+        </g>
+      )}
+    </g>
+  );
+}
+

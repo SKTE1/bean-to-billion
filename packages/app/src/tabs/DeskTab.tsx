@@ -12,7 +12,7 @@ export function DeskTab() {
 
   return (
     <section className="stack">
-      <h2>CEO Desk</h2>
+
 
       {game.gameOver && (
         <div className="card alert">
