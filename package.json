@@ -1,0 +1,23 @@
+{
+  "name": "bean-to-billion",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @b2b/app",
+    "build": "npm run build -w @b2b/app",
+    "test": "npm run test -w @b2b/engine",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/app --noEmit",
+    "sim": "npm run sim -w @b2b/sim-cli"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "bean-to-billion",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\npm.cmd",
+      "runtimeArgs": ["run", "dev", "-w", "@b2b/app", "--", "--port", "5180", "--strictPort"],
+      "port": 5180
+    }
+  ]
+}

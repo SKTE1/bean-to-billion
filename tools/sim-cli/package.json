@@ -1,0 +1,7 @@
+{
+  "name": "@b2b/sim-cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": { "sim": "tsx src/index.ts" }
+}
