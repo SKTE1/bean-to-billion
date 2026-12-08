@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -158,6 +158,35 @@ export interface Barista {
   weeksEmployed: number;
 }
 
+/** A store manager runs a shop: pricing, stock, staffing and small decisions. */
+export interface Manager {
+  id: string;
+  name: string;
+  skill: number; // 0..1
+  hourlyWage: Cents;
+  weeksEmployed: number;
+}
+
+export interface ManagerCandidate {
+  id: string;
+  city: CityId;
+  name: string;
+  skill: number;
+  wageAsk: number; // × city barista wage
+  weeksLeft: number;
+}
+
+export type PriceStrategy = "budget" | "match" | "premium";
+
+/** Chain-wide standards that managed shops apply every week. */
+export interface ChainTemplate {
+  priceStrategy: PriceStrategy;
+  beanTier: BeanTier;
+  hoursPerDay: number;
+  menu: Record<MenuItemId, boolean>;
+  marketingPerWeek: Cents;
+}
+
 export interface MenuEntry {
   enabled: boolean;
   /** Customer price incl. sales tax, in cents. */
@@ -217,6 +246,9 @@ export interface Shop {
   staff: Barista[];
   /** Unpaid hours the founder works here (only in one shop, max 60). */
   founderHours: number;
+  manager: Manager | null;
+  /** When managed: apply the chain template every week. */
+  followTemplate: boolean;
   stock: Stock;
   policy: ShopPolicy;
   marketingPerWeek: Cents;
@@ -301,6 +333,8 @@ export interface GameState {
   landPlots: LandPlot[];
   office: OfficeState | null;
   applicants: Applicant[];
+  managerCandidates: ManagerCandidate[];
+  template: ChainTemplate;
   shops: Record<ShopId, Shop>;
   news: NewsItem[];
   modifiers: Modifier[];
@@ -346,6 +380,10 @@ export type Decision =
   | { type: "drawCredit"; amount: Cents }
   | { type: "repayCredit"; amount: Cents }
   | { type: "enterCity"; city: CityId }
+  | { type: "hireManager"; shopId: ShopId; candidateId: string }
+  | { type: "fireManager"; shopId: ShopId }
+  | { type: "setFollowTemplate"; shopId: ShopId; on: boolean }
+  | { type: "setTemplate"; template: Partial<ChainTemplate> }
   | { type: "rentOfficeFloor"; dept: Department }
   | { type: "closeOfficeFloor"; dept: Department };
 

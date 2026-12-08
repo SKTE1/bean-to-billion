@@ -85,8 +85,56 @@ export function TeamCard({ shop }: { shop: Shop }) {
   );
 }
 
+export function ManagerCard({ shop }: { shop: Shop }) {
+  const game = useApp((s) => s.game)!;
+  const queue = useApp((s) => s.queue);
+  const pending = useApp((s) => s.pending);
+  const [open, setOpen] = useState(false);
+  const city = CITIES[shop.city];
+  const payroll = 1 + city.employerPayrollTax;
+  const m = shop.manager;
+  const follow = usePendingValue((d) => (d.type === "setFollowTemplate" && d.shopId === shop.id ? d.on : undefined), shop.followTemplate);
+  const hiring = pending.find((d) => d.type === "hireManager" && d.shopId === shop.id);
+  const leaving = pending.some((d) => d.type === "fireManager" && d.shopId === shop.id);
+  const candidates = game.managerCandidates.filter((c) => c.city === shop.city).sort((a, b) => b.skill - a.skill);
+
+  if (m) {
+    return (
+      <div className="card manager">
+        <div className="row between"><strong>👔 {m.name}</strong><span className="tiny muted">store manager · skill {Math.round(m.skill * 100)}</span></div>
+        <div className="row between small"><span className="muted">Salary</span><span>{usd0(Math.round(m.hourlyWage * 40 * payroll))}/wk incl. charges</span></div>
+        <p className="tiny muted">Runs pricing, stock, staffing and small decisions; works 20 h behind the bar.</p>
+        <div className="row between small"><span>Follow chain standards</span><Toggle on={follow} onChange={(v) => queue({ type: "setFollowTemplate", shopId: shop.id, on: v })} /></div>
+        {leaving ? <span className="tiny muted">Leaving at the end of the week</span>
+          : <button className="mini" onClick={() => { if (confirm(`Let ${m.name} go? Four weeks' notice pay.`)) queue({ type: "fireManager", shopId: shop.id }); }}>Let go</button>}
+      </div>
+    );
+  }
+  return (
+    <div className="card">
+      <div className="row between"><strong>👔 No manager</strong><span className="tiny muted">you run this café yourself</span></div>
+      <p className="tiny muted">A store manager takes over pricing, stock, staffing and small decisions, and applies your chain standards — so you can focus on growth.</p>
+      {hiring ? <span className="small">Manager hired — starts next week.</span> : (
+        <>
+          <button className="btn ghost" onClick={() => setOpen(!open)}>{open ? "Hide candidates" : `See ${candidates.length} manager candidates`}</button>
+          {open && candidates.map((c) => (
+            <div key={c.id} className="staff-row">
+              <div className="grow">
+                <div className="small"><b>{c.name}</b></div>
+                <div className="tiny muted">skill {Math.round(c.skill * 100)} · {usd0(Math.round(city.baristaWageHourly * c.wageAsk * 40 * payroll * 100))}/wk · available {c.weeksLeft} wk</div>
+              </div>
+              <button className="mini dark" onClick={() => queue({ type: "hireManager", shopId: shop.id, candidateId: c.id })}>Hire</button>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function OperationsCard({ shop }: { shop: Shop }) {
   const queue = useApp((s) => s.queue);
+  const managed = !!shop.manager && shop.followTemplate;
   const hours = usePendingValue((d) => (d.type === "setHours" && d.shopId === shop.id ? d.hoursPerDay : undefined), shop.hoursPerDay);
   const mkt = usePendingValue((d) => (d.type === "setMarketing" && d.shopId === shop.id ? d.perWeek : undefined), shop.marketingPerWeek);
   const policy = usePendingValue<ShopPolicy>(
@@ -96,10 +144,11 @@ export function OperationsCard({ shop }: { shop: Shop }) {
   return (
     <div className="card">
       <strong>Operations</strong>
-      <div className="row between small"><span>Opening hours / day</span>
+      {managed && <p className="tiny muted">Opening hours and marketing follow your chain standards.</p>}
+      <div className={`row between small ${managed ? "off" : ""}`}><span>Opening hours / day</span>
         <Stepper value={hours} step={1} min={6} max={18} format={(v) => `${v}h`} onChange={(v) => queue({ type: "setHours", shopId: shop.id, hoursPerDay: v })} />
       </div>
-      <div className="row between small"><span>Local marketing / week</span>
+      <div className={`row between small ${managed ? "off" : ""}`}><span>Local marketing / week</span>
         <Stepper value={mkt} step={5_000} min={0} max={200_000} format={(v) => usd0(v)} onChange={(v) => queue({ type: "setMarketing", shopId: shop.id, perWeek: v })} />
       </div>
       <div className="row between small"><span>Beans & cups stock</span>

@@ -5,7 +5,7 @@ import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
-export type Department = "desk" | "finance" | "marketing" | "hr" | "floors";
+export type Department = "desk" | "chain" | "finance" | "marketing" | "hr" | "floors";
 /** A building / location on the city map that opens as its own page. */
 export type Place =
   | { kind: "office"; dept: Department }
@@ -98,7 +98,8 @@ export const useApp = create<AppStore>((set, get) => ({
     if (!g) return false;
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
-    set({ game: r.state, toast: { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
+    const quiet = ok && r.news.length === 0 && ds.every((d) => d.type === "setTemplate");
+    set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     void saveGame(AUTOSAVE_SLOT, r.state);
     return ok;
@@ -145,5 +146,5 @@ export const useApp = create<AppStore>((set, get) => ({
 }));
 
 /** Saves we can open (current version, or one migrateState can upgrade). */
-export const canLoadVersion = (v: number) => v === SCHEMA_VERSION || v === 5;
+export const canLoadVersion = (v: number) => v >= 5 && v <= SCHEMA_VERSION;
 export const isCompatibleSave = (s: GameState | null) => !!s && canLoadVersion(s.schemaVersion);

@@ -46,13 +46,17 @@ export function requiredStaffHours(shop: Shop): number {
 export const FOUNDER_SKILL = 0.45;
 
 /** Paid staff hours plus the founder's own (unpaid) hours behind the counter. */
-export const staffHours = (shop: Shop) => shop.staff.reduce((s, b) => s + b.hoursPerWeek, 0) + shop.founderHours;
+/** Hours a store manager spends behind the bar each week. */
+export const MANAGER_BAR_HOURS = 20;
+
+export const staffHours = (shop: Shop) =>
+  shop.staff.reduce((s, b) => s + b.hoursPerWeek, 0) + shop.founderHours + (shop.manager ? MANAGER_BAR_HOURS : 0);
 
 /** Hours-weighted barista skill including the founder. */
 export function crewSkill(shop: Shop, withMorale: boolean): number {
   const hours = staffHours(shop);
   if (hours <= 0) return 0;
-  let sum = shop.founderHours * FOUNDER_SKILL * (withMorale ? 0.94 : 1);
+  let sum = shop.founderHours * FOUNDER_SKILL * (withMorale ? 0.94 : 1) + (shop.manager ? MANAGER_BAR_HOURS * shop.manager.skill : 0);
   for (const b of shop.staff) sum += b.skill * (withMorale ? 0.7 + 0.3 * b.morale : 1) * b.hoursPerWeek;
   return sum / hours;
 }
@@ -330,7 +334,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const shortfall = Math.max(0, 1 - hours / requiredStaffHours(shop));
   for (const b of [...shop.staff]) {
     const wageRatio = b.hourlyWage / cents(city.baristaWageHourly);
-    const target = clamp01((hasDept(state, "hr") ? 0.66 : 0.62) + (wageRatio - 1) * 1.2 - Math.max(0, utilization - 0.85) * 0.6 - shortfall * 0.5 + (satisfaction - 0.6) * 0.3);
+    const target = clamp01((hasDept(state, "hr") ? 0.66 : 0.62) + (shop.manager ? shop.manager.skill * 0.06 : 0) + (wageRatio - 1) * 1.2 - Math.max(0, utilization - 0.85) * 0.6 - shortfall * 0.5 + (satisfaction - 0.6) * 0.3);
     b.morale = clamp01(b.morale + (target - b.morale) * 0.3);
     b.skill = Math.min(1, b.skill + 0.006 * (1 - b.skill));
     b.weeksEmployed += 1;
@@ -366,11 +370,12 @@ export function reorderStock(shop: Shop, entity: Entity, state?: Pick<GameState,
   const u = unitCosts(shop, state);
   const daily = shop.lastDailyUsage;
   const days = shop.policy.stockDays;
+  const safety = 1.2 + (shop.manager ? shop.manager.skill * 0.25 : 0);
   const buy = {
     // 20% safety stock on top of the policy target.
-    beansG: Math.max(0, daily.beansG * days * 1.2 - shop.stock.beansG),
+    beansG: Math.max(0, daily.beansG * days * safety - shop.stock.beansG),
     milkMl: 0,
-    cups: Math.max(0, daily.cups * days * 1.2 - shop.stock.cups),
+    cups: Math.max(0, daily.cups * days * safety - shop.stock.cups),
   };
   const cost = cents(buy.beansG * u.beanPerG + buy.milkMl * u.milkPerMl + buy.cups * u.cup);
   if (cost <= 0) return;

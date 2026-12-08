@@ -13,3 +13,4 @@ export * from "./data/segments";
 export * from "./data/menu";
 export * from "./forecast";
 export * from "./office";
+export * from "./managers";

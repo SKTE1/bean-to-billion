@@ -2,7 +2,7 @@ import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, refPrice, type Bea
 import { IsoShop } from "@b2b/art";
 import { useApp } from "../store";
 import { pct, usd, stars, streetOf } from "../lib/format";
-import { OperationsCard, TeamCard } from "../components/ShopCards";
+import { ManagerCard, OperationsCard, TeamCard } from "../components/ShopCards";
 import { InteriorView } from "../components/InteriorView";
 
 export function ShopTab({ shopId }: { shopId?: string } = {}) {
@@ -37,6 +37,7 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
   };
   const beanQ = pending.find((d): d is Extract<Decision, { type: "setBeanTier" }> => d.type === "setBeanTier" && d.shopId === shop.id);
   const bean = beanQ ? beanQ.tier : shop.beanTier;
+  const managed = !!shop.manager && shop.followTemplate;
 
   return (
     <section className="stack">
@@ -57,9 +58,11 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
         </div>
       )}
 
-      <div className="card">
+      <ManagerCard shop={shop} />
+
+      <div className={`card ${managed ? "managed" : ""}`}>
         <strong>Menu & prices</strong>
-        <p className="tiny muted">City norm in brackets. Changes apply when you press Next Week.</p>
+        <p className="tiny muted">{managed ? `Set by chain standards (${game.template.priceStrategy} pricing) — ${shop.manager!.name} fine-tunes them on traffic.` : "City norm in brackets. Changes apply when you press Next Week."}</p>
         {MENU_IDS.map((id) => {
           const price = priceOf(id);
           const on = enabledOf(id);
@@ -67,23 +70,23 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
           return (
             <div key={id} className={`menu-row ${on ? "" : "off"}`}>
               <label className="row grow">
-                <input type="checkbox" checked={on} onChange={(e) => queue({ type: "setMenuItem", shopId: shop.id, item: id, enabled: e.target.checked })} />
+                <input type="checkbox" checked={on} disabled={managed} onChange={(e) => queue({ type: "setMenuItem", shopId: shop.id, item: id, enabled: e.target.checked })} />
                 <span>{MENU[id].label}</span>
               </label>
               <span className="tiny muted">({usd(ref)})</span>
-              <button className="step" disabled={!on} onClick={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.max(Math.round(ref * 0.2), price - 10) })}>−</button>
+              <button className="step" disabled={!on || managed} onClick={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.max(Math.round(ref * 0.2), price - 10) })}>−</button>
               <span className="price">{usd(price)}</span>
-              <button className="step" disabled={!on} onClick={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.min(ref * 4, price + 10) })}>+</button>
+              <button className="step" disabled={!on || managed} onClick={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.min(ref * 4, price + 10) })}>+</button>
             </div>
           );
         })}
       </div>
 
-      <div className="card">
+      <div className={`card ${managed ? "managed" : ""}`}>
         <strong>Beans</strong>
         <div className="seg">
           {(Object.keys(BEAN_TIERS) as BeanTier[]).map((t) => (
-            <button key={t} className={bean === t ? "on" : ""} onClick={() => queue({ type: "setBeanTier", shopId: shop.id, tier: t })}>
+            <button key={t} disabled={managed} className={bean === t ? "on" : ""} onClick={() => queue({ type: "setBeanTier", shopId: shop.id, tier: t })}>
               {BEAN_TIERS[t].label}<small>${BEAN_TIERS[t].costPerKg}/kg</small>
             </button>
           ))}

@@ -9,6 +9,7 @@ import { modProduct, tickModifiers } from "./mods";
 import { resolvePendingEvents, rollEvents } from "./events";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, payOffice, rentOfficeFloor } from "./office";
+import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
   INSOLVENCY_WEEKS, OVERDRAFT_LIMIT, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, repayCredit, repayLoan,
   serviceCreditLine, serviceLoans, takeLoan,
@@ -65,6 +66,8 @@ export function newGame(opts: NewGameOptions): GameState {
     landPlots: [],
     office: null,
     applicants: [],
+    managerCandidates: [],
+    template: defaultTemplate(),
     shops: {},
     news: [],
     modifiers: [],
@@ -81,6 +84,9 @@ export function newGame(opts: NewGameOptions): GameState {
   seedLand(state, opts.startCity, market);
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, opts.startCity, market));
   state.rng.market = market.state;
+  const staffRng = new Rng(state.rng.staff!);
+  for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, opts.startCity, staffRng));
+  state.rng.staff = staffRng.state;
   state.news.push({ week: 0, tone: "neutral", text: `${opts.companyName} is founded in ${CITIES[opts.startCity].name} with ${"$60,000"} of savings. Find a location to open your first café.` });
   return state;
 }
@@ -122,6 +128,7 @@ export function openCity(state: GameState, city: CityId): void {
   seedListings(state, city, rng);
   seedLand(state, city, rng);
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
+  for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, city, rng));
   if (!state.cities.includes(city)) state.cities.push(city);
 }
 
@@ -131,6 +138,16 @@ export function migrateState(s: GameState): GameState {
   if (s.schemaVersion === 5) {
     any.cities = [...new Set([s.startCity, ...Object.values(s.shops).map((x) => x.city)])];
     s.schemaVersion = 6;
+  }
+  if (s.schemaVersion === 6) {
+    s.managerCandidates = [];
+    for (const city of s.cities) {
+      const rng = Rng.fromSeed(s.seed, `managers:${city}`);
+      for (let i = 0; i < 3; i++) s.managerCandidates.push(makeManagerCandidate(s, city, rng));
+    }
+    s.template = defaultTemplate();
+    for (const shop of Object.values(s.shops)) { shop.manager = null; shop.followTemplate = false; }
+    s.schemaVersion = 7;
   }
   return s;
 }
@@ -148,6 +165,8 @@ export function createShop(state: GameState, listing: Listing, f: Fitout, name: 
     staff: [],
     // The founder works the bar in their first café.
     founderHours: Object.values(state.shops).some((x) => x.founderHours > 0) ? 0 : 45,
+    manager: null,
+    followTemplate: false,
     stock: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
     policy: { stockDays: 7, autoFood: true, foodPerDay: 30, autoStaff: true },
     marketingPerWeek: 0,
@@ -290,6 +309,28 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(`Paid ${fmt(before - (company.creditLine?.drawn ?? 0))} back on the credit line.`);
       return;
     }
+    case "hireManager": {
+      const s = shopOf(d.shopId); if (!s) return;
+      const err = hireManager(state, s, d.candidateId);
+      if (err) return warn(err);
+      news(`${s.manager!.name} now runs ${s.name}.`, "good");
+      return;
+    }
+    case "fireManager": {
+      const s = shopOf(d.shopId); if (!s?.manager) return warn("No manager to let go.");
+      expense(company, "wages", mulRate(s.manager.hourlyWage * 40 * 4, 1 + CITIES[s.city].employerPayrollTax)); // 4 weeks' notice
+      news(`${s.manager.name} left ${s.name}.`);
+      s.manager = null;
+      s.followTemplate = false;
+      return;
+    }
+    case "setFollowTemplate": { const s = shopOf(d.shopId); if (s) s.followTemplate = d.on && !!s.manager; return; }
+    case "setTemplate": {
+      state.template = { ...state.template, ...d.template, menu: { ...state.template.menu, ...(d.template.menu ?? {}) } };
+      state.template.hoursPerDay = Math.min(18, Math.max(6, Math.round(state.template.hoursPerDay)));
+      state.template.marketingPerWeek = Math.max(0, Math.round(state.template.marketingPerWeek));
+      return;
+    }
     case "enterCity": {
       if (state.cities.includes(d.city)) return warn("You are already active in that city.");
       const fee = cityEntryCost(d.city);
@@ -381,7 +422,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       }
     }
     if (shop.status !== "open") continue;
+    applyManagement(state, shop);
     const res = simulateShopWeek(state, shop, owner, rng.demand);
+    payManager(shop, owner, res.pnl);
+    res.kpis.profit -= managerWeeklyCost(shop);
     for (const [k, v] of Object.entries(res.pnl)) weekPnl[k as Account] = (weekPnl[k as Account] ?? 0) + (v ?? 0);
     for (const e of res.events) news(e, "bad");
     shopReports.push({ shopId: shop.id, name: shop.name, kpis: res.kpis });
@@ -434,6 +478,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickLand(state, cities, rng.market);
   tickRivals(state, cities, rng.rivals);
   tickApplicants(state, cities, rng.staff);
+  tickManagerCandidates(state, cities, rng.staff);
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
   state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);
 

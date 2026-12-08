@@ -250,3 +250,8 @@ small.block { display: block; }
 :root[data-theme="dark"] .toast.good { background: #f4f4f5; color: #111113; }
 :root[data-theme="dark"] .badge { background: #f4f4f5; color: #111113; }
 :root[data-theme="dark"] .sheet-backdrop, :root[data-theme="dark"] .modal-backdrop { background: rgba(0,0,0,.6); }
+.dept-tabs.six { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.dept-tabs.six button { font-size: 10.5px; padding: 8px 0; }
+.row.off { opacity: .45; pointer-events: none; }
+.card.managed .seg button:disabled { opacity: .55; }
+.card.manager { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--bg); }

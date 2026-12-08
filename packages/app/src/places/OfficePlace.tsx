@@ -3,6 +3,7 @@ import { useApp, type Department } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { DeskTab } from "../tabs/DeskTab";
 import { FinanceTab } from "../tabs/FinanceTab";
+import { ChainDept } from "./ChainDept";
 import { Stepper, TeamCard } from "../components/ShopCards";
 import { pct, stars, usd0 } from "../lib/format";
 
@@ -12,6 +13,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
   const floors = game.office?.floors.length ?? 0;
   const tabs: { id: Department; label: string; icon: string; locked: boolean }[] = [
     { id: "desk", label: "CEO Desk", icon: "🗂️", locked: false },
+    { id: "chain", label: "Chain", icon: "📋", locked: false },
     ...DEPARTMENT_IDS.map((d) => ({ id: d as Department, label: DEPARTMENTS[d].label, icon: DEPARTMENTS[d].icon, locked: !hasDept(game, d) })),
     { id: "floors", label: "Floors", icon: "🏢", locked: false },
   ];
@@ -21,7 +23,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
   return (
     <PlaceFrame title={floors ? "Head office" : "Office tower"}
       subtitle={floors ? `${game.office!.address} · ${floors} floor${floors > 1 ? "s" : ""} rented` : `Floors for rent in ${CITIES[game.startCity].name}'s business district`} icon="🏢">
-      <div className="dept-tabs five">
+      <div className="dept-tabs six">
         {tabs.map((t) => (
           <button key={t.id} className={`${show === t.id ? "on" : ""} ${t.locked ? "locked" : ""}`} onClick={() => open({ kind: "office", dept: t.id })}>
             <span aria-hidden>{t.locked ? "🔒" : t.icon}</span>{t.label}
@@ -30,6 +32,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
         ))}
       </div>
       {show === "desk" && <DeskTab />}
+      {show === "chain" && <ChainDept />}
       {show === "finance" && <FinanceTab />}
       {show === "marketing" && <MarketingDept />}
       {show === "hr" && <HrDept />}
