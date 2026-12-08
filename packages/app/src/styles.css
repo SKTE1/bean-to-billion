@@ -138,3 +138,13 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .choice small { color: var(--muted); font-size: 12px; }
 .choice.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .choice.on small { color: #c9c9cf; }
+.map-wrap { background: linear-gradient(#fafafa, #f2f2f4); border-radius: var(--radius); border: 1px solid var(--line); padding: 4px 4px 8px; }
+.citymap { display: block; touch-action: manipulation; }
+.legend { display: flex; gap: 14px; justify-content: center; color: var(--muted); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: -1px; }
+.dot.black { background: #111113; } .dot.gold { background: var(--butter); }
+.interior-wrap { background: linear-gradient(#fafafa, #efeff1); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; }
+.interior { display: block; }
+.barista { animation: bob 1.6s ease-in-out infinite; }
+.barista:nth-child(2n) { animation-delay: .5s; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }

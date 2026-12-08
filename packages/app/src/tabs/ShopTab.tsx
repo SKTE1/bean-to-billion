@@ -3,6 +3,7 @@ import { IsoShop } from "@b2b/art";
 import { useApp } from "../store";
 import { pct, usd, stars, streetOf } from "../lib/format";
 import { OperationsCard, TeamCard } from "../components/ShopCards";
+import { InteriorView } from "../components/InteriorView";
 
 export function ShopTab() {
   const game = useApp((s) => s.game)!;
@@ -54,7 +55,7 @@ export function ShopTab() {
         <span className="badge">{shop.status === "open" ? "OPEN" : `OPENS IN ${shop.weeksUntilOpen + 1} WK`}</span>
       </div>
       <div className="small muted">{shop.address} · {game.districts[shop.districtId]?.name} · {shop.sizeM2} m²</div>
-      <div className="center"><IsoShop width={180} /></div>
+      <div className="interior-wrap"><InteriorView shop={shop} /></div>
 
       {last && (
         <div className="card">
