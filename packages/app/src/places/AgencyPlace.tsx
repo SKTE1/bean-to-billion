@@ -7,12 +7,13 @@ const standardFit = (l: Listing): Fitout => ({ machine: 2, decor: 1, seats: Math
 
 export function AgencyPlace() {
   const game = useApp((s) => s.game)!;
+  const city = useApp((s) => s.viewCity) ?? game.startCity;
   const open = useApp((s) => s.open);
   const pending = useApp((s) => s.pending);
   const queued = new Set(pending.flatMap((d) => (d.type === "openShop" ? [d.listingId] : [])));
-  const listings = game.listings.filter((l) => l.city === game.startCity).sort((a, b) => a.rentPerWeek - b.rentPerWeek);
+  const listings = game.listings.filter((l) => l.city === city).sort((a, b) => a.rentPerWeek - b.rentPerWeek);
   return (
-    <PlaceFrame title="Coffee premises" subtitle={`${listings.length} shop units for lease in ${CITIES[game.startCity].name}`} icon="🔑">
+    <PlaceFrame title="Coffee premises" subtitle={`${listings.length} shop units for lease in ${CITIES[city].name}`} icon="🔑">
       <section className="stack">
         <p className="tiny muted">Listings stay up a few weeks — then someone else takes them. Prime spots are rare and go fast.</p>
         {listings.map((l) => {

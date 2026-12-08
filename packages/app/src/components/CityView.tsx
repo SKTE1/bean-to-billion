@@ -173,7 +173,7 @@ function buildScene(game: GameState, city: string) {
   // Landmarks
   const lm = (k: keyof typeof LANDMARKS) => { const [bx, by, cx, cy] = LANDMARKS[k]; return [bx * STEP + cx, by * STEP + cy] as const; };
   const pending = game.pendingEvents.length;
-  {
+  if (city === (game.office?.city ?? game.startCity)) {
     const [x, y] = lm("office");
     things.push({ key: "office", depth: x + y + 1, node: <g key="office"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={34} color="#f4f4f5" /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={4} z={34} color="#111113" /></g> });
     const rented = (game.office?.floors.length ?? 0) > 0;

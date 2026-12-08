@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { SCHEMA_VERSION, type GameState } from "@b2b/engine";
-import { useApp } from "../store";
+import type { GameState } from "@b2b/engine";
+import { canLoadVersion, useApp } from "../store";
 
 export function BackupCard() {
   const game = useApp((s) => s.game)!;
@@ -21,7 +21,7 @@ export function BackupCard() {
   const importSave = async (file: File) => {
     try {
       const data = JSON.parse(await file.text()) as GameState;
-      if (data.schemaVersion !== SCHEMA_VERSION || !data.entities || !data.shops) throw new Error("incompatible");
+      if (!canLoadVersion(data.schemaVersion) || !data.entities || !data.shops) throw new Error("incompatible");
       if (!confirm(`Load "${data.companyName}" (week ${data.week + 1})? Your current game is replaced.`)) return;
       load(data);
       setMsg("Backup loaded.");

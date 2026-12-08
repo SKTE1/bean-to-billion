@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { IsoShop, LogoMark } from "@b2b/art";
-import { AUTOSAVE_SLOT, useApp } from "../store";
+import { AUTOSAVE_SLOT, canLoadVersion, useApp } from "../store";
 import { getMeta, loadGame, type SaveMeta } from "../lib/saveStore";
 import { CITIES, SCHEMA_VERSION, type CityId } from "@b2b/engine";
 
@@ -27,10 +27,10 @@ export function TitleScreen() {
         <div className="title-shop"><IsoShop width={220} /></div>
       </div>
       <div className="stack">
-        {meta && meta.schemaVersion !== SCHEMA_VERSION && (
+        {meta && !canLoadVersion(meta.schemaVersion) && (
           <p className="tiny muted center">Your save is from an older preview and can't be loaded. Start a new game.</p>
         )}
-        {meta && meta.schemaVersion === SCHEMA_VERSION && (
+        {meta && canLoadVersion(meta.schemaVersion) && (
           <button className="btn primary" onClick={resume}>
             Continue
             <span className="btn-sub">
@@ -38,9 +38,9 @@ export function TitleScreen() {
             </span>
           </button>
         )}
-        <button className={meta?.schemaVersion === SCHEMA_VERSION ? "btn" : "btn primary"} onClick={() => go("newGame")}>New Game</button>
+        <button className={(meta && canLoadVersion(meta.schemaVersion)) ? "btn" : "btn primary"} onClick={() => go("newGame")}>New Game</button>
       </div>
-      <p className="tiny muted center">v0.3.1 · City map</p>
+      <p className="tiny muted center">v0.4.0 · M3a</p>
     </main>
   );
 }

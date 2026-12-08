@@ -3,6 +3,7 @@ import { useApp, type Place } from "../store";
 import { CityView } from "../components/CityView";
 import { WeekReportSheet } from "../components/WeekReportSheet";
 import { Toast } from "../components/Toast";
+import { CitySheet } from "../components/CitySheet";
 import { usdShort } from "../lib/format";
 import { ShopPlace } from "../places/ShopPlace";
 import { OfficePlace } from "../places/OfficePlace";
@@ -19,13 +20,16 @@ export function GameShell() {
   const open = useApp((s) => s.open);
   const showReport = useApp((s) => s.showWeekReport);
   const menuOpen = useApp((s) => s.menuOpen);
+  const citySheet = useApp((s) => s.citySheet);
+  const viewCity = useApp((s) => s.viewCity) ?? game.startCity;
 
   return (
     <div className="game">
-      <CityView game={game} city={game.startCity} onOpen={open} />
+      <CityView key={viewCity} game={game} city={viewCity} onOpen={open} />
       <TopBar />
       <BottomBar />
       {menuOpen && <MenuSheet />}
+      {citySheet && <CitySheet />}
       {place && <PlaceView place={place} />}
       {showReport && <WeekReportSheet />}
       <Toast />
@@ -79,18 +83,19 @@ function BottomBar() {
   const game = useApp((s) => s.game)!;
   const open = useApp((s) => s.open);
   const setMenu = useApp((s) => s.setMenu);
-  const city = CITIES[game.startCity];
+  const setCitySheet = useApp((s) => s.setCitySheet);
+  const city = CITIES[useApp((s) => s.viewCity) ?? game.startCity];
   const inbox = game.pendingEvents.length;
   return (
     <nav className="hud-bottom">
       <button className="hud-round" onClick={() => open({ kind: "office", dept: "desk" })} aria-label="CEO desk">
         🗂️{inbox > 0 && <i className="dot-badge">{inbox}</i>}
       </button>
-      <div className="hud-pill citypill">
+      <button className="hud-pill citypill" onClick={() => setCitySheet(true)}>
         <span className="flag">{city.flag}</span>
         <b>{city.name}</b>
-        <span className="tiny muted">more cities in M3</span>
-      </div>
+        <span className="tiny muted">{game.cities.length} {game.cities.length === 1 ? "city" : "cities"} ▾</span>
+      </button>
       <button className="hud-round" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
     </nav>
   );

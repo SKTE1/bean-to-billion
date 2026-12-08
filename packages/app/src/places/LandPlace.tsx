@@ -21,6 +21,7 @@ const FIT: Record<DistrictKind, Record<BestUse, number>> = {
 
 export function PlotPlace({ plotId }: { plotId: string }) {
   const game = useApp((s) => s.game)!;
+  const city = useApp((s) => s.viewCity) ?? game.startCity;
   const plot = game.landPlots.find((p) => p.id === plotId);
   if (!plot) return <PlaceFrame title="Land"><p className="small muted">This plot has been sold.</p></PlaceFrame>;
   const d = game.districts[plot.districtId]!;
@@ -58,10 +59,11 @@ export function PlotPlace({ plotId }: { plotId: string }) {
 
 export function LandListPlace() {
   const game = useApp((s) => s.game)!;
+  const city = useApp((s) => s.viewCity) ?? game.startCity;
   const open = useApp((s) => s.open);
-  const plots: LandPlot[] = game.landPlots.filter((p) => p.city === game.startCity);
+  const plots: LandPlot[] = game.landPlots.filter((p) => p.city === city);
   return (
-    <PlaceFrame title="Development land" subtitle={`${plots.length} plots for sale in ${CITIES[game.startCity].name}`} icon="🏗️">
+    <PlaceFrame title="Development land" subtitle={`${plots.length} plots for sale in ${CITIES[city].name}`} icon="🏗️">
       <section className="stack">
         <p className="tiny muted">Build offices, apartments, malls or hotels to rent out. Development unlocks with the property sector (M5) — plots already come and go.</p>
         {plots.map((p) => (

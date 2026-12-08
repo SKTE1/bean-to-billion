@@ -54,6 +54,7 @@ export function newGame(opts: NewGameOptions): GameState {
     seed: opts.seed,
     week: 0,
     startCity: opts.startCity,
+    cities: [opts.startCity],
     playerName: opts.playerName,
     companyName: opts.companyName,
     holdingId,
@@ -109,6 +110,29 @@ function defaultMenu(city: CityId): Record<MenuItemId, MenuEntry> {
   return Object.fromEntries(
     MENU_IDS.map((id) => [id, { enabled: MENU[id].enabledByDefault, price: Math.round(refPrice(CITIES[city], id) / 10) * 10 }]),
   ) as Record<MenuItemId, MenuEntry>;
+}
+
+/** Market-entry cost for a new city: permits, legal set-up, local scouting. */
+export const cityEntryCost = (city: CityId): Cents => cents(6000 * CITIES[city].constructionIndex);
+
+/** Creates districts, listings, land and an applicant pool for a city. Deterministic per seed + city. */
+export function openCity(state: GameState, city: CityId): void {
+  const rng = Rng.fromSeed(state.seed, `city:${city}`);
+  Object.assign(state.districts, createDistricts(city, rng));
+  seedListings(state, city, rng);
+  seedLand(state, city, rng);
+  for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
+  if (!state.cities.includes(city)) state.cities.push(city);
+}
+
+/** Upgrade older saves in place. */
+export function migrateState(s: GameState): GameState {
+  const any = s as GameState & { cities?: CityId[] };
+  if (s.schemaVersion === 5) {
+    any.cities = [...new Set([s.startCity, ...Object.values(s.shops).map((x) => x.city)])];
+    s.schemaVersion = 6;
+  }
+  return s;
 }
 
 /** Builds a new (fitting-out) shop for a listing. Does not book any money. */
@@ -266,6 +290,15 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(`Paid ${fmt(before - (company.creditLine?.drawn ?? 0))} back on the credit line.`);
       return;
     }
+    case "enterCity": {
+      if (state.cities.includes(d.city)) return warn("You are already active in that city.");
+      const fee = cityEntryCost(d.city);
+      if (company.ledger.cash < fee) return warn(`Entering ${CITIES[d.city].name} costs ${fmt(fee)} (permits, lawyers, scouting).`);
+      expense(company, "fees", fee);
+      openCity(state, d.city);
+      news(`${CITIES[d.city].flag} ${state.companyName} entered ${CITIES[d.city].name}. Scouts found ${state.listings.filter((l) => l.city === d.city).length} shop units for lease.`, "good");
+      return;
+    }
     case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, (t) => news(t, "good")); if (err) warn(err); return; }
     case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept); if (err) return warn(err); news(`Office floor given up; deposit returned.`); return; }
     case "repayLoan": {
@@ -394,7 +427,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     }
   }
 
-  const cities = [...new Set([state.startCity, ...Object.values(state.shops).map((s) => s.city)])];
+  const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
   tickModifiers(state);
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);

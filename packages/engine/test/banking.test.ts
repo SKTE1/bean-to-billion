@@ -75,3 +75,26 @@ describe("land plots", () => {
     }
   });
 });
+
+describe("multiple cities", () => {
+  it("enters a new city with its own districts, listings and land", () => {
+    const s0 = fresh();
+    const r = applyInstant(s0, [{ type: "enterCity", city: "madrid" }]);
+    expect(r.warnings).toEqual([]);
+    const s = r.state;
+    expect(s.cities).toEqual(["lisbon", "madrid"]);
+    expect(Object.values(s.districts).filter((d) => d.city === "madrid")).toHaveLength(5);
+    expect(s.listings.some((l) => l.city === "madrid")).toBe(true);
+    expect(s.landPlots.some((l) => l.city === "madrid")).toBe(true);
+    expect(s.entities.co1!.ledger.cash).toBeLessThan(s0.entities.co1!.ledger.cash);
+    expect(sum(s)).toBe(0);
+    // markets keep ticking in both cities
+    let t = s;
+    for (let i = 0; i < 10; i++) t = resolveWeek(t, []).state;
+    expect(t.listings.filter((l) => l.city === "madrid").length).toBeGreaterThanOrEqual(5);
+  });
+  it("refuses to enter twice", () => {
+    const s = applyInstant(fresh(), [{ type: "enterCity", city: "madrid" }]).state;
+    expect(applyInstant(s, [{ type: "enterCity", city: "madrid" }]).warnings.length).toBe(1);
+  });
+});

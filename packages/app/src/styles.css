@@ -214,3 +214,7 @@ details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .fit-row { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10px; align-items: center; min-height: 30px; }
 .toast { position: fixed; left: 16px; right: 16px; top: calc(var(--sat) + 66px); z-index: 80; padding: 12px 14px; border-radius: 14px; font-weight: 650; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); animation: fade .15s ease-out; }
 .toast.good { background: #111113; color: #fff; } .toast.bad { background: #e5484d; color: #fff; }
+.menu-item.static { cursor: default; }
+.menu-item.current { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--bg); }
+small.block { display: block; }
+.citypill { border: 0; font: inherit; text-align: left; }

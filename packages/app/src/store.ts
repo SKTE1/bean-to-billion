@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
 import { saveGame } from "./lib/saveStore";
 
 export type Screen = "title" | "newGame" | "game";
@@ -44,6 +44,10 @@ interface AppStore {
   place: Place | null;
   menuOpen: boolean;
   toast: { text: string; tone: "good" | "bad" } | null;
+  viewCity: CityId | null;
+  citySheet: boolean;
+  setViewCity: (c: CityId) => void;
+  setCitySheet: (open: boolean) => void;
   /** Apply decisions immediately (bank, office floors) and show the outcome. */
   act: (...d: Decision[]) => boolean;
   open: (p: Place | null) => void;
@@ -71,6 +75,10 @@ export const useApp = create<AppStore>((set, get) => ({
   place: null,
   menuOpen: false,
   toast: null,
+  viewCity: null,
+  citySheet: false,
+  setViewCity: (viewCity) => set({ viewCity, citySheet: false, place: null }),
+  setCitySheet: (citySheet) => set({ citySheet }),
   act: (...ds) => {
     const g = get().game;
     if (!g) return false;
@@ -98,10 +106,10 @@ export const useApp = create<AppStore>((set, get) => ({
   },
   start: ({ city, companyName, playerName }) => {
     const game = newGame({ seed: (Math.random() * 2 ** 31) >>> 0, startCity: city, companyName, playerName });
-    set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false });
+    set({ game, viewCity: null, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false });
     void saveGame(AUTOSAVE_SLOT, game);
   },
-  load: (game) => set({ game, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false }),
+  load: (game) => set({ game: migrateState(game), viewCity: null, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false }),
   queue: (...ds) => {
     let pending = [...get().pending];
     for (const d of ds) {
@@ -121,4 +129,6 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 }));
 
-export const isCompatibleSave = (s: GameState | null) => !!s && s.schemaVersion === SCHEMA_VERSION;
+/** Saves we can open (current version, or one migrateState can upgrade). */
+export const canLoadVersion = (v: number) => v === SCHEMA_VERSION || v === 5;
+export const isCompatibleSave = (s: GameState | null) => !!s && canLoadVersion(s.schemaVersion);

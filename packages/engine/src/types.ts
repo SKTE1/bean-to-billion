@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -288,6 +288,8 @@ export interface GameState {
   seed: number;
   week: number; // 0-based week index since start
   startCity: CityId;
+  /** Cities where the company is active (has entered the market). */
+  cities: CityId[];
   playerName: string;
   companyName: string;
   holdingId: EntityId;
@@ -343,6 +345,7 @@ export type Decision =
   | { type: "openCreditLine"; limit: Cents }
   | { type: "drawCredit"; amount: Cents }
   | { type: "repayCredit"; amount: Cents }
+  | { type: "enterCity"; city: CityId }
   | { type: "rentOfficeFloor"; dept: Department }
   | { type: "closeOfficeFloor"; dept: Department };
 
