@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -89,7 +89,7 @@ export interface DistrictState {
   /** Daily passers-by who are potential coffee buyers. */
   footfall: number;
   rentMultiplier: number;
-  /** Number of rival cafés (abstract until named rivals arrive in M3). */
+  /** Number of independent rival cafés (named chain stores live in GameState.rivalChains). */
   competitors: number;
   /** The district's long-run rival count; openings/closures drift around it. */
   baseCompetitors: number;
@@ -265,6 +265,53 @@ export interface Shop {
   history: ShopKpis[];
 }
 
+// ───────────────────────── Rival chains & market ─────────────────────────
+
+export type RivalArchetype = "giant" | "aggressive" | "budget" | "premium" | "specialty";
+
+export interface RivalStore {
+  id: string;
+  city: CityId;
+  districtId: string;
+  openedWeek: number;
+  /** Estimated customers per day last week. */
+  visitsPerDay: number;
+  /** Rent + staff + overheads per week; set from the first week of trading. */
+  fixedWeek: Cents;
+  /** Consecutive loss-making weeks. */
+  weeksLoss: number;
+}
+
+/** A named AI-run coffee chain. */
+export interface RivalChain {
+  id: string;
+  name: string;
+  archetype: RivalArchetype;
+  quality: number;
+  basePriceIndex: number;
+  /** Abstract treasury in cents (profits minus openings/campaigns). */
+  cash: Cents;
+  brand: Partial<Record<CityId, number>>;
+  stores: RivalStore[];
+  /** Active price cuts per city: factor on price and weeks left. */
+  priceCuts: Partial<Record<CityId, { factor: number; weeksLeft: number }>>;
+  /** First week a new price war may start. */
+  warCooldownUntil: number;
+  lastWeekProfit: Cents;
+  status: "active" | "defunct";
+}
+
+/** Café market of one city, estimated weekly (customers per day). */
+export interface CityMarket {
+  week: number;
+  totalPerDay: number;
+  playerPerDay: number;
+  independentsPerDay: number;
+  chains: Record<string, number>;
+  /** Your market share over time. */
+  history: { week: number; share: number }[];
+}
+
 // ───────────────────────── Events & modifiers ─────────────────────────
 
 export type ModKind =
@@ -336,6 +383,10 @@ export interface GameState {
   managerCandidates: ManagerCandidate[];
   template: ChainTemplate;
   shops: Record<ShopId, Shop>;
+  rivalChains: Record<string, RivalChain>;
+  market: Partial<Record<CityId, CityMarket>>;
+  /** Your brand awareness per city, 0..1. */
+  brand: Partial<Record<CityId, number>>;
   news: NewsItem[];
   modifiers: Modifier[];
   pendingEvents: PendingEvent[];

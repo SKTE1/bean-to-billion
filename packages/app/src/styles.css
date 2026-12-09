@@ -296,3 +296,20 @@ small.block { display: block; }
 .citypill:active, .cashpill:active, .step:active, .dept-tabs button:active, .chip:active, .card.tap:active { transform: scale(.95); }
 .mappin:active { transform: translateY(-3px) scale(1.06); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ── Market & rivals ── */
+.share-big { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 6px; }
+.share-big b { font-size: 30px; letter-spacing: -.02em; }
+.sharebar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--surface-2); }
+.sharebar i { display: block; height: 100%; border-right: 1px solid var(--bg); }
+.share-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--muted); }
+.share-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.share-legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.card.rival { border-left: 4px solid var(--line); }
+.card .dot { margin-right: 7px; }
+.rival-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 8px 0 6px; }
+.rival-stats div { display: flex; flex-direction: column; background: var(--surface-2); border-radius: 8px; padding: 6px 4px; text-align: center; }
+.rival-stats small { color: var(--muted); font-size: 10px; }
+.rival-stats b { font-size: 13px; }
+.rival-stats em { font-style: normal; font-size: 9.5px; color: var(--neg); font-weight: 700; }
+.rival-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }

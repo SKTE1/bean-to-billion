@@ -7,6 +7,7 @@ import {
 import { closeYear, emptyLedger, expense, post, profitOf } from "./ledger";
 import { modProduct, tickModifiers } from "./mods";
 import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
+import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, payOffice, rentOfficeFloor } from "./office";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
@@ -69,6 +70,9 @@ export function newGame(opts: NewGameOptions): GameState {
     managerCandidates: [],
     template: defaultTemplate(),
     shops: {},
+    rivalChains: {},
+    market: {},
+    brand: {},
     news: [],
     modifiers: [],
     pendingEvents: [],
@@ -82,6 +86,7 @@ export function newGame(opts: NewGameOptions): GameState {
   state.districts = createDistricts(opts.startCity, market);
   seedListings(state, opts.startCity, market);
   seedLand(state, opts.startCity, market);
+  seedChains(state, opts.startCity);
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, opts.startCity, market));
   state.rng.market = market.state;
   const staffRng = new Rng(state.rng.staff!);
@@ -127,6 +132,7 @@ export function openCity(state: GameState, city: CityId): void {
   Object.assign(state.districts, createDistricts(city, rng));
   seedListings(state, city, rng);
   seedLand(state, city, rng);
+  seedChains(state, city);
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
   for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, city, rng));
   if (!state.cities.includes(city)) state.cities.push(city);
@@ -148,6 +154,13 @@ export function migrateState(s: GameState): GameState {
     s.template = defaultTemplate();
     for (const shop of Object.values(s.shops)) { shop.manager = null; shop.followTemplate = false; }
     s.schemaVersion = 7;
+  }
+  if (s.schemaVersion === 7) {
+    s.rivalChains = {};
+    s.market = {};
+    s.brand = {};
+    for (const city of s.cities) seedChains(s, city);
+    s.schemaVersion = 8;
   }
   return s;
 }
@@ -412,7 +425,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       if (shop.weeksUntilOpen <= 0) {
         shop.status = "open";
         shop.openedWeek = state.week;
-        shop.awareness = 0.06 + 0.12 * shop.visibility;
+        shop.awareness = openingAwareness(state, shop);
         autoStaff(state, shop, news);
         // Opening stock: rough estimate of a first week's usage.
         shop.lastDailyUsage = { beansG: 1800, milkMl: 12000, cups: 70, food: 0 };
@@ -480,6 +493,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);
   tickLand(state, cities, rng.market);
+  tickMarket(state, cities);
+  tickChains(state, cities, rng.rivals);
   tickRivals(state, cities, rng.rivals);
   tickApplicants(state, cities, rng.staff);
   tickManagerCandidates(state, cities, rng.staff);

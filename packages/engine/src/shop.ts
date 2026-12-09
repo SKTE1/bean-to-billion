@@ -11,6 +11,7 @@ import { expense, post } from "./ledger";
 import { monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
 import { hasDept } from "./finance";
+import { rivalWeight } from "./rivals";
 import type {
   Account, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
 } from "./types";
@@ -172,7 +173,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     const occasionsPerDay = passersPerDay * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
-    const share = eu / (eu + district.competitors + ownNeighbours);
+    const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
     const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * modProduct(state, shop, `demand:${s}`);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;

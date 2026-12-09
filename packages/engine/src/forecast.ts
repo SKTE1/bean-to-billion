@@ -3,6 +3,7 @@ import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import { emptyLedger } from "./ledger";
 import { createShop, openingCost } from "./game";
+import { openingAwareness } from "./rivals";
 import { reorderStock, requiredStaffHours, simulateShopWeek, staffHours } from "./shop";
 import type { Entity, Fitout, GameState, Listing } from "./types";
 
@@ -26,7 +27,7 @@ export function forecastShop(state: GameState, listing: Listing, fitout: Fitout,
   const sandbox: GameState = { ...state, shops: { ...state.shops }, nextId: state.nextId };
   const shop = createShop(sandbox, listing, fitout, "forecast", "forecast");
   shop.status = "open";
-  shop.awareness = 0.06 + 0.12 * shop.visibility;
+  shop.awareness = openingAwareness(state, shop);
   const entity: Entity = {
     id: "forecast", name: "forecast", kind: "company", sector: "coffee", hqCity: listing.city,
     shareholders: {}, sharesOutstanding: 1, ledger: emptyLedger(), quarterPnl: {}, taxLossCarryforward: 0,

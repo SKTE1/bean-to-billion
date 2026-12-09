@@ -4,6 +4,7 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { DeskTab } from "../tabs/DeskTab";
 import { FinanceTab } from "../tabs/FinanceTab";
 import { ChainDept } from "./ChainDept";
+import { MarketDept } from "./MarketDept";
 import { Stepper, TeamCard } from "../components/ShopCards";
 import { pct, stars, usd0 } from "../lib/format";
 
@@ -14,6 +15,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
   const tabs: { id: Department; label: string; icon: string; locked: boolean }[] = [
     { id: "desk", label: "CEO Desk", icon: "🗂️", locked: false },
     { id: "chain", label: "Chain", icon: "📋", locked: false },
+    { id: "market", label: "Rivals", icon: "🥊", locked: false },
     ...DEPARTMENT_IDS.map((d) => ({ id: d as Department, label: DEPARTMENTS[d].label, icon: DEPARTMENTS[d].icon, locked: !hasDept(game, d) })),
     { id: "floors", label: "Floors", icon: "🏢", locked: false },
   ];
@@ -23,7 +25,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
   return (
     <PlaceFrame title={floors ? "Head office" : "Office tower"}
       subtitle={floors ? `${game.office!.address} · ${floors} floor${floors > 1 ? "s" : ""} rented` : `Floors for rent in ${CITIES[game.startCity].name}'s business district`} icon="🏢">
-      <div className="dept-tabs six">
+      <div className="dept-tabs">
         {tabs.map((t) => (
           <button key={t.id} className={`${show === t.id ? "on" : ""} ${t.locked ? "locked" : ""}`} onClick={() => open({ kind: "office", dept: t.id })}>
             <span aria-hidden>{t.locked ? "🔒" : t.icon}</span>{t.label}
@@ -33,6 +35,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
       </div>
       {show === "desk" && <DeskTab />}
       {show === "chain" && <ChainDept />}
+      {show === "market" && <MarketDept />}
       {show === "finance" && <FinanceTab />}
       {show === "marketing" && <MarketingDept />}
       {show === "hr" && <HrDept />}
@@ -86,7 +89,7 @@ function MarketingDept() {
     <section className="stack">
       <div className="card">
         <div className="row between"><strong>Marketing budget</strong><span>{usd0(total)}/wk</span></div>
-        <p className="tiny muted">Your marketing team makes every dollar work 25% harder. City-wide brand campaigns arrive with the chain update (M3).</p>
+        <p className="tiny muted">Your marketing team makes every dollar work 25% harder. Your city brand (see Rivals) grows with marketing too.</p>
       </div>
       {shops.length === 0 && <p className="small muted">Open a café first.</p>}
       {shops.map((s) => (

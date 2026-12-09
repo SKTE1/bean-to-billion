@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  BEAN_TIERS, CITIES, DECOR, DISTRICT_TEMPLATES, MACHINES, forecastShop, maxSeats, openingCost,
+  BEAN_TIERS, CITIES, DECOR, DISTRICT_TEMPLATES, MACHINES, chainStoresIn, forecastShop, maxSeats, openingCost, rivalCount,
   type BeanTier, type DecorTier, type Fitout, type Listing, type MachineTier,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -59,7 +59,7 @@ function LeaseDesigner({ listing }: { listing: Listing }) {
         <div className="lease-dash">
           <div className="big"><small>Foot traffic</small><b>{(passers / 1000).toFixed(1)}k</b><small>people/day past the door</small></div>
           <div><small>Rent</small><b>{usd0(rentMonth)}</b><small>per month</small></div>
-          <div><small>Rival cafés</small><b>{d.competitors}</b><small>in {d.name}</small></div>
+          <div><small>Rival cafés</small><b>{rivalCount(game, d.id)}</b><small>{chainStoresIn(game, d.id).length ? `${chainStoresIn(game, d.id).reduce((a, x) => a + x.count, 0)} from chains` : `in ${d.name}`}</small></div>
           <div><small>Visibility</small><b>{pct(listing.visibility)}</b><small>{listing.prime ? "prime corner" : listing.visibility > 0.65 ? "main street" : "side street"}</small></div>
           <div><small>Size</small><b>{listing.sizeM2} m²</b><small>max {max} seats</small></div>
           <div className="wide"><small>Who walks here</small><b className="segs">{topSegments.join(" · ")}</b></div>

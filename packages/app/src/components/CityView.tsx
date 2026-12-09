@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactElement } from "react";
 import { IsoBox, IsoTile, iso } from "@b2b/art";
-import type { DistrictKind, GameState } from "@b2b/engine";
+import { chainDef, type DistrictKind, type GameState } from "@b2b/engine";
 import type { Place } from "../store";
 
 // ───────────────────────── City layout ─────────────────────────
@@ -50,6 +50,7 @@ function buildScene(game: GameState, city: string) {
   const ground: ReactElement[] = [];
   const things: { key: string; depth: number; node: ReactElement }[] = [];
   const pins: Pin[] = [];
+  const signs: { key: string; x: number; y: number; color: string; letter: string }[] = [];
 
   // Water + land
   ground.push(<IsoTile key="water" x={-4} y={-4} w={SIZE + 8} d={SIZE + 8} fill="#86cfe6" />);
@@ -150,6 +151,23 @@ function buildScene(game: GameState, city: string) {
       ) });
       pins.push({ key: `p${pid}`, x: x + 0.5, y: y + 0.5, z: 22, icon: "🏗️", tone: "land", place: { kind: "plot", plotId: pid } });
     }
+    // Rival chain cafés take whatever lots are still free.
+    for (const chain of Object.values(game.rivalChains ?? {})) {
+      if (chain.status !== "active" || !d) continue;
+      const color = chainDef(chain.id)?.color ?? "#777";
+      for (const st of chain.stores) {
+        if (st.districtId !== d.id || taken.size >= zoneLots.length) continue;
+        const [x, y] = claim(st.id);
+        things.push({ key: st.id, depth: x + y + 1, node: (
+          <g key={st.id}>
+            <IsoBox x={x + 0.12} y={y + 0.12} w={0.76} d={0.76} h={14} color="#f2f0ec" />
+            <IsoBox x={x + 0.12} y={y + 0.82} w={0.76} d={0.08} h={4} z={8} color={color} />
+            <IsoBox x={x + 0.82} y={y + 0.12} w={0.08} d={0.76} h={4} z={8} color={color} />
+          </g>
+        ) });
+        signs.push({ key: st.id, x: x + 0.5, y: y + 0.5, color, letter: chain.name[0]! });
+      }
+    }
     const pal = PALETTE[zone];
     zoneLots.forEach(([x, y], i) => {
       if (taken.has(i)) return;
@@ -198,7 +216,7 @@ function buildScene(game: GameState, city: string) {
 
   things.sort((a, b) => a.depth - b.depth);
   pins.sort((a, b) => a.x + a.y - (b.x + b.y));
-  return { ground, things, pins };
+  return { ground, things, pins, signs };
 }
 
 // ───────────────────────── View with pan & pinch zoom ─────────────────────────
@@ -305,6 +323,15 @@ export function CityView({ game, city, onOpen }: { game: GameState; city: string
         <svg viewBox={`${MIN_X} ${MIN_Y - 110} ${VB_W} ${VB_H}`} width={VB_W} height={VB_H}>
           {scene.ground}
           {scene.things.map((t) => t.node)}
+          {scene.signs.map((g) => {
+            const [sx, sy] = iso(g.x, g.y);
+            return (
+              <g key={`sg${g.key}`} className="mappin" onClick={() => tap({ kind: "office", dept: "market" })} style={{ cursor: "pointer" }}>
+                <circle cx={sx} cy={sy - 24} r={6.5} fill={g.color} stroke="#fff" strokeWidth="1.4" />
+                <text x={sx} y={sy - 21.3} fontSize="7.5" fontWeight="800" textAnchor="middle" fill="#fff">{g.letter}</text>
+              </g>
+            );
+          })}
           {scene.pins.map((p) => <MapPin key={p.key} pin={p} onTap={() => tap(p.place)} />)}
         </svg>
       </div>

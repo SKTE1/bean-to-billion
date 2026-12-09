@@ -14,3 +14,5 @@ export * from "./data/menu";
 export * from "./forecast";
 export * from "./office";
 export * from "./managers";
+export * from "./rivals";
+export * from "./data/rivals";

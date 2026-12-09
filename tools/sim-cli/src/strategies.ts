@@ -1,5 +1,5 @@
 import {
-  CITIES, loanOffer, maxSeats, openingCost, resolveWeek, type Decision, type Fitout, type GameState, type Listing,
+  CITIES, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, type Decision, type Fitout, type GameState, type Listing,
 } from "@b2b/engine";
 
 export type Strategy = (s: GameState) => Decision[];
@@ -7,7 +7,7 @@ export type Strategy = (s: GameState) => Decision[];
 /** Score a listing by expected traffic per dollar of rent. */
 export function scoreListing(s: GameState, l: Listing): number {
   const d = s.districts[l.districtId]!;
-  return (d.footfall * (0.6 + 0.6 * l.visibility)) / (d.competitors + 1) / (l.rentPerWeek / 100);
+  return (d.footfall * (0.6 + 0.6 * l.visibility)) / (rivalCount(s, d.id) + 1) / (l.rentPerWeek / 100);
 }
 
 export const standardFitout = (l: Listing): Fitout => ({
