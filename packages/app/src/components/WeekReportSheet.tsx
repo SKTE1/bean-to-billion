@@ -36,6 +36,16 @@ export function WeekReportSheet() {
           <div className="stagger" style={{ animationDelay: "260ms" }}><small>Cash</small><b><CountUp value={report.cashEnd} format={usd0} delay={350} /></b></div>
         </div>
 
+        {report.cashFlow && report.cashFlow.length > 1 && (
+          <details className="block">
+            <summary>Why cash moved {report.cashEnd - report.cashStart >= 0 ? "+" : ""}{usd0(report.cashEnd - report.cashStart)}</summary>
+            {report.cashFlow.map((l) => (
+              <div key={l.label} className="row between small"><span className="muted">{l.label}</span><span className={l.amount >= 0 ? "pos" : "neg"}>{l.amount >= 0 ? "+" : ""}{usd0(l.amount)}</span></div>
+            ))}
+            {(report.vatOwed ?? 0) > 0 && <p className="tiny muted">{usd0(report.vatOwed!)} of your cash is sales tax you owe. It goes to the tax office at the end of the quarter, so don't count on it.</p>}
+          </details>
+        )}
+
         {report.pnl.length > 0 && (
           <details className="block">
             <summary>All income & expenses</summary>

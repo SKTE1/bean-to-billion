@@ -611,6 +611,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const state: GameState = structuredClone(prev);
   const company = state.entities[state.mainCompanyId]!;
   const cashStart = company.ledger.cash;
+  const startLedger = { ...company.ledger };
   const warnings: string[] = [];
   const weekNews: NewsItem[] = [];
   const news = (text: string, tone: NewsItem["tone"] = "neutral") => weekNews.push({ week: state.week, text, tone, scope: "company" });
@@ -764,9 +765,29 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       cashEnd: company.ledger.cash,
       pnl,
       netProfit: profitOf(weekPnl),
+      cashFlow: cashBridge(startLedger, company.ledger, profitOf(weekPnl)),
+      vatOwed: -company.ledger.vat_payable,
       shops: shopReports,
       news: weekNews,
       warnings,
     },
   };
+}
+
+/** Explain the cash change: result plus the items that move cash but not profit (or the other way round). */
+function cashBridge(a: Record<string, Cents>, b: Record<string, Cents>, profit: Cents): ReportLine[] {
+  const d = (...ks: string[]) => ks.reduce((t, k) => t + ((b[k] ?? 0) - (a[k] ?? 0)), 0);
+  const vat = -d("vat_payable");
+  const lines: ReportLine[] = [
+    { label: "Result this week", amount: profit },
+    { label: "Depreciation (costs no cash)", amount: -d("accum_depreciation") },
+    { label: vat >= 0 ? "Sales tax collected (you pay it at quarter end)" : "Sales tax paid to the tax office", amount: vat },
+    { label: "Stock bought vs stock used", amount: -d("inventory") },
+    { label: "Machines, fit-outs, deposits", amount: -d("fixed_assets", "deposits", "investments") },
+    { label: "Loans and credit line", amount: -d("loans", "credit_line") },
+  ];
+  const cash = d("cash");
+  const other = cash - lines.reduce((t, l) => t + l.amount, 0);
+  if (other !== 0) lines.push({ label: "Other", amount: other });
+  return lines.filter((l, i) => i === 0 || l.amount !== 0);
 }

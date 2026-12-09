@@ -680,6 +680,10 @@ export interface WeekReport {
   /** Company-wide P&L for the week (positive = income). */
   pnl: ReportLine[];
   netProfit: Cents;
+  /** Why cash moved differently from the result (cash flow bridge). */
+  cashFlow?: ReportLine[];
+  /** Sales tax collected and still owed; paid at the end of the quarter. */
+  vatOwed?: Cents;
   shops: { shopId: ShopId; name: string; kpis: ShopKpis }[];
   news: NewsItem[];
   warnings: string[];
