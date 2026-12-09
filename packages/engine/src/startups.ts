@@ -1,0 +1,602 @@
+import { cents, type Cents } from "./money";
+import { Rng } from "./rng";
+import { post } from "./ledger";
+import type { BoardDecision, BoardFact, BoardOption, CompanyBoard, Director, Leaning, Tag } from "./boards";
+import type { GameState, NewsItem } from "./types";
+
+type Say = (t: string, tone: NewsItem["tone"]) => void;
+
+// ───────────────────────── Types ─────────────────────────
+
+export type StartupSector = "food" | "fintech" | "health" | "climate" | "ai" | "logistics" | "consumer" | "proptech";
+export type MeterId = "team" | "product" | "market" | "traction" | "runway";
+export type Meters = Record<MeterId, number>;
+
+export interface Round {
+  stage: number;
+  preMoney: Cents;
+  raise: Cents;
+  /** Shares outstanding before the round. */
+  sharesBefore: number;
+  closesWeek: number;
+  /** What you bought in this round (cents) and which packages. */
+  youPaid: Cents;
+  packages: number[];
+  proRata: number;
+}
+
+export interface Startup {
+  id: string;
+  name: string;
+  sector: StartupSector;
+  pitch: string;
+  founder: string;
+  risk: "steady" | "moonshot";
+  foundedWeek: number;
+  status: "active" | "sold" | "listed" | "bust";
+  /** Rounds closed (0 = raising seed). */
+  stage: number;
+  team: number; product: number; market: number; traction: number;
+  /** Hidden: how good it really is (0..100); the meters drift toward it. */
+  potential: number;
+  /** Meters at the last quarterly check. */
+  lastQuarter: Meters;
+  cash: Cents;
+  /** Gross costs per week. */
+  burn: Cents;
+  priceMult: number;
+  /** Raised to make buyers come looking (asked the bankers). */
+  shopping: number;
+  /** After a failed round, investors won't look again before this week. */
+  retryWeek?: number;
+  shareholders: Record<string, number>;
+  sharesOutstanding: number;
+  lastRoundPost: Cents;
+  raised: Cents;
+  roundsClosed: { stage: number; post: Cents; raise: Cents; week: number }[];
+  round: Round | null;
+  directors: Director[];
+  board: CompanyBoard;
+  /** What you paid in total, and whether you got in on the first round. */
+  yourCost: Cents;
+  early: boolean;
+  history: { week: number; value: Cents }[];
+  exit?: { week: number; kind: "sold" | "listed" | "bust"; value: Cents; yours: Cents };
+}
+
+export interface Hub {
+  nextDemoWeek: number;
+  heat: Record<StartupSector, number>;
+  invested: Cents;
+  returned: Cents;
+}
+
+export const STAGES = ["Seed", "Series A", "Series B", "Series C", "Series D", "Growth"];
+export const SECTORS: Record<StartupSector, { label: string; icon: string; mult: number }> = {
+  food: { label: "Food tech", icon: "🥗", mult: 0.8 },
+  fintech: { label: "Fintech", icon: "💳", mult: 1.1 },
+  health: { label: "Health", icon: "🩺", mult: 1.0 },
+  climate: { label: "Climate", icon: "🌱", mult: 0.95 },
+  ai: { label: "AI", icon: "🤖", mult: 1.35 },
+  logistics: { label: "Logistics", icon: "📦", mult: 0.85 },
+  consumer: { label: "Consumer", icon: "🛍️", mult: 0.9 },
+  proptech: { label: "Proptech", icon: "🏠", mult: 0.9 },
+};
+const SECTOR_IDS = Object.keys(SECTORS) as StartupSector[];
+export const METERS: { id: MeterId; label: string }[] = [
+  { id: "team", label: "Team" }, { id: "product", label: "Product" }, { id: "market", label: "Market" }, { id: "traction", label: "Traction" }, { id: "runway", label: "Runway" },
+];
+
+/** Value of the startup at a score of 60, per stage (dollars). */
+const STAGE_BASE = [1_600_000, 3_600_000, 8_000_000, 17_000_000, 36_000_000, 75_000_000];
+const BASE_BURN = [9_000, 28_000, 65_000, 140_000, 280_000, 550_000];
+const BASE_REV = [500, 3_000, 10_000, 30_000, 80_000, 180_000];
+export const DEMO_EVERY = 4;
+export const ROUND_WEEKS = 4;
+export const PACKAGES = [0.05, 0.1];
+export const SEAT_FROM = 0.1;
+
+// ───────────────────────── Readings ─────────────────────────
+
+const clamp = (x: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x));
+export const stakeIn = (st: Startup, holder: string) => (st.shareholders[holder] ?? 0) / st.sharesOutstanding;
+export const revenueWeek = (st: Startup): Cents => cents(BASE_REV[Math.min(st.stage, 5)]! * Math.pow(st.traction / 50, 2) * st.priceMult);
+export const netBurn = (st: Startup): Cents => st.burn - revenueWeek(st);
+export function runwayWeeks(st: Startup): number {
+  const nb = netBurn(st);
+  return nb <= 0 ? 104 : Math.max(0, Math.min(104, Math.floor(st.cash / nb)));
+}
+export function meters(st: Startup): Meters {
+  return { team: Math.round(st.team), product: Math.round(st.product), market: Math.round(st.market), traction: Math.round(st.traction), runway: Math.round(clamp((runwayWeeks(st) / 52) * 100)) };
+}
+export function score(st: Startup): number {
+  const m = meters(st);
+  return 0.22 * m.team + 0.22 * m.product + 0.2 * m.market + 0.24 * m.traction + 0.12 * m.runway;
+}
+/** What the startup is worth now: the stage, the meters and the sector. */
+export function startupValue(st: Startup): Cents {
+  const base = STAGE_BASE[Math.min(st.stage, 5)]! * SECTORS[st.sector].mult;
+  const byMeters = base * Math.pow(Math.max(5, score(st)) / 60, 3);
+  const byRevenue = (revenueWeek(st) / 100) * 52 * 3;
+  return cents(Math.max(byMeters, byRevenue));
+}
+export const grade = (v: number) => (v >= 75 ? "strong" : v >= 50 ? "fair" : v >= 30 ? "weak" : "poor");
+export const meterReading = (st: Startup, id: MeterId) => {
+  if (id === "runway") { const w = runwayWeeks(st); return `Cash: ${w >= 104 ? "2+ years" : `${w} weeks`} (${w >= 39 ? "good" : w >= 20 ? "fair" : "low"}).`; }
+  const v = meters(st)[id];
+  return `${METERS.find((m) => m.id === id)!.label}: ${v} of 100 (${grade(v)}).`;
+};
+
+/** Your seats on its board of 5. */
+export function startupSeats(s: GameState, st: Startup): number {
+  const k = stakeIn(st, s.holdingId);
+  return k < SEAT_FROM ? 0 : Math.max(1, Math.min(5, Math.round(k * 5)));
+}
+
+export function exitBonus(s: GameState, st: Startup): number {
+  const k = stakeIn(st, s.holdingId);
+  return (st.early ? 0.2 : 0) + (k >= 0.2 ? 0.2 : k >= 0.1 ? 0.1 : 0);
+}
+
+// ───────────────────────── Creation ─────────────────────────
+
+const PRE = ["Nova", "Brew", "Kind", "Loop", "Fern", "Quill", "Atlas", "Pixel", "Tidal", "Orbit", "Mosaic", "Sprout", "Lumen", "Harbor", "Cinder", "Vela", "Juno", "Ember", "Slate", "Marlo"];
+const POST: Record<StartupSector, string[]> = {
+  food: ["Kitchen", "Harvest", "Plate", "Larder"], fintech: ["Pay", "Ledger", "Vault", "Coin"], health: ["Care", "Pulse", "Clinic", "Vita"],
+  climate: ["Grid", "Carbon", "Solar", "Tide"], ai: ["Mind", "Labs", "Logic", "Neural"], logistics: ["Freight", "Route", "Dock", "Fleet"],
+  consumer: ["Goods", "Club", "Wear", "Box"], proptech: ["Keys", "Nest", "Spaces", "Estate"],
+};
+const PITCHES: Record<StartupSector, string[]> = {
+  food: ["Meal kits from surplus produce.", "Ghost kitchens run by software.", "Plant-based cheese that melts."],
+  fintech: ["Payroll for café chains.", "Instant invoices for freelancers.", "A bank account for teenagers."],
+  health: ["Physio at home by video.", "Blood tests without the waiting room.", "Sleep coaching on your phone."],
+  climate: ["Batteries for small shops.", "Heat pumps on a subscription.", "Carbon tracking for supply chains."],
+  ai: ["An assistant that does the bookkeeping.", "Shelf cameras that count stock.", "Translation for hotel staff."],
+  logistics: ["Same-day delivery by cargo bike.", "Spare truck space sold by the hour.", "Lockers for every apartment block."],
+  consumer: ["Refill shops for household goods.", "Running shoes made to measure.", "Rental for kids' clothes."],
+  proptech: ["Rent paid in instalments.", "Short leases for empty shops.", "Smart locks for landlords."],
+};
+const FOUNDERS = ["Amara Osei", "Lukas Brandt", "Sofia Marques", "Kenji Mori", "Leila Haddad", "Tomás Rivera", "Eva Lindgren", "Arjun Mehta", "Chloé Martin", "Noah Visser", "Zainab Bello", "Felix Wagner"];
+const DIRECTOR_POOL: { name: string; leaning: Leaning; note: string }[] = [
+  { name: "Margaux Lefèvre", leaning: "growth", note: "Partner at a venture fund." },
+  { name: "Daniel Abara", leaning: "cash", note: "Former finance chief." },
+  { name: "Yuki Sato", leaning: "people", note: "Built three teams from scratch." },
+  { name: "Henrik Dahl", leaning: "numbers", note: "Angel investor." },
+  { name: "Carmen Ruiz", leaning: "payout", note: "Family office." },
+  { name: "Olu Adeyemi", leaning: "growth", note: "Serial founder." },
+  { name: "Iris van Dijk", leaning: "cash", note: "Ran a listed company." },
+];
+
+export function newHub(week: number): Hub {
+  return { nextDemoWeek: week + 1, heat: Object.fromEntries(SECTOR_IDS.map((k) => [k, 0.5])) as Record<StartupSector, number>, invested: 0, returned: 0 };
+}
+
+function makeStartup(s: GameState, rng: Rng): Startup {
+  const sector = rng.pick(SECTOR_IDS);
+  const risk: Startup["risk"] = rng.chance(0.35) ? "moonshot" : "steady";
+  const id = `su${s.nextId++}`;
+  const founder = rng.pick(FOUNDERS);
+  const m = (lo: number, hi: number) => Math.round(rng.range(lo, hi));
+  const st: Startup = {
+    id, name: `${rng.pick(PRE)}${rng.pick(POST[sector])}`, sector, pitch: rng.pick(PITCHES[sector]), founder, risk, foundedWeek: s.week, status: "active", stage: 0,
+    potential: clamp(risk === "moonshot" ? rng.normal(50, 22) : rng.normal(54, 12), 5, 98),
+    team: m(35, 80), product: m(25, 70), market: clamp(m(30, 75) + (s.hub.heat[sector] - 0.5) * 30), traction: m(10, 45),
+    lastQuarter: { team: 0, product: 0, market: 0, traction: 0, runway: 0 },
+    cash: cents(rng.range(40_000, 120_000)), burn: cents(BASE_BURN[0]! * rng.range(0.8, 1.2)), priceMult: 1, shopping: 0,
+    shareholders: { founder: 8_000_000, angels: 2_000_000 }, sharesOutstanding: 10_000_000,
+    lastRoundPost: 0, raised: 0, roundsClosed: [], round: null,
+    directors: [], board: { companyId: id, nextMeetingWeek: s.week + 13, meeting: null, requested: null, autoVote: false, votes: 0, passed: 0, log: [] },
+    yourCost: 0, early: false, history: [],
+  };
+  st.directors = [
+    { id: `${id}:f`, name: founder, leaning: "loyal", note: "Founder and CEO." },
+    ...[0, 1, 2, 3].map((i) => { const d = DIRECTOR_POOL[(rng.int(0, DIRECTOR_POOL.length - 1) + i * 2) % DIRECTOR_POOL.length]!; return { id: `${id}:d${i}`, ...d }; }),
+  ];
+  // The founder backs management, not you.
+  st.directors[0]!.leaning = "numbers";
+  st.lastQuarter = meters(st);
+  openRound(s, st);
+  return st;
+}
+
+/** Start raising: 18–28% of the company at its value now. */
+export function openRound(s: GameState, st: Startup): void {
+  const rng = Rng.fromSeed(s.seed, `round:${st.id}:${s.week}`);
+  const preMoney = startupValue(st);
+  const share = rng.range(0.18, 0.28);
+  const raise = cents(Math.round(((preMoney / 100) * share) / (1 - share) / 1000) * 1000);
+  st.round = { stage: st.stage, preMoney, raise, sharesBefore: st.sharesOutstanding, closesWeek: s.week + ROUND_WEEKS, youPaid: 0, packages: [], proRata: 0 };
+}
+
+/** Meter score investors want to see to fill a round: tougher every stage. */
+export const roundBar = (stage: number) => 48 + stage * 5;
+export const postMoney = (r: Round) => r.preMoney + r.raise;
+/** Price of a package of `pct` of the company after the round. */
+export const packagePrice = (r: Round, pct: number): Cents => Math.round(postMoney(r) * pct);
+/** Cost to keep your current stake through this round (×2 if you lead). */
+export function proRataPrice(s: GameState, st: Startup, mult = 1): Cents {
+  const r = st.round;
+  if (!r) return 0;
+  const before = (st.shareholders[s.holdingId] ?? 0) / r.sharesBefore;
+  return Math.round(before * r.raise * mult);
+}
+export const canLead = (s: GameState, st: Startup) => stakeIn(st, s.holdingId) >= SEAT_FROM;
+
+// ───────────────────────── Investing ─────────────────────────
+
+export type InvestKind = { kind: "package"; pct: number } | { kind: "proRata"; mult: 1 | 2 };
+
+export function investInStartup(s: GameState, startupId: string, how: InvestKind, say: Say): string | null {
+  const st = s.startups?.[startupId];
+  if (!st || st.status !== "active") return "That startup isn't raising.";
+  const r = st.round;
+  if (!r) return "No round is open.";
+  const holding = s.entities[s.holdingId]!;
+  let price: Cents;
+  if (how.kind === "package") {
+    if (!PACKAGES.includes(how.pct)) return "Pick a 5% or 10% package.";
+    if (r.packages.includes(how.pct)) return "You already took that package.";
+    price = packagePrice(r, how.pct);
+  } else {
+    if (r.proRata) return "You already kept your share in this round.";
+    if (how.mult === 2 && !canLead(s, st)) return "Only a lead investor (10%+) can take double.";
+    price = proRataPrice(s, st, how.mult);
+    if (price <= 0) return "You have no stake to keep yet.";
+  }
+  if (r.youPaid + price > r.raise) return "The round isn't that big.";
+  if (holding.ledger.cash < price) return `Your wallet needs ${fmt(price)}. Pay yourself a dividend through the board first.`;
+  // New shares at the round price.
+  const pricePerShare = r.preMoney / r.sharesBefore;
+  const shares = Math.round(price / pricePerShare);
+  st.shareholders[s.holdingId] = (st.shareholders[s.holdingId] ?? 0) + shares;
+  st.sharesOutstanding += shares;
+  st.cash += price;
+  r.youPaid += price;
+  if (how.kind === "package") r.packages.push(how.pct); else r.proRata = how.mult;
+  if (r.stage === 0) st.early = true;
+  st.yourCost += price;
+  s.hub.invested += price;
+  post(holding, [["investments", price], ["cash", -price]]);
+  say(`🚀 You invested ${fmt(price)} in ${st.name} (${STAGES[r.stage]}). You now own ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, "good");
+  return null;
+}
+
+function closeRound(s: GameState, st: Startup, say: Say): void {
+  const r = st.round!;
+  st.round = null;
+  const sc = score(st);
+  const need = roundBar(r.stage);
+  const fill = sc >= need ? 1 : sc >= need - 10 ? (sc - need + 10) / 10 : 0;
+  const rest = Math.max(0, Math.round((r.raise - r.youPaid) * fill));
+  const pricePerShare = r.preMoney / r.sharesBefore;
+  const others = `round${r.stage}`;
+  if (rest > 0) {
+    const sh = Math.round(rest / pricePerShare);
+    st.shareholders[others] = (st.shareholders[others] ?? 0) + sh;
+    st.sharesOutstanding += sh;
+    st.cash += rest;
+  }
+  const raised = r.youPaid + rest;
+  const mine = st.shareholders[s.holdingId] ?? 0;
+  if (fill < 0.5) {
+    st.raised += raised;
+    st.retryWeek = s.week + 13;
+    if (mine) say(`📉 ${st.name} failed to raise its ${STAGES[r.stage]}: investors want a meter score of ${roundBar(r.stage)}, it has ${Math.round(sc)}.${raised ? ` Only ${fmt(raised)} came in.` : ""}`, "bad");
+    return;
+  }
+  st.stage = r.stage + 1;
+  st.raised += raised;
+  st.lastRoundPost = r.preMoney + raised;
+  st.roundsClosed.push({ stage: r.stage, post: st.lastRoundPost, raise: raised, week: s.week });
+  // A bigger company costs more to run.
+  st.burn = Math.round(st.burn * (BASE_BURN[Math.min(st.stage, 5)]! / BASE_BURN[Math.min(st.stage - 1, 5)]!) * 0.7);
+  if (mine) say(`🚀 ${st.name} closed its ${STAGES[r.stage]}: ${fmt(raised)} at ${fmt(st.lastRoundPost)}${fill < 1 ? " (not fully filled)" : ""}. Your stake: ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, fill < 1 ? "neutral" : "good");
+}
+
+// ───────────────────────── Exits ─────────────────────────
+
+export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", value: Cents, say: Say): void {
+  const holding = s.entities[s.holdingId]!;
+  const k = stakeIn(st, s.holdingId);
+  const bonus = exitBonus(s, st);
+  const yours = Math.round(value * k * (1 + bonus));
+  st.status = kind;
+  st.round = null;
+  st.board.meeting = null;
+  st.exit = { week: s.week, kind, value, yours };
+  if (yours > 0 || st.yourCost > 0) {
+    post(holding, [["cash", yours], ["investments", -st.yourCost], ["other_income", st.yourCost - yours]]);
+    s.hub.returned += yours;
+    const mult = st.yourCost > 0 ? yours / st.yourCost : 0;
+    say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} lands in your wallet${bonus ? ` (incl. +${Math.round(bonus * 100)}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.`, mult >= 1 ? "good" : "bad");
+  }
+}
+
+function bust(s: GameState, st: Startup, say: Say): void {
+  st.status = "bust";
+  st.round = null;
+  st.board.meeting = null;
+  st.exit = { week: s.week, kind: "bust", value: 0, yours: 0 };
+  if (st.yourCost > 0) {
+    post(s.entities[s.holdingId]!, [["other_income", st.yourCost], ["investments", -st.yourCost]]);
+    say(`💥 ${st.name} ran out of money and shut down. You lose the ${fmt(st.yourCost)} you put in.`, "bad");
+  }
+}
+
+// ───────────────────────── Weekly ─────────────────────────
+
+const held = (s: GameState, st: Startup) => (st.shareholders[s.holdingId] ?? 0) > 0;
+
+export function runStartups(s: GameState, say: Say): void {
+  if (!s.hub) return;
+  const hr = Rng.fromSeed(s.seed, `hub:${s.week}`);
+  for (const k of SECTOR_IDS) s.hub.heat[k] = clamp(s.hub.heat[k] + hr.normal(0, 0.03) + (0.5 - s.hub.heat[k]) * 0.02, 0.1, 0.9);
+
+  for (const st of Object.values(s.startups)) {
+    if (st.status !== "active") continue;
+    const rng = Rng.fromSeed(s.seed, `st:${st.id}:${s.week}`);
+    const vol = st.risk === "moonshot" ? 1.6 : 1;
+    const low = runwayWeeks(st) < 12;
+    const pot = st.potential ?? 55;
+    st.team = clamp(st.team + (pot + 5 - st.team) * 0.02 + rng.normal(0, 1) - (low ? 1.2 : 0));
+    st.product = clamp(st.product + (Math.min(st.team, pot + 10) - st.product) * 0.015 + rng.normal(0, 0.9 * vol));
+    st.market = clamp(st.market + (s.hub.heat[st.sector] * 100 - st.market) / 40 + rng.normal(0, 0.7));
+    st.traction = clamp(st.traction + ((st.product + st.market) / 2 - 10 + (pot - 50) * 0.5 - st.traction) * 0.012 + rng.normal(0, 1.1 * vol));
+    st.shopping = Math.max(0, st.shopping - 1 / 26);
+    st.cash -= netBurn(st);
+
+    if (st.round && s.week >= st.round.closesWeek) closeRound(s, st, say);
+    if (st.status !== "active") continue;
+    if (!held(s, st) && !st.round) { delete s.startups[st.id]; continue; }
+    if (st.cash <= 0) { bust(s, st, say); continue; }
+    if (!st.round && st.stage < STAGES.length - 1 && runwayWeeks(st) < 20 && s.week >= (st.retryWeek ?? 0)) {
+      openRound(s, st);
+      if (held(s, st)) say(`🚀 ${st.name} opens its ${STAGES[st.stage]}: ${fmt(st.round!.raise)} at ${fmt(st.round!.preMoney)} before the money. Keep your share in the hub.`, "neutral");
+    }
+    // Quarterly: snapshot meters and maybe an exit.
+    if ((s.week - st.foundedWeek) % 13 === 12) {
+      st.history = [...st.history, { week: s.week, value: startupValue(st) }].slice(-20);
+      const sc = score(st);
+      if (st.stage >= 4 && sc >= 70 && st.traction >= 68 && rng.chance(0.2)) { exitStartup(s, st, "listed", Math.round(startupValue(st) * 1.2), say); continue; }
+      if (st.stage >= 2 && !st.board.meeting && rng.chance((0.01 + Math.max(0, sc - 50) / 400) * (1 + st.shopping * 2))) buyoutMeeting(s, st, rng, say);
+    }
+  }
+
+  if (s.week >= s.hub.nextDemoWeek) {
+    s.hub.nextDemoWeek = s.week + DEMO_EVERY;
+    const open = Object.values(s.startups).filter((x) => x.status === "active" && x.round && !held(s, x)).length;
+    const n = Math.max(0, Math.min(hr.int(2, 3), 8 - open));
+    const fresh = Array.from({ length: n }, () => makeStartup(s, hr));
+    for (const st of fresh) s.startups[st.id] = st;
+    if (fresh.length) say(`🎤 Demo day: ${fresh.map((x) => x.name).join(", ")} pitch at the startup hub.`, "neutral");
+  }
+}
+
+// ───────────────────────── Board decisions ─────────────────────────
+
+const fmt = (c: Cents) => {
+  const d = Math.abs(c / 100);
+  const t = d >= 1e9 ? `$${(d / 1e9).toFixed(1)}B` : d >= 1e6 ? `$${(d / 1e6).toFixed(1)}M` : d >= 1e4 ? `$${Math.round(d / 1e3)}K` : `$${Math.round(d).toLocaleString("en-US")}`;
+  return c < 0 ? `−${t}` : t;
+};
+const opt = (label: string, hint: string, ...tags: Tag[]): BoardOption => ({ label, hint, tags });
+const fact = (st: Startup, id: MeterId): BoardFact => {
+  if (id === "runway") { const w = runwayWeeks(st); return { label: "Cash lasts", value: w >= 104 ? "2+ years" : `${w} weeks`, tone: w >= 39 ? "good" : w >= 20 ? "warn" : "bad" }; }
+  const v = meters(st)[id];
+  return { label: METERS.find((m) => m.id === id)!.label, value: `${v} of 100`, tone: v >= 75 ? "good" : v < 35 ? "bad" : undefined };
+};
+type Bump = Partial<Record<"team" | "product" | "market" | "traction", number>> & { burn?: number; cashWeeks?: number; price?: number; dilute?: number };
+function bump(st: Startup, b: Bump): void {
+  for (const k of ["team", "product", "market", "traction"] as const) if (b[k]) st[k] = clamp(st[k] + b[k]!);
+  if (b.burn) st.burn = Math.round(st.burn * (1 + b.burn));
+  if (b.cashWeeks) st.cash += Math.round(st.burn * b.cashWeeks);
+  if (b.price) st.priceMult = Math.max(0.5, Math.min(2, st.priceMult * (1 + b.price)));
+  if (b.dilute) { const n = Math.round((st.sharesOutstanding * b.dilute) / (1 - b.dilute)); st.shareholders.team = (st.shareholders.team ?? 0) + n; st.sharesOutstanding += n; }
+}
+
+export interface StartupDef {
+  title: string;
+  meter: MeterId;
+  blocked(s: GameState, st: Startup): string | null;
+  weight(s: GameState, st: Startup): number;
+  question(st: Startup): string;
+  facts: MeterId[];
+  options: [string, string, Tag[], Bump][];
+  pick(st: Startup): number;
+  /** Extra effect after the bumps (e.g. open a round). */
+  after?(s: GameState, st: Startup, option: number, say: Say, d: BoardDecision): void;
+}
+
+export const STARTUP_DECISIONS: Record<string, StartupDef> = {
+  pivot: {
+    title: "Pivot", meter: "traction", facts: ["traction", "market"],
+    blocked: () => null, weight: (_s, st) => (st.traction < 35 || st.market < 35 ? 2 : 0.3),
+    question: (st) => `Should ${st.name} change direction?`,
+    options: [["A new direction", "Market up a lot; traction starts over.", ["growth"], { market: 18, product: -15, traction: -22 }], ["A small turn", "A bit more market, a little lost traction.", ["growth", "cash"], { market: 7, traction: -6, product: -4 }], ["Stay the course", "Nothing changes.", ["cash"], {}]],
+    pick: (st) => (st.market < 30 ? 0 : st.traction < 35 ? 1 : 2),
+  },
+  star_cto: {
+    title: "A star technical chief", meter: "team", facts: ["team", "product", "runway"],
+    blocked: () => null, weight: (_s, st) => (st.product < 50 ? 1.2 : 0.5),
+    question: (st) => `Should ${st.name} hire a star technical chief?`,
+    options: [["Hire the star", "Team and product up; 1% in shares and a bigger burn.", ["growth", "people"], { team: 10, product: 8, burn: 0.12, dilute: 0.01 }], ["Promote from inside", "A smaller lift, the team likes it.", ["people", "cash"], { team: 5, product: 3 }], ["No hire", "Saves money.", ["cash"], { team: -2 }]],
+    pick: (st) => (runwayWeeks(st) > 40 ? 0 : 1),
+  },
+  team_shares: {
+    title: "Shares for the team", meter: "team", facts: ["team", "runway"],
+    blocked: () => null, weight: (_s, st) => (st.team < 50 ? 1.2 : 0.3),
+    question: (st) => `Should ${st.name} set aside shares for its people?`,
+    options: [["A 5% pool", "Team up for good; every owner is diluted.", ["people"], { team: 12, dilute: 0.05 }], ["A 2% pool", "A smaller lift.", ["people", "cash"], { team: 5, dilute: 0.02 }], ["None", "No dilution.", ["payout"], { team: -3 }]],
+    pick: (st) => (st.team < 45 ? 0 : 2),
+  },
+  new_city: {
+    title: "A new city", meter: "traction", facts: ["traction", "market", "runway"],
+    blocked: (_s, st) => (st.traction < 40 ? "Traction must reach 40." : null), weight: (_s, st) => (st.traction > 65 ? 1.5 : 0.5),
+    question: (st) => `Should ${st.name} launch in a new city?`,
+    options: [["Launch now", "More market and traction; burn up a quarter.", ["growth"], { market: 8, traction: 7, burn: 0.25 }], ["Test one neighbourhood", "Small step.", ["growth", "cash"], { market: 3, traction: 3, burn: 0.08 }], ["Wait", "Saves cash.", ["cash"], {}]],
+    pick: (st) => (runwayWeeks(st) > 40 ? 0 : 1),
+  },
+  partnership: {
+    title: "A partnership", meter: "product", facts: ["product", "traction"],
+    blocked: () => null, weight: () => 0.7,
+    question: (st) => `Should ${st.name} sign with a big partner?`,
+    options: [["Sign the big partner", "Traction up; the product team gets distracted.", ["growth"], { traction: 10, product: -4 }], ["A small pilot", "A careful test.", ["growth", "cash"], { traction: 4 }], ["No", "Stay independent.", ["cash"], {}]],
+    pick: (st) => (st.traction < 50 ? 1 : 2),
+  },
+  price: {
+    title: "Price", meter: "product", facts: ["product", "traction", "runway"],
+    blocked: (_s, st) => (st.traction < 15 ? "No paying customers yet." : null), weight: (_s, st) => (runwayWeeks(st) < 25 ? 1.3 : 0.5),
+    question: (st) => `What should ${st.name} charge?`,
+    options: [["Raise prices 20%", "More revenue per customer; some leave.", ["cash", "payout"], { price: 0.2, traction: -6 }], ["Cut prices 20%", "More customers, less per customer.", ["growth"], { price: -0.2, traction: 8 }], ["Keep prices", "Nothing changes.", [], {}]],
+    pick: (st) => (runwayWeeks(st) < 20 ? 0 : 2),
+  },
+  founder_leaves: {
+    title: "The founder wants to leave", meter: "team", facts: ["team", "product"],
+    blocked: () => null, weight: (_s, st) => (st.team < 45 ? 1 : 0.15),
+    question: (st) => `${st.founder} wants to leave ${st.name}. What now?`,
+    options: [["A bigger package to stay", "1% in shares; team steady.", ["people"], { team: 3, dilute: 0.01 }], ["Let them go, promote inside", "Team and product dip.", ["cash"], { team: -10, product: -4 }], ["Hire an outside CEO", "Costs more; a fresh start.", ["growth"], { team: -3, burn: 0.1, product: 3 }]],
+    pick: () => 0,
+  },
+  next_million: {
+    title: "The next million", meter: "product", facts: ["product", "traction", "runway"],
+    blocked: (_s, st) => (st.product < 45 ? "Product must reach 45." : null), weight: (_s, st) => (st.product > 60 ? 1.2 : 0.4),
+    question: (st) => `A big customer wants a custom version from ${st.name}. Go for it?`,
+    options: [["Go for it", "Big traction jump; costs about 8 weeks of cash.", ["growth"], { traction: 12, cashWeeks: -8 }], ["A careful pilot", "Smaller jump, 2 weeks of cash.", ["growth", "cash"], { traction: 5, cashWeeks: -2 }], ["No", "Stay focused.", ["cash"], {}]],
+    pick: (st) => (runwayWeeks(st) > 30 ? 0 : 1),
+  },
+  bridge: {
+    title: "A bridge", meter: "runway", facts: ["runway", "traction"],
+    blocked: (_s, st) => (runwayWeeks(st) > 40 ? "Not needed: cash lasts." : null), weight: (_s, st) => (runwayWeeks(st) < 16 ? 2.5 : 0.4),
+    question: (st) => `Should ${st.name} take a bridge loan that turns into shares?`,
+    options: [["Take 12 weeks of cash", "Runway up; 4% to the lender.", ["growth"], { cashWeeks: 12, dilute: 0.04 }], ["Take 6 weeks", "Smaller; 2% to the lender.", ["growth", "cash"], { cashWeeks: 6, dilute: 0.02 }], ["None", "No dilution.", ["payout"], {}]],
+    pick: (st) => (runwayWeeks(st) < 12 ? 0 : 2),
+  },
+  cut_burn: {
+    title: "Cut the burn", meter: "runway", facts: ["runway", "team"],
+    blocked: () => null, weight: (_s, st) => (runwayWeeks(st) < 20 ? 2 : 0.3),
+    question: (st) => `Should ${st.name} cut costs?`,
+    options: [["Deep cuts", "Burn −30%; team and product suffer.", ["cash"], { burn: -0.3, team: -12, product: -4 }], ["Trim", "Burn −12%.", ["cash", "people"], { burn: -0.12, team: -4 }], ["Hold on", "Keep building.", ["growth"], {}]],
+    pick: (st) => (runwayWeeks(st) < 10 ? 0 : runwayWeeks(st) < 20 ? 1 : 2),
+  },
+  buy_rival: {
+    title: "Buy a rival", meter: "runway", facts: ["runway", "market"],
+    blocked: (_s, st) => (runwayWeeks(st) < 40 ? "Needs 40 weeks of cash." : null), weight: (_s, st) => (runwayWeeks(st) > 60 ? 0.8 : 0.1),
+    question: (st) => `Should ${st.name} buy a smaller rival?`,
+    options: [["Buy it", "Market and traction up; 20 weeks of cash.", ["growth"], { market: 10, traction: 8, team: -3, cashWeeks: -20 }], ["Take a small stake", "5 weeks of cash.", ["growth", "cash"], { market: 3, cashWeeks: -5 }], ["No", "Keep the cash.", ["cash"], {}]],
+    pick: () => 2,
+  },
+  early_round: {
+    title: "Call the next round early", meter: "runway", facts: ["runway", "traction"],
+    blocked: (_s, st) => (st.round ? "A round is already open." : st.stage >= STAGES.length - 1 ? "No more rounds." : null), weight: (_s, st) => (score(st) > 65 ? 0.8 : 0.2),
+    question: (st) => `Should ${st.name} raise its next round now?`,
+    options: [["Raise now", "A round opens this week at today's value.", ["growth"], {}], ["In a quarter", "Let the meters grow first.", ["cash"], {}], ["Wait until needed", "No dilution for now.", ["payout"], {}]],
+    pick: (st) => (score(st) > 65 ? 0 : 2),
+    after: (s, st, o, say) => { if (o === 0 && !st.round) { openRound(s, st); say(`🚀 ${st.name} opens its ${STAGES[st.stage]} early.`, "neutral"); } },
+  },
+  bankers: {
+    title: "Ask the bankers for offers", meter: "traction", facts: ["traction", "market"],
+    blocked: (_s, st) => (st.stage < 2 ? "Too early: needs a Series A first." : null), weight: (_s, st) => (score(st) > 70 ? 0.6 : 0.1),
+    question: (st) => `Should ${st.name} look for a buyer?`,
+    options: [["Sound out buyers", "Offers much likelier this year; the team gets restless.", ["payout"], { team: -3 }], ["Quietly", "Offers a bit likelier.", ["payout", "cash"], {}], ["No", "Keep building.", ["growth"], {}]],
+    pick: () => 2,
+    after: (_s, st, o) => { if (o < 2) st.shopping = o === 0 ? 1 : 0.5; },
+  },
+  sales_team: {
+    title: "A sales team", meter: "traction", facts: ["traction", "runway"],
+    blocked: (_s, st) => (st.product < 40 ? "Product must reach 40." : null), weight: (_s, st) => (st.traction < 50 ? 1 : 0.4),
+    question: (st) => `Should ${st.name} hire salespeople?`,
+    options: [["Hire 10", "Traction up; burn +30%.", ["growth"], { traction: 10, burn: 0.3 }], ["Hire 3", "Traction a bit up; burn +10%.", ["growth", "cash"], { traction: 4, burn: 0.1 }], ["None", "Saves cash.", ["cash"], {}]],
+    pick: (st) => (runwayWeeks(st) > 35 ? 1 : 2),
+  },
+  free_tier: {
+    title: "A free version", meter: "traction", facts: ["traction", "runway"],
+    blocked: () => null, weight: (_s, st) => (st.traction < 30 ? 1 : 0.3),
+    question: (st) => `Should ${st.name} offer a free version?`,
+    options: [["Free for everyone", "Traction jumps; revenue per user drops.", ["growth"], { traction: 12, price: -0.12 }], ["A limited free tier", "Smaller jump.", ["growth", "cash"], { traction: 5, price: -0.04 }], ["No", "Nothing changes.", ["cash"], {}]],
+    pick: (st) => (st.traction < 25 ? 1 : 2),
+  },
+  grant: {
+    title: "A government grant", meter: "runway", facts: ["runway", "product"],
+    blocked: (_s, st) => (["climate", "health", "ai"].includes(st.sector) ? null : "Only climate, health and AI qualify."), weight: () => 0.6,
+    question: (st) => `Should ${st.name} apply for a grant?`,
+    options: [["A big grant", "12 weeks of cash; paperwork slows the product.", ["cash"], { cashWeeks: 12, product: -5 }], ["A small grant", "4 weeks of cash.", ["cash", "people"], { cashWeeks: 4 }], ["No", "Keep the focus.", ["growth"], {}]],
+    pick: () => 1,
+  },
+};
+
+/** The special item: a buyer offers to take the whole company. */
+const BUYOUT: StartupDef = {
+  title: "A takeover offer", meter: "traction", facts: ["traction", "runway"],
+  blocked: () => "Only when a buyer calls.", weight: () => 0,
+  question: (st) => `A buyer offers to take over ${st.name}. Sell?`,
+  options: [["Sell", "Everyone gets paid now.", ["payout", "cash"], {}], ["Ask for 25% more", "About half of buyers agree; some walk away.", ["payout"], {}], ["Not yet", "Keep building; the offer lapses.", ["growth"], {}]],
+  pick: () => 0,
+  after: (s, st, o, say, d) => {
+    const offer = Number(d.data.offer ?? startupValue(st));
+    if (o === 0) exitStartup(s, st, "sold", offer, say);
+    if (o === 1) {
+      if (Rng.fromSeed(s.seed, `haggle:${st.id}:${s.week}`).chance(0.5)) exitStartup(s, st, "sold", Math.round(offer * 1.25), say);
+      else if (held(s, st)) say(`🙅 The buyer walks away from ${st.name}.`, "neutral");
+    }
+  },
+};
+export const startupDef = (kind: string): StartupDef => (kind === "buyout" ? BUYOUT : STARTUP_DECISIONS[kind]!);
+
+export function buildStartupDecision(s: GameState, st: Startup, kind: string, yours = false): BoardDecision {
+  const d = startupDef(kind);
+  return {
+    id: `bd${s.nextId++}`, kind, question: d.question(st), facts: d.facts.map((m) => fact(st, m)),
+    options: d.options.map(([label, hint, tags]) => opt(label, hint, ...tags)), pick: d.pick(st), data: {}, ...(yours ? { yours } : {}),
+  };
+}
+
+export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision, option: number, say: Say): void {
+  const def = startupDef(d.kind);
+  const effect = def.options[option]?.[3];
+  if (effect) bump(st, effect);
+  def.after?.(s, st, option, say, d);
+}
+
+export function startupAgenda(s: GameState, st: Startup) {
+  return Object.entries(STARTUP_DECISIONS).map(([kind, d]) => {
+    const blocked = d.blocked(s, st);
+    return { kind, title: d.title, reading: blocked ? `Not now: ${blocked}` : meterReading(st, d.meter), blocked };
+  }).sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked));
+}
+
+export function startupMeetingKinds(s: GameState, st: Startup, rng: Rng): string[] {
+  const pool = Object.keys(STARTUP_DECISIONS).filter((k) => !STARTUP_DECISIONS[k]!.blocked(s, st) && k !== st.board.requested);
+  const out: string[] = [];
+  const n = rng.int(1, 2);
+  for (let i = 0; i < n && pool.length; i++) {
+    const w = pool.map((k) => STARTUP_DECISIONS[k]!.weight(s, st));
+    let r = rng.range(0, w.reduce((a, b) => a + b, 0)), idx = 0;
+    while (r > w[idx]! && idx < pool.length - 1) { r -= w[idx]!; idx++; }
+    out.push(pool.splice(idx, 1)[0]!);
+  }
+  return out;
+}
+
+function buyoutMeeting(s: GameState, st: Startup, rng: Rng, say: Say): void {
+  const offer = Math.round(startupValue(st) * rng.range(1.05, 1.4));
+  const d = buildStartupDecision(s, st, "buyout");
+  d.data = { offer };
+  d.question = `A buyer offers ${fmt(offer)} for ${st.name}. Sell?`;
+  d.facts = [{ label: "The offer", value: fmt(offer), tone: "good" }, { label: "Last round", value: fmt(st.lastRoundPost) }, ...d.facts];
+  d.pick = offer >= st.lastRoundPost * 1.5 ? 0 : 1;
+  st.board.meeting = { id: `mt${s.nextId++}`, special: true, title: "Special meeting", quarter: 0, decisions: [d], weeksLeft: 2, openedWeek: s.week };
+  if (held(s, st)) say(`📞 A buyer offers ${fmt(offer)} for ${st.name}. ${startupSeats(s, st) ? "The board meets in 2 weeks." : "The board will decide."}`, "good");
+}
+
+/** Value of every active startup stake you hold. */
+export function startupStakes(s: GameState) {
+  return Object.values(s.startups ?? {}).filter((st) => held(s, st) || st.exit?.yours || (st.yourCost > 0)).map((st) => {
+    const k = stakeIn(st, s.holdingId);
+    const value = st.status === "active" ? Math.round(startupValue(st) * k) : 0;
+    return { st, stake: k, cost: st.yourCost, value, gain: st.status === "active" ? value - st.yourCost : (st.exit?.yours ?? 0) - st.yourCost };
+  });
+}
+export const newStartups = (): Record<string, Startup> => ({});
+export const fmtMoney = fmt;
+export const SECTOR_LIST = SECTOR_IDS;
+export type { CompanyBoard };

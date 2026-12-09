@@ -3,7 +3,7 @@ import type { Account, Entity, Ledger } from "./types";
 import { PNL_ACCOUNTS } from "./types";
 
 export const ACCOUNTS: Account[] = [
-  "cash", "inventory", "fixed_assets", "accum_depreciation", "deposits",
+  "cash", "inventory", "fixed_assets", "accum_depreciation", "deposits", "investments",
   "loans", "credit_line", "vat_payable", "equity_capital", "retained_earnings",
   ...PNL_ACCOUNTS,
 ];

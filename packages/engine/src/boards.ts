@@ -11,6 +11,7 @@ import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } fr
 import { buildRoastery, roasteryBuildCost } from "./supply";
 import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
+import { applyStartupDecision, buildStartupDecision, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, type Startup } from "./startups";
 import type { BeanTier, CityId, Entity, ExecRole, GameState, NewsItem, Shop } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"]) => void;
@@ -27,7 +28,7 @@ export interface BoardOption { label: string; hint: string; tags: Tag[] }
 export interface BoardFact { label: string; value: string; tone?: "good" | "bad" | "warn" }
 export interface BoardDecision {
   id: string;
-  kind: DecisionKind;
+  kind: string;
   question: string;
   facts: BoardFact[];
   options: BoardOption[];
@@ -43,7 +44,7 @@ export interface CompanyBoard {
   nextMeetingWeek: number;
   meeting: Meeting | null;
   /** The item you added for the next meeting. */
-  requested: DecisionKind | null;
+  requested: string | null;
   autoVote: boolean;
   votes: number;
   passed: number;
@@ -62,7 +63,13 @@ export const LEANING_TEXT: Record<Leaning, string> = {
 
 // ───────────────────────── Seats & directors ─────────────────────────
 
+export const startupOf = (s: GameState, id: string): Startup | undefined => s.startups?.[id];
+export const boardOf = (s: GameState, id: string): CompanyBoard | undefined => s.boards?.[id] ?? startupOf(s, id)?.board;
+export const boardName = (s: GameState, id: string) => s.entities[id]?.name ?? startupOf(s, id)?.name ?? id;
+
 export function yourSeats(s: GameState, companyId: string): number {
+  const st = startupOf(s, companyId);
+  if (st) return startupSeats(s, st);
   const co = s.entities[companyId]!;
   return Math.max(1, Math.min(SEATS, Math.round(stakeOf(co, s.holdingId) * SEATS)));
 }
@@ -73,6 +80,8 @@ const hashOf = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0))
 /** Directors in the seats you don't hold: investors with a board seat first. */
 export function directorsOf(s: GameState, companyId: string): Director[] {
   const free = SEATS - yourSeats(s, companyId);
+  const st = startupOf(s, companyId);
+  if (st) return st.directors.slice(0, free);
   const out: Director[] = [];
   for (const inv of s.ownership.investors.filter((x) => x.boardSeat)) {
     if (out.length >= free) break;
@@ -622,7 +631,9 @@ export function newBoard(companyId: string, week: number): CompanyBoard {
 }
 
 /** Items you can put on the next meeting's agenda, with the reading they rest on. */
-export function agendaOptions(s: GameState) {
+export function agendaOptions(s: GameState, companyId: string = s.mainCompanyId) {
+  const st = startupOf(s, companyId);
+  if (st) return startupAgenda(s, st);
   return (Object.keys(DEFS) as DecisionKind[]).map((kind) => {
     const d = DEFS[kind];
     const blocked = d.blocked(s);
@@ -630,13 +641,17 @@ export function agendaOptions(s: GameState) {
   }).sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked));
 }
 
-function makeDecision(s: GameState, kind: DecisionKind, rng: Rng, yours = false): BoardDecision {
-  return { id: `bd${s.nextId++}`, kind, ...DEFS[kind].build(s, rng), ...(yours ? { yours } : {}) };
+function makeDecision(s: GameState, kind: string, rng: Rng, yours = false, companyId = s.mainCompanyId): BoardDecision {
+  const st = startupOf(s, companyId);
+  if (st) return buildStartupDecision(s, st, kind, yours);
+  return { id: `bd${s.nextId++}`, kind, ...DEFS[kind as DecisionKind].build(s, rng), ...(yours ? { yours } : {}) };
 }
 
 export function openMeeting(s: GameState, board: CompanyBoard, special = false): Meeting {
   const rng = Rng.fromSeed(s.seed, `board:${board.companyId}:${s.week}`);
-  const kinds: DecisionKind[] = [];
+  const st = startupOf(s, board.companyId);
+  const kinds: string[] = st ? startupMeetingKinds(s, st, rng) : [];
+  if (!st) {
   const pool = (Object.keys(DEFS) as DecisionKind[]).filter((k) => !DEFS[k].blocked(s) && k !== board.requested);
   const n = rng.int(1, 2);
   for (let i = 0; i < n && pool.length; i++) {
@@ -647,8 +662,9 @@ export function openMeeting(s: GameState, board: CompanyBoard, special = false):
     while (r > w[idx]! && idx < pool.length - 1) { r -= w[idx]!; idx++; }
     kinds.push(pool.splice(idx, 1)[0]!);
   }
-  const decisions = kinds.map((k) => makeDecision(s, k, rng));
-  if (board.requested && !DEFS[board.requested].blocked(s)) decisions.push(makeDecision(s, board.requested, rng, true));
+  }
+  const decisions = kinds.map((k) => makeDecision(s, k, rng, false, board.companyId));
+  if (board.requested && !requestBlocked(s, board.companyId, board.requested)) decisions.push(makeDecision(s, board.requested, rng, true, board.companyId));
   board.requested = null;
   const quarter = Math.floor((s.week % 52) / 13) + 1;
   const m: Meeting = { id: `mt${s.nextId++}`, special, title: special ? "Special meeting" : `Board meeting, quarter ${quarter}`, quarter, decisions, weeksLeft: special ? 2 : MEETING_WAITS, openedWeek: s.week };
@@ -658,36 +674,48 @@ export function openMeeting(s: GameState, board: CompanyBoard, special = false):
 
 /** Vote on every decision of the open meeting. `choices` null = the board decides without you. */
 export function voteMeeting(s: GameState, companyId: string, choices: number[] | null, say: Say): string | null {
-  const board = s.boards?.[companyId];
+  const board = boardOf(s, companyId);
   const m = board?.meeting;
   if (!board || !m) return "No meeting is open.";
-  const co = s.entities[companyId]!;
+  const co = s.entities[companyId];
+  const st = startupOf(s, companyId);
+  const quiet = !!st && !yourSeats(s, companyId) && !(st.shareholders[s.holdingId] ?? 0);
   const lines: string[] = [];
   m.decisions.forEach((d, i) => {
     const mine = choices?.[i] ?? d.pick;
     const t = tally(s, companyId, d, mine);
     const chosen = t.passed ? mine : d.pick;
     if (choices) { board.votes++; if (t.passed) board.passed++; }
-    DEFS[d.kind].apply(s, co, d, chosen, say);
-    lines.push(`${DEFS[d.kind].title}: "${d.options[chosen]!.label}"${choices && !t.passed ? " (you were outvoted)" : ""}`);
+    if (st) applyStartupDecision(s, st, d, chosen, say); else DEFS[d.kind as DecisionKind].apply(s, co!, d, chosen, say);
+    lines.push(`${titleOf(s, companyId, d.kind)}: "${d.options[chosen]!.label}"${choices && !t.passed ? " (you were outvoted)" : ""}`);
   });
   const text = `${m.title} — ${lines.join("; ")}.`;
   board.log.unshift({ week: s.week, text });
   board.log = board.log.slice(0, 12);
   board.meeting = null;
-  say(`🏛️ ${choices ? "" : "The board decided without you. "}${text}`, "neutral");
+  if (!quiet && (!st || yourSeats(s, companyId) > 0)) say(`🏛️ ${st ? `${st.name}: ` : ""}${choices ? "" : "The board decided without you. "}${text}`, "neutral");
   return null;
 }
 
 /** Put one item on the next meeting (or the open one, if it has room). */
-export function requestItem(s: GameState, companyId: string, kind: DecisionKind): string | null {
-  const board = s.boards?.[companyId];
+function requestBlocked(s: GameState, companyId: string, kind: string): string | null {
+  const o = agendaOptions(s, companyId).find((x) => x.kind === kind);
+  return o ? o.blocked : "Unknown item.";
+}
+function titleOf(s: GameState, companyId: string, kind: string): string {
+  if (kind === "buyout") return "A takeover offer";
+  return agendaOptions(s, companyId).find((o) => o.kind === kind)?.title ?? kind;
+}
+
+export function requestItem(s: GameState, companyId: string, kind: string): string | null {
+  const board = boardOf(s, companyId);
   if (!board) return "No board.";
-  const why = DEFS[kind].blocked(s);
+  if (startupOf(s, companyId) && !yourSeats(s, companyId)) return "You need a board seat (10%+) to set the agenda.";
+  const why = requestBlocked(s, companyId, kind);
   if (why) return why;
   if (board.meeting && board.meeting.decisions.length < 3 && !board.meeting.decisions.some((d) => d.yours)) {
     if (board.meeting.decisions.some((d) => d.kind === kind)) return "That's already on the agenda.";
-    board.meeting.decisions.push(makeDecision(s, kind, Rng.fromSeed(s.seed, `req:${s.week}:${kind}`), true));
+    board.meeting.decisions.push(makeDecision(s, kind, Rng.fromSeed(s.seed, `req:${s.week}:${kind}`), true, companyId));
     return null;
   }
   board.requested = kind;
@@ -695,19 +723,26 @@ export function requestItem(s: GameState, companyId: string, kind: DecisionKind)
 }
 
 /** Weekly: open meetings when due, let late ones decide without you. */
+export function allBoards(s: GameState): CompanyBoard[] {
+  return [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active").map((x) => x.board)];
+}
+
 export function runBoards(s: GameState, say: Say): void {
-  for (const board of Object.values(s.boards ?? {})) {
+  for (const board of allBoards(s)) {
+    const st = startupOf(s, board.companyId);
+    if (st && st.status !== "active") continue;
+    const absent = !!st && yourSeats(s, board.companyId) === 0;
     if (board.meeting) {
       board.meeting.weeksLeft -= 1;
-      if (board.autoVote || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
+      if (absent || board.autoVote || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
       continue;
     }
     if (s.week >= board.nextMeetingWeek) {
       board.nextMeetingWeek = s.week + MEETING_EVERY;
       const m = openMeeting(s, board);
       if (board.meeting) {
-        if (board.autoVote) voteMeeting(s, board.companyId, null, say);
-        else say(`🏛️ ${m.title} of ${s.entities[board.companyId]!.name}: ${m.decisions.length} decision${m.decisions.length === 1 ? "" : "s"} wait${m.decisions.length === 1 ? "s" : ""} for your vote (${m.weeksLeft} weeks).`, "neutral");
+        if (absent || board.autoVote) voteMeeting(s, board.companyId, null, say);
+        else say(`🏛️ ${m.title} of ${boardName(s, board.companyId)}: ${m.decisions.length} decision${m.decisions.length === 1 ? "" : "s"} wait${m.decisions.length === 1 ? "s" : ""} for your vote (${m.weeksLeft} weeks).`, "neutral");
       }
     }
   }
@@ -715,13 +750,14 @@ export function runBoards(s: GameState, say: Say): void {
 
 // ───────────────────────── Net worth ─────────────────────────
 
-export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" }
+export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" | "startups" }
 export function netWorthParts(s: GameState): NetWorthPart[] {
   const co = s.entities[s.mainCompanyId]!;
   const holding = s.entities[s.holdingId]!;
   return [
     { id: co.id, label: co.name, value: Math.round(valuation(s).equity * stakeOf(co, s.holdingId)), kind: "company" },
     { id: "wallet", label: "Wallet", value: holding.ledger.cash, kind: "wallet" },
+    ...(s.startups && Object.keys(s.startups).length ? [{ id: "startups", label: "Startups", value: startupStakes(s).reduce((a, x) => a + x.value, 0), kind: "startups" as const }] : []),
   ];
 }
 export const netWorth = (s: GameState) => netWorthParts(s).reduce((a, p) => a + p.value, 0);

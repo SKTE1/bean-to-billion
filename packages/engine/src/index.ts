@@ -27,5 +27,6 @@ export * from "./execDuties";
 export * from "./research";
 export * from "./ownership";
 export * from "./boards";
+export * from "./startups";
 export * from "./supply";
 export * from "./data/rivals";

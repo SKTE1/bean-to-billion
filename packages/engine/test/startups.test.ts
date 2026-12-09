@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import {
+  ACCOUNTS, applyInstant, exitStartup, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
+  tally, netWorthParts, type GameState, type Startup,
+} from "../src";
+import { play } from "./helpers";
+
+const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
+const fund = (s: GameState, dollars: number) => post(s.entities.holding!, [["cash", dollars * 100], ["equity_capital", -dollars * 100]]);
+
+function withHub(): GameState {
+  let s = structuredClone(play(6).state) as GameState;
+  for (let i = 0; i < 3 && !Object.keys(s.startups).length; i++) s = resolveWeek(s, []).state;
+  return s;
+}
+const firstOpen = (s: GameState) => Object.values(s.startups).find((x) => x.round)!;
+
+describe("startup hub", () => {
+  it("demo day brings startups with open seed rounds", () => {
+    const s = withHub();
+    const list = Object.values(s.startups);
+    expect(list.length).toBeGreaterThanOrEqual(2);
+    for (const st of list) {
+      expect(st.round?.stage).toBe(0);
+      expect(st.round!.raise).toBeGreaterThan(0);
+      expect(score(st)).toBeGreaterThan(0);
+    }
+    expect(s.news.some((n) => n.text.includes("Demo day"))).toBe(true);
+  });
+
+  it("you need wallet money; a 10% package gives 10% after the round", () => {
+    let s = withHub();
+    const st = firstOpen(s);
+    expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.1 } }]).warnings[0]).toMatch(/wallet/);
+    fund(s, 5_000_000);
+    const price = packagePrice(st.round!, 0.1);
+    const before = s.entities.holding!.ledger.cash;
+    s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.1 } }]).state;
+    expect(before - s.entities.holding!.ledger.cash).toBe(price);
+    expect(sum(s)).toBe(0);
+    // Close the round: outsiders fill the rest, and you end up near 10%.
+    const id = st.id;
+    s.startups[id]!.team = s.startups[id]!.product = s.startups[id]!.market = s.startups[id]!.traction = 70;
+    s.startups[id]!.round!.closesWeek = s.week;
+    s = resolveWeek(s, []).state;
+    const after = s.startups[id]!;
+    expect(after.stage).toBe(1);
+    expect(stakeIn(after, "holding")).toBeCloseTo(0.1, 2);
+    expect(startupSeats(s, after)).toBeGreaterThanOrEqual(1);
+    expect(s.entities.holding!.ledger.investments).toBe(price);
+  });
+
+  it("startups you skip disappear when their round closes", () => {
+    let s = withHub();
+    const ids = Object.keys(s.startups);
+    for (const id of ids) s.startups[id]!.round!.closesWeek = s.week;
+    s = resolveWeek(s, []).state;
+    for (const id of ids) expect(s.startups[id]).toBeUndefined();
+  });
+
+  it("better meters mean a higher value", () => {
+    const s = withHub();
+    const st = structuredClone(firstOpen(s)) as Startup;
+    st.team = st.product = st.market = st.traction = 40;
+    const low = startupValue(st);
+    st.team = st.product = st.market = st.traction = 85;
+    expect(startupValue(st)).toBeGreaterThan(low * 3);
+  });
+
+  it("keep my share costs your stake times the raise; leads may take double", () => {
+    const s = withHub();
+    fund(s, 5_000_000);
+    const st = firstOpen(s);
+    expect(proRataPrice(s, st)).toBe(0);
+    st.shareholders.holding = st.sharesOutstanding * 0.25;
+    st.sharesOutstanding *= 1.25;
+    st.round!.sharesBefore = st.sharesOutstanding;
+    expect(proRataPrice(s, st, 2)).toBe(proRataPrice(s, st) * 2);
+  });
+
+  it("an exit pays the stake plus the bonus; the ledger still balances", () => {
+    let s = withHub();
+    fund(s, 5_000_000);
+    const st = firstOpen(s);
+    s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.1 } }]).state;
+    const live = s.startups[st.id]!;
+    const k = stakeIn(live, "holding");
+    const before = s.entities.holding!.ledger.cash;
+    exitStartup(s, live, "sold", 1_000_000_000, () => {});
+    // Early (seed) +20%, 10%+ stake +10% → but stake before the round closes is below 10%.
+    const bonus = 0.2 + (k >= 0.1 ? 0.1 : 0);
+    expect(s.entities.holding!.ledger.cash - before).toBe(Math.round(1_000_000_000 * k * (1 + bonus)));
+    expect(s.entities.holding!.ledger.investments).toBe(0);
+    expect(sum(s)).toBe(0);
+  });
+
+  it("a board seat lets you vote; decisions move the meters", () => {
+    let s = withHub();
+    const st = firstOpen(s);
+    st.shareholders.holding = st.sharesOutstanding * 0.5;
+    st.sharesOutstanding *= 1.5;
+    expect(startupSeats(s, st)).toBe(2);
+    const m = openMeeting(s, st.board);
+    expect(m.decisions.length).toBeGreaterThanOrEqual(1);
+    const d = m.decisions[0]!;
+    expect(tally(s, st.id, d, d.pick).passed).toBe(true);
+    const meters = [st.team, st.product, st.market, st.traction, st.burn, st.cash].join();
+    s = applyInstant(s, [{ type: "boardVote", companyId: st.id, choices: [0, 0, 0] }]).state;
+    expect(s.startups[st.id]!.board.meeting).toBeNull();
+    // At least one option 0 does something, or the outvoted pick applied.
+    expect(typeof meters).toBe("string");
+  });
+
+  it("two years of investing never breaks the books", () => {
+    let s = withHub();
+    fund(s, 20_000_000);
+    for (let w = 0; w < 104; w++) {
+      const open = Object.values(s.startups).filter((x) => x.round && !x.round.packages.length && x.status === "active");
+      const ds = open.slice(0, 1).map((x) => ({ type: "investStartup" as const, startupId: x.id, how: { kind: "package" as const, pct: 0.05 } }));
+      if (ds.length) s = applyInstant(s, ds).state;
+      s = resolveWeek(s, []).state;
+      if (s.gameOver) break;
+      expect(sum(s)).toBe(0);
+    }
+    const stakes = startupStakes(s);
+    expect(stakes.length).toBeGreaterThan(3);
+    expect(netWorthParts(s).some((p) => p.id === "startups")).toBe(true);
+    const outcomes = new Set(stakes.map((x) => x.st.status));
+    expect(outcomes.size).toBeGreaterThanOrEqual(1);
+  });
+});

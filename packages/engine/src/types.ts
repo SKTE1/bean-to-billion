@@ -1,9 +1,10 @@
-import type { CompanyBoard, DecisionKind } from "./boards";
+import type { CompanyBoard } from "./boards";
+import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -24,7 +25,7 @@ export type ShopId = string;
 
 export type Account =
   // assets (debit-positive)
-  | "cash" | "inventory" | "fixed_assets" | "accum_depreciation" | "deposits"
+  | "cash" | "inventory" | "fixed_assets" | "accum_depreciation" | "deposits" | "investments"
   // liabilities & equity (credit → negative balances)
   | "loans" | "credit_line" | "vat_payable" | "equity_capital" | "retained_earnings"
   // income & expenses (closed into retained earnings each year)
@@ -572,6 +573,9 @@ export interface GameState {
   boards: Record<string, CompanyBoard>;
   /** Net worth per week (last 2 years). */
   netWorthHistory: { week: number; total: Cents; parts: Record<string, Cents> }[];
+  /** Startups at the hub: open rounds and the ones you hold. */
+  startups: Record<string, Startup>;
+  hub: Hub;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -654,7 +658,8 @@ export type Decision =
   | { type: "declineInvestment"; offerId: string }
   | { type: "buyOutInvestor"; investorId: string }
   | { type: "boardVote"; companyId: string; choices: number[] | null }
-  | { type: "requestBoardItem"; companyId: string; kind: DecisionKind }
+  | { type: "requestBoardItem"; companyId: string; kind: string }
+  | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }
