@@ -12,8 +12,9 @@ import { newCredit, testCovenant, updateCredit } from "./credit";
 import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
+import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
-import { EXEC_INFO, cfoTaxCut, execSkill, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
+import { EXEC_INFO, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
@@ -79,6 +80,8 @@ export function newGame(opts: NewGameOptions): GameState {
     executives: {},
     execCandidates: [],
     cmoBudgetPct: 0.04,
+    execPolicy: { ...DEFAULT_EXEC_POLICY },
+    cmoMemo: { brandPeak: {}, rivalStores: {}, lastCampaign: {} },
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -212,6 +215,11 @@ export function migrateState(s: GameState): GameState {
     for (const shop of Object.values(s.shops)) shop.policy.reorderAt = 2;
     s.cmoBudgetPct = 0.04;
     s.schemaVersion = 13;
+  }
+  if (s.schemaVersion === 13) {
+    s.execPolicy = { ...DEFAULT_EXEC_POLICY };
+    s.cmoMemo = { brandPeak: {}, rivalStores: {}, lastCampaign: {} };
+    s.schemaVersion = 14;
   }
   return s;
 }
@@ -426,6 +434,12 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(cost > 0 ? `Ordered ${fmt(cost)} of beans and cups for ${s.name}.` : `${s.name} already has enough stock.`);
       return;
     }
+    case "setExecPolicy": {
+      state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
+      if (d.cfoBufferWeeks !== undefined) state.execPolicy.cfoBufferWeeks = Math.min(13, Math.max(1, Math.round(d.cfoBufferWeeks)));
+      if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
+      return;
+    }
     case "setCmoBudget": { state.cmoBudgetPct = Math.min(0.15, Math.max(0, Math.round(d.pct * 1000) / 1000)); return; }
     case "hireExecutive": {
       const c = state.execCandidates.find((x) => x.id === d.candidateId);
@@ -543,6 +557,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   chroStaffManagers(state, company, rng.staff, (t, tone) => news(t, tone));
   for (const shop of Object.values(state.shops)) if (shop.status === "open") autoStaff(state, shop, news, rng.staff);
   runMarketing(state);
+  runCmo(state, company, (t, tone) => news(t, tone));
 
   for (const shop of Object.values(state.shops)) {
     const owner = state.entities[shop.ownerId]!;
@@ -577,6 +592,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     if (shop.status !== "open") continue;
     autoStaff(state, shop, news, rng.staff);
   }
+  runCoo(state, company, (t, tone) => news(t, tone));
+  runChro(state, company, (t, tone) => news(t, tone));
 
   payOffice(state, company, weekPnl);
   payGrowthOfficer(state, company, weekPnl);
@@ -588,13 +605,14 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     serviceCreditLine(state, e, weekPnl);
     chargeOverdraft(e, weekPnl);
   }
+  runCfo(state, company, (t, tone) => news(t, tone));
 
   const endOfQuarter = (state.week + 1) % 13 === 0;
   const endOfYear = (state.week + 1) % 52 === 0;
   if (endOfQuarter) {
     for (const e of Object.values(state.entities)) {
       if (e.kind !== "company") continue;
-      const { vat, tax } = quarterEnd(e, weekPnl, e.id === state.mainCompanyId ? 1 - cfoTaxCut(execSkill(state, "cfo")) * (execSkill(state, "cfo") > 0 ? 1 : 0) : 1);
+      const { vat, tax } = quarterEnd(e, weekPnl);
       news(`Quarter closed: paid ${Math.round(vat / 100).toLocaleString("en-US")} sales tax and ${Math.round(tax / 100).toLocaleString("en-US")} corporate tax.`);
       testCovenant(e, state.week, weekPnl, (t, tone) => news(t, tone));
     }

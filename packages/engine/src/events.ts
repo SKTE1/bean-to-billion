@@ -1,4 +1,5 @@
 import { cents, type Cents } from "./money";
+import { eventHandler, execChoice } from "./execDuties";
 import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import { EVENTS } from "./data/events";
@@ -186,6 +187,14 @@ function fire(state: GameState, def: EventDef, target: EventTarget, rng: Rng, ne
   const text = fill(def.text, c);
   const scope: NewsItem["scope"] = def.scope === "shop" ? "company" : "world";
   state.eventCooldowns[def.id] = state.week + def.cooldown;
+  const exec = def.choices?.length ? eventHandler(state, def.id) : undefined;
+  if (def.choices?.length && exec) {
+    // A C-suite member answers events in their field.
+    const choice = def.choices[execChoice(exec, def.choices.length, def.defaultChoice ?? def.choices.length - 1)]!;
+    news(`${fill(def.title, c)} — ${exec.name} (${exec.role.toUpperCase()}) chose "${choice.label}".`, def.tone, "company");
+    applyEffects(state, choice.effects, { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c));
+    return;
+  }
   const managed = def.scope === "shop" && c.shop?.manager;
   if (def.choices?.length && managed) {
     // The store manager handles small shop decisions so the CEO isn't bothered.

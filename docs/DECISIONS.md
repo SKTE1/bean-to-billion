@@ -90,3 +90,28 @@ Append-only. Each entry: date, decision, why.
   - Recruiters now headhunt extra applicants when the pool is empty (up to 8 per café per round, +0.03 skill).
   - Staffing also happens at the start of the week, so new hires work that week.
   - Hiring a CHRO fills the gaps right away.
+- **2026-12-10 — The C-suite takes over work instead of giving percentage bonuses (v0.9.3, schema v14).** At the player's request, every percentage bonus is gone. The player picked these duties for each executive. Skill decides how well an executive judges: event answers, how precisely the CMO prices, campaign strength, which managers the CHRO keeps.
+  - **CFO**
+    - Keeps a cash buffer of N weeks of fixed costs (you set N, default 4).
+    - Opens and draws the credit line before cash runs low, and repays it when cash exceeds 1.5× the buffer.
+    - Refinances loans once rates drop 0.5% or more, and pays the most expensive loan off early when cash exceeds 3× the buffer.
+    - Guards the covenant: from 85% of the limit (net debt / EBITDA above 3.4×) there's an inbox warning, and no early repayments, COO equipment or CMO campaigns.
+    - Answers money events.
+  - **COO**
+    - Upgrades the espresso machine after 2 weeks above 90% capacity, within a quarterly budget you set (default $25k).
+    - Tightens the reorder rule at cafés without a manager after a stock-out.
+    - Cuts an hour of opening time at cafés that lost money for 8 weeks while mostly empty.
+    - Answers operational events.
+  - **CMO**
+    - Sets each café's marketing from your % of revenue.
+    - Sets prices against the store-weighted price level of the city's rivals, adjusted for quality, and meets price wars halfway.
+    - Runs a city campaign (25% of a week's city revenue, at most once every 12 weeks) when the brand drops 3 points from its peak or a rival opens a store. A campaign lifts brand and awareness by 3–7%.
+    - Keeps the menu seasonal and local: cold brew in the warm months, sandwiches near offices, shops and universities.
+    - Answers PR events.
+  - **CHRO**
+    - Hires staff and replaces managers (as before).
+    - Answers poaching offers: keeps stars and anyone with skill ≥ 0.75 − 0.15 × the CHRO's skill.
+    - Raises wages that fall below market.
+    - Pays a one-week bonus when morale drops below 45%.
+    - Answers staff events.
+  - Every action shows up in the news as "💼/⚙️/📣/🤝 name (role) …".

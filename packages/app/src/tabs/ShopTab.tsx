@@ -65,7 +65,7 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
 
       <div className={`card ${managed ? "managed" : ""}`}>
         <strong>Menu & prices</strong>
-        <p className="tiny muted">{managed ? `Set by chain standards (${game.template.priceStrategy} pricing) — ${shop.manager!.name} fine-tunes them on traffic.` : "City norm in brackets. Changes apply when you press Next Week."}</p>
+        <p className="tiny muted">{game.executives?.cmo ? `Prices and menu are set by ${game.executives.cmo.name} (CMO) against local rivals.` : managed ? `Set by chain standards (${game.template.priceStrategy} pricing) — ${shop.manager!.name} fine-tunes them on traffic.` : "City norm in brackets. Changes apply when you press Next Week."}</p>
         {MENU_IDS.map((id) => {
           const price = priceOf(id);
           const on = enabledOf(id);

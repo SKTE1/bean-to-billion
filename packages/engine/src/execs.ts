@@ -8,38 +8,55 @@ import type { Account, Entity, ExecCandidate, ExecRole, GameState } from "./type
 export const EXEC_ROLES: ExecRole[] = ["cfo", "coo", "cmo", "chro"];
 export const EXEC_MIN_CAFES = 3;
 
-export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: string; does: string; effect: (skill: number) => string }> = {
+/**
+ * Executives don't give magic percentages: they take daily work off your
+ * hands. Their skill decides how well they judge (event answers, pricing,
+ * campaigns, who's worth keeping).
+ */
+export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: string; does: string; duties: string[] }> = {
   cfo: {
     title: "Chief Financial Officer", short: "CFO", icon: "💼",
-    does: "Runs the money: negotiates with banks and plans taxes.",
-    effect: (k) => `−${(cfoRateCut(k) * 100).toFixed(2)}% on loan rates · −${Math.round(cfoTaxCut(k) * 100)}% corporate tax through tax planning`,
+    does: "Runs the company's money so you don't have to.",
+    duties: [
+      "Keeps a cash buffer: opens and draws the credit line before you go overdrawn, repays it when cash piles up",
+      "Refinances loans when rates drop and pays loans off early with spare cash",
+      "Watches the loan covenant and warns you early; holds back spending while it's at risk",
+      "Answers money events (landlords, claims, deals) for you",
+    ],
   },
   coo: {
     title: "Chief Operating Officer", short: "COO", icon: "⚙️",
-    does: "Runs operations in every café: buying, logistics, workflows.",
-    effect: (k) => `−${Math.round(cooCostCut(k) * 100)}% on beans, milk, cups and food · +${Math.round(cooCapacity(k) * 100)}% service speed`,
+    does: "Keeps every café running smoothly.",
+    duties: [
+      "Upgrades the espresso machine where queues run out the door (within your quarterly budget)",
+      "Fixes stock-outs by tightening the reorder rule",
+      "Trims opening hours at cafés that lose money on empty hours",
+      "Answers operational events (machines, inspections, complaints)",
+    ],
   },
   cmo: {
     title: "Chief Marketing Officer", short: "CMO", icon: "📣",
-    does: "Takes over marketing in every city: sets each café's budget and builds the brand.",
-    effect: (k) => `Marketing works ${Math.round(cmoMarketing(k) * 100)}% harder · brand grows faster in every city`,
+    does: "Runs marketing, pricing and the menu in every city.",
+    duties: [
+      "Sets each café's marketing budget from your % of revenue",
+      "Prices every café against local rivals and answers price wars",
+      "Runs a city campaign when your brand slips or a rival moves in",
+      "Keeps the menu seasonal and local (cold brew in summer, sandwiches near offices)",
+      "Answers PR events (reviews, awards, partnerships)",
+    ],
   },
   chro: {
     title: "Chief People Officer", short: "CHRO", icon: "🤝",
-    does: "Takes over hiring everywhere: baristas, replacement managers, a manager for each new café.",
-    effect: (k) => `Happier staff everywhere · better applicants · rivals poach ${Math.round((1 - chroPoach(k)) * 100)}% less`,
+    does: "Takes care of everyone who works for you.",
+    duties: [
+      "Hires baristas wherever cafés are short — headhunts when nobody applies",
+      "Replaces managers who quit with someone as good, and staffs every new café with a manager",
+      "Answers poaching offers: keeps the good ones, lets the rest go",
+      "Raises pay that falls below market and steps in when morale drops",
+      "Answers staff events (training, parties, unions, star hires)",
+    ],
   },
 };
-
-// Effects as a function of skill (0..1). Kept modest: a great exec is worth their pay only at scale.
-export const cfoRateCut = (k: number) => 0.0025 + 0.005 * k;
-export const cfoTaxCut = (k: number) => 0.03 + 0.07 * k;
-export const cooCostCut = (k: number) => 0.04 + 0.08 * k;
-export const cooCapacity = (k: number) => 0.02 + 0.06 * k;
-export const cmoMarketing = (k: number) => 0.15 + 0.25 * k;
-export const cmoBrand = (k: number) => 0.04 + 0.08 * k;
-export const chroMorale = (k: number) => 0.02 + 0.05 * k;
-export const chroPoach = (k: number) => 0.6 - 0.35 * k;
 
 /** Skill of the executive in this role, or 0 if the seat is empty. */
 export const execSkill = (s: GameState, role: ExecRole): number => s.executives?.[role]?.skill ?? 0;

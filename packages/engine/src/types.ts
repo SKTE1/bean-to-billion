@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -510,6 +510,10 @@ export interface GameState {
   execCandidates: ExecCandidate[];
   /** Share of revenue the CMO spends on marketing. */
   cmoBudgetPct: number;
+  /** Your instructions to the C-suite. */
+  execPolicy: { cfoBufferWeeks: number; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
+  /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
+  cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
   applicants: Applicant[];
   managerCandidates: ManagerCandidate[];
   template: ChainTemplate;
@@ -584,7 +588,8 @@ export type Decision =
   | { type: "hireExecutive"; candidateId: string }
   | { type: "fireExecutive"; role: ExecRole }
   | { type: "orderStock"; shopId: ShopId; days: number }
-  | { type: "setCmoBudget"; pct: number };
+  | { type: "setCmoBudget"; pct: number }
+  | { type: "setExecPolicy"; cfoBufferWeeks?: number; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
   label: string;

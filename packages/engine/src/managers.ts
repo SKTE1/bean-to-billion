@@ -88,6 +88,8 @@ export function applyManagement(state: GameState, shop: Shop): void {
   const t = state.template;
   shop.beanTier = t.beanTier;
   shop.hoursPerDay = t.hoursPerDay;
+  // With a CMO, menu and prices are set company-wide.
+  if (state.executives?.cmo) return;
   for (const id of MENU_IDS) shop.menu[id].enabled = t.menu[id];
 
   const last = shop.history.at(-1);

@@ -1,6 +1,8 @@
 import { refinanceRate } from "./finance";
 import { GOALS } from "./goals";
 import { execLocked } from "./execs";
+import { covenantAtRisk } from "./execDuties";
+import { COVENANT_MAX_LEVERAGE, leverageRatio } from "./credit";
 import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
 import type { GameState } from "./types";
@@ -46,6 +48,9 @@ export function inboxItems(s: GameState): InboxItem[] {
   const cov = co.credit?.covenant.status;
   if (cov && cov !== "ok") {
     out.push({ id: "covenant", priority: "urgent", icon: "⚠️", title: cov === "breach" ? "Loan covenant broken twice" : "Loan covenant broken", text: "Pay down debt or grow profits before the next quarterly test.", link: { kind: "bank" } });
+  }
+  if ((!cov || cov === "ok") && covenantAtRisk(co)) {
+    out.push({ id: "covrisk", priority: "urgent", icon: "📏", title: "Debt close to the covenant limit", text: `Net debt is ${leverageRatio(co).toFixed(1)}× EBITDA (limit ${COVENANT_MAX_LEVERAGE}×). Grow profit or hold cash before the quarterly test.`, link: { kind: "bank" } });
   }
   for (const o of s.poachOffers ?? []) {
     out.push({ id: `poach:${o.id}`, priority: "urgent", icon: "📨", title: `${o.chainName} wants ${o.managerName}`, text: `Match +${Math.round(o.raise * 100)}% pay or they leave (${o.weeksLeft} week${o.weeksLeft === 1 ? "" : "s"} to decide).`, link: { kind: "shop", shopId: o.shopId }, poachOfferId: o.id });

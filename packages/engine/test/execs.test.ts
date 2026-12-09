@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, execLocked, loanRate, resolveWeek, unitCosts, type GameState } from "../src";
+import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, cashBuffer, execLocked, resolveWeek, runCoo, type Executive, type ExecRole, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
+const exec = (role: ExecRole, skill = 0.8): Executive => ({ id: role, role, name: role.toUpperCase(), skill, salaryWeek: 100_000, bio: "", hiredWeek: 0 });
 
 function chainWithHq(): GameState {
   const { state } = play(10);
@@ -16,29 +17,82 @@ function chainWithHq(): GameState {
 
 describe("C-suite", () => {
   it("needs a head office and 3 cafés", () => {
-    const { state } = play(10);
-    expect(execLocked(state)).toMatch(/head office/);
+    expect(execLocked(play(10).state)).toMatch(/head office/);
     expect(execLocked(chainWithHq())).toBeNull();
   });
 
-  it("headhunters shortlist candidates; hiring a CFO and COO pays off in rates and costs", () => {
+  it("headhunters shortlist candidates; hire and fire with signing bonus and severance", () => {
     let s = resolveWeek(chainWithHq(), []).state;
     for (const r of ["cfo", "coo", "cmo", "chro"]) expect(s.execCandidates.filter((c) => c.role === r).length).toBe(3);
-    const co = s.entities.co1!;
-    const rate0 = loanRate(s, co);
-    const shop = Object.values(s.shops)[0]!;
-    const cost0 = unitCosts(shop, s).beanPerG;
     const cfo = s.execCandidates.find((c) => c.role === "cfo")!;
-    const coo = s.execCandidates.find((c) => c.role === "coo")!;
-    s = applyInstant(s, [{ type: "hireExecutive", candidateId: cfo.id }, { type: "hireExecutive", candidateId: coo.id }]).state;
+    s = applyInstant(s, [{ type: "hireExecutive", candidateId: cfo.id }]).state;
     expect(s.executives.cfo?.name).toBe(cfo.name);
-    expect(s.execCandidates.some((c) => c.role === "cfo")).toBe(false);
-    expect(loanRate(s, s.entities.co1!)).toBeLessThan(rate0);
-    expect(unitCosts(Object.values(s.shops)[0]!, s).beanPerG).toBeLessThan(cost0);
     const cash = s.entities.co1!.ledger.cash;
     s = applyInstant(s, [{ type: "fireExecutive", role: "cfo" }]).state;
     expect(cash - s.entities.co1!.ledger.cash).toBe(cfo.salaryWeek * SEVERANCE_WEEKS);
-    s = resolveWeek(s, []).state;
+    expect(sum(resolveWeek(s, []).state)).toBe(0);
+  });
+
+  it("CFO keeps a cash buffer with the credit line, and repays it later", () => {
+    const s = structuredClone(play(20).state) as GameState;
+    s.executives.cfo = exec("cfo");
+    const co = s.entities.co1!;
+    co.ledger.fixed_assets += co.ledger.cash - 10_000; co.ledger.cash = 10_000; // nearly broke
+    let t = resolveWeek(s, []).state;
+    expect(t.entities.co1!.creditLine?.drawn ?? 0).toBeGreaterThan(0);
+    expect(t.entities.co1!.ledger.cash).toBeGreaterThan(0);
+    t.entities.co1!.ledger.cash += 100_000_000; t.entities.co1!.ledger.equity_capital -= 100_000_000;
+    t = resolveWeek(t, []).state;
+    expect(t.entities.co1!.creditLine!.drawn).toBe(0);
+    expect(t.entities.co1!.ledger.cash).toBeGreaterThan(cashBuffer(t));
+    expect(sum(t)).toBe(0);
+  });
+
+  it("COO upgrades the machine where queues are too long", () => {
+    const s = structuredClone(play(20).state) as GameState;
+    s.executives.coo = exec("coo");
+    const shop = Object.values(s.shops)[0]!;
+    shop.machine = 1;
+    for (const k of shop.history.slice(-2)) k.utilization = 0.97;
+    s.entities.co1!.ledger.cash += 10_000_000; s.entities.co1!.ledger.equity_capital -= 10_000_000;
+    runCoo(s, s.entities.co1!, () => {});
+    expect(s.shops[shop.id]!.machine).toBe(2);
     expect(sum(s)).toBe(0);
+  });
+
+  it("CMO prices against rivals and runs a campaign when a rival moves in", () => {
+    const s = structuredClone(play(20).state) as GameState;
+    s.executives.cmo = exec("cmo");
+    const shop = Object.values(s.shops)[0]!;
+    for (const id of Object.keys(shop.menu) as (keyof typeof shop.menu)[]) shop.menu[id].price *= 3;
+    s.cmoMemo.rivalStores[shop.city] = 0;
+    s.cmoMemo.lastCampaign = {};
+    s.entities.co1!.ledger.cash += 10_000_000; s.entities.co1!.ledger.equity_capital -= 10_000_000;
+    const before = shop.menu.cappuccino.price;
+    const r = resolveWeek(s, []);
+    expect(r.state.shops[shop.id]!.menu.cappuccino.price).toBeLessThan(before / 2);
+    expect(r.state.cmoMemo.lastCampaign[shop.city]).toBe(s.week);
+    expect(r.report.news.some((n) => /campaign/.test(n.text))).toBe(true);
+    expect(sum(r.state)).toBe(0);
+  });
+
+  it("CHRO keeps good managers who get poached and raises low wages", () => {
+    const s = structuredClone(play(20).state) as GameState;
+    s.executives.chro = exec("chro");
+    const shop = Object.values(s.shops)[0]!;
+    shop.manager = { id: "m", name: "Ana", skill: 0.9, hourlyWage: 100, weeksEmployed: 30 };
+    s.poachOffers = [{ id: "p1", shopId: shop.id, managerName: "Ana", chainName: "Rival", raise: 0.2, weeksLeft: 2 }];
+    shop.staff[0]!.hourlyWage = 100;
+    const t = resolveWeek(s, []).state;
+    expect(t.shops[shop.id]!.manager?.name).toBe("Ana");
+    expect(t.shops[shop.id]!.staff[0]!.hourlyWage).toBeGreaterThan(100);
+  });
+
+  it("executives answer the events in their field", () => {
+    const s = structuredClone(play(20).state) as GameState;
+    for (const r of ["cfo", "coo", "cmo", "chro"] as const) s.executives[r] = exec(r);
+    let t = s;
+    for (let i = 0; i < 60; i++) t = resolveWeek(t, []).state;
+    expect(t.news.some((n) => /\((CFO|COO|CMO|CHRO)\) chose/.test(n.text))).toBe(true);
   });
 });

@@ -12,7 +12,6 @@ import { monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
 import { hasDept } from "./finance";
 import { runDailyStock } from "./duties";
-import { chroMorale, cmoMarketing, cooCapacity, cooCostCut, execSkill, hasExec } from "./execs";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
 import type {
@@ -26,7 +25,7 @@ export const refPrice = (city: CityDef, item: MenuItemId): Cents => cents(city.c
 
 /** Unit costs in dollars for a shop's current bean tier. */
 export function unitCosts(shop: Shop, state?: Pick<GameState, "modifiers"> & Partial<Pick<GameState, "executives">>) {
-  const idx = CITIES[shop.city].ingredientIndex * (state?.executives?.coo ? 1 - cooCostCut(state.executives.coo.skill) : 1);
+  const idx = CITIES[shop.city].ingredientIndex;
   return {
     beanPerG: (BEAN_TIERS[shop.beanTier].costPerKg / 1000) * idx * modProduct(state, shop, "beanCost"),
     milkPerMl: (INGREDIENT_COST.milkPerL / 1000) * idx * modProduct(state, shop, "milkCost"),
@@ -188,7 +187,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const peakStaff = Math.min(avgOnShift * 1.4, 4);
   const avgSkill = crewSkill(shop, false);
   const perBarista = 52 * (0.55 + 0.6 * avgSkill);
-  const capMod = modProduct(state, shop, "capacity") * (hasExec(state, "coo") ? 1 + cooCapacity(execSkill(state, "coo")) : 1);
+  const capMod = modProduct(state, shop, "capacity");
   const capPeak = Math.min(MACHINES[shop.machine].drinksPerHour, peakStaff * perBarista) * capMod;
   const capOff = Math.min(MACHINES[shop.machine].drinksPerHour, avgOnShift * perBarista) * capMod;
   const peakShare = district.kind === "business" ? 0.17 : 0.12;
@@ -331,7 +330,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
 
   // ── Awareness ──
   const priceLevel = city.cappuccinoPrice / 4;
-  const mkt = (shop.marketingPerWeek / 100 / (100 * priceLevel)) * (hasDept(state, "marketing", shop.city) ? 1.25 : 1) * (hasExec(state, "cmo") ? 1 + cmoMarketing(execSkill(state, "cmo")) : 1);
+  const mkt = (shop.marketingPerWeek / 100 / (100 * priceLevel)) * (hasDept(state, "marketing", shop.city) ? 1.25 : 1);
   const cap = Math.min(0.97, 0.55 + 0.3 * shop.visibility + 0.12 * Math.min(1, Math.log1p(mkt)));
   const wom = shop.reviewCount > 10 ? (shop.rating - 3.6) * 0.04 : 0;
   const k = 0.022 + 0.05 * shop.visibility + 0.06 * Math.log1p(mkt) + wom;
@@ -341,7 +340,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const shortfall = Math.max(0, 1 - hours / requiredStaffHours(shop));
   for (const b of [...shop.staff]) {
     const wageRatio = b.hourlyWage / cents(city.baristaWageHourly);
-    const target = clamp01((hasDept(state, "hr", shop.city) ? 0.66 : 0.62) + (hasExec(state, "chro") ? chroMorale(execSkill(state, "chro")) : 0) + (shop.manager ? shop.manager.skill * 0.06 : 0) + (wageRatio - 1) * 1.2 - Math.max(0, utilization - 0.85) * 0.6 - shortfall * 0.5 + (satisfaction - 0.6) * 0.3);
+    const target = clamp01((hasDept(state, "hr", shop.city) ? 0.66 : 0.62) + (shop.manager ? shop.manager.skill * 0.06 : 0) + (wageRatio - 1) * 1.2 - Math.max(0, utilization - 0.85) * 0.6 - shortfall * 0.5 + (satisfaction - 0.6) * 0.3);
     b.morale = clamp01(b.morale + (target - b.morale) * 0.3);
     b.skill = Math.min(1, b.skill + 0.006 * (1 - b.skill));
     b.weeksEmployed += 1;

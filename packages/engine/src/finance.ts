@@ -49,11 +49,10 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
 }
 
 export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5): number {
-  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0) - (entity.id === state.mainCompanyId && hasExec(state, "cfo") ? cfoRateCut(execSkill(state, "cfo")) : 0));
+  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0));
 }
 
 import { hasDept } from "./office";
-import { cfoRateCut, execSkill, hasExec } from "./execs";
 export { hasDept };
 
 // ───────────────────────── Credit line (kaskrediet) ─────────────────────────
