@@ -13,7 +13,7 @@ export const STAR_BIOS = [
 ];
 
 /** What a manager of this skill could earn elsewhere, as a multiple of the barista wage. */
-export const marketWageMult = (skill: number, star = false) => 1.25 + skill * 0.6 + (star ? 0.5 : 0);
+export const marketWageMult = (skill: number, star = false) => 1.1 + skill * 0.4 + (star ? 0.4 : 0);
 
 /**
  * Rival chains try to hire away good managers — especially stars and anyone

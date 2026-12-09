@@ -126,7 +126,9 @@ export function chroStaffManagers(s: GameState, company: Entity, rng: Rng, say: 
     if (shop.ownerId !== company.id || shop.manager || shop.status === "closed") continue;
     const newCafe = shop.status === "fitting_out" && shop.weeksUntilOpen <= 0;
     const replacing = shop.managerLeftSkill !== undefined;
-    if (!newCafe && !replacing) continue;
+    // Open cafés you don't work in yourself also get a manager.
+    const unrun = shop.status === "open" && shop.founderHours <= 0;
+    if (!newCafe && !replacing && !unrun) continue;
     const floor = Math.max(shop.managerLeftSkill ?? 0, 0.5 + chro.skill * 0.15);
     const pool = s.managerCandidates.filter((c) => c.city === shop.city && c.skill >= floor).sort((a, b) => b.skill - a.skill);
     const wage = CITIES[shop.city].baristaWageHourly;

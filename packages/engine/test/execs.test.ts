@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, cashBuffer, execLocked, resolveWeek, runCoo, type Executive, type ExecRole, type GameState } from "../src";
+import { ACCOUNTS, SEVERANCE_WEEKS, execPay, applyInstant, cashBuffer, execLocked, resolveWeek, runCoo, type Executive, type ExecRole, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -29,7 +29,8 @@ describe("C-suite", () => {
     expect(s.executives.cfo?.name).toBe(cfo.name);
     const cash = s.entities.co1!.ledger.cash;
     s = applyInstant(s, [{ type: "fireExecutive", role: "cfo" }]).state;
-    expect(cash - s.entities.co1!.ledger.cash).toBe(cfo.salaryWeek * SEVERANCE_WEEKS);
+    expect(cash - s.entities.co1!.ledger.cash).toBe(execPay(s, cfo.salaryWeek) * SEVERANCE_WEEKS);
+    expect(execPay(s, cfo.salaryWeek)).toBeLessThan(cfo.salaryWeek); // part-time while the chain is small
     expect(sum(resolveWeek(s, []).state)).toBe(0);
   });
 

@@ -33,14 +33,14 @@ export function makeManagerCandidate(state: GameState, city: CityId, rng: Rng): 
     city,
     name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`,
     skill: Math.round(skill * 100) / 100,
-    wageAsk: Math.round((1.25 + skill * 0.6 + rng.range(-0.05, 0.08)) * 100) / 100,
+    wageAsk: Math.round((1.1 + skill * 0.4 + rng.range(-0.05, 0.08)) * 100) / 100,
     weeksLeft: rng.int(3, 6),
   };
   // Talent market: now and then a proven star is looking — briefly, and at a price.
   if (state.week > 0 && rng.chance(0.07)) {
     c.star = true;
     c.skill = Math.round(rng.range(0.85, 0.97) * 100) / 100;
-    c.wageAsk = Math.round((1.25 + c.skill * 0.6 + 0.5) * 100) / 100;
+    c.wageAsk = Math.round((1.1 + c.skill * 0.4 + 0.4) * 100) / 100;
     c.weeksLeft = 2;
     c.bio = rng.pick(STAR_BIOS);
   }

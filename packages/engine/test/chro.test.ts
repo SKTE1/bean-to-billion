@@ -33,3 +33,21 @@ describe("CHRO hiring", () => {
     expect(staffGap(t.shops[a.id]!)).toBe(0);
   });
 });
+
+describe("CHRO covers cafés nobody runs", () => {
+  it("hires a manager for an open café without manager or founder hours, not where you work", async () => {
+    const { applyInstant, resolveWeek } = await import("../src");
+    const { play } = await import("./helpers");
+    let s = structuredClone(play(20).state);
+    const base = Object.values(s.shops)[0]!;
+    s.shops.x1 = { ...structuredClone(base), id: "x1", name: "Second", founderHours: 0, manager: null };
+    s.shops.x2 = { ...structuredClone(base), id: "x2", name: "Third", founderHours: 0, manager: null };
+    s.entities.co1!.ledger.cash += 50_000_000; s.entities.co1!.ledger.equity_capital -= 50_000_000;
+    s.executives = { chro: { id: "c", role: "chro", name: "C", skill: 0.6, salaryWeek: 100000, bio: "", hiredWeek: 0 } };
+    s = resolveWeek(s, []).state;
+    expect(s.shops.x1!.manager).toBeTruthy();
+    expect(s.shops.x2!.manager).toBeTruthy();
+    expect(s.shops[base.id]!.manager).toBeFalsy();
+    void applyInstant;
+  });
+});
