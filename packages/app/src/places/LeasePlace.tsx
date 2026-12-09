@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  BEAN_TIERS, CITIES, DECOR, MACHINES, STARTER_LOAN_MAX, forecastShop, maxSeats, openingCost,
+  BEAN_TIERS, CITIES, DECOR, DISTRICT_TEMPLATES, MACHINES, forecastShop, maxSeats, openingCost,
   type BeanTier, type DecorTier, type Fitout, type Listing, type MachineTier,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -17,9 +17,7 @@ export function LeasePlace({ listingId }: { listingId: string }) {
 
 function LeaseDesigner({ listing }: { listing: Listing }) {
   const game = useApp((s) => s.game)!;
-  const queue = useApp((s) => s.queue);
-  const unqueue = useApp((s) => s.unqueue);
-  const pending = useApp((s) => s.pending);
+  const act = useApp((s) => s.act);
   const open = useApp((s) => s.open);
   const company = game.entities[game.mainCompanyId]!;
   const d = game.districts[listing.districtId]!;
@@ -28,20 +26,16 @@ function LeaseDesigner({ listing }: { listing: Listing }) {
   const [fit, setFit] = useState<Fitout>({ machine: 2, decor: 1, seats: Math.min(max, 20), beanTier: "specialty" });
   const cost = openingCost(listing, fit);
   const forecast = useMemo(() => forecastShop(game, listing, fit), [game, listing, fit]);
-  const queued = pending.some((x) => x.type === "openShop" && x.listingId === listing.id);
-
-  const buffer = 500_000; // keep $5k working capital
-  const creditLeft = STARTER_LOAN_MAX - company.loans.reduce((s, l) => s + l.balance, 0);
-  const loan = Math.ceil(Math.max(0, cost.grandTotal + buffer - company.ledger.cash) / 100_000) * 100_000;
-  const affordable = loan <= creditLeft;
+  const cash = company.ledger.cash;
+  const affordable = cash >= cost.grandTotal;
   const set = (p: Partial<Fitout>) => setFit({ ...fit, ...p });
+  const tmpl = DISTRICT_TEMPLATES[d.kind];
+  const passers = Math.round(d.footfall * (0.6 + 0.6 * listing.visibility));
+  const rentMonth = Math.round((listing.rentPerWeek * 52) / 12);
+  const topSegments = Object.entries(tmpl.segmentMix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k);
 
   const sign = () => {
-    const ds = [];
-    if (loan > 0) ds.push({ type: "takeLoan" as const, amount: loan, years: 5 });
-    ds.push({ type: "openShop" as const, listingId: listing.id, name: shopNameFor(game.companyName, listing.address), fitout: fit });
-    queue(...ds);
-    open(null);
+    if (act({ type: "openShop", listingId: listing.id, name: shopNameFor(game.companyName, listing.address), fitout: fit })) open(null);
   };
 
   return (
@@ -49,18 +43,27 @@ function LeaseDesigner({ listing }: { listing: Listing }) {
       title={listing.address}
       subtitle={`${d.name} · ${listing.sizeM2} m² · ${usd0(listing.rentPerWeek)}/wk · visibility ${pct(listing.visibility)}`}
       icon="🔑"
-      footer={queued ? (
-        <button className="btn ghost" onClick={() => unqueue((x) => (x.type === "openShop" && x.listingId === listing.id) || x.type === "takeLoan")}>
-          Lease queued — tap to cancel<span className="btn-sub">It is signed when you play the week</span>
+      footer={affordable ? (
+        <button className="btn primary" onClick={sign}>
+          Sign lease · {usd0(cost.grandTotal)}
+          <span className="btn-sub">Paid now · opens in 2 weeks · {usd0(cash - cost.grandTotal)} cash left</span>
         </button>
       ) : (
-        <button className="btn primary" disabled={!affordable} onClick={sign}>
-          Sign lease · {usd0(cost.grandTotal)}
-          <span className="btn-sub">{affordable ? (loan > 0 ? `incl. ${usd0(loan)} bank loan · opens 2 weeks after signing` : "Opens 2 weeks after signing") : `Needs ${usd0(loan)} credit — ${usd0(Math.max(0, creditLeft))} available`}</span>
+        <button className="btn ghost" onClick={() => open({ kind: "bank" })}>
+          Not enough cash · {usd0(cost.grandTotal - cash)} short
+          <span className="btn-sub">Visit the bank for a loan, or choose a cheaper fit-out</span>
         </button>
       )}
     >
       <div className="stack">
+        <div className="lease-dash">
+          <div className="big"><small>Foot traffic</small><b>{(passers / 1000).toFixed(1)}k</b><small>people/day past the door</small></div>
+          <div><small>Rent</small><b>{usd0(rentMonth)}</b><small>per month</small></div>
+          <div><small>Rival cafés</small><b>{d.competitors}</b><small>in {d.name}</small></div>
+          <div><small>Visibility</small><b>{pct(listing.visibility)}</b><small>{listing.prime ? "prime corner" : listing.visibility > 0.65 ? "main street" : "side street"}</small></div>
+          <div><small>Size</small><b>{listing.sizeM2} m²</b><small>max {max} seats</small></div>
+          <div className="wide"><small>Who walks here</small><b className="segs">{topSegments.join(" · ")}</b></div>
+        </div>
         <div className="block">
           <h3>Espresso machine</h3>
           <div className="seg">

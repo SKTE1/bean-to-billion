@@ -1,6 +1,6 @@
 import { useApp } from "../store";
 import { usd, usd0, stars } from "../lib/format";
-import { ActiveEffects, EventCards } from "../components/EventCards";
+import { ActiveEffects } from "../components/EventCards";
 import { Mentor } from "../components/Mentor";
 import { BackupCard } from "../components/BackupCard";
 
@@ -31,7 +31,6 @@ export function DeskTab() {
       )}
 
       <Mentor />
-      <EventCards />
       <ActiveEffects />
 
       {report && (

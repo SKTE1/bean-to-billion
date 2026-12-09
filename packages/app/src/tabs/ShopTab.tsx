@@ -4,11 +4,13 @@ import { useApp } from "../store";
 import { pct, usd, stars, streetOf } from "../lib/format";
 import { ManagerCard, OperationsCard, TeamCard } from "../components/ShopCards";
 import { InteriorView } from "../components/InteriorView";
+import { ShopHealth } from "../components/ShopHealth";
 
 export function ShopTab({ shopId }: { shopId?: string } = {}) {
   const game = useApp((s) => s.game)!;
   const pending = useApp((s) => s.pending);
   const queue = useApp((s) => s.queue);
+  const act = useApp((s) => s.act);
   const setTab = useApp((s) => s.setTab);
   const selectedId = useApp((s) => s.selectedShopId);
   const selectShop = useApp((s) => s.selectShop);
@@ -58,6 +60,7 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
         </div>
       )}
 
+      <ShopHealth game={game} shop={shop} />
       <ManagerCard shop={shop} />
 
       <div className={`card ${managed ? "managed" : ""}`}>
@@ -101,7 +104,7 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
         <div className="row between small"><span>Machine</span><span className="muted">{MACHINES[shop.machine].label} · {MACHINES[shop.machine].drinksPerHour} drinks/h</span></div>
         <div className="row between small"><span>Interior</span><span className="muted">{DECOR[shop.decor].label} · {shop.seats} seats</span></div>
         {shop.machine < 3 && (
-          <button className="btn ghost" onClick={() => queue({ type: "upgradeMachine", shopId: shop.id, tier: (shop.machine + 1) as 2 | 3 })}>
+          <button className="btn ghost" onClick={() => act({ type: "upgradeMachine", shopId: shop.id, tier: (shop.machine + 1) as 2 | 3 })}>
             Upgrade to {MACHINES[(shop.machine + 1) as 2 | 3].label} · {usd(Math.round(MACHINES[(shop.machine + 1) as 2 | 3].cost * Math.sqrt(city.constructionIndex)) * 100)}
           </button>
         )}

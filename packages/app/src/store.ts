@@ -98,7 +98,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (!g) return false;
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
-    const quiet = ok && r.news.length === 0 && ds.every((d) => d.type === "setTemplate");
+    const quiet = ok && r.news.length === 0 && ds.every((d) => d.type === "setTemplate" || d.type === "resolveEvent");
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     void saveGame(AUTOSAVE_SLOT, r.state);

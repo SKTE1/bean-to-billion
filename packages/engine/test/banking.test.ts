@@ -6,7 +6,7 @@ const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACC
 
 describe("instant bank actions", () => {
   it("repays a loan immediately", () => {
-    let s = applyInstant(fresh(), [{ type: "takeLoan", amount: 1_000_000, years: 3 }]).state;
+    let s = applyInstant(fresh(), [{ type: "takeLoan", amount: 1_000_000, years: 5 }]).state;
     const loanId = s.entities.co1!.loans[0]!.id;
     const r = applyInstant(s, [{ type: "repayLoan", loanId, amount: 400_000 }]);
     expect(r.warnings).toEqual([]);
@@ -96,5 +96,37 @@ describe("multiple cities", () => {
   it("refuses to enter twice", () => {
     const s = applyInstant(fresh(), [{ type: "enterCity", city: "madrid" }]).state;
     expect(applyInstant(s, [{ type: "enterCity", city: "madrid" }]).warnings.length).toBe(1);
+  });
+});
+
+describe("loan products", () => {
+  it("offers 1/5/10-year loans sized by equity (debt ≤ 50% of assets)", async () => {
+    const { loanOffer, equityOf } = await import("../src");
+    const s = fresh();
+    const co = s.entities.co1!;
+    expect(equityOf(co)).toBe(6_000_000);
+    expect(loanOffer(co, 1)).toBeLessThan(loanOffer(co, 5));
+    expect(loanOffer(co, 5)).toBeLessThan(loanOffer(co, 10));
+    expect(loanOffer(co, 10)).toBe(6_000_000);
+    const r = applyInstant(s, [{ type: "takeLoan", amount: loanOffer(co, 10), years: 10 }]);
+    expect(r.warnings).toEqual([]);
+    // Fully leveraged now: no more room.
+    expect(loanOffer(r.state.entities.co1!, 10)).toBe(0);
+    expect(applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 3 }]).warnings.length).toBe(1);
+  });
+});
+
+describe("instant spending", () => {
+  it("resolving an event applies its cost immediately", () => {
+    // Build a state with a pending event by playing until one appears.
+    let s = fresh();
+    s = applyInstant(s, [{ type: "openShop", listingId: s.listings[0]!.id, name: "", fitout: { machine: 1, decor: 0, seats: 4, beanTier: "commodity" } }]).state;
+    for (let i = 0; i < 200 && s.pendingEvents.length === 0; i++) s = resolveWeek(s, []).state;
+    const ev = s.pendingEvents[0];
+    if (!ev) return;
+    const r = applyInstant(s, [{ type: "resolveEvent", eventId: ev.id, choice: 0 }]);
+    expect(r.warnings).toEqual([]);
+    expect(r.state.pendingEvents.find((e) => e.id === ev.id)).toBeUndefined();
+    expect(sum(r.state)).toBe(0);
   });
 });

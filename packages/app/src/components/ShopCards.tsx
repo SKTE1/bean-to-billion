@@ -32,6 +32,7 @@ export function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) =
 export function TeamCard({ shop }: { shop: Shop }) {
   const game = useApp((s) => s.game)!;
   const queue = useApp((s) => s.queue);
+  const act = useApp((s) => s.act);
   const pending = useApp((s) => s.pending);
   const [hiring, setHiring] = useState(false);
   const city = CITIES[shop.city];
@@ -62,7 +63,7 @@ export function TeamCard({ shop }: { shop: Shop }) {
           </div>
           {firing.has(b.id)
             ? <span className="tiny muted">leaving</span>
-            : <button className="mini" onClick={() => { if (confirm(`Let ${b.name} go? Two weeks' severance is paid.`)) queue({ type: "fire", shopId: shop.id, baristaId: b.id }); }}>Let go</button>}
+            : <button className="mini" onClick={() => { if (confirm(`Let ${b.name} go? Two weeks' severance is paid now.`)) act({ type: "fire", shopId: shop.id, baristaId: b.id }); }}>Let go</button>}
         </div>
       ))}
 
@@ -88,6 +89,7 @@ export function TeamCard({ shop }: { shop: Shop }) {
 export function ManagerCard({ shop }: { shop: Shop }) {
   const game = useApp((s) => s.game)!;
   const queue = useApp((s) => s.queue);
+  const act = useApp((s) => s.act);
   const pending = useApp((s) => s.pending);
   const [open, setOpen] = useState(false);
   const city = CITIES[shop.city];
@@ -106,7 +108,7 @@ export function ManagerCard({ shop }: { shop: Shop }) {
         <p className="tiny muted">Runs pricing, stock, staffing and small decisions; works 20 h behind the bar.</p>
         <div className="row between small"><span>Follow chain standards</span><Toggle on={follow} onChange={(v) => queue({ type: "setFollowTemplate", shopId: shop.id, on: v })} /></div>
         {leaving ? <span className="tiny muted">Leaving at the end of the week</span>
-          : <button className="mini" onClick={() => { if (confirm(`Let ${m.name} go? Four weeks' notice pay.`)) queue({ type: "fireManager", shopId: shop.id }); }}>Let go</button>}
+          : <button className="mini" onClick={() => { if (confirm(`Let ${m.name} go? Four weeks' notice pay is paid now.`)) act({ type: "fireManager", shopId: shop.id }); }}>Let go</button>}
       </div>
     );
   }

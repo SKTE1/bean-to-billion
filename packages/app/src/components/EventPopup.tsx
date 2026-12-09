@@ -1,40 +1,53 @@
-import { CITIES, type Decision } from "@b2b/engine";
+import { CITIES } from "@b2b/engine";
 import { useApp } from "../store";
+
+/** Stable per-event shuffle so the "best" answer isn't always in the same place. */
+function order(id: string, n: number): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  const idx = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    const j = h % (i + 1);
+    [idx[i], idx[j]] = [idx[j]!, idx[i]!];
+  }
+  return idx;
+}
 
 /**
  * Blocking decision pop-up for events that hit your business. Shown one at a
  * time right after the week resolves; the weekly report follows once all are answered.
+ * Choices apply immediately (costs leave your cash right away).
  */
 export function EventPopup() {
   const game = useApp((s) => s.game)!;
-  const pending = useApp((s) => s.pending);
-  const queue = useApp((s) => s.queue);
+  const act = useApp((s) => s.act);
   const finish = useApp((s) => s.finishEvents);
-  const answered = new Set(pending.flatMap((d: Decision) => (d.type === "resolveEvent" ? [d.eventId] : [])));
-  const todo = game.pendingEvents.filter((e) => !answered.has(e.id));
-  const e = todo[0];
+  const e = game.pendingEvents[0];
   if (!e) { queueMicrotask(finish); return null; }
   const where = e.shopId ? game.shops[e.shopId]?.name.replace(`${game.companyName} · `, "") : e.city ? CITIES[e.city].name : "";
-  const index = game.pendingEvents.length - todo.length + 1;
 
   return (
     <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="ev-title">
+      <div className="modal pop" key={e.id} role="dialog" aria-modal="true" aria-labelledby="ev-title">
         <div className="row between">
-          <span className="tiny muted">Decision {index} of {game.pendingEvents.length}{where ? ` · ${where}` : ""}</span>
+          <span className="tiny muted">{game.pendingEvents.length > 1 ? `${game.pendingEvents.length} decisions waiting` : "Decision"}{where ? ` · ${where}` : ""}</span>
           <span className="badge">ACTION</span>
         </div>
         <h2 id="ev-title">{e.title}</h2>
         <p className="small">{e.text}</p>
         <div className="stack">
-          {e.choices.map((c, i) => (
-            <button key={i} className="choice big" onClick={() => queue({ type: "resolveEvent", eventId: e.id, choice: i })}>
-              <b>{c.label}</b>
-              {c.detail && <small>{c.detail}</small>}
-            </button>
-          ))}
+          {order(e.id, e.choices.length).map((i) => {
+            const c = e.choices[i]!;
+            return (
+              <button key={i} className="choice big" onClick={() => act({ type: "resolveEvent", eventId: e.id, choice: i })}>
+                <b>{c.label}</b>
+                {c.detail && <small>{c.detail}</small>}
+              </button>
+            );
+          })}
         </div>
-        <p className="tiny muted">Your choice takes effect when the next week is played.</p>
+        <p className="tiny muted">Costs are paid immediately.</p>
       </div>
     </div>
   );

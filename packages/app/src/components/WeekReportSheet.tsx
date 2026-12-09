@@ -2,6 +2,7 @@ import { useState } from "react";
 import { START_YEAR } from "@b2b/engine";
 import { useApp } from "../store";
 import { stars, usd0 } from "../lib/format";
+import { CountUp } from "./CountUp";
 
 export function WeekReportSheet() {
   const report = useApp((s) => s.lastReport);
@@ -29,10 +30,10 @@ export function WeekReportSheet() {
         {report.warnings.map((w, i) => <div key={i} className="warn small">⚠ {w}</div>)}
 
         <div className="summary">
-          <div><small>Income</small><b>{usd0(income)}</b></div>
-          <div><small>Expenses</small><b>{usd0(costs)}</b></div>
-          <div><small>Net</small><b className={report.netProfit >= 0 ? "pos" : "neg"}>{report.netProfit >= 0 ? "+" : ""}{usd0(report.netProfit)}</b></div>
-          <div><small>Cash</small><b>{usd0(report.cashEnd)}</b></div>
+          <div className="stagger" style={{ animationDelay: "80ms" }}><small>Income</small><b><CountUp value={income} format={usd0} delay={150} /></b></div>
+          <div className="stagger" style={{ animationDelay: "140ms" }}><small>Expenses</small><b><CountUp value={costs} format={usd0} delay={250} /></b></div>
+          <div className="stagger" style={{ animationDelay: "200ms" }}><small>Net</small><b className={report.netProfit >= 0 ? "pos" : "neg"}><CountUp value={report.netProfit} format={(v) => `${v >= 0 ? "+" : ""}${usd0(v)}`} delay={400} duration={1100} /></b></div>
+          <div className="stagger" style={{ animationDelay: "260ms" }}><small>Cash</small><b><CountUp value={report.cashEnd} format={usd0} delay={350} /></b></div>
         </div>
 
         {report.pnl.length > 0 && (
@@ -57,7 +58,7 @@ export function WeekReportSheet() {
                       <b>{shop?.name ?? shopId}</b>
                       <small className="muted">{shop ? game.districts[shop.districtId]?.name : ""}</small>
                     </span>
-                    <span className={kpis.profit >= 0 ? "pos" : "neg"}>{kpis.profit >= 0 ? "+" : ""}{usd0(kpis.profit)}</span>
+                    <span className={kpis.profit >= 0 ? "pos" : "neg"}><CountUp value={kpis.profit} format={(v) => `${v >= 0 ? "+" : ""}${usd0(v)}`} delay={500} /></span>
                     <span className="chev">{isOpen ? "▾" : "▸"}</span>
                   </button>
                   {isOpen && (

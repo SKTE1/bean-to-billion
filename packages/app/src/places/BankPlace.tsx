@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
-  CREDIT_COMMITMENT_FEE, CREDIT_LINE_SPREAD, BASE_RATE, CITIES, STARTER_LOAN_MAX, annuityWeeklyPayment, creditLineMax, loanRate,
+  CREDIT_COMMITMENT_FEE, CREDIT_LINE_SPREAD, BASE_RATE, CITIES, LOAN_PRODUCTS, LOAN_TERMS, annuityWeeklyPayment, borrowingCapacity,
+  creditLineMax, equityOf, loanOffer, loanRate, totalDebt, type LoanTerm,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -15,11 +16,12 @@ export function BankPlace() {
   const [tab, setTab] = useState<Tab>("loans");
   const co = game.entities[game.mainCompanyId]!;
   const owed = co.loans.reduce((a, l) => a + l.balance, 0);
-  const loanRoom = Math.max(0, STARTER_LOAN_MAX - owed);
-  const [amount, setAmount] = useState(Math.min(1_000_000, loanRoom));
-  const [years, setYears] = useState(5);
-  const rate = loanRate(game, co);
+  const [years, setYears] = useState<LoanTerm>(5);
+  const amount = loanOffer(co, years);
+  const rate = loanRate(game, co, years);
   const weekly = amount > 0 ? annuityWeeklyPayment(amount, rate, years * 52) : 0;
+  const equity = equityOf(co);
+  const debt = totalDebt(co);
 
   const cl = co.creditLine;
   const clMax = creditLineMax(game);
@@ -29,9 +31,8 @@ export function BankPlace() {
   const cash = co.ledger.cash;
 
   const footer = tab === "loans" ? (
-    <button className="btn primary" disabled={amount <= 0 || amount > loanRoom}
-      onClick={() => act({ type: "takeLoan", amount, years }) && setAmount(Math.min(amount, Math.max(0, loanRoom - amount)))}>
-      Borrow {usd0(amount)} now<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(weekly)}/week for {years} years</span>
+    <button className="btn primary" disabled={amount <= 0} onClick={() => act({ type: "takeLoan", amount, years })}>
+      {amount > 0 ? <>Take {usd0(amount)} · {years} year{years > 1 ? "s" : ""}<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(weekly)}/week</span></> : <>No borrowing room<span className="btn-sub">Debt may be at most half of your assets</span></>}
     </button>
   ) : !cl ? (
     <button className="btn primary" disabled={limit <= 0} onClick={() => act({ type: "openCreditLine", limit })}>
@@ -54,15 +55,25 @@ export function BankPlace() {
       {tab === "loans" && (
         <section className="stack">
           <div className="card">
-            <strong>New term loan</strong>
-            <p className="tiny muted">Fixed weekly payments (interest + principal). Good for fit-outs and equipment.</p>
-            <div className="row between small"><span>Amount</span>
-              <Stepper value={amount} step={100_000} min={0} max={loanRoom} format={(v) => usd0(v)} onChange={setAmount} />
-            </div>
-            <div className="row between small"><span>Term</span>
-              <Stepper value={years} step={1} min={1} max={7} format={(v) => `${v} yr`} onChange={setYears} />
-            </div>
-            <div className="row between small"><span className="muted">Still available</span><span>{usd0(loanRoom)} of {usd0(STARTER_LOAN_MAX)}</span></div>
+            <strong>What the bank will lend</strong>
+            <p className="tiny muted">Borrowed money may be at most half of everything the company owns. Longer loans are bigger and cheaper per year.</p>
+            <div className="row between small"><span className="muted">Company equity</span><span>{usd0(equity)}</span></div>
+            <div className="row between small"><span className="muted">Current debt</span><span>{usd0(debt)}</span></div>
+            <div className="row between small"><span className="muted">Room to borrow</span><b>{usd0(borrowingCapacity(co))}</b></div>
+          </div>
+          <div className="offers">
+            {LOAN_TERMS.map((t) => {
+              const offer = loanOffer(co, t);
+              const r = loanRate(game, co, t);
+              return (
+                <button key={t} className={`offer ${years === t ? "on" : ""}`} onClick={() => setYears(t)}>
+                  <small>{LOAN_PRODUCTS[t].label}</small>
+                  <b>{t} yr</b>
+                  <span className="offer-amt">{usd0(offer)}</span>
+                  <small>{(r * 100).toFixed(1)}% · {offer > 0 ? `${usd(annuityWeeklyPayment(offer, r, t * 52))}/wk` : "—"}</small>
+                </button>
+              );
+            })}
           </div>
 
           {co.loans.length === 0 && <p className="small muted">No loans running.</p>}

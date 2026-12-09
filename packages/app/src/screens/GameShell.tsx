@@ -67,14 +67,14 @@ function TopBar() {
   const year = START_YEAR + Math.floor(game.week / 52);
   return (
     <header className="hud-top">
-      <button className="hud-pill cashpill" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
+      <button key={game.week} className="hud-pill cashpill bump" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
         <span className="tiny muted">{game.companyName}</span>
         <b className={company.ledger.cash < 0 ? "neg" : ""}>{usdShort(company.ledger.cash)}</b>
       </button>
       {game.gameOver ? (
         <button className="weekbtn over" onClick={() => go("title")}>Game over</button>
       ) : (
-        <button className="weekbtn" disabled={busy} onClick={() => nextWeek()} aria-label="Play this week">
+        <button className={`weekbtn ${busy ? "busy" : ""}`} disabled={busy} onClick={() => nextWeek()} aria-label="Play this week">
           <span className="wk">W{weekOfYear} <small>{year}</small></span>
           <span className="go">{pending > 0 ? `${pending} queued` : "play"} ›</span>
         </button>

@@ -159,6 +159,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   // ── Demand ──
   const q = shopQualities(shop, state);
   const demandMod = modProduct(state, shop, "demand");
+  const ownNeighbours = Object.values(state.shops).filter((o) => o.id !== shop.id && o.districtId === shop.districtId && o.status === "open").length;
   const noise = Math.max(0.8, rng.normal(1, 0.05));
   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
   const passersPerDay = district.footfall * (0.6 + 0.6 * shop.visibility);
@@ -170,7 +171,8 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     const seg = SEGMENTS[s];
     const occasionsPerDay = passersPerDay * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
     const eu = Math.exp(segmentUtility(shop, q, district, s));
-    const share = eu / (eu + district.competitors);
+    // Your own other cafés on the same streets compete for the same customers.
+    const share = eu / (eu + district.competitors + ownNeighbours);
     const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * modProduct(state, shop, `demand:${s}`);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;

@@ -1,0 +1,60 @@
+import { CITIES, MACHINES, managerWeeklyCost, refPrice, shopQualities, type GameState, type Shop } from "@b2b/engine";
+import { pct, usd, usd0 } from "../lib/format";
+
+interface Finding { tone: "bad" | "warn" | "good"; title: string; text: string }
+
+/** Plain-language diagnosis of why a café earns or loses money. */
+export function diagnose(game: GameState, shop: Shop): { findings: Finding[]; passers: number } {
+  const d = game.districts[shop.districtId]!;
+  const city = CITIES[shop.city];
+  const k = shop.history.at(-1);
+  const passers = Math.round(d.footfall * (0.6 + 0.6 * shop.visibility));
+  const out: Finding[] = [];
+  if (!k) return { findings: out, passers };
+  const revenue = k.revenueNet;
+  const wages = shop.staff.reduce((a, b) => a + b.hourlyWage * b.hoursPerWeek, 0) * (1 + city.employerPayrollTax) + managerWeeklyCost(shop);
+  const q = shopQualities(shop, game);
+  const weeksOpen = shop.openedWeek === null ? 0 : game.week - shop.openedWeek;
+  const founderShop = Object.values(game.shops).find((s) => s.founderHours > 0);
+
+  if (shop.awareness < 0.5) out.push({ tone: "warn", title: `Still getting known (${pct(shop.awareness)} of locals)`, text: `Open ${weeksOpen} week${weeksOpen === 1 ? "" : "s"}. New cafés need 3–5 months to build a following; local marketing and good reviews speed it up. Price cuts barely help here.` });
+  if (passers < 9000) out.push({ tone: "bad", title: `Quiet street: ${(passers / 1000).toFixed(1)}k people/day`, text: `Only ${pct(shop.visibility)} visibility in ${d.name}. Busy cafés usually have 12k+ passers-by. This limits how many customers you can ever get.` });
+  if (d.competitors >= 10) out.push({ tone: "warn", title: `${d.competitors} rival cafés nearby`, text: "Lots of choice for customers — you need better quality, ambiance or price to stand out." });
+  if (revenue > 0 && wages / revenue > 0.45) out.push({ tone: "bad", title: `Staff costs eat ${pct(wages / revenue)} of sales`, text: `About ${usd0(Math.round(wages))}/week on wages for ${Math.round(k.visits / 7)} guests a day. Healthy cafés stay under 35%. Fewer hours or part-timers help until traffic grows.` });
+  if (revenue > 0 && shop.rentPerWeek / revenue > 0.25) out.push({ tone: "bad", title: `Rent is ${pct(shop.rentPerWeek / revenue)} of sales`, text: "Aim for under 15–20%. If traffic can't grow here, the location may simply be too expensive." });
+  if (founderShop && founderShop.id !== shop.id && shop.founderHours === 0 && !shop.manager) out.push({ tone: "warn", title: "You don't work here", text: `Your unpaid hours all go to ${founderShop.name.replace(`${game.companyName} · `, "")}. Every hour here is paid staff.` });
+  if (q.priceIndex > 1.15) out.push({ tone: "warn", title: `Prices ${pct(q.priceIndex - 1)} above the city norm`, text: "Price-sensitive students and families go elsewhere. Premium only pays off with top quality and ambiance." });
+  if (q.priceIndex < 0.92) out.push({ tone: "warn", title: "Cheaper than the city norm", text: "You may be leaving money on the table unless you deliberately chase volume." });
+  if (k.utilization > 0.95) out.push({ tone: "bad", title: "Too busy at peak hours", text: `Customers walk out. Add a barista or upgrade the ${MACHINES[shop.machine].label}.` });
+  if (k.stockoutRate > 0.05) out.push({ tone: "bad", title: `Ran out of stock (${pct(k.stockoutRate)})`, text: "Raise the stock days under Operations." });
+  if (k.profit > 0 && out.length === 0) out.push({ tone: "good", title: "Healthy café", text: "Traffic, costs and prices are in balance. Keep an eye on rivals and staff mood." });
+  return { findings: out.slice(0, 4), passers };
+}
+
+export function ShopHealth({ game, shop }: { game: GameState; shop: Shop }) {
+  const k = shop.history.at(-1);
+  if (!k) return null;
+  const { findings, passers } = diagnose(game, shop);
+  const d = game.districts[shop.districtId]!;
+  const ref = refPrice(CITIES[shop.city], "cappuccino");
+  return (
+    <div className={`card health ${k.profit < 0 ? "losing" : ""}`}>
+      <div className="row between">
+        <strong>{k.profit < 0 ? "Why is this café losing money?" : "Café health"}</strong>
+        <span className={k.profit >= 0 ? "pos" : "neg"}>{k.profit >= 0 ? "+" : ""}{usd0(k.profit)}/wk</span>
+      </div>
+      <div className="health-stats tiny">
+        <span>🚶 {(passers / 1000).toFixed(1)}k/day</span>
+        <span>☕ {d.competitors} rivals</span>
+        <span>📣 {pct(shop.awareness)} known</span>
+        <span>🏷️ cappuccino norm {usd(ref)}</span>
+      </div>
+      {findings.map((f, i) => (
+        <div key={i} className={`finding ${f.tone}`}>
+          <b className="small">{f.title}</b>
+          <p className="tiny muted">{f.text}</p>
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 import { cents, type Cents } from "./money";
-import type { Rng } from "./rng";
+import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import { EVENTS } from "./data/events";
 import { expense, post } from "./ledger";
@@ -210,6 +210,19 @@ function fire(state: GameState, def: EventDef, target: EventTarget, rng: Rng, ne
 }
 
 /** Apply the player's answers; unanswered events fall back to their default choice. */
+/** Answer one pending event right now (instant decision). */
+export function resolveEventNow(state: GameState, eventId: string, choice: number, news: (t: string, tone: NewsItem["tone"], scope: NewsItem["scope"]) => void): string | null {
+  const p = state.pendingEvents.find((e) => e.id === eventId);
+  if (!p) return "That decision was already taken.";
+  const def = eventDef(p.defId);
+  const ch = def?.choices?.[choice];
+  if (!def || !ch) return "Unknown choice.";
+  const rng = Rng.fromSeed(state.seed, `event:${eventId}`);
+  applyEffects(state, ch.effects, p, rng, (t, tone) => news(t, tone, "company"), p.title);
+  state.pendingEvents = state.pendingEvents.filter((e) => e !== p);
+  return null;
+}
+
 export function resolvePendingEvents(state: GameState, answers: Map<string, number>, rng: Rng, news: (t: string, tone: NewsItem["tone"], scope: NewsItem["scope"]) => void): void {
   for (const p of state.pendingEvents) {
     const def = eventDef(p.defId);

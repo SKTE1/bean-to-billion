@@ -255,3 +255,44 @@ small.block { display: block; }
 .row.off { opacity: .45; pointer-events: none; }
 .card.managed .seg button:disabled { opacity: .55; }
 .card.manager { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--bg); }
+.offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.offer { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1.5px solid var(--line); background: var(--bg); color: var(--text); border-radius: 14px; padding: 10px 4px; font: inherit; min-height: 104px; transition: transform .12s, border-color .12s; }
+.offer b { font-size: 18px; } .offer small { font-size: 10.5px; color: var(--muted); }
+.offer .offer-amt { font-size: 15px; font-weight: 800; }
+.offer.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); transform: translateY(-2px); }
+.lease-dash { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lease-dash > div { background: var(--surface); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 1px; }
+.lease-dash .big { grid-column: span 3; background: var(--accent); color: var(--accent-text); }
+.lease-dash .big b { font-size: 34px; letter-spacing: -0.03em; }
+.lease-dash .big small { color: inherit; opacity: .7; }
+.lease-dash .wide { grid-column: span 2; }
+.lease-dash small { font-size: 11px; color: var(--muted); }
+.lease-dash b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.lease-dash .segs { font-size: 14px; text-transform: capitalize; }
+.card.health.losing { box-shadow: inset 0 0 0 1.5px var(--neg); }
+.health-stats { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); }
+.finding { border-left: 3px solid var(--line); padding: 4px 0 4px 10px; }
+.finding.bad { border-left-color: var(--neg); } .finding.warn { border-left-color: #e0a100; } .finding.good { border-left-color: var(--pos); }
+
+/* ───────── Motion ───────── */
+@keyframes sheetIn { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes popIn { 0% { transform: scale(.86); opacity: 0; } 60% { transform: scale(1.02); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes zoomIn { from { transform: scale(.88); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes riseIn { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes busyPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.sheet { animation: sheetIn .32s cubic-bezier(.2, .9, .3, 1.05) both; }
+.modal.pop { animation: popIn .38s cubic-bezier(.2, .9, .3, 1.2) both; }
+.place { animation: zoomIn .26s cubic-bezier(.2, .8, .3, 1) both; transform-origin: var(--tap-x, 50%) var(--tap-y, 50%); }
+.stagger { animation: riseIn .35s ease-out both; }
+.sheet .shoprow, .sheet .news, .place-body .card { animation: riseIn .3s ease-out both; }
+.place-body .card:nth-child(2) { animation-delay: .03s; } .place-body .card:nth-child(3) { animation-delay: .06s; } .place-body .card:nth-child(4) { animation-delay: .09s; }
+.cashpill.bump { animation: bump .45s ease-out; }
+.weekbtn.busy { animation: busyPulse .6s ease-in-out infinite; }
+.btn, .choice, .mini, .menu-item, .offer, .seg button, .weekbtn, .hud-round, .citypill, .cashpill, .step, .dept-tabs button, .chip, .card.tap {
+  transition: transform .1s ease, box-shadow .15s ease, background .15s ease;
+}
+.btn:active, .choice:active, .mini:active, .menu-item:active, .offer:active, .seg button:active, .weekbtn:active, .hud-round:active,
+.citypill:active, .cashpill:active, .step:active, .dept-tabs button:active, .chip:active, .card.tap:active { transform: scale(.95); }
+.mappin:active { transform: translateY(-3px) scale(1.06); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

@@ -9,12 +9,38 @@ export const BASE_RATE: Record<string, number> = {
   UAE: 0.045, Japan: 0.01, Australia: 0.04, "United States": 0.042,
 };
 
-/** Small-business starter loan: up to this amount, spread over base. */
-export const STARTER_LOAN_MAX: Cents = 4_000_000; // $40k
-export const STARTER_SPREAD = 0.045;
 export const OVERDRAFT_RATE = 0.18;
-export const INSOLVENCY_WEEKS = 8;
-export const OVERDRAFT_LIMIT: Cents = -1_500_000; // -$15k
+/** Weeks of negative cash the bank tolerates before it pulls the plug. */
+export const INSOLVENCY_WEEKS = 10;
+
+/**
+ * The bank offers three loan products. Borrowed money may be at most 50% of
+ * total assets (debt ≤ equity). Short loans are small and pricier; long loans
+ * are bigger and cheaper.
+ */
+export type LoanTerm = 1 | 5 | 10;
+export const LOAN_TERMS: LoanTerm[] = [1, 5, 10];
+export const LOAN_PRODUCTS: Record<LoanTerm, { label: string; spread: number; shareOfCapacity: number }> = {
+  1: { label: "Short-term", spread: 0.055, shareOfCapacity: 0.3 },
+  5: { label: "Business loan", spread: 0.045, shareOfCapacity: 0.6 },
+  10: { label: "Long-term", spread: 0.038, shareOfCapacity: 1 },
+};
+
+export const totalDebt = (e: Entity): Cents => e.loans.reduce((s, l) => s + l.balance, 0) + (e.creditLine?.drawn ?? 0);
+
+/** Equity = assets − liabilities, straight from the ledger. */
+export function equityOf(e: Entity): Cents {
+  const l = e.ledger;
+  const assets = l.cash + l.inventory + l.fixed_assets + l.accum_depreciation + l.deposits;
+  return assets + l.loans + l.credit_line + l.vat_payable;
+}
+
+/** How much more the company may borrow: debt may not exceed equity (= 50% of assets). */
+export const borrowingCapacity = (e: Entity): Cents => Math.max(0, equityOf(e) - totalDebt(e));
+
+export function loanOffer(e: Entity, years: LoanTerm): Cents {
+  return Math.floor((borrowingCapacity(e) * LOAN_PRODUCTS[years].shareOfCapacity) / 100_000) * 100_000;
+}
 
 export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks: number): Cents {
   const r = annualRate / 52;
@@ -22,9 +48,9 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
   return Math.ceil((principal * r) / (1 - Math.pow(1 + r, -weeks)));
 }
 
-export function loanRate(state: GameState, entity: Entity): number {
+export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5): number {
   const country = CITIES[entity.hqCity].country;
-  return (BASE_RATE[country] ?? 0.035) + STARTER_SPREAD - (hasDept(state, "finance") ? 0.005 : 0);
+  return (BASE_RATE[country] ?? 0.035) + LOAN_PRODUCTS[years].spread - (hasDept(state, "finance") ? 0.005 : 0);
 }
 
 export const hasDept = (state: GameState, d: Department) => !!state.office?.floors.some((f) => f.dept === d);
@@ -86,11 +112,11 @@ export function serviceCreditLine(entity: Entity, weekPnl: Partial<Record<Accoun
 }
 
 export function takeLoan(state: GameState, entity: Entity, amount: Cents, years: number): Loan | string {
-  const existing = entity.loans.reduce((s, l) => s + l.balance, 0);
   if (amount <= 0) return "Loan amount must be positive.";
-  if (existing + amount > STARTER_LOAN_MAX) return `The bank caps small-business credit at $${STARTER_LOAN_MAX / 100} for now.`;
-  if (years < 1 || years > 7) return "Loan term must be 1–7 years.";
-  const rate = loanRate(state, entity);
+  if (!LOAN_TERMS.includes(years as LoanTerm)) return "The bank offers 1, 5 or 10-year loans.";
+  const offer = loanOffer(entity, years as LoanTerm);
+  if (amount > offer) return `For a ${years}-year loan the bank lends at most ${(offer / 100).toLocaleString("en-US")} — borrowed money may be at most half of your assets.`;
+  const rate = loanRate(state, entity, years as LoanTerm);
   const weeks = Math.round(years * 52);
   const loan: Loan = {
     id: `loan${state.nextId++}`,

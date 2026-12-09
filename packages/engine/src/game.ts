@@ -6,12 +6,12 @@ import {
 } from "./data/menu";
 import { closeYear, emptyLedger, expense, post, profitOf } from "./ledger";
 import { modProduct, tickModifiers } from "./mods";
-import { resolvePendingEvents, rollEvents } from "./events";
+import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, payOffice, rentOfficeFloor } from "./office";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
-  INSOLVENCY_WEEKS, OVERDRAFT_LIMIT, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, repayCredit, repayLoan,
+  INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, repayCredit, repayLoan,
   serviceCreditLine, serviceLoans, takeLoan,
 } from "./finance";
 import {
@@ -287,8 +287,11 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(`Bank loan of $${(d.amount / 100).toLocaleString("en-US")} approved at ${(r.annualRate * 100).toFixed(1)}%.`);
       return;
     }
-    case "resolveEvent":
-      return; // handled in resolvePendingEvents
+    case "resolveEvent": {
+      const err = resolveEventNow(state, d.eventId, d.choice, (t, tone) => news(t, tone));
+      if (err) warn(err);
+      return;
+    }
     case "openCreditLine": {
       const err = openCreditLine(state, company, d.limit);
       if (err) return warn(err);
@@ -463,9 +466,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     if (e.kind !== "company") continue;
     if (e.ledger.cash < 0) {
       e.weeksInsolvent += 1;
-      warnings.push(`${e.name} is overdrawn (${(e.ledger.cash / 100).toFixed(0)} USD). ${INSOLVENCY_WEEKS - e.weeksInsolvent} weeks until the bank pulls the plug.`);
+      const left = INSOLVENCY_WEEKS - e.weeksInsolvent;
+      warnings.push(`Bank warning: ${e.name} is overdrawn by ${fmt(-e.ledger.cash)}. ${left > 0 ? `Get back above zero within ${left} week${left === 1 ? "" : "s"} or the bank closes your accounts.` : "The bank has closed your accounts."}`);
     } else e.weeksInsolvent = 0;
-    if (e.ledger.cash < OVERDRAFT_LIMIT || e.weeksInsolvent >= INSOLVENCY_WEEKS) {
+    if (e.weeksInsolvent >= INSOLVENCY_WEEKS) {
       e.bankrupt = true;
       if (e.id === state.mainCompanyId) state.gameOver = { week: state.week, reason: `${e.name} went bankrupt.` };
     }
