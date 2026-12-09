@@ -7,6 +7,8 @@ import { ChainDept } from "./ChainDept";
 import { MarketDept } from "./MarketDept";
 import { GrowthDept } from "./GrowthDept";
 import { CSuiteDept } from "./CSuiteDept";
+import { ResearchDept } from "./ResearchDept";
+import { SupplyDept } from "./SupplyDept";
 import { Stepper, TeamCard } from "../components/ShopCards";
 import { pct, stars, usd0 } from "../lib/format";
 
@@ -22,6 +24,8 @@ export function OfficePlace({ dept }: { dept: Department }) {
     { id: "chain", label: "Chain", icon: "📋", locked: false },
     { id: "csuite", label: "C-suite", icon: "👔", locked: false },
     { id: "growth", label: "Growth", icon: "🚀", locked: false },
+    { id: "rnd", label: "R&D", icon: "🧪", locked: false },
+    { id: "supply", label: "Supply", icon: "🌱", locked: false },
     { id: "market", label: "Rivals", icon: "🥊", locked: false },
     ...DEPARTMENT_IDS.map((d) => ({ id: d as Department, label: DEPARTMENTS[d].label, icon: DEPARTMENTS[d].icon, locked: !hasDept(game, d) })),
     { id: "floors", label: "Floors", icon: "🏢", locked: false },
@@ -46,6 +50,8 @@ export function OfficePlace({ dept }: { dept: Department }) {
       {show === "market" && <MarketDept />}
       {show === "growth" && <GrowthDept />}
       {show === "csuite" && <CSuiteDept />}
+      {show === "rnd" && <ResearchDept />}
+      {show === "supply" && <SupplyDept />}
       {show === "finance" && <FinanceTab />}
       {show === "marketing" && <MarketingDept />}
       {show === "hr" && <HrDept />}

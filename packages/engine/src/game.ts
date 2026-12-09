@@ -12,6 +12,8 @@ import { newCredit, testCovenant, updateCredit } from "./credit";
 import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
+import { RESEARCH, startResearch, tickResearch } from "./research";
+import { FARM_HA, ORIGINS, buildRoastery, buyPlantation, newSupply, planRoastery, runFarms, runRoastery, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
@@ -82,6 +84,8 @@ export function newGame(opts: NewGameOptions): GameState {
     cmoBudgetPct: 0.04,
     execPolicy: { ...DEFAULT_EXEC_POLICY },
     cmoMemo: { brandPeak: {}, rivalStores: {}, lastCampaign: {} },
+    research: { done: {}, current: null },
+    supply: newSupply(),
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -221,6 +225,11 @@ export function migrateState(s: GameState): GameState {
     s.cmoMemo = { brandPeak: {}, rivalStores: {}, lastCampaign: {} };
     s.schemaVersion = 14;
   }
+  if (s.schemaVersion === 14) {
+    s.research = { done: {}, current: null };
+    s.supply = newSupply();
+    s.schemaVersion = 15;
+  }
   return s;
 }
 
@@ -255,7 +264,7 @@ function hireApplicant(state: GameState, shop: Shop, a: Applicant, hoursPerWeek:
   shop.staff.push({
     id: `b${state.nextId++}`,
     name: a.name,
-    skill: a.skill,
+    skill: Math.min(1, Math.round((a.skill + (state.research?.done.barista_academy !== undefined ? 0.08 : 0)) * 100) / 100),
     morale: 0.7,
     hourlyWage: cents(CITIES[shop.city].baristaWageHourly * a.wageAsk * modProduct(state, { id: "", districtId: "", city: shop.city }, "wageLevel")),
     hoursPerWeek,
@@ -434,6 +443,26 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(cost > 0 ? `Ordered ${fmt(cost)} of beans and cups for ${s.name}.` : `${s.name} already has enough stock.`);
       return;
     }
+    case "startResearch": {
+      const err = startResearch(state, d.id);
+      if (err) return warn(err);
+      news(`🧪 Started research: ${RESEARCH[d.id].label} (${RESEARCH[d.id].weeks} weeks).`, "good");
+      return;
+    }
+    case "buildRoastery": {
+      const err = buildRoastery(state, company, d.city);
+      if (err) return warn(err);
+      news(`🔥 Your roastery in ${CITIES[d.city].name} is roasting. Your cafés now get your own beans.`, "good");
+      return;
+    }
+    case "setRoasterySurplus": { if (state.supply.roastery) state.supply.roastery.sellSurplus = d.on; return; }
+    case "buyPlantation": {
+      const err = buyPlantation(state, company, d.origin);
+      if (err) return warn(err);
+      news(`🌱 You bought a ${FARM_HA} ha coffee farm in ${ORIGINS[d.origin].label}. First harvest after at least half a year.`, "good");
+      return;
+    }
+    case "sellPlantation": { const err = sellPlantation(state, company, d.farmId); if (err) return warn(err); news("Plantation sold."); return; }
     case "setExecPolicy": {
       state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
       if (d.cfoBufferWeeks !== undefined) state.execPolicy.cfoBufferWeeks = Math.min(13, Math.max(1, Math.round(d.cfoBufferWeeks)));
@@ -557,6 +586,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   chroStaffManagers(state, company, rng.staff, (t, tone) => news(t, tone));
   for (const shop of Object.values(state.shops)) if (shop.status === "open") autoStaff(state, shop, news, rng.staff);
   runMarketing(state);
+  tickGreenMarket(state);
+  planRoastery(state);
   runCmo(state, company, (t, tone) => news(t, tone));
 
   for (const shop of Object.values(state.shops)) {
@@ -605,6 +636,9 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     serviceCreditLine(state, e, weekPnl);
     chargeOverdraft(e, weekPnl);
   }
+  runRoastery(state, company, weekPnl);
+  runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
+  tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
   runCfo(state, company, (t, tone) => news(t, tone));
 
   const endOfQuarter = (state.week + 1) % 13 === 0;

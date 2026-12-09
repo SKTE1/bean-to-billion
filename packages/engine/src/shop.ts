@@ -12,6 +12,7 @@ import { monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
 import { hasDept } from "./finance";
 import { runDailyStock } from "./duties";
+import { beanCostPerG } from "./supply";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
 import type {
@@ -24,10 +25,10 @@ import type {
 export const refPrice = (city: CityDef, item: MenuItemId): Cents => cents(city.cappuccinoPrice * MENU[item].priceRatio);
 
 /** Unit costs in dollars for a shop's current bean tier. */
-export function unitCosts(shop: Shop, state?: Pick<GameState, "modifiers"> & Partial<Pick<GameState, "executives">>) {
+export function unitCosts(shop: Shop, state?: Pick<GameState, "modifiers"> & Partial<GameState>) {
   const idx = CITIES[shop.city].ingredientIndex;
   return {
-    beanPerG: (BEAN_TIERS[shop.beanTier].costPerKg / 1000) * idx * modProduct(state, shop, "beanCost"),
+    beanPerG: beanCostPerG(state ?? { modifiers: [] }, shop.beanTier, shop.city, BEAN_TIERS[shop.beanTier].costPerKg * idx * modProduct(state, shop, "beanCost")),
     milkPerMl: (INGREDIENT_COST.milkPerL / 1000) * idx * modProduct(state, shop, "milkCost"),
     cup: INGREDIENT_COST.cup * idx * modProduct(state, shop, "cupCost"),
     food: INGREDIENT_COST.foodUnit * idx * modProduct(state, shop, "foodCost"),
@@ -176,7 +177,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
-    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`);
+    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;
   }

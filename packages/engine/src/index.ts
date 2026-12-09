@@ -24,4 +24,6 @@ export * from "./inbox";
 export * from "./execs";
 export * from "./duties";
 export * from "./execDuties";
+export * from "./research";
+export * from "./supply";
 export * from "./data/rivals";

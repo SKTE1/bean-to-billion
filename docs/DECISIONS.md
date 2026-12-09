@@ -115,3 +115,22 @@ Append-only. Each entry: date, decision, why.
     - Pays a one-week bonus when morale drops below 45%.
     - Answers staff events.
   - Every action shows up in the news as "💼/⚙️/📣/🤝 name (role) …".
+- **2026-12-10 — M4b: R&D, roastery and coffee farms (v0.10.0, schema v15).** Kept small on purpose: each piece is one clear decision, and the details are visible in the office.
+  - **R&D** (office → R&D tab) needs a head office. One project runs at a time. Its cost is paid evenly over the weeks it runs, and a finished project is yours for good.
+    - Barista Academy: $12k, 6 weeks. New baristas start with +0.08 skill.
+    - Loyalty app: $45k, 12 weeks. +5% guests in every café; costs $300/week to run.
+    - Roasting know-how: $20k, 8 weeks. Unlocks building a roastery.
+    - Direct trade: $30k, 10 weeks. Needs roasting. Green coffee 8% cheaper, and unlocks farms.
+    - Bottled cold brew: $60k, 12 weeks. Needs a roastery. Supermarket sales in every city you're in, scaling with brand.
+  - **Roastery** (one per company, office → Supply tab)
+    - Size and cost: 400 kg/week; about $120k × √(the city's construction index).
+    - Running cost: about $1k/week in Lisbon (rent, 1 roaster, energy).
+    - What it saves: your own roast costs green × 1.18 + $1.20/kg, plus $0.60/kg shipped to other cities. That replaces bought specialty beans at about $18/kg, for whatever share of your cafés' beans its capacity covers.
+    - Wholesale: an optional toggle sells spare capacity at 75% of the market price.
+    - Payback: from roughly 8–10 cafés, so it's a mid-game decision.
+  - **Green coffee market**: an index with a slow random walk between 0.7 and 1.6, multiplied by world harvest events (harvest failures and bumper crops).
+  - **Farms** (30 ha) in Colombia, Ethiopia, Vietnam and Brazil. Each has its own price, yield, running cost and harvest month.
+    - Harvest is once a year, at the earliest 26 weeks after buying. Weather sets it at 0.6–1.2× (Ethiopia has more risk); a world harvest failure cuts it to 60%.
+    - With a roastery, up to a year of roasting goes into stock and the roastery uses it at only the $1.50/kg transport cost. The rest is sold at the farm gate (60% of market).
+    - Selling a farm returns 85% of what you paid.
+  - Not built yet: supply as a separate entity, which comes with M4c (entities).

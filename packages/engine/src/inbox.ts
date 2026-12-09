@@ -1,6 +1,7 @@
 import { refinanceRate } from "./finance";
 import { GOALS } from "./goals";
 import { execLocked } from "./execs";
+import { RESEARCH, RESEARCH_IDS } from "./research";
 import { covenantAtRisk } from "./execDuties";
 import { COVENANT_MAX_LEVERAGE, leverageRatio } from "./credit";
 import { staffGap, whoDoes } from "./duties";
@@ -14,7 +15,7 @@ export type InboxLink =
   | { kind: "shop"; shopId: string }
   | { kind: "bank" }
   | { kind: "lease"; listingId: string }
-  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" };
+  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" };
 
 export interface InboxItem {
   id: string;
@@ -96,6 +97,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
 
   // ── Info ──
+  for (const id of RESEARCH_IDS) if (s.research?.done[id] === last) out.push({ id: `rnd:${id}`, priority: "info", icon: "🧪", title: `Research done: ${RESEARCH[id].label}`, text: RESEARCH[id].what, link: { kind: "office", dept: "rnd" } });
   const rated = co.credit?.history.at(-1);
   if (rated && rated.week === last) out.push({ id: "rating", priority: "info", icon: "🏦", title: `Credit rating now ${rated.rating}`, text: "See what it changes at the bank.", link: { kind: "bank" } });
   for (const g of GOALS) if (s.goals?.[g.id] === last) out.push({ id: `goal:${g.id}`, priority: "info", icon: "🏆", title: `Goal reached: ${g.title}`, text: "Nice work.", link: { kind: "office", dept: "desk" } });

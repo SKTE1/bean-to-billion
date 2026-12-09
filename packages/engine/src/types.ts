@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -248,6 +248,31 @@ export interface GrowthOfficer {
 }
 
 export type ExecRole = "cfo" | "coo" | "cmo" | "chro";
+
+export type ResearchId = "barista_academy" | "loyalty_app" | "roasting" | "direct_trade" | "bottled_cold_brew";
+export type Origin = "colombia" | "ethiopia" | "vietnam" | "brazil";
+
+export interface Roastery {
+  city: CityId;
+  builtWeek: number;
+  capacityKg: number;
+  /** Sell spare capacity wholesale to other cafés and restaurants. */
+  sellSurplus: boolean;
+  roastedKg: number;
+  wholesaleKg: number;
+  /** Last week's saving on your cafés' beans vs buying them. */
+  savings: Cents;
+}
+
+export interface Plantation {
+  id: string;
+  origin: Origin;
+  hectares: number;
+  boughtWeek: number;
+  price: Cents;
+  lastHarvestKg: number;
+  lastHarvestWeek: number | null;
+}
 
 /** A member of the C-suite. Their skill scales company-wide effects. */
 export interface Executive {
@@ -513,6 +538,8 @@ export interface GameState {
   /** Your instructions to the C-suite. */
   execPolicy: { cfoBufferWeeks: number; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
+  research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
+  supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
   applicants: Applicant[];
   managerCandidates: ManagerCandidate[];
@@ -589,6 +616,11 @@ export type Decision =
   | { type: "fireExecutive"; role: ExecRole }
   | { type: "orderStock"; shopId: ShopId; days: number }
   | { type: "setCmoBudget"; pct: number }
+  | { type: "startResearch"; id: ResearchId }
+  | { type: "buildRoastery"; city: CityId }
+  | { type: "setRoasterySurplus"; on: boolean }
+  | { type: "buyPlantation"; origin: Origin }
+  | { type: "sellPlantation"; farmId: string }
   | { type: "setExecPolicy"; cfoBufferWeeks?: number; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
