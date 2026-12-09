@@ -1,4 +1,4 @@
-import { urgentCount, CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, departmentStaffCost, floorDeposit, floorRent, hasDept, hqCity, officeCities, officeIn, type CityId, type Shop } from "@b2b/engine";
+import { whoDoes, urgentCount, CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, departmentStaffCost, floorDeposit, floorRent, hasDept, hqCity, officeCities, officeIn, type CityId, type Shop } from "@b2b/engine";
 import { useApp, type Department } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { DeskTab } from "../tabs/DeskTab";
@@ -122,7 +122,8 @@ function MarketingDept() {
           <div className="row between"><strong>{s.name.replace(`${game.companyName} · `, "")}</strong><span className="tiny muted">{game.districts[s.districtId]?.name}</span></div>
           <div className="row between small"><span className="muted">Known locally</span><span>{pct(s.awareness)}</span></div>
           <div className="row between small"><span className="muted">Rating</span><span>{s.rating.toFixed(2)} {stars(s.rating)}</span></div>
-          <div className="row between small"><span>Budget / week</span>
+          {whoDoes(game, s, "marketing") !== "you" && <p className="tiny muted">Set by {whoDoes(game, s, "marketing") === "cmo" ? "your CMO" : "the manager"}.</p>}
+          <div className={`row between small ${whoDoes(game, s, "marketing") !== "you" ? "off" : ""}`}><span>Budget / week</span>
             <Stepper value={budgetOf(s)} step={5_000} min={0} max={200_000} format={(v) => usd0(v)} onChange={(v) => queue({ type: "setMarketing", shopId: s.id, perWeek: v })} />
           </div>
         </div>

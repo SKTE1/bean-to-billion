@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -322,8 +322,10 @@ export interface Stock {
 }
 
 export interface ShopPolicy {
-  /** Auto-reorder target in days of stock for beans/milk/cups. */
+  /** Reorder: order up to this many days of beans & cups… */
   stockDays: number;
+  /** …when stock falls below this many days (checked daily). 0 = order by hand. */
+  reorderAt: number;
   /** Prepare food to match recent demand (+10%). */
   autoFood: boolean;
   /** Pastries + sandwiches prepared per day when autoFood is off (unsold spoils). */
@@ -384,6 +386,8 @@ export interface Shop {
   /** Rolling usage of last week, for auto-reorder. */
   lastDailyUsage: Stock;
   history: ShopKpis[];
+  /** Skill of the manager who just quit (a CHRO replaces them with someone as good). */
+  managerLeftSkill?: number;
 }
 
 // ───────────────────────── Rival chains & market ─────────────────────────
@@ -504,6 +508,8 @@ export interface GameState {
   hqCity: CityId;
   executives: Partial<Record<ExecRole, Executive>>;
   execCandidates: ExecCandidate[];
+  /** Share of revenue the CMO spends on marketing. */
+  cmoBudgetPct: number;
   applicants: Applicant[];
   managerCandidates: ManagerCandidate[];
   template: ChainTemplate;
@@ -576,7 +582,9 @@ export type Decision =
   | { type: "closeOfficeFloor"; dept: Department; city: CityId }
   | { type: "moveHq"; city: CityId }
   | { type: "hireExecutive"; candidateId: string }
-  | { type: "fireExecutive"; role: ExecRole };
+  | { type: "fireExecutive"; role: ExecRole }
+  | { type: "orderStock"; shopId: ShopId; days: number }
+  | { type: "setCmoBudget"; pct: number };
 
 export interface ReportLine {
   label: string;

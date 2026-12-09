@@ -77,3 +77,12 @@ Append-only. Each entry: date, decision, why.
     - CHRO: happier staff (morale target +2–7%), better applicants, and rivals poach 25–60% less.
   - **Balance**: executives pay off from roughly 8–10 cafés. They are a scale decision, not an automatic win.
   - Implemented as direct hooks in finance, shop, rivals, talent and market.
+- **2026-12-10 — Who does what (v0.9.1, schema v13), at the player's request.** Free automation is gone; tasks shift as you grow.
+  - **Without a manager (you):**
+    - You set marketing and hire staff. There is no more automatic hiring. A "Hire N to cover X h" button picks the best-value applicants, but only when you tap it. The inbox warns when a café is short-staffed.
+    - Restocking is a simple standing order: "reorder when below N days, order up to M days". It is checked every evening and delivered the next morning, using day-by-day consumption with busier weekends. N = 0 means you order by hand with "Order now".
+    - You work at most 70 h a week, split over your cafés as you like (was 60 h in one café).
+  - **Manager:** takes over their café's restocking (reorders below 2 days, adds a safety margin based on skill), hiring, and marketing (6% of revenue while the café is little known, then 3%). The chain template no longer sets marketing.
+  - **CHRO:** hires baristas for every café. Replaces a manager who quits (poached) with someone at least as good. Hires a manager for every new café just before it opens. Each hire costs 3 weeks of the manager's salary as a recruitment fee.
+  - **CMO:** takes over marketing for each city. The budget is a share of revenue you set (default 4%, max 15%) and goes mostly to the least-known cafés.
+  - Balance matrix unchanged (simulation strategies hire with `hiringPlan`).

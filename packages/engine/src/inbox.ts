@@ -1,6 +1,7 @@
 import { refinanceRate } from "./finance";
 import { GOALS } from "./goals";
 import { execLocked } from "./execs";
+import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
 import type { GameState } from "./types";
 
@@ -56,6 +57,7 @@ export function inboxItems(s: GameState): InboxItem[] {
     const name = shortName(shop.name);
     if (k.stockoutRate > 0.05) out.push({ id: `stock:${shop.id}`, priority: "urgent", icon: "📦", title: `${name} ran out of stock`, text: `${Math.round(k.stockoutRate * 100)}% of orders couldn't be served. Raise the stock days.`, link: { kind: "shop", shopId: shop.id } });
     else if (k.utilization > 0.95) out.push({ id: `busy:${shop.id}`, priority: "urgent", icon: "⏳", title: `${name} is overloaded`, text: "Customers walk out at peak hours. Add staff or a bigger machine.", link: { kind: "shop", shopId: shop.id } });
+    if (whoDoes(s, shop, "hiring") === "you" && staffGap(shop) > 8) out.push({ id: `staff:${shop.id}`, priority: "urgent", icon: "🧑‍🍳", title: `${name} is short-staffed`, text: `${staffGap(shop)} hours a week aren't covered. Hire baristas or work there yourself.`, link: { kind: "shop", shopId: shop.id } });
     if (shop.staff.some((b) => b.morale < 0.4)) out.push({ id: `mood:${shop.id}`, priority: "urgent", icon: "😟", title: `Unhappy staff at ${name}`, text: "Low morale means slow service and people quitting.", link: { kind: "shop", shopId: shop.id } });
     const weeksOpen = shop.openedWeek === null ? 0 : s.week - shop.openedWeek;
     const recent = shop.history.slice(-8);

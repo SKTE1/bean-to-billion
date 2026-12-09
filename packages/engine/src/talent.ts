@@ -26,6 +26,7 @@ export function tickPoaching(state: GameState, rng: Rng, say: (t: string, tone: 
   for (const o of state.poachOffers.filter((x) => x.weeksLeft <= 0)) {
     const shop = state.shops[o.shopId];
     if (shop?.manager?.name === o.managerName) {
+      shop.managerLeftSkill = shop.manager.skill;
       shop.manager = null;
       shop.followTemplate = false;
       say(`${o.managerName} left ${shop.name} for ${o.chainName} — you didn't answer their offer.`, "bad");
@@ -63,6 +64,7 @@ export function answerPoach(state: GameState, offerId: string, match: boolean): 
     shop.manager.hourlyWage = Math.round(shop.manager.hourlyWage * (1 + o.raise));
     return null;
   }
+  shop.managerLeftSkill = shop.manager.skill;
   shop.manager = null;
   shop.followTemplate = false;
   return null;

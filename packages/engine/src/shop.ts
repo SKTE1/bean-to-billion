@@ -11,6 +11,7 @@ import { expense, post } from "./ledger";
 import { monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
 import { hasDept } from "./finance";
+import { runDailyStock } from "./duties";
 import { chroMorale, cmoMarketing, cooCapacity, cooCostCut, execSkill, hasExec } from "./execs";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
@@ -243,7 +244,8 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     post(entity, [["inventory", cost], ["cash", -cost]]);
     shop.stock.milkMl += milkBuy;
   }
-  const coffeeRatio = Math.min(1, need.beansG > 0 ? shop.stock.beansG / need.beansG : 1, need.cups > 0 ? shop.stock.cups / need.cups : 1);
+  // Beans & cups: sold from the shelf day by day, reordered by the rule in force.
+  const coffeeRatio = runDailyStock(shop, entity, need, u);
   const milkRatio = Math.min(1, need.milkMl > 0 ? shop.stock.milkMl / need.milkMl : 1);
   const foodRatio = Math.min(1, need.food > 0 ? shop.stock.food / need.food : 1);
   let wantedDrinks = 0, servedDrinks = 0;

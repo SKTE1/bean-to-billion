@@ -1,4 +1,4 @@
-import { maxSeats, newGame, openingCost, resolveWeek, type CityId, type Decision, type GameState, type Listing, type WeekReport } from "../src";
+import { hiringPlan, maxSeats, newGame, openingCost, resolveWeek, type CityId, type Decision, type GameState, type Listing, type WeekReport } from "../src";
 
 export const fit = (l: Listing) => ({ machine: 2 as const, decor: 1 as const, seats: Math.min(maxSeats(l.sizeM2), 20), beanTier: "specialty" as const });
 
@@ -14,10 +14,14 @@ export function play(weeks: number, city: CityId = "lisbon", seed = 7, strategy 
   const reports: WeekReport[] = [];
   const states: GameState[] = [state];
   for (let i = 0; i < weeks && !state.gameOver; i++) {
-    const r = resolveWeek(state, strategy(state));
+    const r = resolveWeek(state, [...strategy(state), ...founderHires(state)]);
     state = r.state;
     reports.push(r.report);
     states.push(state);
   }
   return { state, reports, states };
 }
+
+/** The founder keeps their cafés staffed (hiring is the player's job until a manager or CHRO does it). */
+export const founderHires = (s: GameState): Decision[] =>
+  Object.values(s.shops).filter((x) => x.status !== "closed" && !x.manager).flatMap((x) => hiringPlan(s, x));

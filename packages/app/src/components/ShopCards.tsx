@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CITIES, requiredStaffHours, staffHours, type Decision, type Shop, type ShopPolicy } from "@b2b/engine";
+import { CITIES, FOUNDER_MAX_HOURS, founderHoursElsewhere, hiringPlan, requiredStaffHours, staffGap, staffHours, whoDoes, type Decision, type Shop, type ShopPolicy } from "@b2b/engine";
+const WHO: Record<string, string> = { you: "you", manager: "the manager", chro: "your CHRO", cmo: "your CMO" };
 import { useApp } from "../store";
 import { usd, usd0 } from "../lib/format";
 
@@ -40,7 +41,10 @@ export function TeamCard({ shop }: { shop: Shop }) {
   const firing = new Set(pending.flatMap((d) => (d.type === "fire" && d.shopId === shop.id ? [d.baristaId] : [])));
   const hired = new Set(pending.flatMap((d) => (d.type === "hire" ? [d.applicantId] : [])));
   const applicants = game.applicants.filter((a) => a.city === shop.city).sort((a, b) => b.skill - a.skill);
-  const founderElsewhere = Object.values(game.shops).some((s) => s.id !== shop.id && s.founderHours > 0);
+  const elsewhere = founderHoursElsewhere(game, shop.id);
+  const hirer = whoDoes(game, shop, "hiring");
+  const gap = staffGap(shop);
+  const plan = hirer === "you" && gap > 0 ? hiringPlan(game, shop).filter((d) => d.type === "hire" && !hired.has(d.applicantId)) : [];
 
   return (
     <div className="card">
@@ -50,8 +54,8 @@ export function TeamCard({ shop }: { shop: Shop }) {
       </div>
 
       <div className="row between small">
-        <span>You (founder){founderElsewhere && founder === 0 ? <small className="muted"> · working elsewhere</small> : null}</span>
-        <Stepper value={founder} step={5} min={0} max={60} format={(v) => `${v}h`}
+        <span>You (founder){elsewhere > 0 ? <small className="muted"> · {elsewhere}h elsewhere</small> : null}</span>
+        <Stepper value={founder} step={5} min={0} max={Math.max(0, FOUNDER_MAX_HOURS - elsewhere)} format={(v) => `${v}h`}
           onChange={(v) => queue({ type: "setFounderHours", shopId: shop.id, hours: v })} />
       </div>
 
@@ -67,6 +71,10 @@ export function TeamCard({ shop }: { shop: Shop }) {
         </div>
       ))}
 
+      <p className="tiny muted">Hiring is done by <b>{WHO[hirer]}</b>.{hirer === "you" ? " Hire a manager or a CHRO to hand it off." : ""} You can work up to {FOUNDER_MAX_HOURS}h a week, split over your cafés.</p>
+      {plan.length > 0 && (
+        <button className="btn primary" onClick={() => plan.forEach((d) => queue(d))}>Hire {plan.length} to cover {gap}h<span className="btn-sub">best-value applicants right now</span></button>
+      )}
       <button className="btn ghost" onClick={() => setHiring(!hiring)}>{hiring ? "Hide applicants" : `Hire barista (${applicants.length} applicants)`}</button>
       {hiring && applicants.map((a) => (
         <div key={a.id} className={`staff-row ${hired.has(a.id) ? "off" : ""}`}>
@@ -137,6 +145,10 @@ export function ManagerCard({ shop }: { shop: Shop }) {
 
 export function OperationsCard({ shop }: { shop: Shop }) {
   const queue = useApp((s) => s.queue);
+  const act = useApp((s) => s.act);
+  const game = useApp((s) => s.game)!;
+  const marketer = whoDoes(game, shop, "marketing");
+  const restocker = whoDoes(game, shop, "restock");
   const managed = !!shop.manager && shop.followTemplate;
   const hours = usePendingValue((d) => (d.type === "setHours" && d.shopId === shop.id ? d.hoursPerDay : undefined), shop.hoursPerDay);
   const mkt = usePendingValue((d) => (d.type === "setMarketing" && d.shopId === shop.id ? d.perWeek : undefined), shop.marketingPerWeek);
@@ -147,17 +159,27 @@ export function OperationsCard({ shop }: { shop: Shop }) {
   return (
     <div className="card">
       <strong>Operations</strong>
-      {managed && <p className="tiny muted">Opening hours and marketing follow your chain standards.</p>}
+      {managed && <p className="tiny muted">Opening hours follow your chain standards.</p>}
       <div className={`row between small ${managed ? "off" : ""}`}><span>Opening hours / day</span>
         <Stepper value={hours} step={1} min={6} max={18} format={(v) => `${v}h`} onChange={(v) => queue({ type: "setHours", shopId: shop.id, hoursPerDay: v })} />
       </div>
-      <div className={`row between small ${managed ? "off" : ""}`}><span>Local marketing / week</span>
+      {marketer !== "you" && <p className="tiny muted">Marketing is set by {WHO[marketer]}.</p>}
+      <div className={`row between small ${marketer !== "you" ? "off" : ""}`}><span>Local marketing / week</span>
         <Stepper value={mkt} step={5_000} min={0} max={200_000} format={(v) => usd0(v)} onChange={(v) => queue({ type: "setMarketing", shopId: shop.id, perWeek: v })} />
       </div>
-      <div className="row between small"><span>Beans & cups stock</span>
+      <strong className="small">Beans & cups</strong>
+      {restocker !== "you"
+        ? <p className="tiny muted">{shop.manager?.name ?? "The manager"} checks stock every day and reorders.</p>
+        : <p className="tiny muted">Your standing order with the supplier, checked every evening; delivery the next morning.</p>}
+      <div className={`row between small ${restocker !== "you" ? "off" : ""}`}><span>Reorder when below</span>
+        <Stepper value={policy.reorderAt ?? 2} step={1} min={0} max={10} format={(v) => (v === 0 ? "never" : `${v} days`)} onChange={(v) => setPolicy({ reorderAt: v })} />
+      </div>
+      <div className={`row between small ${restocker !== "you" ? "off" : ""}`}><span>Order up to</span>
         <Stepper value={policy.stockDays} step={1} min={2} max={21} format={(v) => `${v} days`} onChange={(v) => setPolicy({ stockDays: v })} />
       </div>
-      <div className="row between small"><span>Auto-hire to cover hours</span><Toggle on={policy.autoStaff} onChange={(v) => setPolicy({ autoStaff: v })} /></div>
+      <div className="row between small"><span className="muted">On the shelf</span><span>{shop.lastDailyUsage.beansG > 0 ? `${Math.floor(shop.stock.beansG / shop.lastDailyUsage.beansG)} days` : "—"}</span>
+        <button className="mini" onClick={() => act({ type: "orderStock", shopId: shop.id, days: policy.stockDays })}>Order now</button>
+      </div>
       <div className="row between small"><span>Bake food to match demand</span><Toggle on={policy.autoFood} onChange={(v) => setPolicy({ autoFood: v })} /></div>
       {!policy.autoFood && (
         <div className="row between small"><span>Food prepared / day</span>

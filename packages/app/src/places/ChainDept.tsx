@@ -57,9 +57,7 @@ export function ChainDept() {
         <div className="row between small"><span>Opening hours / day</span>
           <Stepper value={t.hoursPerDay} step={1} min={6} max={18} format={(v) => `${v}h`} onChange={(v) => set({ hoursPerDay: v })} />
         </div>
-        <div className="row between small"><span>Local marketing / café / week</span>
-          <Stepper value={t.marketingPerWeek} step={5_000} min={0} max={200_000} format={(v) => usd0(v)} onChange={(v) => set({ marketingPerWeek: v })} />
-        </div>
+        <p className="tiny muted">Managers set their own café's marketing (about 3–6% of its revenue); a CMO takes marketing over per city.</p>
       </div>
 
       <div className="card">

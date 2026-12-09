@@ -22,4 +22,5 @@ export * from "./talent";
 export * from "./goals";
 export * from "./inbox";
 export * from "./execs";
+export * from "./duties";
 export * from "./data/rivals";

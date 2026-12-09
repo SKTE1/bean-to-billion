@@ -1,5 +1,5 @@
 import {
-  CITIES, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, type Decision, type Fitout, type GameState, type Listing,
+  CITIES, hiringPlan, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, type Decision, type Fitout, type GameState, type Listing,
 } from "@b2b/engine";
 
 export type Strategy = (s: GameState) => Decision[];
@@ -52,7 +52,8 @@ export function run(seed: number, city: keyof typeof CITIES, strategy: Strategy,
   let s = (globalThis as any).__newGame({ seed, startCity: city, playerName: "Sim", companyName: "Sim Co" }) as GameState;
   const reports = [];
   for (let i = 0; i < weeks && !s.gameOver; i++) {
-    const r = resolveWeek(s, strategy(s));
+    const hires = Object.values(s.shops).filter((x) => x.status !== "closed" && !x.manager).flatMap((x) => hiringPlan(s, x));
+    const r = resolveWeek(s, [...strategy(s), ...hires]);
     s = r.state;
     reports.push(r.report);
   }

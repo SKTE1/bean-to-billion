@@ -21,12 +21,12 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
   },
   cmo: {
     title: "Chief Marketing Officer", short: "CMO", icon: "📣",
-    does: "Builds the brand in every city and sharpens your campaigns.",
+    does: "Takes over marketing in every city: sets each café's budget and builds the brand.",
     effect: (k) => `Marketing works ${Math.round(cmoMarketing(k) * 100)}% harder · brand grows faster in every city`,
   },
   chro: {
     title: "Chief People Officer", short: "CHRO", icon: "🤝",
-    does: "Hiring, pay and culture across the company.",
+    does: "Takes over hiring everywhere: baristas, replacement managers, a manager for each new café.",
     effect: (k) => `Happier staff everywhere · better applicants · rivals poach ${Math.round((1 - chroPoach(k)) * 100)}% less`,
   },
 };

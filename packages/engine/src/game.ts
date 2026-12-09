@@ -12,6 +12,7 @@ import { newCredit, testCovenant, updateCredit } from "./credit";
 import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
+import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, cfoTaxCut, execSkill, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
@@ -23,7 +24,7 @@ import {
   serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
 } from "./finance";
 import {
-  refPrice, reorderStock, requiredStaffHours, revalueInventory, simulateShopWeek, staffHours,
+  refPrice, reorderStock, requiredStaffHours, unitCosts, revalueInventory, simulateShopWeek, staffHours,
 } from "./shop";
 import {
   SCHEMA_VERSION,
@@ -77,6 +78,7 @@ export function newGame(opts: NewGameOptions): GameState {
     hqCity: opts.startCity,
     executives: {},
     execCandidates: [],
+    cmoBudgetPct: 0.04,
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -206,6 +208,11 @@ export function migrateState(s: GameState): GameState {
     s.execCandidates = [];
     s.schemaVersion = 12;
   }
+  if (s.schemaVersion === 12) {
+    for (const shop of Object.values(s.shops)) shop.policy.reorderAt = 2;
+    s.cmoBudgetPct = 0.04;
+    s.schemaVersion = 13;
+  }
   return s;
 }
 
@@ -225,7 +232,7 @@ export function createShop(state: GameState, listing: Listing, f: Fitout, name: 
     manager: null,
     followTemplate: false,
     stock: { beansG: 0, milkMl: 0, cups: 0, food: 0 },
-    policy: { stockDays: 7, autoFood: true, foodPerDay: 30, autoStaff: true },
+    policy: { stockDays: 7, reorderAt: 2, autoFood: true, foodPerDay: 30, autoStaff: true },
     marketingPerWeek: 0,
     capex: fitoutCost(listing, f).total, depreciated: 0,
     awareness: 0, rating: 3.8, reviewCount: 0,
@@ -251,7 +258,8 @@ function hireApplicant(state: GameState, shop: Shop, a: Applicant, hoursPerWeek:
 
 /** Default policy: hire the best value applicants until opening hours are covered. */
 function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsItem["tone"]) => void) {
-  if (!shop.policy.autoStaff) return;
+  // Hiring is your job — until a manager (or a CHRO) does it for you.
+  if (!shop.manager && !state.executives?.chro) return;
   const need = requiredStaffHours(shop);
   while (staffHours(shop) < need * 0.95) {
     const pool = state.applicants.filter((a) => a.city === shop.city).sort((a, b) => b.skill / b.wageAsk - a.skill / a.wageAsk);
@@ -324,8 +332,9 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "setFounderHours": {
       const s = shopOf(d.shopId); if (!s) return;
-      for (const o of Object.values(state.shops)) if (o !== s) o.founderHours = 0;
-      s.founderHours = Math.min(60, Math.max(0, Math.round(d.hours)));
+      const free = FOUNDER_MAX_HOURS - founderHoursElsewhere(state, s.id);
+      s.founderHours = Math.min(free, Math.max(0, Math.round(d.hours)));
+      if (d.hours > free) warn(`You only have ${free} hours left this week (max ${FOUNDER_MAX_HOURS} in total).`);
       return;
     }
     case "upgradeMachine": {
@@ -403,6 +412,13 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, d.city, (t) => news(t, "good")); if (err) warn(err); return; }
     case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept, d.city); if (err) return warn(err); news(`Office floor in ${CITY_DATA[d.city].name} given up; deposit returned.`); return; }
     case "moveHq": { const err = moveHq(state, d.city); if (err) return warn(err); news(`Head office moved to ${CITY_DATA[d.city].name}.`, "good"); return; }
+    case "orderStock": {
+      const s = shopOf(d.shopId); if (!s) return;
+      const cost = orderStockNow(s, company, Math.min(21, Math.max(1, d.days)), unitCosts(s, state));
+      news(cost > 0 ? `Ordered ${fmt(cost)} of beans and cups for ${s.name}.` : `${s.name} already has enough stock.`);
+      return;
+    }
+    case "setCmoBudget": { state.cmoBudgetPct = Math.min(0.15, Math.max(0, Math.round(d.pct * 1000) / 1000)); return; }
     case "hireExecutive": {
       const c = state.execCandidates.find((x) => x.id === d.candidateId);
       const err = hireExecutive(state, company, d.candidateId);
@@ -512,6 +528,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   const weekPnl: Partial<Record<Account, Cents>> = {};
   const shopReports: WeekReport["shops"] = [];
+  chroStaffManagers(state, company, rng.staff, (t, tone) => news(t, tone));
+  runMarketing(state);
 
   for (const shop of Object.values(state.shops)) {
     const owner = state.entities[shop.ownerId]!;
@@ -545,7 +563,6 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
     autoStaff(state, shop, news);
-    reorderStock(shop, state.entities[shop.ownerId]!, state);
   }
 
   payOffice(state, company, weekPnl);

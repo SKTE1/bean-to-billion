@@ -1,5 +1,6 @@
 import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, execLocked, execPayroll } from "@b2b/engine";
 import { useApp } from "../store";
+import { Stepper } from "../components/ShopCards";
 import { usd0 } from "../lib/format";
 
 /** The C-suite: hire executives who improve the whole company. */
@@ -33,6 +34,12 @@ export function CSuiteDept() {
                 <div className="row between small"><span><b>{e.name}</b></span><span>skill {Math.round(e.skill * 100)}</span></div>
                 <p className="tiny muted">{e.bio}</p>
                 <p className="small pos">{info.effect(e.skill)}</p>
+                {role === "cmo" && (
+                  <div className="row between small"><span>Marketing budget</span>
+                    <Stepper value={Math.round((game.cmoBudgetPct ?? 0.04) * 100)} step={1} min={0} max={15} format={(v) => `${v}% of revenue`} onChange={(v) => act({ type: "setCmoBudget", pct: v / 100 })} />
+                  </div>
+                )}
+                {role === "chro" && <p className="tiny muted">Hires baristas where cafés are short, replaces managers who quit with someone at least as good, and finds a manager for every new café.</p>}
                 <div className="row between small"><span className="muted">Salary</span><span>{usd0(e.salaryWeek)}/wk</span></div>
                 <button className="mini" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${usd0(e.salaryWeek * SEVERANCE_WEEKS)}.`)) act({ type: "fireExecutive", role }); }}>Let go · {usd0(e.salaryWeek * SEVERANCE_WEEKS)} severance</button>
               </>
