@@ -70,14 +70,6 @@ export function execLocked(s: GameState): string | null {
 }
 
 /** Weekly cost (salary + employer charges) of an executive of this skill in the HQ city. */
-/** Small chains hire executives part-time: a share of a full-time week that grows with the café count (full time from 20 cafés). */
-export function execWorkload(s: GameState): number {
-  const cafes = Object.values(s.shops).filter((x) => x.ownerId === s.mainCompanyId && x.status !== "closed").length;
-  return Math.min(1, 0.25 + 0.0375 * cafes);
-}
-/** What an executive actually costs per week right now. */
-export const execPay = (s: GameState, salaryWeek: Cents): Cents => Math.round(salaryWeek * execWorkload(s));
-
 export function execSalary(s: GameState, skill: number): Cents {
   const c = CITIES[hqCity(s)];
   return mulRate(cents(c.baristaWageHourly * 40 * (3 + 5 * skill)), 1 + c.employerPayrollTax);
@@ -119,7 +111,7 @@ export function hireExecutive(s: GameState, company: Entity, candidateId: string
   const c = s.execCandidates.find((x) => x.id === candidateId);
   if (!c) return "That candidate took another job.";
   if (s.executives[c.role]) return `You already have a ${EXEC_INFO[c.role].short}.`;
-  const fee = execPay(s, c.salaryWeek) * SIGNING_WEEKS;
+  const fee = c.salaryWeek * SIGNING_WEEKS;
   if (company.ledger.cash < fee) return "Not enough cash for the signing bonus.";
   expense(company, "wages", fee, weekPnl);
   s.executives[c.role] = { id: c.id, role: c.role, name: c.name, skill: c.skill, salaryWeek: c.salaryWeek, bio: c.bio, hiredWeek: s.week };
@@ -130,7 +122,7 @@ export function hireExecutive(s: GameState, company: Entity, candidateId: string
 export function fireExecutive(s: GameState, company: Entity, role: ExecRole, weekPnl?: Partial<Record<Account, Cents>>): string | null {
   const e = s.executives[role];
   if (!e) return "That seat is empty.";
-  expense(company, "wages", execPay(s, e.salaryWeek) * SEVERANCE_WEEKS, weekPnl);
+  expense(company, "wages", e.salaryWeek * SEVERANCE_WEEKS, weekPnl);
   delete s.executives[role];
   return null;
 }
@@ -138,8 +130,8 @@ export function fireExecutive(s: GameState, company: Entity, role: ExecRole, wee
 export function payExecutives(s: GameState, company: Entity, weekPnl: Partial<Record<Account, Cents>>): void {
   for (const role of EXEC_ROLES) {
     const e = s.executives?.[role];
-    if (e) expense(company, "wages", execPay(s, e.salaryWeek), weekPnl);
+    if (e) expense(company, "wages", e.salaryWeek, weekPnl);
   }
 }
 
-export const execPayroll = (s: GameState): Cents => EXEC_ROLES.reduce((a, r) => a + execPay(s, s.executives?.[r]?.salaryWeek ?? 0), 0);
+export const execPayroll = (s: GameState): Cents => EXEC_ROLES.reduce((a, r) => a + (s.executives?.[r]?.salaryWeek ?? 0), 0);

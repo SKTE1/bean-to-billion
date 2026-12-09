@@ -1,4 +1,4 @@
-import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPay, execPayroll, execWorkload } from "@b2b/engine";
+import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll } from "@b2b/engine";
 import { useApp } from "../store";
 import { Stepper } from "../components/ShopCards";
 import { usd0 } from "../lib/format";
@@ -49,17 +49,17 @@ export function CSuiteDept() {
                     <Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => `${usd0(v)}/qtr`} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} />
                   </div>
                 )}
-                <div className="row between small"><span className="muted">Salary</span><span>{usd0(execPay(game, e.salaryWeek))}/wk{execWorkload(game) < 1 && <small className="muted"> · {Math.round(execWorkload(game) * 100)}% part-time</small>}</span></div>
-                <button className="mini" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${usd0(execPay(game, e.salaryWeek) * SEVERANCE_WEEKS)}.`)) act({ type: "fireExecutive", role }); }}>Let go · {usd0(execPay(game, e.salaryWeek) * SEVERANCE_WEEKS)} severance</button>
+                <div className="row between small"><span className="muted">Salary</span><span>{usd0(e.salaryWeek)}/wk</span></div>
+                <button className="mini" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${usd0(e.salaryWeek * SEVERANCE_WEEKS)}.`)) act({ type: "fireExecutive", role }); }}>Let go · {usd0(e.salaryWeek * SEVERANCE_WEEKS)} severance</button>
               </>
             ) : !locked && (
               <>
                 {cands.length === 0 && <p className="small muted">The headhunter is still looking.</p>}
                 {cands.map((c) => (
                   <div key={c.id} className="exec-cand">
-                    <div className="row between small"><b>{c.name}</b><span>skill {Math.round(c.skill * 100)} · {usd0(execPay(game, c.salaryWeek))}/wk</span></div>
+                    <div className="row between small"><b>{c.name}</b><span>skill {Math.round(c.skill * 100)} · {usd0(c.salaryWeek)}/wk</span></div>
                     <span className="tiny muted">{c.bio} Available {c.weeksLeft} wk.</span>
-                    <button className="mini dark" disabled={cash < execPay(game, c.salaryWeek) * SIGNING_WEEKS} onClick={() => act({ type: "hireExecutive", candidateId: c.id })}>Hire · {usd0(execPay(game, c.salaryWeek) * SIGNING_WEEKS)} signing bonus</button>
+                    <button className="mini dark" disabled={cash < c.salaryWeek * SIGNING_WEEKS} onClick={() => act({ type: "hireExecutive", candidateId: c.id })}>Hire · {usd0(c.salaryWeek * SIGNING_WEEKS)} signing bonus</button>
                   </div>
                 ))}
               </>

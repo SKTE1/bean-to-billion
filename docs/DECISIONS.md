@@ -137,5 +137,5 @@ Append-only. Each entry: date, decision, why.
 - **2026-12-10 — Managers and executives pay for themselves (v0.10.1).** The player made no profit once every café had a manager and a CHRO was hired. Measured in Brussels: a manager turned a café's profit from about +$500/week into about −$800/week, and a full-time CHRO cost about $3–4k/week.
   - Managers now work 32 of their 40 hours behind the bar (was 20).
   - Manager pay is now (1.1 + 0.4 × skill) × the barista wage (was 1.25 + 0.6 × skill); a star adds 0.4 (was 0.5).
-  - Executives work part-time while the chain is small. They are paid 25% + 3.75% per café of their full salary, so 36% at 3 cafés and full pay from 20 cafés. The C-suite tab shows the actual pay and the part-time share. The signing bonus and severance use the actual pay.
+  - (Tried and reverted at the player's request: part-time pay for executives. The player wants the C-suite expensive and full-time, a late-game reward that pays for itself through its work.)
   - The CHRO now also puts a manager in every open café where the founder works no hours. Before, the CHRO only staffed new cafés and replaced managers who left, so older cafés, such as all of the player's Brussels cafés, never got one.
