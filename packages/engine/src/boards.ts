@@ -11,10 +11,10 @@ import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } fr
 import { buildRoastery, roasteryBuildCost } from "./supply";
 import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
-import { applyStartupDecision, buildStartupDecision, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, type Startup } from "./startups";
-import type { BeanTier, CityId, Entity, ExecRole, GameState, NewsItem, Shop } from "./types";
+import { applyStartupDecision, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
+import type { BeanTier, BoardOutcome, CityId, Entity, ExecRole, GameState, NewsItem, Shop, Story } from "./types";
 
-type Say = (t: string, tone: NewsItem["tone"]) => void;
+type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
 // ───────────────────────── Types ─────────────────────────
 
@@ -49,6 +49,8 @@ export interface CompanyBoard {
   votes: number;
   passed: number;
   log: { week: number; text: string }[];
+  /** How investors feel after recent decisions (−0.2..+0.2), fades over time. */
+  mood?: number;
 }
 export interface Director { id: string; name: string; leaning: Leaning; note: string; investorId?: string }
 
@@ -681,20 +683,105 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
   const st = startupOf(s, companyId);
   const quiet = !!st && !yourSeats(s, companyId) && !(st.shareholders[s.holdingId] ?? 0);
   const lines: string[] = [];
+  const show = !quiet && (!st || yourSeats(s, companyId) > 0 || (st.shareholders[s.holdingId] ?? 0) > 0);
   m.decisions.forEach((d, i) => {
     const mine = choices?.[i] ?? d.pick;
     const t = tally(s, companyId, d, mine);
     const chosen = t.passed ? mine : d.pick;
     if (choices) { board.votes++; if (t.passed) board.passed++; }
-    if (st) applyStartupDecision(s, st, d, chosen, say); else DEFS[d.kind as DecisionKind].apply(s, co!, d, chosen, say);
+    const fit = situationFit(s, companyId, d.options[chosen]?.tags ?? [], Rng.fromSeed(s.seed, `fit:${companyId}:${d.id}`));
+    const before = companyValue(s, companyId);
+    const metersBefore = st ? startupMeters(st) : null;
+    if (st) applyStartupDecision(s, st, d, chosen, say, fit);
+    else {
+      DEFS[d.kind as DecisionKind].apply(s, co!, d, chosen, say);
+      board.mood = Math.max(-0.2, Math.min(0.2, (board.mood ?? 0) + fit * 0.05));
+    }
+    if (show) recordOutcome(s, companyId, d, chosen, fit, before, metersBefore, t, !!choices, mine, say);
     lines.push(`${titleOf(s, companyId, d.kind)}: "${d.options[chosen]!.label}"${choices && !t.passed ? " (you were outvoted)" : ""}`);
   });
   const text = `${m.title} — ${lines.join("; ")}.`;
   board.log.unshift({ week: s.week, text });
   board.log = board.log.slice(0, 12);
   board.meeting = null;
-  if (!quiet && (!st || yourSeats(s, companyId) > 0)) say(`🏛️ ${st ? `${st.name}: ` : ""}${choices ? "" : "The board decided without you. "}${text}`, "neutral");
+  void text;
   return null;
+}
+
+// ───────────────────────── Outcomes ─────────────────────────
+
+/**
+ * How well an option suits the company right now, about −1 (bad timing) to +1 (a great call).
+ * Growth helps when there's room and demand; saving helps when cash is tight; payouts hurt then.
+ */
+export function situationFit(s: GameState, companyId: string, tags: Tag[], rng: Rng): number {
+  const st = startupOf(s, companyId);
+  let tight: boolean, room: boolean, people: boolean, demand: boolean;
+  if (st) {
+    const w = runwayWeeks(st);
+    tight = w < 20; room = w > 45; people = st.team < 45; demand = st.market >= 55 && st.product >= 50;
+  } else {
+    const cw = cashWeeks(s);
+    tight = cw < 8; room = cw > 26; people = ownOpen(s).length > 0 && satisfaction(s) < 0.6; demand = util(s) > 0.75 || (valuation(s).growth ?? 0) > 0.03;
+  }
+  let f = 0;
+  for (const t of tags) {
+    if (t === "growth") f += (demand ? 0.35 : -0.2) + (tight ? -0.4 : room ? 0.1 : 0);
+    else if (t === "cash") f += tight ? 0.45 : room ? -0.2 : 0.05;
+    else if (t === "payout") f += room ? 0.25 : tight ? -0.55 : -0.05;
+    else if (t === "people") f += people ? 0.4 : -0.05;
+  }
+  f = tags.length ? f / Math.sqrt(tags.length) : (tight ? -0.1 : 0);
+  return Math.max(-1, Math.min(1, f + rng.normal(0, 0.3)));
+}
+
+export function companyValue(s: GameState, companyId: string): Cents {
+  const st = startupOf(s, companyId);
+  if (st) return st.status === "active" ? startupValue(st) : (st.exit?.value ?? 0);
+  return valuation(s).equity;
+}
+export function companyLogo(s: GameState, companyId: string): { icon: string; color: string } {
+  const st = startupOf(s, companyId);
+  return st ? logoOf(st) : { icon: "☕", color: "#c8873a" };
+}
+
+function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen: number, fit: number, before: Cents, metersBefore: Record<string, number> | null, t: VoteResult, voted: boolean, mine: number, say: Say): void {
+  const st = startupOf(s, companyId);
+  const name = boardName(s, companyId);
+  const after = companyValue(s, companyId);
+  const change = before > 0 ? (after - before) / before : 0;
+  const direction = change > 0.015 ? "up" : change < -0.015 ? "down" : "flat";
+  const label = d.options[chosen]!.label;
+  const outvoted = voted && mine !== chosen;
+  const sold = st && st.status !== "active";
+  const headline = sold ? `${name} is sold`
+    : outvoted ? `The board outvotes you: "${label}"`
+    : fit > 0.45 ? `"${label}" is the right call`
+    : fit < -0.45 ? `"${label}" comes at a bad time`
+    : `${name} goes with "${label}"`;
+  const pct = `${Math.abs(Math.round(change * 1000) / 10)}%`;
+  const reaction = direction === "flat" ? (st ? "Investors will barely notice it." : "The market will barely notice it.")
+    : direction === "up" ? (fit > 0.45 ? `Good timing: investors like it, value up ${pct}.` : `Investors like it: value up ${pct}.`)
+    : (fit < -0.45 ? `Bad timing: investors mark it down ${pct}.` : `Investors are wary: value down ${pct}.`);
+  const moved: string[] = [];
+  if (st && metersBefore) {
+    const now = startupMeters(st) as unknown as Record<string, number>;
+    for (const k of ["team", "product", "market", "traction"]) if (now[k] !== metersBefore[k]) moved.push(`${k[0]!.toUpperCase()}${k.slice(1)} went from ${metersBefore[k]} to ${now[k]}.`);
+  }
+  const stake = st ? (st.shareholders[s.holdingId] ?? 0) / st.sharesOutstanding : stakeOf(s.entities[companyId]!, s.holdingId);
+  const votes = `${t.passed ? t.forSeats : SEATS - t.forSeats} of ${SEATS} votes.${stake > 0 && after > 0 ? ` Your stake is worth ${fmtMoney(Math.round(after * stake))}.` : ""}${st && st.status === "active" ? ` Cash lasts ${runwayWeeks(st) >= 104 ? "2+ years" : `${runwayWeeks(st)} weeks`}.` : ""}`;
+  const o: BoardOutcome = {
+    week: s.week, companyId, company: name, logo: companyLogo(s, companyId), question: d.question, choice: label,
+    headline, body: [reaction, ...moved].join(" "), votes, voted, outvoted, valueBefore: before, valueAfter: after,
+    ...(st && st.lastRoundPost ? { refLabel: "At its last round", refValue: st.lastRoundPost } : {}),
+    direction,
+  };
+  (s.boardResults ??= []).push(o);
+  if (!sold) say(`🏛️ ${name}: ${headline}. ${reaction}`, direction === "down" ? "bad" : direction === "up" ? "good" : "neutral", {
+    headline: outvoted ? `${name}: "${label}"` : headline.startsWith('"') ? `${name}: ${headline}` : headline,
+    body: [reaction, ...moved].join(" "), company: name, logo: o.logo, tag: st ? undefined : "Your company",
+    badge: voted ? "vote" : "hold", section: st ? "startups" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}),
+  });
 }
 
 /** Put one item on the next meeting (or the open one, if it has room). */
@@ -728,6 +815,7 @@ export function allBoards(s: GameState): CompanyBoard[] {
 }
 
 export function runBoards(s: GameState, say: Say): void {
+  for (const b of Object.values(s.boards ?? {})) if (b.mood) b.mood = Math.abs(b.mood) < 0.002 ? 0 : b.mood * 0.96;
   for (const board of allBoards(s)) {
     const st = startupOf(s, board.companyId);
     if (st && st.status !== "active") continue;

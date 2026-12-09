@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CITIES, START_YEAR } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { CityView } from "../components/CityView";
@@ -8,6 +9,8 @@ import { EventPopup } from "../components/EventPopup";
 import { SettingsSheet } from "../components/SettingsSheet";
 import { NetWorthSheet } from "../components/NetWorthSheet";
 import { AgendaSheet, MeetingSheet } from "../components/BoardSheets";
+import { OutcomeSheet } from "../components/OutcomeSheet";
+import { SkipConfirm } from "../components/SkipConfirm";
 import { usdShort } from "../lib/format";
 import { ShopPlace } from "../places/ShopPlace";
 import { OfficePlace } from "../places/OfficePlace";
@@ -41,6 +44,7 @@ export function GameShell() {
       {sheet?.kind === "networth" && <NetWorthSheet />}
       {sheet?.kind === "meeting" && <MeetingSheet key={sheet.companyId} companyId={sheet.companyId} />}
       {sheet?.kind === "agenda" && <AgendaSheet companyId={sheet.companyId} />}
+      {sheet?.kind === "outcomes" && <OutcomeSheet items={sheet.items} />}
       {showEvents && <EventPopup />}
       {!showEvents && showReport && <WeekReportSheet />}
       <Toast />
@@ -72,6 +76,8 @@ function TopBar() {
   const go = useApp((s) => s.go);
   const setSheet = useApp((s) => s.setSheet);
   const meetings = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
+  const [ask, setAsk] = useState(false);
+  const play = () => (localStorage.getItem("b2b.skipConfirm") === "off" ? nextWeek() : setAsk(true));
   const company = game.entities[game.mainCompanyId]!;
   const weekOfYear = (game.week % 52) + 1;
   const year = START_YEAR + Math.floor(game.week / 52);
@@ -90,11 +96,12 @@ function TopBar() {
       {game.gameOver ? (
         <button className="weekbtn over" onClick={() => go("title")}>Game over</button>
       ) : (
-        <button className={`weekbtn ${busy ? "busy" : ""}`} disabled={busy} onClick={() => nextWeek()} aria-label="Play this week">
+        <button className={`weekbtn ${busy ? "busy" : ""}`} disabled={busy} onClick={play} aria-label="Play this week">
           <span className="wk">W{weekOfYear} <small>{year}</small></span>
           <span className="go">{pending > 0 ? `${pending} queued` : "play"} ›</span>
         </button>
       )}
+      {ask && <SkipConfirm onClose={() => setAsk(false)} onSkip={() => { setAsk(false); nextWeek(); }} />}
     </header>
   );
 }

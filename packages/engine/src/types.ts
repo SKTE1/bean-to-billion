@@ -540,6 +540,44 @@ export interface NewsItem {
   tone: "good" | "bad" | "neutral";
   /** "company" = about you; "world" = rivals, markets, city life. */
   scope?: "company" | "world";
+  /** Rich newspaper story (headline, section, importance). */
+  story?: Story;
+}
+
+export type StorySection = "coffee" | "markets" | "startups" | "world";
+export interface Story {
+  headline: string;
+  body?: string;
+  company?: string;
+  logo?: { icon: string; color: string };
+  /** Small uppercase label, e.g. the sector. */
+  tag?: string;
+  badge?: "hold" | "vote" | "you";
+  chip?: { label: string; amount: Cents };
+  section: StorySection;
+  /** 0..100: what tops the paper. */
+  importance: number;
+  startupId?: string;
+}
+
+/** What a board decision did, shown right after the vote and in the week report. */
+export interface BoardOutcome {
+  week: number;
+  companyId: string;
+  company: string;
+  logo: { icon: string; color: string };
+  question: string;
+  choice: string;
+  headline: string;
+  body: string;
+  votes: string;
+  voted: boolean;
+  outvoted: boolean;
+  valueBefore: Cents;
+  valueAfter: Cents;
+  refLabel?: string;
+  refValue?: Cents;
+  direction: "up" | "flat" | "down";
 }
 
 export interface GameState {
@@ -576,6 +614,8 @@ export interface GameState {
   /** Startups at the hub: open rounds and the ones you hold. */
   startups: Record<string, Startup>;
   hub: Hub;
+  /** Board decisions since the last week report. */
+  boardResults: BoardOutcome[];
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -682,6 +722,11 @@ export interface WeekReport {
   netProfit: Cents;
   /** Why cash moved differently from the result (cash flow bridge). */
   cashFlow?: ReportLine[];
+  revenue?: Cents;
+  prevNetProfit?: Cents;
+  walletStart?: Cents;
+  walletEnd?: Cents;
+  meetings?: BoardOutcome[];
   /** Sales tax collected and still owed; paid at the end of the quarter. */
   vatOwed?: Cents;
   shops: { shopId: ShopId; name: string; kpis: ShopKpis }[];

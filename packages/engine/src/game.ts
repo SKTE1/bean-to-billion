@@ -35,7 +35,7 @@ import {
 import {
   SCHEMA_VERSION,
   type Account, type Applicant, type CityId, type Decision, type Entity, type Fitout, type GameState,
-  type Listing, type MenuEntry, type MenuItemId, type NewGameOptions, type NewsItem, type ReportLine,
+  type Listing, type MenuEntry, type MenuItemId, type NewGameOptions, type NewsItem, type ReportLine, type Story,
   type Shop, type WeekReport,
 } from "./types";
 
@@ -94,6 +94,7 @@ export function newGame(opts: NewGameOptions): GameState {
     netWorthHistory: [],
     startups: {},
     hub: newHub(0),
+    boardResults: [],
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -256,6 +257,7 @@ export function migrateState(s: GameState): GameState {
     s.hub = newHub(s.week);
     s.schemaVersion = 18;
   }
+  s.boardResults ??= [];
   return s;
 }
 
@@ -324,7 +326,7 @@ function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsIt
 
 const fmt = (c: Cents) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
-function applyDecision(state: GameState, d: Decision, warn: (t: string) => void, news: (t: string, tone?: NewsItem["tone"]) => void) {
+function applyDecision(state: GameState, d: Decision, warn: (t: string) => void, news: (t: string, tone?: NewsItem["tone"], story?: Story) => void) {
   const company = state.entities[state.mainCompanyId]!;
   const shopOf = (id: string) => {
     const s = state.shops[id];
@@ -485,10 +487,10 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(`You bought out ${inv!.name} for ${fmt(price)}.`, "good");
       return;
     }
-    case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); news("🏛️ Added to the board's agenda."); return; }
     case "setBoardAutoVote": { const b = state.boards[d.companyId] ?? state.startups?.[d.companyId]?.board; if (b) b.autoVote = d.on; return; }
-    case "investStartup": { const err = investInStartup(state, d.startupId, d.how, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "investStartup": { const err = investInStartup(state, d.startupId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "startResearch": {
       const err = startResearch(state, d.id);
       if (err) return warn(err);
@@ -589,9 +591,9 @@ export function applyInstant(prev: GameState, decisions: Decision[]): { state: G
   const warnings: string[] = [];
   const news: string[] = [];
   for (const d of decisions) {
-    applyDecision(state, d, (t) => warnings.push(t), (t, tone = "neutral") => {
+    applyDecision(state, d, (t) => warnings.push(t), (t, tone = "neutral", story) => {
       news.push(t);
-      state.news.push({ week: state.week, text: t, tone, scope: "company" });
+      state.news.push({ week: state.week, text: t, tone, scope: "company", ...(story ? { story } : {}) });
     });
   }
   return { state, warnings, news };
@@ -612,9 +614,11 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const company = state.entities[state.mainCompanyId]!;
   const cashStart = company.ledger.cash;
   const startLedger = { ...company.ledger };
+  const walletStart = state.entities[state.holdingId]?.ledger.cash ?? 0;
+  const prevNetProfit = company.credit?.weekly.at(-1)?.profit ?? 0;
   const warnings: string[] = [];
   const weekNews: NewsItem[] = [];
-  const news = (text: string, tone: NewsItem["tone"] = "neutral") => weekNews.push({ week: state.week, text, tone, scope: "company" });
+  const news = (text: string, tone: NewsItem["tone"] = "neutral", story?: Story) => weekNews.push({ week: state.week, text, tone, scope: "company", ...(story ? { story } : {}) });
   const rng = Object.fromEntries(
     RNG_STREAMS.map((s) => [s, new Rng(state.rng[s] ?? seedState(state.seed, s))]),
   ) as Record<(typeof RNG_STREAMS)[number], Rng>;
@@ -727,8 +731,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       profit: profitOf(weekPnl),
     }, (t, tone) => news(t, tone));
   }
-  runStartups(state, (t, tone) => news(t, tone));
-  runBoards(state, (t, tone) => news(t, tone));
+  runStartups(state, (t, tone, x) => news(t, tone, x));
+  runBoards(state, (t, tone, x) => news(t, tone, x));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
 
@@ -752,6 +756,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
   const reportWeek = state.week;
   recordNetWorth(state);
+  const meetingsThisWeek = state.boardResults ?? [];
+  state.boardResults = [];
   state.week += 1;
 
   const pnl: ReportLine[] = PNL_LABELS
@@ -767,6 +773,11 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       netProfit: profitOf(weekPnl),
       cashFlow: cashBridge(startLedger, company.ledger, profitOf(weekPnl)),
       vatOwed: -company.ledger.vat_payable,
+      revenue: -((weekPnl.revenue ?? 0) + (weekPnl.other_income ?? 0)),
+      prevNetProfit,
+      walletStart,
+      walletEnd: state.entities[state.holdingId]?.ledger.cash ?? 0,
+      meetings: meetingsThisWeek,
       shops: shopReports,
       news: weekNews,
       warnings,

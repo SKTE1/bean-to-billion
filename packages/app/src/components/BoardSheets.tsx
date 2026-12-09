@@ -74,6 +74,12 @@ export function MeetingSheet({ companyId }: { companyId: string }) {
   const game = useApp((s) => s.game)!;
   const act = useApp((s) => s.act);
   const close = () => useApp.getState().setSheet(null);
+  const vote = (c: number[] | null) => {
+    const n = useApp.getState().game?.boardResults?.length ?? 0;
+    if (!act({ type: "boardVote", companyId, choices: c })) return;
+    const fresh = (useApp.getState().game?.boardResults ?? []).slice(n);
+    useApp.getState().setSheet(fresh.length ? { kind: "outcomes", items: fresh } : null);
+  };
   const m = boardOf(game, companyId)?.meeting;
   const [choices, setChoices] = useState<number[]>(() => m?.decisions.map((d) => d.pick) ?? []);
   if (!m) return null;
@@ -86,8 +92,8 @@ export function MeetingSheet({ companyId }: { companyId: string }) {
           <DecisionCard key={d.id} companyId={companyId} d={d} n={i + 1} total={m.decisions.length} choice={choices[i] ?? d.pick}
             onChoose={(c) => setChoices((xs) => xs.map((x, j) => (j === i ? c : x)))} />
         ))}
-        <button className="btn primary" onClick={() => { if (act({ type: "boardVote", companyId, choices })) close(); }}>Cast my votes</button>
-        <button className="btn ghost" onClick={() => { if (act({ type: "boardVote", companyId, choices: null })) close(); }}>Let the board vote without me</button>
+        <button className="btn primary" onClick={() => vote(choices)}>Cast my votes</button>
+        <button className="btn ghost" onClick={() => vote(null)}>Let the board vote without me</button>
       </div>
     </div>
   );

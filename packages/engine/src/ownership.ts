@@ -32,7 +32,8 @@ export function valuation(s: GameState) {
   const multiple = t.weeks >= 13 ? Math.round(Math.min(11, Math.max(4, 6 + g * 25)) * 10) / 10 : 0;
   const ev = Math.max(assets, t.ebitda * multiple);
   const debt = debtOf(co);
-  const equity = Math.max(0, ev - debt + Math.max(0, l.cash));
+  const mood = s.boards?.[s.mainCompanyId]?.mood ?? 0;
+  const equity = Math.max(0, Math.round((ev - debt + Math.max(0, l.cash)) * (1 + mood)));
   return { ebitda: t.ebitda, multiple, assets, ev, debt, cash: l.cash, equity, growth: g };
 }
 

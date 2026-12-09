@@ -1,3 +1,4 @@
+import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
 import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
 import { saveGame } from "./lib/saveStore";
@@ -19,7 +20,7 @@ export type Place =
   | { kind: "hub" }
   | { kind: "startup"; startupId: string };
 
-export type Sheet = { kind: "networth" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string };
+export type Sheet = { kind: "networth" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string } | { kind: "outcomes"; items: BoardOutcome[] };
 
 export const AUTOSAVE_SLOT = "autosave";
 

@@ -2,9 +2,9 @@ import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { post } from "./ledger";
 import type { BoardDecision, BoardFact, BoardOption, CompanyBoard, Director, Leaning, Tag } from "./boards";
-import type { GameState, NewsItem } from "./types";
+import type { GameState, NewsItem, Story } from "./types";
 
-type Say = (t: string, tone: NewsItem["tone"]) => void;
+type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
 // ───────────────────────── Types ─────────────────────────
 
@@ -95,7 +95,22 @@ const BASE_BURN = [9_000, 28_000, 65_000, 140_000, 280_000, 550_000];
 const BASE_REV = [500, 3_000, 10_000, 30_000, 80_000, 180_000];
 export const DEMO_EVERY = 4;
 export const ROUND_WEEKS = 4;
-export const PACKAGES = [0.05, 0.1];
+export const PACKAGES = [0.025, 0.05, 0.1, 0.15];
+/** Package sizes on offer: small companies sell bigger slices, big ones only small ones. */
+export function packageOptions(st: Startup): number[] {
+  const stage = st.round?.stage ?? st.stage;
+  return stage <= 1 ? [0.05, 0.1, 0.15] : stage <= 3 ? [0.025, 0.05, 0.1] : [0.025, 0.05];
+}
+const LOGO_COLORS = ["#e9a23b", "#d16ba5", "#8e6cd1", "#22b8cf", "#4cc38a", "#f06d4f", "#c99a3c", "#5b8def", "#b5c94a", "#e05d8c"];
+export function logoOf(st: Pick<Startup, "id" | "sector">): { icon: string; color: string } {
+  let h = 0;
+  for (const ch of st.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { icon: SECTORS[st.sector].icon, color: LOGO_COLORS[h % LOGO_COLORS.length]! };
+}
+const pctTxt = (x: number) => `${Math.round(x * 1000) / 10}%`;
+function storyOf(s: GameState, st: Startup, x: Omit<Story, "company" | "logo" | "tag" | "section" | "startupId"> & { section?: Story["section"] }): Story {
+  return { company: st.name, logo: logoOf(st), tag: SECTORS[st.sector].label, badge: (st.shareholders[s.holdingId] ?? 0) > 0 ? "hold" : undefined, section: "startups", startupId: st.id, ...x };
+}
 export const SEAT_FROM = 0.1;
 
 // ───────────────────────── Readings ─────────────────────────
@@ -197,6 +212,7 @@ function makeStartup(s: GameState, rng: Rng): Startup {
   // The founder backs management, not you.
   st.directors[0]!.leaning = "numbers";
   st.lastQuarter = meters(st);
+  st.lastQuarter = meters(st);
   openRound(s, st);
   return st;
 }
@@ -236,7 +252,7 @@ export function investInStartup(s: GameState, startupId: string, how: InvestKind
   const holding = s.entities[s.holdingId]!;
   let price: Cents;
   if (how.kind === "package") {
-    if (!PACKAGES.includes(how.pct)) return "Pick a 5% or 10% package.";
+    if (!packageOptions(st).includes(how.pct)) return `Pick a ${packageOptions(st).map(pctTxt).join(", ")} package.`;
     if (r.packages.includes(how.pct)) return "You already took that package.";
     price = packagePrice(r, how.pct);
   } else {
@@ -259,7 +275,8 @@ export function investInStartup(s: GameState, startupId: string, how: InvestKind
   st.yourCost += price;
   s.hub.invested += price;
   post(holding, [["investments", price], ["cash", -price]]);
-  say(`🚀 You invested ${fmt(price)} in ${st.name} (${STAGES[r.stage]}). You now own ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, "good");
+  say(`🚀 You invested ${fmt(price)} in ${st.name} (${STAGES[r.stage]}). You now own ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, "good",
+    storyOf(s, st, { headline: `You buy into ${st.name}`, body: `${fmt(price)} in its ${STAGES[r.stage]}. You now own ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, badge: "you", importance: 40, chip: { label: "Invest", amount: price } }));
   return null;
 }
 
@@ -283,7 +300,8 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
   if (fill < 0.5) {
     st.raised += raised;
     st.retryWeek = s.week + 13;
-    if (mine) say(`📉 ${st.name} failed to raise its ${STAGES[r.stage]}: investors want a meter score of ${roundBar(r.stage)}, it has ${Math.round(sc)}.${raised ? ` Only ${fmt(raised)} came in.` : ""}`, "bad");
+    if (mine) say(`📉 ${st.name} failed to raise its ${STAGES[r.stage]}: investors want a meter score of ${roundBar(r.stage)}, it has ${Math.round(sc)}.${raised ? ` Only ${fmt(raised)} came in.` : ""}`, "bad",
+      storyOf(s, st, { headline: `${st.name} fails to raise its ${STAGES[r.stage]}`, body: `Investors wanted a score of ${roundBar(r.stage)}; it has ${Math.round(sc)}.${raised ? ` Only ${fmt(raised)} came in.` : ""} Next try in a quarter.`, importance: 72 }));
     return;
   }
   st.stage = r.stage + 1;
@@ -292,7 +310,8 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
   st.roundsClosed.push({ stage: r.stage, post: st.lastRoundPost, raise: raised, week: s.week });
   // A bigger company costs more to run.
   st.burn = Math.round(st.burn * (BASE_BURN[Math.min(st.stage, 5)]! / BASE_BURN[Math.min(st.stage - 1, 5)]!) * 0.7);
-  if (mine) say(`🚀 ${st.name} closed its ${STAGES[r.stage]}: ${fmt(raised)} at ${fmt(st.lastRoundPost)}${fill < 1 ? " (not fully filled)" : ""}. Your stake: ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, fill < 1 ? "neutral" : "good");
+  if (mine) say(`🚀 ${st.name} closed its ${STAGES[r.stage]}: ${fmt(raised)} at ${fmt(st.lastRoundPost)}${fill < 1 ? " (not fully filled)" : ""}. Your stake: ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, fill < 1 ? "neutral" : "good",
+    storyOf(s, st, { headline: `${st.name} closes its ${STAGES[r.stage]}`, body: `Investors put ${fmt(raised)} into ${st.name}. Value: ${fmt(st.lastRoundPost)}. You hold ${(stakeIn(st, s.holdingId) * 100).toFixed(2)}%.`, importance: 52 }));
 }
 
 // ───────────────────────── Exits ─────────────────────────
@@ -310,7 +329,8 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
     post(holding, [["cash", yours], ["investments", -st.yourCost], ["other_income", st.yourCost - yours]]);
     s.hub.returned += yours;
     const mult = st.yourCost > 0 ? yours / st.yourCost : 0;
-    say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} lands in your wallet${bonus ? ` (incl. +${Math.round(bonus * 100)}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.`, mult >= 1 ? "good" : "bad");
+    say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} lands in your wallet${bonus ? ` (incl. +${Math.round(bonus * 100)}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.`, mult >= 1 ? "good" : "bad",
+      storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your holding gets ${fmt(yours)} for ${(k * 100).toFixed(1)}%${bonus ? `, including a backer bonus of +${Math.round(bonus * 100)}%` : ""}: ${mult.toFixed(1)}× your money.`, badge: "hold", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 95 }));
   }
 }
 
@@ -321,7 +341,8 @@ function bust(s: GameState, st: Startup, say: Say): void {
   st.exit = { week: s.week, kind: "bust", value: 0, yours: 0 };
   if (st.yourCost > 0) {
     post(s.entities[s.holdingId]!, [["other_income", st.yourCost], ["investments", -st.yourCost]]);
-    say(`💥 ${st.name} ran out of money and shut down. You lose the ${fmt(st.yourCost)} you put in.`, "bad");
+    say(`💥 ${st.name} ran out of money and shut down. You lose the ${fmt(st.yourCost)} you put in.`, "bad",
+      storyOf(s, st, { headline: `${st.name} shuts down`, body: `It ran out of money. Your ${fmt(st.yourCost)} is gone.`, badge: "hold", importance: 90 }));
   }
 }
 
@@ -353,7 +374,8 @@ export function runStartups(s: GameState, say: Say): void {
     if (st.cash <= 0) { bust(s, st, say); continue; }
     if (!st.round && st.stage < STAGES.length - 1 && runwayWeeks(st) < 20 && s.week >= (st.retryWeek ?? 0)) {
       openRound(s, st);
-      if (held(s, st)) say(`🚀 ${st.name} opens its ${STAGES[st.stage]}: ${fmt(st.round!.raise)} at ${fmt(st.round!.preMoney)} before the money. Keep your share in the hub.`, "neutral");
+      if (held(s, st)) say(`🚀 ${st.name} opens its ${STAGES[st.stage]}: ${fmt(st.round!.raise)} at ${fmt(st.round!.preMoney)} before the money. Keep your share in the hub.`, "neutral",
+        storyOf(s, st, { headline: `${st.name} opens a ${STAGES[st.stage]}`, body: `It wants ${fmt(st.round!.raise)} at ${fmt(st.round!.preMoney)} before the money. Keep your share in the hub within ${ROUND_WEEKS} weeks.`, importance: 58 }));
     }
     // Quarterly: snapshot meters and maybe an exit.
     if ((s.week - st.foundedWeek) % 13 === 12) {
@@ -371,7 +393,14 @@ export function runStartups(s: GameState, say: Say): void {
     const n = Math.max(0, Math.min(hr.int(2, 3), 8 - open));
     const fresh = Array.from({ length: n }, () => makeStartup(s, hr));
     for (const st of fresh) s.startups[st.id] = st;
-    if (fresh.length) say(`🎤 Demo day: ${fresh.map((x) => x.name).join(", ")} pitch at the startup hub.`, "neutral");
+    for (const x of fresh) say(`🎤 Demo day: ${x.name} pitches at the startup hub.`, "neutral",
+      storyOf(s, x, { headline: `${x.name} pitches at demo day`, body: `${x.pitch} Raising ${fmt(x.round!.raise)} at ${fmt(x.round!.preMoney)}.`, importance: 22 }));
+  }
+  // Filler for the paper: what moves among startups you don't hold.
+  if (s.week % 2 === 0) {
+    const hot = SECTOR_IDS.slice().sort((a, b) => s.hub.heat[b] - s.hub.heat[a])[0]!;
+    if (s.hub.heat[hot] > 0.62) say(`🔥 ${SECTORS[hot].label} startups are in demand.`, "neutral",
+      { headline: `Investors chase ${SECTORS[hot].label.toLowerCase()} startups`, body: `Markets for ${SECTORS[hot].label.toLowerCase()} companies are hot: their market meter climbs, and so do prices at demo day.`, tag: SECTORS[hot].label, section: "startups", importance: 18 });
   }
 }
 
@@ -553,10 +582,22 @@ export function buildStartupDecision(s: GameState, st: Startup, kind: string, yo
   };
 }
 
-export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision, option: number, say: Say): void {
+export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision, option: number, say: Say, fit = 0): void {
   const def = startupDef(d.kind);
   const effect = def.options[option]?.[3];
-  if (effect) bump(st, effect);
+  if (effect) {
+    // The same choice works better or worse depending on the moment.
+    const b: Bump = { ...effect };
+    let any = false;
+    for (const k of ["team", "product", "market", "traction"] as const) {
+      const v = b[k];
+      if (!v) continue;
+      any = true;
+      b[k] = Math.round(v > 0 ? v * (1 + fit * 0.7) : v * (1 - fit * 0.4));
+    }
+    if (!any && d.kind !== "buyout") b.traction = Math.round(fit * 4);
+    bump(st, b);
+  }
   def.after?.(s, st, option, say, d);
 }
 
@@ -588,7 +629,8 @@ function buyoutMeeting(s: GameState, st: Startup, rng: Rng, say: Say): void {
   d.facts = [{ label: "The offer", value: fmt(offer), tone: "good" }, { label: "Last round", value: fmt(st.lastRoundPost) }, ...d.facts];
   d.pick = offer >= st.lastRoundPost * 1.5 ? 0 : 1;
   st.board.meeting = { id: `mt${s.nextId++}`, special: true, title: "Special meeting", quarter: 0, decisions: [d], weeksLeft: 2, openedWeek: s.week };
-  if (held(s, st)) say(`📞 A buyer offers ${fmt(offer)} for ${st.name}. ${startupSeats(s, st) ? "The board meets in 2 weeks." : "The board will decide."}`, "good");
+  if (held(s, st)) say(`📞 A buyer offers ${fmt(offer)} for ${st.name}. ${startupSeats(s, st) ? "The board meets in 2 weeks." : "The board will decide."}`, "good",
+    storyOf(s, st, { headline: `A buyer wants ${st.name}`, body: `The offer: ${fmt(offer)}, against ${fmt(st.lastRoundPost)} at its last round. ${startupSeats(s, st) ? "The board meets in 2 weeks." : "The board will decide."}`, chip: { label: "Offer", amount: offer }, importance: 85 }));
 }
 
 /** Value of every active startup stake you hold. */

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  DEMO_EVERY, METERS, PACKAGES, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packagePrice, postMoney, proRataPrice, revenueWeek,
+  DEMO_EVERY, METERS, packageOptions, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packagePrice, postMoney, proRataPrice, revenueWeek,
   roundBar, runwayWeeks, score, stakeIn, startupSeats, startupStakes, startupValue, type MeterId, type Startup,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -56,13 +56,13 @@ function InvestButtons({ st }: { st: Startup }) {
   return (
     <div className="stack tight">
       <div className="row">
-        {PACKAGES.map((p) => {
+        {packageOptions(st).map((p) => {
           const price = packagePrice(r, p);
           const taken = r.packages.includes(p);
           return (
             <button key={p} className="mini dark grow" disabled={taken || price > wallet || r.youPaid + price > r.raise}
               onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } })}>
-              {taken ? `✓ ${p * 100}% taken` : `${p * 100}% · ${usdShort(price)}`}
+              {taken ? `✓ ${+(p * 100).toFixed(1)}% taken` : `${+(p * 100).toFixed(1)}% · ${usdShort(price)}`}
             </button>
           );
         })}
@@ -73,7 +73,7 @@ function InvestButtons({ st }: { st: Startup }) {
           {canLead(game, st) && <button className="mini grow" disabled={keep * 2 > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "proRata", mult: 2 } })}>Lead 2× · {usdShort(keep * 2)}</button>}
         </div>
       )}
-      {wallet < packagePrice(r, 0.05) && <p className="tiny muted">Your wallet has {usd0(wallet)}. Money gets there through a dividend from your company's board.</p>}
+      {wallet < packagePrice(r, Math.min(...packageOptions(st))) && <p className="tiny muted">Your wallet has {usd0(wallet)}. Money gets there through a dividend from your company's board.</p>}
     </div>
   );
 }
