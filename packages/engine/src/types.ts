@@ -1,8 +1,9 @@
+import type { CompanyBoard, DecisionKind } from "./boards";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -275,25 +276,6 @@ export interface Investor {
   targetGrowthQ: number;
   joinedWeek: number;
   dividends: Cents;
-}
-
-export interface BoardItem {
-  id: string;
-  kind: "dividend" | "debt" | "exec" | "plan";
-  title: string;
-  text: string;
-  options: string[];
-  amount?: Cents;
-  role?: ExecRole;
-  weeksLeft: number;
-}
-
-export interface Board {
-  /** 0..100 — below 30 the board blocks new loans and executive hires. */
-  confidence: number;
-  agenda: BoardItem[];
-  targetOverride?: number;
-  history: { week: number; growth: number; target: number; met: boolean }[];
 }
 
 export type ResearchId = "barista_academy" | "loyalty_app" | "roasting" | "direct_trade" | "bottled_cold_brew";
@@ -585,7 +567,11 @@ export interface GameState {
   /** Your instructions to the C-suite. */
   execPolicy: { cfoBufferWeeks: number; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
-  ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; board: Board | null; dividendsPaid: Cents; quarterDividend: Cents };
+  ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; dividendsPaid: Cents };
+  /** Board per company with outside shareholders (your own company always has one). */
+  boards: Record<string, CompanyBoard>;
+  /** Net worth per week (last 2 years). */
+  netWorthHistory: { week: number; total: Cents; parts: Record<string, Cents> }[];
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -667,8 +653,9 @@ export type Decision =
   | { type: "acceptInvestment"; offerId: string }
   | { type: "declineInvestment"; offerId: string }
   | { type: "buyOutInvestor"; investorId: string }
-  | { type: "payDividend"; amount: Cents }
-  | { type: "boardVote"; itemId: string; option: number }
+  | { type: "boardVote"; companyId: string; choices: number[] | null }
+  | { type: "requestBoardItem"; companyId: string; kind: DecisionKind }
+  | { type: "setBoardAutoVote"; companyId: string; on: boolean }
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }
   | { type: "setRoasterySurplus"; on: boolean }

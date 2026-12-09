@@ -1,9 +1,6 @@
-import { useState } from "react";
-import {
-  BOARD_VETO, INVESTOR_KINDS, MIN_CONTROL, boardTarget, buyoutPrice, distributable, investorsLocked, stakeOf, valuation,
-} from "@b2b/engine";
+import { INVESTOR_KINDS, MIN_CONTROL, buyoutPrice, investorsLocked, stakeOf, valuation } from "@b2b/engine";
+import { BoardCard } from "../components/BoardSheets";
 import { useApp } from "../store";
-import { Stepper } from "../components/ShopCards";
 import { usd0 } from "../lib/format";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -17,14 +14,11 @@ export function OwnersDept() {
   const own = game.ownership;
   const v = valuation(game);
   const mine = stakeOf(co, game.holdingId);
-  const maxDiv = Math.max(0, Math.min(distributable(co), co.ledger.cash));
-  const step = Math.max(100_000, Math.round(maxDiv / 20 / 100_000) * 100_000);
-  const [div, setDiv] = useState(Math.min(maxDiv, step * 5));
   const locked = investorsLocked(game);
-  const b = own?.board;
 
   return (
     <section className="stack">
+      <BoardCard companyId={co.id} />
       <div className="card">
         <strong>Ownership</strong>
         <div className="row between small"><span>🏦 {holding.name}</span><span><b>{pct(mine)}</b></span></div>
@@ -46,34 +40,7 @@ export function OwnersDept() {
         <div className="row between small"><span className="muted">Your stake is worth</span><span className="pos">{usd0(Math.round(v.equity * mine))}</span></div>
       </div>
 
-      <div className="card">
-        <strong>💸 Dividend</strong>
-        <p className="tiny muted">Pay profits out to the owners. Only from profits you've made (now up to {usd0(distributable(co))}), and only what's in the bank.</p>
-        {maxDiv > 0 ? (
-          <>
-            <div className="row between small"><span>Amount</span><Stepper value={Math.min(div, maxDiv)} step={step} min={step} max={maxDiv} format={(x) => usd0(x)} onChange={setDiv} /></div>
-            <button className="btn primary" onClick={() => act({ type: "payDividend", amount: Math.min(div, maxDiv) })}>Pay dividend<span className="btn-sub">{usd0(Math.round(Math.min(div, maxDiv) * mine))} to your holding</span></button>
-          </>
-        ) : <p className="tiny"><b>Nothing to pay out yet.</b></p>}
-        {own.dividendsPaid > 0 && <p className="tiny muted">Paid so far: {usd0(own.dividendsPaid)}</p>}
-      </div>
-
-      {b && (
-        <div className="card highlight">
-          <div className="row between"><strong>🏛️ Board of directors</strong><span className={b.confidence < BOARD_VETO ? "neg" : ""}>confidence <b>{b.confidence}</b></span></div>
-          <span className="meter thin"><span style={{ width: `${b.confidence}%` }} /></span>
-          <p className="tiny muted">Meets every quarter. Expects revenue +{pct(boardTarget(game))} per quarter. Hitting it and paying dividends raises confidence; below {BOARD_VETO} the board blocks new loans and executive hires.</p>
-          {b.history.slice(-4).map((h) => <div key={h.week} className="row between tiny"><span className="muted">Q ending week {h.week + 1}</span><span>{h.growth >= 0 ? "+" : ""}{pct(h.growth)} vs +{pct(h.target)} {h.met ? "✓" : "✗"}</span></div>)}
-          {b.agenda.map((it) => (
-            <div key={it.id} className="agenda">
-              <div className="row between small"><b>{it.title}</b><span className="tiny muted">{it.weeksLeft} wk to answer</span></div>
-              <p className="tiny">{it.text}</p>
-              <div className="row">{it.options.map((o, i) => <button key={o} className={`mini ${i === 0 ? "dark" : ""}`} onClick={() => act({ type: "boardVote", itemId: it.id, option: i })}>{o}</button>)}</div>
-            </div>
-          ))}
-          {!b.agenda.length && <p className="tiny muted">No open agenda items.</p>}
-        </div>
-      )}
+      {own.dividendsPaid > 0 && <p className="tiny muted">Dividends paid so far: {usd0(own.dividendsPaid)}. A dividend goes through the board: Set the agenda → A dividend.</p>}
 
       <h3>Investors</h3>
       {locked && <p className="small muted">🔒 {locked}</p>}
@@ -87,7 +54,7 @@ export function OwnersDept() {
             <div className="row between small"><span className="muted">Invests</span><span><b>{usd0(o.amount)}</b> for {pct(o.stake)}</span></div>
             <div className="row between small"><span className="muted">Values you at</span><span>{usd0(o.preMoney)} <small className="muted">(yours: {usd0(v.equity)})</small></span></div>
             <div className="row between small"><span className="muted">Your stake after</span><span>{pct(mine * (1 - o.stake))}</span></div>
-            {o.boardSeat && <div className="row between small"><span className="muted">Board seat · wants</span><span>+{pct(o.targetGrowthQ)} revenue / quarter</span></div>}
+            {o.boardSeat && <div className="row between small"><span className="muted">Board seat</span><span>a director who wants growth</span></div>}
             <div className="row">
               <button className="mini dark" onClick={() => act({ type: "acceptInvestment", offerId: o.id })}>Accept</button>
               <button className="mini" onClick={() => act({ type: "declineInvestment", offerId: o.id })}>Decline</button>

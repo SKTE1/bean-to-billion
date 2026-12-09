@@ -6,6 +6,8 @@ import { Toast } from "../components/Toast";
 import { CitySheet } from "../components/CitySheet";
 import { EventPopup } from "../components/EventPopup";
 import { SettingsSheet } from "../components/SettingsSheet";
+import { NetWorthSheet } from "../components/NetWorthSheet";
+import { AgendaSheet, MeetingSheet } from "../components/BoardSheets";
 import { usdShort } from "../lib/format";
 import { ShopPlace } from "../places/ShopPlace";
 import { OfficePlace } from "../places/OfficePlace";
@@ -24,6 +26,7 @@ export function GameShell() {
   const showEvents = useApp((s) => s.showEvents);
   const menuOpen = useApp((s) => s.menuOpen);
   const citySheet = useApp((s) => s.citySheet);
+  const sheet = useApp((s) => s.sheet);
   const viewCity = useApp((s) => s.viewCity) ?? game.startCity;
 
   return (
@@ -34,6 +37,9 @@ export function GameShell() {
       {menuOpen && <SettingsSheet />}
       {citySheet && <CitySheet />}
       {place && <PlaceView place={place} />}
+      {sheet?.kind === "networth" && <NetWorthSheet />}
+      {sheet?.kind === "meeting" && <MeetingSheet key={sheet.companyId} companyId={sheet.companyId} />}
+      {sheet?.kind === "agenda" && <AgendaSheet companyId={sheet.companyId} />}
       {showEvents && <EventPopup />}
       {!showEvents && showReport && <WeekReportSheet />}
       <Toast />
@@ -62,15 +68,23 @@ function TopBar() {
   const nextWeek = useApp((s) => s.nextWeek);
   const open = useApp((s) => s.open);
   const go = useApp((s) => s.go);
+  const setSheet = useApp((s) => s.setSheet);
+  const meetings = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
   const company = game.entities[game.mainCompanyId]!;
   const weekOfYear = (game.week % 52) + 1;
   const year = START_YEAR + Math.floor(game.week / 52);
   return (
     <header className="hud-top">
+      <div className="hud-left">
+      <button className="avatar-btn" onClick={() => setSheet({ kind: "networth" })} aria-label="Net worth">
+        {(game.playerName || "?").trim().slice(0, 1).toUpperCase()}
+        {meetings > 0 && <i className="dot-badge">{meetings}</i>}
+      </button>
       <button key={game.week} className="hud-pill cashpill bump" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
         <span className="tiny muted">{game.companyName}</span>
         <b className={company.ledger.cash < 0 ? "neg" : ""}>{usdShort(company.ledger.cash)}</b>
       </button>
+      </div>
       {game.gameOver ? (
         <button className="weekbtn over" onClick={() => go("title")}>Game over</button>
       ) : (

@@ -13,7 +13,8 @@ import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
 import { RESEARCH, startResearch, tickResearch } from "./research";
-import { acceptInvestment, boardVeto, boardVote, buyOutInvestor, buyoutPrice, newOwnership, payDividend, runBoard, tickInvestors } from "./ownership";
+import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
+import { newBoard, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { FARM_HA, ORIGINS, buildRoastery, buyPlantation, newSupply, planRoastery, runFarms, runRoastery, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
@@ -88,6 +89,8 @@ export function newGame(opts: NewGameOptions): GameState {
     research: { done: {}, current: null },
     supply: newSupply(),
     ownership: newOwnership(),
+    boards: {},
+    netWorthHistory: [],
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -120,6 +123,7 @@ export function newGame(opts: NewGameOptions): GameState {
   for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, opts.startCity, staffRng));
   state.rng.staff = staffRng.state;
   state.news.push({ week: 0, tone: "neutral", text: `${opts.companyName} is founded in ${CITIES[opts.startCity].name} with ${"$60,000"} of savings. Find a location to open your first café.` });
+  state.boards[mainCompanyId] = newBoard(mainCompanyId, 0);
   return state;
 }
 
@@ -235,6 +239,13 @@ export function migrateState(s: GameState): GameState {
   if (s.schemaVersion === 15) {
     s.ownership = newOwnership();
     s.schemaVersion = 16;
+  }
+  if (s.schemaVersion === 16) {
+    const o = s.ownership as GameState["ownership"] & { board?: unknown; quarterDividend?: unknown };
+    delete o.board; delete o.quarterDividend;
+    s.boards = { [s.mainCompanyId]: newBoard(s.mainCompanyId, s.week) };
+    s.netWorthHistory = [];
+    s.schemaVersion = 17;
   }
   return s;
 }
@@ -379,7 +390,6 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       return;
     }
     case "takeLoan": {
-      if (boardVeto(state)) return warn("Your board blocks new loans until its confidence is back above 30.");
       const r = takeLoan(state, company, d.amount, d.years);
       if (typeof r === "string") return warn(r);
       news(`Bank loan of $${(d.amount / 100).toLocaleString("en-US")} approved at ${(r.annualRate * 100).toFixed(1)}%.`);
@@ -466,8 +476,9 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(`You bought out ${inv!.name} for ${fmt(price)}.`, "good");
       return;
     }
-    case "payDividend": { const err = payDividend(state, d.amount, (t, tone) => news(t, tone)); if (err) warn(err); return; }
-    case "boardVote": { const err = boardVote(state, d.itemId, d.option, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); news("🏛️ Added to the board's agenda."); return; }
+    case "setBoardAutoVote": { const b = state.boards[d.companyId]; if (b) b.autoVote = d.on; return; }
     case "startResearch": {
       const err = startResearch(state, d.id);
       if (err) return warn(err);
@@ -496,7 +507,6 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "setCmoBudget": { state.cmoBudgetPct = Math.min(0.15, Math.max(0, Math.round(d.pct * 1000) / 1000)); return; }
     case "hireExecutive": {
-      if (boardVeto(state)) return warn("Your board blocks executive hires until its confidence is back above 30.");
       const c = state.execCandidates.find((x) => x.id === d.candidateId);
       const err = hireExecutive(state, company, d.candidateId);
       if (err) return warn(err);
@@ -706,7 +716,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       profit: profitOf(weekPnl),
     }, (t, tone) => news(t, tone));
   }
-  runBoard(state, endOfQuarter, (t, tone) => news(t, tone));
+  runBoards(state, (t, tone) => news(t, tone));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
 
@@ -729,6 +739,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
   const reportWeek = state.week;
+  recordNetWorth(state);
   state.week += 1;
 
   const pnl: ReportLine[] = PNL_LABELS

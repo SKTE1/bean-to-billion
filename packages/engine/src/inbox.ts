@@ -97,7 +97,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
 
   // ── Info ──
-  for (const it of s.ownership?.board?.agenda ?? []) out.push({ id: `board:${it.id}`, priority: "urgent", icon: "🏛️", title: `Board: ${it.title}`, text: `${it.text} Answer within ${it.weeksLeft} week${it.weeksLeft === 1 ? "" : "s"}.`, link: { kind: "office", dept: "owners" } });
+  for (const b of Object.values(s.boards ?? {})) if (b.meeting && !b.autoVote) out.push({ id: `board:${b.meeting.id}`, priority: "urgent", icon: "🏛️", title: `${b.meeting.title}: ${b.meeting.decisions.length} to vote on`, text: `${b.meeting.decisions.map((d) => d.question).join(" · ")} Votes without you in ${b.meeting.weeksLeft} week${b.meeting.weeksLeft === 1 ? "" : "s"}.`, link: { kind: "office", dept: "owners" } });
   for (const o of s.ownership?.offers ?? []) out.push({ id: `offer:${o.id}`, priority: "opportunity", icon: "💼", title: `${o.name} wants to invest`, text: `${Math.round(o.amount / 100).toLocaleString("en-US")} USD for ${Math.round(o.stake * 100)}% · ${o.boardSeat ? "board seat" : "no board seat"} · ${o.weeksLeft} wk left`, link: { kind: "office", dept: "owners" } });
   for (const id of RESEARCH_IDS) if (s.research?.done[id] === last) out.push({ id: `rnd:${id}`, priority: "info", icon: "🧪", title: `Research done: ${RESEARCH[id].label}`, text: RESEARCH[id].what, link: { kind: "office", dept: "rnd" } });
   const rated = co.credit?.history.at(-1);

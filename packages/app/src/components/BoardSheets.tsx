@@ -1,0 +1,119 @@
+import { useState } from "react";
+import { LEANING_TEXT, MEETING_EVERY, SEATS, agendaOptions, directorsOf, tally, yourSeats, type BoardDecision } from "@b2b/engine";
+import { useApp } from "../store";
+import { Toggle } from "./ShopCards";
+
+const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
+
+/** The board card on a company page: next meeting, open meeting, your seats and directors. */
+export function BoardCard({ companyId }: { companyId: string }) {
+  const game = useApp((s) => s.game)!;
+  const act = useApp((s) => s.act);
+  const setSheet = useApp((s) => s.setSheet);
+  const b = game.boards?.[companyId];
+  if (!b) return null;
+  const seats = yourSeats(game, companyId);
+  const dirs = directorsOf(game, companyId);
+  const m = b.meeting;
+  const weeksTo = Math.max(0, b.nextMeetingWeek - game.week);
+  const requested = b.requested ? agendaOptions(game).find((o) => o.kind === b.requested)?.title : null;
+  return (
+    <div className={`card ${m ? "highlight" : ""}`}>
+      <div className="row between"><strong>🏛️ Board of directors</strong><span className="tiny muted">You hold {seats} of {SEATS} seats</span></div>
+      <div className="seats">
+        {Array.from({ length: seats }, (_, i) => <span key={`y${i}`} className="seat you" title="Your seat">You</span>)}
+        {dirs.map((d) => <span key={d.id} className="seat" title={`${d.name} · ${LEANING_TEXT[d.leaning]}`}>{initials(d.name)}</span>)}
+      </div>
+      {m ? (
+        <>
+          <p className="small"><b>{m.title}</b> is open: {m.decisions.length} decision{m.decisions.length === 1 ? "" : "s"}. The board votes without you in {m.weeksLeft} week{m.weeksLeft === 1 ? "" : "s"}.</p>
+          <button className="btn primary" onClick={() => setSheet({ kind: "meeting", companyId })}>Go to the meeting</button>
+        </>
+      ) : (
+        <p className="tiny muted">Next meeting in {weeksTo} week{weeksTo === 1 ? "" : "s"} (every {MEETING_EVERY} weeks). Dividends, prices, new cities, big hires and debt all go through the board.</p>
+      )}
+      {requested && <p className="tiny">📌 Your item for the next meeting: <b>{requested}</b></p>}
+      <div className="row">
+        <button className="mini dark" onClick={() => setSheet({ kind: "agenda", companyId })}>Set the agenda</button>
+      </div>
+      <div className="row between small"><span>Let the board vote without me<br /><small className="muted">Your seats follow management.</small></span><Toggle on={b.autoVote} onChange={(on) => act({ type: "setBoardAutoVote", companyId, on })} /></div>
+      {dirs.length > 0 && dirs.map((d) => <div key={d.id} className="row between tiny"><span><b>{d.name}</b> <span className="muted">{d.note}</span></span><span className="muted">{LEANING_TEXT[d.leaning]}</span></div>)}
+      {b.log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">W{(l.week % 52) + 1}: {l.text}</p>)}
+    </div>
+  );
+}
+
+function DecisionCard({ companyId, d, choice, onChoose, n, total }: { companyId: string; d: BoardDecision; choice: number; onChoose: (i: number) => void; n: number; total: number }) {
+  const game = useApp((s) => s.game)!;
+  const t = tally(game, companyId, d, choice);
+  return (
+    <div className="card decision">
+      <div className="row between tiny muted"><span>Decision {n} of {total}{d.yours ? " · your item" : ""}</span><span>Management proposes: {d.options[d.pick]!.label}</span></div>
+      <strong>{d.question}</strong>
+      <div className="facts">
+        {d.facts.map((f) => <div key={f.label} className="fact"><small>{f.label}</small><b className={f.tone === "good" ? "pos" : f.tone === "bad" ? "neg" : f.tone === "warn" ? "warn" : ""}>{f.value}</b></div>)}
+      </div>
+      {d.options.map((o, i) => (
+        <button key={o.label} className={`choice ${choice === i ? "on" : ""}`} onClick={() => onChoose(i)}>
+          <b>{o.label}</b><small>{o.hint}</small>
+        </button>
+      ))}
+      <div className="votes">
+        <span className="vote yes" title="You">You ×{yourSeats(game, companyId)} 👍</span>
+        {t.votes.map((v) => <span key={v.director.id} className={`vote ${v.agrees ? "yes" : "no"}`} title={LEANING_TEXT[v.director.leaning]}>{initials(v.director.name)} {v.agrees ? "👍" : "👎"}</span>)}
+      </div>
+      <p className={`tiny ${t.passed ? "pos" : "neg"}`}>{t.forSeats}–{t.againstSeats}: {t.passed ? "this passes" : `outvoted, "${d.options[d.pick]!.label}" happens instead`}</p>
+    </div>
+  );
+}
+
+export function MeetingSheet({ companyId }: { companyId: string }) {
+  const game = useApp((s) => s.game)!;
+  const act = useApp((s) => s.act);
+  const close = () => useApp.getState().setSheet(null);
+  const m = game.boards?.[companyId]?.meeting;
+  const [choices, setChoices] = useState<number[]>(() => m?.decisions.map((d) => d.pick) ?? []);
+  if (!m) return null;
+  const co = game.entities[companyId]!;
+  return (
+    <div className="sheet-backdrop" onClick={close}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <div className="row between"><div><h2>{m.title}</h2><small className="muted">{co.name} · votes without you in {m.weeksLeft} wk</small></div><button className="link" onClick={close}>Close</button></div>
+        {m.decisions.map((d, i) => (
+          <DecisionCard key={d.id} companyId={companyId} d={d} n={i + 1} total={m.decisions.length} choice={choices[i] ?? d.pick}
+            onChoose={(c) => setChoices((xs) => xs.map((x, j) => (j === i ? c : x)))} />
+        ))}
+        <button className="btn primary" onClick={() => { if (act({ type: "boardVote", companyId, choices })) close(); }}>Cast my votes</button>
+        <button className="btn ghost" onClick={() => { if (act({ type: "boardVote", companyId, choices: null })) close(); }}>Let the board vote without me</button>
+      </div>
+    </div>
+  );
+}
+
+export function AgendaSheet({ companyId }: { companyId: string }) {
+  const game = useApp((s) => s.game)!;
+  const act = useApp((s) => s.act);
+  const close = () => useApp.getState().setSheet(null);
+  const [pick, setPick] = useState<string | null>(null);
+  const co = game.entities[companyId]!;
+  const opts = agendaOptions(game);
+  const stake = (co.shareholders[game.holdingId] ?? 0) / co.sharesOutstanding;
+  const ready = opts.filter((o) => !o.blocked).length;
+  return (
+    <div className="sheet-backdrop" onClick={close}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" />
+        <div className="row between"><div><h2>Set the agenda</h2><small className="muted">{co.name}</small></div><button className="link" onClick={close}>Close</button></div>
+        <p className="small">You hold {Math.round(stake * 1000) / 10}%. Add one item to the {game.boards[companyId]?.meeting ? "open" : "next"} meeting. It joins management's list.</p>
+        <div className="row between tiny muted"><span>ITEMS THE BOARD COULD TAKE</span><span>{ready} of {opts.length}</span></div>
+        {opts.map((o) => (
+          <button key={o.kind} disabled={!!o.blocked} className={`choice radio ${pick === o.kind ? "on" : ""}`} onClick={() => setPick(o.kind)}>
+            <b>{o.title}</b><small>{o.reading}</small>
+          </button>
+        ))}
+        <button className="btn primary sticky-bottom" disabled={!pick} onClick={() => { if (pick && act({ type: "requestBoardItem", companyId, kind: pick as never })) close(); }}>Add the item</button>
+      </div>
+    </div>
+  );
+}

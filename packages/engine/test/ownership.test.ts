@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, MIN_CONTROL, applyInstant, distributable, investorsLocked, resolveWeek, stakeOf, tickInvestors, valuation, type GameState,
+  ACCOUNTS, MIN_CONTROL, SEATS, agendaOptions, applyInstant, directorsOf, netWorth, openMeeting, tally, yourSeats, distributable, investorsLocked, resolveWeek, stakeOf, tickInvestors, valuation, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -39,47 +39,77 @@ describe("valuation and investors", () => {
     expect(co.ledger.cash - cash).toBe(o.amount);
     expect(stakeOf(co, "holding")).toBeCloseTo(1 - o.stake, 2);
     expect(stakeOf(co, "holding")).toBeGreaterThanOrEqual(MIN_CONTROL);
-    expect(s.ownership.board?.confidence).toBe(60);
+    expect(directorsOf(s, "co1").some((d) => d.investorId)).toBe(true);
     expect(sum(s)).toBe(0);
     // Buy them back out at a premium.
     co.ledger.cash += 100_000_000; co.ledger.equity_capital -= 100_000_000;
     s = applyInstant(s, [{ type: "buyOutInvestor", investorId: s.ownership.investors[0]!.id }]).state;
     expect(s.ownership.investors).toHaveLength(0);
-    expect(s.ownership.board).toBeNull();
     expect(stakeOf(s.entities.co1!, "holding")).toBe(1);
     expect(sum(s)).toBe(0);
   });
 });
 
-describe("dividends", () => {
-  it("only out of profits; the holding gets its share", () => {
+const nextMeeting = (s: GameState) => {
+  for (let i = 0; i < 20 && !s.boards.co1!.meeting; i++) s = resolveWeek(s, []).state;
+  return s;
+};
+
+describe("board of your own company", () => {
+  it("meets every quarter with 1-3 decisions; you hold every seat at 100%", () => {
     let s = chain();
-    const co = s.entities.co1!;
-    const max = distributable(co);
-    expect(applyInstant(s, [{ type: "payDividend", amount: max + 100 }]).warnings[0]).toMatch(/only pay out profits/);
-    const amt = Math.min(max, co.ledger.cash, 500_000);
-    if (amt <= 0) return;
+    s.boards.co1!.nextMeetingWeek = s.week;
+    s = nextMeeting(s);
+    const m = s.boards.co1!.meeting!;
+    expect(m.decisions.length).toBeGreaterThanOrEqual(1);
+    expect(m.decisions.length).toBeLessThanOrEqual(3);
+    expect(yourSeats(s, "co1")).toBe(SEATS);
+    for (const d of m.decisions) expect(d.options.length).toBe(3);
+    expect(s.news.some((n) => n.text.includes("wait"))).toBe(true);
+  });
+
+  it("a dividend only happens through the board, and pays the holding", () => {
+    let s = chain();
+    s.boards.co1!.meeting = null;
+    const opt = agendaOptions(s).find((o) => o.kind === "dividend")!;
+    expect(opt.blocked).toBeNull();
+    s = applyInstant(s, [{ type: "requestBoardItem", companyId: "co1", kind: "dividend" }]).state;
+    expect(s.boards.co1!.requested).toBe("dividend");
+    s.boards.co1!.nextMeetingWeek = s.week;
+    s = nextMeeting(s);
+    const m = s.boards.co1!.meeting!;
+    const idx = m.decisions.findIndex((d) => d.kind === "dividend");
+    expect(m.decisions[idx]!.yours).toBe(true);
+    const choices = m.decisions.map((d, i) => (i === idx ? 0 : d.pick));
     const before = s.entities.holding!.ledger.cash;
-    s = applyInstant(s, [{ type: "payDividend", amount: amt }]).state;
-    expect(s.entities.holding!.ledger.cash - before).toBe(amt);
+    const r = applyInstant(s, [{ type: "boardVote", companyId: "co1", choices }]);
+    s = r.state;
+    expect(s.entities.holding!.ledger.cash).toBeGreaterThan(before);
+    expect(s.boards.co1!.meeting).toBeNull();
     expect(sum(s)).toBe(0);
   });
-});
 
-describe("board", () => {
-  it("meets every quarter, sets an agenda, lapsed items cost confidence, low confidence vetoes loans", () => {
+  it("directors can outvote a minority owner; unanswered meetings decide without you", () => {
     let s = chain();
-    s = applyInstant(s, [{ type: "acceptInvestment", offerId: offerFrom(s).id }]).state;
-    while ((s.week + 1) % 13 !== 0) s = resolveWeek(s, []).state;
+    // Give 60% away so you hold 2 of 5 seats.
+    const co = s.entities.co1!;
+    co.shareholders.other = Math.round(co.sharesOutstanding * 1.5);
+    co.sharesOutstanding += co.shareholders.other;
+    expect(yourSeats(s, "co1")).toBe(2);
+    const m = openMeeting(s, s.boards.co1!);
+    const d = m.decisions[0]!;
+    const results = d.options.map((_, i) => tally(s, "co1", d, i));
+    expect(results[d.pick]!.passed).toBe(true);
+    s.boards.co1!.meeting!.weeksLeft = 1;
     s = resolveWeek(s, []).state;
-    const b = s.ownership.board!;
-    expect(b.agenda.length).toBeGreaterThan(0);
-    expect(s.news.some((n) => n.text.includes("Board meeting"))).toBe(true);
-    const plan = b.agenda.find((x) => x.kind === "plan")!;
-    s = applyInstant(s, [{ type: "boardVote", itemId: plan.id, option: 1 }]).state;
-    expect(s.ownership.board!.targetOverride).toBeGreaterThan(0);
-    s.ownership.board!.confidence = 20;
-    expect(applyInstant(s, [{ type: "takeLoan", amount: 1_000_000, years: 3 }]).warnings[0]).toMatch(/board blocks/);
-    expect(sum(s)).toBe(0);
+    expect(s.boards.co1!.meeting).toBeNull();
+    expect(s.boards.co1!.log[0]!.text).toMatch(/Board meeting/);
+  });
+
+  it("tracks net worth weekly", () => {
+    const s = resolveWeek(chain(), []).state;
+    expect(s.netWorthHistory.length).toBeGreaterThan(0);
+    expect(s.netWorthHistory.at(-1)!.total).toBe(s.netWorthHistory.at(-1)!.parts.co1! + s.netWorthHistory.at(-1)!.parts.wallet!);
+    expect(netWorth(s)).toBeGreaterThan(0);
   });
 });

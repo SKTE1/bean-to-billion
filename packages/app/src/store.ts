@@ -18,6 +18,8 @@ export type Place =
   | { kind: "exchange" }
   | { kind: "hub" };
 
+export type Sheet = { kind: "networth" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string };
+
 export const AUTOSAVE_SLOT = "autosave";
 
 /** Decisions of the same kind/target replace each other while queued. */
@@ -54,6 +56,8 @@ interface AppStore {
   setMentor: (on: boolean) => void;
   finishEvents: () => void;
   citySheet: boolean;
+  sheet: Sheet | null;
+  setSheet: (s: Sheet | null) => void;
   setViewCity: (c: CityId) => void;
   setCitySheet: (open: boolean) => void;
   /** Apply decisions immediately (bank, office floors) and show the outcome. */
@@ -91,6 +95,8 @@ export const useApp = create<AppStore>((set, get) => ({
   setMentor: (mentorOn) => { saveMentor(mentorOn); set({ mentorOn }); },
   finishEvents: () => set({ showEvents: false, showWeekReport: true }),
   citySheet: false,
+  sheet: null,
+  setSheet: (sheet) => set({ sheet }),
   setViewCity: (viewCity) => set({ viewCity, citySheet: false, place: null }),
   setCitySheet: (citySheet) => set({ citySheet }),
   act: (...ds) => {
