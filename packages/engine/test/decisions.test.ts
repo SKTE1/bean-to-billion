@@ -11,12 +11,10 @@ function withHub(): GameState {
 const firstOpen = (s: GameState) => Object.values(s.startups).find((x) => x.round)!;
 
 describe("package sizes", () => {
-  it("most rounds sell 5/10/15%; only very valuable companies sell 2.5/5%", () => {
+  it("every round sells 5/10/15% packages", () => {
     const s = withHub();
     const st = firstOpen(s);
     expect(packageOptions(st)).toEqual([0.05, 0.1, 0.15]);
-    expect(packageOptions({ ...st, round: { ...st.round!, stage: 4, preMoney: 40_000_000_00 } } as Startup)).toEqual([0.025, 0.05]);
-    expect(packageOptions({ ...st, round: { ...st.round!, stage: 4, preMoney: 12_000_000_00 } } as Startup)).toEqual([0.05, 0.1, 0.15]);
     fund(s, 5_000_000);
     expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.025 } }]).warnings[0]).toMatch(/Pick a/);
     expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.15 } }]).warnings).toEqual([]);

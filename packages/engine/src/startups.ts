@@ -95,13 +95,10 @@ const BASE_BURN = [9_000, 28_000, 65_000, 140_000, 280_000, 550_000];
 const BASE_REV = [500, 3_000, 10_000, 30_000, 80_000, 180_000];
 export const DEMO_EVERY = 4;
 export const ROUND_WEEKS = 4;
-export const PACKAGES = [0.025, 0.05, 0.1, 0.15];
-/** Package sizes on offer: small companies sell bigger slices, big ones only small ones. */
-/** Above this value (after the money) a round only sells small slices. */
-export const BIG_ROUND = cents(30_000_000);
-export function packageOptions(st: Startup): number[] {
-  const post = st.round ? postMoney(st.round) : startupValue(st);
-  return post >= BIG_ROUND ? [0.025, 0.05] : [0.05, 0.1, 0.15];
+export const PACKAGES = [0.05, 0.1, 0.15];
+/** Package sizes on offer in every round. */
+export function packageOptions(_st: Startup): number[] {
+  return PACKAGES;
 }
 const LOGO_COLORS = ["#e9a23b", "#d16ba5", "#8e6cd1", "#22b8cf", "#4cc38a", "#f06d4f", "#c99a3c", "#5b8def", "#b5c94a", "#e05d8c"];
 export function logoOf(st: Pick<Startup, "id" | "sector">): { icon: string; color: string } {
