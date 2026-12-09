@@ -339,4 +339,6 @@ small.block { display: block; }
 .meter.thin { display: block; height: 5px; margin-top: 5px; }
 .exec-cand { border-top: 1px solid var(--line); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 5px; }
 .exec-cand .mini { align-self: flex-start; }
+.agenda { border-top: 1px solid var(--line); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.agenda .row { gap: 6px; flex-wrap: wrap; }
 .duties { margin: 2px 0 6px; padding-left: 18px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }

@@ -15,7 +15,7 @@ export type InboxLink =
   | { kind: "shop"; shopId: string }
   | { kind: "bank" }
   | { kind: "lease"; listingId: string }
-  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" };
+  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" };
 
 export interface InboxItem {
   id: string;
@@ -97,6 +97,8 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
 
   // ── Info ──
+  for (const it of s.ownership?.board?.agenda ?? []) out.push({ id: `board:${it.id}`, priority: "urgent", icon: "🏛️", title: `Board: ${it.title}`, text: `${it.text} Answer within ${it.weeksLeft} week${it.weeksLeft === 1 ? "" : "s"}.`, link: { kind: "office", dept: "owners" } });
+  for (const o of s.ownership?.offers ?? []) out.push({ id: `offer:${o.id}`, priority: "opportunity", icon: "💼", title: `${o.name} wants to invest`, text: `${Math.round(o.amount / 100).toLocaleString("en-US")} USD for ${Math.round(o.stake * 100)}% · ${o.boardSeat ? "board seat" : "no board seat"} · ${o.weeksLeft} wk left`, link: { kind: "office", dept: "owners" } });
   for (const id of RESEARCH_IDS) if (s.research?.done[id] === last) out.push({ id: `rnd:${id}`, priority: "info", icon: "🧪", title: `Research done: ${RESEARCH[id].label}`, text: RESEARCH[id].what, link: { kind: "office", dept: "rnd" } });
   const rated = co.credit?.history.at(-1);
   if (rated && rated.week === last) out.push({ id: "rating", priority: "info", icon: "🏦", title: `Credit rating now ${rated.rating}`, text: "See what it changes at the bank.", link: { kind: "bank" } });

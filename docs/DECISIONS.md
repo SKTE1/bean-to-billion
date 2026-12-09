@@ -139,3 +139,20 @@ Append-only. Each entry: date, decision, why.
   - Manager pay is now (1.1 + 0.4 × skill) × the barista wage (was 1.25 + 0.6 × skill); a star adds 0.4 (was 0.5).
   - (Tried and reverted at the player's request: part-time pay for executives. The player wants the C-suite expensive and full-time, a late-game reward that pays for itself through its work.)
   - The CHRO now also puts a manager in every open café where the founder works no hours. Before, the CHRO only staffed new cafés and replaced managers who left, so older cafés, such as all of the player's Brussels cafés, never got one.
+- **2026-12-10 — M4c: investors, dividends and the board (v0.11.0, schema v16).** Lives in the new office → Owners tab.
+  - **Valuation**: a year's EBITDA × a multiple. The multiple is 6× by default, rises with quarterly revenue growth, and stays between 4× and 11×. It never goes below the assets, and debt is subtracted while cash is added.
+  - **Investors**
+    - They call from 3 cafés and half a year of results, once every 8–14 weeks; an offer stays open for 4 weeks.
+    - Angel: 5–12%, no board seat.
+    - Family office: 10–20% at a fair price, board seat, wants +3% revenue a quarter and dividends.
+    - VC: only when you grow more than 5% a quarter; 15–30% at the best price, board seat, wants +10% a quarter.
+    - The holding always keeps at least 51%.
+    - You can buy an investor out at their stake's value + 20%.
+  - **Dividends**: paid only from distributable profit and cash in the bank. The holding gets its share as income; investors get theirs. The holding cash is for later: CEO wealth (M4d) and investing (M6+).
+  - **Board** (once an investor has a board seat)
+    - Starts at confidence 60 and meets every quarter.
+    - Revenue growth vs target: +8 if met, −5 if just missed, −12 if clearly missed. A dividend that quarter gives +4; a covenant breach gives −10.
+    - Up to 3 agenda items, which also show as urgent in the inbox: dividend request (family office), paying down debt (from 2.5× EBITDA), a C-suite review after a missed target, and the plan for next quarter (promise more for +4).
+    - An unanswered item lapses after 4 weeks: −5 and the board's default.
+    - Below 30 the board blocks new loans and executive hires.
+  - Separate operating companies per sector, and selling or IPO-ing them, come with M5/M6, once there are more sectors.

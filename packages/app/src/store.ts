@@ -5,7 +5,7 @@ import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
-export type Department = "desk" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "market" | "finance" | "marketing" | "hr" | "floors";
+export type Department = "desk" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "owners" | "market" | "finance" | "marketing" | "hr" | "floors";
 /** A building / location on the city map that opens as its own page. */
 export type Place =
   | { kind: "office"; dept: Department }

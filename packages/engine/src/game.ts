@@ -13,6 +13,7 @@ import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
 import { RESEARCH, startResearch, tickResearch } from "./research";
+import { acceptInvestment, boardVeto, boardVote, buyOutInvestor, buyoutPrice, newOwnership, payDividend, runBoard, tickInvestors } from "./ownership";
 import { FARM_HA, ORIGINS, buildRoastery, buyPlantation, newSupply, planRoastery, runFarms, runRoastery, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
@@ -86,6 +87,7 @@ export function newGame(opts: NewGameOptions): GameState {
     cmoMemo: { brandPeak: {}, rivalStores: {}, lastCampaign: {} },
     research: { done: {}, current: null },
     supply: newSupply(),
+    ownership: newOwnership(),
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -230,6 +232,10 @@ export function migrateState(s: GameState): GameState {
     s.supply = newSupply();
     s.schemaVersion = 15;
   }
+  if (s.schemaVersion === 15) {
+    s.ownership = newOwnership();
+    s.schemaVersion = 16;
+  }
   return s;
 }
 
@@ -373,6 +379,7 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       return;
     }
     case "takeLoan": {
+      if (boardVeto(state)) return warn("Your board blocks new loans until its confidence is back above 30.");
       const r = takeLoan(state, company, d.amount, d.years);
       if (typeof r === "string") return warn(r);
       news(`Bank loan of $${(d.amount / 100).toLocaleString("en-US")} approved at ${(r.annualRate * 100).toFixed(1)}%.`);
@@ -443,6 +450,24 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(cost > 0 ? `Ordered ${fmt(cost)} of beans and cups for ${s.name}.` : `${s.name} already has enough stock.`);
       return;
     }
+    case "acceptInvestment": {
+      const o = state.ownership.offers.find((x) => x.id === d.offerId);
+      const err = acceptInvestment(state, d.offerId, (t, tone) => news(t, tone));
+      if (err) return warn(err);
+      if (o) news(`🤝 ${o.name} invested ${fmt(o.amount)} for ${Math.round(o.stake * 100)}% of ${company.name}.`, "good");
+      return;
+    }
+    case "declineInvestment": { state.ownership.offers = state.ownership.offers.filter((x) => x.id !== d.offerId); return; }
+    case "buyOutInvestor": {
+      const inv = state.ownership.investors.find((x) => x.id === d.investorId);
+      const price = inv ? buyoutPrice(state, inv.id) : 0;
+      const err = buyOutInvestor(state, d.investorId);
+      if (err) return warn(err);
+      news(`You bought out ${inv!.name} for ${fmt(price)}.`, "good");
+      return;
+    }
+    case "payDividend": { const err = payDividend(state, d.amount, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "boardVote": { const err = boardVote(state, d.itemId, d.option, (t, tone) => news(t, tone)); if (err) warn(err); return; }
     case "startResearch": {
       const err = startResearch(state, d.id);
       if (err) return warn(err);
@@ -471,6 +496,7 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "setCmoBudget": { state.cmoBudgetPct = Math.min(0.15, Math.max(0, Math.round(d.pct * 1000) / 1000)); return; }
     case "hireExecutive": {
+      if (boardVeto(state)) return warn("Your board blocks executive hires until its confidence is back above 30.");
       const c = state.execCandidates.find((x) => x.id === d.candidateId);
       const err = hireExecutive(state, company, d.candidateId);
       if (err) return warn(err);
@@ -680,6 +706,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       profit: profitOf(weekPnl),
     }, (t, tone) => news(t, tone));
   }
+  runBoard(state, endOfQuarter, (t, tone) => news(t, tone));
+  tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
 
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
