@@ -71,7 +71,7 @@ export function TeamCard({ shop }: { shop: Shop }) {
         </div>
       ))}
 
-      <p className="tiny muted">Hiring is done by <b>{WHO[hirer]}</b>.{hirer === "you" ? " Hire a manager or a CHRO to hand it off." : ""} You can work up to {FOUNDER_MAX_HOURS}h a week, split over your cafés.</p>
+      <p className="tiny muted">Hiring is done by <b>{WHO[hirer]}</b>.{hirer === "you" ? " Hire a manager or a CHRO to hand it off." : gap > 0 ? ` ${gap}h open — filled at the start of next week.` : ""} You can work up to {FOUNDER_MAX_HOURS}h a week, split over your cafés.</p>
       {plan.length > 0 && (
         <button className="btn primary" onClick={() => plan.forEach((d) => queue(d))}>Hire {plan.length} to cover {gap}h<span className="btn-sub">best-value applicants right now</span></button>
       )}

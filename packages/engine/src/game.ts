@@ -257,13 +257,21 @@ function hireApplicant(state: GameState, shop: Shop, a: Applicant, hoursPerWeek:
 }
 
 /** Default policy: hire the best value applicants until opening hours are covered. */
-function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsItem["tone"]) => void) {
+function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsItem["tone"]) => void, rng?: Rng) {
   // Hiring is your job — until a manager (or a CHRO) does it for you.
   if (!shop.manager && !state.executives?.chro) return;
   const need = requiredStaffHours(shop);
+  let headhunted = 0;
   while (staffHours(shop) < need * 0.95) {
     const pool = state.applicants.filter((a) => a.city === shop.city).sort((a, b) => b.skill / b.wageAsk - a.skill / a.wageAsk);
-    const best = pool[0];
+    let best = pool[0];
+    // A CHRO's recruiters don't wait for walk-ins: they find people when the pool runs dry.
+    if (!best && state.executives?.chro && rng && headhunted < 8) {
+      best = makeApplicant(state, shop.city, rng);
+      best.skill = Math.min(1, Math.round((best.skill + 0.03) * 100) / 100);
+      state.applicants.push(best);
+      headhunted++;
+    }
     if (!best) break;
     const gap = need - staffHours(shop);
     hireApplicant(state, shop, best, gap > 24 ? 38 : 20);
@@ -424,6 +432,10 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       const err = hireExecutive(state, company, d.candidateId);
       if (err) return warn(err);
       if (c) news(`${c.name} joins as ${EXEC_INFO[c.role].short}.`, "good");
+      if (c?.role === "chro") {
+        const r = Rng.fromSeed(state.seed, `chro:${state.week}`);
+        for (const shop of Object.values(state.shops)) if (shop.status === "open") autoStaff(state, shop, news, r);
+      }
       return;
     }
     case "fireExecutive": {
@@ -529,6 +541,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const weekPnl: Partial<Record<Account, Cents>> = {};
   const shopReports: WeekReport["shops"] = [];
   chroStaffManagers(state, company, rng.staff, (t, tone) => news(t, tone));
+  for (const shop of Object.values(state.shops)) if (shop.status === "open") autoStaff(state, shop, news, rng.staff);
   runMarketing(state);
 
   for (const shop of Object.values(state.shops)) {
@@ -538,7 +551,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
         shop.status = "open";
         shop.openedWeek = state.week;
         shop.awareness = openingAwareness(state, shop);
-        autoStaff(state, shop, news);
+        autoStaff(state, shop, news, rng.staff);
         // Opening stock: rough estimate of a first week's usage.
         shop.lastDailyUsage = { beansG: 1800, milkMl: 12000, cups: 70, food: 0 };
         reorderStock(shop, owner, state);
@@ -562,7 +575,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   // End of week: restaff, restock, revalue.
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
-    autoStaff(state, shop, news);
+    autoStaff(state, shop, news, rng.staff);
   }
 
   payOffice(state, company, weekPnl);

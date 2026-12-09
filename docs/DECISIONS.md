@@ -86,3 +86,7 @@ Append-only. Each entry: date, decision, why.
   - **CHRO:** hires baristas for every café. Replaces a manager who quits (poached) with someone at least as good. Hires a manager for every new café just before it opens. Each hire costs 3 weeks of the manager's salary as a recruitment fee.
   - **CMO:** takes over marketing for each city. The budget is a share of revenue you set (default 4%, max 15%) and goes mostly to the least-known cafés.
   - Balance matrix unchanged (simulation strategies hire with `hiringPlan`).
+- **2026-12-10 — CHRO hiring fix (v0.9.2).** The CHRO hired only at the end of a week and only from the public applicant pool (6 per city, 9 with an HR floor). With several cafés the pool ran dry and gaps stayed open. Fixed in three ways:
+  - Recruiters now headhunt extra applicants when the pool is empty (up to 8 per café per round, +0.03 skill).
+  - Staffing also happens at the start of the week, so new hires work that week.
+  - Hiring a CHRO fills the gaps right away.
