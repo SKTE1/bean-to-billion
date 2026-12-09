@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -476,7 +476,9 @@ export interface GameState {
   districts: Record<string, DistrictState>;
   listings: Listing[];
   landPlots: LandPlot[];
-  office: OfficeState | null;
+  /** Office space per city; the head office is in hqCity. */
+  offices: Partial<Record<CityId, OfficeState>>;
+  hqCity: CityId;
   applicants: Applicant[];
   managerCandidates: ManagerCandidate[];
   template: ChainTemplate;
@@ -545,8 +547,9 @@ export type Decision =
   | { type: "fireManager"; shopId: ShopId }
   | { type: "setFollowTemplate"; shopId: ShopId; on: boolean }
   | { type: "setTemplate"; template: Partial<ChainTemplate> }
-  | { type: "rentOfficeFloor"; dept: Department }
-  | { type: "closeOfficeFloor"; dept: Department };
+  | { type: "rentOfficeFloor"; dept: Department; city: CityId }
+  | { type: "closeOfficeFloor"; dept: Department; city: CityId }
+  | { type: "moveHq"; city: CityId };
 
 export interface ReportLine {
   label: string;

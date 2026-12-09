@@ -3,7 +3,7 @@ import { CITIES } from "./data/cities";
 import { post, preTaxProfitOf, expense } from "./ledger";
 import { baseRate } from "./economy";
 import { loanPayment, ratingOf, ratingTerms } from "./credit";
-import type { Account, Department, Entity, GameState, Loan } from "./types";
+import type { Account, Entity, GameState, Loan } from "./types";
 
 
 export const OVERDRAFT_RATE = 0.18;
@@ -52,7 +52,8 @@ export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5):
   return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0));
 }
 
-export const hasDept = (state: GameState, d: Department) => !!state.office?.floors.some((f) => f.dept === d);
+import { hasDept } from "./office";
+export { hasDept };
 
 // ───────────────────────── Credit line (kaskrediet) ─────────────────────────
 

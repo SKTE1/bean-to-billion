@@ -14,7 +14,8 @@ import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
-import { closeOfficeFloor, payOffice, rentOfficeFloor } from "./office";
+import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
+import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
   INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, repayCredit, repayLoan,
@@ -71,7 +72,8 @@ export function newGame(opts: NewGameOptions): GameState {
     districts: {},
     listings: [],
     landPlots: [],
-    office: null,
+    offices: {},
+    hqCity: opts.startCity,
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -188,6 +190,13 @@ export function migrateState(s: GameState): GameState {
     s.poachOffers = [];
     s.goals = {};
     s.schemaVersion = 10;
+  }
+  if (s.schemaVersion === 10) {
+    const old = (s as GameState & { office?: import("./types").OfficeState | null }).office;
+    s.offices = old ? { [old.city]: old } : {};
+    s.hqCity = old?.city ?? s.startCity;
+    delete (s as GameState & { office?: unknown }).office;
+    s.schemaVersion = 11;
   }
   return s;
 }
@@ -383,8 +392,9 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(`${CITIES[d.city].flag} ${state.companyName} entered ${CITIES[d.city].name}. Scouts found ${state.listings.filter((l) => l.city === d.city).length} shop units for lease.`, "good");
       return;
     }
-    case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, (t) => news(t, "good")); if (err) warn(err); return; }
-    case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept); if (err) return warn(err); news(`Office floor given up; deposit returned.`); return; }
+    case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, d.city, (t) => news(t, "good")); if (err) warn(err); return; }
+    case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept, d.city); if (err) return warn(err); news(`Office floor in ${CITY_DATA[d.city].name} given up; deposit returned.`); return; }
+    case "moveHq": { const err = moveHq(state, d.city); if (err) return warn(err); news(`Head office moved to ${CITY_DATA[d.city].name}.`, "good"); return; }
     case "hireGrowthOfficer": {
       const err = hireGrowthOfficer(state, company, d.tier);
       if (err) return warn(err);

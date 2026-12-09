@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, applyInstant, departmentWeeklyCost, newGame, resolveWeek, type GameState } from "../src";
+import { ACCOUNTS, applyInstant, departmentWeeklyCost, hasDept, openCity, newGame, resolveWeek, type GameState } from "../src";
 
 const fresh = () => newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "C" });
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -51,14 +51,14 @@ describe("credit line", () => {
 
 describe("office floors", () => {
   it("rents a floor, pays weekly costs and closes it", () => {
-    let s = applyInstant(fresh(), [{ type: "rentOfficeFloor", dept: "marketing" }]).state;
-    expect(s.office?.floors.map((f) => f.dept)).toEqual(["marketing"]);
+    let s = applyInstant(fresh(), [{ type: "rentOfficeFloor", dept: "marketing", city: "lisbon" }]).state;
+    expect(s.offices.lisbon?.floors.map((f) => f.dept)).toEqual(["marketing"]);
     const cost = departmentWeeklyCost(s, "marketing");
     const cash = s.entities.co1!.ledger.cash;
     s = resolveWeek(s, []).state;
     expect(cash - s.entities.co1!.ledger.cash).toBeGreaterThanOrEqual(cost);
-    s = applyInstant(s, [{ type: "closeOfficeFloor", dept: "marketing" }]).state;
-    expect(s.office).toBeNull();
+    s = applyInstant(s, [{ type: "closeOfficeFloor", dept: "marketing", city: "lisbon" }]).state;
+    expect(s.offices.lisbon).toBeUndefined();
     expect(sum(s)).toBe(0);
   });
 });
@@ -128,5 +128,27 @@ describe("instant spending", () => {
     expect(r.warnings).toEqual([]);
     expect(r.state.pendingEvents.find((e) => e.id === ev.id)).toBeUndefined();
     expect(sum(r.state)).toBe(0);
+  });
+});
+
+describe("offices per city", () => {
+  it("opens an office in each city; marketing/HR are local, finance is company-wide", () => {
+    let s = fresh();
+    openCity(s, "madrid");
+    s = applyInstant(s, [
+      { type: "rentOfficeFloor", dept: "finance", city: "madrid" },
+      { type: "rentOfficeFloor", dept: "marketing", city: "lisbon" },
+      { type: "rentOfficeFloor", dept: "finance", city: "lisbon" },
+    ]).state;
+    expect(s.hqCity).toBe("madrid");
+    expect(Object.keys(s.offices).sort()).toEqual(["lisbon", "madrid"]);
+    expect(s.offices.lisbon!.floors.map((f) => f.dept)).toEqual(["marketing"]);
+    expect(hasDept(s, "marketing", "lisbon")).toBe(true);
+    expect(hasDept(s, "marketing", "madrid")).toBe(false);
+    expect(hasDept(s, "finance", "lisbon")).toBe(true);
+    s = applyInstant(s, [{ type: "moveHq", city: "lisbon" }]).state;
+    expect(s.hqCity).toBe("lisbon");
+    s = resolveWeek(s, []).state;
+    expect(sum(s)).toBe(0);
   });
 });

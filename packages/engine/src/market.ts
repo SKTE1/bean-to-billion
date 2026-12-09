@@ -190,10 +190,10 @@ export function tickApplicants(state: GameState, cities: CityId[], rng: Rng): vo
   state.applicants = state.applicants.filter((a) => (a.weeksLeft -= 1) > 0);
   for (const city of cities) {
     const n = state.applicants.filter((a) => a.city === city).length;
-    const target = hasDept(state, "hr") ? 9 : 6;
+    const target = hasDept(state, "hr", city) ? 9 : 6;
     for (let i = n; i < target; i++) {
       const a = makeApplicant(state, city, rng);
-      if (hasDept(state, "hr")) a.skill = Math.min(1, Math.round((a.skill + 0.05) * 100) / 100);
+      if (hasDept(state, "hr", city)) a.skill = Math.min(1, Math.round((a.skill + 0.05) * 100) / 100);
       state.applicants.push(a);
     }
   }

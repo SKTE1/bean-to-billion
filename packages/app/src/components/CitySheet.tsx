@@ -24,7 +24,7 @@ export function CitySheet() {
           return (
             <button key={c} className={`menu-item ${c === view ? "current" : ""}`} onClick={() => setView(c)}>
               <span className="menu-icon">{CITIES[c].flag}</span>
-              <span className="grow left"><b>{CITIES[c].name}</b><small className="muted"> · {shops} café{shops === 1 ? "" : "s"}{c === (game.office?.city ?? game.startCity) ? " · HQ" : ""} · economy {economyMood(gapOf(game, c)).label.toLowerCase()}</small></span>
+              <span className="grow left"><b>{CITIES[c].name}</b><small className="muted"> · {shops} café{shops === 1 ? "" : "s"}{c === (game.hqCity ?? game.startCity) ? " · HQ" : game.offices?.[c] ? " · office" : ""} · economy {economyMood(gapOf(game, c)).label.toLowerCase()}</small></span>
               <span className="chev">{c === view ? "●" : "›"}</span>
             </button>
           );

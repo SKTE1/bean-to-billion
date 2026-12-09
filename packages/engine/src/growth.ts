@@ -27,7 +27,7 @@ export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
 const NAMES = ["Camille Laurent", "Diego Ferreira", "Hannah Weiss", "Kofi Mensah", "Lucía Ortega", "Mika Tanaka", "Noah Brennan", "Sana Iqbal", "Theo Vasquez", "Zara Ahmed"];
 const MAX_OPEN_PROPOSALS = 3;
 
-export const growthHqCity = (s: GameState): CityId => s.office?.city ?? s.startCity;
+export const growthHqCity = (s: GameState): CityId => s.hqCity ?? s.startCity;
 
 export function growthWeeklyCost(state: GameState, tier: GrowthTier): Cents {
   const city = CITIES[growthHqCity(state)];
