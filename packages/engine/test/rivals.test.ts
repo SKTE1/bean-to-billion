@@ -68,7 +68,9 @@ describe("rival chains", () => {
     old.schemaVersion = 7;
     old.districts = createDistricts("paris", Rng.fromSeed(9, "city:paris"));
     const m = migrateState(old);
-    expect(m.schemaVersion).toBe(8);
+    expect(m.schemaVersion).toBe(9);
+    expect(m.economy).toBeTruthy();
+    expect(m.entities[m.mainCompanyId]!.credit?.rating).toBe("B");
     expect(Object.keys(m.rivalChains).length).toBeGreaterThan(2);
     seedChains(m, "paris"); // idempotent
     expect(Object.values(m.rivalChains).reduce((a, c) => a + c.stores.length, 0))

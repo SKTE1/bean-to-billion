@@ -4,16 +4,18 @@ import { CITIES } from "./data/cities";
 import {
   DECOR, DEPOSIT_MONTHS, FIT_OUT_WEEKS, GRINDER_AND_SMALLWARES, MACHINES, MENU, MENU_IDS, SEAT_COST,
 } from "./data/menu";
-import { closeYear, emptyLedger, expense, post, profitOf } from "./ledger";
+import { closeYear, emptyLedger, expense, post, preTaxProfitOf, profitOf } from "./ledger";
 import { modProduct, tickModifiers } from "./mods";
 import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
+import { newEconomy, tickEconomy } from "./economy";
+import { newCredit, testCovenant, updateCredit } from "./credit";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, payOffice, rentOfficeFloor } from "./office";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
   INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, repayCredit, repayLoan,
-  serviceCreditLine, serviceLoans, takeLoan,
+  serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
 } from "./finance";
 import {
   refPrice, reorderStock, requiredStaffHours, revalueInventory, simulateShopWeek, staffHours,
@@ -26,7 +28,7 @@ import {
 } from "./types";
 
 export const STARTING_CASH = cents(60_000);
-export const RNG_STREAMS = ["market", "demand", "staff", "rivals", "events"] as const;
+export const RNG_STREAMS = ["market", "demand", "staff", "rivals", "events", "economy"] as const;
 
 function makeEntity(id: string, name: string, kind: Entity["kind"], sector: Entity["sector"], hqCity: CityId, owner: string): Entity {
   return {
@@ -38,6 +40,7 @@ function makeEntity(id: string, name: string, kind: Entity["kind"], sector: Enti
     taxLossCarryforward: 0,
     loans: [],
     creditLine: null,
+    credit: kind === "company" ? newCredit() : undefined,
     weeksInsolvent: 0,
     bankrupt: false,
   };
@@ -71,6 +74,7 @@ export function newGame(opts: NewGameOptions): GameState {
     template: defaultTemplate(),
     shops: {},
     rivalChains: {},
+    economy: newEconomy(opts.seed),
     market: {},
     brand: {},
     news: [],
@@ -161,6 +165,15 @@ export function migrateState(s: GameState): GameState {
     s.brand = {};
     for (const city of s.cities) seedChains(s, city);
     s.schemaVersion = 8;
+  }
+  if (s.schemaVersion === 8) {
+    s.economy = newEconomy(s.seed);
+    for (const e of Object.values(s.entities)) {
+      if (e.kind !== "company") continue;
+      e.credit = newCredit();
+      if (e.loans.length) e.credit.covenant.firstBorrowWeek = s.week;
+    }
+    s.schemaVersion = 9;
   }
   return s;
 }
@@ -358,6 +371,12 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, (t) => news(t, "good")); if (err) warn(err); return; }
     case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept); if (err) return warn(err); news(`Office floor given up; deposit returned.`); return; }
+    case "refinanceLoan": {
+      const r = refinanceLoan(state, company, d.loanId);
+      if (typeof r === "string") return warn(r);
+      news(`Loan refinanced at ${(r * 100).toFixed(1)}% (1% fee paid).`, "good");
+      return;
+    }
     case "repayLoan": {
       const before = company.loans.find((l) => l.id === d.loanId)?.balance ?? 0;
       const err = repayLoan(company, d.loanId, d.amount);
@@ -459,7 +478,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
     serviceLoans(e, weekPnl);
-    serviceCreditLine(e, weekPnl);
+    serviceCreditLine(state, e, weekPnl);
     chargeOverdraft(e, weekPnl);
   }
 
@@ -469,7 +488,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     for (const e of Object.values(state.entities)) {
       if (e.kind !== "company") continue;
       const { vat, tax } = quarterEnd(e, weekPnl);
-      news(`Quarter closed: paid $${Math.round(vat / 100).toLocaleString("en-US")} sales tax and $${Math.round(tax / 100).toLocaleString("en-US")} corporate tax.`);
+      news(`Quarter closed: paid ${Math.round(vat / 100).toLocaleString("en-US")} sales tax and ${Math.round(tax / 100).toLocaleString("en-US")} corporate tax.`);
+      testCovenant(e, state.week, weekPnl, (t, tone) => news(t, tone));
     }
   }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
@@ -488,7 +508,21 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     }
   }
 
+  // The bank looks at this week's results.
+  {
+    const pre = preTaxProfitOf(weekPnl);
+    const interest = weekPnl.interest ?? 0;
+    const dep = weekPnl.depreciation ?? 0;
+    updateCredit(company, state.week, {
+      revenue: -((weekPnl.revenue ?? 0) + (weekPnl.other_income ?? 0)),
+      ebitda: pre + interest + dep,
+      interest,
+      negCash: company.ledger.cash < 0,
+    }, (t, tone) => news(t, tone));
+  }
+
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
+  tickEconomy(state, rng.economy);
   tickModifiers(state);
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);

@@ -5,6 +5,7 @@ import { DISTRICT_TEMPLATES } from "./data/districts";
 import { SEGMENTS, SEGMENT_IDS } from "./data/segments";
 import { RIVAL_CHAINS, type RivalChainDef } from "./data/rivals";
 import { monthOf } from "./calendar";
+import { economyDemand } from "./economy";
 import type { CityId, CityMarket, DistrictState, GameState, NewsItem, RivalChain, RivalStore, SegmentId, Shop } from "./types";
 
 const DEF = Object.fromEntries(RIVAL_CHAINS.map((d) => [d.id, d])) as Record<string, RivalChainDef>;
@@ -22,13 +23,13 @@ const LOCAL_SEASON = [1.05, 1.03, 1.0, 0.99, 0.97, 0.95, 0.92, 0.88, 1.0, 1.03, 
 const TOURIST_SEASON = [0.7, 0.75, 0.9, 1.0, 1.1, 1.25, 1.4, 1.4, 1.15, 0.95, 0.8, 0.9];
 
 /** Coffee occasions per day in a district for a segment (an average spot, no noise). */
-export function districtOccasions(state: Pick<GameState, "week">, d: DistrictState, s: SegmentId): number {
+export function districtOccasions(state: Pick<GameState, "week" | "economy">, d: DistrictState, s: SegmentId): number {
   const city = CITIES[d.city];
   let m = monthOf(state.week);
   if (city.hemisphere === "south") m = (m + 6) % 12;
   const season = s === "tourists" ? TOURIST_SEASON[m]! : LOCAL_SEASON[m]!;
   const culture = 0.7 + 0.4 * city.coffeeCulture;
-  return d.footfall * 0.9 * DISTRICT_TEMPLATES[d.kind].segmentMix[s] * SEGMENTS[s].occasionRate * culture * season;
+  return d.footfall * 0.9 * DISTRICT_TEMPLATES[d.kind].segmentMix[s] * SEGMENTS[s].occasionRate * culture * season * economyDemand(state, d.city, s);
 }
 
 export function chainPriceIndex(chain: RivalChain, city: CityId): number {

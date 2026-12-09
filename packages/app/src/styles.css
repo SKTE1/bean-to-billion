@@ -313,3 +313,13 @@ small.block { display: block; }
 .rival-stats b { font-size: 13px; }
 .rival-stats em { font-style: normal; font-size: 9.5px; color: var(--neg); font-weight: 700; }
 .rival-list { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+
+/* ── Credit rating ── */
+.card.rating-card { display: flex; flex-direction: row; gap: 14px; align-items: center; }
+.rating-big { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; color: #fff; font-size: 22px; font-weight: 850; letter-spacing: -.02em; flex: 0 0 auto; }
+.grade-scale { display: flex; gap: 3px; margin-top: 6px; }
+.grade-scale span { font-size: 9.5px; font-weight: 700; color: var(--muted); padding: 2px 4px; border-radius: 5px; background: var(--surface-2); }
+.grade-scale span.on { background: var(--accent); color: var(--accent-text); }
+.factor { margin-top: 8px; }
+.factor .meter { margin: 4px 0 2px; }
+.badge.warn { background: var(--neg); color: #fff; }

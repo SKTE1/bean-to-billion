@@ -1,14 +1,15 @@
 import { useState } from "react";
 import {
-  CREDIT_COMMITMENT_FEE, CREDIT_LINE_SPREAD, BASE_RATE, CITIES, LOAN_PRODUCTS, LOAN_TERMS, annuityWeeklyPayment, borrowingCapacity,
-  creditLineMax, equityOf, loanOffer, loanRate, totalDebt, type LoanTerm,
+  CREDIT_COMMITMENT_FEE, LOAN_PRODUCTS, LOAN_TERMS, RATING_TERMS, REFINANCE_FEE, annuityWeeklyPayment, borrowingCapacity,
+  creditLineMax, creditLineRate, equityOf, loanOffer, loanRate, refinanceRate, totalDebt, type LoanTerm,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper } from "../components/ShopCards";
 import { usd, usd0 } from "../lib/format";
+import { RatingTab } from "./RatingTab";
 
-type Tab = "loans" | "credit";
+type Tab = "loans" | "credit" | "rating";
 
 export function BankPlace() {
   const game = useApp((s) => s.game)!;
@@ -27,12 +28,14 @@ export function BankPlace() {
   const clMax = creditLineMax(game);
   const [limit, setLimit] = useState(cl?.limit ?? Math.min(1_000_000, clMax));
   const [move, setMove] = useState(200_000);
-  const clRate = (BASE_RATE[CITIES[co.hqCity].country] ?? 0.035) + CREDIT_LINE_SPREAD;
+  const clRate = creditLineRate(game, co);
+  const rating = co.credit?.rating ?? "B";
+  const cov = co.credit?.covenant.status ?? "ok";
   const cash = co.ledger.cash;
 
-  const footer = tab === "loans" ? (
+  const footer = tab === "rating" ? null : tab === "loans" ? (
     <button className="btn primary" disabled={amount <= 0} onClick={() => act({ type: "takeLoan", amount, years })}>
-      {amount > 0 ? <>Take {usd0(amount)} · {years} year{years > 1 ? "s" : ""}<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(weekly)}/week</span></> : <>No borrowing room<span className="btn-sub">Debt may be at most half of your assets</span></>}
+      {amount > 0 ? <>Take {usd0(amount)} · {years} year{years > 1 ? "s" : ""}<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(weekly)}/week</span></> : <>No borrowing room<span className="btn-sub">{rating === "D" ? "The bank doesn't lend to companies in default" : cov === "breach" ? "Covenant broken — no new loans" : `Rated ${rating}: debt may be at most ${RATING_TERMS[rating].capacity}× your equity`}</span></>}
     </button>
   ) : !cl ? (
     <button className="btn primary" disabled={limit <= 0} onClick={() => act({ type: "openCreditLine", limit })}>
@@ -50,13 +53,14 @@ export function BankPlace() {
       <div className="seg" style={{ marginBottom: 12 }}>
         <button className={tab === "loans" ? "on" : ""} onClick={() => setTab("loans")}>Loans<small>{owed > 0 ? `${usd0(owed)} owed` : "fixed term"}</small></button>
         <button className={tab === "credit" ? "on" : ""} onClick={() => setTab("credit")}>Credit line<small>{cl ? `${usd0(cl.limit - cl.drawn)} free` : "flexible"}</small></button>
+        <button className={tab === "rating" ? "on" : ""} onClick={() => setTab("rating")}>Rating<small>{rating}{cov !== "ok" ? " · ⚠️" : ""}</small></button>
       </div>
 
       {tab === "loans" && (
         <section className="stack">
           <div className="card">
             <strong>What the bank will lend</strong>
-            <p className="tiny muted">Borrowed money may be at most half of everything the company owns. Longer loans are bigger and cheaper per year.</p>
+            <p className="tiny muted">Your credit rating ({rating}) sets how much you may borrow — {RATING_TERMS[rating].capacity}× your equity — and your rate. Longer loans are bigger and cheaper per year.</p>
             <div className="row between small"><span className="muted">Company equity</span><span>{usd0(equity)}</span></div>
             <div className="row between small"><span className="muted">Current debt</span><span>{usd0(debt)}</span></div>
             <div className="row between small"><span className="muted">Room to borrow</span><b>{usd0(borrowingCapacity(co))}</b></div>
@@ -79,9 +83,12 @@ export function BankPlace() {
           {co.loans.length === 0 && <p className="small muted">No loans running.</p>}
           {co.loans.map((l) => {
             const part = Math.min(l.balance, 500_000);
+            const newRate = refinanceRate(game, co, l);
+            const fee = Math.round(l.balance * REFINANCE_FEE);
+            const canRefi = cov === "ok" && newRate <= l.annualRate - 0.0025;
             return (
               <div key={l.id} className="card">
-                <div className="row between"><strong>Loan · {usd0(l.principal)}</strong><span className="tiny muted">{(l.annualRate * 100).toFixed(1)}%</span></div>
+                <div className="row between"><strong>Loan · {usd0(l.principal)}</strong><span className="tiny muted">{(l.annualRate * 100).toFixed(1)}%{l.penalty ? <b className="neg"> +{(l.penalty * 100).toFixed(0)}% penalty</b> : null}</span></div>
                 <div className="row between small"><span className="muted">Remaining</span><span>{usd0(l.balance)}</span></div>
                 <div className="row between small"><span className="muted">Payment</span><span>{usd(l.weeklyPayment)}/wk · {l.weeksLeft} wks left</span></div>
                 <div className="row">
@@ -89,11 +96,18 @@ export function BankPlace() {
                   <button className="mini dark" disabled={cash < l.balance} onClick={() => act({ type: "repayLoan", loanId: l.id, amount: l.balance })}>Repay all</button>
                   {cash < l.balance && <span className="tiny muted">need {usd0(l.balance)} cash</span>}
                 </div>
+                {canRefi && (
+                  <button className="mini" disabled={cash < fee} onClick={() => act({ type: "refinanceLoan", loanId: l.id })}>
+                    Refinance at {(newRate * 100).toFixed(1)}% · fee {usd0(fee)}
+                  </button>
+                )}
               </div>
             );
           })}
         </section>
       )}
+
+      {tab === "rating" && <RatingTab game={game} />}
 
       {tab === "credit" && (
         <section className="stack">
@@ -119,7 +133,7 @@ export function BankPlace() {
               {cl.limit < clMax && <button className="mini" onClick={() => act({ type: "openCreditLine", limit: clMax })}>Raise limit to {usd0(clMax)}</button>}
             </div>
           )}
-          <p className="tiny muted">A credit rating that grows with your profits (and bigger limits) arrives with M3.</p>
+          <p className="tiny muted">The rate moves with the central bank and your rating ({rating}); a better rating also raises the maximum limit.</p>
         </section>
       )}
     </PlaceFrame>

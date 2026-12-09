@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -57,6 +57,8 @@ export interface Entity {
   loans: Loan[];
   /** Revolving credit line (kaskrediet); drawn balance is a liability. */
   creditLine: CreditLine | null;
+  /** Credit rating, track record and loan covenant (operating companies). */
+  credit?: CreditState;
   /** Consecutive weeks with negative cash. */
   weeksInsolvent: number;
   bankrupt: boolean;
@@ -77,6 +79,55 @@ export interface Loan {
   annualRate: number;
   weeklyPayment: Cents;
   weeksLeft: number;
+  /** Extra yearly rate charged while a covenant is breached. */
+  penalty?: number;
+}
+
+// ───────────────────────── Credit & economy ─────────────────────────
+
+export type CreditRating = "AAA" | "AA" | "A" | "BBB" | "BB" | "B" | "CCC" | "D";
+
+export interface CreditWeek {
+  week: number;
+  revenue: Cents;
+  ebitda: Cents;
+  interest: Cents;
+  negCash: boolean;
+}
+
+export interface CreditState {
+  rating: CreditRating;
+  /** Smoothed 0..100. */
+  score: number;
+  /** Last 52 weeks of results the bank looks at. */
+  weekly: CreditWeek[];
+  covenant: {
+    status: "ok" | "waiver" | "breach";
+    /** Consecutive failed quarterly tests. */
+    breaches: number;
+    lastTestWeek: number | null;
+    lastRatio: number | null;
+    /** Tests start a year after the first loan. */
+    firstBorrowWeek: number | null;
+  };
+  history: { week: number; rating: CreditRating }[];
+}
+
+export type EconomyPhase = "expansion" | "slowdown" | "recession" | "recovery";
+
+/** Currency areas set interest rates (the euro countries share one central bank). */
+export type RateArea = "EUR" | "GBP" | "AED" | "JPY" | "AUD" | "USD";
+
+export interface EconomyState {
+  phase: EconomyPhase;
+  phaseWeeks: number;
+  /** World output gap, about −1 (deep recession) … +1 (boom). */
+  world: number;
+  /** Per country: own wobble on top of the world cycle and the resulting gap. */
+  countries: Record<string, { local: number; gap: number }>;
+  /** Central-bank policy rate per currency area. */
+  rates: Record<RateArea, number>;
+  history: { week: number; world: number }[];
 }
 
 // ───────────────────────── City & property market ─────────────────────────
@@ -384,6 +435,7 @@ export interface GameState {
   template: ChainTemplate;
   shops: Record<ShopId, Shop>;
   rivalChains: Record<string, RivalChain>;
+  economy: EconomyState;
   market: Partial<Record<CityId, CityMarket>>;
   /** Your brand awareness per city, 0..1. */
   brand: Partial<Record<CityId, number>>;
@@ -426,6 +478,7 @@ export type Decision =
   | { type: "upgradeMachine"; shopId: ShopId; tier: MachineTier }
   | { type: "takeLoan"; amount: Cents; years: number }
   | { type: "repayLoan"; loanId: string; amount: Cents }
+  | { type: "refinanceLoan"; loanId: string }
   | { type: "resolveEvent"; eventId: string; choice: number }
   | { type: "openCreditLine"; limit: Cents }
   | { type: "drawCredit"; amount: Cents }

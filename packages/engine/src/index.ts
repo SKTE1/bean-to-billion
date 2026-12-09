@@ -15,4 +15,6 @@ export * from "./forecast";
 export * from "./office";
 export * from "./managers";
 export * from "./rivals";
+export * from "./economy";
+export * from "./credit";
 export * from "./data/rivals";

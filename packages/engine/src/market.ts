@@ -1,5 +1,6 @@
 import { cents } from "./money";
 import { hasDept } from "./finance";
+import { gapOf } from "./economy";
 import type { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import { DISTRICT_KINDS, DISTRICT_NAMES, DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
@@ -65,7 +66,8 @@ function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean)
   const visibility = prime ? rng.range(0.85, 1) : rng.range(0.3, 0.8);
   const sizeM2 = Math.round((rng.chance(0.45) ? rng.range(25, 60) : rng.range(60, 140)) / 5) * 5;
   // Rent: city base × district × visibility premium, monthly → weekly.
-  const monthly = c.retailRentM2Month * d.rentMultiplier * (0.75 + visibility * 0.5) * rng.range(0.92, 1.08);
+  // Landlords ask more in a boom and accept less in a downturn.
+  const monthly = c.retailRentM2Month * d.rentMultiplier * (0.75 + visibility * 0.5) * rng.range(0.92, 1.08) * (1 + 0.08 * gapOf(state, city));
   const rentPerWeek = cents((monthly * sizeM2 * 12) / 52);
   const street = rng.pick(STREET_NAMES[city]);
   return {

@@ -1,4 +1,4 @@
-import { CITIES, CITY_ORDER, cityEntryCost } from "@b2b/engine";
+import { CITIES, CITY_ORDER, cityEntryCost, economyMood, gapOf } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd0 } from "../lib/format";
 
@@ -24,7 +24,7 @@ export function CitySheet() {
           return (
             <button key={c} className={`menu-item ${c === view ? "current" : ""}`} onClick={() => setView(c)}>
               <span className="menu-icon">{CITIES[c].flag}</span>
-              <span className="grow left"><b>{CITIES[c].name}</b><small className="muted"> · {shops} café{shops === 1 ? "" : "s"}{c === (game.office?.city ?? game.startCity) ? " · HQ" : ""}</small></span>
+              <span className="grow left"><b>{CITIES[c].name}</b><small className="muted"> · {shops} café{shops === 1 ? "" : "s"}{c === (game.office?.city ?? game.startCity) ? " · HQ" : ""} · economy {economyMood(gapOf(game, c)).label.toLowerCase()}</small></span>
               <span className="chev">{c === view ? "●" : "›"}</span>
             </button>
           );
@@ -39,7 +39,7 @@ export function CitySheet() {
               <span className="menu-icon">{d.flag}</span>
               <span className="grow left">
                 <b>{d.name}</b> <small className={`diff d${d.difficulty}`}>{DIFF[d.difficulty]}</small>
-                <small className="muted block">☕ ${d.cappuccinoPrice.toFixed(2)} · wage ${d.baristaWageHourly}/h · tax {Math.round(d.corporateTax * 100)}%</small>
+                <small className="muted block">☕ ${d.cappuccinoPrice.toFixed(2)} · wage ${d.baristaWageHourly}/h · tax {Math.round(d.corporateTax * 100)}% · {economyMood(gapOf(game, c)).label.toLowerCase()}</small>
               </span>
               <button className="mini dark" disabled={cash < fee} onClick={() => { if (act({ type: "enterCity", city: c })) setView(c); }}>Enter · {usd0(fee)}</button>
             </div>
