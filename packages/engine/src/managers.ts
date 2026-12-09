@@ -4,6 +4,7 @@ import { CITIES } from "./data/cities";
 import { MENU, MENU_IDS } from "./data/menu";
 import { expense } from "./ledger";
 import { refPrice } from "./shop";
+import { STAR_BIOS } from "./talent";
 import type {
   Account, ChainTemplate, CityId, Entity, GameState, Manager, ManagerCandidate, MenuItemId, PriceStrategy, Shop,
 } from "./types";
@@ -27,7 +28,7 @@ const LAST = ["Moreau", "Santos", "Becker", "Ito", "Khan", "Novak", "Rossi", "Cl
 
 export function makeManagerCandidate(state: GameState, city: CityId, rng: Rng): ManagerCandidate {
   const skill = Math.min(0.95, Math.max(0.2, rng.normal(0.55, 0.15)));
-  return {
+  const c: ManagerCandidate = {
     id: `mgr${state.nextId++}`,
     city,
     name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`,
@@ -35,6 +36,15 @@ export function makeManagerCandidate(state: GameState, city: CityId, rng: Rng): 
     wageAsk: Math.round((1.25 + skill * 0.6 + rng.range(-0.05, 0.08)) * 100) / 100,
     weeksLeft: rng.int(3, 6),
   };
+  // Talent market: now and then a proven star is looking — briefly, and at a price.
+  if (state.week > 0 && rng.chance(0.07)) {
+    c.star = true;
+    c.skill = Math.round(rng.range(0.85, 0.97) * 100) / 100;
+    c.wageAsk = Math.round((1.25 + c.skill * 0.6 + 0.5) * 100) / 100;
+    c.weeksLeft = 2;
+    c.bio = rng.pick(STAR_BIOS);
+  }
+  return c;
 }
 
 export function tickManagerCandidates(state: GameState, cities: CityId[], rng: Rng): void {
@@ -49,7 +59,7 @@ export function hireManager(state: GameState, shop: Shop, candidateId: string): 
   const c = state.managerCandidates.find((x) => x.id === candidateId && x.city === shop.city);
   if (!c) return "That manager already took another job.";
   if (shop.manager) return "This café already has a manager.";
-  shop.manager = { id: c.id, name: c.name, skill: c.skill, hourlyWage: cents(CITIES[shop.city].baristaWageHourly * c.wageAsk), weeksEmployed: 0 };
+  shop.manager = { id: c.id, name: c.name, skill: c.skill, hourlyWage: cents(CITIES[shop.city].baristaWageHourly * c.wageAsk), weeksEmployed: 0, star: c.star };
   shop.followTemplate = true;
   shop.policy.autoStaff = true;
   shop.policy.autoFood = true;

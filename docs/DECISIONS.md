@@ -49,3 +49,19 @@ Append-only. Each entry: date, decision, why.
   - Covenant: net debt may be at most 4× yearly EBITDA. It is tested every quarter, starting a year after the first loan. The first breach costs a waiver fee of 0.25% and adds 1% to all loans. A second breach in a row halves the remaining terms (minimum 26 weeks) and stops new lending. Passing a test again removes the penalty.
   - UI: a Rating tab at the bank (grade, what it unlocks, scorecard bars, covenant status and next test, economy card with the central-bank rate and the café-demand effect), penalty and refinance buttons on loans, and the economy shown per city in the city picker.
   - Balance: per city it is the same as M3c (sensible strategy, 20 runs). Schema v9; the migration starts the economy and gives each company a fresh B rating.
+- **2026-12-10 — M3e: Growth Officer, CEO Inbox, talent market and goals (M3 complete).**
+  - **Growth Officer**, a "Growth" tab in the office, comes in three tiers. Salary is 2.5×, 5× or 9× of 40 hours at the local barista wage, plus a signing fee of two weeks' salary.
+    | Tier | Cities scouted | Proposal every | Estimate error |
+    |---|---|---|---|
+    | Junior | HQ city only | 4 weeks | ±45% |
+    | Senior | all your cities | 2 weeks | ±20% |
+    | Partner | all your cities, first pick of prime spots | week | ±7% |
+  - Each proposal runs the real `forecastShop` on every listing in reach with a standard fit-out. The advisor adds their own error, which stays the same for each advisor and site, so a junior can talk you into a bad street. The best-looking site is proposed. At most 3 proposals are open at a time. "Approve" signs the lease and the fit-out instantly.
+  - **CEO Inbox**, at the top of the CEO Desk, shows at most 6 items.
+    - Urgent: overdrawn, covenant broken, poaching offers, a café out of stock, overloaded, with unhappy staff, or eight weeks in the red.
+    - Opportunities: expansion proposals, a loan that can be refinanced, a star manager for a café that has none, prime spots.
+    - Info: goals reached, rating changes.
+    - Poaching offers and proposals have buttons right in the inbox. Urgent items and proposals show as badges on the office pin and the Desk/Growth tabs.
+  - **Talent market**: about 7% of manager candidates are stars (skill 0.85–0.97, about 0.5× higher pay, available for only 2 weeks, with a career line). Rival chains in the city try to hire away good managers (skill 0.6 or more, employed 12 weeks or more). The chance rises if the manager is paid below market or is a star. You have two weeks to match the raise (+12–25%) or the manager leaves.
+  - **Goals**: Chapter 1 "The Founder" has 5 goals and Chapter 2 "The Chain" has 7, with progress bars. Goals are checked weekly and announced in the news. There are no cash rewards (realism).
+  - Schema v10. Balance per city is the same as M3d (the simulation strategy doesn't hire advisors).

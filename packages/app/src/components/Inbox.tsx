@@ -1,0 +1,53 @@
+import { INBOX_LIMIT, inboxItems, type InboxItem } from "@b2b/engine";
+import { useApp, type Place } from "../store";
+import { usd0 } from "../lib/format";
+
+/** The CEO inbox: only what needs you, most urgent first. */
+export function Inbox() {
+  const game = useApp((s) => s.game)!;
+  const open = useApp((s) => s.open);
+  const act = useApp((s) => s.act);
+  const all = inboxItems(game);
+  const items = all.slice(0, INBOX_LIMIT);
+  const urgent = all.filter((i) => i.priority === "urgent").length;
+  const go = (i: InboxItem) => { if (i.link) open(i.link as Place); };
+
+  return (
+    <div className="card inbox">
+      <div className="row between">
+        <strong>Inbox</strong>
+        <span className="tiny muted">{all.length === 0 ? "all clear" : `${urgent ? `${urgent} urgent · ` : ""}${all.length} item${all.length === 1 ? "" : "s"}`}</span>
+      </div>
+      {all.length === 0 && <p className="small muted">Nothing needs you this week. Your cafés run on their own — play the next week.</p>}
+      {items.map((i) => {
+        const proposal = i.proposalId ? game.proposals.find((p) => p.id === i.proposalId) : undefined;
+        return (
+          <div key={i.id} className={`inbox-item ${i.priority}`}>
+            <button className="inbox-main" onClick={() => go(i)}>
+              <span className="inbox-icon" aria-hidden>{i.icon}</span>
+              <span className="grow left">
+                <b className="small">{i.title}</b>
+                <span className="tiny muted block">{i.text}</span>
+                {proposal && <span className="tiny block">{usd0(proposal.upfront)} upfront · est. {usd0(proposal.estWeeklyProfit)}/wk · {proposal.confidence} confidence</span>}
+              </span>
+              {i.link && <span className="chev">›</span>}
+            </button>
+            {i.poachOfferId && (
+              <div className="row">
+                <button className="mini dark" onClick={() => act({ type: "answerPoach", offerId: i.poachOfferId!, match: true })}>Match the raise</button>
+                <button className="mini" onClick={() => act({ type: "answerPoach", offerId: i.poachOfferId!, match: false })}>Let them go</button>
+              </div>
+            )}
+            {proposal && (
+              <div className="row">
+                <button className="mini dark" onClick={() => act({ type: "approveProposal", proposalId: proposal.id })}>Approve · {usd0(proposal.upfront)}</button>
+                <button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: proposal.id })}>Not now</button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {all.length > INBOX_LIMIT && <p className="tiny muted">+{all.length - INBOX_LIMIT} more, less important.</p>}
+    </div>
+  );
+}

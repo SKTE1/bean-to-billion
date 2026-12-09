@@ -9,6 +9,9 @@ import { modProduct, tickModifiers } from "./mods";
 import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
+import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
+import { answerPoach, tickPoaching } from "./talent";
+import { tickGoals } from "./goals";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, payOffice, rentOfficeFloor } from "./office";
@@ -75,6 +78,10 @@ export function newGame(opts: NewGameOptions): GameState {
     shops: {},
     rivalChains: {},
     economy: newEconomy(opts.seed),
+    growthOfficer: null,
+    proposals: [],
+    poachOffers: [],
+    goals: {},
     market: {},
     brand: {},
     news: [],
@@ -174,6 +181,13 @@ export function migrateState(s: GameState): GameState {
       if (e.loans.length) e.credit.covenant.firstBorrowWeek = s.week;
     }
     s.schemaVersion = 9;
+  }
+  if (s.schemaVersion === 9) {
+    s.growthOfficer = null;
+    s.proposals = [];
+    s.poachOffers = [];
+    s.goals = {};
+    s.schemaVersion = 10;
   }
   return s;
 }
@@ -371,6 +385,35 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, (t) => news(t, "good")); if (err) warn(err); return; }
     case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept); if (err) return warn(err); news(`Office floor given up; deposit returned.`); return; }
+    case "hireGrowthOfficer": {
+      const err = hireGrowthOfficer(state, company, d.tier);
+      if (err) return warn(err);
+      news(`${state.growthOfficer!.name} joins as your growth advisor. First proposal next week.`, "good");
+      return;
+    }
+    case "fireGrowthOfficer": {
+      if (!state.growthOfficer) return;
+      news(`${state.growthOfficer.name} leaves the company.`);
+      state.growthOfficer = null;
+      state.proposals = [];
+      return;
+    }
+    case "approveProposal": {
+      const p = state.proposals.find((x) => x.id === d.proposalId);
+      if (!p) return warn("That proposal is no longer on the table.");
+      const before = Object.keys(state.shops).length;
+      applyDecision(state, { type: "openShop", listingId: p.listingId, name: "", fitout: p.fitout }, warn, news);
+      if (Object.keys(state.shops).length > before) state.proposals = state.proposals.filter((x) => x !== p);
+      return;
+    }
+    case "dismissProposal": { state.proposals = state.proposals.filter((x) => x.id !== d.proposalId); return; }
+    case "answerPoach": {
+      const o = state.poachOffers.find((x) => x.id === d.offerId);
+      const err = answerPoach(state, d.offerId, d.match);
+      if (err) return warn(err);
+      if (o) news(d.match ? `You matched the offer: ${o.managerName} stays (+${Math.round(o.raise * 100)}% pay).` : `${o.managerName} leaves for ${o.chainName}.`, d.match ? "good" : "neutral");
+      return;
+    }
     case "refinanceLoan": {
       const r = refinanceLoan(state, company, d.loanId);
       if (typeof r === "string") return warn(r);
@@ -474,6 +517,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   }
 
   payOffice(state, company, weekPnl);
+  payGrowthOfficer(state, company, weekPnl);
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
@@ -518,8 +562,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       ebitda: pre + interest + dep,
       interest,
       negCash: company.ledger.cash < 0,
+      profit: profitOf(weekPnl),
     }, (t, tone) => news(t, tone));
   }
+  tickGoals(state, (t, tone) => news(t, tone));
 
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
   tickEconomy(state, rng.economy);
@@ -532,6 +578,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickRivals(state, cities, rng.rivals);
   tickApplicants(state, cities, rng.staff);
   tickManagerCandidates(state, cities, rng.staff);
+  tickPoaching(state, rng.staff, (t, tone) => news(t, tone));
+  tickGrowth(state, (t, tone) => news(t, tone));
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
   state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);
 

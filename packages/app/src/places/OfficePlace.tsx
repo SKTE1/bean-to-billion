@@ -1,10 +1,11 @@
-import { CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, departmentStaffCost, floorDeposit, floorRent, hasDept, type Shop } from "@b2b/engine";
+import { urgentCount, CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, departmentStaffCost, floorDeposit, floorRent, hasDept, type Shop } from "@b2b/engine";
 import { useApp, type Department } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { DeskTab } from "../tabs/DeskTab";
 import { FinanceTab } from "../tabs/FinanceTab";
 import { ChainDept } from "./ChainDept";
 import { MarketDept } from "./MarketDept";
+import { GrowthDept } from "./GrowthDept";
 import { Stepper, TeamCard } from "../components/ShopCards";
 import { pct, stars, usd0 } from "../lib/format";
 
@@ -15,6 +16,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
   const tabs: { id: Department; label: string; icon: string; locked: boolean }[] = [
     { id: "desk", label: "CEO Desk", icon: "🗂️", locked: false },
     { id: "chain", label: "Chain", icon: "📋", locked: false },
+    { id: "growth", label: "Growth", icon: "🚀", locked: false },
     { id: "market", label: "Rivals", icon: "🥊", locked: false },
     ...DEPARTMENT_IDS.map((d) => ({ id: d as Department, label: DEPARTMENTS[d].label, icon: DEPARTMENTS[d].icon, locked: !hasDept(game, d) })),
     { id: "floors", label: "Floors", icon: "🏢", locked: false },
@@ -29,13 +31,15 @@ export function OfficePlace({ dept }: { dept: Department }) {
         {tabs.map((t) => (
           <button key={t.id} className={`${show === t.id ? "on" : ""} ${t.locked ? "locked" : ""}`} onClick={() => open({ kind: "office", dept: t.id })}>
             <span aria-hidden>{t.locked ? "🔒" : t.icon}</span>{t.label}
-            {t.id === "desk" && game.pendingEvents.length > 0 && <i className="dot-badge">{game.pendingEvents.length}</i>}
+            {t.id === "desk" && game.pendingEvents.length + urgentCount(game) > 0 && <i className="dot-badge">{game.pendingEvents.length + urgentCount(game)}</i>}
+            {t.id === "growth" && game.proposals.length > 0 && <i className="dot-badge">{game.proposals.length}</i>}
           </button>
         ))}
       </div>
       {show === "desk" && <DeskTab />}
       {show === "chain" && <ChainDept />}
       {show === "market" && <MarketDept />}
+      {show === "growth" && <GrowthDept />}
       {show === "finance" && <FinanceTab />}
       {show === "marketing" && <MarketingDept />}
       {show === "hr" && <HrDept />}

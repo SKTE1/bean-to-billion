@@ -17,4 +17,8 @@ export * from "./managers";
 export * from "./rivals";
 export * from "./economy";
 export * from "./credit";
+export * from "./growth";
+export * from "./talent";
+export * from "./goals";
+export * from "./inbox";
 export * from "./data/rivals";

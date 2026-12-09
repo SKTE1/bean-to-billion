@@ -3,6 +3,8 @@ import { usd, usd0, stars } from "../lib/format";
 import { ActiveEffects } from "../components/EventCards";
 import { Mentor } from "../components/Mentor";
 import { BackupCard } from "../components/BackupCard";
+import { Inbox } from "../components/Inbox";
+import { GoalsCard } from "../components/GoalsCard";
 
 export function DeskTab() {
   const game = useApp((s) => s.game)!;
@@ -30,7 +32,9 @@ export function DeskTab() {
         </div>
       )}
 
+      {shops.length > 0 && <Inbox />}
       <Mentor />
+      <GoalsCard />
       <ActiveEffects />
 
       {report && (

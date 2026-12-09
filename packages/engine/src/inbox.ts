@@ -1,0 +1,95 @@
+import { refinanceRate } from "./finance";
+import { GOALS } from "./goals";
+import { INSOLVENCY_WEEKS } from "./finance";
+import type { GameState } from "./types";
+
+export type InboxPriority = "urgent" | "opportunity" | "info";
+
+/** Where tapping an item takes you (mirrors the app's places). */
+export type InboxLink =
+  | { kind: "shop"; shopId: string }
+  | { kind: "bank" }
+  | { kind: "lease"; listingId: string }
+  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" };
+
+export interface InboxItem {
+  id: string;
+  priority: InboxPriority;
+  icon: string;
+  title: string;
+  text: string;
+  link?: InboxLink;
+  /** Inline actions the desk can show (poach offers, proposals). */
+  poachOfferId?: string;
+  proposalId?: string;
+}
+
+const ORDER: Record<InboxPriority, number> = { urgent: 0, opportunity: 1, info: 2 };
+export const INBOX_LIMIT = 6;
+
+/**
+ * The CEO inbox: everything that wants your attention, most important first,
+ * capped so a turn stays short. Anything not here can safely be ignored.
+ */
+export function inboxItems(s: GameState): InboxItem[] {
+  const out: InboxItem[] = [];
+  const co = s.entities[s.mainCompanyId]!;
+  const last = s.week - 1;
+  const shortName = (n: string) => n.replace(`${s.companyName} · `, "");
+
+  // ── Urgent ──
+  if (co.ledger.cash < 0) {
+    out.push({ id: "cash", priority: "urgent", icon: "🚨", title: `Overdrawn: ${INSOLVENCY_WEEKS - co.weeksInsolvent} weeks left`, text: "Get cash back above zero or the bank closes your accounts.", link: { kind: "bank" } });
+  }
+  const cov = co.credit?.covenant.status;
+  if (cov && cov !== "ok") {
+    out.push({ id: "covenant", priority: "urgent", icon: "⚠️", title: cov === "breach" ? "Loan covenant broken twice" : "Loan covenant broken", text: "Pay down debt or grow profits before the next quarterly test.", link: { kind: "bank" } });
+  }
+  for (const o of s.poachOffers ?? []) {
+    out.push({ id: `poach:${o.id}`, priority: "urgent", icon: "📨", title: `${o.chainName} wants ${o.managerName}`, text: `Match +${Math.round(o.raise * 100)}% pay or they leave (${o.weeksLeft} week${o.weeksLeft === 1 ? "" : "s"} to decide).`, link: { kind: "shop", shopId: o.shopId }, poachOfferId: o.id });
+  }
+  for (const shop of Object.values(s.shops)) {
+    if (shop.status !== "open") continue;
+    const k = shop.history.at(-1);
+    if (!k) continue;
+    const name = shortName(shop.name);
+    if (k.stockoutRate > 0.05) out.push({ id: `stock:${shop.id}`, priority: "urgent", icon: "📦", title: `${name} ran out of stock`, text: `${Math.round(k.stockoutRate * 100)}% of orders couldn't be served. Raise the stock days.`, link: { kind: "shop", shopId: shop.id } });
+    else if (k.utilization > 0.95) out.push({ id: `busy:${shop.id}`, priority: "urgent", icon: "⏳", title: `${name} is overloaded`, text: "Customers walk out at peak hours. Add staff or a bigger machine.", link: { kind: "shop", shopId: shop.id } });
+    if (shop.staff.some((b) => b.morale < 0.4)) out.push({ id: `mood:${shop.id}`, priority: "urgent", icon: "😟", title: `Unhappy staff at ${name}`, text: "Low morale means slow service and people quitting.", link: { kind: "shop", shopId: shop.id } });
+    const weeksOpen = shop.openedWeek === null ? 0 : s.week - shop.openedWeek;
+    const recent = shop.history.slice(-8);
+    if (weeksOpen > 20 && recent.length === 8 && recent.every((h) => h.profit < 0)) {
+      out.push({ id: `loss:${shop.id}`, priority: "urgent", icon: "📉", title: `${name} keeps losing money`, text: "Eight weeks in the red. Check its diagnosis card.", link: { kind: "shop", shopId: shop.id } });
+    }
+  }
+
+  // ── Opportunities ──
+  for (const p of s.proposals ?? []) {
+    out.push({ id: `prop:${p.id}`, priority: "opportunity", icon: "🚀", title: "Expansion proposal", text: p.note, link: { kind: "office", dept: "growth" }, proposalId: p.id });
+  }
+  if (!cov || cov === "ok") {
+    const cheaper = co.loans.find((l) => refinanceRate(s, co, l) <= l.annualRate - 0.005);
+    if (cheaper) out.push({ id: "refi", priority: "opportunity", icon: "💸", title: "Refinance a loan", text: `Today's rate is ${(refinanceRate(s, co, cheaper) * 100).toFixed(1)}% vs. ${(cheaper.annualRate * 100).toFixed(1)}% you pay.`, link: { kind: "bank" } });
+  }
+  for (const c of s.managerCandidates) {
+    if (c.star && s.cities.includes(c.city) && Object.values(s.shops).some((x) => x.city === c.city && x.status === "open" && !x.manager)) {
+      const target = Object.values(s.shops).find((x) => x.city === c.city && x.status === "open" && !x.manager)!;
+      out.push({ id: `star:${c.id}`, priority: "opportunity", icon: "⭐", title: `Star manager available: ${c.name}`, text: `${c.bio ?? ""} Only here for ${c.weeksLeft} week${c.weeksLeft === 1 ? "" : "s"}.`, link: { kind: "shop", shopId: target.id } });
+    }
+  }
+  for (const l of s.listings) {
+    if (l.prime && s.cities.includes(l.city)) {
+      out.push({ id: `prime:${l.id}`, priority: "opportunity", icon: "🔑", title: "Prime spot for lease", text: `${l.address} — corners like this go fast.`, link: { kind: "lease", listingId: l.id } });
+    }
+  }
+
+  // ── Info ──
+  const rated = co.credit?.history.at(-1);
+  if (rated && rated.week === last) out.push({ id: "rating", priority: "info", icon: "🏦", title: `Credit rating now ${rated.rating}`, text: "See what it changes at the bank.", link: { kind: "bank" } });
+  for (const g of GOALS) if (s.goals?.[g.id] === last) out.push({ id: `goal:${g.id}`, priority: "info", icon: "🏆", title: `Goal reached: ${g.title}`, text: "Nice work.", link: { kind: "office", dept: "desk" } });
+
+  return out.sort((a, b) => ORDER[a.priority] - ORDER[b.priority]);
+}
+
+/** Number of urgent items (for the map badge). */
+export const urgentCount = (s: GameState) => inboxItems(s).filter((i) => i.priority === "urgent").length;

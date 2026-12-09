@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -93,6 +93,8 @@ export interface CreditWeek {
   ebitda: Cents;
   interest: Cents;
   negCash: boolean;
+  /** Net profit after tax (for goals and the inbox). */
+  profit?: Cents;
 }
 
 export interface CreditState {
@@ -216,6 +218,8 @@ export interface Manager {
   skill: number; // 0..1
   hourlyWage: Cents;
   weeksEmployed: number;
+  /** A star from the talent market (rivals try harder to poach them). */
+  star?: boolean;
 }
 
 export interface ManagerCandidate {
@@ -224,6 +228,49 @@ export interface ManagerCandidate {
   name: string;
   skill: number;
   wageAsk: number; // × city barista wage
+  weeksLeft: number;
+  star?: boolean;
+  /** Career highlight shown for stars. */
+  bio?: string;
+}
+
+// ───────────────────────── Growth, talent & goals ─────────────────────────
+
+export type GrowthTier = "junior" | "senior" | "partner";
+
+/** Expansion advisor who scouts locations and proposes new cafés. */
+export interface GrowthOfficer {
+  id: string;
+  name: string;
+  tier: GrowthTier;
+  hiredWeek: number;
+  nextProposalWeek: number;
+}
+
+/** A ready-to-sign expansion plan from the Growth Officer. */
+export interface Proposal {
+  id: string;
+  week: number;
+  listingId: string;
+  city: CityId;
+  fitout: Fitout;
+  upfront: Cents;
+  /** The officer's estimate — junior advisors can be badly wrong. */
+  estWeeklyProfit: Cents;
+  estVisitsPerDay: number;
+  estPaybackWeeks: number | null;
+  confidence: "low" | "medium" | "high";
+  note: string;
+}
+
+/** A rival chain tries to hire away one of your store managers. */
+export interface PoachOffer {
+  id: string;
+  shopId: ShopId;
+  managerName: string;
+  chainName: string;
+  /** Raise you must match, e.g. 0.2 = +20%. */
+  raise: number;
   weeksLeft: number;
 }
 
@@ -436,6 +483,11 @@ export interface GameState {
   shops: Record<ShopId, Shop>;
   rivalChains: Record<string, RivalChain>;
   economy: EconomyState;
+  growthOfficer: GrowthOfficer | null;
+  proposals: Proposal[];
+  poachOffers: PoachOffer[];
+  /** Goal id → week it was reached. */
+  goals: Record<string, number>;
   market: Partial<Record<CityId, CityMarket>>;
   /** Your brand awareness per city, 0..1. */
   brand: Partial<Record<CityId, number>>;
@@ -479,6 +531,11 @@ export type Decision =
   | { type: "takeLoan"; amount: Cents; years: number }
   | { type: "repayLoan"; loanId: string; amount: Cents }
   | { type: "refinanceLoan"; loanId: string }
+  | { type: "hireGrowthOfficer"; tier: GrowthTier }
+  | { type: "fireGrowthOfficer" }
+  | { type: "approveProposal"; proposalId: string }
+  | { type: "dismissProposal"; proposalId: string }
+  | { type: "answerPoach"; offerId: string; match: boolean }
   | { type: "resolveEvent"; eventId: string; choice: number }
   | { type: "openCreditLine"; limit: Cents }
   | { type: "drawCredit"; amount: Cents }

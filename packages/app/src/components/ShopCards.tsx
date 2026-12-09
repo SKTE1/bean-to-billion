@@ -122,7 +122,8 @@ export function ManagerCard({ shop }: { shop: Shop }) {
           {open && candidates.map((c) => (
             <div key={c.id} className="staff-row">
               <div className="grow">
-                <div className="small"><b>{c.name}</b></div>
+                <div className="small"><b>{c.name}</b>{c.star && <span className="badge" style={{ marginLeft: 6 }}>⭐ STAR</span>}</div>
+                {c.bio && <div className="tiny muted">{c.bio}</div>}
                 <div className="tiny muted">skill {Math.round(c.skill * 100)} · {usd0(Math.round(city.baristaWageHourly * c.wageAsk * 40 * payroll * 100))}/wk · available {c.weeksLeft} wk</div>
               </div>
               <button className="mini dark" onClick={() => queue({ type: "hireManager", shopId: shop.id, candidateId: c.id })}>Hire</button>

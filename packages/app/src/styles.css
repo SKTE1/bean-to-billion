@@ -323,3 +323,17 @@ small.block { display: block; }
 .factor { margin-top: 8px; }
 .factor .meter { margin: 4px 0 2px; }
 .badge.warn { background: var(--neg); color: #fff; }
+
+/* ── Inbox & goals ── */
+.inbox-item { border-top: 1px solid var(--line); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.inbox-item:first-of-type { border-top: 0; }
+.inbox-main { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; font: inherit; color: var(--text); text-align: left; width: 100%; }
+.inbox-icon { font-size: 20px; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); flex: 0 0 auto; }
+.inbox-item.urgent .inbox-icon { background: color-mix(in srgb, var(--neg) 16%, transparent); }
+.inbox-item.opportunity .inbox-icon { background: color-mix(in srgb, var(--pos) 14%, transparent); }
+.inbox-item .row { padding-left: 44px; gap: 6px; }
+.goal { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); }
+.goal-check { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: 0 0 auto; margin-top: 1px; }
+.goal.done .goal-check { background: var(--pos); border-color: var(--pos); color: #fff; }
+.goal.done .small { color: var(--muted); text-decoration: line-through; }
+.meter.thin { display: block; height: 5px; margin-top: 5px; }
