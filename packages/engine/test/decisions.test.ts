@@ -11,11 +11,12 @@ function withHub(): GameState {
 const firstOpen = (s: GameState) => Object.values(s.startups).find((x) => x.round)!;
 
 describe("package sizes", () => {
-  it("small companies sell 5/10/15%, big ones only 2.5/5%", () => {
+  it("most rounds sell 5/10/15%; only very valuable companies sell 2.5/5%", () => {
     const s = withHub();
     const st = firstOpen(s);
     expect(packageOptions(st)).toEqual([0.05, 0.1, 0.15]);
-    expect(packageOptions({ ...st, round: { ...st.round!, stage: 4 } } as Startup)).toEqual([0.025, 0.05]);
+    expect(packageOptions({ ...st, round: { ...st.round!, stage: 4, preMoney: 40_000_000_00 } } as Startup)).toEqual([0.025, 0.05]);
+    expect(packageOptions({ ...st, round: { ...st.round!, stage: 4, preMoney: 12_000_000_00 } } as Startup)).toEqual([0.05, 0.1, 0.15]);
     fund(s, 5_000_000);
     expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.025 } }]).warnings[0]).toMatch(/Pick a/);
     expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.15 } }]).warnings).toEqual([]);
@@ -37,7 +38,7 @@ describe("decisions depend on the moment", () => {
     expect(tight).toBeGreaterThan(plenty + 0.3);
   });
 
-  it("a vote leaves an outcome card and a newspaper story; the report lists it", () => {
+  it("a vote shows only the verdict; the effect and the story come in next week's paper", () => {
     let s = withHub();
     const st = firstOpen(s);
     fund(s, 5_000_000);
@@ -54,10 +55,15 @@ describe("decisions depend on the moment", () => {
     expect(o.company).toBe(live.name);
     expect(o.valueBefore).toBeGreaterThan(0);
     expect(["up", "flat", "down"]).toContain(o.direction);
-    expect(s.news.some((n) => n.story?.badge === "vote" && n.story.startupId === st.id)).toBe(true);
+    expect(o.valueAfter).toBe(o.valueBefore);
+    expect(s.news.some((n) => n.story?.badge === "vote")).toBe(false);
+    expect(s.boardPending?.length).toBe(m.decisions.length);
     const week = resolveWeek(s, []);
     expect(week.report.meetings?.length).toBe(m.decisions.length);
     expect(week.state.boardResults).toEqual([]);
-    expect(week.report.news.some((n) => n.story?.badge === "vote")).toBe(true);
+    expect(week.report.news.some((n) => n.story?.badge === "vote")).toBe(false);
+    const next = resolveWeek(week.state, []);
+    expect(next.report.news.some((n) => n.story?.badge === "vote" && n.story.startupId === st.id)).toBe(true);
+    expect(next.state.boardPending).toEqual([]);
   });
 });

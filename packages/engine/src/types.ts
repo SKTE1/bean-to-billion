@@ -560,7 +560,19 @@ export interface Story {
   startupId?: string;
 }
 
-/** What a board decision did, shown right after the vote and in the week report. */
+export interface PendingEffect {
+  releaseWeek: number;
+  companyId: string;
+  question: string;
+  choice: string;
+  fit: number;
+  voted: boolean;
+  outvoted: boolean;
+  bump?: Partial<Record<"team" | "product" | "market" | "traction", number>> & { burn?: number; cashWeeks?: number; price?: number; dilute?: number };
+  mood?: number;
+}
+
+/** A board decision: the verdict right after the vote (the effect follows in a later paper). */
 export interface BoardOutcome {
   week: number;
   companyId: string;
@@ -616,6 +628,8 @@ export interface GameState {
   hub: Hub;
   /** Board decisions since the last week report. */
   boardResults: BoardOutcome[];
+  /** Decision effects that show (and hit the meters/value) in a later week's paper. */
+  boardPending?: PendingEffect[];
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };

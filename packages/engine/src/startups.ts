@@ -97,9 +97,11 @@ export const DEMO_EVERY = 4;
 export const ROUND_WEEKS = 4;
 export const PACKAGES = [0.025, 0.05, 0.1, 0.15];
 /** Package sizes on offer: small companies sell bigger slices, big ones only small ones. */
+/** Above this value (after the money) a round only sells small slices. */
+export const BIG_ROUND = cents(30_000_000);
 export function packageOptions(st: Startup): number[] {
-  const stage = st.round?.stage ?? st.stage;
-  return stage <= 1 ? [0.05, 0.1, 0.15] : stage <= 3 ? [0.025, 0.05, 0.1] : [0.025, 0.05];
+  const post = st.round ? postMoney(st.round) : startupValue(st);
+  return post >= BIG_ROUND ? [0.025, 0.05] : [0.05, 0.1, 0.15];
 }
 const LOGO_COLORS = ["#e9a23b", "#d16ba5", "#8e6cd1", "#22b8cf", "#4cc38a", "#f06d4f", "#c99a3c", "#5b8def", "#b5c94a", "#e05d8c"];
 export function logoOf(st: Pick<Startup, "id" | "sector">): { icon: string; color: string } {
@@ -417,8 +419,8 @@ const fact = (st: Startup, id: MeterId): BoardFact => {
   const v = meters(st)[id];
   return { label: METERS.find((m) => m.id === id)!.label, value: `${v} of 100`, tone: v >= 75 ? "good" : v < 35 ? "bad" : undefined };
 };
-type Bump = Partial<Record<"team" | "product" | "market" | "traction", number>> & { burn?: number; cashWeeks?: number; price?: number; dilute?: number };
-function bump(st: Startup, b: Bump): void {
+export type Bump = Partial<Record<"team" | "product" | "market" | "traction", number>> & { burn?: number; cashWeeks?: number; price?: number; dilute?: number };
+export function bump(st: Startup, b: Bump): void {
   for (const k of ["team", "product", "market", "traction"] as const) if (b[k]) st[k] = clamp(st[k] + b[k]!);
   if (b.burn) st.burn = Math.round(st.burn * (1 + b.burn));
   if (b.cashWeeks) st.cash += Math.round(st.burn * b.cashWeeks);
@@ -582,9 +584,14 @@ export function buildStartupDecision(s: GameState, st: Startup, kind: string, yo
   };
 }
 
-export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision, option: number, say: Say, fit = 0): void {
+/**
+ * Run the decision's immediate part (e.g. open a round, sell) and return its effect on the meters,
+ * scaled by how well it fits the moment. The caller applies that effect later (it shows up in next week's paper).
+ */
+export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision, option: number, say: Say, fit = 0): Bump | null {
   const def = startupDef(d.kind);
   const effect = def.options[option]?.[3];
+  let out: Bump | null = null;
   if (effect) {
     // The same choice works better or worse depending on the moment.
     const b: Bump = { ...effect };
@@ -596,9 +603,10 @@ export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision
       b[k] = Math.round(v > 0 ? v * (1 + fit * 0.7) : v * (1 - fit * 0.4));
     }
     if (!any && d.kind !== "buyout") b.traction = Math.round(fit * 4);
-    bump(st, b);
+    out = b;
   }
   def.after?.(s, st, option, say, d);
+  return out;
 }
 
 export function startupAgenda(s: GameState, st: Startup) {

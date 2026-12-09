@@ -11,8 +11,8 @@ import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } fr
 import { buildRoastery, roasteryBuildCost } from "./supply";
 import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
-import { applyStartupDecision, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
-import type { BeanTier, BoardOutcome, CityId, Entity, ExecRole, GameState, NewsItem, Shop, Story } from "./types";
+import { applyStartupDecision, bump as applyBump, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
+import type { BeanTier, BoardOutcome, PendingEffect, CityId, Entity, ExecRole, GameState, NewsItem, Shop, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
@@ -690,14 +690,20 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
     const chosen = t.passed ? mine : d.pick;
     if (choices) { board.votes++; if (t.passed) board.passed++; }
     const fit = situationFit(s, companyId, d.options[chosen]?.tags ?? [], Rng.fromSeed(s.seed, `fit:${companyId}:${d.id}`));
-    const before = companyValue(s, companyId);
-    const metersBefore = st ? startupMeters(st) : null;
-    if (st) applyStartupDecision(s, st, d, chosen, say, fit);
-    else {
+    const effect: PendingEffect = {
+      releaseWeek: s.week + (listedCompany(s, companyId) ? Rng.fromSeed(s.seed, `lag:${d.id}`).int(1, 2) : 1),
+      companyId, question: d.question, choice: d.options[chosen]!.label, fit, voted: !!choices, outvoted: !!choices && mine !== chosen,
+    };
+    if (st) {
+      const b = applyStartupDecision(s, st, d, chosen, say, fit);
+      if (b) effect.bump = b;
+    } else {
       DEFS[d.kind as DecisionKind].apply(s, co!, d, chosen, say);
-      board.mood = Math.max(-0.2, Math.min(0.2, (board.mood ?? 0) + fit * 0.05));
+      effect.mood = fit * 0.05;
     }
-    if (show) recordOutcome(s, companyId, d, chosen, fit, before, metersBefore, t, !!choices, mine, say);
+    if (st && st.status !== "active") effect.bump = undefined;
+    (s.boardPending ??= []).push(effect);
+    if (show) recordOutcome(s, companyId, d, chosen, fit, t, !!choices, mine);
     lines.push(`${titleOf(s, companyId, d.kind)}: "${d.options[chosen]!.label}"${choices && !t.passed ? " (you were outvoted)" : ""}`);
   });
   const text = `${m.title} — ${lines.join("; ")}.`;
@@ -745,43 +751,71 @@ export function companyLogo(s: GameState, companyId: string): { icon: string; co
   return st ? logoOf(st) : { icon: "☕", color: "#c8873a" };
 }
 
-function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen: number, fit: number, before: Cents, metersBefore: Record<string, number> | null, t: VoteResult, voted: boolean, mine: number, say: Say): void {
+/** Listed companies take 1–2 weeks before the market prices a decision in (none yet: the exchange comes in M5c). */
+function listedCompany(_s: GameState, _companyId: string): boolean {
+  return false;
+}
+
+const verdict = (fit: number): BoardOutcome["direction"] => (fit > 0.25 ? "up" : fit < -0.25 ? "down" : "flat");
+
+/** Right after the vote you only learn whether it looked like a good call. */
+function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen: number, fit: number, t: VoteResult, voted: boolean, mine: number): void {
   const st = startupOf(s, companyId);
   const name = boardName(s, companyId);
-  const after = companyValue(s, companyId);
-  const change = before > 0 ? (after - before) / before : 0;
-  const direction = change > 0.015 ? "up" : change < -0.015 ? "down" : "flat";
   const label = d.options[chosen]!.label;
   const outvoted = voted && mine !== chosen;
-  const sold = st && st.status !== "active";
+  const sold = !!st && st.status !== "active";
+  const direction = sold ? "up" : verdict(fit);
   const headline = sold ? `${name} is sold`
     : outvoted ? `The board outvotes you: "${label}"`
-    : fit > 0.45 ? `"${label}" is the right call`
-    : fit < -0.45 ? `"${label}" comes at a bad time`
+    : direction === "up" ? `"${label}" looks like a good call`
+    : direction === "down" ? `"${label}" looks like a bad call`
     : `${name} goes with "${label}"`;
-  const pct = `${Math.abs(Math.round(change * 1000) / 10)}%`;
-  const reaction = direction === "flat" ? (st ? "Investors will barely notice it." : "The market will barely notice it.")
-    : direction === "up" ? (fit > 0.45 ? `Good timing: investors like it, value up ${pct}.` : `Investors like it: value up ${pct}.`)
-    : (fit < -0.45 ? `Bad timing: investors mark it down ${pct}.` : `Investors are wary: value down ${pct}.`);
-  const moved: string[] = [];
-  if (st && metersBefore) {
-    const now = startupMeters(st) as unknown as Record<string, number>;
-    for (const k of ["team", "product", "market", "traction"]) if (now[k] !== metersBefore[k]) moved.push(`${k[0]!.toUpperCase()}${k.slice(1)} went from ${metersBefore[k]} to ${now[k]}.`);
-  }
-  const stake = st ? (st.shareholders[s.holdingId] ?? 0) / st.sharesOutstanding : stakeOf(s.entities[companyId]!, s.holdingId);
-  const votes = `${t.passed ? t.forSeats : SEATS - t.forSeats} of ${SEATS} votes.${stake > 0 && after > 0 ? ` Your stake is worth ${fmtMoney(Math.round(after * stake))}.` : ""}${st && st.status === "active" ? ` Cash lasts ${runwayWeeks(st) >= 104 ? "2+ years" : `${runwayWeeks(st)} weeks`}.` : ""}`;
+  const body = sold ? "The money lands in your wallet." : direction === "up" ? "The timing feels right." : direction === "down" ? "The timing feels wrong." : "Hard to say if it will matter.";
+  const value = companyValue(s, companyId);
   const o: BoardOutcome = {
     week: s.week, companyId, company: name, logo: companyLogo(s, companyId), question: d.question, choice: label,
-    headline, body: [reaction, ...moved].join(" "), votes, voted, outvoted, valueBefore: before, valueAfter: after,
-    ...(st && st.lastRoundPost ? { refLabel: "At its last round", refValue: st.lastRoundPost } : {}),
-    direction,
+    headline, body: `${body} What it does shows in next week's paper.`,
+    votes: `${t.passed ? t.forSeats : SEATS - t.forSeats} of ${SEATS} votes.`, voted, outvoted, valueBefore: value, valueAfter: value, direction,
   };
   (s.boardResults ??= []).push(o);
-  if (!sold) say(`🏛️ ${name}: ${headline}. ${reaction}`, direction === "down" ? "bad" : direction === "up" ? "good" : "neutral", {
-    headline: outvoted ? `${name}: "${label}"` : headline.startsWith('"') ? `${name}: ${headline}` : headline,
-    body: [reaction, ...moved].join(" "), company: name, logo: o.logo, tag: st ? undefined : "Your company",
-    badge: voted ? "vote" : "hold", section: st ? "startups" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}),
-  });
+}
+
+/** Weekly: the effects of earlier decisions hit the company and make the paper. */
+export function releaseBoardEffects(s: GameState, say: Say): void {
+  const due = (s.boardPending ?? []).filter((p) => p.releaseWeek <= s.week);
+  if (!due.length) return;
+  s.boardPending = (s.boardPending ?? []).filter((p) => p.releaseWeek > s.week);
+  for (const p of due) {
+    const st = startupOf(s, p.companyId);
+    if (st && st.status !== "active") continue;
+    const board = boardOf(s, p.companyId);
+    if (!board) continue;
+    const before = companyValue(s, p.companyId);
+    const metersBefore = st ? (startupMeters(st) as unknown as Record<string, number>) : null;
+    if (st && p.bump) applyBump(st, p.bump);
+    if (!st && p.mood) board.mood = Math.max(-0.2, Math.min(0.2, (board.mood ?? 0) + p.mood));
+    const after = companyValue(s, p.companyId);
+    const held = st ? (st.shareholders[s.holdingId] ?? 0) > 0 : true;
+    if (!held) continue;
+    const name = boardName(s, p.companyId);
+    const change = before > 0 ? (after - before) / before : 0;
+    const dir = change > 0.015 ? "up" : change < -0.015 ? "down" : "flat";
+    const pct = `${Math.abs(Math.round(change * 1000) / 10)}%`;
+    const reaction = dir === "flat" ? (st ? "Investors barely noticed." : "The market barely noticed.")
+      : dir === "up" ? (p.fit > 0.45 ? `Good timing: value up ${pct}.` : `Investors liked it: value up ${pct}.`)
+      : (p.fit < -0.45 ? `Bad timing: value down ${pct}.` : `Investors were wary: value down ${pct}.`);
+    const moved: string[] = [];
+    if (st && metersBefore) {
+      const now = startupMeters(st) as unknown as Record<string, number>;
+      for (const k of ["team", "product", "market", "traction"]) if (now[k] !== metersBefore[k]) moved.push(`${k[0]!.toUpperCase()}${k.slice(1)} went from ${metersBefore[k]} to ${now[k]}.`);
+    }
+    const headline = dir === "up" ? `${name}: "${p.choice}" pays off` : dir === "down" ? `${name}: "${p.choice}" backfires` : `${name}: "${p.choice}"`;
+    say(`🏛️ ${headline}. ${reaction}`, dir === "down" ? "bad" : dir === "up" ? "good" : "neutral", {
+      headline, body: [`${p.question}`, reaction, ...moved].join(" "), company: name, logo: companyLogo(s, p.companyId), tag: st ? undefined : "Your company",
+      badge: p.voted ? "vote" : "hold", section: st ? "startups" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}),
+    });
+  }
 }
 
 /** Put one item on the next meeting (or the open one, if it has room). */
@@ -815,6 +849,7 @@ export function allBoards(s: GameState): CompanyBoard[] {
 }
 
 export function runBoards(s: GameState, say: Say): void {
+  releaseBoardEffects(s, say);
   for (const b of Object.values(s.boards ?? {})) if (b.mood) b.mood = Math.abs(b.mood) < 0.002 ? 0 : b.mood * 0.96;
   for (const board of allBoards(s)) {
     const st = startupOf(s, board.companyId);
