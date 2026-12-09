@@ -16,7 +16,8 @@ export type Place =
   | { kind: "plot"; plotId: string }
   | { kind: "lease"; listingId: string }
   | { kind: "exchange" }
-  | { kind: "hub" };
+  | { kind: "hub" }
+  | { kind: "startup"; startupId: string };
 
 export type Sheet = { kind: "networth" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string };
 

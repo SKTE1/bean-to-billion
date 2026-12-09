@@ -1,4 +1,4 @@
-import { debtOf, netWorth, netWorthParts, stakeOf, valuation, type GameState } from "@b2b/engine";
+import { SECTORS, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
@@ -79,6 +79,8 @@ export function NetWorthSheet() {
   const prev = hist.length >= 2 ? hist[hist.length - 2]!.total : last;
   const change = last - prev;
   const interest = holding.credit?.weekly.at(-1)?.interest ?? 0;
+  const stakes = startupStakes(game).filter((x) => x.st.status === "active");
+  const open = useApp((s) => s.open);
   return (
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
@@ -109,9 +111,16 @@ export function NetWorthSheet() {
         <h3>Your other holdings</h3>
         <div className="card">
           <div className="row between small"><span>📈 Listed companies</span><span className="muted">0 stakes</span></div>
-          <div className="row between small"><span>🚀 Startups</span><span className="muted">0 stakes</span></div>
-          <p className="tiny muted">The investment bank and the startup hub open in the next updates. Your stakes, gains and waiting meetings will show here.</p>
+          <div className="row between small"><span>🚀 Startups</span><span className="muted">{stakes.length} stake{stakes.length === 1 ? "" : "s"} · {usdShort(stakes.reduce((a, x) => a + x.value, 0))}</span></div>
+          <p className="tiny muted">The investment bank opens in the next update.</p>
         </div>
+        {stakes.map(({ st, stake, cost, value, gain }) => (
+          <button key={st.id} className="card plain" onClick={() => { close(); open({ kind: "startup", startupId: st.id }); }}>
+            <div className="row between"><span><b>{SECTORS[st.sector].icon} {st.name}</b> {st.board.meeting && startupSeats(game, st) > 0 && <span className="badge">Meeting waits</span>}<br /><small className="muted">{pct(stake)} · cost {usdShort(cost)}</small></span><span className="right"><b>{usdShort(value)}</b><br /><small className={gain >= 0 ? "pos" : "neg"}>{gain >= 0 ? "+" : ""}{usdShort(gain)}{cost ? ` (${gain >= 0 ? "+" : ""}${Math.round((gain / cost) * 100)}%)` : ""}</small></span></div>
+            <span className="meter thin"><span style={{ width: `${Math.min(100, cost ? (value / cost) * 50 : 0)}%`, background: gain >= 0 ? "#1f8a5b" : "#d1453b" }} /></span>
+            <small className="tiny muted">🔒 Locked until an exit</small>
+          </button>
+        ))}
       </div>
     </div>
   );

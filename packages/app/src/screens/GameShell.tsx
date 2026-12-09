@@ -15,6 +15,7 @@ import { BankPlace } from "../places/BankPlace";
 import { AgencyPlace } from "../places/AgencyPlace";
 import { LeasePlace } from "../places/LeasePlace";
 import { LockedPlace } from "../places/LockedPlace";
+import { HubPlace, StartupPlace } from "../places/HubPlace";
 import { LandListPlace, PlotPlace } from "../places/LandPlace";
 import { hasDept } from "@b2b/engine";
 
@@ -57,7 +58,8 @@ function PlaceView({ place }: { place: Place }) {
     case "plot": return <PlotPlace plotId={place.plotId} />;
     case "lease": return <LeasePlace listingId={place.listingId} />;
     case "exchange": return <LockedPlace which="exchange" />;
-    case "hub": return <LockedPlace which="hub" />;
+    case "hub": return <HubPlace />;
+    case "startup": return <StartupPlace startupId={place.startupId} />;
   }
 }
 

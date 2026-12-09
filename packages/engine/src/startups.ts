@@ -23,6 +23,8 @@ export interface Round {
   youPaid: Cents;
   packages: number[];
   proRata: number;
+  /** Your shares when the round opened (what "keep my share" protects). */
+  youBefore?: number;
 }
 
 export interface Startup {
@@ -205,7 +207,7 @@ export function openRound(s: GameState, st: Startup): void {
   const preMoney = startupValue(st);
   const share = rng.range(0.18, 0.28);
   const raise = cents(Math.round(((preMoney / 100) * share) / (1 - share) / 1000) * 1000);
-  st.round = { stage: st.stage, preMoney, raise, sharesBefore: st.sharesOutstanding, closesWeek: s.week + ROUND_WEEKS, youPaid: 0, packages: [], proRata: 0 };
+  st.round = { stage: st.stage, preMoney, raise, sharesBefore: st.sharesOutstanding, closesWeek: s.week + ROUND_WEEKS, youPaid: 0, packages: [], proRata: 0, youBefore: st.shareholders[s.holdingId] ?? 0 };
 }
 
 /** Meter score investors want to see to fill a round: tougher every stage. */
@@ -217,7 +219,7 @@ export const packagePrice = (r: Round, pct: number): Cents => Math.round(postMon
 export function proRataPrice(s: GameState, st: Startup, mult = 1): Cents {
   const r = st.round;
   if (!r) return 0;
-  const before = (st.shareholders[s.holdingId] ?? 0) / r.sharesBefore;
+  const before = (r.youBefore ?? 0) / r.sharesBefore;
   return Math.round(before * r.raise * mult);
 }
 export const canLead = (s: GameState, st: Startup) => stakeIn(st, s.holdingId) >= SEAT_FROM;
@@ -356,6 +358,7 @@ export function runStartups(s: GameState, say: Say): void {
     // Quarterly: snapshot meters and maybe an exit.
     if ((s.week - st.foundedWeek) % 13 === 12) {
       st.history = [...st.history, { week: s.week, value: startupValue(st) }].slice(-20);
+      st.lastQuarter = meters(st);
       const sc = score(st);
       if (st.stage >= 4 && sc >= 70 && st.traction >= 68 && rng.chance(0.2)) { exitStartup(s, st, "listed", Math.round(startupValue(st) * 1.2), say); continue; }
       if (st.stage >= 2 && !st.board.meeting && rng.chance((0.01 + Math.max(0, sc - 50) / 400) * (1 + st.shopping * 2))) buyoutMeeting(s, st, rng, say);

@@ -212,7 +212,7 @@ function buildScene(game: GameState, city: string) {
   {
     const [x, y] = lm("hub");
     things.push({ key: "hub", depth: x + y + 1, node: <IsoBox key="hub" x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={20} color="#d9e8dc" /> });
-    pins.push({ key: "pHub", x: x + 0.5, y: y + 0.5, z: 32, icon: "🚀", tone: "locked", label: "Startup hub", place: { kind: "hub" } });
+    pins.push({ key: "pHub", x: x + 0.5, y: y + 0.5, z: 32, icon: "🚀", tone: "light", label: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length || undefined, place: { kind: "hub" } });
   }
 
   things.sort((a, b) => a.depth - b.depth);

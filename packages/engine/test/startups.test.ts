@@ -75,6 +75,7 @@ describe("startup hub", () => {
     st.shareholders.holding = st.sharesOutstanding * 0.25;
     st.sharesOutstanding *= 1.25;
     st.round!.sharesBefore = st.sharesOutstanding;
+    st.round!.youBefore = st.shareholders.holding;
     expect(proRataPrice(s, st, 2)).toBe(proRataPrice(s, st) * 2);
   });
 
