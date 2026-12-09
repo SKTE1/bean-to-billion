@@ -1,5 +1,6 @@
 import { refinanceRate } from "./finance";
 import { GOALS } from "./goals";
+import { execLocked } from "./execs";
 import { INSOLVENCY_WEEKS } from "./finance";
 import type { GameState } from "./types";
 
@@ -10,7 +11,7 @@ export type InboxLink =
   | { kind: "shop"; shopId: string }
   | { kind: "bank" }
   | { kind: "lease"; listingId: string }
-  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" };
+  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" };
 
 export interface InboxItem {
   id: string;
@@ -81,6 +82,10 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (l.prime && s.cities.includes(l.city)) {
       out.push({ id: `prime:${l.id}`, priority: "opportunity", icon: "🔑", title: "Prime spot for lease", text: `${l.address} — corners like this go fast.`, link: { kind: "lease", listingId: l.id } });
     }
+  }
+
+  if (!execLocked(s) && Object.keys(s.executives ?? {}).length === 0 && s.execCandidates.length > 0) {
+    out.push({ id: "csuite", priority: "opportunity", icon: "👔", title: "You can hire a C-suite", text: "Headhunters have shortlists for CFO, COO, CMO and CHRO.", link: { kind: "office", dept: "csuite" } });
   }
 
   // ── Info ──

@@ -66,3 +66,14 @@ Append-only. Each entry: date, decision, why.
   - **Goals**: Chapter 1 "The Founder" has 5 goals and Chapter 2 "The Chain" has 7, with progress bars. Goals are checked weekly and announced in the news. There are no cash rewards (realism).
   - Schema v10. Balance per city is the same as M3d (the simulation strategy doesn't hire advisors).
 - **2026-12-10 — Offices in every city (v0.8.1, schema v11).** `state.office` became `state.offices` (one per city) plus `hqCity`. Your first office is the head office; you can move the head office to any city where you have an office. Marketing and HR floors only help the cafés of their own city (their perk is local). Finance works company-wide, so you need only one Finance team. Rent and salaries use that city's prices. Every city map has an office tower: "Offices to let", "Regional office" or "Head office". The junior Growth Officer scouts the HQ city.
+- **2026-12-10 — M4a: C-suite (v0.9.0, schema v12).** There is a new office tab "C-suite" with four seats.
+  - **Unlock**: you need a head office (any office floor) and at least 3 cafés.
+  - **Candidates**: headhunters keep a shortlist of 3 per empty seat. Each candidate has skill 0.3–0.97, a career line, and is available for 4–9 weeks.
+  - **Pay**: salary is HQ-city barista wage × 40 h × (3 + 5·skill) + employer charges, about $1.7–2.6k/week in Lisbon. Hiring costs a signing bonus of 4 weeks' salary; firing costs 8 weeks' severance.
+  - **Effects**, scaled by skill and applied company-wide:
+    - CFO: −0.25–0.75% on loan rates and −3–10% corporate tax through tax planning.
+    - COO: −4–12% on ingredients and +2–8% service capacity.
+    - CMO: marketing works +15–40% harder and city brands grow faster.
+    - CHRO: happier staff (morale target +2–7%), better applicants, and rivals poach 25–60% less.
+  - **Balance**: executives pay off from roughly 8–10 cafés. They are a scale decision, not an automatic win.
+  - Implemented as direct hooks in finance, shop, rivals, talent and market.

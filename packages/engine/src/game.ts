@@ -12,6 +12,7 @@ import { newCredit, testCovenant, updateCredit } from "./credit";
 import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
+import { EXEC_INFO, cfoTaxCut, execSkill, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
@@ -74,6 +75,8 @@ export function newGame(opts: NewGameOptions): GameState {
     landPlots: [],
     offices: {},
     hqCity: opts.startCity,
+    executives: {},
+    execCandidates: [],
     applicants: [],
     managerCandidates: [],
     template: defaultTemplate(),
@@ -197,6 +200,11 @@ export function migrateState(s: GameState): GameState {
     s.hqCity = old?.city ?? s.startCity;
     delete (s as GameState & { office?: unknown }).office;
     s.schemaVersion = 11;
+  }
+  if (s.schemaVersion === 11) {
+    s.executives = {};
+    s.execCandidates = [];
+    s.schemaVersion = 12;
   }
   return s;
 }
@@ -395,6 +403,20 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "rentOfficeFloor": { const err = rentOfficeFloor(state, company, d.dept, d.city, (t) => news(t, "good")); if (err) warn(err); return; }
     case "closeOfficeFloor": { const err = closeOfficeFloor(state, company, d.dept, d.city); if (err) return warn(err); news(`Office floor in ${CITY_DATA[d.city].name} given up; deposit returned.`); return; }
     case "moveHq": { const err = moveHq(state, d.city); if (err) return warn(err); news(`Head office moved to ${CITY_DATA[d.city].name}.`, "good"); return; }
+    case "hireExecutive": {
+      const c = state.execCandidates.find((x) => x.id === d.candidateId);
+      const err = hireExecutive(state, company, d.candidateId);
+      if (err) return warn(err);
+      if (c) news(`${c.name} joins as ${EXEC_INFO[c.role].short}.`, "good");
+      return;
+    }
+    case "fireExecutive": {
+      const e = state.executives[d.role];
+      const err = fireExecutive(state, company, d.role);
+      if (err) return warn(err);
+      if (e) news(`${e.name} (${EXEC_INFO[d.role].short}) leaves with a severance package.`);
+      return;
+    }
     case "hireGrowthOfficer": {
       const err = hireGrowthOfficer(state, company, d.tier);
       if (err) return warn(err);
@@ -528,6 +550,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   payOffice(state, company, weekPnl);
   payGrowthOfficer(state, company, weekPnl);
+  payExecutives(state, company, weekPnl);
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
@@ -541,7 +564,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   if (endOfQuarter) {
     for (const e of Object.values(state.entities)) {
       if (e.kind !== "company") continue;
-      const { vat, tax } = quarterEnd(e, weekPnl);
+      const { vat, tax } = quarterEnd(e, weekPnl, e.id === state.mainCompanyId ? 1 - cfoTaxCut(execSkill(state, "cfo")) * (execSkill(state, "cfo") > 0 ? 1 : 0) : 1);
       news(`Quarter closed: paid ${Math.round(vat / 100).toLocaleString("en-US")} sales tax and ${Math.round(tax / 100).toLocaleString("en-US")} corporate tax.`);
       testCovenant(e, state.week, weekPnl, (t, tone) => news(t, tone));
     }
@@ -588,6 +611,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickRivals(state, cities, rng.rivals);
   tickApplicants(state, cities, rng.staff);
   tickManagerCandidates(state, cities, rng.staff);
+  tickExecCandidates(state, rng.staff);
   tickPoaching(state, rng.staff, (t, tone) => news(t, tone));
   tickGrowth(state, (t, tone) => news(t, tone));
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);

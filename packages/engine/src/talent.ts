@@ -2,6 +2,7 @@ import { cents } from "./money";
 import type { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import type { GameState, NewsItem, PoachOffer } from "./types";
+import { chroPoach } from "./execs";
 
 export const STAR_BIOS = [
   "Turned around six failing cafés for a global chain.",
@@ -40,7 +41,7 @@ export function tickPoaching(state: GameState, rng: Rng, say: (t: string, tone: 
     if (!chains.length) continue;
     const wage = CITIES[shop.city].baristaWageHourly;
     const underpaid = m.hourlyWage < cents(wage * marketWageMult(m.skill, m.star));
-    const p = 0.008 * m.skill * (underpaid ? 2.5 : 1) * (m.star ? 2 : 1);
+    const p = 0.008 * m.skill * (underpaid ? 2.5 : 1) * (m.star ? 2 : 1) * (state.executives?.chro ? chroPoach(state.executives.chro.skill) : 1);
     if (!rng.chance(p)) continue;
     const chain = rng.pick(chains);
     const offer: PoachOffer = {

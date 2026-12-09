@@ -2,7 +2,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -247,6 +247,29 @@ export interface GrowthOfficer {
   nextProposalWeek: number;
 }
 
+export type ExecRole = "cfo" | "coo" | "cmo" | "chro";
+
+/** A member of the C-suite. Their skill scales company-wide effects. */
+export interface Executive {
+  id: string;
+  role: ExecRole;
+  name: string;
+  skill: number;
+  salaryWeek: Cents;
+  bio: string;
+  hiredWeek: number;
+}
+
+export interface ExecCandidate {
+  id: string;
+  role: ExecRole;
+  name: string;
+  skill: number;
+  salaryWeek: Cents;
+  bio: string;
+  weeksLeft: number;
+}
+
 /** A ready-to-sign expansion plan from the Growth Officer. */
 export interface Proposal {
   id: string;
@@ -479,6 +502,8 @@ export interface GameState {
   /** Office space per city; the head office is in hqCity. */
   offices: Partial<Record<CityId, OfficeState>>;
   hqCity: CityId;
+  executives: Partial<Record<ExecRole, Executive>>;
+  execCandidates: ExecCandidate[];
   applicants: Applicant[];
   managerCandidates: ManagerCandidate[];
   template: ChainTemplate;
@@ -549,7 +574,9 @@ export type Decision =
   | { type: "setTemplate"; template: Partial<ChainTemplate> }
   | { type: "rentOfficeFloor"; dept: Department; city: CityId }
   | { type: "closeOfficeFloor"; dept: Department; city: CityId }
-  | { type: "moveHq"; city: CityId };
+  | { type: "moveHq"; city: CityId }
+  | { type: "hireExecutive"; candidateId: string }
+  | { type: "fireExecutive"; role: ExecRole };
 
 export interface ReportLine {
   label: string;

@@ -49,10 +49,11 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
 }
 
 export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5): number {
-  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0));
+  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0) - (entity.id === state.mainCompanyId && hasExec(state, "cfo") ? cfoRateCut(execSkill(state, "cfo")) : 0));
 }
 
 import { hasDept } from "./office";
+import { cfoRateCut, execSkill, hasExec } from "./execs";
 export { hasDept };
 
 // ───────────────────────── Credit line (kaskrediet) ─────────────────────────
@@ -179,7 +180,7 @@ export function chargeOverdraft(entity: Entity, weekPnl: Partial<Record<Account,
  * Quarter end: settle VAT with the tax office and pay corporate income tax
  * on the quarter's profit, using loss carry-forward.
  */
-export function quarterEnd(entity: Entity, weekPnl: Partial<Record<Account, Cents>>): { vat: Cents; tax: Cents } {
+export function quarterEnd(entity: Entity, weekPnl: Partial<Record<Account, Cents>>, taxFactor = 1): { vat: Cents; tax: Cents } {
   const vat = -entity.ledger.vat_payable;
   if (vat !== 0) post(entity, [["vat_payable", vat], ["cash", -vat]]);
 
@@ -190,7 +191,7 @@ export function quarterEnd(entity: Entity, weekPnl: Partial<Record<Account, Cent
   } else {
     const offset = Math.min(profit, entity.taxLossCarryforward);
     entity.taxLossCarryforward -= offset;
-    tax = mulRate(profit - offset, CITIES[entity.hqCity].corporateTax);
+    tax = mulRate(profit - offset, CITIES[entity.hqCity].corporateTax * taxFactor);
     if (tax > 0) expense(entity, "corporate_tax", tax, weekPnl);
   }
   entity.quarterPnl = {};

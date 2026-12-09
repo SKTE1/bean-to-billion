@@ -6,6 +6,7 @@ import { SEGMENTS, SEGMENT_IDS } from "./data/segments";
 import { RIVAL_CHAINS, type RivalChainDef } from "./data/rivals";
 import { monthOf } from "./calendar";
 import { economyDemand } from "./economy";
+import { cmoBrand } from "./execs";
 import type { CityId, CityMarket, DistrictState, GameState, NewsItem, RivalChain, RivalStore, SegmentId, Shop } from "./types";
 
 const DEF = Object.fromEntries(RIVAL_CHAINS.map((d) => [d.id, d])) as Record<string, RivalChainDef>;
@@ -187,7 +188,8 @@ function tickBrand(state: GameState, city: CityId): void {
   const avgAw = open.reduce((a, s) => a + s.awareness, 0) / open.length;
   const priceLevel = CITIES[city].cappuccinoPrice / 4;
   const mkt = open.reduce((a, s) => a + s.marketingPerWeek, 0) / 100 / (100 * priceLevel);
-  const target = Math.min(0.92, avgAw * (1 - Math.exp(-open.length / 2.5)) + 0.12 * Math.min(1, Math.log1p(mkt) / 3));
+  const cmo = state.executives?.cmo ? cmoBrand(state.executives.cmo.skill) : 0;
+  const target = Math.min(0.92, avgAw * (1 - Math.exp(-open.length / 2.5)) + 0.12 * Math.min(1, Math.log1p(mkt) / 3) + cmo);
   state.brand[city] = Math.round((cur + (target - cur) * 0.08) * 1000) / 1000;
 }
 

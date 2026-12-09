@@ -337,3 +337,5 @@ small.block { display: block; }
 .goal.done .goal-check { background: var(--pos); border-color: var(--pos); color: #fff; }
 .goal.done .small { color: var(--muted); text-decoration: line-through; }
 .meter.thin { display: block; height: 5px; margin-top: 5px; }
+.exec-cand { border-top: 1px solid var(--line); padding: 10px 0 4px; display: flex; flex-direction: column; gap: 5px; }
+.exec-cand .mini { align-self: flex-start; }
