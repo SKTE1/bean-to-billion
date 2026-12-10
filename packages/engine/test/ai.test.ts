@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+
+const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
+const LOG: string[] = [];
+
+function rich(): GameState {
+  const s = newGame({ seed: 11, startCity: "lisbon", playerName: "T", companyName: "Bean" });
+  post(s.entities[s.mainCompanyId]!, [["cash", 600_000_000_00], ["equity_capital", -600_000_000_00]]);
+  return s;
+}
+
+describe("AI lab", () => {
+  it("unlocks at a $250M company", () => {
+    const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "Bean" });
+    expect(aiBlocked(s, valuation(s).equity)).toMatch(/worth/);
+    expect(aiBlocked(rich(), valuation(rich()).equity)).toBeNull();
+  });
+
+  it("hires, trains, releases, sells API access, licenses to the group and can be sold", () => {
+    let s = rich();
+    s = applyInstant(s, [{ type: "foundAi", name: "Bean AI", capital: 300_000_000_00 }]).state;
+    expect(aiCo(s)).toBeTruthy();
+    const cands = aiCandidates(s);
+    s = applyInstant(s, [{ type: "hireResearcher", candidateId: cands[0]!.id, scientist: true }, ...cands.slice(1).map((c) => ({ type: "hireResearcher" as const, candidateId: c.id }))]).state;
+    expect(s.ai!.scientist).toBeTruthy();
+    expect(s.ai!.researchers.length).toBe(4);
+    s = applyInstant(s, [{ type: "setAi", patch: { gpusRented: 4000, license: true } }, { type: "buildDatacenter", city: "lisbon", gpus: 2000 }]).state;
+    const start = s.week;
+    for (let i = 0; i < 6; i++) s = resolveWeek(s, []).state;
+    for (const c of aiCandidates(s).slice(0, 3)) s = applyInstant(s, [{ type: "hireResearcher", candidateId: c.id }]).state;
+    for (let i = 0; i < 100 && !bestModel(s); i++) s = resolveWeek(s, []).state;
+    const m1 = bestModel(s)!;
+    expect(m1).toBeTruthy();
+    LOG.push(`first model ${m1.name} ${m1.score} after ${m1.week - start} wk; rivals ${s.ai!.rivals.map((r) => r.score).join(",")}; expected frontier ${expectedScore(s.ai!, "frontier")}`);
+    for (let i = 0; i < 104; i++) {
+      s = resolveWeek(s, []).state;
+      const offer = s.ai?.deals.find((d) => d.status === "offer");
+      if (offer) s = applyInstant(s, [{ type: "answerDeal", dealId: offer.id, accept: true }]).state;
+    }
+    const a = s.ai!;
+    const y = a.history.slice(-52);
+    const M = (c: number) => `$${Math.round(c / 1e8)}M`;
+    LOG.push(`after 2y: models ${a.models.map((m) => m.score).join(",")}; rivals ${a.rivals.map((r) => r.score).join(",")}; gpus ${a.history.at(-1)!.gpus}; api/yr ${M(y.reduce((x, k) => x + k.apiRevenue, 0))}; deals/yr ${M(y.reduce((x, k) => x + k.dealRevenue, 0))}; profit/yr ${M(y.reduce((x, k) => x + k.profit, 0))}; share ${y.at(-1)!.share}; value ${M(aiValue(s))}; cash ${M(aiCo(s)!.ledger.cash)}; deals ${a.deals.length}`);
+    expect(a.models.length).toBeGreaterThan(1);
+    expect(sum(s)).toBe(0);
+    // Takeover.
+    s.ai!.takeover = { buyer: "Halcyon Labs", price: 900_000_000_00, expires: s.week + 2 };
+    const cash = s.entities[s.mainCompanyId]!.ledger.cash;
+    s = applyInstant(s, [{ type: "answerTakeover", accept: true }]).state;
+    expect(s.ai).toBeUndefined();
+    expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(cash + 900_000_000_00);
+    expect(sum(s)).toBe(0);
+    s = resolveWeek(s, []).state;
+  });
+});

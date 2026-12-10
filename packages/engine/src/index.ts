@@ -38,3 +38,4 @@ export * from "./stats";
 export * from "./restaurant";
 export * from "./property";
 export * from "./hotel";
+export * from "./ai";

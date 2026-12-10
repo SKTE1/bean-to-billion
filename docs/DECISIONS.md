@@ -264,3 +264,12 @@ Append-only. Each entry: date, decision, why.
   - **Demand.** Leisure guests come from the district's tourists and well-off locals, scaled by city tourism and the season. Business guests come from office workers, scaled by the economy. Your own rooms nearby dampen demand.
   - **Running a hotel.** Price level and seasonal pricing (up to +25% in high season, −20% in low), staff against the advice, marketing, and a manager from candidates. The C-suite takes over as with restaurants: the CHRO hires managers, the CMO sets prices and marketing, the CFO tops up cash. Facilities can be added later (8 weeks of works).
   - **Calibration, Lisbon, 1,200 m², 7 floors.** Operating profit on land plus build: about 6.5–8.5% in the old town, business district and shopping street. Residential areas and the university quarter run at a loss.
+
+## v0.22.0 — AI lab
+- New group company (100% owned), unlocks at $250M company value, minimum $20M start capital. Own map pin "AI lab" (🤖).
+- Compute: rent GPUs per week ($340 each) or build datacenters (2k/8k/25k GPUs, ~$38K per GPU, 30–52 weeks, a quarter up front, $55/GPU/week to run, written off over 4 years).
+- Researchers (skill, specialty, salary) build research points; a Chief Scientist (salary ×1.5) sets focus, API price and training runs (locks those controls).
+- Training runs (small → frontier, 5k–200k GPU-weeks): score = size + research since last model + generation bonus, ± luck. Research resets on release.
+- Revenue: API market ($25M/week, +30%/yr) shared by score vs four rival labs and price, capped by serving GPUs; enterprise contracts reserve GPUs; licence to your own companies (up to 8% fewer staff hours, 2.5% more sales, lab charges 30% of the gain; eliminated in group totals).
+- Rivals may bid to buy the lab (1.3–1.8× value); accepting removes the lab and pays your company.
+- Value: revenue run-rate × multiple from leaderboard position (3–12×), at least its assets. Schema 30.

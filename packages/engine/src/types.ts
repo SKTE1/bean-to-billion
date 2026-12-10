@@ -6,13 +6,14 @@ import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
 import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyState } from "./property";
 import type { FacilityId, Hotel, HotelDesign, HotelPatch, HotelState } from "./hotel";
+import type { AiPatch, AiState, RunSize } from "./ai";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -55,7 +56,7 @@ export interface Entity {
   id: EntityId;
   name: string;
   kind: "holding" | "company";
-  sector: "holding" | "coffee" | "dining" | "property" | "hotels";
+  sector: "holding" | "coffee" | "dining" | "property" | "hotels" | "ai";
   hqCity: CityId;
   /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
@@ -665,6 +666,8 @@ export interface GameState {
   property?: PropertyState;
   hotelGroup?: HotelState;
   hotels?: Record<string, Hotel>;
+  ai?: AiState;
+  aiSold?: { buyer: string; price: Cents; week: number; name: string };
   buildings?: Record<string, Building>;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
@@ -786,6 +789,17 @@ export type Decision =
   | { type: "hireHotelGm"; hotelId: string; candidateId: string | null }
   | { type: "addFacility"; hotelId: string; facility: FacilityId }
   | { type: "hotelsUpstream"; on: boolean }
+  | { type: "foundAi"; name: string; capital: Cents }
+  | { type: "fundAi"; amount: Cents }
+  | { type: "aiUpstream"; on: boolean }
+  | { type: "setAi"; patch: AiPatch }
+  | { type: "hireResearcher"; candidateId: string; scientist?: boolean }
+  | { type: "fireResearcher"; researcherId: string }
+  | { type: "startTraining"; size: RunSize }
+  | { type: "cancelTraining" }
+  | { type: "buildDatacenter"; city: CityId; gpus: number }
+  | { type: "answerDeal"; dealId: string; accept: boolean }
+  | { type: "answerTakeover"; accept: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }

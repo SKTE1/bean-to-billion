@@ -18,7 +18,7 @@ const ZONES: Zone[][] = [
 ];
 
 /** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
-const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property" | "hotels", [number, number, number, number]> = {
+const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property" | "hotels" | "ai", [number, number, number, number]> = {
   office: [2, 1, 1, 1],
   bank: [3, 0, 0, 2],
   exchange: [2, 0, 1, 1],
@@ -28,6 +28,7 @@ const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" 
   dining: [2, 2, 2, 2],
   property: [2, 2, 0, 0],
   hotels: [2, 1, 2, 0],
+  ai: [1, 1, 2, 2],
 };
 
 const PALETTE: Record<DistrictKind, { walls: string[]; h: [number, number] }> = {
@@ -299,6 +300,13 @@ function buildScene(game: GameState, city: string) {
     const mine = !!game.hotelGroup;
     things.push({ key: "hotelsHq", depth: x + y + 1, node: <g key="hotelsHq"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={40} color={mine ? "#3f6fb5" : "#e6e9f2"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={40} color="#f4f1ea" /></g> });
     pins.push({ key: "pHotels", x: x + 0.5, y: y + 0.5, z: 52, icon: "🏨", tone: mine ? "dark" : "light", label: mine ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
+  }
+  if (city === (game.ai ? game.entities[game.ai.companyId]?.hqCity ?? city : game.hqCity ?? game.startCity)) {
+    const [x, y] = lm("ai");
+    const mine = !!game.ai;
+    const badge = game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (game.ai.takeover ? 1 : 0) : 0;
+    things.push({ key: "aiLab", depth: x + y + 1, node: <g key="aiLab"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={28} color={mine ? "#5b3fb0" : "#e4e0f0"} /><IsoBox x={x + 0.2} y={y + 0.2} w={0.6} d={0.6} h={8} z={28} color={mine ? "#7a5fd0" : "#f0edf7"} /></g> });
+    pins.push({ key: "pAi", x: x + 0.5, y: y + 0.5, z: 46, icon: "🤖", tone: mine ? "dark" : "light", badge: badge || undefined, label: mine ? "AI lab" : "AI", place: { kind: "ai" } });
   }
   if (city === (game.hqCity ?? game.startCity)) {
     const [x, y] = lm("law");
