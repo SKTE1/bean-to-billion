@@ -228,3 +228,14 @@ Append-only. Each entry: date, decision, why.
     | Lisbon | 6.2% | +9% |
     | Paris | 6.8% | +28% (cap) |
     | New York | 7.3% | +30% (cap) |
+- **2026-12-10 — v0.20.1: demand and projected profit for property.** The player asked to see whether there is demand (homes, offices) or a crowd (malls), and what a composition would earn.
+  - **Demand per district and kind** (`demandFor`), shown as Very high / High / Medium / Low with a reason.
+    - Homes and offices: how well the district's people match the layout. Homes also do a little better on quieter streets.
+    - Malls: the daily crowd passing by (footfall / 15k), and who it is.
+    - All kinds: the economy (offices swing 1.5×) and how much of the same you already have there (each 20k m² × city size halves it).
+    - Demand now drives rent (×0.7–1.12) and how full a building gets. This replaces the fixed district fit.
+  - **District rents are damped:** homes ^0.3 and offices ^0.5 of the district rent multiplier, malls ^0.8. Each mall floor up earns 15% less.
+  - **Layouts** (number of units): studios, flats or family homes; small suites or whole floors; boutiques or big stores. Each has its own unit size, rent per m², occupancy, running costs and the people who want it.
+  - **Designer.** The demand card sits on top and picks the best kind and layout. Below it a projected-profit card: rent, running costs, NOI, depreciation, corporate tax, profit a year, yield, payback years, value against cost, and a 12-year cash curve including the build. It updates with every choice of kind, layout, style, floors and options.
+  - **Plot page.** "What it could earn": for each kind, the best layout at Standard style and its profit and yield before you buy, plus the demand card.
+  - **Calibration, Lisbon, 1,000 m², 6 floors.** Offices in the business district 8%; boutiques on the shopping street 7.6%; studios near the university 6.6%; flats in a residential area 5.2%. Poor matches (offices at the university, a mall in a residential area) yield 2–2.5%.

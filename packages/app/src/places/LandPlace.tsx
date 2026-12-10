@@ -1,6 +1,7 @@
 import { CITIES, type BestUse, type DistrictKind, type LandPlot } from "@b2b/engine";
 import { useApp } from "../store";
-import { TRANSFER_TAX, propertyCo } from "@b2b/engine";
+import { KINDS, LAYOUTS, LAYOUTS_FOR, TRANSFER_TAX, demandFor, designForecast, propertyCo, type BuildingKind } from "@b2b/engine";
+import { DemandCard } from "./PropertyPlace";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { usd0 } from "../lib/format";
 
@@ -26,33 +27,18 @@ export function PlotPlace({ plotId }: { plotId: string }) {
   const plot = game.landPlots.find((p) => p.id === plotId);
   if (!plot) return <PlaceFrame title="Land"><p className="small muted">This plot has been sold.</p></PlaceFrame>;
   const d = game.districts[plot.districtId]!;
-  const best = USE_INFO[plot.bestUse];
-  const uses = (Object.keys(USE_INFO) as BestUse[]).sort((a, b) => FIT[d.kind][b] - FIT[d.kind][a]);
   return (
     <PlaceFrame title={plot.address} subtitle={`${d.name} · ${plot.sizeM2.toLocaleString("en-US")} m² of land`} icon="🏗️"
       footer={<BuyLand plotId={plot.id} price={plot.price} />}>
       <section className="stack">
-        <div className="card highlight">
-          <div className="tiny muted">Best project for this plot</div>
-          <strong>{best.icon} {best.label}</strong>
-          <p className="small muted">{best.why}</p>
-        </div>
+        <QuickIdeas plot={plot} />
         <div className="card">
           <div className="row between small"><span className="muted">Asking price</span><b>{usd0(plot.price)}</b></div>
           <div className="row between small"><span className="muted">Per m²</span><span>{usd0(Math.round(plot.price / plot.sizeM2))}</span></div>
           <div className="row between small"><span className="muted">On the market for</span><span>{plot.weeksLeft} more week{plot.weeksLeft === 1 ? "" : "s"}</span></div>
           <div className="row between small"><span className="muted">District foot traffic</span><span>{(d.footfall / 1000).toFixed(1)}k/day</span></div>
         </div>
-        <div className="card">
-          <strong>Project fit</strong>
-          {uses.map((u) => (
-            <div key={u} className="fit-row">
-              <span className="small">{USE_INFO[u].icon} {USE_INFO[u].label}</span>
-              <div className="meter"><span style={{ width: `${Math.round(FIT[d.kind][u] * 100)}%` }} /></div>
-            </div>
-          ))}
-          <p className="tiny muted">You can build any project; the better the fit, the higher the rents and the lower the vacancy.</p>
-        </div>
+        <DemandCard districtId={plot.districtId} />
       </section>
     </PlaceFrame>
   );
@@ -88,4 +74,25 @@ function BuyLand({ plotId, price }: { plotId: string; price: number }) {
   if (!e) return <button className="btn ghost" onClick={() => open({ kind: "property" })}>Buy & develop<span className="btn-sub">Found a property company first (🏢 Property pin)</span></button>;
   if (e.ledger.cash < total) return <button className="btn ghost" onClick={() => open({ kind: "property" })}>{e.name} is {usd0(total - e.ledger.cash)} short<span className="btn-sub">Move money in from your coffee company</span></button>;
   return <button className="btn primary" onClick={() => { const id = `bld${game.nextId}`; if (act({ type: "buyLand", plotId })) open({ kind: "building", buildingId: id }); }}>Buy the land · {usd0(total)}<span className="btn-sub">Price + {Math.round(TRANSFER_TAX * 100)}% transfer tax, paid by {e.name}</span></button>;
+}
+
+/** What the best simple project of each kind would earn here: an idea before you buy. */
+function QuickIdeas({ plot }: { plot: LandPlot }) {
+  const game = useApp((s) => s.game)!;
+  const price = plot.price + Math.round(plot.price * TRANSFER_TAX);
+  const ideas = (Object.keys(KINDS) as BuildingKind[]).map((kind) => {
+    const layout = LAYOUTS_FOR[kind].map((l) => ({ l, sc: demandFor(game, plot.districtId, kind, l).score })).sort((x, y) => y.sc - x.sc)[0]!.l;
+    const floors = kind === "mall" ? 2 : 6;
+    return { kind, layout, floors, f: designForecast(game, { ...plot, price }, { kind, tier: 2, floors, modules: kind === "mall" ? [] : ["lift"], layout }) };
+  }).sort((a, b) => b.f.yieldPct - a.f.yieldPct);
+  return (
+    <div className="card highlight">
+      <strong>💡 What it could earn</strong>
+      <p className="tiny muted">Standard style, 6 floors (malls 2), land at {usd0(price)} with tax. Tune it after buying.</p>
+      {ideas.map(({ kind, layout, f }, i) => (
+        <div key={kind} className="row between small"><span>{i === 0 ? "⭐ " : ""}{KINDS[kind].icon} {LAYOUTS[layout].label}<br /><small className="muted">{f.units} units · build {usd0(f.total)} · demand {f.demand.label.toLowerCase()}</small></span>
+          <span className="right"><b className={f.profitYear >= 0 ? "pos" : "neg"}>{usd0(f.profitYear)}/yr</b><br /><small className="muted">{(f.yieldPct * 100).toFixed(1)}% yield</small></span></div>
+      ))}
+    </div>
+  );
 }

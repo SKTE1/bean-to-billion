@@ -2,10 +2,10 @@ import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
-import { STREET_NAMES } from "./data/districts";
+import { DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
 import { economyDemand } from "./economy";
 import { annuityWeeklyPayment, loanRate } from "./finance";
-import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, Story } from "./types";
+import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, SegmentId, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 type Pnl = Partial<Record<Account, Cents>>;
@@ -14,6 +14,7 @@ type Pnl = Partial<Record<Account, Cents>>;
 
 export type BuildingKind = "residential" | "office" | "mall";
 export type BuildingTier = 1 | 2 | 3 | 4;
+export type Layout = "studios" | "flats" | "family" | "suites" | "floors" | "boutiques" | "anchors";
 export type ModuleId = "lift" | "gym" | "parking" | "concierge" | "green_roof" | "conference" | "food_court" | "cinema";
 
 export interface BuildingWeek { week: number; occupancy: number; rent: Cents; noi: Cents }
@@ -34,6 +35,8 @@ export interface Building {
   /** Lettable floor area. */
   m2: number;
   modules: ModuleId[];
+  /** How the space is cut up (studios, suites, boutiques…). */
+  layout?: Layout;
   /** 1 = the going rent for this kind of space here. */
   rentLevel: number;
   occupancy: number;
@@ -55,7 +58,7 @@ export interface Building {
 
 export interface BuildingListing {
   id: string; city: CityId; districtId: string; address: string; kind: BuildingKind; tier: BuildingTier;
-  landM2: number; floors: number; m2: number; modules: ModuleId[]; occupancy: number; price: Cents; weeksLeft: number; age: number;
+  landM2: number; floors: number; m2: number; modules: ModuleId[]; occupancy: number; price: Cents; weeksLeft: number; age: number; layout?: Layout;
 }
 
 export interface PropertyState {
@@ -78,9 +81,9 @@ export const KINDS: Record<BuildingKind, {
   label: string; icon: string; text: string; rentVsRetail: number; buildM2: number; maxFloors: number; coverage: number;
   occupancy: number; opex: number; capRate: number; elasticity: number; modules: ModuleId[];
 }> = {
-  residential: { label: "Apartments", icon: "🏘️", text: "Homes to rent: steady demand, low vacancy, modest rents.", rentVsRetail: 0.5, buildM2: 1900, maxFloors: 12, coverage: 0.55, occupancy: 0.96, opex: 0.22, capRate: 0.05, elasticity: 1.2, modules: ["lift", "gym", "parking", "concierge", "green_roof"] },
-  office: { label: "Offices", icon: "🏢", text: "Desks for companies: higher rents, but empty floors when the economy turns.", rentVsRetail: 0.62, buildM2: 2200, maxFloors: 20, coverage: 0.6, occupancy: 0.9, opex: 0.18, capRate: 0.06, elasticity: 1.6, modules: ["lift", "parking", "conference", "gym", "green_roof"] },
-  mall: { label: "Shopping mall", icon: "🛍️", text: "Shop units around a crowd: the best rents, the highest running costs.", rentVsRetail: 0.72, buildM2: 2000, maxFloors: 4, coverage: 0.75, occupancy: 0.9, opex: 0.28, capRate: 0.065, elasticity: 1.4, modules: ["parking", "food_court", "cinema", "green_roof"] },
+  residential: { label: "Apartments", icon: "🏘️", text: "Homes to rent: steady demand, low vacancy, modest rents.", rentVsRetail: 0.58, buildM2: 1900, maxFloors: 12, coverage: 0.55, occupancy: 0.96, opex: 0.22, capRate: 0.05, elasticity: 1.2, modules: ["lift", "gym", "parking", "concierge", "green_roof"] },
+  office: { label: "Offices", icon: "🏢", text: "Desks for companies: higher rents, but empty floors when the economy turns.", rentVsRetail: 0.7, buildM2: 2200, maxFloors: 20, coverage: 0.6, occupancy: 0.9, opex: 0.18, capRate: 0.06, elasticity: 1.6, modules: ["lift", "parking", "conference", "gym", "green_roof"] },
+  mall: { label: "Shopping mall", icon: "🛍️", text: "Shop units around a crowd: the best rents, the highest running costs.", rentVsRetail: 0.8, buildM2: 2000, maxFloors: 4, coverage: 0.75, occupancy: 0.9, opex: 0.28, capRate: 0.065, elasticity: 1.4, modules: ["parking", "food_court", "cinema", "green_roof"] },
 };
 
 export const TIERS: Record<BuildingTier, { label: string; cost: number; rent: number; occupancy: number }> = {
@@ -101,6 +104,54 @@ export const MODULES: Record<ModuleId, { label: string; icon: string; fixed: num
   food_court: { label: "Food court", icon: "🍜", fixed: 600_000, perM2: 20, rent: 0.07, occupancy: 0.04, upkeep: 0.05 },
   cinema: { label: "Cinema", icon: "🎬", fixed: 1_500_000, perM2: 10, rent: 0.08, occupancy: 0.03, upkeep: 0.05 },
 };
+
+/** Ways to cut up a building: unit size, rent per m², who wants it. */
+export const LAYOUTS: Record<Layout, { kind: BuildingKind; label: string; unit: string; unitM2: number; rent: number; occupancy: number; opex: number; text: string; wants: Partial<Record<SegmentId, number>>; footfall?: number }> = {
+  studios: { kind: "residential", label: "Studios", unit: "studio", unitM2: 35, rent: 1.15, occupancy: -0.01, opex: 0.03, text: "Small and pricey per m²: students and young workers.", wants: { students: 1, office: 0.7, snobs: 0.5, tourists: 0.3, families: 0.05 } },
+  flats: { kind: "residential", label: "Flats", unit: "flat", unitM2: 70, rent: 1, occupancy: 0, opex: 0, text: "Two bedrooms: suits most people.", wants: { students: 0.4, office: 0.8, snobs: 0.6, families: 0.7, tourists: 0.1 } },
+  family: { kind: "residential", label: "Family homes", unit: "home", unitM2: 110, rent: 0.98, occupancy: 0.02, opex: -0.02, text: "Large homes: families stay for years.", wants: { families: 1.1, office: 0.4, snobs: 0.3, students: 0.05 } },
+  suites: { kind: "office", label: "Small suites", unit: "suite", unitM2: 120, rent: 1.1, occupancy: -0.02, opex: 0.03, text: "Rooms for small firms: higher rent, more turnover.", wants: { office: 0.9, snobs: 0.7, students: 0.3, tourists: 0.1 } },
+  floors: { kind: "office", label: "Whole floors", unit: "floor", unitM2: 0, rent: 1, occupancy: 0.02, opex: -0.01, text: "One company per floor: long leases at a lower rent.", wants: { office: 1.05, snobs: 0.3 } },
+  boutiques: { kind: "mall", label: "Boutiques", unit: "shop", unitM2: 80, rent: 1.1, occupancy: -0.02, opex: 0.02, text: "Many small shops: best rents, but they need a crowd.", wants: { tourists: 1, families: 0.8, students: 0.7, snobs: 0.6, office: 0.4 }, footfall: 1 },
+  anchors: { kind: "mall", label: "Big stores", unit: "store", unitM2: 1200, rent: 0.82, occupancy: 0.05, opex: -0.03, text: "A few large stores: lower rent, steady and full.", wants: { families: 1, office: 0.6, students: 0.5, tourists: 0.5, snobs: 0.3 }, footfall: 0.5 },
+};
+export const LAYOUTS_FOR: Record<BuildingKind, Layout[]> = { residential: ["studios", "flats", "family"], office: ["suites", "floors"], mall: ["boutiques", "anchors"] };
+export const layoutOf = (b: Pick<Building, "kind" | "layout">): Layout | null => (b.kind === "retail" ? null : b.layout ?? (b.kind === "residential" ? "flats" : b.kind === "office" ? "floors" : "boutiques"));
+export const unitsOf = (b: Pick<Building, "kind" | "layout" | "m2" | "floors">) => {
+  const l = layoutOf(b);
+  if (!l) return 1;
+  return LAYOUTS[l].unitM2 ? Math.max(1, Math.floor(b.m2 / LAYOUTS[l].unitM2)) : Math.max(1, b.floors);
+};
+
+export interface Demand { score: number; label: "Very high" | "High" | "Medium" | "Low"; footfall: number; why: string; supplyM2: number }
+
+/**
+ * How much demand there is for this kind of space in a district: who lives
+ * and works there (the district's mix), the passing crowd (for malls), the
+ * economy, and how much of it you have already built there.
+ */
+export function demandFor(s: GameState, districtId: string, kind: BuildingKind, layout?: Layout, exclude?: string): Demand {
+  const d = s.districts[districtId]!;
+  const lay = LAYOUTS[layout ?? layoutOf({ kind, layout: undefined })!];
+  const mix = DISTRICT_TEMPLATES[d.kind].segmentMix;
+  const fit = (Object.entries(lay.wants) as [SegmentId, number][]).reduce((a, [seg, w]) => a + (mix[seg] ?? 0) * w, 0);
+  const seg: SegmentId = kind === "office" ? "office" : kind === "residential" ? "families" : "tourists";
+  const econ = clamp(economyDemand(s, d.city, seg), 0.8, 1.15);
+  const crowd = d.footfall / 15000;
+  const supplyM2 = buildings(s).filter((b) => b.id !== exclude && b.districtId === districtId && b.kind === kind && b.status !== "land").reduce((a, b) => a + b.m2, 0);
+  const room = 20000 * CITIES[d.city].sizeFactor;
+  const supply = 1 / (1 + supplyM2 / room);
+  let score: number;
+  if (kind === "mall") score = Math.pow(crowd, lay.footfall ?? 0.7) * (0.5 + fit) * 0.9;
+  else score = (fit / (kind === "office" ? 0.62 : 0.6)) * (kind === "residential" ? 0.85 + 0.15 * Math.min(1.5, 1 / Math.max(0.5, crowd)) : 1);
+  score = clamp(score * (1 + (econ - 1) * (kind === "office" ? 1.5 : 0.8)) * supply, 0.15, 1.5);
+  const label = score >= 1.1 ? "Very high" : score >= 0.85 ? "High" : score >= 0.6 ? "Medium" : "Low";
+  const top = (Object.entries(mix) as [SegmentId, number][]).sort((a, b) => b[1] * (lay.wants[b[0]] ?? 0) - a[1] * (lay.wants[a[0]] ?? 0))[0]![0];
+  const why = kind === "mall"
+    ? `${Math.round(d.footfall / 100) / 10}k people a day pass by${supplyM2 ? `; you already have ${supplyM2.toLocaleString("en-US")} m² of shops here` : ""}`
+    : `Most interest from ${({ students: "students", office: "office workers", tourists: "visitors", snobs: "well-off locals", families: "families" } as Record<SegmentId, string>)[top]}${supplyM2 ? `; you already have ${supplyM2.toLocaleString("en-US")} m² of this here` : ""}${econ < 0.97 ? "; the economy is weak" : econ > 1.03 ? "; the economy is strong" : ""}`;
+  return { score, label, footfall: d.footfall, why, supplyM2 };
+}
 
 /** How well each kind of building fits a district (0..1). */
 export const FIT: Record<DistrictState["kind"], Record<BuildingKind, number>> = {
@@ -125,12 +176,19 @@ const fitOf = (s: GameState, b: Pick<Building, "districtId" | "kind">) =>
   b.kind === "retail" ? 0.8 : FIT[s.districts[b.districtId]?.kind ?? "residential"][b.kind];
 
 /** Going rent per lettable m² per month (dollars) for a kind and tier in a district. */
-export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules">): number {
+export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules" | "layout"> & { id?: string; floors?: number }): number {
   const c = CITIES[b.city];
   const d = s.districts[b.districtId];
   const base = b.kind === "retail" ? c.retailRentM2Month : c.retailRentM2Month * KINDS[b.kind].rentVsRetail;
   const mods = b.modules.reduce((a, m) => a + MODULES[m].rent, 0);
-  return base * (d?.rentMultiplier ?? 1) * TIERS[b.tier].rent * (0.8 + 0.25 * fitOf(s, b)) * (1 + mods);
+  if (b.kind === "retail") return base * (d?.rentMultiplier ?? 1) * TIERS[b.tier].rent * (0.8 + 0.25 * fitOf(s, b)) * (1 + mods);
+  const lay = layoutOf(b)!;
+  const dem = demandFor(s, b.districtId, b.kind, lay, b.id).score;
+  // Homes and offices vary less from district to district than shop rents do.
+  const local = Math.pow(d?.rentMultiplier ?? 1, b.kind === "residential" ? 0.3 : b.kind === "office" ? 0.5 : 0.8);
+  // Shoppers thin out on each floor up.
+  const upstairs = b.kind === "mall" && b.floors ? Array.from({ length: b.floors }, (_, i) => Math.pow(0.85, i)).reduce((a, x) => a + x, 0) / b.floors : 1;
+  return base * local * upstairs * TIERS[b.tier].rent * LAYOUTS[lay].rent * (0.7 + 0.3 * Math.min(1.4, dem)) * (1 + mods);
 }
 
 /** Rent the whole building would bring in a week, fully let. */
@@ -143,7 +201,10 @@ export function targetOccupancy(s: GameState, b: Building): number {
   const econ = clamp(economyDemand(s, b.city, seg), 0.8, 1.15);
   const mods = b.modules.reduce((a, m) => a + MODULES[m].occupancy, 0);
   const price = 1 - k.elasticity * (b.rentLevel - 1);
-  return clamp(k.occupancy * price * (0.88 + 0.12 * fitOf(s, b)) * (1 + (econ - 1) * (b.kind === "office" ? 1.5 : 0.8)) + mods + TIERS[b.tier].occupancy, 0.2, 0.99);
+  const lay = layoutOf(b)!;
+  const dem = demandFor(s, b.districtId, b.kind, lay, b.id).score;
+  void econ;
+  return clamp(k.occupancy * price * (0.72 + 0.28 * Math.min(1.15, dem)) + mods + TIERS[b.tier].occupancy + LAYOUTS[lay].occupancy, 0.15, 0.99);
 }
 
 const capRate = (b: Pick<Building, "city" | "kind">) =>
@@ -159,7 +220,7 @@ export function moduleCost(city: CityId, m: ModuleId, m2: number): Cents {
   return cents((MODULES[m].fixed + MODULES[m].perM2 * m2) * CITIES[city].constructionIndex);
 }
 
-export interface Design { kind: BuildingKind; tier: BuildingTier; floors: number; modules: ModuleId[] }
+export interface Design { kind: BuildingKind; tier: BuildingTier; floors: number; modules: ModuleId[]; layout?: Layout }
 
 /** What a design costs to build on a plot, and how long it takes. */
 export function designCost(city: CityId, landM2: number, d: Design) {
@@ -172,15 +233,41 @@ export function designCost(city: CityId, landM2: number, d: Design) {
   return { gfa, m2, hard, soft, modules: mods, total, weeks };
 }
 
-/** A design's yearly result once let, at the going rent: rent, running costs and NOI. */
+/**
+ * A design's result once let at the going rent (rent, running costs, NOI,
+ * depreciation, tax, profit), how long it takes to pay back, and the
+ * cumulative cash over 12 years: building, letting up, then running.
+ */
 export function designForecast(s: GameState, plot: { city: CityId; districtId: string; sizeM2: number; price?: Cents }, d: Design) {
   const cost = designCost(plot.city, plot.sizeM2, d);
-  const b = { ...blank(), city: plot.city, districtId: plot.districtId, kind: d.kind, tier: d.tier, modules: d.modules, m2: cost.m2, buildCost: cost.total, rentLevel: 1 } as Building;
+  const layout = d.layout ?? layoutOf({ kind: d.kind, layout: undefined })!;
+  const b = { ...blank(), city: plot.city, districtId: plot.districtId, kind: d.kind, tier: d.tier, modules: d.modules, layout, floors: d.floors, m2: cost.m2, buildCost: cost.total, landCost: plot.price ?? 0, rentLevel: 1, agent: true } as Building;
+  const demand = demandFor(s, plot.districtId, d.kind, layout);
   const occ = targetOccupancy(s, b);
-  const rent = potentialRentWeek(s, b) * 52 * occ;
-  const costs = yearlyCosts(b, potentialRentWeek(s, b) * 52);
+  const potential = potentialRentWeek(s, b) * 52;
+  const rent = potential * occ;
+  const costs = yearlyCosts(b, potential) + rent * 0.03;
   const noi = Math.round(rent - costs);
-  return { ...cost, occupancy: occ, rentYear: Math.round(rent), costsYear: Math.round(costs), noiYear: noi, value: Math.round(Math.min(noi / capRate(b), (cost.total + (plot.price ?? 0)) * 1.2)) };
+  const dep = Math.round((cost.total / DEPRECIATION_WEEKS) * 52);
+  const tax = Math.max(0, Math.round((noi - dep) * CITIES[plot.city].corporateTax));
+  const profit = noi - dep - tax;
+  const invest = cost.total + (plot.price ?? 0);
+  // Cash, quarter by quarter: building costs (a fifth up front), then letting up with the agent.
+  const curve: number[] = [];
+  let cash = -(plot.price ?? 0), o = 0.05;
+  for (let w = 0; w < 52 * 12; w++) {
+    if (w === 0) cash -= Math.round(cost.total * 0.2);
+    if (w < cost.weeks) cash -= Math.round((cost.total * 0.8) / cost.weeks);
+    else { o = Math.min(occ, o + 0.06); cash += (potential / 52) * o - costs / 52 - Math.max(0, ((potential / 52) * o - costs / 52 - dep / 52) * CITIES[plot.city].corporateTax); }
+    if (w % 13 === 12) curve.push(Math.round(cash));
+  }
+  const paybackYears = noi - tax > 0 ? invest / (noi - tax) : Infinity;
+  return {
+    ...cost, layout, units: unitsOf(b), demand, occupancy: occ, rentYear: Math.round(rent), costsYear: Math.round(costs), noiYear: noi,
+    depreciationYear: dep, taxYear: tax, profitYear: profit, yieldPct: invest ? noi / invest : 0, paybackYears, curve,
+    rentPerUnitMonth: Math.round(potential / 12 / Math.max(1, unitsOf(b))),
+    value: Math.round(Math.min(noi / capRate(b), invest * 1.2)),
+  };
 }
 
 function blank(): Omit<Building, "id" | "ownerId" | "name" | "city" | "districtId" | "address"> {
@@ -308,7 +395,7 @@ export function develop(s: GameState, buildingId: string, d: Design & { name?: s
   if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(c.total)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
   Object.assign(b, {
-    status: "building", kind: d.kind, tier: d.tier, floors: d.floors, m2: c.m2, modules: [...d.modules], name: d.name?.trim() || b.name,
+    status: "building", kind: d.kind, tier: d.tier, floors: d.floors, m2: c.m2, modules: [...d.modules], layout: d.layout ?? layoutOf({ kind: d.kind, layout: undefined })!, name: d.name?.trim() || b.name,
     buildCost: c.total, works: { kind: "build", weeksLeft: c.weeks, toPay: c.total - first, perWeek: Math.ceil((c.total - first) / c.weeks), what: `${KINDS[d.kind].label}` },
   });
   say(`🏗️ Building starts at ${b.address}: ${TIERS[d.tier].label.toLowerCase()} ${KINDS[d.kind].label.toLowerCase()}, ${d.floors} floors, ready in about ${c.weeks} weeks.`, "good");
@@ -324,14 +411,15 @@ function makeBuildingListing(s: GameState, city: CityId, rng: Rng): BuildingList
   const floors = kind === "mall" ? rng.int(1, 3) : rng.int(3, Math.min(10, KINDS[kind].maxFloors));
   const modules = KINDS[kind].modules.filter((m) => (m === "lift" && floors > 4) || rng.chance(0.3));
   const { m2 } = floorArea(landM2, kind, floors);
-  const b = { ...blank(), city, districtId: d.id, kind, tier, modules, m2, rentLevel: 1, status: "let", landCost: 0, buildCost: 0 } as Building;
+  const layout = rng.pick(LAYOUTS_FOR[kind]);
+  const b = { ...blank(), city, districtId: d.id, kind, tier, modules, layout, floors, m2, rentLevel: 1, status: "let", landCost: 0, buildCost: 0 } as Building;
   const occupancy = clamp(targetOccupancy(s, b) + rng.range(-0.12, 0.03), 0.5, 0.99);
   const potential = potentialRentWeek(s, b) * 52;
   const age = rng.int(2, 40);
   // Older buildings cost more to keep up and fetch a little less.
   const noi = potential * occupancy - (potential * KINDS[kind].opex + designCost(city, landM2, { kind, tier, floors, modules }).total * (0.014 + age * 0.0002));
   const price = Math.round((Math.max(noi, potential * 0.25) / capRate(b)) * rng.range(0.94, 1.1));
-  return { id: `bl${s.nextId++}`, city, districtId: d.id, address: `${rng.int(2, 300)} ${rng.pick(STREET_NAMES[city])}`, kind, tier, landM2, floors, m2, modules, occupancy: Math.round(occupancy * 100) / 100, price, weeksLeft: rng.int(3, 7), age };
+  return { id: `bl${s.nextId++}`, city, districtId: d.id, address: `${rng.int(2, 300)} ${rng.pick(STREET_NAMES[city])}`, kind, tier, landM2, floors, m2, modules, layout, occupancy: Math.round(occupancy * 100) / 100, price, weeksLeft: rng.int(3, 7), age };
 }
 
 /** Buy a let building off the market (price plus transfer tax). */
@@ -346,7 +434,7 @@ export function buyBuilding(s: GameState, listingId: string, say: Say): string |
   const landShare = 0.3;
   newBuilding(s, e, {
     name: l.address, city: l.city, districtId: l.districtId, address: l.address, status: "let", kind: l.kind, tier: l.tier, landM2: l.landM2, floors: l.floors,
-    m2: l.m2, modules: [...l.modules], occupancy: l.occupancy, landCost: Math.round((l.price + tax) * landShare), buildCost: Math.round((l.price + tax) * (1 - landShare)), completedWeek: s.week - 52,
+    m2: l.m2, modules: [...l.modules], layout: l.layout, occupancy: l.occupancy, landCost: Math.round((l.price + tax) * landShare), buildCost: Math.round((l.price + tax) * (1 - landShare)), completedWeek: s.week - 52,
   });
   say(`🏢 ${e.name} bought ${l.address} (${KINDS[l.kind].label.toLowerCase()}, ${l.m2.toLocaleString("en-US")} m², ${Math.round(l.occupancy * 100)}% let) for ${fmt(l.price)}.`, "good");
   return null;

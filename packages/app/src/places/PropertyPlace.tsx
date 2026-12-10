@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
-  CITIES, FIT, KINDS, MODULES, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
+  CITIES, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyReserve, propertyValue, renovationCost, targetOccupancy, valuation,
-  type Building, type BuildingKind, type BuildingTier, type CityId, type ModuleId,
+  type Building, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -138,51 +138,102 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
   );
 }
 
+const DEMAND_COLOR = { "Very high": "pos", High: "pos", Medium: "", Low: "neg" } as const;
+
+/** Demand for each kind of building in a district: homes, offices, and the crowd for a mall. */
+export function DemandCard({ districtId, pick }: { districtId: string; pick?: (k: BuildingKind) => void }) {
+  const game = useApp((s) => s.game)!;
+  const d = game.districts[districtId]!;
+  return (
+    <div className="card">
+      <strong>📊 Demand in {d.name}</strong>
+      {KIND_IDS.map((k) => {
+        const best = LAYOUTS_FOR[k].map((l) => ({ l, dem: demandFor(game, districtId, k, l) })).sort((a, b) => b.dem.score - a.dem.score)[0]!;
+        return (
+          <button key={k} className="fit-row plain" onClick={() => pick?.(k)} style={{ width: "100%", textAlign: "left" }}>
+            <span className="small">{KINDS[k].icon} {k === "mall" ? "Shoppers" : k === "office" ? "Office demand" : "Home demand"} · <b className={DEMAND_COLOR[best.dem.label]}>{best.dem.label}</b>
+              <br /><small className="muted">{best.dem.why}{k === "residential" || k === "mall" ? ` · best as ${LAYOUTS[best.l].label.toLowerCase()}` : ""}</small></span>
+            <div className="meter"><span style={{ width: `${Math.round(Math.min(1, best.dem.score / 1.5) * 100)}%` }} /></div>
+          </button>
+        );
+      })}
+      <p className="tiny muted">Demand sets how full a building gets and what rent it fetches. Building more of the same in one district lowers it.</p>
+    </div>
+  );
+}
+
 function Designer({ b }: { b: Building }) {
   const game = useApp((s) => s.game)!;
   const act = useApp((s) => s.act);
-  const kind0 = (Object.entries(FIT[game.districts[b.districtId]!.kind]) as [BuildingKind, number][]).sort((x, y) => y[1] - x[1])[0]![0];
-  const [kind, setKind] = useState<BuildingKind>(kind0);
+  const best = (k: BuildingKind) => LAYOUTS_FOR[k].map((l) => ({ l, sc: demandFor(game, b.districtId, k, l).score })).sort((x, y) => y.sc - x.sc)[0]!;
+  const kind0 = KIND_IDS.map((k) => ({ k, sc: best(k).sc })).sort((x, y) => y.sc - x.sc)[0]!.k;
+  const [kind, setKindRaw] = useState<BuildingKind>(kind0);
+  const [layoutRaw, setLayout] = useState<Layout>(best(kind0).l);
   const [tier, setTier] = useState<BuildingTier>(2);
   const [floorsWanted, setFloors] = useState(6);
-  const [mods, setMods] = useState<ModuleId[]>(["lift", "parking"]);
+  const [mods, setMods] = useState<ModuleId[]>(["lift"]);
+  const setKind = (k: BuildingKind) => { setKindRaw(k); setLayout(best(k).l); };
+  const layout = LAYOUTS_FOR[kind].includes(layoutRaw) ? layoutRaw : LAYOUTS_FOR[kind][0]!;
   const floors = Math.min(KINDS[kind].maxFloors, floorsWanted);
   const modules = mods.filter((m) => KINDS[kind].modules.includes(m));
   const needLift = kind !== "mall" && floors > 4 && !modules.includes("lift");
-  const f = designForecast(game, { city: b.city, districtId: b.districtId, sizeM2: b.landM2, price: b.landCost }, { kind, tier, floors, modules });
+  const f = designForecast(game, { city: b.city, districtId: b.districtId, sizeM2: b.landM2, price: b.landCost }, { kind, tier, floors, modules, layout });
   const e = propertyCo(game)!;
   const first = Math.round(f.total * 0.2);
-  const fit = FIT[game.districts[b.districtId]!.kind];
+  const lay = LAYOUTS[layout];
+  const breakEven = f.curve.findIndex((c, i) => i > 0 && c >= 0);
   return (
     <div className="stack">
+      <DemandCard districtId={b.districtId} pick={setKind} />
       <div className="block">
         <h3>What to build</h3>
-        <div className="seg">{KIND_IDS.map((k) => <button key={k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{KINDS[k].icon} {KINDS[k].label}<small>fit {Math.round(fit[k] * 100)}%</small></button>)}</div>
+        <div className="seg">{KIND_IDS.map((k) => { const dm = demandFor(game, b.districtId, k, best(k).l); return <button key={k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{KINDS[k].icon} {KINDS[k].label}<small>demand {dm.label.toLowerCase()}</small></button>; })}</div>
         <p className="tiny muted">{KINDS[kind].text}</p>
       </div>
       <div className="block">
-        <h3>Level</h3>
-        <div className="seg">{TIER_IDS.map((t) => <button key={t} className={tier === t ? "on" : ""} onClick={() => setTier(t)}>{TIERS[t].label}<small>rent ×{TIERS[t].rent}</small></button>)}</div>
+        <h3>Layout</h3>
+        <div className="seg">{LAYOUTS_FOR[kind].map((l) => { const dm = demandFor(game, b.districtId, kind, l); return <button key={l} className={layout === l ? "on" : ""} onClick={() => setLayout(l)}>{LAYOUTS[l].label}<small className={DEMAND_COLOR[dm.label]}>{dm.label.toLowerCase()}</small></button>; })}</div>
+        <p className="tiny muted">{lay.text}</p>
+      </div>
+      <div className="block">
+        <h3>Style</h3>
+        <div className="seg">{TIER_IDS.map((t) => <button key={t} className={tier === t ? "on" : ""} onClick={() => setTier(t)}>{TIERS[t].label}<small>rent ×{TIERS[t].rent} · cost ×{TIERS[t].cost}</small></button>)}</div>
       </div>
       <div className="row between"><h3>Floors</h3><Stepper value={floors} min={1} max={KINDS[kind].maxFloors} step={1} onChange={setFloors} /></div>
+      <p className="tiny muted">{f.units} {lay.unit}{f.units === 1 ? "" : "s"} · {f.m2.toLocaleString("en-US")} m² to let · about {usd0(f.rentPerUnitMonth)} a month per {lay.unit}</p>
       <div className="block">
         <h3>Options</h3>
         {KINDS[kind].modules.map((m) => (
-          <div key={m} className="row between small"><span>{MODULES[m].icon} {MODULES[m].label}<br /><small className="muted">rent +{Math.round(MODULES[m].rent * 100)}% · {usdShort(Math.round((MODULES[m].fixed + MODULES[m].perM2 * f.m2) * CITIES[b.city].constructionIndex) * 100)}</small></span>
+          <div key={m} className="row between small"><span>{MODULES[m].icon} {MODULES[m].label}<br /><small className="muted">rent +{Math.round(MODULES[m].rent * 100)}%{MODULES[m].occupancy ? `, fuller +${Math.round(MODULES[m].occupancy * 100)}%` : ""} · {usdShort(Math.round((MODULES[m].fixed + MODULES[m].perM2 * f.m2) * CITIES[b.city].constructionIndex) * 100)}</small></span>
             <Toggle on={modules.includes(m)} onChange={(v) => setMods(v ? [...mods, m] : mods.filter((x) => x !== m))} /></div>
         ))}
       </div>
+
+      <div className="card">
+        <div className="row between"><strong>📈 Projected profit</strong><b className={f.profitYear >= 0 ? "pos" : "neg"}>{usdShort(f.profitYear)}/yr</b></div>
+        <div className="row between small"><span className="muted">Rent a year ({pct(f.occupancy)} let)</span><span>{usd0(f.rentYear)}</span></div>
+        <div className="row between small"><span className="muted">Running costs & upkeep</span><span>{usd0(-f.costsYear)}</span></div>
+        <div className="row between small"><span><b>Net operating income</b></span><b>{usd0(f.noiYear)}</b></div>
+        <div className="row between small"><span className="muted">Depreciation</span><span>{usd0(-f.depreciationYear)}</span></div>
+        <div className="row between small"><span className="muted">Corporate tax</span><span>{usd0(-f.taxYear)}</span></div>
+        <div className="row between small"><span><b>Profit a year</b></span><b className={f.profitYear >= 0 ? "pos" : "neg"}>{usd0(f.profitYear)}</b></div>
+        <div className="rp-line" />
+        <div className="row between small"><span className="muted">Yield on land + build ({usdShort(f.total + b.landCost)})</span><b className={f.yieldPct >= 0.055 ? "pos" : f.yieldPct < 0.04 ? "neg" : ""}>{(f.yieldPct * 100).toFixed(1)}%</b></div>
+        <div className="row between small"><span className="muted">Pays itself back in</span><span>{Number.isFinite(f.paybackYears) ? `${f.paybackYears.toFixed(0)} years` : "never"}</span></div>
+        <div className="row between small"><span className="muted">Value once let (estimate)</span><span className={f.value >= f.total + b.landCost ? "pos" : "neg"}>{usdShort(f.value)} ({f.value >= f.total + b.landCost ? "+" : ""}{Math.round((f.value / (f.total + b.landCost) - 1) * 100)}%)</span></div>
+        <small className="tiny muted">Cash over 12 years, from buying the land{breakEven > 0 ? ` · back above zero after about ${Math.round((breakEven + 1) / 4)} years` : ""}</small>
+        <Sparkline values={f.curve} height={48} />
+        <p className="tiny muted">Assumes today's rents and economy, a managing agent and no mortgage. Real results move with demand.</p>
+      </div>
+
       <div className="card">
         <div className="row between small"><span className="muted">Floor area · lettable</span><span>{f.gfa.toLocaleString("en-US")} m² · {f.m2.toLocaleString("en-US")} m²</span></div>
-        <div className="row between small"><span className="muted">Building · fees & permits · options</span><span>{usdShort(f.hard)} · {usdShort(f.soft)} · {usdShort(f.modules)}</span></div>
+        <div className="row between small"><span className="muted">Building · fees & permits · options</span><span>{usdShort(f.hard)} · {usdShort(f.soft)} · {f.modules ? usdShort(f.modules) : "none"}</span></div>
         <div className="row between"><b>Total to build</b><b>{usd0(f.total)}</b></div>
-        <div className="row between small"><span className="muted">Takes</span><span>about {f.weeks} weeks, then letting up</span></div>
-        <div className="row between small"><span className="muted">Once let ({pct(f.occupancy)}): rent · costs a year</span><span>{usdShort(f.rentYear)} · {usdShort(f.costsYear)}</span></div>
-        <div className="row between small"><span className="muted">Net income a year · yield on land + build</span><span className={f.noiYear >= 0 ? "pos" : "neg"}>{usdShort(f.noiYear)} · {((f.noiYear / (f.total + b.landCost)) * 100).toFixed(1)}%</span></div>
-        <div className="row between small"><span className="muted">Value once let (estimate)</span><span>{usdShort(f.value)}</span></div>
+        <div className="row between small"><span className="muted">Takes</span><span>about {f.weeks} weeks, then a few months to let up</span></div>
       </div>
       {needLift && <p className="small neg">Buildings over 4 floors need lifts.</p>}
-      <button className="btn primary" disabled={needLift || e.ledger.cash < first} onClick={() => act({ type: "develop", buildingId: b.id, kind, tier, floors, modules })}>
+      <button className="btn primary" disabled={needLift || e.ledger.cash < first} onClick={() => act({ type: "develop", buildingId: b.id, kind, tier, floors, modules, layout })}>
         Start building · {usdShort(first)} now<span className="btn-sub">The rest ({usdShort(f.total - first)}) is paid week by week; {e.name} has {usdShort(e.ledger.cash)}</span>
       </button>
     </div>
@@ -222,6 +273,7 @@ export function BuildingPlace({ buildingId }: { buildingId: string }) {
             <div className="row between"><strong>Last week</strong><b className={(h?.noi ?? 0) >= 0 ? "pos" : "neg"}>{usd0(h?.noi ?? 0)}</b></div>
             <div className="row between small"><span className="muted">Rent in</span><span>{usd0(h?.rent ?? 0)}</span></div>
             {b.status === "let" && <div className="row between small"><span className="muted">Let · the market would take</span><span>{pct(b.occupancy)} · {pct(targetOccupancy(game, b))}</span></div>}
+            {b.status === "let" && kind && <div className="row between small"><span className="muted">{unitsOf(b)} {LAYOUTS[layoutOf(b)!].unit}s · demand here</span><span>{demandFor(game, b.districtId, kind, layoutOf(b)!, b.id).label}</span></div>}
             <div className="row between small"><span className="muted">Value · cost</span><span>{usdShort(value)} · {usdShort(b.landCost + b.buildCost)}</span></div>
             {b.works && <p className="tiny">🔨 Works under way: {b.works.weeksLeft} weeks to go; 30% of the space can't be let meanwhile.</p>}
             {b.history.length > 2 && <Sparkline values={b.history.map((x) => x.noi)} height={40} />}

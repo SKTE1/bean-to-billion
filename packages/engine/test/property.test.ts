@@ -1,12 +1,11 @@
-import { appendFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, applyInstant, buildingValue, buildings, designForecast, mortgageRoom, newGame, post, premisesPrice, propertyBlocked, propertyCo, propertyValue, resolveWeek, valuation, type GameState,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
-const LOG = process.env.PROP_LOG;
-const log = (...a: unknown[]) => { if (LOG) appendFileSync(LOG, a.join(" ") + "\n"); };
+const LOG: string[] = [];
+const log = (...a: unknown[]) => { LOG.push(a.join(" ")); };
 
 function rich(city: "lisbon" | "paris" | "new_york" = "lisbon"): GameState {
   const s = newGame({ seed: 7, startCity: city, playerName: "T", companyName: "Bean" });
