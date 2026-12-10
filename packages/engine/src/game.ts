@@ -27,7 +27,7 @@ import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
 import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
-  INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, repayCredit, repayLoan,
+  INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, settleTaxes, repayCredit, repayLoan,
   serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
 } from "./finance";
 import {
@@ -713,11 +713,13 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   const endOfQuarter = (state.week + 1) % 13 === 0;
   const endOfYear = (state.week + 1) % 52 === 0;
+  // Taxes are paid as you go, every week.
+  if (!endOfQuarter) for (const e of Object.values(state.entities)) if (e.kind === "company") settleTaxes(e, weekPnl);
   if (endOfQuarter) {
     for (const e of Object.values(state.entities)) {
       if (e.kind !== "company") continue;
-      const { vat, tax } = quarterEnd(e, weekPnl);
-      news(`Quarter closed: paid ${Math.round(vat / 100).toLocaleString("en-US")} sales tax and ${Math.round(tax / 100).toLocaleString("en-US")} corporate tax.`);
+      const { tax } = quarterEnd(e, weekPnl);
+      news(`Quarter closed: ${fmt(tax)} corporate tax this quarter, paid week by week.`);
       testCovenant(e, state.week, weekPnl, (t, tone) => news(t, tone));
     }
   }
@@ -812,7 +814,7 @@ function cashBridge(a: Record<string, Cents>, b: Record<string, Cents>, profit: 
   const lines: ReportLine[] = [
     { label: "Result this week", amount: profit },
     { label: "Depreciation (costs no cash)", amount: -d("accum_depreciation") },
-    { label: vat >= 0 ? "Sales tax collected (you pay it at quarter end)" : "Sales tax paid to the tax office", amount: vat },
+    { label: vat >= 0 ? "Sales tax still to pay" : "Sales tax paid to the tax office", amount: vat },
     { label: "Stock bought vs stock used", amount: -d("inventory") },
     { label: "Machines, fit-outs, deposits", amount: -d("fixed_assets", "deposits") },
     { label: "Shares and startups", amount: -d("investments") },

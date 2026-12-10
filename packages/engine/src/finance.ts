@@ -176,23 +176,29 @@ export function chargeOverdraft(entity: Entity, weekPnl: Partial<Record<Account,
 }
 
 /**
- * Quarter end: settle VAT with the tax office and pay corporate income tax
- * on the quarter's profit, using loss carry-forward.
+ * Every week: pay this week's sales tax, and bring corporate tax up to date with the quarter so far.
+ * Tax due = rate × (profit this quarter − losses carried forward). What was already paid this quarter
+ * is subtracted, so a bad week gives some back. Over a quarter you pay exactly what a quarterly bill would be,
+ * but spread out: no big drop at the end of each quarter.
  */
-export function quarterEnd(entity: Entity, weekPnl: Partial<Record<Account, Cents>>, taxFactor = 1): { vat: Cents; tax: Cents } {
+export function settleTaxes(entity: Entity, weekPnl: Partial<Record<Account, Cents>>, taxFactor = 1): { vat: Cents; tax: Cents } {
   const vat = -entity.ledger.vat_payable;
   if (vat !== 0) post(entity, [["vat_payable", vat], ["cash", -vat]]);
-
   const profit = preTaxProfitOf(entity.quarterPnl);
-  let tax = 0;
-  if (profit <= 0) {
-    entity.taxLossCarryforward += -profit;
-  } else {
-    const offset = Math.min(profit, entity.taxLossCarryforward);
-    entity.taxLossCarryforward -= offset;
-    tax = mulRate(profit - offset, CITIES[entity.hqCity].corporateTax * taxFactor);
-    if (tax > 0) expense(entity, "corporate_tax", tax, weekPnl);
-  }
+  const taxable = Math.max(0, profit - entity.taxLossCarryforward);
+  const due = mulRate(taxable, CITIES[entity.hqCity].corporateTax * taxFactor);
+  const tax = due - (entity.quarterPnl.corporate_tax ?? 0);
+  if (tax !== 0) expense(entity, "corporate_tax", tax, weekPnl);
+  return { vat, tax };
+}
+
+/** Quarter end: the last weekly settlement, then losses carry forward and a new quarter starts. */
+export function quarterEnd(entity: Entity, weekPnl: Partial<Record<Account, Cents>>, taxFactor = 1): { vat: Cents; tax: Cents } {
+  const { vat } = settleTaxes(entity, weekPnl, taxFactor);
+  const profit = preTaxProfitOf(entity.quarterPnl);
+  if (profit <= 0) entity.taxLossCarryforward += -profit;
+  else entity.taxLossCarryforward -= Math.min(profit, entity.taxLossCarryforward);
+  const tax = entity.quarterPnl.corporate_tax ?? 0;
   entity.quarterPnl = {};
   return { vat, tax };
 }

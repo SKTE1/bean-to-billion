@@ -25,7 +25,7 @@ export function FinanceTab() {
         <div className="row between small"><span>Equipment & fit-out (net)</span><span>{usd0(co.ledger.fixed_assets + co.ledger.accum_depreciation)}</span></div>
         <div className="row between small"><span>Rent deposits</span><span>{usd0(co.ledger.deposits)}</span></div>
         <div className="row between small"><span>Bank loans</span><span className="neg">{usd0(co.ledger.loans)}</span></div>
-        <div className="row between small"><span>Sales tax owed</span><span className="neg">{usd0(co.ledger.vat_payable)}</span></div>
+        <div className="row between small"><span>Corporate tax this quarter (paid weekly)</span><span className="neg">{usd0(co.quarterPnl.corporate_tax ?? 0)}</span></div>
         <div className="row between"><b>Equity</b><b>{usd0(bs.equity)}</b></div>
       </div>
 

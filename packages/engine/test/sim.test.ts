@@ -94,12 +94,12 @@ describe("shop lifecycle", () => {
 });
 
 describe("tax & finance", () => {
-  it("settles sales tax and corporate tax at quarter end", () => {
+  it("pays sales tax and corporate tax every week, not in one go at quarter end", () => {
     const { states } = play(30);
-    const atQ1 = states[13]!.entities.co1!; // after week index 12 resolved
-    expect(atQ1.ledger.vat_payable).toBe(0);
+    for (const i of [5, 13, 20]) expect(states[i]!.entities.co1!.ledger.vat_payable).toBe(0);
     const midQ2 = states[20]!.entities.co1!;
-    expect(midQ2.ledger.vat_payable).toBeLessThan(0);
+    const profit = -Object.entries(midQ2.quarterPnl).filter(([k]) => k !== "corporate_tax").reduce((a, [, v]) => a + (v ?? 0), 0);
+    if (profit > midQ2.taxLossCarryforward) expect(midQ2.quarterPnl.corporate_tax ?? 0).toBeGreaterThan(0);
   });
 
   it("annuity loans amortise to zero", () => {
