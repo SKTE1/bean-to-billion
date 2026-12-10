@@ -41,7 +41,7 @@ export function DeskTab() {
         <div className="card">
           <div className="row between">
             <strong>Week {report.week + 1} report</strong>
-            <span className={report.netProfit >= 0 ? "pos" : "neg"}>{report.netProfit >= 0 ? "+" : ""}{usd0(report.netProfit)}</span>
+            <span className={(report.group?.netProfit ?? report.netProfit) >= 0 ? "pos" : "neg"}>{(report.group?.netProfit ?? report.netProfit) >= 0 ? "+" : ""}{usd0((report.group?.netProfit ?? report.netProfit))}</span>
           </div>
           {report.warnings.map((w, i) => <p key={i} className="small neg">⚠ {w}</p>)}
           {report.shops.map(({ shopId, name, kpis }) => (
@@ -55,10 +55,10 @@ export function DeskTab() {
               </div>
             </div>
           ))}
-          {report.pnl.length > 0 && (
+          {(report.group?.pnl ?? report.pnl).length > 0 && (
             <details>
               <summary className="small">Profit & loss</summary>
-              {report.pnl.map((l) => (
+              {(report.group?.pnl ?? report.pnl).map((l) => (
                 <div key={l.label} className="row between small"><span className="muted">{l.label}</span><span>{usd(l.amount)}</span></div>
               ))}
             </details>

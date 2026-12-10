@@ -5,7 +5,7 @@ import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ip
 import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
 import { recordStats } from "./stats";
-import { closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
+import { diningUpstream, closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
 import {
@@ -573,7 +573,8 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "closeRestaurant": { const err = closeRestaurant(state, d.restaurantId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setRestaurant": { const err = setRestaurant(state, d.restaurantId, d.patch); if (err) warn(err); return; }
     case "hireChef": { const err = hireChef(state, d.restaurantId, d.chefId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
-    case "hireGm": { const err = hireGm(state, d.restaurantId, d.on); if (err) warn(err); return; }
+    case "hireGm": { const err = hireGm(state, d.restaurantId, d.candidateId); if (err) warn(err); return; }
+    case "diningUpstream": { if (state.dining) state.dining.upstream = d.on; return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
     case "answerSuit": { const err = answerSuit(state, d.suitId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
@@ -705,6 +706,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const state: GameState = structuredClone(prev);
   const company = state.entities[state.mainCompanyId]!;
   const cashStart = company.ledger.cash;
+  const diningCashStart = state.dining ? state.entities[state.dining.companyId]?.ledger.cash ?? 0 : 0;
   const startLedger = { ...company.ledger };
   const walletStart = state.entities[state.holdingId]?.ledger.cash ?? 0;
   const prevNetProfit = company.credit?.weekly.at(-1)?.profit ?? 0;
@@ -800,6 +802,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }
   }
+  if (endOfQuarter) diningUpstream(state, (t, tone) => news(t, tone));
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
   // Solvency
@@ -861,7 +864,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickGrowth(state, (t, tone) => news(t, tone));
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
   state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);
-  recordStats(state, -(weekPnl.revenue ?? 0), profitOf(weekPnl), weekNews);
+  recordStats(state, -(weekPnl.revenue ?? 0) - (diningPnl.revenue ?? 0), profitOf(weekPnl) + profitOf(diningPnl), weekNews);
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
   const reportWeek = state.week;
@@ -873,6 +876,24 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const pnl: ReportLine[] = PNL_LABELS
     .filter(([a]) => (weekPnl[a] ?? 0) !== 0)
     .map(([a, label]) => ({ label, amount: -(weekPnl[a] ?? 0) }));
+  const dEnt = state.dining ? state.entities[state.dining.companyId] : undefined;
+  let group: WeekReport["group"];
+  if (dEnt) {
+    const both = (a: Account) => (weekPnl[a] ?? 0) + (diningPnl[a] ?? 0);
+    const rev = (p: Partial<Record<Account, Cents>>) => -((p.revenue ?? 0) + (p.other_income ?? 0));
+    const coffeeCash = company.ledger.cash - cashStart, dCash = dEnt.ledger.cash - diningCashStart;
+    group = {
+      revenue: rev(weekPnl) + rev(diningPnl),
+      netProfit: profitOf(weekPnl) + profitOf(diningPnl),
+      cashStart: cashStart + diningCashStart,
+      cashEnd: company.ledger.cash + dEnt.ledger.cash,
+      pnl: PNL_LABELS.filter(([a]) => both(a) !== 0).map(([a, label]) => ({ label, amount: -both(a) })),
+      parts: [
+        { name: company.name, icon: "☕", revenue: rev(weekPnl), netProfit: profitOf(weekPnl), cashChange: coffeeCash },
+        { name: dEnt.name, icon: "🍽️", revenue: rev(diningPnl), netProfit: profitOf(diningPnl), cashChange: dCash },
+      ],
+    };
+  }
   return {
     state,
     report: {
@@ -889,6 +910,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       walletEnd: state.entities[state.holdingId]?.ledger.cash ?? 0,
       meetings: meetingsThisWeek,
       shops: shopReports,
+      group,
       news: weekNews,
       warnings,
     },

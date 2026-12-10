@@ -34,9 +34,12 @@ export function WeekReportSheet() {
 
   const wk = (report.week % 52) + 1;
   const yr = START_YEAR + Math.floor(report.week / 52);
-  const revenue = report.revenue ?? report.pnl.filter((l) => l.amount > 0).reduce((a, l) => a + l.amount, 0);
-  const delta = report.prevNetProfit !== undefined ? report.netProfit - report.prevNetProfit : null;
-  const cashChange = report.cashEnd - report.cashStart;
+  const g = report.group;
+  const revenue = g?.revenue ?? report.revenue ?? report.pnl.filter((l) => l.amount > 0).reduce((a, l) => a + l.amount, 0);
+  const netProfit = g?.netProfit ?? report.netProfit;
+  const pnlLines = g?.pnl ?? report.pnl;
+  const delta = report.prevNetProfit !== undefined && !report.group ? report.netProfit - report.prevNetProfit : null;
+  const cashChange = g ? g.cashEnd - g.cashStart : report.cashEnd - report.cashStart;
   const meetings = report.meetings ?? [];
   const shown = section === "top" ? stories.slice(0, 9) : stories.filter((s) => s.section === section);
   const tabs = SECTIONS.filter((t) => t.id === "top" || stories.some((s) => s.section === t.id));
@@ -61,20 +64,27 @@ export function WeekReportSheet() {
         <div className="rp-card">
           <div className="rp-two">
             <div><small>Revenue</small><b><CountUp value={revenue} format={usdShort} delay={120} /></b><span>this week</span></div>
-            <div><small>Net income</small><b className={report.netProfit >= 0 ? "up" : "down"}><CountUp value={report.netProfit} format={(v) => (v < 0 ? "−" : "") + usdShort(Math.abs(v))} delay={250} /></b>
+            <div><small>Net income</small><b className={netProfit >= 0 ? "up" : "down"}><CountUp value={netProfit} format={(v) => (v < 0 ? "−" : "") + usdShort(Math.abs(v))} delay={250} /></b>
               <span>this week</span>
               {delta !== null && <span className={delta >= 0 ? "up" : "down"}>{sign(delta)} against last week</span>}
             </div>
           </div>
+          {g && <>
+            <div className="rp-line" />
+            <small>By company</small>
+            {g.parts.map((p) => <div key={p.name} className="row between rp-row"><span>{p.icon} {p.name}</span><span>{usdShort(p.revenue)} · <span className={p.netProfit >= 0 ? "up" : "down"}>{sign(p.netProfit)}</span></span></div>)}
+          </>}
           <div className="rp-line" />
-          <div className="row between"><small>Cash change</small><b className={`rp-big ${cashChange >= 0 ? "up" : "down"}`}>{cashChange >= 0 ? "+" : "−"}{usdShort(Math.abs(cashChange))}</b></div>
+          <div className="row between"><small>Cash change{g ? " (group)" : ""}</small><b className={`rp-big ${cashChange >= 0 ? "up" : "down"}`}>{cashChange >= 0 ? "+" : "−"}{usdShort(Math.abs(cashChange))}</b></div>
           {report.cashFlow && report.cashFlow.length > 0 && (
             <>
               <div className="rp-line" />
               <small>Where the cash went</small>
+              {g && <small className="tiny">{g.parts[0]!.icon} {g.parts[0]!.name}</small>}
               {report.cashFlow.filter((l, i) => i === 0 || Math.abs(l.amount) >= 100).map((l) => (
                 <div key={l.label} className="row between rp-row"><span>{l.label}</span><span>{sign(l.amount)}</span></div>
               ))}
+              {g && g.parts.slice(1).map((p) => <div key={p.name} className="row between rp-row"><span>{p.icon} {p.name} cash</span><span>{sign(p.cashChange)}</span></div>)}
               <div className="row between rp-row rp-total"><span>Cash change</span><span>{sign(cashChange)}</span></div>
               {(report.vatOwed ?? 0) > 0 && <p className="tiny rp-note">{usd0(report.vatOwed!)} of your cash is sales tax you owe. It goes to the tax office at the end of the quarter.</p>}
             </>
@@ -83,7 +93,7 @@ export function WeekReportSheet() {
             <div className="row between rp-row"><span>Your wallet</span><span>{usd0(report.walletEnd ?? 0)} ({sign((report.walletEnd ?? 0) - (report.walletStart ?? 0))})</span></div>
           )}
           <button className="rp-toggle" onClick={() => setBreakdown(!breakdown)}>See the breakdown <span>{breakdown ? "▴" : "▾"}</span></button>
-          {breakdown && report.pnl.map((l) => (
+          {breakdown && pnlLines.map((l) => (
             <div key={l.label} className="row between rp-row"><span>{l.label}</span><span>{usd0(l.amount)}</span></div>
           ))}
         </div>

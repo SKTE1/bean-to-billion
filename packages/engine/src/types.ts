@@ -756,7 +756,8 @@ export type Decision =
   | { type: "closeRestaurant"; restaurantId: string }
   | { type: "setRestaurant"; restaurantId: string; patch: RestaurantPatch }
   | { type: "hireChef"; restaurantId: string; chefId: string }
-  | { type: "hireGm"; restaurantId: string; on: boolean }
+  | { type: "hireGm"; restaurantId: string; candidateId: string | null }
+  | { type: "diningUpstream"; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
@@ -790,6 +791,11 @@ export interface WeekReport {
   /** Sales tax collected and still owed; paid at the end of the quarter. */
   vatOwed?: Cents;
   shops: { shopId: ShopId; name: string; kpis: ShopKpis }[];
+  /** With more than one operating company: the group's combined figures and the split per company. */
+  group?: {
+    revenue: Cents; netProfit: Cents; cashStart: Cents; cashEnd: Cents; pnl: ReportLine[];
+    parts: { name: string; icon: string; revenue: Cents; netProfit: Cents; cashChange: Cents }[];
+  };
   news: NewsItem[];
   warnings: string[];
 }

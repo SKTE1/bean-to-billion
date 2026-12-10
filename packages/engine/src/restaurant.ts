@@ -8,6 +8,7 @@ import { seasonFactor } from "./shop";
 import { economyDemand } from "./economy";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
+import { cashBuffer } from "./execDuties";
 import type { Account, CityId, Entity, GameState, Listing, NewsItem, SegmentId, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -22,7 +23,7 @@ export type Produce = "standard" | "fresh" | "premium";
 export type Tier = 1 | 2 | 3;
 
 export interface Chef { id: string; name: string; skill: number; style: Cuisine; salaryWeek: Cents; fame: number }
-export interface GeneralManager { name: string; skill: number; salaryWeek: Cents }
+export interface GeneralManager { id?: string; name: string; skill: number; salaryWeek: Cents; star?: boolean; weeks?: number }
 
 export interface RestaurantKpis {
   week: number; covers: number; lostCovers: number; revenueNet: Cents; profit: Cents; avgTicket: Cents;
@@ -76,6 +77,10 @@ export interface DiningState {
   /** Head chefs looking for work, per city; refreshed every 4 weeks. */
   chefs: Partial<Record<CityId, Chef[]>>;
   chefsWeek: number;
+  /** Restaurant managers looking for work, per city (same refresh as chefs). */
+  gms?: Partial<Record<CityId, GeneralManager[]>>;
+  /** Send profit above the reserve to the parent at each quarter end (default on). */
+  upstream?: boolean;
 }
 
 // ───────────────────────── Data ─────────────────────────
@@ -275,7 +280,7 @@ const weekWage = (city: CityId) => cents(CITIES[city].baristaWageHourly * STAFF_
 export function chefsFor(s: GameState, city: CityId): Chef[] {
   const D = s.dining;
   if (!D) return [];
-  if (s.week - D.chefsWeek >= 4) { D.chefs = {}; D.chefsWeek = s.week; }
+  if (s.week - D.chefsWeek >= 4) { D.chefs = {}; D.gms = {}; D.chefsWeek = s.week; }
   if (!D.chefs[city]) {
     const rng = Rng.fromSeed(s.seed, `chefs:${city}:${D.chefsWeek}`);
     D.chefs[city] = Array.from({ length: 4 }, (_, i) => {
@@ -306,13 +311,34 @@ export function hireChef(s: GameState, id: string, chefId: string | "promote", s
   return null;
 }
 
-export function hireGm(s: GameState, id: string, on: boolean): string | null {
+/** Restaurant managers on the market in a city (refreshed with the chefs, every 4 weeks). */
+export function gmsFor(s: GameState, city: CityId): GeneralManager[] {
+  const D = s.dining;
+  if (!D) return [];
+  chefsFor(s, city); // keeps the refresh clock in one place
+  D.gms ??= {};
+  if (!D.gms[city]) {
+    const rng = Rng.fromSeed(s.seed, `gms:${city}:${D.chefsWeek}`);
+    D.gms[city] = Array.from({ length: 3 }, (_, i) => {
+      const star = rng.chance(0.08);
+      const skill = Math.round((star ? rng.range(0.85, 0.96) : clamp(rng.normal(0.55, 0.15), 0.25, 0.9)) * 100) / 100;
+      return { id: `gm${city}${D.chefsWeek}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, star: star || undefined,
+        salaryWeek: Math.round(weekWage(city) * (1.5 + 1.4 * skill + (star ? 0.5 : 0)) * rng.range(0.93, 1.07)) };
+    });
+  }
+  return D.gms[city]!;
+}
+
+/** Hire a manager from the market (candidateId), or let the current one go (null). */
+export function hireGm(s: GameState, id: string, candidateId: string | null): string | null {
   const r = s.restaurants?.[id];
   if (!r || r.status === "closed") return "Restaurant not found.";
-  if (!on) { r.gm = null; return null; }
-  const rng = Rng.fromSeed(s.seed, `gm:${id}:${s.week}`);
-  const skill = Math.round(rng.range(0.45, 0.85) * 100) / 100;
-  r.gm = { name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, salaryWeek: Math.round(weekWage(r.city) * (1.6 + skill)) };
+  if (candidateId === null) { r.gm = null; return null; }
+  const pool = gmsFor(s, r.city);
+  const c = pool.find((x) => x.id === candidateId);
+  if (!c) return "That manager has taken another job.";
+  r.gm = { ...c, weeks: 0 };
+  s.dining!.gms![r.city] = pool.filter((x) => x !== c);
   return null;
 }
 
@@ -394,11 +420,6 @@ export function weeklyStaffCost(r: Restaurant): Cents {
 export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, rng: Rng, pnl: Pnl): RestaurantKpis {
   const city = CITIES[r.city];
   const c = CONCEPTS[r.concept];
-  if (r.gm) {
-    const need = recommendedStaff(r, expectedCovers(r, s));
-    r.cooks = need.cooks;
-    r.waiters = need.waiters;
-  }
   const noise = Math.max(0.8, rng.normal(1, 0.06));
   let covers = 0, lost = 0, gross = 0, cap = 0, demandAll = 0;
   for (const sv of ["lunch", "dinner"] as const) {
@@ -476,7 +497,9 @@ export function runRestaurants(s: GameState, rng: Rng, say: Say): Pnl {
   const e = diningCo(s);
   const pnl: Pnl = {};
   if (!e) return pnl;
+  runDiningExecs(s, e, pnl, say);
   for (const r of restaurants(s)) {
+    if (r.status === "open") manageRestaurant(s, r);
     if (r.status === "fitting_out") {
       if (r.weeksUntilOpen <= 0) {
         r.status = "open";
@@ -517,3 +540,149 @@ const fmt = (c: Cents) => {
   const t = a >= 1e9 ? `$${(a / 1e9).toFixed(1)}B` : a >= 1e6 ? `$${(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `$${Math.round(a / 1000)}K` : `$${Math.round(a).toLocaleString("en-US")}`;
   return d < 0 ? `−${t}` : t;
 };
+
+// ───────────────────────── Management ─────────────────────────
+
+/** Who runs what in a restaurant: like the cafés — you, its manager, or your C-suite. */
+export function diningWhoDoes(s: GameState, r: Restaurant, duty: "staff" | "prices" | "marketing" | "chef"): "you" | "manager" | "cmo" | "chro" {
+  if (duty === "prices" || duty === "marketing") return s.executives?.cmo ? "cmo" : r.gm ? "manager" : "you";
+  if (duty === "chef") return s.executives?.chro ? "chro" : "you";
+  return r.gm ? "manager" : "you";
+}
+
+const lastRev = (r: Restaurant) => r.history.at(-1)?.revenueNet ?? avgTicket(r, "dinner") * 40;
+
+/** Start of the week: the restaurant manager sets the team, prices and local marketing. */
+export function manageRestaurant(s: GameState, r: Restaurant): void {
+  const m = r.gm;
+  if (!m) return;
+  m.weeks = (m.weeks ?? 0) + 1;
+  const need = recommendedStaff(r, expectedCovers(r, s));
+  // Weaker managers keep a spare pair of hands on the floor.
+  r.cooks = need.cooks;
+  r.waiters = need.waiters + (m.skill < 0.45 ? 1 : 0);
+  if (s.executives?.cmo) return;
+  const last = r.history.at(-1);
+  if (last) {
+    let nudge = 0;
+    if (last.occupancy > 0.9 || last.lostCovers > last.covers * 0.1) nudge = 0.05;
+    else if (last.occupancy < 0.4 && r.awareness > 0.5) nudge = -0.05;
+    r.priceLevel = round05(clamp(r.priceLevel + nudge * (0.5 + m.skill), 0.8, 1.5));
+  }
+  const pct = r.awareness < 0.5 ? 0.04 : r.awareness < 0.75 ? 0.02 : 0.01;
+  r.marketingPerWeek = Math.round((lastRev(r) * pct) / 1000) * 1000;
+}
+
+const round05 = (x: number) => Math.round(x * 20) / 20;
+
+/** Weekly cash the restaurant company needs: rent, staff and loan payments. */
+export function diningWeeklyCosts(s: GameState): Cents {
+  const e = diningCo(s);
+  if (!e) return 0;
+  return restaurants(s).reduce((a, r) => a + (r.status === "closed" ? 0 : r.rentPerWeek + (r.status === "open" ? weeklyStaffCost(r) : 0)), 0)
+    + e.loans.reduce((a, l) => a + l.weeklyPayment, 0);
+}
+
+/** Cash the restaurant company keeps before sending profit up. */
+export const diningReserve = (s: GameState): Cents => Math.max(100_000_00, diningWeeklyCosts(s) * 8);
+
+/**
+ * Your C-suite runs the restaurants too, just as they run the cafés:
+ *  - CHRO hires a manager for every restaurant (and before a new one opens) and a head chef where there is none;
+ *  - CMO sets prices on quality and stars, and spreads a marketing budget;
+ *  - COO puts in a bigger kitchen where guests are turned away;
+ *  - CFO tops up the restaurant company's cash from the coffee company when it runs low.
+ */
+export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): void {
+  const ex = s.executives ?? {};
+  const live = restaurants(s).filter((r) => r.status !== "closed");
+  const chro = ex.chro;
+  if (chro) {
+    for (const r of live) {
+      if (!r.gm && (r.status === "open" || r.weeksUntilOpen <= 1)) {
+        const floor = 0.5 + chro.skill * 0.15;
+        const pool = gmsFor(s, r.city).filter((c) => c.skill >= floor).sort((a, b) => b.skill - a.skill);
+        let c = pool[0];
+        if (c) s.dining!.gms![r.city] = gmsFor(s, r.city).filter((x) => x !== c);
+        else {
+          const rng = Rng.fromSeed(s.seed, `chrogm:${r.id}:${s.week}`);
+          const skill = Math.round(Math.min(0.95, floor + rng.range(0, 0.05)) * 100) / 100;
+          c = { id: `gm${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, salaryWeek: Math.round(weekWage(r.city) * (1.55 + 1.4 * skill)) };
+        }
+        r.gm = { ...c, weeks: 0 };
+        expense(e, "fees", c.salaryWeek * 3, pnl);
+        say(`🤝 ${chro.name} (CHRO) hired ${c.name} (skill ${Math.round(c.skill * 100)}) to run ${r.name}.`, "good");
+      }
+      const weak = !r.chef || r.chef.skill < 0.4;
+      if (weak && e.ledger.cash > diningWeeklyCosts(s) * 4) {
+        const want = r.concept === "fine" ? 0.65 : 0.45;
+        const pick = chefsFor(s, r.city).filter((c) => c.skill >= Math.max(want, (r.chef?.skill ?? 0) + 0.15))
+          .sort((a, b) => b.skill + (b.style === r.cuisine ? 0.1 : 0) - a.skill - (a.style === r.cuisine ? 0.1 : 0))[0];
+        if (pick) {
+          r.chef = pick;
+          s.dining!.chefs[r.city] = chefsFor(s, r.city).filter((x) => x !== pick);
+          say(`👩‍🍳 ${chro.name} (CHRO) hired ${pick.name} as head chef at ${r.name}.`, "good");
+        } else if (!r.chef && r.status === "open") {
+          r.chef = { id: `chef${s.nextId++}`, name: `${FIRST[s.week % FIRST.length]} ${LAST[(s.week * 7) % LAST.length]}`, skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
+        }
+      }
+    }
+  }
+  const cmo = ex.cmo;
+  if (cmo) {
+    const open = live.filter((r) => r.status === "open");
+    for (const r of open) {
+      const last = r.history.at(-1);
+      let target = 1 + 0.6 * (restaurantQuality(r) - 0.55) + 0.08 * r.guideStars + 0.1 * (r.rating - 4);
+      if (last && (last.occupancy > 0.92 || last.lostCovers > last.covers * 0.1)) target += 0.05;
+      if (last && last.occupancy < 0.4) target -= 0.05;
+      target = clamp(target, 0.85, 1.5);
+      r.priceLevel = round05(r.priceLevel + (target - r.priceLevel) * (0.5 + 0.5 * cmo.skill));
+    }
+    for (const city of new Set(open.map((r) => r.city))) {
+      const here = open.filter((r) => r.city === city);
+      const budget = here.reduce((a, r) => a + lastRev(r), 0) * 0.025;
+      const w = here.map((r) => 1.3 - r.awareness);
+      const tw = w.reduce((a, b) => a + b, 0);
+      here.forEach((r, i) => { r.marketingPerWeek = Math.round((budget * w[i]!) / tw / 1000) * 1000; });
+    }
+  }
+  const coo = ex.coo;
+  if (coo) {
+    for (const r of live) {
+      const h = r.history.slice(-2);
+      if (r.status !== "open" || r.kitchen >= 3 || h.length < 2 || !h.every((k) => k.lostCovers > k.covers * 0.12)) continue;
+      const tier = (r.kitchen + 1) as Tier;
+      const ci = CITIES[r.city].constructionIndex;
+      const cost = cents((KITCHENS[tier].dollars - KITCHENS[r.kitchen].dollars) * ci);
+      if (e.ledger.cash < cost + diningWeeklyCosts(s) * 4) continue;
+      post(e, [["fixed_assets", cost], ["cash", -cost]]);
+      r.capex += cost;
+      r.kitchen = tier;
+      say(`⚙️ ${coo.name} (COO) put a ${KITCHENS[tier].label.toLowerCase()} into ${r.name} (${fmt(cost)}): guests were being turned away.`, "good");
+    }
+  }
+  const cfo = ex.cfo;
+  if (cfo) {
+    const floor = diningWeeklyCosts(s) * 4;
+    const co = s.entities[s.mainCompanyId]!;
+    if (e.ledger.cash < floor) {
+      const need = Math.ceil((floor * 2 - e.ledger.cash) / 10_000_00) * 10_000_00;
+      if (co.ledger.cash > need + cashBuffer(s) && !fundDining(s, need)) say(`💼 ${cfo.name} (CFO) moved ${fmt(need)} into ${e.name} to keep the restaurants paid.`, "neutral");
+    }
+  }
+}
+
+/** Quarter end: profit above the reserve goes up to the coffee company as a dividend. */
+export function diningUpstream(s: GameState, say: Say): Cents {
+  const d = diningCo(s);
+  if (!d || s.dining!.upstream === false || d.bankrupt) return 0;
+  const profit = Math.max(0, -d.ledger.retained_earnings);
+  const x = Math.floor(Math.min(profit, d.ledger.cash - diningReserve(s)) / 1000_00) * 1000_00;
+  if (x <= 0) return 0;
+  const co = s.entities[s.mainCompanyId]!;
+  post(d, [["retained_earnings", x], ["cash", -x]]);
+  post(co, [["cash", x], ["other_income", -x]]);
+  say(`🍽️ ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
+  return x;
+}

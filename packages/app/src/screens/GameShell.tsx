@@ -101,8 +101,9 @@ function TopBar() {
         {meetings > 0 && <i className="dot-badge">{meetings}</i>}
       </button>
       <button key={game.week} className="hud-pill cashpill bump" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
-        <span className="tiny muted">{game.companyName}</span>
-        <b className={company.ledger.cash < 0 ? "neg" : ""}>{usdShort(company.ledger.cash)}</b>
+        {(() => { const d = game.dining ? game.entities[game.dining.companyId] : undefined; const cash = company.ledger.cash + (d?.ledger.cash ?? 0); return <>
+          <span className="tiny muted">{game.companyName}{d ? " group" : ""}</span>
+          <b className={cash < 0 ? "neg" : ""}>{usdShort(cash)}</b></>; })()}
       </button>
       </div>
       {game.gameOver ? (

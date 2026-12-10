@@ -191,3 +191,18 @@ Append-only. Each entry: date, decision, why.
   - **Guide stars.** Fine dining gets an inspection every 26 weeks and can gain or lose a star (0–3) based on quality and rating.
   - **Closing.** The fit-out is written off and the deposit is lost.
   - **Calibration (60 weeks, with a GM).** Margins: Paris bistro 7%, brasserie 10%, fine dining 15%; New York 1% / 11% / 18%. Lisbon is thin (cheap prices, low purchasing power).
+- **2026-12-10 — v0.19.1: restaurants run like the cafés.** The player's choices: group figures, the same C-suite, and managers picked from candidates.
+  - **Restaurant managers.** Each city has 3 candidates, refreshed every 4 weeks, each with skill and pay. About 8% are stars at skill 85+.
+    - A manager sets the team to the advised size each week; a weak one (skill under 45) keeps one extra waiter.
+    - Without a CMO, the manager also nudges prices on how full the room is (±5% × skill, within 80–150%) and runs local marketing (1–4% of sales, depending on how well known the restaurant is).
+    - Whatever the manager or the C-suite runs is locked on the restaurant page ("Run by …").
+  - **The same C-suite runs the restaurants.**
+    - CHRO: hires a manager for every restaurant (also one week before it opens), with a skill of at least 50 + 15 × the CHRO's skill and a fee of 3 weeks' pay. Hires a head chef where there is none or only a promoted cook (fine dining needs skill 65+).
+    - CMO: sets prices from quality, guide stars, rating and how full the room is, and spreads a marketing budget of 2.5% of sales per city.
+    - COO: puts in the next kitchen tier when more than 12% of guests are turned away two weeks running.
+    - CFO: moves money from the coffee company when the restaurant company has less than 4 weeks of costs.
+  - **Group figures.**
+    - The cash at the top shows the group (coffee plus restaurants).
+    - The week report shows group revenue and net income with a split per company, and the restaurants' cash change as a line under the cash bridge. The breakdown is the combined P&L.
+    - Statistics record the group's revenue and profit.
+    - At each quarter end, profit above the reserve (8 weeks of costs, at least $100K) goes to the coffee company as a dividend. This can be turned off on the group pin.

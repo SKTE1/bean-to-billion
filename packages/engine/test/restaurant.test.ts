@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, chefsFor, diningBlocked, diningCo, diningValue, hiringPlan, maxSeats, newGame, post, resolveWeek, valuation, type GameState,
+  ACCOUNTS, applyInstant, chefsFor, gmsFor, diningBlocked, diningCo, diningValue, hiringPlan, maxSeats, newGame, post, resolveWeek, valuation, type GameState,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -48,6 +48,33 @@ describe("restaurant group", () => {
     expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(before + 100_000_00);
     s = applyInstant(s, [{ type: "closeRestaurant", restaurantId: id }]).state;
     expect(s.restaurants![id]!.status).toBe("closed");
+    expect(sum(s)).toBe(0);
+  });
+
+  it("managers, the C-suite and the group figures", () => {
+    let s = chain();
+    post(s.entities[s.mainCompanyId]!, [["cash", 3_000_000_00], ["equity_capital", -3_000_000_00]]);
+    s = applyInstant(s, [{ type: "foundDining", name: "Bean Dining", capital: 1_500_000_00 }]).state;
+    s.listings.push({ ...s.listings[0]!, id: "big", sizeM2: 140 }, { ...s.listings[0]!, id: "big2", sizeM2: 120 });
+    s = applyInstant(s, [
+      { type: "openRestaurant", listingId: "big", name: "A", concept: "brasserie", cuisine: "local", kitchen: 2, decor: 2, seats: 60 },
+      { type: "openRestaurant", listingId: "big2", name: "B", concept: "bistro", cuisine: "local", kitchen: 2, decor: 2, seats: 60 },
+    ]).state;
+    const [a, b] = Object.keys(s.restaurants!);
+    // You pick a manager from the market.
+    const cand = gmsFor(s, "paris")[0]!;
+    s = applyInstant(s, [{ type: "hireGm", restaurantId: a!, candidateId: cand.id }]).state;
+    expect(s.restaurants![a!]!.gm?.name).toBe(cand.name);
+    // A CHRO staffs the other one before it opens and finds it a chef.
+    s.executives = { ...s.executives, chro: { id: "x1", name: "Hal", skill: 0.7, role: "chro", salaryWeek: 100_00, bio: "", hiredWeek: 0 }, cmo: { id: "x2", name: "Cy", skill: 0.7, role: "cmo", salaryWeek: 100_00, bio: "", hiredWeek: 0 } };
+    let report;
+    for (let i = 0; i < 26; i++) ({ state: s, report } = resolveWeek(s, []));
+    const rb = s.restaurants![b!]!;
+    expect(rb.gm).not.toBeNull();
+    expect(rb.chef).not.toBeNull();
+    expect(rb.priceLevel).not.toBe(1);
+    expect(report!.group!.parts).toHaveLength(2);
+    expect(report!.group!.revenue).toBe(report!.group!.parts.reduce((x, p) => x + p.revenue, 0));
     expect(sum(s)).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   CITIES, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
-  avgTicket, chefsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
+  avgTicket, chefsFor, diningReserve, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
   valuation, weeklyStaffCost, type CityId, type Concept, type Cuisine, type MenuSize, type Produce, type Restaurant, type RestaurantPatch, type Tier,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -58,6 +58,8 @@ export function DiningPlace() {
         <div className="row between small"><span className="muted">Cash</span><span className={d.ledger.cash < 0 ? "neg" : ""}>{usd0(d.ledger.cash)}</span></div>
         <div className="row between small"><span className="muted">Sales · profit last week (restaurants)</span><span>{usd0(sales)} · <span className={last >= 0 ? "pos" : "neg"}>{usd0(last)}</span></span></div>
         <p className="tiny muted">Its value counts toward {co.name.replace(/\.$/, "")}. Head office costs, tax and interest come on top of the restaurants' own results.</p>
+        <div className="row between small"><span>Send profit to {co.name.replace(/\.$/, "")} each quarter<br /><small className="muted">Keeps {usdShort(diningReserve(game))} in reserve (8 weeks of costs, at least $100K)</small></span><Toggle on={game.dining!.upstream !== false} onChange={(on) => act({ type: "diningUpstream", on })} /></div>
+        {(() => { const ex = game.executives ?? {}; const roles = [ex.cfo && "CFO tops up cash", ex.coo && "COO upgrades kitchens", ex.cmo && "CMO sets prices & marketing", ex.chro && "CHRO hires managers & chefs"].filter(Boolean); return roles.length ? <p className="tiny muted">👔 Your C-suite runs the restaurants too: {roles.join(" · ")}.</p> : <p className="tiny muted">👔 Hire a C-suite at the Office and they run the restaurants as well as the cafés.</p>; })()}
         <span className="tiny muted">Move money from {co.name} ({usdShort(co.ledger.cash)} cash)</span>
         <div className="row">
           <button className="btn small" disabled={co.ledger.cash < 250_000_00} onClick={() => act({ type: "fundDining", amount: 250_000_00 })}>+ $250K</button>
@@ -160,6 +162,9 @@ export function RestaurantPlace({ restaurantId }: { restaurantId: string }) {
   const need = recommendedStaff(r, expectedCovers(r, game));
   const q = restaurantQuality(r);
   const pool = chefsFor(game, r.city);
+  const gms = gmsFor(game, r.city);
+  const who = (d: "staff" | "prices" | "marketing" | "chef") => diningWhoDoes(game, r, d);
+  const BY = { you: "", manager: r.gm ? `Run by ${r.gm.name} (manager)` : "", cmo: `Run by ${game.executives?.cmo?.name} (CMO)`, chro: `${game.executives?.chro?.name} (CHRO) finds chefs and managers` };
   return (
     <PlaceFrame title={r.name} subtitle={`${CONCEPTS[r.concept].label} · ${CUISINES[r.cuisine].label} · ${game.districts[r.districtId]?.name} · ${r.seats} seats`} icon={CONCEPTS[r.concept].icon} onBack={() => open({ kind: "dining" })}>
       {r.status === "fitting_out" && <div className="card"><b>🏗️ Fitting out</b><p className="small">Opens in {r.weeksUntilOpen + 1} week{r.weeksUntilOpen ? "s" : ""}. Hire a head chef now so the kitchen is ready.</p></div>}
@@ -174,6 +179,23 @@ export function RestaurantPlace({ restaurantId }: { restaurantId: string }) {
           {r.history.length > 2 && <Sparkline values={r.history.map((x) => x.profit)} height={40} />}
         </div>
       )}
+
+      <div className="card">
+        <strong>🧑‍💼 Manager</strong>
+        {r.gm ? (
+          <div className="row between small"><span>{r.gm.star ? "⭐ " : ""}{r.gm.name}<br /><small className="muted">skill {Math.round(r.gm.skill * 100)} · {usd0(r.gm.salaryWeek)}/wk{r.gm.weeks ? ` · ${r.gm.weeks} wk here` : ""}</small></span>
+            <button className="btn small ghost" onClick={() => act({ type: "hireGm", restaurantId: r.id, candidateId: null })}>Let go</button></div>
+        ) : <p className="small">No manager: you set the team, prices and marketing yourself.</p>}
+        <p className="tiny muted">A manager sets the team to the advice each week{game.executives?.cmo ? "" : ", steers prices on how full the room is and runs local marketing"}. Better managers react faster.{game.executives?.chro ? ` ${BY.chro}.` : ""}</p>
+        {!r.gm && <span className="tiny muted">Managers looking for work in {CITIES[r.city].name}</span>}
+        {!r.gm && gms.map((c) => (
+          <div key={c.id} className="row between small">
+            <span>{c.star ? "⭐ " : ""}{c.name}<br /><small className="muted">skill {Math.round(c.skill * 100)}{c.star ? " · proven star" : ""}</small></span>
+            <button className="btn small" onClick={() => act({ type: "hireGm", restaurantId: r.id, candidateId: c.id! })}>Hire · {usd0(c.salaryWeek)}/wk</button>
+          </div>
+        ))}
+        {!r.gm && !gms.length && <p className="tiny muted">Nobody is looking right now; new candidates come every 4 weeks.</p>}
+      </div>
 
       <div className="card">
         <strong>👩‍🍳 Head chef</strong>
@@ -192,7 +214,7 @@ export function RestaurantPlace({ restaurantId }: { restaurantId: string }) {
       <div className="card">
         <strong>🍴 The menu</strong>
         <div className="row between small"><span className="muted">Prices: {Math.round(r.priceLevel * 100)}% of the going rate · lunch {usd0(avgTicket(r, "lunch"))}, dinner {usd0(avgTicket(r, "dinner"))}</span></div>
-        <Stepper value={Math.round(r.priceLevel * 100)} min={70} max={160} step={5} format={(v) => `${v}%`} onChange={(v) => set({ priceLevel: v / 100 })} />
+        {who("prices") === "you" ? <Stepper value={Math.round(r.priceLevel * 100)} min={70} max={160} step={5} format={(v) => `${v}%`} onChange={(v) => set({ priceLevel: v / 100 })} /> : <p className="tiny muted">🔒 {BY[who("prices")]}.</p>}
         <span className="tiny muted">Menu size</span>
         <Seg<MenuSize> value={r.menuSize} options={(Object.keys(MENU_SIZES) as MenuSize[]).map((m) => [m, MENU_SIZES[m].label])} onPick={(menuSize) => set({ menuSize })} />
         <span className="tiny muted">Ingredients</span>
@@ -209,10 +231,13 @@ export function RestaurantPlace({ restaurantId }: { restaurantId: string }) {
 
       <div className="card">
         <strong>🧑‍🍳 Team</strong>
-        <div className="row between small"><span>Cooks <small className="muted">(advice {need.cooks})</small></span><Stepper value={r.cooks} min={1} max={40} step={1} onChange={(cooks) => set({ cooks })} /></div>
-        <div className="row between small"><span>Waiters <small className="muted">(advice {need.waiters})</small></span><Stepper value={r.waiters} min={1} max={40} step={1} onChange={(waiters) => set({ waiters })} /></div>
-        <div className="row between small"><span>General manager<br /><small className="muted">{r.gm ? `${r.gm.name} · ${usd0(r.gm.salaryWeek)}/wk · keeps the team at the advice` : "Sets the team size each week for you"}</small></span><Toggle on={!!r.gm} onChange={(v) => act({ type: "hireGm", restaurantId: r.id, on: v })} /></div>
-        <div className="row between small"><span>Marketing a week</span><Stepper value={r.marketingPerWeek} min={0} max={1_000_000} step={10_000} format={(v) => usd0(v)} onChange={(marketingPerWeek) => set({ marketingPerWeek })} /></div>
+        {who("staff") === "you" ? <>
+          <div className="row between small"><span>Cooks <small className="muted">(advice {need.cooks})</small></span><Stepper value={r.cooks} min={1} max={40} step={1} onChange={(cooks) => set({ cooks })} /></div>
+          <div className="row between small"><span>Waiters <small className="muted">(advice {need.waiters})</small></span><Stepper value={r.waiters} min={1} max={40} step={1} onChange={(waiters) => set({ waiters })} /></div>
+        </> : <div className="row between small"><span>{r.cooks} cooks · {r.waiters} waiters</span><small className="muted">🔒 {BY.manager}</small></div>}
+        {who("marketing") === "you"
+          ? <div className="row between small"><span>Marketing a week</span><Stepper value={r.marketingPerWeek} min={0} max={1_000_000} step={10_000} format={(v) => usd0(v)} onChange={(marketingPerWeek) => set({ marketingPerWeek })} /></div>
+          : <div className="row between small"><span>Marketing {usd0(r.marketingPerWeek)}/wk</span><small className="muted">🔒 {BY[who("marketing")]}</small></div>}
       </div>
 
       <button className="btn ghost" onClick={() => { if (confirm(`Close ${r.name}? The fit-out is written off and the landlord keeps the deposit.`)) { if (act({ type: "closeRestaurant", restaurantId: r.id })) open({ kind: "dining" }); } }}>Close this restaurant</button>
