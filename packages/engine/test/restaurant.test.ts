@@ -63,7 +63,7 @@ describe("restaurant group", () => {
     const [a, b] = Object.keys(s.restaurants!);
     // You pick a manager from the market.
     const cand = gmsFor(s, "paris")[0]!;
-    s = applyInstant(s, [{ type: "hireGm", restaurantId: a!, candidateId: cand.id }]).state;
+    s = applyInstant(s, [{ type: "hireGm", restaurantId: a!, candidateId: cand.id! }]).state;
     expect(s.restaurants![a!]!.gm?.name).toBe(cand.name);
     // A CHRO staffs the other one before it opens and finds it a chef.
     s.executives = { ...s.executives, chro: { id: "x1", name: "Hal", skill: 0.7, role: "chro", salaryWeek: 100_00, bio: "", hiredWeek: 0 }, cmo: { id: "x2", name: "Cy", skill: 0.7, role: "cmo", salaryWeek: 100_00, bio: "", hiredWeek: 0 } };

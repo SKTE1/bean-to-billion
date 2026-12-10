@@ -206,3 +206,25 @@ Append-only. Each entry: date, decision, why.
     - The week report shows group revenue and net income with a split per company, and the restaurants' cash change as a line under the cash bridge. The breakdown is the combined P&L.
     - Statistics record the group's revenue and profit.
     - At each quarter end, profit above the reserve (8 weeks of costs, at least $100K) goes to the coffee company as a dividend. This can be turned off on the group pin.
+- **2026-12-10 — v0.20.0: real estate, part 1 (schema v28).** The player chose: a separate company, building on land plus buying let buildings plus buying your own premises, tier and options, and an unlock at a company value of $5M.
+  - **The company.** A "Property" pin in the HQ city. It works like the restaurant group: 100% owned by the coffee company, its own books, part of the group figures (cash at the top, week report split, statistics). At each quarter end, profit above a reserve (8 weeks of costs, at least $250K) goes up as a dividend; this can be turned off. Its value (buildings at value + cash − debt) counts in the coffee company's value.
+  - **Land.** The existing 🏗️ plots can now be bought, plus 6% transfer tax. Land prices now rise faster in expensive cities (× (retail rent/30)^0.8), so yields stay in line. Held land pays 0.3% a year property tax.
+  - **Developing.**
+    - Choose apartments, offices or a mall, with a fit per district.
+    - Tier: Basic, Standard, Premium or Luxury (cost ×0.75/1/1.4/2, rent ×0.8/1/1.3/1.75).
+    - Floors: apartments up to 12, offices 20, malls 4. Over 4 floors needs lifts.
+    - Options: lifts, gym, parking, concierge, green roof, conference floor, food court, cinema. Each adds rent and some letting, and has its own upkeep.
+    - Cost: floor area × build cost × construction index, plus 18% fees and permits. A fifth is paid up front, the rest week by week. If the money runs out the builders stop. It takes about 30 weeks + 3 per floor.
+  - **Letting.** Occupancy moves toward what the market takes. That depends on the kind, rent level (70–140%), district fit, options and the economy (offices swing hardest). An optional managing agent (3% of rent) sets rents and lets space faster. Running costs: 18–28% of potential rent, maintenance 1% a year, property tax 0.4%, option upkeep, depreciation over 50 years.
+  - **Value, built against flipping.** Before a building has been let for half a year, its value is its cost. After that, the last year's average NOI over the cap rate (5–6.5%, lower in rich cities), capped at 1.2× its cost, and never below its land cost. Buying costs 6% transfer tax. Selling takes 4–10 weeks at value ±5%, minus 2% fees, and pays off the building's share of the mortgage.
+  - **Buildings for sale.** About 2 per city where you're active, 3–7 weeks on the market, priced at NOI over the cap rate ±. Older buildings have higher upkeep.
+  - **Your own premises.** On a café or restaurant page: "Buy this building" (a year's rent × 0.92 over 6% × 1.05, plus tax). The rent then goes to the property company and is netted out of the group's revenue and rent. If the café closes, the unit is let to an outside tenant.
+  - **Mortgages.** Up to 60% of the value of let buildings, over 20 years at about the 10-year rate − 1.5 points. Secured loans don't count toward the debt covenant.
+  - **Renovating.** Go up a tier, or add an option. Paid week by week; while the works run, 30% less can be let.
+  - **Calibration.** 1,000 m² of land, Standard apartments on 6 floors, after the build and 60 weeks of letting:
+
+    | City | NOI yield | Value against cost |
+    |---|---|---|
+    | Lisbon | 6.2% | +9% |
+    | Paris | 6.8% | +28% (cap) |
+    | New York | 7.3% | +30% (cap) |

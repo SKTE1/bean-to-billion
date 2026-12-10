@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BuildingListingPlace, BuildingPlace, PropertyPlace } from "../places/PropertyPlace";
 import { DiningPlace, NewRestaurantPlace, RestaurantPlace } from "../places/DiningPlace";
 import { LawPlace } from "../places/LawPlace";
 import { StatsSheet } from "../components/StatsSheet";
@@ -71,6 +72,9 @@ function PlaceView({ place }: { place: Place }) {
     case "funds": return <FundsPlace />;
     case "law": return <LawPlace />;
     case "dining": return <DiningPlace />;
+    case "property": return <PropertyPlace />;
+    case "building": return <BuildingPlace buildingId={place.buildingId} />;
+    case "buildingListing": return <BuildingListingPlace listingId={place.listingId} />;
     case "restaurant": return <RestaurantPlace restaurantId={place.restaurantId} />;
     case "newRestaurant": return <NewRestaurantPlace listingId={place.listingId} />;
     case "listed": return <ListedPlace listedId={place.listedId} />;
@@ -101,7 +105,7 @@ function TopBar() {
         {meetings > 0 && <i className="dot-badge">{meetings}</i>}
       </button>
       <button key={game.week} className="hud-pill cashpill bump" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
-        {(() => { const d = game.dining ? game.entities[game.dining.companyId] : undefined; const cash = company.ledger.cash + (d?.ledger.cash ?? 0); return <>
+        {(() => { const subs = [game.dining?.companyId, game.property?.companyId].map((id) => (id ? game.entities[id] : undefined)).filter(Boolean); const d = subs.length > 0; const cash = company.ledger.cash + subs.reduce((a, x) => a + x!.ledger.cash, 0); return <>
           <span className="tiny muted">{game.companyName}{d ? " group" : ""}</span>
           <b className={cash < 0 ? "neg" : ""}>{usdShort(cash)}</b></>; })()}
       </button>

@@ -55,7 +55,8 @@ const debtOf = (e: Entity): Cents => e.loans.reduce((s, l) => s + l.balance, 0) 
 /** Net debt ÷ EBITDA over the last year (Infinity when EBITDA ≤ 0 and there is debt). */
 export function leverageRatio(e: Entity): number {
   const t = trailing(e);
-  const net = Math.max(0, debtOf(e) - Math.max(0, e.ledger.cash));
+  const secured = e.loans.reduce((a, l) => a + (l.secured ? l.balance : 0), 0);
+  const net = Math.max(0, debtOf(e) - secured - Math.max(0, e.ledger.cash));
   if (net === 0) return 0;
   return t.ebitda > 0 ? net / t.ebitda : Infinity;
 }

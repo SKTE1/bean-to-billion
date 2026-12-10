@@ -1,5 +1,6 @@
 import { cents, type Cents } from "./money";
 import { diningValue } from "./restaurant";
+import { propertyValue } from "./property";
 import { Rng } from "./rng";
 import { post } from "./ledger";
 import { trailing } from "./credit";
@@ -35,7 +36,7 @@ export function valuation(s: GameState) {
   const debt = debtOf(co);
   const mood = s.boards?.[s.mainCompanyId]?.mood ?? 0;
   // The restaurant company it owns counts at its own value.
-  const equity = Math.max(0, Math.round((ev - debt + Math.max(0, l.cash)) * (1 + mood))) + diningValue(s);
+  const equity = Math.max(0, Math.round((ev - debt + Math.max(0, l.cash)) * (1 + mood))) + diningValue(s) + propertyValue(s);
   return { ebitda: t.ebitda, multiple, assets, ev, debt, cash: l.cash, equity, growth: g };
 }
 

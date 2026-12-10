@@ -18,7 +18,7 @@ const ZONES: Zone[][] = [
 ];
 
 /** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
-const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining", [number, number, number, number]> = {
+const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property", [number, number, number, number]> = {
   office: [2, 1, 1, 1],
   bank: [3, 0, 0, 2],
   exchange: [2, 0, 1, 1],
@@ -26,6 +26,7 @@ const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" 
   fund: [2, 2, 2, 0],
   law: [2, 2, 0, 2],
   dining: [2, 2, 2, 2],
+  property: [2, 2, 0, 0],
 };
 
 const PALETTE: Record<DistrictKind, { walls: string[]; h: [number, number] }> = {
@@ -77,6 +78,10 @@ function buildScene(game: GameState, city: string) {
     }
   }
 
+  const ownedByDistrict = new Map<string, string[]>();
+  for (const b of Object.values(game.buildings ?? {})) if (b.city === city && b.status !== "sold" && b.status !== "premises") ownedByDistrict.set(b.districtId, [...(ownedByDistrict.get(b.districtId) ?? []), b.id]);
+  const forSaleByDistrict = new Map<string, string[]>();
+  for (const l of game.property?.listings ?? []) if (l.city === city) forSaleByDistrict.set(l.districtId, [...(forSaleByDistrict.get(l.districtId) ?? []), l.id]);
   const restaurantsByDistrict = new Map<string, string[]>();
   for (const r of Object.values(game.restaurants ?? {})) if (r.city === city && r.status !== "closed") restaurantsByDistrict.set(r.districtId, [...(restaurantsByDistrict.get(r.districtId) ?? []), r.id]);
   const shopsByDistrict = new Map<string, string[]>();
@@ -149,6 +154,26 @@ function buildScene(game: GameState, city: string) {
       ) });
       const k = r.history.at(-1);
       pins.push({ key: `p${rid}`, x: x + 0.5, y: y + 0.5, z: 26, icon: "🍽️", tone: "dark", badge: k && k.profit < 0 ? 1 : undefined, label: r.status === "open" ? undefined : "soon", place: { kind: "restaurant", restaurantId: rid } });
+    }
+    for (const bid of d ? ownedByDistrict.get(d.id) ?? [] : []) {
+      const b = game.buildings![bid]!;
+      const [x, y] = claim(bid);
+      const h = b.status === "land" ? 2 : b.status === "building" ? 14 + b.floors * 2 : 18 + Math.min(40, b.floors * 4);
+      const col = b.kind === "office" ? "#a9c1d9" : b.kind === "mall" ? "#e7c6a3" : "#d9cbb8";
+      things.push({ key: bid, depth: x + y + 1, node: (
+        <g key={bid}>
+          <IsoTile x={x + 0.06} y={y + 0.06} w={0.88} d={0.88} fill="#d8c3a0" />
+          {b.status !== "land" && <IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={h} color={b.status === "building" ? "#c9c3b8" : col} />}
+          {b.status !== "land" && <IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={2} z={h} color="#4a6fa5" />}
+        </g>
+      ) });
+      const icon = b.status === "land" || b.status === "building" ? "🏗️" : b.kind === "office" ? "🏢" : b.kind === "mall" ? "🛍️" : b.kind === "retail" ? "🔑" : "🏘️";
+      pins.push({ key: `p${bid}`, x: x + 0.5, y: y + 0.5, z: h + 10, icon, tone: "dark", label: b.status === "building" ? "building" : b.forSale ? "for sale" : undefined, place: { kind: "building", buildingId: bid } });
+    }
+    for (const lid of d ? forSaleByDistrict.get(d.id) ?? [] : []) {
+      const [x, y] = claim(lid);
+      things.push({ key: lid, depth: x + y + 1, node: <IsoBox key={lid} x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={30} color="#e4e1dc" /> });
+      pins.push({ key: `p${lid}`, x: x + 0.5, y: y + 0.5, z: 40, icon: "🏷️", tone: "light", place: { kind: "buildingListing", listingId: lid } });
     }
     for (const lid of d ? listingsByDistrict.get(d.id) ?? [] : []) {
       const l = game.listings.find((x) => x.id === lid)!;
@@ -245,6 +270,12 @@ function buildScene(game: GameState, city: string) {
     const mine = !!game.dining;
     things.push({ key: "dining", depth: x + y + 1, node: <g key="dining"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={26} color={mine ? "#8c2f39" : "#eadcd0"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={26} color="#f6efe4" /></g> });
     pins.push({ key: "pDining", x: x + 0.5, y: y + 0.5, z: 38, icon: "🍽️", tone: mine ? "dark" : "light", label: mine ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
+  }
+  if (city === (game.property ? game.entities[game.property.companyId]?.hqCity ?? city : game.hqCity ?? game.startCity)) {
+    const [x, y] = lm("property");
+    const mine = !!game.property;
+    things.push({ key: "property", depth: x + y + 1, node: <g key="property"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={34} color={mine ? "#4a6fa5" : "#dfe6ef"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={34} color="#f2f4f7" /></g> });
+    pins.push({ key: "pProperty", x: x + 0.5, y: y + 0.5, z: 46, icon: "🏢", tone: mine ? "dark" : "light", label: mine ? "Properties" : "Property", place: { kind: "property" } });
   }
   if (city === (game.hqCity ?? game.startCity)) {
     const [x, y] = lm("law");

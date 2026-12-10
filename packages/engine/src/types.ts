@@ -4,13 +4,14 @@ import type { Fund, FundSettings } from "./funds";
 import type { Counsel, Deductible, InsuranceState, LegalState, PolicyId } from "./legal";
 import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
+import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyState } from "./property";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -53,7 +54,7 @@ export interface Entity {
   id: EntityId;
   name: string;
   kind: "holding" | "company";
-  sector: "holding" | "coffee" | "dining";
+  sector: "holding" | "coffee" | "dining" | "property";
   hqCity: CityId;
   /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
@@ -89,6 +90,8 @@ export interface Loan {
   weeksLeft: number;
   /** Extra yearly rate charged while a covenant is breached. */
   penalty?: number;
+  /** A mortgage on buildings: outside the debt covenant, limited by loan-to-value instead. */
+  secured?: boolean;
 }
 
 // ───────────────────────── Credit & economy ─────────────────────────
@@ -658,6 +661,8 @@ export interface GameState {
   timeline?: Moment[];
   /** Your restaurant company (a subsidiary of the coffee company). */
   dining?: DiningState;
+  property?: PropertyState;
+  buildings?: Record<string, Building>;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
@@ -758,6 +763,17 @@ export type Decision =
   | { type: "hireChef"; restaurantId: string; chefId: string }
   | { type: "hireGm"; restaurantId: string; candidateId: string | null }
   | { type: "diningUpstream"; on: boolean }
+  | { type: "foundProperty"; name: string; capital: Cents }
+  | { type: "fundProperty"; amount: Cents }
+  | { type: "buyLand"; plotId: string }
+  | ({ type: "develop"; buildingId: string; name?: string } & Design)
+  | { type: "buyBuilding"; listingId: string }
+  | { type: "buyPremises"; kind: "shop" | "restaurant"; id: string }
+  | { type: "setBuilding"; buildingId: string; patch: BuildingPatch }
+  | { type: "renovate"; buildingId: string; module?: ModuleId; tier?: BuildingTier }
+  | { type: "sellBuilding"; buildingId: string; on: boolean }
+  | { type: "takeMortgage"; amount: Cents }
+  | { type: "propertyUpstream"; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }

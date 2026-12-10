@@ -20,6 +20,9 @@ export type Place =
   | { kind: "funds" }
   | { kind: "law" }
   | { kind: "dining" }
+  | { kind: "property" }
+  | { kind: "building"; buildingId: string }
+  | { kind: "buildingListing"; listingId: string }
   | { kind: "restaurant"; restaurantId: string }
   | { kind: "newRestaurant"; listingId: string }
   | { kind: "listed"; listedId: string }

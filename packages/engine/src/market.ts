@@ -101,7 +101,7 @@ function makeLandPlot(state: GameState, city: CityId, rng: Rng): LandPlot {
   const d = rng.pick(Object.values(state.districts).filter((x) => x.city === city));
   const sizeM2 = Math.round(rng.range(400, 2400) / 50) * 50;
   // Land value ≈ capitalised rent potential × land share of a project.
-  const perM2 = ((c.retailRentM2Month * 12) / 0.065) * 0.28 * d.rentMultiplier * rng.range(0.9, 1.1);
+  const perM2 = ((c.retailRentM2Month * 12) / 0.065) * 0.28 * Math.pow(c.retailRentM2Month / 30, 0.8) * d.rentMultiplier * rng.range(0.9, 1.1);
   return {
     id: `land${state.nextId++}`,
     city,

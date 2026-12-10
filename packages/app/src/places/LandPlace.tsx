@@ -1,5 +1,6 @@
 import { CITIES, type BestUse, type DistrictKind, type LandPlot } from "@b2b/engine";
 import { useApp } from "../store";
+import { TRANSFER_TAX, propertyCo } from "@b2b/engine";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { usd0 } from "../lib/format";
 
@@ -29,7 +30,7 @@ export function PlotPlace({ plotId }: { plotId: string }) {
   const uses = (Object.keys(USE_INFO) as BestUse[]).sort((a, b) => FIT[d.kind][b] - FIT[d.kind][a]);
   return (
     <PlaceFrame title={plot.address} subtitle={`${d.name} · ${plot.sizeM2.toLocaleString("en-US")} m² of land`} icon="🏗️"
-      footer={<button className="btn primary" disabled>Buy & develop<span className="btn-sub">Real-estate development unlocks with the property sector (M5)</span></button>}>
+      footer={<BuyLand plotId={plot.id} price={plot.price} />}>
       <section className="stack">
         <div className="card highlight">
           <div className="tiny muted">Best project for this plot</div>
@@ -50,7 +51,7 @@ export function PlotPlace({ plotId }: { plotId: string }) {
               <div className="meter"><span style={{ width: `${Math.round(FIT[d.kind][u] * 100)}%` }} /></div>
             </div>
           ))}
-          <p className="tiny muted">You'll be able to build any project; the better the fit, the higher the rents and the lower the vacancy.</p>
+          <p className="tiny muted">You can build any project; the better the fit, the higher the rents and the lower the vacancy.</p>
         </div>
       </section>
     </PlaceFrame>
@@ -65,7 +66,7 @@ export function LandListPlace() {
   return (
     <PlaceFrame title="Development land" subtitle={`${plots.length} plots for sale in ${CITIES[city].name}`} icon="🏗️">
       <section className="stack">
-        <p className="tiny muted">Build offices, apartments, malls or hotels to rent out. Development unlocks with the property sector (M5) — plots already come and go.</p>
+        <p className="tiny muted">Build offices, apartments, malls or hotels to rent out. Buy them with your property company (🏢 Property pin).</p>
         {plots.map((p) => (
           <button key={p.id} className="card tap" onClick={() => open({ kind: "plot", plotId: p.id })}>
             <div className="row between"><strong>{p.address}</strong><span className="chev">›</span></div>
@@ -76,4 +77,15 @@ export function LandListPlace() {
       </section>
     </PlaceFrame>
   );
+}
+
+function BuyLand({ plotId, price }: { plotId: string; price: number }) {
+  const game = useApp((s) => s.game)!;
+  const act = useApp((s) => s.act);
+  const open = useApp((s) => s.open);
+  const e = propertyCo(game);
+  const total = price + Math.round(price * TRANSFER_TAX);
+  if (!e) return <button className="btn ghost" onClick={() => open({ kind: "property" })}>Buy & develop<span className="btn-sub">Found a property company first (🏢 Property pin)</span></button>;
+  if (e.ledger.cash < total) return <button className="btn ghost" onClick={() => open({ kind: "property" })}>{e.name} is {usd0(total - e.ledger.cash)} short<span className="btn-sub">Move money in from your coffee company</span></button>;
+  return <button className="btn primary" onClick={() => { const id = `bld${game.nextId}`; if (act({ type: "buyLand", plotId })) open({ kind: "building", buildingId: id }); }}>Buy the land · {usd0(total)}<span className="btn-sub">Price + {Math.round(TRANSFER_TAX * 100)}% transfer tax, paid by {e.name}</span></button>;
 }

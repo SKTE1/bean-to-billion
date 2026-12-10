@@ -1,0 +1,606 @@
+import { cents, type Cents } from "./money";
+import { Rng } from "./rng";
+import { expense, post } from "./ledger";
+import { CITIES } from "./data/cities";
+import { STREET_NAMES } from "./data/districts";
+import { economyDemand } from "./economy";
+import { annuityWeeklyPayment, loanRate } from "./finance";
+import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, Story } from "./types";
+
+type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
+type Pnl = Partial<Record<Account, Cents>>;
+
+// ───────────────────────── Types ─────────────────────────
+
+export type BuildingKind = "residential" | "office" | "mall";
+export type BuildingTier = 1 | 2 | 3 | 4;
+export type ModuleId = "lift" | "gym" | "parking" | "concierge" | "green_roof" | "conference" | "food_court" | "cinema";
+
+export interface BuildingWeek { week: number; occupancy: number; rent: Cents; noi: Cents }
+
+export interface Building {
+  id: string;
+  ownerId: string;
+  name: string;
+  city: CityId;
+  districtId: string;
+  address: string;
+  /** land = owned plot, not built on; building = under construction; let = finished and let out; premises = your own café or restaurant's building. */
+  status: "land" | "building" | "let" | "premises" | "sold";
+  kind: BuildingKind | "retail";
+  tier: BuildingTier;
+  landM2: number;
+  floors: number;
+  /** Lettable floor area. */
+  m2: number;
+  modules: ModuleId[];
+  /** 1 = the going rent for this kind of space here. */
+  rentLevel: number;
+  occupancy: number;
+  /** A managing agent sets rents and lets space faster, for 3% of the rent. */
+  agent: boolean;
+  /** What you paid: land and building (for the books and the value cap). */
+  landCost: Cents;
+  buildCost: Cents;
+  /** Construction or renovation still to pay, and weeks to go. */
+  works: { kind: "build" | "renovate"; weeksLeft: number; toPay: Cents; perWeek: Cents; what: string } | null;
+  completedWeek: number | null;
+  depreciated: Cents;
+  /** For premises: the café or restaurant inside. */
+  tenant?: { kind: "shop" | "restaurant"; id: string };
+  /** For sale: weeks until a buyer signs. */
+  forSale?: { weeksLeft: number };
+  history: BuildingWeek[];
+}
+
+export interface BuildingListing {
+  id: string; city: CityId; districtId: string; address: string; kind: BuildingKind; tier: BuildingTier;
+  landM2: number; floors: number; m2: number; modules: ModuleId[]; occupancy: number; price: Cents; weeksLeft: number; age: number;
+}
+
+export interface PropertyState {
+  companyId: string;
+  founded: number;
+  listings: BuildingListing[];
+  upstream?: boolean;
+}
+
+// ───────────────────────── Data ─────────────────────────
+
+export const PROPERTY_MIN_VALUE: Cents = 5_000_000_00;
+export const TRANSFER_TAX = 0.06;
+export const SALE_FEES = 0.02;
+export const MAX_LTV = 0.6;
+export const MORTGAGE_YEARS = 20;
+const DEPRECIATION_WEEKS = 2600;
+
+export const KINDS: Record<BuildingKind, {
+  label: string; icon: string; text: string; rentVsRetail: number; buildM2: number; maxFloors: number; coverage: number;
+  occupancy: number; opex: number; capRate: number; elasticity: number; modules: ModuleId[];
+}> = {
+  residential: { label: "Apartments", icon: "🏘️", text: "Homes to rent: steady demand, low vacancy, modest rents.", rentVsRetail: 0.5, buildM2: 1900, maxFloors: 12, coverage: 0.55, occupancy: 0.96, opex: 0.22, capRate: 0.05, elasticity: 1.2, modules: ["lift", "gym", "parking", "concierge", "green_roof"] },
+  office: { label: "Offices", icon: "🏢", text: "Desks for companies: higher rents, but empty floors when the economy turns.", rentVsRetail: 0.62, buildM2: 2200, maxFloors: 20, coverage: 0.6, occupancy: 0.9, opex: 0.18, capRate: 0.06, elasticity: 1.6, modules: ["lift", "parking", "conference", "gym", "green_roof"] },
+  mall: { label: "Shopping mall", icon: "🛍️", text: "Shop units around a crowd: the best rents, the highest running costs.", rentVsRetail: 0.72, buildM2: 2000, maxFloors: 4, coverage: 0.75, occupancy: 0.9, opex: 0.28, capRate: 0.065, elasticity: 1.4, modules: ["parking", "food_court", "cinema", "green_roof"] },
+};
+
+export const TIERS: Record<BuildingTier, { label: string; cost: number; rent: number; occupancy: number }> = {
+  1: { label: "Basic", cost: 0.75, rent: 0.8, occupancy: 0 },
+  2: { label: "Standard", cost: 1, rent: 1, occupancy: 0.01 },
+  3: { label: "Premium", cost: 1.4, rent: 1.3, occupancy: 0.01 },
+  4: { label: "Luxury", cost: 2, rent: 1.75, occupancy: -0.02 },
+};
+
+/** Cost in dollars at construction index 1 (+ per lettable m² where noted), upkeep per year as a share of cost. */
+export const MODULES: Record<ModuleId, { label: string; icon: string; fixed: number; perM2: number; rent: number; occupancy: number; upkeep: number }> = {
+  lift: { label: "Lifts", icon: "🛗", fixed: 120_000, perM2: 25, rent: 0.05, occupancy: 0.02, upkeep: 0.04 },
+  gym: { label: "Gym", icon: "🏋️", fixed: 150_000, perM2: 8, rent: 0.03, occupancy: 0.01, upkeep: 0.08 },
+  parking: { label: "Parking garage", icon: "🅿️", fixed: 300_000, perM2: 60, rent: 0.05, occupancy: 0.02, upkeep: 0.02 },
+  concierge: { label: "Concierge", icon: "🛎️", fixed: 40_000, perM2: 5, rent: 0.06, occupancy: 0.01, upkeep: 0.6 },
+  green_roof: { label: "Green roof & solar", icon: "🌿", fixed: 90_000, perM2: 15, rent: 0.02, occupancy: 0.01, upkeep: -0.05 },
+  conference: { label: "Conference floor", icon: "🎤", fixed: 250_000, perM2: 10, rent: 0.05, occupancy: 0.02, upkeep: 0.06 },
+  food_court: { label: "Food court", icon: "🍜", fixed: 600_000, perM2: 20, rent: 0.07, occupancy: 0.04, upkeep: 0.05 },
+  cinema: { label: "Cinema", icon: "🎬", fixed: 1_500_000, perM2: 10, rent: 0.08, occupancy: 0.03, upkeep: 0.05 },
+};
+
+/** How well each kind of building fits a district (0..1). */
+export const FIT: Record<DistrictState["kind"], Record<BuildingKind, number>> = {
+  business: { office: 1, mall: 0.45, residential: 0.35 },
+  shopping: { mall: 1, office: 0.5, residential: 0.4 },
+  old_town: { residential: 0.6, mall: 0.5, office: 0.4 },
+  residential: { residential: 1, mall: 0.45, office: 0.3 },
+  university: { residential: 1, office: 0.45, mall: 0.4 },
+};
+
+// ───────────────────────── Helpers ─────────────────────────
+
+export const propertyCo = (s: GameState): Entity | undefined => (s.property ? s.entities[s.property.companyId] : undefined);
+export const buildings = (s: GameState) => Object.values(s.buildings ?? {}).filter((b) => b.status !== "sold");
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+const fmt = (c: Cents) => {
+  const d = c / 100;
+  return Math.abs(d) >= 1e6 ? `$${(d / 1e6).toFixed(1)}M` : `$${Math.round(d).toLocaleString("en-US")}`;
+};
+
+const fitOf = (s: GameState, b: Pick<Building, "districtId" | "kind">) =>
+  b.kind === "retail" ? 0.8 : FIT[s.districts[b.districtId]?.kind ?? "residential"][b.kind];
+
+/** Going rent per lettable m² per month (dollars) for a kind and tier in a district. */
+export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules">): number {
+  const c = CITIES[b.city];
+  const d = s.districts[b.districtId];
+  const base = b.kind === "retail" ? c.retailRentM2Month : c.retailRentM2Month * KINDS[b.kind].rentVsRetail;
+  const mods = b.modules.reduce((a, m) => a + MODULES[m].rent, 0);
+  return base * (d?.rentMultiplier ?? 1) * TIERS[b.tier].rent * (0.8 + 0.25 * fitOf(s, b)) * (1 + mods);
+}
+
+/** Rent the whole building would bring in a week, fully let. */
+export const potentialRentWeek = (s: GameState, b: Building): Cents => cents((rentM2Month(s, b) * b.m2 * b.rentLevel * 12) / 52);
+
+export function targetOccupancy(s: GameState, b: Building): number {
+  if (b.kind === "retail") return 0.95;
+  const k = KINDS[b.kind];
+  const seg = b.kind === "office" ? "office" : b.kind === "residential" ? "families" : "tourists";
+  const econ = clamp(economyDemand(s, b.city, seg), 0.8, 1.15);
+  const mods = b.modules.reduce((a, m) => a + MODULES[m].occupancy, 0);
+  const price = 1 - k.elasticity * (b.rentLevel - 1);
+  return clamp(k.occupancy * price * (0.88 + 0.12 * fitOf(s, b)) * (1 + (econ - 1) * (b.kind === "office" ? 1.5 : 0.8)) + mods + TIERS[b.tier].occupancy, 0.2, 0.99);
+}
+
+const capRate = (b: Pick<Building, "city" | "kind">) =>
+  (b.kind === "retail" ? 0.06 : KINDS[b.kind].capRate) - (CITIES[b.city].purchasingPower - 0.6) * 0.012;
+
+/** Gross floor area and lettable m² for a design. */
+export const floorArea = (landM2: number, kind: BuildingKind, floors: number) => {
+  const gfa = Math.round(landM2 * KINDS[kind].coverage * floors);
+  return { gfa, m2: Math.round(gfa * 0.85) };
+};
+
+export function moduleCost(city: CityId, m: ModuleId, m2: number): Cents {
+  return cents((MODULES[m].fixed + MODULES[m].perM2 * m2) * CITIES[city].constructionIndex);
+}
+
+export interface Design { kind: BuildingKind; tier: BuildingTier; floors: number; modules: ModuleId[] }
+
+/** What a design costs to build on a plot, and how long it takes. */
+export function designCost(city: CityId, landM2: number, d: Design) {
+  const { gfa, m2 } = floorArea(landM2, d.kind, d.floors);
+  const hard = cents(gfa * KINDS[d.kind].buildM2 * TIERS[d.tier].cost * CITIES[city].constructionIndex);
+  const soft = Math.round(hard * 0.18);
+  const mods = d.modules.reduce((a, m) => a + moduleCost(city, m, m2), 0);
+  const total = hard + soft + mods;
+  const weeks = 30 + d.floors * 3 + (d.tier - 1) * 4 + (d.kind === "mall" ? 8 : 0);
+  return { gfa, m2, hard, soft, modules: mods, total, weeks };
+}
+
+/** A design's yearly result once let, at the going rent: rent, running costs and NOI. */
+export function designForecast(s: GameState, plot: { city: CityId; districtId: string; sizeM2: number; price?: Cents }, d: Design) {
+  const cost = designCost(plot.city, plot.sizeM2, d);
+  const b = { ...blank(), city: plot.city, districtId: plot.districtId, kind: d.kind, tier: d.tier, modules: d.modules, m2: cost.m2, buildCost: cost.total, rentLevel: 1 } as Building;
+  const occ = targetOccupancy(s, b);
+  const rent = potentialRentWeek(s, b) * 52 * occ;
+  const costs = yearlyCosts(b, potentialRentWeek(s, b) * 52);
+  const noi = Math.round(rent - costs);
+  return { ...cost, occupancy: occ, rentYear: Math.round(rent), costsYear: Math.round(costs), noiYear: noi, value: Math.round(Math.min(noi / capRate(b), (cost.total + (plot.price ?? 0)) * 1.2)) };
+}
+
+function blank(): Omit<Building, "id" | "ownerId" | "name" | "city" | "districtId" | "address"> {
+  return { status: "land", kind: "residential", tier: 2, landM2: 0, floors: 0, m2: 0, modules: [], rentLevel: 1, occupancy: 0, agent: true,
+    landCost: 0, buildCost: 0, works: null, completedWeek: null, depreciated: 0, history: [] };
+}
+
+/** Running costs a year: service and management, maintenance, property tax, modules (and the agent). */
+function yearlyCosts(b: Building, potentialYear: number): number {
+  if (b.kind === "retail") return potentialYear * 0.08 + (b.landCost + b.buildCost) * 0.004;
+  const mods = b.modules.reduce((a, m) => a + MODULES[m].upkeep * (MODULES[m].fixed + MODULES[m].perM2 * b.m2) * 100 * CITIES[b.city].constructionIndex, 0);
+  return potentialYear * KINDS[b.kind].opex + b.buildCost * 0.01 + (b.landCost + b.buildCost) * 0.004 + mods;
+}
+
+// ───────────────────────── Value ─────────────────────────
+
+/**
+ * What a building is worth. Once let for half a year: the last year's NOI
+ * (not the best week) over the cap rate, capped at 1.3× what it cost to
+ * replace. Before that, what it cost. Land is worth what was paid.
+ */
+export function buildingValue(s: GameState, b: Building): Cents {
+  if (b.status === "sold") return 0;
+  const cost = b.landCost + b.buildCost - (b.works?.toPay ?? 0);
+  if (b.status === "land" || b.status === "building" || b.completedWeek === null) return Math.max(0, cost);
+  const h = b.history.slice(-52);
+  if (b.status !== "premises" && (s.week - b.completedWeek < 26 || h.length < 13)) return cost;
+  const noiYear = b.status === "premises" ? tenantRent(s, b) * 52 * 0.92 : (h.reduce((a, x) => a + x.noi, 0) / h.length) * 52;
+  const replace = (b.landCost + b.buildCost) * 1.2;
+  return Math.round(Math.max(b.landCost, Math.min(replace, noiYear / capRate(b))));
+}
+
+export const securedDebt = (e: Entity): Cents => e.loans.reduce((a, l) => a + (l.secured ? l.balance : 0), 0);
+
+/** The property company: buildings and land at value, plus cash, minus debt. */
+export function propertyValue(s: GameState): Cents {
+  const e = propertyCo(s);
+  if (!e) return 0;
+  const v = buildings(s).reduce((a, b) => a + buildingValue(s, b), 0);
+  const debt = e.loans.reduce((a, l) => a + l.balance, 0) + (e.creditLine?.drawn ?? 0);
+  return Math.max(0, v + e.ledger.cash - debt);
+}
+
+// ───────────────────────── Company ─────────────────────────
+
+export function propertyBlocked(s: GameState, coValue: Cents): string | null {
+  if (s.property) return "You already run a property company.";
+  if (coValue < PROPERTY_MIN_VALUE) return `Your company needs to be worth ${fmt(PROPERTY_MIN_VALUE)} (now ${fmt(coValue)}).`;
+  return null;
+}
+
+export function foundProperty(s: GameState, name: string, capital: Cents, coValue: Cents, makeEntity: (id: string, name: string, owner: string) => Entity, say: Say): string | null {
+  const why = propertyBlocked(s, coValue);
+  if (why) return why;
+  const co = s.entities[s.mainCompanyId]!;
+  if (capital < 500_000_00) return "Put in at least $500,000.";
+  if (co.ledger.cash < capital) return `Your company has ${fmt(co.ledger.cash)} in cash.`;
+  const e = makeEntity("property", name.trim() || `${co.name.replace(/[.\s]+$/, "")} Properties`, s.mainCompanyId);
+  s.entities[e.id] = e;
+  post(co, [["investments", capital], ["cash", -capital]]);
+  post(e, [["cash", capital], ["equity_capital", -capital]]);
+  s.property = { companyId: e.id, founded: s.week, listings: [] };
+  s.buildings ??= {};
+  for (const city of new Set(Object.values(s.shops).map((x) => x.city))) for (let i = 0; i < 2; i++) s.property.listings.push(makeBuildingListing(s, city, Rng.fromSeed(s.seed, `bl:${city}:${s.week}:${i}`)));
+  say(`🏢 ${e.name} is founded with ${fmt(capital)} from ${co.name.replace(/\.$/, "")}.`, "good", {
+    headline: `${co.name} moves into property`, body: `${e.name} gets ${fmt(capital)} to buy land and buildings.`, company: e.name,
+    logo: { icon: "🏢", color: "#4a6fa5" }, tag: "Property", badge: "you", section: "coffee", importance: 88, kind: "other",
+  });
+  return null;
+}
+
+/** Move money between the coffee company and the property company (negative = back, capital first, then a dividend). */
+export function fundProperty(s: GameState, amount: Cents): string | null {
+  const d = propertyCo(s);
+  if (!d) return "Found a property company first.";
+  const co = s.entities[s.mainCompanyId]!;
+  if (amount > 0) {
+    if (co.ledger.cash < amount) return `Your coffee company has ${fmt(co.ledger.cash)} in cash.`;
+    post(co, [["investments", amount], ["cash", -amount]]);
+    post(d, [["cash", amount], ["equity_capital", -amount]]);
+  } else if (amount < 0) {
+    const back = -amount;
+    if (d.ledger.cash < back) return `${d.name} has ${fmt(d.ledger.cash)} in cash.`;
+    const fromCapital = Math.min(back, Math.max(0, -d.ledger.equity_capital));
+    post(d, [["equity_capital", fromCapital], ["retained_earnings", back - fromCapital], ["cash", -back]]);
+    const atCost = Math.min(fromCapital, Math.max(0, co.ledger.investments));
+    post(co, [["cash", back], ["investments", -atCost], ["other_income", -(back - atCost)]]);
+  }
+  return null;
+}
+
+// ───────────────────────── Buying ─────────────────────────
+
+const newBuilding = (s: GameState, e: Entity, p: Partial<Building> & Pick<Building, "name" | "city" | "districtId" | "address">): Building => {
+  const b: Building = { ...blank(), id: `bld${s.nextId++}`, ownerId: e.id, ...p };
+  (s.buildings ??= {})[b.id] = b;
+  return b;
+};
+
+/** Buy a plot of development land (plus transfer tax). */
+export function buyLand(s: GameState, plotId: string, say: Say): string | null {
+  const e = propertyCo(s);
+  if (!e) return "Found a property company first.";
+  const plot = s.landPlots.find((p) => p.id === plotId);
+  if (!plot) return "This plot has been sold.";
+  const tax = Math.round(plot.price * TRANSFER_TAX);
+  if (e.ledger.cash < plot.price + tax) return `${e.name} needs ${fmt(plot.price + tax)} (price plus ${Math.round(TRANSFER_TAX * 100)}% transfer tax).`;
+  post(e, [["fixed_assets", plot.price + tax], ["cash", -(plot.price + tax)]]);
+  s.landPlots = s.landPlots.filter((p) => p !== plot);
+  newBuilding(s, e, { name: plot.address, city: plot.city, districtId: plot.districtId, address: plot.address, landM2: plot.sizeM2, landCost: plot.price + tax });
+  say(`🏗️ ${e.name} bought ${plot.sizeM2.toLocaleString("en-US")} m² of land at ${plot.address} for ${fmt(plot.price)}.`, "good");
+  return null;
+}
+
+/** Start building on owned land. A fifth is paid up front, the rest week by week. */
+export function develop(s: GameState, buildingId: string, d: Design & { name?: string }, say: Say): string | null {
+  const e = propertyCo(s);
+  const b = s.buildings?.[buildingId];
+  if (!e || !b || b.status !== "land") return "You don't own this plot.";
+  if (d.floors < 1 || d.floors > KINDS[d.kind].maxFloors) return `${KINDS[d.kind].label}: 1 to ${KINDS[d.kind].maxFloors} floors.`;
+  if (d.modules.some((m) => !KINDS[d.kind].modules.includes(m))) return "That option isn't available for this kind of building.";
+  if (d.kind !== "mall" && d.floors > 4 && !d.modules.includes("lift")) return "Buildings over 4 floors need lifts.";
+  const c = designCost(b.city, b.landM2, d);
+  const first = Math.round(c.total * 0.2);
+  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(c.total)}).`;
+  post(e, [["fixed_assets", first], ["cash", -first]]);
+  Object.assign(b, {
+    status: "building", kind: d.kind, tier: d.tier, floors: d.floors, m2: c.m2, modules: [...d.modules], name: d.name?.trim() || b.name,
+    buildCost: c.total, works: { kind: "build", weeksLeft: c.weeks, toPay: c.total - first, perWeek: Math.ceil((c.total - first) / c.weeks), what: `${KINDS[d.kind].label}` },
+  });
+  say(`🏗️ Building starts at ${b.address}: ${TIERS[d.tier].label.toLowerCase()} ${KINDS[d.kind].label.toLowerCase()}, ${d.floors} floors, ready in about ${c.weeks} weeks.`, "good");
+  return null;
+}
+
+function makeBuildingListing(s: GameState, city: CityId, rng: Rng): BuildingListing {
+  const d = rng.pick(Object.values(s.districts).filter((x) => x.city === city));
+  const kinds = (Object.keys(KINDS) as BuildingKind[]).sort((a, b) => FIT[d.kind][b] - FIT[d.kind][a]);
+  const kind = rng.chance(0.65) ? kinds[0]! : rng.pick(kinds);
+  const tier = rng.pick([1, 2, 2, 3, 3, 4]) as BuildingTier;
+  const landM2 = Math.round(rng.range(400, 1800) / 50) * 50;
+  const floors = kind === "mall" ? rng.int(1, 3) : rng.int(3, Math.min(10, KINDS[kind].maxFloors));
+  const modules = KINDS[kind].modules.filter((m) => (m === "lift" && floors > 4) || rng.chance(0.3));
+  const { m2 } = floorArea(landM2, kind, floors);
+  const b = { ...blank(), city, districtId: d.id, kind, tier, modules, m2, rentLevel: 1, status: "let", landCost: 0, buildCost: 0 } as Building;
+  const occupancy = clamp(targetOccupancy(s, b) + rng.range(-0.12, 0.03), 0.5, 0.99);
+  const potential = potentialRentWeek(s, b) * 52;
+  const age = rng.int(2, 40);
+  // Older buildings cost more to keep up and fetch a little less.
+  const noi = potential * occupancy - (potential * KINDS[kind].opex + designCost(city, landM2, { kind, tier, floors, modules }).total * (0.014 + age * 0.0002));
+  const price = Math.round((Math.max(noi, potential * 0.25) / capRate(b)) * rng.range(0.94, 1.1));
+  return { id: `bl${s.nextId++}`, city, districtId: d.id, address: `${rng.int(2, 300)} ${rng.pick(STREET_NAMES[city])}`, kind, tier, landM2, floors, m2, modules, occupancy: Math.round(occupancy * 100) / 100, price, weeksLeft: rng.int(3, 7), age };
+}
+
+/** Buy a let building off the market (price plus transfer tax). */
+export function buyBuilding(s: GameState, listingId: string, say: Say): string | null {
+  const e = propertyCo(s);
+  const l = s.property?.listings.find((x) => x.id === listingId);
+  if (!e || !l) return "This building has been sold.";
+  const tax = Math.round(l.price * TRANSFER_TAX);
+  if (e.ledger.cash < l.price + tax) return `${e.name} needs ${fmt(l.price + tax)} (price plus ${Math.round(TRANSFER_TAX * 100)}% transfer tax).`;
+  post(e, [["fixed_assets", l.price + tax], ["cash", -(l.price + tax)]]);
+  s.property!.listings = s.property!.listings.filter((x) => x !== l);
+  const landShare = 0.3;
+  newBuilding(s, e, {
+    name: l.address, city: l.city, districtId: l.districtId, address: l.address, status: "let", kind: l.kind, tier: l.tier, landM2: l.landM2, floors: l.floors,
+    m2: l.m2, modules: [...l.modules], occupancy: l.occupancy, landCost: Math.round((l.price + tax) * landShare), buildCost: Math.round((l.price + tax) * (1 - landShare)), completedWeek: s.week - 52,
+  });
+  say(`🏢 ${e.name} bought ${l.address} (${KINDS[l.kind].label.toLowerCase()}, ${l.m2.toLocaleString("en-US")} m², ${Math.round(l.occupancy * 100)}% let) for ${fmt(l.price)}.`, "good");
+  return null;
+}
+
+/** What the landlord of your café or restaurant asks for the building. */
+export function premisesPrice(s: GameState, kind: "shop" | "restaurant", id: string): Cents | null {
+  const rent = kind === "shop" ? s.shops[id]?.rentPerWeek : s.restaurants?.[id]?.rentPerWeek;
+  const city = kind === "shop" ? s.shops[id]?.city : s.restaurants?.[id]?.city;
+  if (!rent || !city) return null;
+  return Math.round((rent * 52 * 0.92) / (0.06 - (CITIES[city].purchasingPower - 0.6) * 0.012) * 1.05);
+}
+
+/** Buy the building your café or restaurant is in: from then on its rent goes to your property company. */
+export function buyPremises(s: GameState, kind: "shop" | "restaurant", id: string, say: Say): string | null {
+  const e = propertyCo(s);
+  if (!e) return "Found a property company first.";
+  if (buildings(s).some((b) => b.tenant?.kind === kind && b.tenant.id === id)) return "You already own this building.";
+  const x = kind === "shop" ? s.shops[id] : s.restaurants?.[id];
+  const price = premisesPrice(s, kind, id);
+  if (!x || price === null || x.status === "closed") return "Not found.";
+  const tax = Math.round(price * TRANSFER_TAX);
+  if (e.ledger.cash < price + tax) return `${e.name} needs ${fmt(price + tax)} (price plus ${Math.round(TRANSFER_TAX * 100)}% transfer tax).`;
+  post(e, [["fixed_assets", price + tax], ["cash", -(price + tax)]]);
+  const m2 = x.sizeM2;
+  newBuilding(s, e, {
+    name: x.name, city: x.city, districtId: x.districtId, address: x.address, status: "premises", kind: "retail", tier: 2,
+    landM2: m2, floors: 1, m2, occupancy: 1, landCost: Math.round((price + tax) * 0.4), buildCost: Math.round((price + tax) * 0.6), completedWeek: s.week, tenant: { kind, id },
+  });
+  say(`🔑 ${e.name} bought the building of ${x.name} for ${fmt(price)}. Its rent now stays in the group.`, "good");
+  return null;
+}
+
+/** Rent the café or restaurant inside pays this week (0 once it has closed). */
+function tenantRent(s: GameState, b: Building): Cents {
+  if (!b.tenant) return 0;
+  const x = b.tenant.kind === "shop" ? s.shops[b.tenant.id] : s.restaurants?.[b.tenant.id];
+  return x && x.status !== "closed" ? x.rentPerWeek : 0;
+}
+
+// ───────────────────────── Changing and selling ─────────────────────────
+
+export interface BuildingPatch { rentLevel?: number; agent?: boolean; name?: string }
+
+export function setBuilding(s: GameState, id: string, p: BuildingPatch): string | null {
+  const b = s.buildings?.[id];
+  if (!b || b.status === "sold") return "Building not found.";
+  if (p.rentLevel !== undefined) b.rentLevel = clamp(Math.round(p.rentLevel * 20) / 20, 0.7, 1.4);
+  if (p.agent !== undefined) b.agent = p.agent;
+  if (p.name !== undefined && p.name.trim()) b.name = p.name.trim().slice(0, 40);
+  return null;
+}
+
+/** Renovate: add an option or go up a tier. Paid week by week; while the works run some space can't be let. */
+export function renovationCost(s: GameState, b: Building, what: { module?: ModuleId; tier?: BuildingTier }): { cost: Cents; weeks: number } {
+  if (what.module) return { cost: Math.round(moduleCost(b.city, what.module, b.m2) * 1.15), weeks: 10 + Math.round(MODULES[what.module].fixed / 150_000) };
+  const t = what.tier ?? b.tier;
+  const gfa = b.m2 / 0.85;
+  const cost = cents(gfa * KINDS[b.kind as BuildingKind].buildM2 * (TIERS[t].cost - TIERS[b.tier].cost) * 0.8 * CITIES[b.city].constructionIndex);
+  return { cost: Math.round(cost * 1.15), weeks: 16 + (t - b.tier) * 6 };
+}
+
+export function renovate(s: GameState, id: string, what: { module?: ModuleId; tier?: BuildingTier }, say: Say): string | null {
+  const e = propertyCo(s);
+  const b = s.buildings?.[id];
+  if (!e || !b || b.status !== "let" || b.kind === "retail") return "Only let buildings can be renovated.";
+  if (b.works) return "Works are already under way here.";
+  if (what.module && (b.modules.includes(what.module) || !KINDS[b.kind].modules.includes(what.module))) return "That option isn't available here.";
+  if (what.tier && what.tier <= b.tier) return "Pick a higher tier.";
+  const { cost, weeks } = renovationCost(s, b, what);
+  const first = Math.round(cost * 0.2);
+  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start.`;
+  post(e, [["fixed_assets", first], ["cash", -first]]);
+  b.buildCost += cost;
+  const label = what.module ? MODULES[what.module].label : `${TIERS[what.tier!].label} upgrade`;
+  b.works = { kind: "renovate", weeksLeft: weeks, toPay: cost - first, perWeek: Math.ceil((cost - first) / weeks), what: what.module ? `module:${what.module}` : `tier:${what.tier}` };
+  say(`🔨 Works start at ${b.name}: ${label.toLowerCase()} (${fmt(cost)}, ${weeks} weeks).`, "neutral");
+  return null;
+}
+
+/** Put a building (or land) up for sale: a buyer signs in 4–10 weeks at about its value. */
+export function sellBuilding(s: GameState, id: string, on: boolean): string | null {
+  const b = s.buildings?.[id];
+  if (!b || b.status === "sold") return "Building not found.";
+  if (b.status === "building" || b.works) return "Finish the works first.";
+  if (!on) { delete b.forSale; return null; }
+  const rng = Rng.fromSeed(s.seed, `sale:${id}:${s.week}`);
+  b.forSale = { weeksLeft: rng.int(4, 10) };
+  return null;
+}
+
+// ───────────────────────── Mortgages ─────────────────────────
+
+/** Most the bank lends against your finished, let buildings (60% of value), minus what's already lent. */
+export function mortgageRoom(s: GameState): Cents {
+  const e = propertyCo(s);
+  if (!e) return 0;
+  const v = buildings(s).filter((b) => b.status === "let" || b.status === "premises").reduce((a, b) => a + buildingValue(s, b), 0);
+  return Math.max(0, Math.floor((v * MAX_LTV - securedDebt(e)) / 10_000_00) * 10_000_00);
+}
+
+export const mortgageRate = (s: GameState) => {
+  const e = propertyCo(s);
+  return e ? Math.max(0.025, loanRate(s, e, 10) - 0.015) : 0.05;
+};
+
+export function takeMortgage(s: GameState, amount: Cents): string | null {
+  const e = propertyCo(s);
+  if (!e) return "Found a property company first.";
+  if (amount <= 0) return "Pick an amount.";
+  if (amount > mortgageRoom(s)) return `The bank lends at most ${fmt(mortgageRoom(s))} more against your buildings (${Math.round(MAX_LTV * 100)}% of their value).`;
+  const rate = mortgageRate(s);
+  const weeks = MORTGAGE_YEARS * 52;
+  e.loans.push({ id: `loan${s.nextId++}`, principal: amount, balance: amount, annualRate: rate, weeklyPayment: annuityWeeklyPayment(amount, rate, weeks), weeksLeft: weeks, secured: true });
+  post(e, [["cash", amount], ["loans", -amount]]);
+  return null;
+}
+
+// ───────────────────────── The week ─────────────────────────
+
+/** Intercompany rent received this week (to take out of the group figures). */
+export function runProperties(s: GameState, rng: Rng, say: Say): { pnl: Pnl; intraRent: Cents } {
+  const e = propertyCo(s);
+  const pnl: Pnl = {};
+  let intraRent = 0;
+  if (!e) return { pnl, intraRent };
+  for (const b of buildings(s)) {
+    if (b.status === "land") {
+      expense(e, "utilities", Math.round((b.landCost * 0.003) / 52), pnl);
+      sale(s, e, b, pnl, rng, say);
+      continue;
+    }
+    // Works: pay this week's share; when the money runs out, the builders stop.
+    if (b.works) {
+      const pay = Math.min(b.works.perWeek, b.works.toPay);
+      if (e.ledger.cash >= pay) {
+        post(e, [["fixed_assets", pay], ["cash", -pay]]);
+        b.works.toPay -= pay;
+        b.works.weeksLeft -= 1;
+        if (b.works.weeksLeft <= 0) finishWorks(s, b, say);
+      } else if (s.week % 4 === 0) say(`⛔ Works at ${b.name} have stopped: ${e.name} can't pay the builders.`, "bad");
+    }
+    if (b.status === "building") continue;
+    if (b.status === "premises") {
+      const r = tenantRent(s, b);
+      if (r > 0) {
+        post(e, [["cash", r], ["revenue", -r]], pnl);
+        intraRent += r;
+      } else { b.status = "let"; delete b.tenant; b.occupancy = 0; }
+    }
+    if (b.status === "let") {
+      // Lettings: occupancy moves toward what the market will take at this rent.
+      const target = targetOccupancy(s, b) * (b.works ? 0.7 : 1);
+      const step = (b.agent ? 0.06 : 0.035) * (b.occupancy < target ? 1 : 0.5);
+      b.occupancy = clamp(b.occupancy + clamp(target - b.occupancy, -step, step) + rng.range(-0.004, 0.004), 0, 0.99);
+      if (b.agent && b.history.length >= 8 && s.week % 4 === 0) {
+        if (b.occupancy > 0.97 && target > 0.96) b.rentLevel = clamp(b.rentLevel + 0.05, 0.7, 1.4);
+        else if (b.occupancy < target - 0.08 && b.occupancy < 0.85) b.rentLevel = clamp(b.rentLevel - 0.05, 0.7, 1.4);
+      }
+      const potential = potentialRentWeek(s, b);
+      const rent = Math.round(potential * b.occupancy);
+      if (rent > 0) post(e, [["cash", rent], ["revenue", -rent]], pnl);
+      const costs = Math.round(yearlyCosts(b, potential * 52) / 52) + (b.agent ? Math.round(rent * 0.03) : 0);
+      expense(e, "utilities", costs, pnl);
+      b.history.push({ week: s.week, occupancy: Math.round(b.occupancy * 1000) / 1000, rent, noi: rent - costs });
+    } else {
+      const r = tenantRent(s, b);
+      const costs = Math.round(yearlyCosts(b, r * 52) / 52);
+      expense(e, "utilities", costs, pnl);
+      b.history.push({ week: s.week, occupancy: 1, rent: r, noi: r - costs });
+    }
+    if (b.history.length > 104) b.history.splice(0, b.history.length - 104);
+    const dep = Math.min(Math.round(b.buildCost / DEPRECIATION_WEEKS), Math.max(0, e.ledger.fixed_assets + e.ledger.accum_depreciation));
+    if (dep > 0) { post(e, [["depreciation", dep], ["accum_depreciation", -dep]], pnl); b.depreciated += dep; }
+    sale(s, e, b, pnl, rng, say);
+  }
+  tickBuildingListings(s, rng);
+  return { pnl, intraRent };
+}
+
+function finishWorks(s: GameState, b: Building, say: Say): void {
+  const w = b.works!;
+  b.works = null;
+  if (w.kind === "build") {
+    b.status = "let";
+    b.completedWeek = s.week;
+    b.occupancy = 0.05;
+    say(`🎉 ${b.name} is finished: ${b.m2.toLocaleString("en-US")} m² of ${KINDS[b.kind as BuildingKind].label.toLowerCase()} to let.`, "good");
+    return;
+  }
+  if (w.what.startsWith("module:")) b.modules.push(w.what.slice(7) as ModuleId);
+  else b.tier = Number(w.what.slice(5)) as BuildingTier;
+  say(`🔨 Works at ${b.name} are done.`, "good");
+}
+
+function sale(s: GameState, e: Entity, b: Building, pnl: Pnl, rng: Rng, say: Say): void {
+  if (!b.forSale || (b.forSale.weeksLeft -= 1) > 0) return;
+  const value = buildingValue(s, b);
+  const price = Math.round(value * clamp(rng.normal(1, 0.05), 0.88, 1.1));
+  const fees = Math.round(price * SALE_FEES);
+  const book = b.landCost + b.buildCost;
+  // Take the building off the books: cost and the depreciation that belongs to it.
+  const accum = Math.min(Math.max(0, -e.ledger.accum_depreciation), b.depreciated);
+  const gain = price - fees - (book - accum);
+  post(e, [["cash", price - fees], ["fixed_assets", -book], ["accum_depreciation", accum], ["other_income", -gain]], pnl);
+  // Mortgage on it (its share of the secured debt) is paid off from the sale.
+  const sec = securedDebt(e);
+  if (sec > 0) {
+    const totalV = buildings(s).filter((x) => x.status === "let" || x.status === "premises").reduce((a, x) => a + buildingValue(s, x), 0) || 1;
+    let payoff = Math.min(sec, Math.round((sec * value) / totalV), e.ledger.cash);
+    for (const l of e.loans.filter((x) => x.secured)) {
+      const p = Math.min(payoff, l.balance);
+      if (p <= 0) break;
+      post(e, [["loans", p], ["cash", -p]]);
+      l.balance -= p;
+      payoff -= p;
+      l.weeklyPayment = l.balance > 0 ? annuityWeeklyPayment(l.balance, l.annualRate, Math.max(1, l.weeksLeft)) : 0;
+    }
+    e.loans = e.loans.filter((l) => l.balance > 0);
+  }
+  b.status = "sold";
+  delete b.forSale;
+  delete b.tenant;
+  say(`🤝 ${b.name} sold for ${fmt(price)} (${gain >= 0 ? "gain" : "loss"} ${fmt(Math.abs(gain))} after fees).`, gain >= 0 ? "good" : "neutral");
+}
+
+function tickBuildingListings(s: GameState, rng: Rng): void {
+  const P = s.property!;
+  P.listings = P.listings.filter((l) => (l.weeksLeft -= 1) > 0 || !rng.chance(0.6));
+  for (const l of P.listings) if (l.weeksLeft <= 0) { l.price = Math.round(l.price * 0.97); l.weeksLeft = rng.int(2, 5); }
+  const cities = new Set([...Object.values(s.shops).filter((x) => x.status !== "closed").map((x) => x.city), ...buildings(s).map((b) => b.city)]);
+  for (const city of cities) if (P.listings.filter((l) => l.city === city).length < 2 && rng.chance(0.35)) P.listings.push(makeBuildingListing(s, city, rng));
+}
+
+/** Weekly cash the property company needs: loan payments, works and running costs. */
+export function propertyWeeklyCosts(s: GameState): Cents {
+  const e = propertyCo(s);
+  if (!e) return 0;
+  return e.loans.reduce((a, l) => a + l.weeklyPayment, 0) + buildings(s).reduce((a, b) => a + (b.works?.perWeek ?? 0) + Math.round(yearlyCosts(b, (b.history.at(-1)?.rent ?? 0) * 52) / 52), 0);
+}
+
+export const propertyReserve = (s: GameState): Cents => Math.max(250_000_00, propertyWeeklyCosts(s) * 8);
+
+/** Quarter end: profit above the reserve goes to the coffee company as a dividend. */
+export function propertyUpstream(s: GameState, say: Say): Cents {
+  const d = propertyCo(s);
+  if (!d || s.property!.upstream === false || d.bankrupt) return 0;
+  const profit = Math.max(0, -d.ledger.retained_earnings);
+  const x = Math.floor(Math.min(profit, d.ledger.cash - propertyReserve(s)) / 1000_00) * 1000_00;
+  if (x <= 0) return 0;
+  const co = s.entities[s.mainCompanyId]!;
+  post(d, [["retained_earnings", x], ["cash", -x]]);
+  post(co, [["cash", x], ["other_income", -x]]);
+  say(`🏢 ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
+  return x;
+}
+

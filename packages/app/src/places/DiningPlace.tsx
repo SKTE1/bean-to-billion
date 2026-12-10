@@ -8,6 +8,7 @@ import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Sparkline } from "../components/Sparkline";
 import { Stepper, Toggle } from "../components/ShopCards";
+import { PremisesCard } from "./PropertyPlace";
 import { pct, usd0, usdShort } from "../lib/format";
 
 const CAPITAL = [250_000_00, 500_000_00, 1_000_000_00, 2_000_000_00];
@@ -240,6 +241,7 @@ export function RestaurantPlace({ restaurantId }: { restaurantId: string }) {
           : <div className="row between small"><span>Marketing {usd0(r.marketingPerWeek)}/wk</span><small className="muted">🔒 {BY[who("marketing")]}</small></div>}
       </div>
 
+      <PremisesCard kind="restaurant" id={r.id} />
       <button className="btn ghost" onClick={() => { if (confirm(`Close ${r.name}? The fit-out is written off and the landlord keeps the deposit.`)) { if (act({ type: "closeRestaurant", restaurantId: r.id })) open({ kind: "dining" }); } }}>Close this restaurant</button>
     </PlaceFrame>
   );
