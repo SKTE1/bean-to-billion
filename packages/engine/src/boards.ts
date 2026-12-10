@@ -1,4 +1,5 @@
 import { cents, type Cents } from "./money";
+import { groupValue } from "./ipo";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES, CITY_ORDER as CITY_IDS } from "./data/cities";
@@ -52,6 +53,8 @@ export interface CompanyBoard {
   log: { week: number; text: string }[];
   /** How investors feel after recent decisions (−0.2..+0.2), fades over time. */
   mood?: number;
+  /** Private company: the week you last decided each item yourself (one decision per item a quarter). */
+  decided?: Record<string, number>;
 }
 export interface Director { id: string; name: string; leaning: Leaning; note: string; investorId?: string }
 
@@ -72,11 +75,17 @@ export const boardName = (s: GameState, id: string) => s.entities[id]?.name ?? s
 /** Seats on this board: 7 for a listed company, 5 otherwise. */
 export const seatsOf = (s: GameState, id: string) => (listedOf(s, id) ? LISTED_SEATS : SEATS);
 
+/** Your own company before it lists: no board, you decide alone. */
+export const ownPrivate = (s: GameState, id: string) => id === s.mainCompanyId && !s.ownListing;
+/** A private company decides each item at most once a quarter. */
+export const OWNER_COOLDOWN = 13;
+
 export function yourSeats(s: GameState, companyId: string): number {
   const st = startupOf(s, companyId);
   if (st) return startupSeats(s, st);
   const lc = listedOf(s, companyId);
   if (lc) return listedSeats(s, lc);
+  if (ownPrivate(s, companyId)) return SEATS;
   const co = s.entities[companyId]!;
   return Math.max(1, Math.min(SEATS, Math.round(stakeOf(co, s.holdingId) * SEATS)));
 }
@@ -645,9 +654,12 @@ export function agendaOptions(s: GameState, companyId: string = s.mainCompanyId)
   if (st) return startupAgenda(s, st);
   const lc = listedOf(s, companyId);
   if (lc) return listedAgenda(s, lc);
+  const decided = ownPrivate(s, companyId) ? boardOf(s, companyId)?.decided ?? {} : {};
   return (Object.keys(DEFS) as DecisionKind[]).map((kind) => {
     const d = DEFS[kind];
-    const blocked = d.blocked(s);
+    const last = decided[kind];
+    const wait = last !== undefined ? last + OWNER_COOLDOWN - s.week : 0;
+    const blocked = wait > 0 ? `Decided recently: again in ${wait} week${wait === 1 ? "" : "s"}.` : d.blocked(s);
     return { kind, title: d.title, reading: blocked ? `Not now: ${blocked}` : d.reading(s), blocked };
   }).sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked));
 }
@@ -722,6 +734,7 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
     }
     if (st && st.status !== "active") effect.bump = undefined;
     (s.boardPending ??= []).push(effect);
+    if (ownPrivate(s, companyId)) (board.decided ??= {})[d.kind] = s.week;
     if (show) recordOutcome(s, companyId, d, chosen, fit, t, !!choices, mine);
     lines.push(`${titleOf(s, companyId, d.kind)}: "${d.options[chosen]!.label}"${choices && !t.passed ? " (you were outvoted)" : ""}`);
   });
@@ -800,7 +813,7 @@ function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen
   const o: BoardOutcome = {
     week: s.week, companyId, company: name, logo: companyLogo(s, companyId), question: d.question, choice: label,
     headline, body: `${body} What it does shows in next week's paper.`,
-    votes: `${t.passed ? t.forSeats : seatsOf(s, companyId) - t.forSeats} of ${seatsOf(s, companyId)} votes.`, voted, outvoted, valueBefore: value, valueAfter: value, direction,
+    votes: ownPrivate(s, companyId) ? "Your decision as the owner." : `${t.passed ? t.forSeats : seatsOf(s, companyId) - t.forSeats} of ${seatsOf(s, companyId)} votes.`, voted, outvoted, valueBefore: value, valueAfter: value, direction,
   };
   (s.boardResults ??= []).push(o);
 }
@@ -867,6 +880,15 @@ export function requestItem(s: GameState, companyId: string, kind: string): stri
   if (listedOf(s, companyId) && !yourSeats(s, companyId)) return "You need a board seat (5%+, from the next meeting) to set the agenda.";
   const why = requestBlocked(s, companyId, kind);
   if (why) return why;
+  if (ownPrivate(s, companyId)) {
+    // No board yet: the decision is yours, right now.
+    const d = makeDecision(s, kind, Rng.fromSeed(s.seed, `own:${s.week}:${kind}`), true, companyId);
+    if (board.meeting) {
+      if (board.meeting.decisions.some((x) => x.kind === kind)) return "You're already deciding that.";
+      board.meeting.decisions.push(d);
+    } else board.meeting = { id: `mt${s.nextId++}`, special: true, title: "Your decision", quarter: Math.floor((s.week % 52) / 13) + 1, decisions: [d], weeksLeft: 2, openedWeek: s.week };
+    return null;
+  }
   if (board.meeting && board.meeting.decisions.length < 3 && !board.meeting.decisions.some((d) => d.yours)) {
     if (board.meeting.decisions.some((d) => d.kind === kind)) return "That's already on the agenda.";
     board.meeting.decisions.push(makeDecision(s, kind, Rng.fromSeed(s.seed, `req:${s.week}:${kind}`), true, companyId));
@@ -894,6 +916,7 @@ export function runBoards(s: GameState, say: Say): void {
       if (absent || board.autoVote || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
       continue;
     }
+    if (ownPrivate(s, board.companyId)) continue;
     if (s.week >= board.nextMeetingWeek) {
       board.nextMeetingWeek = s.week + MEETING_EVERY;
       const m = openMeeting(s, board);
@@ -907,15 +930,17 @@ export function runBoards(s: GameState, say: Say): void {
 
 // ───────────────────────── Net worth ─────────────────────────
 
-export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" | "startups" | "shares" }
+export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" | "startups" | "shares" | "group" }
 export function netWorthParts(s: GameState): NetWorthPart[] {
   const co = s.entities[s.mainCompanyId]!;
   const holding = s.entities[s.holdingId]!;
   return [
-    { id: co.id, label: co.name, value: Math.round(valuation(s).equity * stakeOf(co, s.holdingId)), kind: "company" },
+    // Listed: what the market pays for your shares. Private: what an investor would pay.
+    { id: co.id, label: co.name, value: s.ownListing ? s.ownListing.price * (co.shareholders[s.holdingId] ?? 0) : Math.round(valuation(s).equity * stakeOf(co, s.holdingId)), kind: "company" },
     { id: "wallet", label: "Wallet", value: holding.ledger.cash, kind: "wallet" },
     ...(s.startups && Object.keys(s.startups).length ? [{ id: "startups", label: "Startups", value: startupStakes(s).reduce((a, x) => a + x.value, 0), kind: "startups" as const }] : []),
     ...(listedStakes(s).length ? [{ id: "shares", label: "Shares", value: listedStakes(s).reduce((a, x) => a + x.value, 0), kind: "shares" as const }] : []),
+    ...(Object.keys(s.group ?? {}).length ? [{ id: "group", label: "Group companies", value: groupValue(s), kind: "group" as const }] : []),
   ];
 }
 export const netWorth = (s: GameState) => netWorthParts(s).reduce((a, p) => a + p.value, 0);

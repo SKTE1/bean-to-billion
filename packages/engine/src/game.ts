@@ -1,4 +1,5 @@
 import { cents, mulRate, type Cents } from "./money";
+import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
 import {
@@ -14,7 +15,7 @@ import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
-import { newBoard, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
+import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups } from "./startups";
 import { newExchange, runExchange, tradeShares } from "./exchange";
 import { FARM_HA, ORIGINS, buildRoastery, buyPlantation, newSupply, planRoastery, runFarms, runRoastery, sellPlantation, tickGreenMarket } from "./supply";
@@ -291,6 +292,13 @@ export function migrateState(s: GameState): GameState {
     for (const l of s.listings) l.rentPerWeek = Math.round(l.rentPerWeek * fix(l.city, l.sizeM2));
     s.schemaVersion = 22;
   }
+  if (s.schemaVersion === 22) {
+    // Private companies have no board: investors keep their shares but not a seat.
+    for (const inv of s.ownership?.investors ?? []) inv.boardSeat = false;
+    const b = s.boards?.[s.mainCompanyId];
+    if (b && b.meeting && !b.meeting.special) b.meeting = null;
+    s.schemaVersion = 23;
+  }
   s.boardResults ??= [];
   return s;
 }
@@ -535,7 +543,10 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       return;
     }
     case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
-    case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); news("🏛️ Added to the board's agenda."); return; }
+    case "goPublic": { const err = goPublic(state, d.float, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "buyRest": { const err = buyRest(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "mergeCompany": { const err = mergeIntoGroup(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); if (!ownPrivate(state, d.companyId)) news("🏛️ Added to the board's agenda."); return; }
     case "setBoardAutoVote": { const b = state.boards[d.companyId] ?? state.startups?.[d.companyId]?.board; if (b) b.autoVote = d.on; return; }
     case "tradeShares": { const err = tradeShares(state, d.companyId, d.trade, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "investStartup": { const err = investInStartup(state, d.startupId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
@@ -783,6 +794,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   }
   runStartups(state, (t, tone, x) => news(t, tone, x));
   runExchange(state, (t, tone, x) => news(t, tone, x));
+  runOwnListing(state, (t, tone, x) => news(t, tone, x));
+  runGroup(state, (t, tone, x) => news(t, tone, x));
   runBoards(state, (t, tone, x) => news(t, tone, x));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));

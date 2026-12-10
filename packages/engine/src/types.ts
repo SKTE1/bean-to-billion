@@ -1,11 +1,12 @@
-import type { Exchange, ListedBump, TradeKind } from "./exchange";
+import type { Exchange, ListedBump, ListedCo, TradeKind } from "./exchange";
+import type { OwnListing } from "./ipo";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -637,6 +638,10 @@ export interface GameState {
   boardPending?: PendingEffect[];
   /** The stock exchange (M5c). */
   exchange?: Exchange;
+  /** Your company on the exchange (absent while it is private). */
+  ownListing?: OwnListing;
+  /** Listed companies you bought outright and added to your group. */
+  group?: Record<string, ListedCo>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -720,6 +725,9 @@ export type Decision =
   | { type: "buyOutInvestor"; investorId: string }
   | { type: "boardVote"; companyId: string; choices: number[] | null }
   | { type: "requestBoardItem"; companyId: string; kind: string }
+  | { type: "goPublic"; float: number }
+  | { type: "buyRest"; companyId: string }
+  | { type: "mergeCompany"; companyId: string }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }

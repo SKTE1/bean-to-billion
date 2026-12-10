@@ -44,10 +44,10 @@ export const stakeOf = (e: Entity, holder: string) => (e.shareholders[holder] ??
 const KINDS: Record<InvestorKind, { label: string; icon: string; stake: [number, number]; price: [number, number]; board: boolean; target: number; min: Cents; max: Cents; names: string[]; pitch: string }> = {
   angel: { label: "Angel investor", icon: "😇", stake: [0.05, 0.12], price: [0.85, 1.05], board: false, target: 0, min: cents(40_000), max: cents(300_000),
     names: ["Margot Lefèvre", "Tom Ashby", "Rui Monteiro", "Yuki Sato", "Elena Petrova"], pitch: "A former café owner who likes what you're doing. Money, advice now and then, no seat at the table." },
-  family_office: { label: "Family office", icon: "🏛️", stake: [0.1, 0.2], price: [0.95, 1.1], board: true, target: 0.03, min: cents(75_000), max: cents(3_000_000),
-    names: ["Van Aerde Family Office", "Casa Albuquerque Capital", "Hartwell Trust", "Nakagawa Holdings"], pitch: "Patient money from an old family fortune. Takes a board seat, wants steady growth (+3% a quarter) and dividends." },
-  vc: { label: "Venture capital", icon: "🚀", stake: [0.15, 0.3], price: [1.05, 1.35], board: true, target: 0.1, min: cents(250_000), max: cents(20_000_000),
-    names: ["Northbeam Ventures", "Copperline Partners", "Redfern Growth", "Atlas Peak Capital"], pitch: "Pays the best price but wants a board seat and fast growth (+10% revenue a quarter). Not interested in dividends." },
+  family_office: { label: "Family office", icon: "🏛️", stake: [0.1, 0.2], price: [0.95, 1.1], board: false, target: 0.03, min: cents(75_000), max: cents(3_000_000),
+    names: ["Van Aerde Family Office", "Casa Albuquerque Capital", "Hartwell Trust", "Nakagawa Holdings"], pitch: "Patient money from an old family fortune. Wants steady growth (+3% a quarter) and dividends. No board seat: you run a private company alone." },
+  vc: { label: "Venture capital", icon: "🚀", stake: [0.15, 0.3], price: [1.05, 1.35], board: false, target: 0.1, min: cents(250_000), max: cents(20_000_000),
+    names: ["Northbeam Ventures", "Copperline Partners", "Redfern Growth", "Atlas Peak Capital"], pitch: "Pays the best price and wants fast growth (+10% revenue a quarter). Not interested in dividends." },
 };
 export const INVESTOR_KINDS = KINDS;
 /** You keep control: the holding never goes below this. */

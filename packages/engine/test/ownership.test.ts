@@ -32,14 +32,15 @@ describe("valuation and investors", () => {
   it("an investment brings cash, dilutes the holding but never below control", () => {
     let s = chain();
     const o = offerFrom(s);
-    expect(o.boardSeat).toBe(true);
+    // A private company has no board: investors take shares, not seats.
+    expect(o.boardSeat).toBe(false);
     const cash = s.entities.co1!.ledger.cash;
     s = applyInstant(s, [{ type: "acceptInvestment", offerId: o.id }]).state;
     const co = s.entities.co1!;
     expect(co.ledger.cash - cash).toBe(o.amount);
     expect(stakeOf(co, "holding")).toBeCloseTo(1 - o.stake, 2);
     expect(stakeOf(co, "holding")).toBeGreaterThanOrEqual(MIN_CONTROL);
-    expect(directorsOf(s, "co1").some((d) => d.investorId)).toBe(true);
+    expect(directorsOf(s, "co1")).toHaveLength(0);
     expect(sum(s)).toBe(0);
     // Buy them back out at a premium.
     co.ledger.cash += 100_000_000; co.ledger.equity_capital -= 100_000_000;
@@ -55,9 +56,12 @@ const nextMeeting = (s: GameState) => {
   return s;
 };
 
-describe("board of your own company", () => {
+/** The board only exists once the company is listed. */
+const listed = (s: GameState): GameState => { s.ownListing = { ticker: "TEST", listedWeek: s.week, price: 1000, history: [1000], sentiment: 0, expectedQ: 1, lastQ: 0, reportsAt: 5, raised: 0 }; return s; };
+
+describe("board of your own company (once listed)", () => {
   it("meets every quarter with 1-3 decisions; you hold every seat at 100%", () => {
-    let s = chain();
+    let s = listed(chain());
     s.boards.co1!.nextMeetingWeek = s.week;
     s = nextMeeting(s);
     const m = s.boards.co1!.meeting!;
@@ -69,7 +73,7 @@ describe("board of your own company", () => {
   });
 
   it("a dividend only happens through the board, and pays the holding", () => {
-    let s = chain();
+    let s = listed(chain());
     s.boards.co1!.meeting = null;
     const opt = agendaOptions(s).find((o) => o.kind === "dividend")!;
     expect(opt.blocked).toBeNull();
@@ -90,7 +94,7 @@ describe("board of your own company", () => {
   });
 
   it("directors can outvote a minority owner; unanswered meetings decide without you", () => {
-    let s = chain();
+    let s = listed(chain());
     // Give 60% away so you hold 2 of 5 seats.
     const co = s.entities.co1!;
     co.shareholders.other = Math.round(co.sharesOutstanding * 1.5);

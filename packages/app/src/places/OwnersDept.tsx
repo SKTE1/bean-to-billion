@@ -1,7 +1,9 @@
-import { INVESTOR_KINDS, MIN_CONTROL, buyoutPrice, investorsLocked, stakeOf, valuation } from "@b2b/engine";
+import { useState } from "react";
+import { INVESTOR_KINDS, IPO_FLOATS, MIN_CONTROL, OWNER_COOLDOWN, buyoutPrice, investorsLocked, ipoBlocked, ipoQuote, ownMarketCap, stakeOf, valuation } from "@b2b/engine";
+import { PriceChart } from "./ExchangePlace";
 import { BoardCard } from "../components/BoardSheets";
 import { useApp } from "../store";
-import { usd0 } from "../lib/format";
+import { usd0, usdShort } from "../lib/format";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -18,7 +20,7 @@ export function OwnersDept() {
 
   return (
     <section className="stack">
-      <BoardCard companyId={co.id} />
+      {game.ownListing ? <><ListingCard /><BoardCard companyId={co.id} /></> : <><OwnerCard /><IpoCard /></>}
       <div className="card">
         <strong>Ownership</strong>
         <div className="row between small"><span>🏦 {holding.name}</span><span><b>{pct(mine)}</b></span></div>
@@ -40,7 +42,7 @@ export function OwnersDept() {
         <div className="row between small"><span className="muted">Your stake is worth</span><span className="pos">{usd0(Math.round(v.equity * mine))}</span></div>
       </div>
 
-      {own.dividendsPaid > 0 && <p className="tiny muted">Dividends paid so far: {usd0(own.dividendsPaid)}. A dividend goes through the board: Set the agenda → A dividend.</p>}
+      {own.dividendsPaid > 0 && <p className="tiny muted">Dividends paid so far: {usd0(own.dividendsPaid)}. {game.ownListing ? "A dividend goes through the board: Set the agenda → A dividend." : "Pay one with Make a decision → A dividend."}</p>}
 
       <h3>Investors</h3>
       {locked && <p className="small muted">🔒 {locked}</p>}
@@ -71,5 +73,72 @@ export function OwnersDept() {
         </div>
       ))}
     </section>
+  );
+}
+
+/** A private company has no board: you decide yourself, each item once a quarter. */
+function OwnerCard() {
+  const game = useApp((s) => s.game)!;
+  const setSheet = useApp((s) => s.setSheet);
+  const co = game.entities[game.mainCompanyId]!;
+  const m = game.boards[co.id]?.meeting;
+  const log = game.boards[co.id]?.log ?? [];
+  return (
+    <div className={`card ${m ? "highlight" : ""}`}>
+      <strong>👤 Your decisions</strong>
+      <p className="small">{co.name} is a private company: there is no board. You decide dividends, prices, new cities, big hires and debt yourself, each item at most once every {OWNER_COOLDOWN} weeks. A board comes when you list on the exchange.</p>
+      {m ? (
+        <button className="btn primary" onClick={() => setSheet({ kind: "meeting", companyId: co.id })}>Finish your decision ({m.decisions.length})</button>
+      ) : (
+        <button className="btn primary" onClick={() => setSheet({ kind: "agenda", companyId: co.id })}>Make a decision</button>
+      )}
+      {log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">W{(l.week % 52) + 1}: {l.text}</p>)}
+    </div>
+  );
+}
+
+/** Going public: what it takes, what it raises, what you keep. */
+function IpoCard() {
+  const game = useApp((s) => s.game)!;
+  const act = useApp((s) => s.act);
+  const [float, setFloat] = useState(IPO_FLOATS[1]!);
+  const why = ipoBlocked(game);
+  const q = ipoQuote(game, float);
+  return (
+    <div className="card">
+      <strong>🔔 List on the exchange</strong>
+      <p className="tiny muted">Sell part of the company to the public. The money goes to the company, your shares get a market price, and from then on a board of 5 meets every quarter. You always keep at least {Math.round(MIN_CONTROL * 100)}%.</p>
+      {why ? <p className="small">🔒 {why}</p> : (
+        <>
+          <div className="seg small">
+            {IPO_FLOATS.map((f) => <button key={f} className={float === f ? "on" : ""} onClick={() => setFloat(f)}>Sell {Math.round(f * 100)}%</button>)}
+          </div>
+          <div className="row between small"><span className="muted">Price per share</span><span>{usd0(q.perShare)}</span></div>
+          <div className="row between small"><span className="muted">Money raised</span><b>{usdShort(q.raise)}</b></div>
+          <div className="row between small"><span className="muted">Banks and fees (6%)</span><span className="neg">−{usdShort(q.fees)}</span></div>
+          <div className="row between small"><span className="muted">Your stake after</span><span>{Math.round(q.yoursAfter * 1000) / 10}%</span></div>
+          <button className="btn primary" disabled={q.yoursAfter < MIN_CONTROL} onClick={() => { if (confirm(`List on the exchange, selling ${Math.round(float * 100)}% for ${usdShort(q.raise)}? You can't go back to private.`)) act({ type: "goPublic", float }); }}>Ring the bell · {usdShort(q.net)}</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** After the listing: your share price. */
+function ListingCard() {
+  const game = useApp((s) => s.game)!;
+  const L = game.ownListing!;
+  const co = game.entities[game.mainCompanyId]!;
+  const prev = L.history.at(-2) ?? L.price;
+  const ch = L.price / prev - 1;
+  return (
+    <div className="card">
+      <div className="row between"><strong>📈 {L.ticker}</strong><span><b>{usd0(L.price)}</b> <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{(ch * 100).toFixed(1)}%</small></span></div>
+      <PriceChart values={L.history} height={44} />
+      <div className="row between small"><span className="muted">Market value</span><span>{usdShort(ownMarketCap(game))}</span></div>
+      <div className="row between small"><span className="muted">Your shares are worth</span><span className="pos">{usdShort(L.price * (co.shareholders[game.holdingId] ?? 0))}</span></div>
+      <div className="row between small"><span className="muted">Last quarter's profit · expected next</span><span>{usdShort(L.lastQ)} · {usdShort(L.expectedQ)}</span></div>
+      <p className="tiny muted">Beat what the market expects and the price rises; miss it and it falls.</p>
+    </div>
   );
 }

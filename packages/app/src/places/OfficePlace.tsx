@@ -27,7 +27,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
     { id: "growth", label: "Growth", icon: "🚀", locked: false },
     { id: "rnd", label: "R&D", icon: "🧪", locked: false },
     { id: "supply", label: "Supply", icon: "🌱", locked: false },
-    { id: "owners", label: "Board", icon: "🏛️", locked: false },
+    { id: "owners", label: "Owners", icon: "🏛️", locked: false },
     { id: "market", label: "Rivals", icon: "🥊", locked: false },
     ...DEPARTMENT_IDS.map((d) => ({ id: d as Department, label: DEPARTMENTS[d].label, icon: DEPARTMENTS[d].icon, locked: !hasDept(game, d) })),
     { id: "floors", label: "Floors", icon: "🏢", locked: false },

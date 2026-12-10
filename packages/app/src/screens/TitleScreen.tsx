@@ -40,7 +40,7 @@ export function TitleScreen() {
         )}
         <button className={(meta && canLoadVersion(meta.schemaVersion)) ? "btn" : "btn primary"} onClick={() => go("newGame")}>New Game</button>
       </div>
-      <p className="tiny muted center">v0.15.4 · M5c</p>
+      <p className="tiny muted center">v0.16.0 · M5c</p>
     </main>
   );
 }

@@ -127,7 +127,7 @@ export const LISTED_SEATS = 7;
 export const NO_SEAT_CAP = 0.15;
 /** A seat from 5%. */
 export const LISTED_SEAT_FROM = 0.05;
-const FEE = 0.0025;
+export const FEE = 0.0025;
 
 // ───────────────────────── Readings ─────────────────────────
 
