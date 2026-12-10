@@ -5,7 +5,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -560,6 +560,8 @@ export interface Story {
   importance: number;
   startupId?: string;
   listedId?: string;
+  /** What the paper prints: board votes, sales and market moves. Anything else stays out. */
+  kind?: "vote" | "sale" | "market" | "other";
 }
 
 export interface PendingEffect {

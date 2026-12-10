@@ -6,7 +6,7 @@ import {
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
-const fund = (s: GameState, dollars: number) => post(s.entities.holding!, [["cash", dollars * 100], ["equity_capital", -dollars * 100]]);
+const fund = (s: GameState, dollars: number) => post(s.entities[s.mainCompanyId]!, [["cash", dollars * 100], ["equity_capital", -dollars * 100]]);
 const smallest = (s: GameState): ListedCo => Object.values(s.exchange!.companies).sort((a, b) => marketCap(a) - marketCap(b))[0]!;
 
 describe("stock exchange", () => {
@@ -24,11 +24,11 @@ describe("stock exchange", () => {
   it("buying and selling books through the wallet and keeps the ledger balanced", () => {
     let s = structuredClone(play(2).state) as GameState;
     const c = smallest(s);
-    expect(applyInstant(s, [{ type: "tradeShares", companyId: c.id, trade: { side: "buy", amount: 100_000_00 } }]).warnings[0]).toMatch(/wallet/);
+    expect(applyInstant(s, [{ type: "tradeShares", companyId: c.id, trade: { side: "buy", amount: 100_000_00 } }]).warnings[0]).toMatch(/in cash/);
     fund(s, 1_000_000);
-    const before = s.entities.holding!.ledger.cash;
+    const before = s.entities[s.mainCompanyId]!.ledger.cash;
     s = applyInstant(s, [{ type: "tradeShares", companyId: c.id, trade: { side: "buy", amount: 500_000_00 } }]).state;
-    const after = s.entities.holding!.ledger.cash;
+    const after = s.entities[s.mainCompanyId]!.ledger.cash;
     expect(before - after).toBeGreaterThan(490_000_00);
     expect(before - after).toBeLessThanOrEqual(500_000_00);
     expect(listedStakes(s)[0]!.shares).toBeGreaterThan(0);
@@ -36,7 +36,7 @@ describe("stock exchange", () => {
     const shares = listedStakes(s)[0]!.shares;
     s = applyInstant(s, [{ type: "tradeShares", companyId: c.id, trade: { side: "sell", shares } }]).state;
     expect(listedStakes(s).length).toBe(0);
-    expect(s.entities.holding!.ledger.investments).toBe(0);
+    expect(s.entities[s.mainCompanyId]!.ledger.investments).toBe(0);
     expect(sum(s)).toBe(0);
   });
 
@@ -98,9 +98,9 @@ describe("no free money", () => {
     s = applyInstant(s, [{ type: "tradeShares", companyId: c.id, trade: { side: "buy", amount } }]).state;
     const st = listedStakes(s)[0]!;
     expect(st.gain).toBeLessThanOrEqual(0);
-    const wallet = s.entities.holding!.ledger.cash;
+    const wallet = s.entities[s.mainCompanyId]!.ledger.cash;
     s = applyInstant(s, [{ type: "tradeShares", companyId: c.id, trade: { side: "sell", shares: st.shares } }]).state;
-    const back = s.entities.holding!.ledger.cash - wallet;
+    const back = s.entities[s.mainCompanyId]!.ledger.cash - wallet;
     expect(back).toBeLessThan(st.cost);
     expect(back).toBeGreaterThan(st.cost * 0.8);
   });

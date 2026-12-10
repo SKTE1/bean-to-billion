@@ -51,7 +51,7 @@ function InvestButtons({ st }: { st: Startup }) {
   const game = useApp((s) => s.game)!;
   const act = useApp((s) => s.act);
   const r = st.round!;
-  const wallet = game.entities[game.holdingId]!.ledger.cash;
+  const wallet = game.entities[game.mainCompanyId]!.ledger.cash;
   const keep = proRataPrice(game, st);
   return (
     <div className="stack tight">
@@ -73,7 +73,7 @@ function InvestButtons({ st }: { st: Startup }) {
           {canLead(game, st) && <button className="mini grow" disabled={keep * 2 > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "proRata", mult: 2 } })}>Lead 2× · {usdShort(keep * 2)}</button>}
         </div>
       )}
-      {wallet < packagePrice(r, Math.min(...packageOptions(st))) && <p className="tiny muted">Your wallet has {usd0(wallet)}. Money gets there through a dividend from your company's board.</p>}
+      {wallet < packagePrice(r, Math.min(...packageOptions(st))) && <p className="tiny muted">Your company has {usd0(wallet)} in cash.</p>}
     </div>
   );
 }
@@ -122,7 +122,7 @@ function StakeRow({ st }: { st: Startup }) {
 export function HubPlace() {
   const game = useApp((s) => s.game)!;
   const [tab, setTab] = useState<"rounds" | "boards">("rounds");
-  const wallet = game.entities[game.holdingId]!.ledger.cash;
+  const wallet = game.entities[game.mainCompanyId]!.ledger.cash;
   const all = Object.values(game.startups ?? {});
   const rounds = all.filter((x) => x.status === "active" && x.round).sort((a, b) => (a.round!.closesWeek - b.round!.closesWeek));
   const stakes = startupStakes(game);
@@ -130,14 +130,14 @@ export function HubPlace() {
   const demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week);
   const held = stakes.reduce((a, x) => a + x.value, 0);
   return (
-    <PlaceFrame title="Startup hub" subtitle={`Wallet ${usd0(wallet)} · next demo day in ${demoIn} wk`} icon="🚀">
+    <PlaceFrame title="Startup hub" subtitle={`Company cash ${usd0(wallet)} · next demo day in ${demoIn} wk`} icon="🚀">
       <div className="seg">
         <button className={tab === "rounds" ? "on" : ""} onClick={() => setTab("rounds")}>Rounds<small>{rounds.length} open</small></button>
         <button className={tab === "boards" ? "on" : ""} onClick={() => setTab("boards")}>Boards<small>{stakes.filter((x) => x.st.status === "active").length} stakes</small></button>
       </div>
       {tab === "rounds" ? (
         <section className="stack">
-          <p className="tiny muted">Founders pitch every {DEMO_EVERY} weeks. Buy a 5%, 10% or 15% package, or keep your share as a startup raises again. Your money is locked until it's sold or lists. Good meters mean a higher value, and a round only fills if investors like the score.</p>
+          <p className="tiny muted">Founders pitch every {DEMO_EVERY} weeks. Each round offers two packages (5, 10 or 15%): buy one or both, or keep your share as a startup raises again. Your money is locked until it's sold or lists. Good meters mean a higher value, and a round only fills if investors like the score.</p>
           {!rounds.length && <p className="small muted">No rounds open. Next demo day in {demoIn} weeks.</p>}
           {rounds.map((st) => <RoundCard key={st.id} st={st} />)}
         </section>

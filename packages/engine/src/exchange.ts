@@ -218,7 +218,7 @@ const fmt = (c: Cents) => {
 };
 const pctTxt = (x: number) => `${Math.abs(Math.round(x * 1000) / 10)}%`;
 function storyOf(s: GameState, c: ListedCo, x: Omit<Story, "company" | "logo" | "tag" | "section"> & { section?: Story["section"] }): Story {
-  return { company: c.name, logo: c.logo, tag: LISTED_SECTORS[c.sector].label, badge: yourShares(s, c) > 0 ? "hold" : undefined, section: "markets", listedId: c.id, ...x };
+  return { company: c.name, logo: c.logo, tag: LISTED_SECTORS[c.sector].label, badge: yourShares(s, c) > 0 ? "hold" : undefined, section: "markets", listedId: c.id, kind: "market", ...x };
 }
 
 export function runExchange(s: GameState, say: Say): void {
@@ -252,11 +252,13 @@ export function runExchange(s: GameState, say: Say): void {
     if (yourShares(s, c) > 0 && Math.abs(ch) >= 0.08) say(`📈 ${c.name} ${ch > 0 ? "jumps" : "drops"} ${pctTxt(ch)} this week.`, ch > 0 ? "good" : "bad",
       storyOf(s, c, { headline: `${c.name} ${ch > 0 ? "jumps" : "drops"} ${pctTxt(ch)}`, body: `Shares now ${fmt(c.price)}. Your stake is worth ${fmt(yourShares(s, c) * c.price)}.`, importance: 40 + Math.min(30, Math.abs(ch) * 150) }));
   }
-  const top = movers.slice().sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch))[0];
-  if (top && Math.abs(top.ch) >= 0.05 && yourShares(s, top.c) === 0) {
-    say(`📈 ${top.c.name} ${top.ch > 0 ? "leads" : "trails"} the market: ${top.ch > 0 ? "+" : "−"}${pctTxt(top.ch)}.`, "neutral",
-      storyOf(s, top.c, { headline: `${top.c.name} ${top.ch > 0 ? "climbs" : "slides"} ${pctTxt(top.ch)}`, body: `${top.c.about} Shares now ${fmt(top.c.price)}.`, importance: 16 }));
-  }
+  // The week's biggest movers you don't own fill the paper when your own news is thin.
+  const others = movers.filter((m) => yourShares(s, m.c) === 0).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch)).slice(0, 3);
+  others.forEach((top, k) => {
+    say(`📈 ${top.c.name} ${top.ch > 0 ? "climbs" : "slides"} ${pctTxt(top.ch)}.`, "neutral",
+      storyOf(s, top.c, { headline: `${top.c.name} ${top.ch > 0 ? "climbs" : "slides"} ${pctTxt(top.ch)}`, body: `${top.c.about} Shares now ${fmt(top.c.price)}.`, importance: 18 - k * 2 + Math.min(10, Math.abs(top.ch) * 100) }));
+  });
+  otherBoards(s, mr, say);
 }
 
 function report(s: GameState, c: ListedCo, rng: Rng, say: Say): void {
@@ -277,7 +279,7 @@ function report(s: GameState, c: ListedCo, rng: Rng, say: Say): void {
   const mine = yourShares(s, c);
   if (dps > 0 && mine > 0) {
     const paid = Math.round(dps * mine);
-    post(s.entities[s.holdingId]!, [["cash", paid], ["other_income", -paid]]);
+    post(s.entities[s.mainCompanyId]!, [["cash", paid], ["other_income", -paid]]);
     c.yourDividends += paid;
   }
   if (mine > 0 || Math.abs(surprise) > 0.12) {
@@ -321,11 +323,12 @@ export type TradeKind = { side: "buy"; amount: Cents } | { side: "sell"; shares:
 export function tradeShares(s: GameState, companyId: string, t: TradeKind, say: Say): string | null {
   const c = listedOf(s, companyId);
   if (!c) return "No such company.";
-  const holding = s.entities[s.holdingId]!;
+  // Your company pays and receives.
+  const holding = s.entities[s.mainCompanyId]!;
   const before = yourStake(s, c);
   if (t.side === "buy") {
     if (t.amount <= 0) return "Pick an amount.";
-    if (holding.ledger.cash < t.amount) return `Your wallet has ${fmt(holding.ledger.cash)}. Pay yourself a dividend through the board first.`;
+    if (holding.ledger.cash < t.amount) return `Your company has ${fmt(holding.ledger.cash)} in cash.`;
     const q = quoteBuy(s, c, t.amount);
     const max = maxBuyShares(s, c);
     if (max <= 0) return c.seated ? "Nobody is selling right now." : `Without a board seat you can own at most ${Math.round(NO_SEAT_CAP * 100)}%. Your seat comes at the next board meeting once you hold 5%.`;
@@ -347,7 +350,7 @@ export function tradeShares(s: GameState, companyId: string, t: TradeKind, say: 
       c.sentiment = clamp(c.sentiment + 0.03, -0.35, 0.35);
       const who = s.companyName ? `The owner of ${s.companyName}` : "A buyer";
       say(`📣 You now own ${(after * 100).toFixed(1)}% of ${c.name}.`, "neutral",
-        storyOf(s, c, { headline: `${who} passes ${Math.round(line * 100)}% of ${c.name}`, body: line >= 0.5 ? `With ${(after * 100).toFixed(1)}% you now control ${c.name}.` : !c.seated ? `The stake is now ${(after * 100).toFixed(1)}%. A board seat follows at the next meeting.` : `The stake is now ${(after * 100).toFixed(1)}%. The market takes note.`, badge: "you", importance: line >= 0.5 ? 88 : 45 + line * 60 }));
+        storyOf(s, c, { headline: `${who} passes ${Math.round(line * 100)}% of ${c.name}`, body: line >= 0.5 ? `With ${(after * 100).toFixed(1)}% you now control ${c.name}.` : !c.seated ? `The stake is now ${(after * 100).toFixed(1)}%. A board seat follows at the next meeting.` : `The stake is now ${(after * 100).toFixed(1)}%. The market takes note.`, badge: "you", kind: "other", importance: line >= 0.5 ? 88 : 45 + line * 60 }));
     }
     say(`🧾 Bought ${shares.toLocaleString("en-US")} ${c.ticker} for ${fmt(cost)}. You own ${(after * 100).toFixed(2)}%.`, "neutral");
     return null;
@@ -364,7 +367,8 @@ export function tradeShares(s: GameState, companyId: string, t: TradeKind, say: 
   c.price = Math.max(50, Math.round(c.price * (1 - impactOf(shares / c.shares) / 2)));
   post(holding, [["cash", q.proceeds], ["investments", -costPart], ["other_income", costPart - q.proceeds]]);
   if (yourStake(s, c) < LISTED_SEAT_FROM) c.seated = false;
-  say(`🧾 Sold ${shares.toLocaleString("en-US")} ${c.ticker} for ${fmt(q.proceeds)} (${q.proceeds >= costPart ? "gain" : "loss"} ${fmt(Math.abs(q.proceeds - costPart))}).`, q.proceeds >= costPart ? "good" : "bad");
+  say(`🧾 Sold ${shares.toLocaleString("en-US")} ${c.ticker} for ${fmt(q.proceeds)} (${q.proceeds >= costPart ? "gain" : "loss"} ${fmt(Math.abs(q.proceeds - costPart))}).`, q.proceeds >= costPart ? "good" : "bad",
+    storyOf(s, c, { headline: `Your company sells ${shares.toLocaleString("en-US")} shares of ${c.name}`, body: `${fmt(q.proceeds)} comes in: a ${q.proceeds >= costPart ? "gain" : "loss"} of ${fmt(Math.abs(q.proceeds - costPart))} on what you paid.`, badge: "you", kind: "sale", chip: { label: "Sale", amount: q.proceeds }, importance: 60 }));
   return null;
 }
 
@@ -513,3 +517,21 @@ export function listedSituation(c: ListedCo) {
   return { tight: c.cash < c.revenueQ * 0.3, room: c.cash > c.revenueQ, people: c.quality < 0.4, demand: c.growth > LISTED_SECTORS[c.sector].growth };
 }
 export const fmtListed = fmt;
+
+/** Boards you don't sit on decide too; one makes the paper each week. */
+function otherBoards(s: GameState, rng: Rng, say: Say): void {
+  const pool = Object.values(s.exchange!.companies).filter((c) => yourShares(s, c) === 0);
+  if (!pool.length || !rng.chance(0.8)) return;
+  const c = rng.pick(pool);
+  const kinds = Object.keys(LISTED_DECISIONS).filter((k) => !LISTED_DECISIONS[k]!.blocked(c));
+  if (!kinds.length) return;
+  const kind = rng.pick(kinds);
+  const def = LISTED_DECISIONS[kind]!;
+  const option = rng.chance(0.6) ? def.pick(c) : rng.int(0, def.options.length - 1);
+  const fit = clamp(rng.normal(0, 0.45), -1, 1);
+  const b = listedEffect(c, kind, option, fit);
+  if (b) applyListedBump(c, b);
+  const [label, desc] = def.options[option]!;
+  say(`🗳️ ${c.name}'s board: "${label}".`, "neutral",
+    storyOf(s, c, { headline: `${c.name}'s board votes "${label}"`, body: `${def.question(c)} ${desc} Analysts call it a ${fit > 0.25 ? "smart" : fit < -0.25 ? "risky" : "fair"} move.`, kind: "vote", importance: 15 }));
+}

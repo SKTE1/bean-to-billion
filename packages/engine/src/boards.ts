@@ -845,7 +845,7 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     const headline = dir === "up" ? `${name}: "${p.choice}" pays off` : dir === "down" ? `${name}: "${p.choice}" backfires` : `${name}: "${p.choice}"`;
     say(`🏛️ ${headline}. ${reaction}`, dir === "down" ? "bad" : dir === "up" ? "good" : "neutral", {
       headline, body: [`${p.question}`, reaction, ...moved].join(" "), company: name, logo: companyLogo(s, p.companyId), tag: st ? undefined : "Your company",
-      badge: p.voted ? "vote" : "hold", section: st ? "startups" : lc ? "markets" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
+      kind: "vote", badge: p.voted ? "vote" : "hold", section: st ? "startups" : lc ? "markets" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
     });
   }
 }

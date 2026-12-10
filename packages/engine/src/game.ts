@@ -263,6 +263,18 @@ export function migrateState(s: GameState): GameState {
     s.exchange = newExchange(s);
     s.schemaVersion = 19;
   }
+  if (s.schemaVersion === 19) {
+    // Investing now runs through the company: move what the holding put in so exits book in one place.
+    const h = s.entities[s.holdingId], co = s.entities[s.mainCompanyId];
+    const inv = h?.ledger.investments ?? 0;
+    if (h && co && inv) {
+      // The holding brings its stakes into the company as capital: no cash moves.
+      h.ledger.investments -= inv; h.ledger.equity_capital += inv;
+      co.ledger.investments += inv; co.ledger.equity_capital -= inv;
+    }
+    for (const st of Object.values(s.startups ?? {})) if (st.round && !st.round.offered) st.round.offered = [0.05, 0.1];
+    s.schemaVersion = 20;
+  }
   s.boardResults ??= [];
   return s;
 }
@@ -802,7 +814,8 @@ function cashBridge(a: Record<string, Cents>, b: Record<string, Cents>, profit: 
     { label: "Depreciation (costs no cash)", amount: -d("accum_depreciation") },
     { label: vat >= 0 ? "Sales tax collected (you pay it at quarter end)" : "Sales tax paid to the tax office", amount: vat },
     { label: "Stock bought vs stock used", amount: -d("inventory") },
-    { label: "Machines, fit-outs, deposits", amount: -d("fixed_assets", "deposits", "investments") },
+    { label: "Machines, fit-outs, deposits", amount: -d("fixed_assets", "deposits") },
+    { label: "Shares and startups", amount: -d("investments") },
     { label: "Loans and credit line", amount: -d("loans", "credit_line") },
   ];
   const cash = d("cash");

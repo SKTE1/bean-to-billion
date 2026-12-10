@@ -49,7 +49,7 @@ export function ExchangePlace() {
   const [sector, setSector] = useState<ListedSector | "all">("all");
   const [sort, setSort] = useState<"value" | "move" | "yield">("value");
   const ex = game.exchange;
-  const wallet = game.entities[game.holdingId]!.ledger.cash;
+  const wallet = game.entities[game.mainCompanyId]!.ledger.cash;
   if (!ex) return <PlaceFrame title="Stock exchange" icon="📈"><p className="small muted">The exchange opens next week.</p></PlaceFrame>;
   const all = Object.values(ex.companies);
   const list = all.filter((c) => sector === "all" || c.sector === sector).sort((a, b) =>
@@ -63,7 +63,7 @@ export function ExchangePlace() {
   const gain = stakes.reduce((a, x) => a + x.gain, 0);
   const divs = all.reduce((a, c) => a + c.yourDividends, 0);
   return (
-    <PlaceFrame title="Stock exchange" subtitle={`Wallet ${usd0(wallet)}`} icon="📈">
+    <PlaceFrame title="Stock exchange" subtitle={`Company cash ${usd0(wallet)}`} icon="📈">
       <div className="card">
         <div className="row between"><span><small className="muted">Market index</small><br /><b>{idx.at(-1)!.toFixed(1)}</b> <small className={idxCh >= 0 ? "pos" : "neg"}>{pct(idxCh)} this week</small></span><span className="right tiny muted">Average P/E {avgPe.toFixed(1)}</span></div>
         <PriceChart values={idx.slice(-52)} height={44} />
@@ -90,7 +90,7 @@ export function ExchangePlace() {
             <div className="row between"><strong>Your shares</strong><b>{usdShort(value)}</b></div>
             <div className="row between tiny"><span className="muted">Gain so far · dividends received</span><span><span className={gain >= 0 ? "pos" : "neg"}>{gain >= 0 ? "+" : ""}{usdShort(gain)}</span> · {usdShort(divs)}</span></div>
           </div>
-          {!stakes.length && <p className="small muted">You don't own any shares yet. Buy from the Market tab with money from your wallet.</p>}
+          {!stakes.length && <p className="small muted">You don't own any shares yet. Buy from the Market tab with your company's cash.</p>}
           {stakes.map(({ c }) => <Row key={c.id} c={c} />)}
         </section>
       )}
@@ -102,7 +102,7 @@ function Trade({ c }: { c: ListedCo }) {
   const game = useApp((s) => s.game)!;
   const act = useApp((s) => s.act);
   const [side, setSide] = useState<"buy" | "sell">("buy");
-  const wallet = game.entities[game.holdingId]!.ledger.cash;
+  const wallet = game.entities[game.mainCompanyId]!.ledger.cash;
   const mine = yourShares(game, c);
   const maxShares = maxBuyShares(game, c);
   const maxSpend = Math.min(wallet, Math.round(maxShares * c.price * 1.2));
@@ -139,7 +139,7 @@ function Trade({ c }: { c: ListedCo }) {
           <button className="btn primary" disabled={sellShares <= 0} onClick={() => act({ type: "tradeShares", companyId: c.id, trade: { side: "sell", shares: sellShares } })}>Sell {sellShares.toLocaleString("en-US")} shares</button>
         </>
       )}
-      {wallet < c.price && side === "buy" && <p className="tiny muted">Your wallet has {usd0(wallet)}. Money gets there through a dividend from your company's board.</p>}
+      {wallet < c.price && side === "buy" && <p className="tiny muted">Your company has {usd0(wallet)} in cash.</p>}
     </div>
   );
 }

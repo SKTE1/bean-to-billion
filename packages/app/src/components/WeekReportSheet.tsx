@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { START_YEAR, type NewsItem, type Story, type StorySection } from "@b2b/engine";
+import { START_YEAR, type Story, type StorySection } from "@b2b/engine";
 import { useApp } from "../store";
 import { stars, usd0, usdShort } from "../lib/format";
 import { CountUp } from "./CountUp";
@@ -8,27 +8,8 @@ import { Logo } from "./OutcomeSheet";
 const SECTIONS: { id: "top" | StorySection; label: string }[] = [
   { id: "top", label: "Top" }, { id: "coffee", label: "Coffee" }, { id: "markets", label: "Markets" }, { id: "startups", label: "Startups" }, { id: "world", label: "World" },
 ];
+const PRINTED = new Set(["vote", "sale", "market"]);
 const BADGE = { hold: "You hold", vote: "Your vote", you: "You" } as const;
-const MARKETS = /rate|econom|inflation|recession|boom|market|bank|prices? of|bean prices|stock/i;
-
-/** Plain news lines become simple stories, so everything fits the paper. */
-function toStory(n: NewsItem): Story {
-  if (n.story) return n.story;
-  const world = n.scope === "world";
-  const markets = MARKETS.test(n.text);
-  const clean = n.text.replace(/^[^\p{L}\p{N}"$]+/u, "");
-  const m = clean.match(/^(.{8,95}?[.!?:])\s+([\s\S]+)$/);
-  return {
-    headline: (m ? m[1]! : clean).replace(/[.:]$/, ""),
-    body: m ? m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1) : undefined,
-    section: world ? (markets ? "markets" : "world") : "coffee",
-    importance: (world ? 20 : 34) + (n.tone === "bad" ? 14 : n.tone === "good" ? 6 : 0),
-    tag: world ? (markets ? "Economy" : "World") : "Your company",
-    badge: world ? undefined : "you",
-    logo: world ? { icon: markets ? "📈" : "🌍", color: markets ? "#4cc38a" : "#5b8def" } : { icon: "☕", color: "#c8873a" },
-  };
-}
-
 export function WeekReportSheet() {
   const report = useApp((s) => s.lastReport);
   const game = useApp((s) => s.game)!;
@@ -43,8 +24,11 @@ export function WeekReportSheet() {
   const stories = useMemo(() => {
     if (!report) return [];
     const seen = new Set<string>();
-    return report.news.map(toStory).filter((s) => (seen.has(s.headline) ? false : (seen.add(s.headline), true)))
-      .sort((a, b) => b.importance - a.importance);
+    // The paper prints board votes, sales and market moves only. Your own come first (by importance);
+    // other companies' fill the rest.
+    return report.news.map((n) => n.story).filter((s): s is Story => !!s && PRINTED.has(s.kind ?? "other"))
+      .filter((s) => (seen.has(s.headline) ? false : (seen.add(s.headline), true)))
+      .sort((a, b) => (b.badge ? 1 : 0) - (a.badge ? 1 : 0) || b.importance - a.importance);
   }, [report]);
   if (!report) return null;
 
@@ -55,6 +39,7 @@ export function WeekReportSheet() {
   const cashChange = report.cashEnd - report.cashStart;
   const meetings = report.meetings ?? [];
   const shown = section === "top" ? stories.slice(0, 9) : stories.filter((s) => s.section === section);
+  const tabs = SECTIONS.filter((t) => t.id === "top" || stories.some((s) => s.section === t.id));
   const [lead, ...rest] = shown;
   const tapStory = (s: Story) => {
     if (s.startupId && game.startups?.[s.startupId]) { close(); open({ kind: "startup", startupId: s.startupId }); }
@@ -124,7 +109,7 @@ export function WeekReportSheet() {
           <div className="paper-name">The Morning Ledger</div>
           <div className="row between paper-sub"><span>Business news for every trade</span><span>Week {wk}, {yr}</span></div>
           <div className="paper-tabs">
-            {SECTIONS.map((t) => (
+            {tabs.map((t) => (
               <button key={t.id} className={section === t.id ? "on" : ""} onClick={() => setSection(t.id)}>{t.label}</button>
             ))}
           </div>

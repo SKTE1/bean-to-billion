@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Rng, applyInstant, openMeeting, packageOptions, post, resolveWeek, situationFit, type GameState, type Startup } from "../src";
 import { play } from "./helpers";
 
-const fund = (s: GameState, dollars: number) => post(s.entities.holding!, [["cash", dollars * 100], ["equity_capital", -dollars * 100]]);
+const fund = (s: GameState, dollars: number) => post(s.entities[s.mainCompanyId]!, [["cash", dollars * 100], ["equity_capital", -dollars * 100]]);
 function withHub(): GameState {
   let s = structuredClone(play(6).state) as GameState;
   for (let i = 0; i < 3 && !Object.keys(s.startups).length; i++) s = resolveWeek(s, []).state;
@@ -11,13 +11,21 @@ function withHub(): GameState {
 const firstOpen = (s: GameState) => Object.values(s.startups).find((x) => x.round)!;
 
 describe("package sizes", () => {
-  it("every round sells 5/10/15% packages", () => {
-    const s = withHub();
+  it("every round offers two of 5/10/15%, and you can buy both", () => {
+    let s = withHub();
     const st = firstOpen(s);
-    expect(packageOptions(st)).toEqual([0.05, 0.1, 0.15]);
-    fund(s, 5_000_000);
-    expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.025 } }]).warnings[0]).toMatch(/Pick a/);
-    expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.15 } }]).warnings).toEqual([]);
+    const offered = packageOptions(st);
+    expect(offered).toHaveLength(2);
+    for (const p of offered) expect([0.05, 0.1, 0.15]).toContain(p);
+    fund(s, 50_000_000);
+    const other = [0.05, 0.1, 0.15].find((p) => !offered.includes(p))!;
+    expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: other } }]).warnings[0]).toMatch(/Pick a/);
+    for (const p of offered) {
+      const r = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } }]);
+      expect(r.warnings).toEqual([]);
+      s = r.state;
+    }
+    expect(s.startups[st.id]!.round!.packages).toHaveLength(2);
   });
 });
 

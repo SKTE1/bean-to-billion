@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, applyInstant, exitStartup, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
-  tally, netWorthParts, type GameState, type Startup,
+  tally, netWorthParts, packageOptions, type GameState, type Startup,
 } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
-const fund = (s: GameState, dollars: number) => post(s.entities.holding!, [["cash", dollars * 100], ["equity_capital", -dollars * 100]]);
+const fund = (s: GameState, dollars: number) => post(s.entities[s.mainCompanyId]!, [["cash", dollars * 100], ["equity_capital", -dollars * 100]]);
 
 function withHub(): GameState {
   let s = structuredClone(play(6).state) as GameState;
@@ -28,15 +28,19 @@ describe("startup hub", () => {
     expect(s.news.some((n) => n.text.includes("Demo day"))).toBe(true);
   });
 
-  it("you need wallet money; a 10% package gives 10% after the round", () => {
+  it("your company pays; a package gives its share after the round", () => {
     let s = withHub();
     const st = firstOpen(s);
-    expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.1 } }]).warnings[0]).toMatch(/wallet/);
+    const p = Math.max(...packageOptions(st));
+    const broke = structuredClone(s);
+    const co = broke.entities[broke.mainCompanyId]!;
+    post(co, [["cash", -co.ledger.cash], ["equity_capital", co.ledger.cash]]);
+    expect(applyInstant(broke, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } }]).warnings[0]).toMatch(/in cash/);
     fund(s, 5_000_000);
-    const price = packagePrice(st.round!, 0.1);
-    const before = s.entities.holding!.ledger.cash;
-    s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.1 } }]).state;
-    expect(before - s.entities.holding!.ledger.cash).toBe(price);
+    const price = packagePrice(st.round!, p);
+    const before = s.entities[s.mainCompanyId]!.ledger.cash;
+    s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } }]).state;
+    expect(before - s.entities[s.mainCompanyId]!.ledger.cash).toBe(price);
     expect(sum(s)).toBe(0);
     // Close the round: outsiders fill the rest, and you end up near 10%.
     const id = st.id;
@@ -45,9 +49,9 @@ describe("startup hub", () => {
     s = resolveWeek(s, []).state;
     const after = s.startups[id]!;
     expect(after.stage).toBe(1);
-    expect(stakeIn(after, "holding")).toBeCloseTo(0.1, 2);
+    expect(stakeIn(after, "holding")).toBeCloseTo(p, 2);
     expect(startupSeats(s, after)).toBeGreaterThanOrEqual(1);
-    expect(s.entities.holding!.ledger.investments).toBe(price);
+    expect(s.entities[s.mainCompanyId]!.ledger.investments).toBe(price);
   });
 
   it("startups you skip disappear when their round closes", () => {
@@ -86,12 +90,12 @@ describe("startup hub", () => {
     s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.1 } }]).state;
     const live = s.startups[st.id]!;
     const k = stakeIn(live, "holding");
-    const before = s.entities.holding!.ledger.cash;
+    const before = s.entities[s.mainCompanyId]!.ledger.cash;
     exitStartup(s, live, "sold", 1_000_000_000, () => {});
     // Early (seed) +20%, 10%+ stake +10% → but stake before the round closes is below 10%.
     const bonus = 0.2 + (k >= 0.1 ? 0.1 : 0);
-    expect(s.entities.holding!.ledger.cash - before).toBe(Math.round(1_000_000_000 * k * (1 + bonus)));
-    expect(s.entities.holding!.ledger.investments).toBe(0);
+    expect(s.entities[s.mainCompanyId]!.ledger.cash - before).toBe(Math.round(1_000_000_000 * k * (1 + bonus)));
+    expect(s.entities[s.mainCompanyId]!.ledger.investments).toBe(0);
     expect(sum(s)).toBe(0);
   });
 
