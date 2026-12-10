@@ -253,3 +253,4 @@ Append-only. Each entry: date, decision, why.
   - **100lvh reverted.** On iOS 26 the web view itself stops above a native white strip at the bottom. `100lvh` only pushed the HUD under that strip.
   - **Colouring the strip instead of removing it.** The bottom strip and the status bar area take the manifest and `theme-color` colour. That colour is now sky blue on the map and the page colour on pages. Removing the strip entirely depends on iOS (WebKit bugs 301994 and 300965).
 - **2026-12-10 — v0.20.4: sliders only for the credit line and shares.** At the player's request. Bank loans, mortgages and moving money between companies are back to their buttons. The `repayMortgage` decision stays in the engine, unused by the UI.
+- **2026-12-10 — v0.20.5:** sliders are back for moving money into or out of the property and dining companies. Loans and mortgages keep their buttons.

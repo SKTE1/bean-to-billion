@@ -6,6 +6,7 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
+import { MoveMoney } from "../components/MoveSlider";
 import { Sparkline } from "../components/Sparkline";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { pct, usd0, usdShort } from "../lib/format";
@@ -65,11 +66,10 @@ export function PropertyPlace() {
         <div className="row between small"><span className="muted">Mortgages</span><span>{usd0(debt)}{e.loans.length ? ` · ${(e.loans[0]!.annualRate * 100).toFixed(1)}%` : ""}</span></div>
         <div className="row between small"><span>Send profit to {co.name.replace(/\.$/, "")} each quarter<br /><small className="muted">Keeps {usdShort(propertyReserve(game))} in reserve</small></span><Toggle on={game.property!.upstream !== false} onChange={(on) => act({ type: "propertyUpstream", on })} /></div>
         <span className="tiny muted">Move money from {co.name} ({usdShort(co.ledger.cash)} cash)</span>
-        <div className="row">
-          <button className="btn small" disabled={co.ledger.cash < 1_000_000_00} onClick={() => act({ type: "fundProperty", amount: 1_000_000_00 })}>+ $1M</button>
-          <button className="btn small" disabled={co.ledger.cash < 5_000_000_00} onClick={() => act({ type: "fundProperty", amount: 5_000_000_00 })}>+ $5M</button>
-          <button className="btn small" disabled={e.ledger.cash < 1_000_000_00} onClick={() => act({ type: "fundProperty", amount: -1_000_000_00 })}>Take back $1M</button>
-        </div>
+        <MoveMoney left={Math.max(0, e.ledger.cash)} right={Math.max(0, co.ledger.cash)} fmt={usdShort} leftVerb="Take back" rightVerb="Put in"
+          leftLabel={`Take back ${usdShort(Math.max(0, e.ledger.cash))}`} rightLabel={`Put in up to ${usdShort(Math.max(0, co.ledger.cash))}`}
+          after={(v) => <div className="row between small"><span className="muted">Cash after here · {co.name}</span><span>{usdShort(e.ledger.cash + v)} · {usdShort(co.ledger.cash - v)}</span></div>}
+          onGo={(v) => act({ type: "fundProperty", amount: v })} />
       </div>
 
       <div className="card">
