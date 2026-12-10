@@ -466,3 +466,34 @@ button.plain { background: none; border: 0; padding: 0; font: inherit; color: in
 .chips button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .input { font: inherit; font-size: 16px; color: var(--text); background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; box-sizing: border-box; -webkit-user-select: text; user-select: text; }
 .input:focus { outline: none; border-color: var(--accent); }
+
+/* ───────── Sheet & page bars: back left, close right ───────── */
+.sheet-bar { display: grid; grid-template-columns: 40px 1fr 40px; gap: 10px; align-items: center; position: sticky; top: -8px; z-index: 3; background: var(--bg); padding: 8px 0 6px; margin-top: -8px; }
+.sheet-bar-title { min-width: 0; text-align: center; }
+.sheet-bar-title h2 { font-size: 19px; } .sheet-bar-title small { display: block; }
+.icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--surface); color: var(--text); font: inherit; font-size: 20px; font-weight: 700; display: grid; place-items: center; padding: 0; line-height: 1; }
+.icon-btn:active { background: var(--surface-2); }
+.place-head { flex-direction: row; align-items: center; gap: 10px; padding-top: calc(var(--sat) + 4px); }
+.place-head .place-title { flex: 1; min-width: 0; }
+.place-head .place-title h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp .sheet-bar { background: #12151b; } .rp .icon-btn { background: #2a2f39; color: #fff; }
+
+/* ───────── Two-way slider (sell ← now → buy) ───────── */
+.move { display: flex; flex-direction: column; gap: 8px; }
+.move-track { position: relative; height: 36px; }
+.move-track::before { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 6px; border-radius: 3px; background: var(--surface-2); }
+.move-fill { position: absolute; top: 15px; height: 6px; background: #2f6fed; border-radius: 3px; }
+.move-mark { position: absolute; top: 9px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: var(--text); opacity: .55; }
+.move input { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
+.move input::-webkit-slider-runnable-track { height: 36px; background: transparent; }
+.move input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: 3px; border-radius: 50%; background: #fff; border: 3px solid #2f6fed; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.move input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid #2f6fed; }
+.move-big { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+
+/* Full-screen on iPhone: draw under the status bar and to the very bottom edge (no blurred band, no empty strip). */
+html { background: #86cfe6; }
+.game, .place { top: 0; bottom: auto; height: 100vh; height: 100lvh; max-height: none; }
+@supports not (height: 100lvh) { .game, .place { height: 100%; } }
+.hud-top { padding-top: calc(var(--sat) + 2px); }
+.hud-bottom { padding-bottom: calc(max(var(--sab), 8px) + 2px); }
+.place-title > div { min-width: 0; }

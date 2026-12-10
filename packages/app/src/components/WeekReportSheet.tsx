@@ -54,6 +54,7 @@ export function WeekReportSheet() {
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet report rp" onClick={(e) => e.stopPropagation()}>
         <div className="rp-head">
+          <button className="rp-x" onClick={close} aria-label="Back">‹</button>
           <span className="rp-icon">☕</span>
           <div className="grow"><h2>Results</h2><small>Week {wk}, {yr}</small></div>
           <button className="rp-x" onClick={close} aria-label="Close">✕</button>
@@ -75,7 +76,7 @@ export function WeekReportSheet() {
             {g.parts.map((p) => <div key={p.name} className="row between rp-row"><span>{p.icon} {p.name}</span><span>{usdShort(p.revenue)} · <span className={p.netProfit >= 0 ? "up" : "down"}>{sign(p.netProfit)}</span></span></div>)}
           </>}
           <div className="rp-line" />
-          <div className="row between"><small>Cash change{g ? " (group)" : ""}</small><b className={`rp-big ${cashChange >= 0 ? "up" : "down"}`}>{cashChange >= 0 ? "+" : "−"}{usdShort(Math.abs(cashChange))}</b></div>
+          <div className="row between"><small>Cash change{g ? " (group)" : ""}</small><b className={`rp-big ${cashChange >= 0 ? "up" : "down"}`}><CountUp value={cashChange} format={(v) => (v >= 0 ? "+" : "−") + usdShort(Math.abs(v))} delay={380} /></b></div>
           {report.cashFlow && report.cashFlow.length > 0 && (
             <>
               <div className="rp-line" />

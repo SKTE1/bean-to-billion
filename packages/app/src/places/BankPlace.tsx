@@ -8,6 +8,7 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper } from "../components/ShopCards";
 import { usd, usd0 } from "../lib/format";
 import { RatingTab } from "./RatingTab";
+import { MoveSlider } from "../components/MoveSlider";
 
 type Tab = "loans" | "credit" | "rating";
 
@@ -27,25 +28,40 @@ export function BankPlace() {
   const cl = co.creditLine;
   const clMax = creditLineMax(game);
   const [limit, setLimit] = useState(cl?.limit ?? Math.min(1_000_000, clMax));
-  const [move, setMove] = useState(200_000);
   const clRate = creditLineRate(game, co);
   const rating = co.credit?.rating ?? "B";
   const cov = co.credit?.covenant.status ?? "ok";
   const cash = co.ledger.cash;
+  const [lvRaw, setLv] = useState(0);
+  const [cvRaw, setCv] = useState(0);
+  const repayRoom = Math.max(0, Math.min(owed, cash));
+  const lv = Math.max(-repayRoom, Math.min(amount, lvRaw));
+  const lAmt = Math.abs(lv);
+  const drawRoom = cl ? cl.limit - cl.drawn : 0;
+  const payRoom = cl ? Math.max(0, Math.min(cl.drawn, cash)) : 0;
+  const cv = Math.max(-payRoom, Math.min(drawRoom, cvRaw));
+  const lWeekly = lv > 0 ? annuityWeeklyPayment(lv, rate, years * 52) : 0;
+  const repayLoans = (total: number) => {
+    let left = total;
+    const ds = [...co.loans].sort((a, b) => b.annualRate - a.annualRate).flatMap((l) => { const p = Math.min(left, l.balance); left -= p; return p > 0 ? [{ type: "repayLoan" as const, loanId: l.id, amount: p }] : []; });
+    if (ds.length) act(...ds);
+  };
 
   const footer = tab === "rating" ? null : tab === "loans" ? (
-    <button className="btn primary" disabled={amount <= 0} onClick={() => act({ type: "takeLoan", amount, years })}>
-      {amount > 0 ? <>Take {usd0(amount)} · {years} year{years > 1 ? "s" : ""}<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(weekly)}/week</span></> : <>No borrowing room<span className="btn-sub">{rating === "D" ? "The bank doesn't lend to companies in default" : cov === "breach" ? "Covenant broken — no new loans" : `Rated ${rating}: debt may be at most ${RATING_TERMS[rating].capacity}× your equity`}</span></>}
+    <button className="btn primary" disabled={lv === 0} onClick={() => { if (lv > 0) act({ type: "takeLoan", amount: lv, years }); else repayLoans(lAmt); setLv(0); }}>
+      {lv > 0 ? <>Borrow {usd0(lv)} · {years} year{years > 1 ? "s" : ""}<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(lWeekly)}/week</span></>
+        : lv < 0 ? <>Pay back {usd0(lAmt)}<span className="btn-sub">Most expensive loan first · {usd0(owed - lAmt)} left owed</span></>
+        : amount > 0 || owed > 0 ? <>Slide to borrow or pay back<span className="btn-sub">Right borrows, left pays back</span></>
+        : <>No borrowing room<span className="btn-sub">{rating === "D" ? "The bank doesn't lend to companies in default" : cov === "breach" ? "Covenant broken — no new loans" : `Rated ${rating}: debt may be at most ${RATING_TERMS[rating].capacity}× your equity`}</span></>}
     </button>
   ) : !cl ? (
     <button className="btn primary" disabled={limit <= 0} onClick={() => act({ type: "openCreditLine", limit })}>
       Open {usd0(limit)} credit line<span className="btn-sub">1% arrangement fee ({usd0(Math.round(limit * 0.01))}) · {(clRate * 100).toFixed(1)}% on what you use</span>
     </button>
   ) : (
-    <div className="row">
-      <button className="btn ghost grow" disabled={cl.drawn <= 0 || cash <= 0} onClick={() => act({ type: "repayCredit", amount: Math.min(move, cl.drawn) })}>Pay back {usd0(Math.min(move, cl.drawn))}</button>
-      <button className="btn primary grow" disabled={cl.drawn >= cl.limit} onClick={() => act({ type: "drawCredit", amount: Math.min(move, cl.limit - cl.drawn) })}>Draw {usd0(Math.min(move, cl.limit - cl.drawn))}</button>
-    </div>
+    <button className="btn primary" disabled={cv === 0} onClick={() => { act(cv > 0 ? { type: "drawCredit", amount: cv } : { type: "repayCredit", amount: -cv }); setCv(0); }}>
+      {cv > 0 ? <>Draw {usd0(cv)}<span className="btn-sub">{(clRate * 100).toFixed(1)}% a year while you use it</span></> : cv < 0 ? <>Pay back {usd0(-cv)}<span className="btn-sub">{usd0(cl.drawn + cv)} still used after</span></> : <>Slide to draw or pay back<span className="btn-sub">Right draws, left pays back</span></>}
+    </button>
   );
 
   return (
@@ -80,6 +96,15 @@ export function BankPlace() {
             })}
           </div>
 
+          <div className="card">
+            <div className="row between small"><span className="muted">Owed now</span><b>{usd0(owed)}</b></div>
+            <small className="muted">PAY BACK ← → BORROW ({years} yr)</small>
+            <MoveSlider left={repayRoom} right={amount} value={lv} onChange={setLv}
+              leftLabel={repayRoom > 0 ? `Pay back ${usd0(repayRoom)}` : "Nothing to pay back"} rightLabel={amount > 0 ? `Borrow up to ${usd0(amount)}` : "No room"} />
+            <div className="row between small"><span className="muted">Owed after</span><b>{usd0(owed + lv)}</b></div>
+            <div className="row between small"><span className="muted">Cash after</span><span>{usd0(cash + lv)}</span></div>
+            {lv > 0 && <div className="row between small"><span className="muted">Payment</span><span>{usd(lWeekly)}/week for {years} year{years > 1 ? "s" : ""}</span></div>}
+          </div>
           {co.loans.length === 0 && <p className="small muted">No loans running.</p>}
           {co.loans.map((l) => {
             const part = Math.min(l.balance, 500_000);
@@ -126,9 +151,10 @@ export function BankPlace() {
               <div className="row between small"><span className="muted">Used</span><b>{usd0(cl.drawn)}</b></div>
               <div className="row between small"><span className="muted">Available</span><span>{usd0(cl.limit - cl.drawn)}</span></div>
               <div className="meter"><span style={{ width: `${Math.round((cl.drawn / cl.limit) * 100)}%` }} /></div>
-              <div className="row between small"><span>Amount to move</span>
-                <Stepper value={move} step={50_000} min={50_000} max={cl.limit} format={(v) => usd0(v)} onChange={setMove} />
-              </div>
+              <small className="muted">PAY BACK ← → DRAW</small>
+              <MoveSlider left={payRoom} right={drawRoom} value={cv} onChange={setCv}
+                leftLabel={payRoom > 0 ? `Pay back ${usd0(payRoom)}` : "Nothing used"} rightLabel={drawRoom > 0 ? `Draw up to ${usd0(drawRoom)}` : "Fully used"} />
+              <div className="row between small"><span className="muted">Used after · cash after</span><span>{usd0(cl.drawn + cv)} · {usd0(cash + cv)}</span></div>
               <div className="row between small"><span className="muted">Max limit now</span><span>{usd0(clMax)}</span></div>
               {cl.limit < clMax && <button className="mini" onClick={() => act({ type: "openCreditLine", limit: clMax })}>Raise limit to {usd0(clMax)}</button>}
             </div>

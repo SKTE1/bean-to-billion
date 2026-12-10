@@ -1,4 +1,5 @@
 import { buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+import { SheetBar } from "./SheetBar";
 import { useApp } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
@@ -85,8 +86,7 @@ export function NetWorthSheet() {
   return (
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
-        <div className="row between"><div><h2>Net worth</h2><small className="muted">{game.playerName}</small></div><button className="link" onClick={close}>Done</button></div>
+        <SheetBar title="Net worth" subtitle={game.playerName} onClose={close} />
         <div className="card networth">
           <Donut parts={parts} />
           <div>

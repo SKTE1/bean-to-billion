@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SheetBar } from "./SheetBar";
 import { yearTotals, type StatPoint } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
@@ -24,8 +25,7 @@ export function StatsSheet() {
   return (
     <div className="sheet-backdrop" onClick={() => useApp.getState().setSheet(null)}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
-        <div className="row between"><div><h2>Statistics</h2><small className="muted">{game.companyName}</small></div><button className="link" onClick={close}>‹ Net worth</button></div>
+        <SheetBar title="Statistics" subtitle={game.companyName} onBack={close} onClose={() => useApp.getState().setSheet(null)} />
         <div className="seg small">
           <button className={range === 52 ? "on" : ""} onClick={() => setRange(52)}>Last year</button>
           <button className={range === 520 ? "on" : ""} onClick={() => setRange(520)}>All time</button>

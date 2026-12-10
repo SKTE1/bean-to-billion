@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SheetBar } from "./SheetBar";
 import { LEANING_TEXT, MEETING_EVERY, agendaOptions, ownPrivate, seatsOf, boardName, boardOf, directorsOf, tally, yourSeats, type BoardDecision, type GameState } from "@b2b/engine";
 
 const stakeOfAny = (g: GameState, id: string) => { const lc = g.exchange?.companies[id]; if (lc) return (lc.holders[g.holdingId] ?? 0) / lc.shares; const st = g.startups?.[id]; const sh = st ? st.shareholders : g.entities[id]!.shareholders; const n = st ? st.sharesOutstanding : g.entities[id]!.sharesOutstanding; return (sh[g.holdingId] ?? 0) / n; };
@@ -87,8 +88,7 @@ export function MeetingSheet({ companyId }: { companyId: string }) {
   return (
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
-        <div className="row between"><div><h2>{m.title}</h2><small className="muted">{boardName(game, companyId)} · {ownPrivate(game, companyId) ? `your manager's suggestion goes ahead in ${m.weeksLeft} wk` : `votes without you in ${m.weeksLeft} wk`}</small></div><button className="link" onClick={close}>Close</button></div>
+        <SheetBar title={m.title} subtitle={<>{boardName(game, companyId)} · {ownPrivate(game, companyId) ? `your manager's suggestion goes ahead in ${m.weeksLeft} wk` : `votes without you in ${m.weeksLeft} wk`}</>} onClose={close} />
         {m.decisions.map((d, i) => (
           <DecisionCard key={d.id} companyId={companyId} d={d} n={i + 1} total={m.decisions.length} choice={choices[i] ?? d.pick}
             onChoose={(c) => setChoices((xs) => xs.map((x, j) => (j === i ? c : x)))} />
@@ -112,8 +112,7 @@ export function AgendaSheet({ companyId }: { companyId: string }) {
   return (
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
-        <div className="row between"><div><h2>{alone ? "Make a decision" : "Set the agenda"}</h2><small className="muted">{boardName(game, companyId)}</small></div><button className="link" onClick={close}>Close</button></div>
+        <SheetBar title={alone ? "Make a decision" : "Set the agenda"} subtitle={boardName(game, companyId)} onClose={close} />
         <p className="small">{alone ? "No board to ask: pick what you want to decide now. Each item once a quarter." : `You hold ${Math.round(stake * 1000) / 10}%. Add one item to the ${boardOf(game, companyId)?.meeting ? "open" : "next"} meeting. It joins management's list.`}</p>
         <div className="row between tiny muted"><span>{alone ? "WHAT YOU CAN DECIDE" : "ITEMS THE BOARD COULD TAKE"}</span><span>{ready} of {opts.length}</span></div>
         {opts.map((o) => (

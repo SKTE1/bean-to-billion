@@ -12,7 +12,7 @@ export function PlaceFrame({ title, subtitle, icon, children, footer, onBack }: 
   return (
     <div className="place">
       <header className="place-head">
-        <button className="back" onClick={onBack ?? (() => open(null))} aria-label="Back to the city">‹ City</button>
+        <button className="icon-btn" onClick={onBack ?? (() => open(null))} aria-label="Back">‹</button>
         <div className="place-title">
           {icon && <span className="place-icon" aria-hidden>{icon}</span>}
           <div>
@@ -20,6 +20,7 @@ export function PlaceFrame({ title, subtitle, icon, children, footer, onBack }: 
             {subtitle && <div className="tiny muted">{subtitle}</div>}
           </div>
         </div>
+        <button className="icon-btn" onClick={() => open(null)} aria-label="Close">✕</button>
       </header>
       <div className="place-body">{children}</div>
       {footer && <footer className="place-foot">{footer}</footer>}

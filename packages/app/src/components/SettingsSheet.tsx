@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SheetBar } from "./SheetBar";
 import { useApp } from "../store";
 import { BackupCard } from "./BackupCard";
 import { Toggle } from "./ShopCards";
@@ -18,8 +19,7 @@ export function SettingsSheet() {
   return (
     <div className="sheet-backdrop" onClick={() => close(false)}>
       <div className="sheet menu" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
-        <div className="row between"><h2>Settings</h2><button className="link" onClick={() => close(false)}>Done</button></div>
+        <SheetBar title="Settings" onClose={() => close(false)} />
         <div className="card">
           <strong>Appearance</strong>
           <div className="seg">

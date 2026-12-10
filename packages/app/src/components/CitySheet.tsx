@@ -1,4 +1,5 @@
 import { CITIES, CITY_ORDER, cityEntryCost, economyMood, gapOf } from "@b2b/engine";
+import { SheetBar } from "./SheetBar";
 import { useApp } from "../store";
 import { usd0 } from "../lib/format";
 
@@ -17,8 +18,7 @@ export function CitySheet() {
   return (
     <div className="sheet-backdrop" onClick={() => close(false)}>
       <div className="sheet menu" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
-        <h3>Your cities</h3>
+        <SheetBar title="Your cities" onClose={() => close(false)} />
         {active.map((c) => {
           const shops = Object.values(game.shops).filter((s) => s.city === c).length;
           return (

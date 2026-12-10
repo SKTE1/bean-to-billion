@@ -5,6 +5,7 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
+import { MoveSlider } from "../components/MoveSlider";
 import { BoardCard } from "../components/BoardSheets";
 import { Logo } from "../components/OutcomeSheet";
 import { usd0, usdShort } from "../lib/format";
@@ -101,45 +102,42 @@ export function ExchangePlace() {
 function Trade({ c }: { c: ListedCo }) {
   const game = useApp((s) => s.game)!;
   const act = useApp((s) => s.act);
-  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [v, setV] = useState(0);
   const wallet = game.entities[game.mainCompanyId]!.ledger.cash;
   const mine = yourShares(game, c);
   const maxShares = maxBuyShares(game, c);
-  const maxSpend = Math.min(wallet, Math.round(maxShares * c.price * 1.2));
-  const [frac, setFrac] = useState(0.25);
-  const amount = Math.round(maxSpend * frac);
-  const buyQ = quoteBuy(game, c, amount);
-  const buyShares = Math.min(buyQ.shares, maxShares);
-  const sellShares = Math.floor(mine * frac);
+  const maxSpend = Math.max(0, Math.min(wallet, Math.round(maxShares * c.price * 1.2)));
+  const full = quoteBuy(game, c, maxSpend);
+  const buyRoom = Math.min(full.shares, maxShares) > 0 ? Math.round(Math.min(full.shares, maxShares) * full.avg) : 0;
+  const sellAll = mine > 0 ? quoteSell(game, c, mine).proceeds : 0;
+  const val = Math.max(-sellAll, Math.min(buyRoom, v));
+  const buying = val > 0, selling = val < 0;
+  const buyQ = quoteBuy(game, c, buying ? val : 0);
+  const buyShares = buying ? Math.min(buyQ.shares, maxShares) : 0;
+  const cost = Math.round(buyShares * buyQ.avg);
+  const sellShares = selling ? Math.min(mine, Math.round((mine * -val) / Math.max(1, sellAll))) : 0;
   const sellQ = quoteSell(game, c, sellShares);
-  const after = side === "buy" ? (mine + buyShares) / c.shares : (mine - sellShares) / c.shares;
+  const after = mine + buyShares - sellShares;
+  const go = () => {
+    if (buyShares > 0) act({ type: "tradeShares", companyId: c.id, trade: { side: "buy", amount: cost + 1 } });
+    else if (sellShares > 0) act({ type: "tradeShares", companyId: c.id, trade: { side: "sell", shares: sellShares } });
+    setV(0);
+  };
   return (
     <div className="card">
-      <div className="seg small">
-        <button className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>Buy</button>
-        <button className={side === "sell" ? "on" : ""} disabled={!mine} onClick={() => setSide("sell")}>Sell</button>
-      </div>
-      <div className="row">
-        {[0.1, 0.25, 0.5, 1].map((f) => <button key={f} className={`mini grow ${frac === f ? "dark" : ""}`} onClick={() => setFrac(f)}>{f === 1 ? "Max" : `${f * 100}%`}</button>)}
-      </div>
-      {side === "buy" ? (
-        <>
-          <div className="row between small"><span className="muted">You pay</span><b>{usd0(Math.round(buyShares * buyQ.avg))}</b></div>
-          <div className="row between small"><span className="muted">Shares · average price</span><span>{buyShares.toLocaleString("en-US")} · {price$(buyQ.avg)}</span></div>
-          <div className="row between small"><span className="muted">Your stake after</span><span>{(after * 100).toFixed(2)}%</span></div>
-          {maxShares <= 0 && <p className="tiny neg">{c.seated ? "Nobody is selling right now." : `You hold the ${Math.round(NO_SEAT_CAP * 100)}% you can own without a board seat. Your seat comes at the next meeting.`}</p>}
-          <p className="tiny muted">Big orders move the price: the more you buy at once, the more you pay per share.</p>
-          <button className="btn primary" disabled={buyShares <= 0} onClick={() => act({ type: "tradeShares", companyId: c.id, trade: { side: "buy", amount: Math.round(buyShares * buyQ.avg) + 1 } })}>Buy {buyShares.toLocaleString("en-US")} shares</button>
-        </>
-      ) : (
-        <>
-          <div className="row between small"><span className="muted">You get</span><b>{usd0(sellQ.proceeds)}</b></div>
-          <div className="row between small"><span className="muted">Shares · average price</span><span>{sellShares.toLocaleString("en-US")} · {price$(sellQ.avg)}</span></div>
-          <div className="row between small"><span className="muted">Your stake after</span><span>{(after * 100).toFixed(2)}%</span></div>
-          <button className="btn primary" disabled={sellShares <= 0} onClick={() => act({ type: "tradeShares", companyId: c.id, trade: { side: "sell", shares: sellShares } })}>Sell {sellShares.toLocaleString("en-US")} shares</button>
-        </>
-      )}
-      {wallet < c.price && side === "buy" && <p className="tiny muted">Your company has {usd0(wallet)} in cash.</p>}
+      <div className="row between small"><span className="muted">In your company's wallet</span><b>{usdShort(wallet)}</b></div>
+      <div className="row between small"><span className="muted">You hold</span><b>{mine.toLocaleString("en-US")} shares ({((mine / c.shares) * 100).toFixed(1)}%)</b></div>
+      <small className="muted">SELL ← → BUY</small>
+      <MoveSlider left={sellAll} right={buyRoom} value={val} onChange={setV}
+        leftLabel={mine > 0 ? `Sell all ${usdShort(sellAll)}` : "Nothing to sell"} rightLabel={buyRoom > 0 ? `Buy up to ${usdShort(buyRoom)}` : "Can't buy"} />
+      <p className="small">You would own <b>{after.toLocaleString("en-US")}</b> shares, <b>{((after / c.shares) * 100).toFixed(1)}%</b> of the company</p>
+      {buying && <><div className="row between"><b className="move-big">Cost {usdShort(cost)}</b><span className="small muted">{buyShares.toLocaleString("en-US")} at {price$(buyQ.avg)}</span></div>
+        <div className="row between small"><span className="muted">Cash after</span><span>{usdShort(wallet - cost)}</span></div></>}
+      {selling && <><div className="row between"><b className="move-big">Proceeds {usdShort(sellQ.proceeds)}</b><span className="small muted">{sellShares.toLocaleString("en-US")} at {price$(sellQ.avg)}</span></div>
+        <div className="row between small"><span className="muted">Cash after</span><span>{usdShort(wallet + sellQ.proceeds)}</span></div></>}
+      {!buying && !selling && <p className="tiny muted">Slide right to buy, left to sell. The mark is what you hold now. Big orders move the price.</p>}
+      {maxShares <= 0 && <p className="tiny neg">{c.seated ? "Nobody is selling right now." : `You hold the ${Math.round(NO_SEAT_CAP * 100)}% you can own without a board seat. Your seat comes at the next meeting.`}</p>}
+      <button className="btn blue" disabled={!buyShares && !sellShares} onClick={go}>{buying ? `Buy ${buyShares.toLocaleString("en-US")} shares` : selling ? `Sell ${sellShares.toLocaleString("en-US")} shares` : "Slide to trade"}</button>
     </div>
   );
 }
