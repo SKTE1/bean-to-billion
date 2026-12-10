@@ -1,6 +1,8 @@
 import { cents, mulRate, type Cents } from "./money";
 import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
 import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
+import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
+import { recordStats } from "./stats";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
 import {
@@ -305,6 +307,14 @@ export function migrateState(s: GameState): GameState {
     if (s.funds && Object.keys(s.funds).length) s.fundHouse ??= { city: s.hqCity ?? s.startCity, since: s.week };
     s.schemaVersion = 25;
   }
+  if (s.schemaVersion === 25) {
+    // Charts start with the last year the bank already kept.
+    const co = s.entities[s.mainCompanyId]!;
+    const open = Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === co.id);
+    const nw = new Map((s.netWorthHistory ?? []).map((h) => [h.week, h.total]));
+    s.stats ??= (co.credit?.weekly ?? []).map((w) => ({ week: w.week, revenue: w.revenue, profit: w.profit ?? 0, cafes: open.length, cities: new Set(open.map((x) => x.city)).size, staff: open.reduce((n, x) => n + x.staff.length, 0), netWorth: nw.get(w.week) ?? 0, cash: co.ledger.cash }));
+    s.schemaVersion = 26;
+  }
   s.boardResults ??= [];
   return s;
 }
@@ -552,6 +562,9 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "goPublic": { const err = goPublic(state, d.float, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyRest": { const err = buyRest(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "launchFund": { const err = launchFund(state, d.commit, d.settings, (t, tone, x) => news(t, tone, x), d.city); if (err) warn(err); return; }
+    case "setInsurance": { const err = setPolicy(state, d.policy, d.on, d.deductible); if (err) warn(err); return; }
+    case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
+    case "answerSuit": { const err = answerSuit(state, d.suitId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
     case "endFundInvesting": { const err = endInvesting(state, d.fundId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "mergeCompany": { const err = mergeIntoGroup(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
@@ -758,6 +771,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runRoastery(state, company, weekPnl);
   runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
   tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
+  payPremiums(state, weekPnl);
+  runLegal(state, weekPnl, (t, tone, x) => news(t, tone, x));
   runCfo(state, company, (t, tone) => news(t, tone));
 
   const endOfQuarter = (state.week + 1) % 13 === 0;
@@ -826,6 +841,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickGrowth(state, (t, tone) => news(t, tone));
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
   state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);
+  recordStats(state, -(weekPnl.revenue ?? 0), profitOf(weekPnl), weekNews);
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
   const reportWeek = state.week;

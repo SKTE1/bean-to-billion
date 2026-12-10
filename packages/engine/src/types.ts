@@ -1,13 +1,15 @@
 import type { Exchange, ListedBump, ListedCo, TradeKind } from "./exchange";
 import type { OwnListing } from "./ipo";
 import type { Fund, FundSettings } from "./funds";
+import type { Counsel, Deductible, InsuranceState, LegalState, PolicyId } from "./legal";
+import type { Moment, StatPoint } from "./stats";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -647,6 +649,12 @@ export interface GameState {
   funds?: Record<string, Fund>;
   /** The fund company's office: one pin on that city's map. */
   fundHouse?: { city: CityId; since: number };
+  insurance?: InsuranceState;
+  legal?: LegalState;
+  /** One point a week for the charts (up to 10 years). */
+  stats?: StatPoint[];
+  /** Your biggest moments, for the timeline. */
+  timeline?: Moment[];
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -736,6 +744,9 @@ export type Decision =
   | { type: "launchFund"; commit: number; settings: FundSettings; city?: CityId }
   | { type: "fundSettings"; fundId: string; settings: Partial<FundSettings> }
   | { type: "endFundInvesting"; fundId: string }
+  | { type: "setInsurance"; policy: PolicyId; on: boolean; deductible?: Deductible }
+  | { type: "setCounsel"; counsel: Counsel }
+  | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }

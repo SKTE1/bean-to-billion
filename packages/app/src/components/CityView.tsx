@@ -18,12 +18,13 @@ const ZONES: Zone[][] = [
 ];
 
 /** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
-const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund", [number, number, number, number]> = {
+const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law", [number, number, number, number]> = {
   office: [2, 1, 1, 1],
   bank: [3, 0, 0, 2],
   exchange: [2, 0, 1, 1],
   hub: [0, 1, 1, 1],
   fund: [2, 2, 2, 0],
+  law: [2, 2, 0, 2],
 };
 
 const PALETTE: Record<DistrictKind, { walls: string[]; h: [number, number] }> = {
@@ -221,6 +222,13 @@ function buildScene(game: GameState, city: string) {
     const mine = !!game.fundHouse;
     things.push({ key: "fund", depth: x + y + 1, node: <g key="fund"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={30} color={mine ? "#2f3d55" : "#dfe4ea"} /><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={3} z={30} color="#c9a227" /></g> });
     pins.push({ key: "pFund", x: x + 0.5, y: y + 0.5, z: 42, icon: "💼", tone: mine ? "dark" : "light", label: mine ? "Fund house" : "Fund offices", place: { kind: "funds" } });
+  }
+
+  if (city === (game.hqCity ?? game.startCity)) {
+    const [x, y] = lm("law");
+    const waiting = (game.legal?.suits ?? []).filter((s) => s.status === "open").length;
+    things.push({ key: "law", depth: x + y + 1, node: <g key="law"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={24} color="#ece3f3" /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={4} z={24} color="#6b5b95" /></g> });
+    pins.push({ key: "pLaw", x: x + 0.5, y: y + 0.5, z: 36, icon: "⚖️", tone: "light", badge: waiting || undefined, label: "Law & insurance", place: { kind: "law" } });
   }
 
   things.sort((a, b) => a.depth - b.depth);

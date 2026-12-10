@@ -18,11 +18,12 @@ export type Place =
   | { kind: "lease"; listingId: string }
   | { kind: "exchange" }
   | { kind: "funds" }
+  | { kind: "law" }
   | { kind: "listed"; listedId: string }
   | { kind: "hub" }
   | { kind: "startup"; startupId: string };
 
-export type Sheet = { kind: "networth" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string } | { kind: "outcomes"; items: BoardOutcome[] };
+export type Sheet = { kind: "networth" } | { kind: "stats" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string } | { kind: "outcomes"; items: BoardOutcome[] };
 
 export const AUTOSAVE_SLOT = "autosave";
 

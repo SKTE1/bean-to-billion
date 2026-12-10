@@ -16,6 +16,7 @@ export type InboxLink =
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string }
+  | { kind: "law" }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" };
 
 export interface InboxItem {
@@ -53,6 +54,10 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
   if ((!cov || cov === "ok") && covenantAtRisk(co)) {
     out.push({ id: "covrisk", priority: "urgent", icon: "📏", title: "Debt close to the covenant limit", text: `Net debt is ${leverageRatio(co).toFixed(1)}× EBITDA (limit ${COVENANT_MAX_LEVERAGE}×). Grow profit or hold cash before the quarterly test.`, link: { kind: "bank" } });
+  }
+  for (const x of (s.legal?.suits ?? []).filter((y) => y.status === "open")) {
+    const left = x.answerBy - s.week;
+    out.push({ id: `law:${x.id}`, priority: "urgent", icon: "⚖️", title: x.title, text: `${x.plaintiff} wants ${Math.round(x.claim / 100).toLocaleString("en-US")}. ${left <= 0 ? "Settle or fight this week." : `Settle or fight within ${left} week${left === 1 ? "" : "s"}.`}`, link: { kind: "law" } });
   }
   for (const o of s.poachOffers ?? []) {
     out.push({ id: `poach:${o.id}`, priority: "urgent", icon: "📨", title: `${o.chainName} wants ${o.managerName}`, text: `Match +${Math.round(o.raise * 100)}% pay or they leave (${o.weeksLeft} week${o.weeksLeft === 1 ? "" : "s"} to decide).`, link: { kind: "shop", shopId: o.shopId }, poachOfferId: o.id });

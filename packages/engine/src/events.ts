@@ -6,6 +6,7 @@ import { EVENTS } from "./data/events";
 import { expense, post } from "./ledger";
 import { monthOf } from "./calendar";
 import { managerChoice } from "./managers";
+import { claimEventCost, claimInterruption } from "./legal";
 import type {
   Account, CityId, DistrictState, EventTarget, GameState, ModKind, NewsItem, PendingEvent, Shop,
 } from "./types";
@@ -104,7 +105,7 @@ export function effectSummary(effects: Effect[], city: CityId): string {
   return parts.join(" · ");
 }
 
-function applyEffects(state: GameState, effects: Effect[], target: EventTarget, rng: Rng, news: (t: string, tone: NewsItem["tone"]) => void, label: string): void {
+function applyEffects(state: GameState, effects: Effect[], target: EventTarget, rng: Rng, news: (t: string, tone: NewsItem["tone"]) => void, label: string, defId?: string): void {
   const shop = target.shopId ? state.shops[target.shopId] : undefined;
   const city = target.city ?? shop?.city ?? state.startCity;
   const districtId = target.districtId ?? shop?.districtId;
@@ -113,6 +114,7 @@ function applyEffects(state: GameState, effects: Effect[], target: EventTarget, 
   for (const e of effects) {
     switch (e.type) {
       case "mod":
+        if (e.on === "shop" && (e.kind === "capacity" || e.kind === "demand")) claimInterruption(state, defId, shop, e.value, e.weeks, label, news);
         state.modifiers.push({
           kind: e.kind, value: e.value, weeksLeft: e.weeks, label: e.label ?? label,
           ...(e.on === "shop" && shop ? { shopId: shop.id } : {}),
@@ -122,7 +124,7 @@ function applyEffects(state: GameState, effects: Effect[], target: EventTarget, 
         break;
       case "cash": {
         const amount: Cents = cents(e.dollars * priceLevel(city));
-        if (amount < 0) expense(company, e.account ?? "fees", -amount);
+        if (amount < 0) { expense(company, e.account ?? "fees", -amount); claimEventCost(state, defId, -amount, city, label, news); }
         else if (amount > 0) post(company, [["cash", amount], [e.account ?? "other_income", -amount]]);
         break;
       }
@@ -192,7 +194,7 @@ function fire(state: GameState, def: EventDef, target: EventTarget, rng: Rng, ne
     // A C-suite member answers events in their field.
     const choice = def.choices[execChoice(exec, def.choices.length, def.defaultChoice ?? def.choices.length - 1)]!;
     news(`${fill(def.title, c)} — ${exec.name} (${exec.role.toUpperCase()}) chose "${choice.label}".`, def.tone, "company");
-    applyEffects(state, choice.effects, { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c));
+    applyEffects(state, choice.effects, { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c), def.id);
     return;
   }
   const managed = def.scope === "shop" && c.shop?.manager;
@@ -201,7 +203,7 @@ function fire(state: GameState, def: EventDef, target: EventTarget, rng: Rng, ne
     const idx = managerChoice(c.shop!, def.choices.length, def.defaultChoice ?? def.choices.length - 1);
     const choice = def.choices[idx]!;
     news(`${fill(def.title, c)} — ${c.shop!.manager!.name} chose "${choice.label}".`, def.tone, "company");
-    applyEffects(state, choice.effects, { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c));
+    applyEffects(state, choice.effects, { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c), def.id);
     return;
   }
   if (def.choices?.length) {
@@ -215,7 +217,7 @@ function fire(state: GameState, def: EventDef, target: EventTarget, rng: Rng, ne
     return;
   }
   news(text, def.tone, scope);
-  applyEffects(state, def.effects ?? [], { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c));
+  applyEffects(state, def.effects ?? [], { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c), def.id);
 }
 
 /** Apply the player's answers; unanswered events fall back to their default choice. */
@@ -227,7 +229,7 @@ export function resolveEventNow(state: GameState, eventId: string, choice: numbe
   const ch = def?.choices?.[choice];
   if (!def || !ch) return "Unknown choice.";
   const rng = Rng.fromSeed(state.seed, `event:${eventId}`);
-  applyEffects(state, ch.effects, p, rng, (t, tone) => news(t, tone, "company"), p.title);
+  applyEffects(state, ch.effects, p, rng, (t, tone) => news(t, tone, "company"), p.title, p.defId);
   state.pendingEvents = state.pendingEvents.filter((e) => e !== p);
   return null;
 }
@@ -240,7 +242,7 @@ export function resolvePendingEvents(state: GameState, answers: Map<string, numb
     const idx = answered !== undefined && def.choices[answered] ? answered : p.defaultChoice;
     const choice = def.choices[idx]!;
     if (answered === undefined) news(`No answer on "${p.title}" — went with "${choice.label}".`, "neutral", "company");
-    applyEffects(state, choice.effects, p, rng, (t, tone) => news(t, tone, "company"), p.title);
+    applyEffects(state, choice.effects, p, rng, (t, tone) => news(t, tone, "company"), p.title, p.defId);
   }
   state.pendingEvents = [];
 }

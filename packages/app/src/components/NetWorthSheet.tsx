@@ -97,6 +97,7 @@ export function NetWorthSheet() {
         </div>
         {hist.length >= 3 && <div className="card"><span className="tiny muted">Net worth, last {Math.min(hist.length, 104)} weeks</span><Sparkline values={hist.map((h) => h.total)} /></div>}
         <RichList worth={total} />
+        <button className="btn" onClick={() => useApp.getState().setSheet({ kind: "stats" })}>📊 Statistics & timeline</button>
 
         <h3>Your companies</h3>
         {companyCard(game)}

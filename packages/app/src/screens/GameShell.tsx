@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { LawPlace } from "../places/LawPlace";
+import { StatsSheet } from "../components/StatsSheet";
 import { FundsPlace } from "../places/FundsDept";
 import { CITIES, START_YEAR } from "@b2b/engine";
 import { useApp, type Place } from "../store";
@@ -44,6 +46,7 @@ export function GameShell() {
       {citySheet && <CitySheet />}
       {place && <PlaceView place={place} />}
       {sheet?.kind === "networth" && <NetWorthSheet />}
+      {sheet?.kind === "stats" && <StatsSheet />}
       {sheet?.kind === "meeting" && <MeetingSheet key={sheet.companyId} companyId={sheet.companyId} />}
       {sheet?.kind === "agenda" && <AgendaSheet companyId={sheet.companyId} />}
       {sheet?.kind === "outcomes" && <OutcomeSheet items={sheet.items} />}
@@ -65,6 +68,7 @@ function PlaceView({ place }: { place: Place }) {
     case "lease": return <LeasePlace listingId={place.listingId} />;
     case "exchange": return <ExchangePlace />;
     case "funds": return <FundsPlace />;
+    case "law": return <LawPlace />;
     case "listed": return <ListedPlace listedId={place.listedId} />;
     case "hub": return <HubPlace />;
     case "startup": return <StartupPlace startupId={place.startupId} />;
