@@ -1,4 +1,4 @@
-import { LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+import { diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
@@ -101,6 +101,12 @@ export function NetWorthSheet() {
 
         <h3>Your companies</h3>
         {companyCard(game)}
+        {game.dining && (() => { const d = game.entities[game.dining.companyId]!; const rs = Object.values(game.restaurants ?? {}).filter((r) => r.status !== "closed"); const p = rs.reduce((x, r) => x + (r.history.at(-1)?.profit ?? 0), 0); return (
+          <button className="card plain" onClick={() => { useApp.getState().setSheet(null); useApp.getState().open({ kind: "dining" }); }}>
+            <div className="row between"><span className="row"><span className="ring" style={{ background: "conic-gradient(#8c2f39 360deg, var(--line) 0)" }}><span>🍽️</span></span><span><b>{d.name}</b><br /><small className="muted">Restaurants · {rs.length} · owned by {game.entities[game.mainCompanyId]!.name}</small></span></span>
+              <span className="right"><b>{usdShort(diningValue(game))}</b><br /><small className={p >= 0 ? "pos" : "neg"}>{usd0(p)} last week</small></span></div>
+            <small className="tiny muted">Counted inside your coffee company's value</small>
+          </button>); })()}
         {groupCompanies(game).map(({ c, value, profitQ }) => (
           <div className="card" key={c.id}>
             <div className="row between">

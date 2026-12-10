@@ -35,3 +35,4 @@ export * from "./ipo";
 export * from "./funds";
 export * from "./legal";
 export * from "./stats";
+export * from "./restaurant";

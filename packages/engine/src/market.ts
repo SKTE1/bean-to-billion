@@ -67,7 +67,8 @@ function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean)
   const d = rng.pick(districts);
   const prime = rng.chance(0.1);
   const visibility = prime ? rng.range(0.85, 1) : rng.range(0.3, 0.8);
-  const sizeM2 = Math.round((rng.chance(0.45) ? rng.range(25, 60) : rng.range(60, 140)) / 5) * 5;
+  // Once you run restaurants, bigger units come up too.
+  const sizeM2 = Math.round((state.dining && rng.chance(0.25) ? rng.range(150, 320) : rng.chance(0.45) ? rng.range(25, 60) : rng.range(60, 140)) / 5) * 5;
   // Rent: city base × district × visibility premium, monthly → weekly.
   // Landlords ask more in a boom and accept less in a downturn.
   const monthly = c.retailRentM2Month * d.rentMultiplier * (0.75 + visibility * 0.5) * rng.range(0.92, 1.08) * (1 + 0.08 * gapOf(state, city));

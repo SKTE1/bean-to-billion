@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DiningPlace, NewRestaurantPlace, RestaurantPlace } from "../places/DiningPlace";
 import { LawPlace } from "../places/LawPlace";
 import { StatsSheet } from "../components/StatsSheet";
 import { FundsPlace } from "../places/FundsDept";
@@ -69,6 +70,9 @@ function PlaceView({ place }: { place: Place }) {
     case "exchange": return <ExchangePlace />;
     case "funds": return <FundsPlace />;
     case "law": return <LawPlace />;
+    case "dining": return <DiningPlace />;
+    case "restaurant": return <RestaurantPlace restaurantId={place.restaurantId} />;
+    case "newRestaurant": return <NewRestaurantPlace listingId={place.listingId} />;
     case "listed": return <ListedPlace listedId={place.listedId} />;
     case "hub": return <HubPlace />;
     case "startup": return <StartupPlace startupId={place.startupId} />;

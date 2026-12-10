@@ -18,13 +18,14 @@ const ZONES: Zone[][] = [
 ];
 
 /** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
-const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law", [number, number, number, number]> = {
+const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining", [number, number, number, number]> = {
   office: [2, 1, 1, 1],
   bank: [3, 0, 0, 2],
   exchange: [2, 0, 1, 1],
   hub: [0, 1, 1, 1],
   fund: [2, 2, 2, 0],
   law: [2, 2, 0, 2],
+  dining: [2, 2, 2, 2],
 };
 
 const PALETTE: Record<DistrictKind, { walls: string[]; h: [number, number] }> = {
@@ -76,6 +77,8 @@ function buildScene(game: GameState, city: string) {
     }
   }
 
+  const restaurantsByDistrict = new Map<string, string[]>();
+  for (const r of Object.values(game.restaurants ?? {})) if (r.city === city && r.status !== "closed") restaurantsByDistrict.set(r.districtId, [...(restaurantsByDistrict.get(r.districtId) ?? []), r.id]);
   const shopsByDistrict = new Map<string, string[]>();
   for (const s of Object.values(game.shops)) if (s.city === city) shopsByDistrict.set(s.districtId, [...(shopsByDistrict.get(s.districtId) ?? []), s.id]);
   const landByDistrict = new Map<string, string[]>();
@@ -133,6 +136,19 @@ function buildScene(game: GameState, city: string) {
       const k = shop.history.at(-1);
       const issues = (k && k.stockoutRate > 0.05 ? 1 : 0) + (k && k.utilization > 0.95 ? 1 : 0) + (shop.staff.some((b) => b.morale < 0.4) ? 1 : 0);
       pins.push({ key: `p${shopId}`, x: x + 0.5, y: y + 0.5, z: 22, icon: "☕", tone: "dark", badge: issues || undefined, label: shop.status === "open" ? undefined : "soon", place: { kind: "shop", shopId } });
+    }
+    for (const rid of d ? restaurantsByDistrict.get(d.id) ?? [] : []) {
+      const r = game.restaurants![rid]!;
+      const [x, y] = claim(rid);
+      things.push({ key: rid, depth: x + y + 1, node: (
+        <g key={rid}>
+          <IsoBox x={x + 0.06} y={y + 0.06} w={0.88} d={0.88} h={20} color="#f6efe4" />
+          <IsoBox x={x + 0.06} y={y + 0.86} w={0.88} d={0.08} h={5} z={11} color="#8c2f39" />
+          <IsoBox x={x + 0.86} y={y + 0.06} w={0.08} d={0.88} h={5} z={11} color="#8c2f39" />
+        </g>
+      ) });
+      const k = r.history.at(-1);
+      pins.push({ key: `p${rid}`, x: x + 0.5, y: y + 0.5, z: 26, icon: "🍽️", tone: "dark", badge: k && k.profit < 0 ? 1 : undefined, label: r.status === "open" ? undefined : "soon", place: { kind: "restaurant", restaurantId: rid } });
     }
     for (const lid of d ? listingsByDistrict.get(d.id) ?? [] : []) {
       const l = game.listings.find((x) => x.id === lid)!;
@@ -224,6 +240,12 @@ function buildScene(game: GameState, city: string) {
     pins.push({ key: "pFund", x: x + 0.5, y: y + 0.5, z: 42, icon: "💼", tone: mine ? "dark" : "light", label: mine ? "Fund house" : "Fund offices", place: { kind: "funds" } });
   }
 
+  if (city === (game.dining ? game.entities[game.dining.companyId]?.hqCity ?? city : game.hqCity ?? game.startCity)) {
+    const [x, y] = lm("dining");
+    const mine = !!game.dining;
+    things.push({ key: "dining", depth: x + y + 1, node: <g key="dining"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={26} color={mine ? "#8c2f39" : "#eadcd0"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={26} color="#f6efe4" /></g> });
+    pins.push({ key: "pDining", x: x + 0.5, y: y + 0.5, z: 38, icon: "🍽️", tone: mine ? "dark" : "light", label: mine ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
+  }
   if (city === (game.hqCity ?? game.startCity)) {
     const [x, y] = lm("law");
     const waiting = (game.legal?.suits ?? []).filter((s) => s.status === "open").length;

@@ -1,8 +1,11 @@
 import { cents, mulRate, type Cents } from "./money";
+import { valuation } from "./ownership";
+import { hqCity } from "./office";
 import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
 import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
 import { recordStats } from "./stats";
+import { closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
 import {
@@ -315,6 +318,7 @@ export function migrateState(s: GameState): GameState {
     s.stats ??= (co.credit?.weekly ?? []).map((w) => ({ week: w.week, revenue: w.revenue, profit: w.profit ?? 0, cafes: open.length, cities: new Set(open.map((x) => x.city)).size, staff: open.reduce((n, x) => n + x.staff.length, 0), netWorth: nw.get(w.week) ?? 0, cash: co.ledger.cash }));
     s.schemaVersion = 26;
   }
+  if (s.schemaVersion === 26) s.schemaVersion = 27;
   s.boardResults ??= [];
   return s;
 }
@@ -563,6 +567,13 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "buyRest": { const err = buyRest(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "launchFund": { const err = launchFund(state, d.commit, d.settings, (t, tone, x) => news(t, tone, x), d.city); if (err) warn(err); return; }
     case "setInsurance": { const err = setPolicy(state, d.policy, d.on, d.deductible); if (err) warn(err); return; }
+    case "foundDining": { const err = foundDining(state, d.name, d.capital, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "dining", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "fundDining": { const err = fundDining(state, d.amount); if (err) warn(err); return; }
+    case "openRestaurant": { const err = openRestaurant(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "closeRestaurant": { const err = closeRestaurant(state, d.restaurantId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "setRestaurant": { const err = setRestaurant(state, d.restaurantId, d.patch); if (err) warn(err); return; }
+    case "hireChef": { const err = hireChef(state, d.restaurantId, d.chefId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "hireGm": { const err = hireGm(state, d.restaurantId, d.on); if (err) warn(err); return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
     case "answerSuit": { const err = answerSuit(state, d.suitId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
@@ -750,6 +761,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     shopReports.push({ shopId: shop.id, name: shop.name, kpis: res.kpis });
   }
 
+  const diningPnl = runRestaurants(state, rng.demand, (t, tone, x) => news(t, tone, x));
+  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : {});
   // End of week: restaff, restock, revalue.
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
@@ -764,9 +777,9 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
-    serviceLoans(e, weekPnl);
-    serviceCreditLine(state, e, weekPnl);
-    chargeOverdraft(e, weekPnl);
+    serviceLoans(e, pnlFor(e));
+    serviceCreditLine(state, e, pnlFor(e));
+    chargeOverdraft(e, pnlFor(e));
   }
   runRoastery(state, company, weekPnl);
   runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
@@ -778,13 +791,13 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const endOfQuarter = (state.week + 1) % 13 === 0;
   const endOfYear = (state.week + 1) % 52 === 0;
   // Taxes are paid as you go, every week.
-  if (!endOfQuarter) for (const e of Object.values(state.entities)) if (e.kind === "company") settleTaxes(e, weekPnl);
+  if (!endOfQuarter) for (const e of Object.values(state.entities)) if (e.kind === "company") settleTaxes(e, pnlFor(e));
   if (endOfQuarter) {
     for (const e of Object.values(state.entities)) {
       if (e.kind !== "company") continue;
-      const { tax } = quarterEnd(e, weekPnl);
-      news(`Quarter closed: ${fmt(tax)} corporate tax this quarter, paid week by week.`);
-      testCovenant(e, state.week, weekPnl, (t, tone) => news(t, tone));
+      const { tax } = quarterEnd(e, pnlFor(e));
+      if (e.id === state.mainCompanyId) news(`Quarter closed: ${fmt(tax)} corporate tax this quarter, paid week by week.`);
+      testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }
   }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
@@ -815,6 +828,13 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       negCash: company.ledger.cash < 0,
       profit: profitOf(weekPnl),
     }, (t, tone) => news(t, tone));
+  }
+  {
+    const dco = state.dining ? state.entities[state.dining.companyId] : undefined;
+    if (dco) {
+      const pre = preTaxProfitOf(diningPnl);
+      updateCredit(dco, state.week, { revenue: -((diningPnl.revenue ?? 0) + (diningPnl.other_income ?? 0)), ebitda: pre + (diningPnl.interest ?? 0) + (diningPnl.depreciation ?? 0), interest: diningPnl.interest ?? 0, negCash: dco.ledger.cash < 0, profit: profitOf(diningPnl) }, () => {});
+    }
   }
   runStartups(state, (t, tone, x) => news(t, tone, x));
   runExchange(state, (t, tone, x) => news(t, tone, x));

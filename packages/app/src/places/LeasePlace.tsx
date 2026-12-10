@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  BEAN_TIERS, CITIES, DECOR, DISTRICT_TEMPLATES, MACHINES, chainStoresIn, forecastShop, maxSeats, openingCost, rivalCount,
+  BEAN_TIERS, CITIES, RESTAURANT_MIN_M2, DECOR, DISTRICT_TEMPLATES, MACHINES, chainStoresIn, forecastShop, maxSeats, openingCost, rivalCount,
   type BeanTier, type DecorTier, type Fitout, type Listing, type MachineTier,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -56,6 +56,7 @@ function LeaseDesigner({ listing }: { listing: Listing }) {
       )}
     >
       <div className="stack">
+        {game.dining && listing.sizeM2 >= RESTAURANT_MIN_M2 && <button className="btn" onClick={() => open({ kind: "newRestaurant", listingId: listing.id })}>🍽️ Open a restaurant here instead</button>}
         <div className="lease-dash">
           <div className="big"><small>Foot traffic</small><b>{(passers / 1000).toFixed(1)}k</b><small>people/day past the door</small></div>
           <div><small>Rent</small><b>{usd0(rentMonth)}</b><small>per month</small></div>

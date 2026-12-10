@@ -3,13 +3,14 @@ import type { OwnListing } from "./ipo";
 import type { Fund, FundSettings } from "./funds";
 import type { Counsel, Deductible, InsuranceState, LegalState, PolicyId } from "./legal";
 import type { Moment, StatPoint } from "./stats";
+import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -52,7 +53,7 @@ export interface Entity {
   id: EntityId;
   name: string;
   kind: "holding" | "company";
-  sector: "holding" | "coffee";
+  sector: "holding" | "coffee" | "dining";
   hqCity: CityId;
   /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
@@ -655,6 +656,9 @@ export interface GameState {
   stats?: StatPoint[];
   /** Your biggest moments, for the timeline. */
   timeline?: Moment[];
+  /** Your restaurant company (a subsidiary of the coffee company). */
+  dining?: DiningState;
+  restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -746,6 +750,13 @@ export type Decision =
   | { type: "endFundInvesting"; fundId: string }
   | { type: "setInsurance"; policy: PolicyId; on: boolean; deductible?: Deductible }
   | { type: "setCounsel"; counsel: Counsel }
+  | { type: "foundDining"; name: string; capital: Cents }
+  | { type: "fundDining"; amount: Cents }
+  | ({ type: "openRestaurant" } & RestaurantSetup)
+  | { type: "closeRestaurant"; restaurantId: string }
+  | { type: "setRestaurant"; restaurantId: string; patch: RestaurantPatch }
+  | { type: "hireChef"; restaurantId: string; chefId: string }
+  | { type: "hireGm"; restaurantId: string; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
