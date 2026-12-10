@@ -75,6 +75,15 @@ export function BankPlace() {
       {tab === "loans" && (
         <section className="stack">
           <div className="card">
+            <div className="row between small"><span className="muted">Owed now</span><b>{usd0(owed)}</b></div>
+            <small className="muted">PAY BACK ← → BORROW ({years} yr)</small>
+            <MoveSlider left={repayRoom} right={amount} value={lv} onChange={setLv}
+              leftLabel={repayRoom > 0 ? `Pay back ${usd0(repayRoom)}` : "Nothing to pay back"} rightLabel={amount > 0 ? `Borrow up to ${usd0(amount)}` : "No room"} />
+            <div className="row between small"><span className="muted">Owed after</span><b>{usd0(owed + lv)}</b></div>
+            <div className="row between small"><span className="muted">Cash after</span><span>{usd0(cash + lv)}</span></div>
+            {lv > 0 && <div className="row between small"><span className="muted">Payment</span><span>{usd(lWeekly)}/week for {years} year{years > 1 ? "s" : ""}</span></div>}
+          </div>
+          <div className="card">
             <strong>What the bank will lend</strong>
             <p className="tiny muted">Your credit rating ({rating}) sets how much you may borrow — {RATING_TERMS[rating].capacity}× your equity — and your rate. Longer loans are bigger and cheaper per year.</p>
             <div className="row between small"><span className="muted">Company equity</span><span>{usd0(equity)}</span></div>
@@ -96,15 +105,6 @@ export function BankPlace() {
             })}
           </div>
 
-          <div className="card">
-            <div className="row between small"><span className="muted">Owed now</span><b>{usd0(owed)}</b></div>
-            <small className="muted">PAY BACK ← → BORROW ({years} yr)</small>
-            <MoveSlider left={repayRoom} right={amount} value={lv} onChange={setLv}
-              leftLabel={repayRoom > 0 ? `Pay back ${usd0(repayRoom)}` : "Nothing to pay back"} rightLabel={amount > 0 ? `Borrow up to ${usd0(amount)}` : "No room"} />
-            <div className="row between small"><span className="muted">Owed after</span><b>{usd0(owed + lv)}</b></div>
-            <div className="row between small"><span className="muted">Cash after</span><span>{usd0(cash + lv)}</span></div>
-            {lv > 0 && <div className="row between small"><span className="muted">Payment</span><span>{usd(lWeekly)}/week for {years} year{years > 1 ? "s" : ""}</span></div>}
-          </div>
           {co.loans.length === 0 && <p className="small muted">No loans running.</p>}
           {co.loans.map((l) => {
             const part = Math.min(l.balance, 500_000);

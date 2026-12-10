@@ -492,8 +492,7 @@ button.plain { background: none; border: 0; padding: 0; font: inherit; color: in
 
 /* Full-screen on iPhone: draw under the status bar and to the very bottom edge (no blurred band, no empty strip). */
 html { background: #86cfe6; }
-.game, .place { top: 0; bottom: auto; height: 100vh; height: 100lvh; max-height: none; }
-@supports not (height: 100lvh) { .game, .place { height: 100%; } }
+html:has(.place), html:has(.title-screen) { background: var(--bg); }
 .hud-top { padding-top: calc(var(--sat) + 2px); }
 .hud-bottom { padding-bottom: calc(max(var(--sab), 8px) + 2px); }
 .place-title > div { min-width: 0; }

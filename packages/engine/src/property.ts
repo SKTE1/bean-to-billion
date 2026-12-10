@@ -553,6 +553,23 @@ export function takeMortgage(s: GameState, amount: Cents): string | null {
   return null;
 }
 
+/** Pay mortgages back early from the property company's cash, most expensive first. */
+export function repayMortgage(s: GameState, amount: Cents): string | null {
+  const e = propertyCo(s);
+  if (!e) return "Found a property company first.";
+  let left = Math.min(amount, securedDebt(e), Math.max(0, e.ledger.cash));
+  if (left <= 0) return "Nothing to pay back, or no cash to do it.";
+  for (const l of [...e.loans].filter((x) => x.secured).sort((a, b) => b.annualRate - a.annualRate)) {
+    const pay = Math.min(left, l.balance);
+    if (pay <= 0) continue;
+    post(e, [["loans", pay], ["cash", -pay]]);
+    l.balance -= pay; left -= pay;
+    if (l.balance > 0) l.weeklyPayment = annuityWeeklyPayment(l.balance, l.annualRate, l.weeksLeft);
+  }
+  e.loans = e.loans.filter((l) => l.balance > 0);
+  return null;
+}
+
 // ───────────────────────── The week ─────────────────────────
 
 /** Intercompany rent received this week (to take out of the group figures). */

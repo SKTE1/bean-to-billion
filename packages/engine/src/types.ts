@@ -773,6 +773,7 @@ export type Decision =
   | { type: "renovate"; buildingId: string; module?: ModuleId; tier?: BuildingTier }
   | { type: "sellBuilding"; buildingId: string; on: boolean }
   | { type: "takeMortgage"; amount: Cents }
+  | { type: "repayMortgage"; amount: Cents }
   | { type: "propertyUpstream"; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   | { type: "investStartup"; startupId: string; how: InvestKind }

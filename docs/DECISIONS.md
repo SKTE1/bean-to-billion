@@ -244,3 +244,11 @@ Append-only. Each entry: date, decision, why.
   - **Every page and sheet has the same bar:** a back arrow (‹) on the left and a close cross (✕) on the right. On pages, back goes one level up and the cross goes to the city. The week report has both too. Event pop-ups keep their choices and have no cross, because they must be answered.
   - **Week report.** Cash change now counts up from zero, like revenue and net income.
   - **Two-way slider for shares, loans and the credit line.** A mark shows what you hold now. Slide right to buy, borrow or draw; slide left to sell or pay back. Below it you see your stake or debt after the move, the cost or proceeds, and your cash after. Loans are paid back most expensive first.
+- **2026-12-10 — v0.20.3: sliders everywhere money moves; iPhone edges.**
+  - **Two-way slider on every money move.**
+    - Bank loans: the slider is now at the top of the Loans tab.
+    - Property company: putting money in or taking it back, and the mortgages.
+    - Dining company: putting money in or taking it back.
+    - New decision `repayMortgage`: pays mortgages back early from the property company's cash, most expensive first.
+  - **100lvh reverted.** On iOS 26 the web view itself stops above a native white strip at the bottom. `100lvh` only pushed the HUD under that strip.
+  - **Colouring the strip instead of removing it.** The bottom strip and the status bar area take the manifest and `theme-color` colour. That colour is now sky blue on the map and the page colour on pages. Removing the strip entirely depends on iOS (WebKit bugs 301994 and 300965).

@@ -5,7 +5,7 @@ import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ip
 import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
 import { recordStats } from "./stats";
-import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage } from "./property";
+import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { diningUpstream, closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
@@ -587,6 +587,7 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "renovate": { const err = renovate(state, d.buildingId, { module: d.module, tier: d.tier }, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
+    case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
     case "propertyUpstream": { if (state.property) state.property.upstream = d.on; return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
     case "answerSuit": { const err = answerSuit(state, d.suitId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }

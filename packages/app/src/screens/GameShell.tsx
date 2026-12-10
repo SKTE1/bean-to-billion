@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState , useEffect } from "react";
 import { BuildingListingPlace, BuildingPlace, PropertyPlace } from "../places/PropertyPlace";
 import { DiningPlace, NewRestaurantPlace, RestaurantPlace } from "../places/DiningPlace";
 import { LawPlace } from "../places/LawPlace";
@@ -31,6 +31,12 @@ import { hasDept } from "@b2b/engine";
 export function GameShell() {
   const game = useApp((s) => s.game)!;
   const place = useApp((s) => s.place);
+  // Tint the iPhone status bar / home-bar area like the screen behind it: sky blue on the map, page colour elsewhere.
+  useEffect(() => {
+    const m = document.querySelector('meta[name="theme-color"]');
+    const page = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#ffffff";
+    m?.setAttribute("content", place ? page : "#86cfe6");
+  }, [place]);
   const open = useApp((s) => s.open);
   const showReport = useApp((s) => s.showWeekReport);
   const showEvents = useApp((s) => s.showEvents);
