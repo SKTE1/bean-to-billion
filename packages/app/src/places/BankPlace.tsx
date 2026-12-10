@@ -32,27 +32,14 @@ export function BankPlace() {
   const rating = co.credit?.rating ?? "B";
   const cov = co.credit?.covenant.status ?? "ok";
   const cash = co.ledger.cash;
-  const [lvRaw, setLv] = useState(0);
   const [cvRaw, setCv] = useState(0);
-  const repayRoom = Math.max(0, Math.min(owed, cash));
-  const lv = Math.max(-repayRoom, Math.min(amount, lvRaw));
-  const lAmt = Math.abs(lv);
   const drawRoom = cl ? cl.limit - cl.drawn : 0;
   const payRoom = cl ? Math.max(0, Math.min(cl.drawn, cash)) : 0;
   const cv = Math.max(-payRoom, Math.min(drawRoom, cvRaw));
-  const lWeekly = lv > 0 ? annuityWeeklyPayment(lv, rate, years * 52) : 0;
-  const repayLoans = (total: number) => {
-    let left = total;
-    const ds = [...co.loans].sort((a, b) => b.annualRate - a.annualRate).flatMap((l) => { const p = Math.min(left, l.balance); left -= p; return p > 0 ? [{ type: "repayLoan" as const, loanId: l.id, amount: p }] : []; });
-    if (ds.length) act(...ds);
-  };
 
   const footer = tab === "rating" ? null : tab === "loans" ? (
-    <button className="btn primary" disabled={lv === 0} onClick={() => { if (lv > 0) act({ type: "takeLoan", amount: lv, years }); else repayLoans(lAmt); setLv(0); }}>
-      {lv > 0 ? <>Borrow {usd0(lv)} · {years} year{years > 1 ? "s" : ""}<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(lWeekly)}/week</span></>
-        : lv < 0 ? <>Pay back {usd0(lAmt)}<span className="btn-sub">Most expensive loan first · {usd0(owed - lAmt)} left owed</span></>
-        : amount > 0 || owed > 0 ? <>Slide to borrow or pay back<span className="btn-sub">Right borrows, left pays back</span></>
-        : <>No borrowing room<span className="btn-sub">{rating === "D" ? "The bank doesn't lend to companies in default" : cov === "breach" ? "Covenant broken — no new loans" : `Rated ${rating}: debt may be at most ${RATING_TERMS[rating].capacity}× your equity`}</span></>}
+    <button className="btn primary" disabled={amount <= 0} onClick={() => act({ type: "takeLoan", amount, years })}>
+      {amount > 0 ? <>Take {usd0(amount)} · {years} year{years > 1 ? "s" : ""}<span className="btn-sub">{(rate * 100).toFixed(1)}% · {usd(weekly)}/week</span></> : <>No borrowing room<span className="btn-sub">{rating === "D" ? "The bank doesn't lend to companies in default" : cov === "breach" ? "Covenant broken — no new loans" : `Rated ${rating}: debt may be at most ${RATING_TERMS[rating].capacity}× your equity`}</span></>}
     </button>
   ) : !cl ? (
     <button className="btn primary" disabled={limit <= 0} onClick={() => act({ type: "openCreditLine", limit })}>
@@ -74,15 +61,6 @@ export function BankPlace() {
 
       {tab === "loans" && (
         <section className="stack">
-          <div className="card">
-            <div className="row between small"><span className="muted">Owed now</span><b>{usd0(owed)}</b></div>
-            <small className="muted">PAY BACK ← → BORROW ({years} yr)</small>
-            <MoveSlider left={repayRoom} right={amount} value={lv} onChange={setLv}
-              leftLabel={repayRoom > 0 ? `Pay back ${usd0(repayRoom)}` : "Nothing to pay back"} rightLabel={amount > 0 ? `Borrow up to ${usd0(amount)}` : "No room"} />
-            <div className="row between small"><span className="muted">Owed after</span><b>{usd0(owed + lv)}</b></div>
-            <div className="row between small"><span className="muted">Cash after</span><span>{usd0(cash + lv)}</span></div>
-            {lv > 0 && <div className="row between small"><span className="muted">Payment</span><span>{usd(lWeekly)}/week for {years} year{years > 1 ? "s" : ""}</span></div>}
-          </div>
           <div className="card">
             <strong>What the bank will lend</strong>
             <p className="tiny muted">Your credit rating ({rating}) sets how much you may borrow — {RATING_TERMS[rating].capacity}× your equity — and your rate. Longer loans are bigger and cheaper per year.</p>

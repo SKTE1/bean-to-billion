@@ -6,7 +6,6 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
-import { MoveMoney } from "../components/MoveSlider";
 import { Sparkline } from "../components/Sparkline";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { PremisesCard } from "./PropertyPlace";
@@ -63,10 +62,11 @@ export function DiningPlace() {
         <div className="row between small"><span>Send profit to {co.name.replace(/\.$/, "")} each quarter<br /><small className="muted">Keeps {usdShort(diningReserve(game))} in reserve (8 weeks of costs, at least $100K)</small></span><Toggle on={game.dining!.upstream !== false} onChange={(on) => act({ type: "diningUpstream", on })} /></div>
         {(() => { const ex = game.executives ?? {}; const roles = [ex.cfo && "CFO tops up cash", ex.coo && "COO upgrades kitchens", ex.cmo && "CMO sets prices & marketing", ex.chro && "CHRO hires managers & chefs"].filter(Boolean); return roles.length ? <p className="tiny muted">👔 Your C-suite runs the restaurants too: {roles.join(" · ")}.</p> : <p className="tiny muted">👔 Hire a C-suite at the Office and they run the restaurants as well as the cafés.</p>; })()}
         <span className="tiny muted">Move money from {co.name} ({usdShort(co.ledger.cash)} cash)</span>
-        <MoveMoney left={Math.max(0, d.ledger.cash)} right={Math.max(0, co.ledger.cash)} fmt={usdShort} leftVerb="Take back" rightVerb="Put in"
-          leftLabel={`Take back ${usdShort(Math.max(0, d.ledger.cash))}`} rightLabel={`Put in up to ${usdShort(Math.max(0, co.ledger.cash))}`}
-          after={(v) => <div className="row between small"><span className="muted">Cash after here · {co.name}</span><span>{usdShort(d.ledger.cash + v)} · {usdShort(co.ledger.cash - v)}</span></div>}
-          onGo={(v) => act({ type: "fundDining", amount: v })} />
+        <div className="row">
+          <button className="btn small" disabled={co.ledger.cash < 250_000_00} onClick={() => act({ type: "fundDining", amount: 250_000_00 })}>+ $250K</button>
+          <button className="btn small" disabled={co.ledger.cash < 1_000_000_00} onClick={() => act({ type: "fundDining", amount: 1_000_000_00 })}>+ $1M</button>
+          <button className="btn small" disabled={d.ledger.cash < 250_000_00} onClick={() => act({ type: "fundDining", amount: -250_000_00 })}>Take back $250K</button>
+        </div>
       </div>
 
       <h3>Your restaurants</h3>
