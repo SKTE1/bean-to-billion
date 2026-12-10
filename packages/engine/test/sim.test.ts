@@ -88,7 +88,9 @@ describe("shop lifecycle", () => {
       if (shop && shop.policy.autoStaff) return [{ type: "setPolicy" as const, shopId: shop.id, policy: { autoStaff: false } }, { type: "setFounderHours" as const, shopId: shop.id, hours: 0 }];
       return d;
     };
-    const { state } = play(200, "new_york", 3, noStaff);
+    // No hiring at all (the play() helper would hire for the founder).
+    let state = newGame({ seed: 3, startCity: "new_york", playerName: "T", companyName: "C" });
+    for (let i = 0; i < 200 && !state.gameOver; i++) state = resolveWeek(state, noStaff(state)).state;
     expect(state.gameOver).not.toBeNull();
   });
 });

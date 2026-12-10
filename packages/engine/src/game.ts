@@ -22,7 +22,7 @@ import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuti
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
-import { createDistricts, makeApplicant, seedLand, seedListings, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
+import { createDistricts, makeApplicant, seedLand, seedListings, sizeRentFactor, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
 import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
@@ -282,6 +282,14 @@ export function migrateState(s: GameState): GameState {
       if (m && !m.star) m.hourlyWage = Math.round(m.hourlyWage * (1.0 + m.skill * 0.3) / (1.1 + m.skill * 0.4));
     }
     s.schemaVersion = 21;
+  }
+  if (s.schemaVersion === 21) {
+    // Rent review: expensive cities were priced too high, and big units now rent for less per m².
+    const OLD: Partial<Record<string, number>> = {"dubai":105,"paris":75,"sydney":70,"london":110,"los_angeles":65,"new_york":140};
+    const fix = (city: string, m2: number) => (CITIES[city as CityId].retailRentM2Month / (OLD[city] ?? CITIES[city as CityId].retailRentM2Month)) * sizeRentFactor(m2);
+    for (const sh of Object.values(s.shops)) sh.rentPerWeek = Math.round(sh.rentPerWeek * fix(sh.city, sh.sizeM2));
+    for (const l of s.listings) l.rentPerWeek = Math.round(l.rentPerWeek * fix(l.city, l.sizeM2));
+    s.schemaVersion = 22;
   }
   s.boardResults ??= [];
   return s;

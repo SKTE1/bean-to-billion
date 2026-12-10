@@ -58,6 +58,9 @@ export function tickRivals(state: GameState, cities: CityId[], rng: Rng): void {
 
 const LISTING_TARGET_PER_CITY = 7;
 
+/** Bigger units rent for less per m² (as in real high streets): −~25% at 130 m². */
+export const sizeRentFactor = (m2: number) => (m2 > 60 ? Math.pow(60 / m2, 0.35) : 1);
+
 function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean): Listing {
   const c = CITIES[city];
   const districts = Object.values(state.districts).filter((d) => d.city === city);
@@ -68,7 +71,7 @@ function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean)
   // Rent: city base × district × visibility premium, monthly → weekly.
   // Landlords ask more in a boom and accept less in a downturn.
   const monthly = c.retailRentM2Month * d.rentMultiplier * (0.75 + visibility * 0.5) * rng.range(0.92, 1.08) * (1 + 0.08 * gapOf(state, city));
-  const rentPerWeek = cents((monthly * sizeM2 * 12) / 52);
+  const rentPerWeek = cents((monthly * sizeRentFactor(sizeM2) * sizeM2 * 12) / 52);
   const street = rng.pick(STREET_NAMES[city]);
   return {
     id: `lst${state.nextId++}`,
