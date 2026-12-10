@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   LISTED_SECTORS, LISTED_SEAT_FROM, NO_SEAT_CAP, dividendYield, listedSeats, listedStakes, marketCap, maxBuyShares, peRatio, quoteBuy, quoteSell,
-  range52, weekChange, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, groupCompanies, type ListedCo, type ListedSector,
+  range52, weekChange, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, type ListedCo, type ListedSector,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -62,7 +62,6 @@ export function ExchangePlace() {
   const value = stakes.reduce((a, x) => a + x.value, 0);
   const gain = stakes.reduce((a, x) => a + x.gain, 0);
   const divs = all.reduce((a, c) => a + c.yourDividends, 0);
-  const group = groupCompanies(game);
   return (
     <PlaceFrame title="Stock exchange" subtitle={`Company cash ${usd0(wallet)}`} icon="📈">
       <div className="card">
@@ -93,13 +92,6 @@ export function ExchangePlace() {
           </div>
           {!stakes.length && <p className="small muted">You don't own any shares yet. Buy from the Market tab with your company's cash.</p>}
           {stakes.map(({ c }) => <Row key={c.id} c={c} />)}
-          {group.length > 0 && (
-            <div className="card">
-              <strong>🏢 Your group</strong>
-              <p className="tiny muted">Companies you own outright. They left the exchange; their profit reaches your company every quarter.</p>
-              {group.map(({ c, value, profitQ }) => <div key={c.id} className="row between small"><span>{c.logo.icon} {c.name}</span><span>{usdShort(value)} <small className={profitQ >= 0 ? "pos" : "neg"}>{profitQ >= 0 ? "+" : ""}{usdShort(profitQ)}/qtr</small></span></div>)}
-            </div>
-          )}
         </section>
       )}
     </PlaceFrame>
@@ -214,7 +206,7 @@ function Takeover({ c }: { c: ListedCo }) {
   if (all) return (
     <div className="card highlight">
       <strong>🏢 You own 100%</strong>
-      <p className="small">Add {c.name} to your group: it leaves the exchange and its profit flows to your company every quarter. It no longer has a board: you decide.</p>
+      <p className="small">Add {c.name} to your group: it leaves the exchange and moves to your companies under Net worth. Its profit flows to your company every quarter.</p>
       <button className="btn primary" onClick={() => { if (confirm(`Add ${c.name} to your group? It leaves the exchange.`)) { if (act({ type: "mergeCompany", companyId: c.id })) useApp.getState().open({ kind: "exchange" }); } }}>Add to my group</button>
     </div>
   );

@@ -172,7 +172,7 @@ export function mergeIntoGroup(s: GameState, companyId: string, say: Say): strin
   c.board.requested = null;
   (s.group ??= {})[companyId] = c;
   say(`🏢 ${c.name} joins your group and leaves the exchange.`, "good", {
-    headline: `${c.name} becomes part of ${s.entities[s.mainCompanyId]!.name}`, body: `It leaves the exchange. Its profit now flows to your company every quarter.`,
+    headline: `${c.name} becomes part of ${s.entities[s.mainCompanyId]!.name}`, body: `It leaves the exchange. It now sits with your companies under Net worth; its profit flows to your company every quarter.`,
     company: c.name, logo: c.logo, tag: LISTED_SECTORS[c.sector].label, badge: "you", kind: "sale", section: "markets", importance: 94,
   });
   return null;

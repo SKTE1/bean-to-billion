@@ -1,4 +1,4 @@
-import { SECTORS, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+import { LISTED_SECTORS, SECTORS, groupCompanies, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
@@ -52,7 +52,7 @@ function companyCard(game: GameState) {
   const mine = stakeOf(co, game.holdingId);
   const hist = game.netWorthHistory ?? [];
   const prev = hist.length >= 2 ? hist[hist.length - 2]!.parts[co.id] : undefined;
-  const now = Math.round(v.equity * mine);
+  const now = netWorthParts(game).find((p) => p.kind === "company")!.value;
   const change = prev !== undefined ? now - prev : 0;
   const profit = co.credit?.weekly.at(-1)?.profit ?? 0;
   const cafes = Object.values(game.shops).filter((s) => s.status === "open" && s.ownerId === co.id).length;
@@ -62,7 +62,7 @@ function companyCard(game: GameState) {
         <span className="row"><span className="ring" style={{ background: `conic-gradient(#2f6fdf ${mine * 360}deg, var(--line) 0)` }}><span>☕</span></span><span><b>{co.name}</b><br /><small className="muted">Coffee · {cafes} café{cafes === 1 ? "" : "s"}</small></span></span>
         <span className="right"><b>{usdShort(now)}</b><br /><small className={change >= 0 ? "pos" : "neg"}>{change >= 0 ? "+" : ""}{usdShort(change)} this week</small></span>
       </div>
-      <div className="row between tiny"><span className="muted">You own {pct(mine)} of {usdShort(v.equity)}</span><span className={profit >= 0 ? "pos" : "neg"}>Profit last week {usd0(profit)}</span></div>
+      <div className="row between tiny"><span className="muted">You own {pct(mine)} of {usdShort(game.ownListing ? game.ownListing.price * co.sharesOutstanding : v.equity)}{game.ownListing ? ` · ${game.ownListing.ticker}` : ""}</span><span className={profit >= 0 ? "pos" : "neg"}>Profit last week {usd0(profit)}</span></div>
     </div>
   );
 }
@@ -100,6 +100,15 @@ export function NetWorthSheet() {
 
         <h3>Your companies</h3>
         {companyCard(game)}
+        {groupCompanies(game).map(({ c, value, profitQ }) => (
+          <div className="card" key={c.id}>
+            <div className="row between">
+              <span className="row"><span className="ring" style={{ background: "conic-gradient(#1f8a5b 360deg, var(--line) 0)" }}><span>{c.logo.icon}</span></span><span><b>{c.name}</b><br /><small className="muted">{LISTED_SECTORS[c.sector].label} · group company</small></span></span>
+              <span className="right"><b>{usdShort(value)}</b><br /><small className={profitQ >= 0 ? "pos" : "neg"}>{profitQ >= 0 ? "+" : ""}{usdShort(profitQ)} a quarter</small></span>
+            </div>
+            <div className="row between tiny"><span className="muted">You own 100% · cost {usdShort(c.yourCost)}</span><span className="pos">Profit paid to you {usdShort(c.yourDividends)}</span></div>
+          </div>
+        ))}
 
         <h3>Your money</h3>
         <div className="card">
