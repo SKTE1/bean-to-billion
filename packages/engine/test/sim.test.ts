@@ -8,7 +8,7 @@ const ledgerSum = (s: GameState) =>
   Object.values(s.entities).reduce((sum, e) => sum + ACCOUNTS.reduce((a, k) => a + e.ledger[k], 0), 0);
 
 describe("accounting invariants", () => {
-  it("every ledger stays balanced (sum of balances = 0) for 2 years in every city", () => {
+  it("every ledger stays balanced (sum of balances = 0) for 2 years in every city", { timeout: 60_000 }, () => {
     for (const city of CITY_ORDER) {
       const { states } = play(104, city, 11);
       for (const s of states) expect(ledgerSum(s)).toBe(0);

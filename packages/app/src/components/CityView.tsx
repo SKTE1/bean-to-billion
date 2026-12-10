@@ -287,24 +287,24 @@ function buildScene(game: GameState, city: string) {
     const [x, y] = lm("dining");
     const mine = !!game.dining;
     things.push({ key: "dining", depth: x + y + 1, node: <g key="dining"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={26} color={mine ? "#8c2f39" : "#eadcd0"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={26} color="#f6efe4" /></g> });
-    pins.push({ key: "pDining", x: x + 0.5, y: y + 0.5, z: 38, icon: "🍽️", tone: mine ? "dark" : "light", label: mine ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
+    pins.push({ key: "pDining", x: x + 0.5, y: y + 0.5, z: 38, icon: "🍽️", tone: mine ? "dark" : "light", badge: (game.bids ?? []).filter((b) => b.kind === "dining").length || undefined, label: mine ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
   }
   if (city === (game.property ? game.entities[game.property.companyId]?.hqCity ?? city : game.hqCity ?? game.startCity)) {
     const [x, y] = lm("property");
     const mine = !!game.property;
     things.push({ key: "property", depth: x + y + 1, node: <g key="property"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={34} color={mine ? "#4a6fa5" : "#dfe6ef"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={34} color="#f2f4f7" /></g> });
-    pins.push({ key: "pProperty", x: x + 0.5, y: y + 0.5, z: 46, icon: "🏢", tone: mine ? "dark" : "light", label: mine ? "Properties" : "Property", place: { kind: "property" } });
+    pins.push({ key: "pProperty", x: x + 0.5, y: y + 0.5, z: 46, icon: "🏢", tone: mine ? "dark" : "light", badge: (game.bids ?? []).filter((b) => b.kind === "property").length || undefined, label: mine ? "Properties" : "Property", place: { kind: "property" } });
   }
   if (city === (game.hotelGroup ? game.entities[game.hotelGroup.companyId]?.hqCity ?? city : game.hqCity ?? game.startCity)) {
     const [x, y] = lm("hotels");
     const mine = !!game.hotelGroup;
     things.push({ key: "hotelsHq", depth: x + y + 1, node: <g key="hotelsHq"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={40} color={mine ? "#3f6fb5" : "#e6e9f2"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={40} color="#f4f1ea" /></g> });
-    pins.push({ key: "pHotels", x: x + 0.5, y: y + 0.5, z: 52, icon: "🏨", tone: mine ? "dark" : "light", label: mine ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
+    pins.push({ key: "pHotels", x: x + 0.5, y: y + 0.5, z: 52, icon: "🏨", tone: mine ? "dark" : "light", badge: (game.bids ?? []).filter((b) => b.kind === "hotels").length || undefined, label: mine ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
   }
   if (city === (game.ai ? game.entities[game.ai.companyId]?.hqCity ?? city : game.hqCity ?? game.startCity)) {
     const [x, y] = lm("ai");
     const mine = !!game.ai;
-    const badge = game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (game.ai.takeover ? 1 : 0) : 0;
+    const badge = game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (game.bids ?? []).filter((b) => b.kind === "ai").length : 0;
     things.push({ key: "aiLab", depth: x + y + 1, node: <g key="aiLab"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={28} color={mine ? "#5b3fb0" : "#e4e0f0"} /><IsoBox x={x + 0.2} y={y + 0.2} w={0.6} d={0.6} h={8} z={28} color={mine ? "#7a5fd0" : "#f0edf7"} /></g> });
     pins.push({ key: "pAi", x: x + 0.5, y: y + 0.5, z: 46, icon: "🤖", tone: mine ? "dark" : "light", badge: badge || undefined, label: mine ? "AI lab" : "AI", place: { kind: "ai" } });
   }

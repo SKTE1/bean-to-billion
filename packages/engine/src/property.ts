@@ -704,7 +704,7 @@ export function propertyUpstream(s: GameState, say: Say): Cents {
   if (x <= 0) return 0;
   const co = s.entities[s.mainCompanyId]!;
   post(d, [["retained_earnings", x], ["cash", -x]]);
-  post(co, [["cash", x], ["other_income", -x]]);
+  post(co, [["cash", x], ["retained_earnings", -x]]); // intra-group dividend: already taxed in the subsidiary
   say(`🏢 ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
   return x;
 }

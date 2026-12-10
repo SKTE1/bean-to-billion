@@ -21,7 +21,6 @@ export interface TrainingRun { size: RunSize; gpuWeeks: number; done: number; sp
 export interface Datacenter { id: string; city: CityId; gpus: number; status: "building" | "online"; weeksLeft: number; cost: Cents; depreciated: Cents; toPay?: Cents }
 export interface RivalLab { id: string; name: string; score: number; icon: string }
 export interface EnterpriseDeal { id: string; client: string; perWeek: Cents; weeks: number; gpus: number; expires: number; status: "offer" | "active" | "done"; weeksLeft: number }
-export interface TakeoverOffer { buyer: string; price: Cents; expires: number }
 
 export interface AiKpis { week: number; apiRevenue: Cents; dealRevenue: Cents; licenseRevenue: Cents; share: number; demandUsed: number; profit: Cents; gpus: number; servingGpus: number; trainingGpus: number }
 
@@ -44,7 +43,6 @@ export interface AiState {
   datacenters: Datacenter[];
   rivals: RivalLab[];
   deals: EnterpriseDeal[];
-  takeover?: TakeoverOffer | null;
   history: AiKpis[];
 }
 
@@ -124,7 +122,7 @@ export function foundAi(s: GameState, name: string, capital: Cents, coValue: Cen
   s.ai = {
     companyId: id, founded: s.week, gpusRented: 0, trainShare: 0.7, apiPrice: 1, focus: "scale", license: false,
     researchers: [], candidates: [], candWeek: -99, scientist: null, researchPoints: 0, models: [], training: null, datacenters: [],
-    rivals: RIVALS.map((r) => ({ ...r, score: Math.round((r.score + Math.max(0, s.week - 26) * 0.05) * 10) / 10 })), deals: [], takeover: null, history: [],
+    rivals: RIVALS.map((r) => ({ ...r, score: Math.round((r.score + Math.max(0, s.week - 26) * 0.05) * 10) / 10 })), deals: [], history: [],
   };
   say(`🤖 ${e.name} is founded with ${fmt(capital)} from ${co.name.replace(/\.$/, "")}.`, "good", {
     headline: `${co.name} launches an AI lab`, body: `${e.name} gets ${fmt(capital)} for GPUs and researchers. The big labs have a head start.`, company: e.name,
@@ -426,16 +424,6 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     a.deals.push({ id: `deal${s.nextId++}`, client: rng.pick(CLIENTS), perWeek: Math.round(cents(600_000 * size) / 1000_00) * 1000_00, weeks: rng.pick([26, 52, 104]), gpus: Math.round(size * 600 / 100) * 100, expires: s.week + 3, status: "offer", weeksLeft: 0 });
     say(`📨 ${a.deals.at(-1)!.client} wants an enterprise contract with ${e.name}.`, "good");
   }
-  // A takeover offer when your lab is near the top.
-  if (a.takeover && s.week > a.takeover.expires) a.takeover = null;
-  if (!a.takeover && m && s.week - a.founded >= 52 && m.score >= top - 3 && rng.chance(0.025)) {
-    const buyer = rng.pick(a.rivals.filter((r) => r.score >= top - 6)).name;
-    a.takeover = { buyer, price: Math.round((aiValue(s) * rng.range(1.3, 1.8)) / 1_000_000_00) * 1_000_000_00, expires: s.week + 4 };
-    say(`💰 ${buyer} offers ${fmt(a.takeover.price)} to buy ${e.name}.`, "good", {
-      headline: `${buyer} bids for ${e.name}`, body: `An offer of ${fmt(a.takeover.price)} for the whole lab. Four weeks to answer.`, company: e.name,
-      logo: { icon: "💰", color: "#5b3fb0" }, tag: "AI", badge: "you", section: "coffee", importance: 93, kind: "sale",
-    });
-  }
   const profit = -Object.values(pnl).reduce((x, v) => x + (v ?? 0), 0);
   a.history = [...a.history, { week: s.week, apiRevenue: w.apiRevenue, dealRevenue: dealRev, licenseRevenue: 0, share: Math.round(w.share * 1000) / 1000, demandUsed: w.demand ? Math.min(1, w.capacity / w.demand) : 0, profit, gpus: totalGpus(a), servingGpus: servingGpus(a), trainingGpus: tg }].slice(-104);
   return pnl;
@@ -449,27 +437,6 @@ export function answerDeal(s: GameState, dealId: string, accept: boolean, say: S
   if (totalGpus(a) - dealGpus(a) < d.gpus) return `You need ${d.gpus.toLocaleString("en-US")} free GPUs for this contract.`;
   d.status = "active"; d.weeksLeft = d.weeks;
   say(`🤝 ${aiCo(s)?.name} signs ${d.client}: ${fmt(d.perWeek)} a week for ${d.weeks} weeks.`, "good");
-  return null;
-}
-
-/** Sell the whole lab to the bidder: the price goes to your coffee company. */
-export function answerTakeover(s: GameState, accept: boolean, say: Say): string | null {
-  const a = s.ai;
-  const e = aiCo(s);
-  if (!a || !e || !a.takeover) return "There's no offer.";
-  if (!accept) { a.takeover = null; return null; }
-  const { buyer, price } = a.takeover;
-  const co = s.entities[s.mainCompanyId]!;
-  const book = Math.max(0, co.ledger.investments);
-  const inv = Math.min(book, Math.max(0, -e.ledger.equity_capital));
-  post(co, [["cash", price], ["investments", -inv], ["other_income", -(price - inv)]]);
-  delete s.entities[e.id];
-  s.aiSold = { buyer, price, week: s.week, name: e.name };
-  s.ai = undefined;
-  say(`💰 ${e.name} is sold to ${buyer} for ${fmt(price)}.`, "good", {
-    headline: `${buyer} buys ${e.name}`, body: `${co.name} receives ${fmt(price)} for the lab.`, company: co.name,
-    logo: { icon: "💰", color: "#5b3fb0" }, tag: "AI", badge: "you", section: "coffee", importance: 96, kind: "sale",
-  });
   return null;
 }
 
@@ -498,7 +465,7 @@ export function aiUpstream(s: GameState, say: Say): Cents {
   if (x <= 0) return 0;
   const co = s.entities[s.mainCompanyId]!;
   post(d, [["retained_earnings", x], ["cash", -x]]);
-  post(co, [["cash", x], ["other_income", -x]]);
+  post(co, [["cash", x], ["retained_earnings", -x]]); // intra-group dividend: already taxed in the subsidiary
   say(`🤖 ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
   return x;
 }

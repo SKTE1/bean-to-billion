@@ -1,3 +1,4 @@
+import { BidsCard, SoldNote } from "../components/BidsCard";
 import { useState } from "react";
 import {
   CITIES, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
@@ -47,7 +48,7 @@ export function DiningPlace() {
   const open = useApp((s) => s.open);
   const city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
   const d = diningCo(game);
-  if (!d) return <PlaceFrame title="Restaurant group" subtitle="Your next business" icon="🍽️"><Found /></PlaceFrame>;
+  if (!d) return <PlaceFrame title="Restaurant group" subtitle="Your next business" icon="🍽️"><SoldNote kind="dining" /><Found /></PlaceFrame>;
   const list = restaurants(game).filter((r) => r.status !== "closed");
   const last = list.reduce((a, r) => a + (r.history.at(-1)?.profit ?? 0), 0);
   const sales = list.reduce((a, r) => a + (r.history.at(-1)?.revenueNet ?? 0), 0);
@@ -55,6 +56,7 @@ export function DiningPlace() {
   const co = game.entities[game.mainCompanyId]!;
   return (
     <PlaceFrame title={d.name} subtitle={`Owned by ${co.name} · since week ${game.dining!.founded}`} icon="🍽️">
+      <BidsCard kind="dining" />
       <div className="card">
         <div className="row between"><strong>💼 The company</strong><b>{usdShort(diningValue(game))}</b></div>
         <div className="row between small"><span className="muted">Cash</span><span className={d.ledger.cash < 0 ? "neg" : ""}>{usd0(d.ledger.cash)}</span></div>

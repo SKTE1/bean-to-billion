@@ -1,7 +1,8 @@
+import { BidsCard, SoldNote } from "../components/BidsCard";
 import { useState } from "react";
 import {
   AI_MIN_VALUE, CITIES, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT,
-  aiBlocked, aiCandidates, aiCo, aiMarket, aiReserve, aiValue, aiWeek, apiShare, bestModel, boostStrength, datacenterCost, datacenterWeeks, dealGpus,
+  aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiReserve, aiValue, aiWeek, apiShare, bestModel, boostStrength, datacenterCost, datacenterWeeks, dealGpus,
   expectedScore, ownGpus, researchCost, researchPerWeek, revenuePerGpu, servingGpus, totalGpus, trainingGpus, valuation, weeksToFinish,
   type AiPatch, type CityId, type RunSize,
 } from "@b2b/engine";
@@ -50,7 +51,7 @@ export function AiLabPlace() {
   const e = aiCo(game);
   if (!a || !e) return (
     <PlaceFrame title="AI lab" subtitle="Models, GPUs and researchers" icon="🤖">
-      {game.aiSold && <div className="card"><b>💰 {game.aiSold.name} was sold</b><p className="small muted">{game.aiSold.buyer} bought it in week {game.aiSold.week} for {usdShort(game.aiSold.price)}. You can start a new lab.</p></div>}
+      <SoldNote kind="ai" />
       <Found />
     </PlaceFrame>
   );
@@ -68,7 +69,7 @@ export function AiLabPlace() {
   const boost = boostStrength(game);
   const offers = a.deals.filter((d) => d.status === "offer");
   const active = a.deals.filter((d) => d.status === "active");
-  const badge = offers.length + (a.takeover ? 1 : 0);
+  const badge = offers.length + bidsFor(game, "ai").length;
 
   return (
     <PlaceFrame title={e.name} subtitle={`Owned by ${co.name} · ${totalGpus(a).toLocaleString("en-US")} GPUs · ${a.researchers.length} researchers`} icon="🤖">
@@ -193,13 +194,7 @@ export function AiLabPlace() {
 
       {tab === "business" && (
         <section className="stack">
-          {a.takeover && (
-            <div className="card highlight">
-              <strong>💰 {a.takeover.buyer} wants to buy {e.name}</strong>
-              <p className="small">They offer <b>{usdShort(a.takeover.price)}</b> for the whole lab ({usdShort(aiValue(game))} is what it's worth now). Answer before week {a.takeover.expires}. The money goes to {co.name}; the lab, its GPUs and people leave the group.</p>
-              <div className="row"><button className="btn small ghost grow" onClick={() => act({ type: "answerTakeover", accept: false })}>Say no</button><button className="btn small grow" onClick={() => act({ type: "answerTakeover", accept: true })}>Sell for {usdShort(a.takeover.price)}</button></div>
-            </div>
-          )}
+          <BidsCard kind="ai" />
           <div className="card">
             <strong>🔌 API</strong>
             <div className="row between small"><span className="muted">World market a week · your share</span><span>{usdShort(aiMarket(game))} · {pct(apiShare(game))}</span></div>

@@ -1,3 +1,4 @@
+import { BidsCard, SoldNote } from "../components/BidsCard";
 import { useState } from "react";
 import {
   CITIES, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
@@ -48,7 +49,7 @@ export function PropertyPlace() {
   const open = useApp((s) => s.open);
   const city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
   const e = propertyCo(game);
-  if (!e) return <PlaceFrame title="Property" subtitle="Land and buildings" icon="🏢"><Found /></PlaceFrame>;
+  if (!e) return <PlaceFrame title="Property" subtitle="Land and buildings" icon="🏢"><SoldNote kind="property" /><Found /></PlaceFrame>;
   const co = game.entities[game.mainCompanyId]!;
   const list = buildings(game);
   const rent = list.reduce((a, b) => a + (b.history.at(-1)?.rent ?? 0), 0);
@@ -59,6 +60,7 @@ export function PropertyPlace() {
   const plots = game.landPlots.filter((p) => p.city === city);
   return (
     <PlaceFrame title={e.name} subtitle={`Owned by ${co.name} · since week ${game.property!.founded}`} icon="🏢">
+      <BidsCard kind="property" />
       <div className="card">
         <div className="row between"><strong>💼 The company</strong><b>{usdShort(propertyValue(game))}</b></div>
         <div className="row between small"><span className="muted">Cash</span><span className={e.ledger.cash < 0 ? "neg" : ""}>{usd0(e.ledger.cash)}</span></div>

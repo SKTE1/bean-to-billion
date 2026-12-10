@@ -58,3 +58,20 @@ Targets: easy cities ≈0% bankrupt with modest returns; expensive cities carry 
 | New York | 37% | $84K |
 
 Hard cities are now genuinely risky for a passive single-shop player. Revisit once the mentor/tutorial and managers exist.
+
+## Full-game run (v0.22.1, 2026-12-10)
+
+`BALANCE=1 YEARS=20 CITIES=lisbon,paris,new_york npx vitest run test/balance.test.ts --silent=false` — a sensible bot (opens sites that pay back within a year, growth officer, managers, office/research/roastery, C-suite when profit allows, answers lawsuits, restaurants → hotels → property → AI when unlocked).
+
+| Start | $1M | $5M | $25M | $100M | $250M | $1B | Year 20 |
+|---|---|---|---|---|---|---|---|
+| Lisbon | wk 118 (y2.3) | 287 (y5.5) | 330 (y6.3) | 443 (y8.5) | 966 (y18.6) | — | $291M, 94 cafés |
+| Paris | 110 (y2.1) | 283 (y5.4) | 336 (y6.5) | 489 (y9.4) | 972 (y18.7) | — | $288M, 102 cafés |
+| New York | 70 (y1.3) | 297 (y5.7) | 362 (y7.0) | 575 (y11) | — | — | $229M, 103 cafés |
+
+Fixes from this run:
+- Shop forecast now includes a store manager (when you run most cafés with one) and the profit your own nearby cafés lose (cannibalisation). Before, even the Chief Growth Officer kept proposing sites that lowered total profit: the bot reached 333 cafés with the same profit as 86.
+- Poaching: rivals bid over the market wage, matching no longer compounds, managers paid ≥12% over market aren't approached.
+- Dividends from subsidiaries to the parent are no longer taxed twice (they go straight to retained earnings).
+
+Open: after ~year 9 the coffee chain saturates (~90–100 cafés across 10 cities, ~$10M profit/yr); growth then comes from restaurants and hotels. $250M (AI lab) takes ~18–19 years for this bot and $1B is out of reach without IPO/investing. An ignored lawsuit is ruled against you in full and can sink a mid-size chain that doesn't borrow.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidsFor, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -44,12 +44,17 @@ describe("AI lab", () => {
     LOG.push(`after 2y: models ${a.models.map((m) => m.score).join(",")}; rivals ${a.rivals.map((r) => r.score).join(",")}; gpus ${a.history.at(-1)!.gpus}; api/yr ${M(y.reduce((x, k) => x + k.apiRevenue, 0))}; deals/yr ${M(y.reduce((x, k) => x + k.dealRevenue, 0))}; profit/yr ${M(y.reduce((x, k) => x + k.profit, 0))}; share ${y.at(-1)!.share}; value ${M(aiValue(s))}; cash ${M(aiCo(s)!.ledger.cash)}; deals ${a.deals.length}`);
     expect(a.models.length).toBeGreaterThan(1);
     expect(sum(s)).toBe(0);
-    // Takeover.
-    s.ai!.takeover = { buyer: "Halcyon Labs", price: 900_000_000_00, expires: s.week + 2 };
+    // Any number of buyers can bid at once; bids keep coming while you hold out.
+    let open = 0;
+    for (let i = 0; i < 300 && open < 2; i++) { s = resolveWeek(s, []).state; open = Math.max(open, bidsFor(s, "ai").length); }
+    expect(open).toBeGreaterThanOrEqual(2);
+    const bid = bidsFor(s, "ai")[0]!;
     const cash = s.entities[s.mainCompanyId]!.ledger.cash;
-    s = applyInstant(s, [{ type: "answerTakeover", accept: true }]).state;
+    s = applyInstant(s, [{ type: "answerBid", bidId: bid.id, accept: true }]).state;
+    expect(bidsFor(s, "ai").length).toBe(0);
+    expect(s.sold?.at(-1)?.buyer).toBe(bid.buyer);
     expect(s.ai).toBeUndefined();
-    expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(cash + 900_000_000_00);
+    expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(cash + bid.price);
     expect(sum(s)).toBe(0);
     s = resolveWeek(s, []).state;
   });

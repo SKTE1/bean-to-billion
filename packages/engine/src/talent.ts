@@ -40,7 +40,10 @@ export function tickPoaching(state: GameState, rng: Rng, say: (t: string, tone: 
     const chains = Object.values(state.rivalChains ?? {}).filter((c) => c.status === "active" && c.stores.some((s) => s.city === shop.city));
     if (!chains.length) continue;
     const wage = CITIES[shop.city].baristaWageHourly;
-    const underpaid = m.hourlyWage < cents(wage * marketWageMult(m.skill, m.star));
+    const market = cents(wage * marketWageMult(m.skill, m.star));
+    const underpaid = m.hourlyWage < market;
+    // Paid well above the market: rivals can't beat it.
+    if (m.hourlyWage >= market * 1.12) continue;
     const p = 0.008 * m.skill * (underpaid ? 2.5 : 1) * (m.star ? 2 : 1);
     if (!rng.chance(p)) continue;
     const chain = rng.pick(chains);
@@ -60,7 +63,9 @@ export function answerPoach(state: GameState, offerId: string, match: boolean): 
   const shop = state.shops[o.shopId];
   if (!shop?.manager || shop.manager.name !== o.managerName) return "That manager no longer works for you.";
   if (match) {
-    shop.manager.hourlyWage = Math.round(shop.manager.hourlyWage * (1 + o.raise));
+    // Rivals bid over the market rate, so matching never compounds past it.
+    const market = cents(CITIES[shop.city].baristaWageHourly * marketWageMult(shop.manager.skill, shop.manager.star));
+    shop.manager.hourlyWage = Math.max(shop.manager.hourlyWage, Math.round(Math.max(market, shop.manager.hourlyWage * 0.9) * (1 + o.raise)));
     return null;
   }
   shop.managerLeftSkill = shop.manager.skill;

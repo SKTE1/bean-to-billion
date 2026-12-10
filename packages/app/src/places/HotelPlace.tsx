@@ -1,3 +1,4 @@
+import { BidsCard, SoldNote } from "../components/BidsCard";
 import { useState } from "react";
 import {
   CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, facilityCost, hotelCo, hotelDemand, hotelForecast,
@@ -47,13 +48,14 @@ export function HotelsPlace() {
   const open = useApp((s) => s.open);
   const city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
   const e = hotelCo(game);
-  if (!e) return <PlaceFrame title="Hotels" subtitle="Build and run hotels" icon="🏨"><Found /></PlaceFrame>;
+  if (!e) return <PlaceFrame title="Hotels" subtitle="Build and run hotels" icon="🏨"><SoldNote kind="hotels" /><Found /></PlaceFrame>;
   const co = game.entities[game.mainCompanyId]!;
   const list = hotels(game).filter((h) => h.status !== "closed");
   const last = list.reduce((a, h) => { const k = h.history.at(-1); return k ? { rev: a.rev + k.revenueNet, profit: a.profit + k.profit } : a; }, { rev: 0, profit: 0 });
   const plots = game.landPlots.filter((p) => p.city === city).map((p) => ({ p, d: hotelDemand(game, p.districtId, 3) })).sort((a, b) => b.d.score - a.d.score);
   return (
     <PlaceFrame title={e.name} subtitle={`Owned by ${co.name} · since week ${game.hotelGroup!.founded}`} icon="🏨">
+      <BidsCard kind="hotels" />
       <div className="card">
         <div className="row between"><strong>💼 The company</strong><b>{usdShort(hotelsValue(game))}</b></div>
         <div className="row between small"><span className="muted">Cash</span><span className={e.ledger.cash < 0 ? "neg" : ""}>{usd0(e.ledger.cash)}</span></div>

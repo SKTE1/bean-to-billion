@@ -273,3 +273,7 @@ Append-only. Each entry: date, decision, why.
 - Revenue: API market ($25M/week, +30%/yr) shared by score vs four rival labs and price, capped by serving GPUs; enterprise contracts reserve GPUs; licence to your own companies (up to 8% fewer staff hours, 2.5% more sales, lab charges 30% of the gain; eliminated in group totals).
 - Rivals may bid to buy the lab (1.3–1.8× value); accepting removes the lab and pays your company.
 - Value: revenue run-rate × multiple from leaderboard position (3–12×), at least its assets. Schema 30.
+
+## v0.22.1 — Open bids & balance fixes
+- Any number of buyers can bid for any group company (AI lab, restaurants, property, hotels) at once; a new bid tends to top the best open one. Selling removes the company; other bids lapse. Schema 31 (old AI takeover offer migrated).
+- Balance fixes from the full-game bot run: see BALANCING.md.

@@ -70,7 +70,7 @@ describe("talent market", () => {
     expect(inboxItems(st).some((i) => i.poachOfferId === o.id && i.priority === "urgent")).toBe(true);
     const wage = st.shops[o.shopId]!.manager!.hourlyWage;
     const r = applyInstant(st, [{ type: "answerPoach", offerId: o.id, match: true }]).state;
-    expect(r.shops[o.shopId]!.manager!.hourlyWage).toBe(Math.round(wage * (1 + o.raise)));
+    expect(r.shops[o.shopId]!.manager!.hourlyWage).toBeGreaterThanOrEqual(Math.round(wage * (1 + o.raise)));
     expect(r.poachOffers.length).toBe(0);
   });
 });

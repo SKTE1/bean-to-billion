@@ -6,7 +6,8 @@ import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
-import { aiUpstream, answerDeal, answerTakeover, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
+import { answerBid, tickBids } from "./bids";
+import { aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { diningUpstream, closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
@@ -325,6 +326,14 @@ export function migrateState(s: GameState): GameState {
   if (s.schemaVersion === 27) s.schemaVersion = 28;
   if (s.schemaVersion === 28) s.schemaVersion = 29;
   if (s.schemaVersion === 29) s.schemaVersion = 30;
+  if (s.schemaVersion === 30) {
+    const old = s as GameState & { aiSold?: { buyer: string; price: Cents; week: number; name: string } };
+    if (old.aiSold) { s.sold = [{ kind: "ai", ...old.aiSold }]; delete old.aiSold; }
+    const t = (s.ai as (typeof s.ai & { takeover?: { buyer: string; price: Cents; expires: number } | null }) | undefined);
+    if (t?.takeover) s.bids = [{ id: "bid0", kind: "ai", buyer: t.takeover.buyer, icon: "💰", price: t.takeover.price, week: s.week, expires: t.takeover.expires }];
+    if (t) delete t.takeover;
+    s.schemaVersion = 31;
+  }
   s.boardResults ??= [];
   return s;
 }
@@ -611,7 +620,7 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "cancelTraining": { const err = cancelTraining(state); if (err) warn(err); return; }
     case "buildDatacenter": { const err = buildDatacenter(state, d.city, d.gpus, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
-    case "answerTakeover": { const err = answerTakeover(state, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "answerBid": { const err = answerBid(state, d.bidId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
     case "answerSuit": { const err = answerSuit(state, d.suitId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
@@ -812,6 +821,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     ...(state.dining ? [{ e: state.entities[state.dining.companyId]!, pnl: diningPnl }] : []),
     ...(state.hotelGroup ? [{ e: state.entities[state.hotelGroup.companyId]!, pnl: hotelPnl }] : []),
   ].filter((x) => x.e), aiPnl);
+  tickBids(state, Rng.fromSeed(state.seed, `bids:${state.week}`), (t, tone, x) => news(t, tone, x));
   const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.ai?.companyId ? aiPnl : {});
   // End of week: restaff, restock, revalue.
   for (const shop of Object.values(state.shops)) {
