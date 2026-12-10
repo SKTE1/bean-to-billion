@@ -8,7 +8,7 @@ import {
   UTILITIES_BASE_WEEK, UTILITIES_PER_M2_WEEK,
 } from "./data/menu";
 import { expense, post } from "./ledger";
-import { monthOf } from "./calendar";
+import { marketGrowth, monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
 import { hasDept } from "./finance";
 import { runDailyStock } from "./duties";
@@ -166,7 +166,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const ownNeighbours = Object.values(state.shops).filter((o) => o.id !== shop.id && o.districtId === shop.districtId && o.status === "open").length;
   const noise = Math.max(0.8, rng.normal(1, 0.05));
   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
-  const passersPerDay = district.footfall * (0.6 + 0.6 * shop.visibility);
+  const passersPerDay = district.footfall * marketGrowth(state.week) * (0.6 + 0.6 * shop.visibility);
   const culture = 0.7 + 0.4 * city.coffeeCulture;
 
   const weekdayVisits: Record<SegmentId, number> = { students: 0, office: 0, tourists: 0, snobs: 0, families: 0 };

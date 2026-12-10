@@ -11,7 +11,7 @@ function rich(): GameState {
 }
 
 describe("AI lab", () => {
-  it("unlocks at a $250M company", () => {
+  it("unlocks at a $150M company", () => {
     const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "Bean" });
     expect(aiBlocked(s, valuation(s).equity)).toMatch(/worth/);
     expect(aiBlocked(rich(), valuation(rich()).equity)).toBeNull();

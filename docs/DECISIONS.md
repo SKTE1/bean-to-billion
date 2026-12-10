@@ -277,3 +277,6 @@ Append-only. Each entry: date, decision, why.
 ## v0.22.1 — Open bids & balance fixes
 - Any number of buyers can bid for any group company (AI lab, restaurants, property, hotels) at once; a new bid tends to top the best open one. Selling removes the company; other bids lapse. Schema 31 (old AI takeover offer migrated).
 - Balance fixes from the full-game bot run: see BALANCING.md.
+
+## v0.23.0 — Faster late game
+- Footfall grows 2%/yr (cafés and restaurants). AI lab unlocks at $150M, with a smaller API market and contracts so it doesn't run away. Targets: $250M ≈ year 10, $1B ≈ year 13–16 for a sensible player. See BALANCING.md.

@@ -50,7 +50,7 @@ export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPr
 
 // ───────────────────────── Data ─────────────────────────
 
-export const AI_MIN_VALUE: Cents = 250_000_000_00;
+export const AI_MIN_VALUE: Cents = 150_000_000_00;
 export const GPU_RENT_WEEK: Cents = 340_00; // a top GPU in the cloud, per week
 export const GPU_OWN_COST: Cents = 38_000_00; // per GPU in your own datacenter: chips, network, building
 export const GPU_OWN_RUN: Cents = 55_00; // power, cooling and staff per GPU per week
@@ -98,7 +98,7 @@ export const totalGpus = (a: AiState) => a.gpusRented + ownGpus(a);
 export const dealGpus = (a: AiState) => a.deals.filter((d) => d.status === "active").reduce((x, d) => x + d.gpus, 0);
 
 /** API market across the world, per week: grows about 30% a year. */
-export const aiMarket = (s: GameState): Cents => cents(25_000_000 * Math.pow(1.005, Math.max(0, s.week - 26)));
+export const aiMarket = (s: GameState): Cents => cents(9_000_000 * Math.pow(1.005, Math.max(0, s.week - 26)));
 
 // ───────────────────────── Company ─────────────────────────
 
@@ -421,7 +421,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
   const top = Math.max(...a.rivals.map((r) => r.score));
   if (m && m.score > top - 10 && a.deals.filter((d) => d.status === "offer").length < 1 && a.deals.filter((d) => d.status === "active").length < 4 && rng.chance(0.03 + 0.04 * m.safety)) {
     const size = rng.range(0.4, 1.6) * (1 + (m.score - top + 10) / 15);
-    a.deals.push({ id: `deal${s.nextId++}`, client: rng.pick(CLIENTS), perWeek: Math.round(cents(600_000 * size) / 1000_00) * 1000_00, weeks: rng.pick([26, 52, 104]), gpus: Math.round(size * 600 / 100) * 100, expires: s.week + 3, status: "offer", weeksLeft: 0 });
+    a.deals.push({ id: `deal${s.nextId++}`, client: rng.pick(CLIENTS), perWeek: Math.round(cents(280_000 * size) / 1000_00) * 1000_00, weeks: rng.pick([26, 52, 104]), gpus: Math.round(size * 600 / 100) * 100, expires: s.week + 3, status: "offer", weeksLeft: 0 });
     say(`📨 ${a.deals.at(-1)!.client} wants an enterprise contract with ${e.name}.`, "good");
   }
   const profit = -Object.values(pnl).reduce((x, v) => x + (v ?? 0), 0);
@@ -450,7 +450,7 @@ export function aiValue(s: GameState): Cents {
   const assets = l.fixed_assets + l.accum_depreciation;
   const m = bestModel(s);
   const top = Math.max(...a.rivals.map((r) => r.score));
-  const mult = m ? clamp(5 + (m.score - top + 10) * 0.5, 3, 12) : 3;
+  const mult = m ? clamp(3.5 + (m.score - top + 10) * 0.35, 2, 8) : 3;
   const run = (a.history.slice(-8).reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, Math.min(8, a.history.length))) * 52;
   const ev = Math.max(assets, t.weeks >= 4 ? run * mult : 0);
   return Math.max(0, ev - debtOf(e) + Math.max(0, l.cash));

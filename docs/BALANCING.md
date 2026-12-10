@@ -75,3 +75,18 @@ Fixes from this run:
 - Dividends from subsidiaries to the parent are no longer taxed twice (they go straight to retained earnings).
 
 Open: after ~year 9 the coffee chain saturates (~90–100 cafés across 10 cities, ~$10M profit/yr); growth then comes from restaurants and hotels. $250M (AI lab) takes ~18–19 years for this bot and $1B is out of reach without IPO/investing. An ignored lawsuit is ruled against you in full and can sink a mid-size chain that doesn't borrow.
+
+## Late game speed-up (v0.23.0, 2026-12-11)
+
+- Street footfall grows 2% a year (up to 2×) for cafés and restaurants (`marketGrowth` in calendar.ts): chains keep growing past ~100 cafés.
+- AI lab unlocks at $150M (was $250M). API market $9M/week at the start (was $25M); enterprise contracts ~$280K/week × size (was $600K); value multiple 2–8× revenue run-rate (was 3–12×).
+
+Bot run (bot saves up for the AI lab once it opens):
+
+| Start | $25M | $100M | $250M | $1B |
+|---|---|---|---|---|
+| Lisbon* | y6.2 | y7.0 | y9.4 | y12.3 |
+| Paris | y6.1 | y7.3 | y10.1 | y13.6 |
+| New York* | y6.4 | y7.5 | y11.5 | y14.9 |
+
+*Lisbon and New York were measured before the last AI cut; with it, expect $1B about a year later.

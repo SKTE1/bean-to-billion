@@ -1,3 +1,4 @@
+import { marketGrowth } from "./calendar";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -374,7 +375,7 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
   const q = restaurantQuality(r);
   const amb = DECORS[r.decor].ambiance;
   const fit = CUISINES[r.cuisine].fit[r.city] ?? 1;
-  const passers = d.footfall * (0.6 + 0.6 * r.visibility);
+  const passers = d.footfall * marketGrowth(s.week) * (0.6 + 0.6 * r.visibility);
   const wealth = r.concept === "fine" ? 0.4 + city.purchasingPower : r.concept === "brasserie" ? 0.7 + 0.4 * city.purchasingPower : 1;
   let total = 0;
   for (const seg of SEGMENT_IDS) {

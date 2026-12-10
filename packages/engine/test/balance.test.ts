@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  CITY_ORDER, trailing, aiValue, diningValue, hotelsValue, propertyValue, aiBlocked, aiCandidates, buildings, diningBlocked, diningCo, hotelCo, hotelForecast, hotels, hotelsBlocked, maxRestaurantSeats, propertyBlocked, propertyCo, restaurantCost, restaurants, RESTAURANT_MIN_M2, RESEARCH, settleOffer, suitsToAnswer, RESEARCH_IDS, forecastShop, hasDept, hasExec, hqCity, officeIn, researchBlocked, roasteryBuildCost, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, newGame, valuation, growthWeeklyCost,
+  CITY_ORDER, trailing, aiValue, diningValue, hotelsValue, propertyValue, aiBlocked, aiCandidates, aiCo, buildings, diningBlocked, diningCo, hotelCo, hotelForecast, hotels, hotelsBlocked, maxRestaurantSeats, propertyBlocked, propertyCo, restaurantCost, restaurants, RESTAURANT_MIN_M2, RESEARCH, settleOffer, suitsToAnswer, RESEARCH_IDS, forecastShop, hasDept, hasExec, hqCity, officeIn, researchBlocked, roasteryBuildCost, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, newGame, valuation, growthWeeklyCost,
   type CityId, type Decision, type HotelDesign, type Fitout, type GameState, type Listing,
 } from "../src";
 import { founderHires } from "./helpers";
@@ -105,7 +105,9 @@ const HOTEL_DESIGNS: HotelDesign[] = [
 function sectorBot(s: GameState, value: number): Decision[] {
   const co = s.entities[s.mainCompanyId]!;
   const out: Decision[] = [];
-  const spare = co.ledger.cash - 2_000_000_00;
+  // Save up for the AI lab once it opens.
+  const saving = !s.ai && !aiBlocked(s, value);
+  const spare = co.ledger.cash - 2_000_000_00 - (saving ? 30_000_000_00 : 0);
   // Restaurants: a brasserie in the roomiest spots; close the ones that keep losing money.
   if (!s.dining && !diningBlocked(s, value) && spare > 4_000_000_00) out.push({ type: "foundDining", name: "Bot Dining", capital: 3_000_000_00 });
   const dco = diningCo(s);
@@ -148,7 +150,8 @@ function sectorBot(s: GameState, value: number): Decision[] {
     }
   }
   // AI lab: a Chief Scientist, a research team and rented GPUs; the model helps the group.
-  if (!s.ai && !aiBlocked(s, value) && spare > 150_000_000_00) out.push({ type: "foundAi", name: "Bot AI", capital: 100_000_000_00 });
+  if (saving && co.ledger.cash > 27_000_000_00) out.push({ type: "foundAi", name: "Bot AI", capital: Math.floor((co.ledger.cash - 2_000_000_00) * 0.8 / 1_000_000_00) * 1_000_000_00 });
+  if (s.ai && aiCo(s)!.ledger.cash < 10_000_000_00 && spare > 20_000_000_00) out.push({ type: "fundAi", amount: Math.floor(spare * 0.5 / 1_000_000_00) * 1_000_000_00 });
   if (s.ai) {
     const a = s.ai;
     const c = aiCandidates(s);
