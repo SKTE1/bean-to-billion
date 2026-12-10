@@ -18,7 +18,7 @@ const ZONES: Zone[][] = [
 ];
 
 /** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
-const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property", [number, number, number, number]> = {
+const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property" | "hotels", [number, number, number, number]> = {
   office: [2, 1, 1, 1],
   bank: [3, 0, 0, 2],
   exchange: [2, 0, 1, 1],
@@ -27,6 +27,7 @@ const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund" | "law" 
   law: [2, 2, 0, 2],
   dining: [2, 2, 2, 2],
   property: [2, 2, 0, 0],
+  hotels: [2, 1, 2, 0],
 };
 
 const PALETTE: Record<DistrictKind, { walls: string[]; h: [number, number] }> = {
@@ -80,6 +81,8 @@ function buildScene(game: GameState, city: string) {
 
   const ownedByDistrict = new Map<string, string[]>();
   for (const b of Object.values(game.buildings ?? {})) if (b.city === city && b.status !== "sold" && b.status !== "premises") ownedByDistrict.set(b.districtId, [...(ownedByDistrict.get(b.districtId) ?? []), b.id]);
+  const hotelsByDistrict = new Map<string, string[]>();
+  for (const h of Object.values(game.hotels ?? {})) if (h.city === city && h.status !== "closed") hotelsByDistrict.set(h.districtId, [...(hotelsByDistrict.get(h.districtId) ?? []), h.id]);
   const forSaleByDistrict = new Map<string, string[]>();
   for (const l of game.property?.listings ?? []) if (l.city === city) forSaleByDistrict.set(l.districtId, [...(forSaleByDistrict.get(l.districtId) ?? []), l.id]);
   const restaurantsByDistrict = new Map<string, string[]>();
@@ -169,6 +172,20 @@ function buildScene(game: GameState, city: string) {
       ) });
       const icon = b.status === "land" || b.status === "building" ? "🏗️" : b.kind === "office" ? "🏢" : b.kind === "mall" ? "🛍️" : b.kind === "retail" ? "🔑" : "🏘️";
       pins.push({ key: `p${bid}`, x: x + 0.5, y: y + 0.5, z: h + 10, icon, tone: "dark", label: b.status === "building" ? "building" : b.forSale ? "for sale" : undefined, place: { kind: "building", buildingId: bid } });
+    }
+    for (const hid of d ? hotelsByDistrict.get(d.id) ?? [] : []) {
+      const ho = game.hotels![hid]!;
+      const [x, y] = claim(hid);
+      const hh = ho.status === "land" ? 2 : ho.status === "building" ? 12 + ho.floors * 2 : 20 + Math.min(44, ho.floors * 4);
+      things.push({ key: hid, depth: x + y + 1, node: (
+        <g key={hid}>
+          <IsoTile x={x + 0.06} y={y + 0.06} w={0.88} d={0.88} fill="#d8c3a0" />
+          {ho.status !== "land" && <IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={hh} color={ho.status === "building" ? "#c9c3b8" : "#e9dcc4"} />}
+          {ho.status !== "land" && <IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={hh} color="#3f6fb5" />}
+        </g>
+      ) });
+      const k = ho.history.at(-1);
+      pins.push({ key: `p${hid}`, x: x + 0.5, y: y + 0.5, z: hh + 10, icon: ho.status === "open" ? "🏨" : "🏗️", tone: "dark", badge: k && k.profit < 0 ? 1 : undefined, label: ho.status === "building" ? "building" : ho.status === "land" ? "design" : undefined, place: { kind: "hotel", hotelId: hid } });
     }
     for (const lid of d ? forSaleByDistrict.get(d.id) ?? [] : []) {
       const [x, y] = claim(lid);
@@ -276,6 +293,12 @@ function buildScene(game: GameState, city: string) {
     const mine = !!game.property;
     things.push({ key: "property", depth: x + y + 1, node: <g key="property"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={34} color={mine ? "#4a6fa5" : "#dfe6ef"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={34} color="#f2f4f7" /></g> });
     pins.push({ key: "pProperty", x: x + 0.5, y: y + 0.5, z: 46, icon: "🏢", tone: mine ? "dark" : "light", label: mine ? "Properties" : "Property", place: { kind: "property" } });
+  }
+  if (city === (game.hotelGroup ? game.entities[game.hotelGroup.companyId]?.hqCity ?? city : game.hqCity ?? game.startCity)) {
+    const [x, y] = lm("hotels");
+    const mine = !!game.hotelGroup;
+    things.push({ key: "hotelsHq", depth: x + y + 1, node: <g key="hotelsHq"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={40} color={mine ? "#3f6fb5" : "#e6e9f2"} /><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={3} z={40} color="#f4f1ea" /></g> });
+    pins.push({ key: "pHotels", x: x + 0.5, y: y + 0.5, z: 52, icon: "🏨", tone: mine ? "dark" : "light", label: mine ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
   }
   if (city === (game.hqCity ?? game.startCity)) {
     const [x, y] = lm("law");

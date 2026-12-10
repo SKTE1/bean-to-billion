@@ -6,6 +6,7 @@ import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
+import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { diningUpstream, closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
@@ -321,6 +322,7 @@ export function migrateState(s: GameState): GameState {
   }
   if (s.schemaVersion === 26) s.schemaVersion = 27;
   if (s.schemaVersion === 27) s.schemaVersion = 28;
+  if (s.schemaVersion === 28) s.schemaVersion = 29;
   s.boardResults ??= [];
   return s;
 }
@@ -589,6 +591,14 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
     case "propertyUpstream": { if (state.property) state.property.upstream = d.on; return; }
+    case "foundHotels": { const err = foundHotels(state, d.name, d.capital, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "hotels", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "fundHotels": { const err = fundHotels(state, d.amount); if (err) warn(err); return; }
+    case "buyHotelLand": { const err = buyHotelLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "buildHotel": { const err = buildHotel(state, d.hotelId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "setHotel": { const err = setHotel(state, d.hotelId, d.patch); if (err) warn(err); return; }
+    case "hireHotelGm": { const err = hireHotelGm(state, d.hotelId, d.candidateId); if (err) warn(err); return; }
+    case "addFacility": { const err = addFacility(state, d.hotelId, d.facility, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "hotelsUpstream": { if (state.hotelGroup) state.hotelGroup.upstream = d.on; return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
     case "answerSuit": { const err = answerSuit(state, d.suitId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
@@ -722,6 +732,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const cashStart = company.ledger.cash;
   const diningCashStart = state.dining ? state.entities[state.dining.companyId]?.ledger.cash ?? 0 : 0;
   const propCashStart = state.property ? state.entities[state.property.companyId]?.ledger.cash ?? 0 : 0;
+  const hotelCashStart = state.hotelGroup ? state.entities[state.hotelGroup.companyId]?.ledger.cash ?? 0 : 0;
   const startLedger = { ...company.ledger };
   const walletStart = state.entities[state.holdingId]?.ledger.cash ?? 0;
   const prevNetProfit = company.credit?.weekly.at(-1)?.profit ?? 0;
@@ -780,7 +791,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   const diningPnl = runRestaurants(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const { pnl: propPnl, intraRent } = runProperties(state, rng.demand, (t, tone, x) => news(t, tone, x));
-  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : {});
+  const hotelPnl = runHotels(state, rng.demand, (t, tone, x) => news(t, tone, x));
+  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : {});
   // End of week: restaff, restock, revalue.
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
@@ -818,7 +830,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }
   }
-  if (endOfQuarter) { diningUpstream(state, (t, tone) => news(t, tone)); propertyUpstream(state, (t, tone) => news(t, tone)); }
+  if (endOfQuarter) { diningUpstream(state, (t, tone) => news(t, tone)); propertyUpstream(state, (t, tone) => news(t, tone)); hotelsUpstream(state, (t, tone) => news(t, tone)); }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
   // Solvency
@@ -854,6 +866,11 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       const pre = preTaxProfitOf(diningPnl);
       updateCredit(dco, state.week, { revenue: -((diningPnl.revenue ?? 0) + (diningPnl.other_income ?? 0)), ebitda: pre + (diningPnl.interest ?? 0) + (diningPnl.depreciation ?? 0), interest: diningPnl.interest ?? 0, negCash: dco.ledger.cash < 0, profit: profitOf(diningPnl) }, () => {});
     }
+    const hco = state.hotelGroup ? state.entities[state.hotelGroup.companyId] : undefined;
+    if (hco) {
+      const pre = preTaxProfitOf(hotelPnl);
+      updateCredit(hco, state.week, { revenue: -((hotelPnl.revenue ?? 0) + (hotelPnl.other_income ?? 0)), ebitda: pre + (hotelPnl.interest ?? 0) + (hotelPnl.depreciation ?? 0), interest: hotelPnl.interest ?? 0, negCash: hco.ledger.cash < 0, profit: profitOf(hotelPnl) }, () => {});
+    }
     const pco = state.property ? state.entities[state.property.companyId] : undefined;
     if (pco) {
       const pre = preTaxProfitOf(propPnl);
@@ -885,7 +902,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickGrowth(state, (t, tone) => news(t, tone));
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
   state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);
-  recordStats(state, -(weekPnl.revenue ?? 0) - (diningPnl.revenue ?? 0) - (propPnl.revenue ?? 0) - intraRent, profitOf(weekPnl) + profitOf(diningPnl) + profitOf(propPnl), weekNews);
+  recordStats(state, -(weekPnl.revenue ?? 0) - (diningPnl.revenue ?? 0) - (propPnl.revenue ?? 0) - (hotelPnl.revenue ?? 0) - intraRent, profitOf(weekPnl) + profitOf(diningPnl) + profitOf(propPnl) + profitOf(hotelPnl), weekNews);
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
   const reportWeek = state.week;
@@ -900,6 +917,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const subs = [
     { e: state.dining ? state.entities[state.dining.companyId] : undefined, pnl: diningPnl, start: diningCashStart, icon: "🍽️" },
     { e: state.property ? state.entities[state.property.companyId] : undefined, pnl: propPnl, start: propCashStart, icon: "🏢" },
+    { e: state.hotelGroup ? state.entities[state.hotelGroup.companyId] : undefined, pnl: hotelPnl, start: hotelCashStart, icon: "🏨" },
   ].filter((x): x is { e: Entity; pnl: Partial<Record<Account, Cents>>; start: Cents; icon: string } => !!x.e);
   let group: WeekReport["group"];
   if (subs.length) {

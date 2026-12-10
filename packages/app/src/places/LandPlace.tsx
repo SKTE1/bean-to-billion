@@ -2,6 +2,7 @@ import { CITIES, type BestUse, type DistrictKind, type LandPlot } from "@b2b/eng
 import { useApp } from "../store";
 import { KINDS, LAYOUTS, LAYOUTS_FOR, TRANSFER_TAX, demandFor, designForecast, propertyCo, type BuildingKind } from "@b2b/engine";
 import { DemandCard } from "./PropertyPlace";
+import { BuyHotelLand, HotelIdea } from "./HotelPlace";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { usd0 } from "../lib/format";
 
@@ -29,9 +30,10 @@ export function PlotPlace({ plotId }: { plotId: string }) {
   const d = game.districts[plot.districtId]!;
   return (
     <PlaceFrame title={plot.address} subtitle={`${d.name} · ${plot.sizeM2.toLocaleString("en-US")} m² of land`} icon="🏗️"
-      footer={<BuyLand plotId={plot.id} price={plot.price} />}>
+      footer={<div className="stack" style={{ gap: 8 }}><BuyLand plotId={plot.id} price={plot.price} /><BuyHotelLand plot={plot} /></div>}>
       <section className="stack">
         <QuickIdeas plot={plot} />
+        <HotelIdea plot={plot} />
         <div className="card">
           <div className="row between small"><span className="muted">Asking price</span><b>{usd0(plot.price)}</b></div>
           <div className="row between small"><span className="muted">Per m²</span><span>{usd0(Math.round(plot.price / plot.sizeM2))}</span></div>

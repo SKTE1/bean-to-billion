@@ -5,13 +5,14 @@ import type { Counsel, Deductible, InsuranceState, LegalState, PolicyId } from "
 import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
 import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyState } from "./property";
+import type { FacilityId, Hotel, HotelDesign, HotelPatch, HotelState } from "./hotel";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -54,7 +55,7 @@ export interface Entity {
   id: EntityId;
   name: string;
   kind: "holding" | "company";
-  sector: "holding" | "coffee" | "dining" | "property";
+  sector: "holding" | "coffee" | "dining" | "property" | "hotels";
   hqCity: CityId;
   /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
@@ -662,6 +663,8 @@ export interface GameState {
   /** Your restaurant company (a subsidiary of the coffee company). */
   dining?: DiningState;
   property?: PropertyState;
+  hotelGroup?: HotelState;
+  hotels?: Record<string, Hotel>;
   buildings?: Record<string, Building>;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
@@ -775,6 +778,14 @@ export type Decision =
   | { type: "takeMortgage"; amount: Cents }
   | { type: "repayMortgage"; amount: Cents }
   | { type: "propertyUpstream"; on: boolean }
+  | { type: "foundHotels"; name: string; capital: Cents }
+  | { type: "fundHotels"; amount: Cents }
+  | { type: "buyHotelLand"; plotId: string }
+  | ({ type: "buildHotel"; hotelId: string; name?: string } & HotelDesign)
+  | { type: "setHotel"; hotelId: string; patch: HotelPatch }
+  | { type: "hireHotelGm"; hotelId: string; candidateId: string | null }
+  | { type: "addFacility"; hotelId: string; facility: FacilityId }
+  | { type: "hotelsUpstream"; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
