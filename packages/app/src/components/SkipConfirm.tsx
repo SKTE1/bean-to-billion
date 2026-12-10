@@ -8,7 +8,8 @@ export function SkipConfirm({ onClose, onSkip }: { onClose: () => void; onSkip: 
   const [never, setNever] = useState(false);
   const own = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
   const startups = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) > 0).length;
-  const meetings = own + startups;
+  const listed = Object.values(game.exchange?.companies ?? {}).filter((x) => x.board.meeting && x.seated && (x.holders[game.holdingId] ?? 0) > 0).length;
+  const meetings = own + startups + listed;
   const events = game.pendingEvents?.length ?? 0;
   const waiting = [
     meetings ? `${meetings} board meeting${meetings === 1 ? "" : "s"} wait${meetings === 1 ? "s" : ""} for your vote.` : null,

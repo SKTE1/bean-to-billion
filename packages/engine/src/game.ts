@@ -16,6 +16,7 @@ import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { newBoard, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups } from "./startups";
+import { newExchange, runExchange, tradeShares } from "./exchange";
 import { FARM_HA, ORIGINS, buildRoastery, buyPlantation, newSupply, planRoastery, runFarms, runRoastery, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
@@ -126,6 +127,7 @@ export function newGame(opts: NewGameOptions): GameState {
   const staffRng = new Rng(state.rng.staff!);
   for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, opts.startCity, staffRng));
   state.rng.staff = staffRng.state;
+  state.exchange = newExchange(state);
   state.news.push({ week: 0, tone: "neutral", text: `${opts.companyName} is founded in ${CITIES[opts.startCity].name} with ${"$60,000"} of savings. Find a location to open your first café.` });
   state.boards[mainCompanyId] = newBoard(mainCompanyId, 0);
   return state;
@@ -256,6 +258,10 @@ export function migrateState(s: GameState): GameState {
     s.startups = {};
     s.hub = newHub(s.week);
     s.schemaVersion = 18;
+  }
+  if (s.schemaVersion === 18) {
+    s.exchange = newExchange(s);
+    s.schemaVersion = 19;
   }
   s.boardResults ??= [];
   return s;
@@ -490,6 +496,7 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); news("🏛️ Added to the board's agenda."); return; }
     case "setBoardAutoVote": { const b = state.boards[d.companyId] ?? state.startups?.[d.companyId]?.board; if (b) b.autoVote = d.on; return; }
+    case "tradeShares": { const err = tradeShares(state, d.companyId, d.trade, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "investStartup": { const err = investInStartup(state, d.startupId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "startResearch": {
       const err = startResearch(state, d.id);
@@ -732,6 +739,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     }, (t, tone) => news(t, tone));
   }
   runStartups(state, (t, tone, x) => news(t, tone, x));
+  runExchange(state, (t, tone, x) => news(t, tone, x));
   runBoards(state, (t, tone, x) => news(t, tone, x));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));

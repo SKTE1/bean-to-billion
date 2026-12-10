@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { LEANING_TEXT, MEETING_EVERY, SEATS, agendaOptions, boardName, boardOf, directorsOf, tally, yourSeats, type BoardDecision, type GameState } from "@b2b/engine";
+import { LEANING_TEXT, MEETING_EVERY, agendaOptions, seatsOf, boardName, boardOf, directorsOf, tally, yourSeats, type BoardDecision, type GameState } from "@b2b/engine";
 
-const stakeOfAny = (g: GameState, id: string) => { const st = g.startups?.[id]; const sh = st ? st.shareholders : g.entities[id]!.shareholders; const n = st ? st.sharesOutstanding : g.entities[id]!.sharesOutstanding; return (sh[g.holdingId] ?? 0) / n; };
+const stakeOfAny = (g: GameState, id: string) => { const lc = g.exchange?.companies[id]; if (lc) return (lc.holders[g.holdingId] ?? 0) / lc.shares; const st = g.startups?.[id]; const sh = st ? st.shareholders : g.entities[id]!.shareholders; const n = st ? st.sharesOutstanding : g.entities[id]!.sharesOutstanding; return (sh[g.holdingId] ?? 0) / n; };
 import { useApp } from "../store";
 import { Toggle } from "./ShopCards";
 
@@ -22,7 +22,7 @@ export function BoardCard({ companyId }: { companyId: string }) {
   const requested = b.requested ? agendaOptions(game, companyId).find((o) => o.kind === b.requested)?.title : null;
   return (
     <div className={`card ${m ? "highlight" : ""}`}>
-      <div className="row between"><strong>🏛️ Board of directors</strong><span className="tiny muted">You hold {seats} of {SEATS} seats</span></div>
+      <div className="row between"><strong>🏛️ Board of directors</strong><span className="tiny muted">You hold {seats} of {seatsOf(game, companyId)} seats</span></div>
       <div className="seats">
         {Array.from({ length: seats }, (_, i) => <span key={`y${i}`} className="seat you" title="Your seat">You</span>)}
         {dirs.map((d) => <span key={d.id} className="seat" title={`${d.name} · ${LEANING_TEXT[d.leaning]}`}>{initials(d.name)}</span>)}

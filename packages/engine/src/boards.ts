@@ -12,6 +12,7 @@ import { buildRoastery, roasteryBuildCost } from "./supply";
 import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
 import { applyStartupDecision, bump as applyBump, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
+import { LISTED_SEATS, LISTED_SEAT_FROM, applyListedBump, buildListedDecision, fairPrice, listedAgenda, listedEffect, listedMeetingKinds, listedOf, listedSeats, listedSituation, listedStakes, marketCap, yourStake } from "./exchange";
 import type { BeanTier, BoardOutcome, PendingEffect, CityId, Entity, ExecRole, GameState, NewsItem, Shop, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -66,12 +67,16 @@ export const LEANING_TEXT: Record<Leaning, string> = {
 // ───────────────────────── Seats & directors ─────────────────────────
 
 export const startupOf = (s: GameState, id: string): Startup | undefined => s.startups?.[id];
-export const boardOf = (s: GameState, id: string): CompanyBoard | undefined => s.boards?.[id] ?? startupOf(s, id)?.board;
-export const boardName = (s: GameState, id: string) => s.entities[id]?.name ?? startupOf(s, id)?.name ?? id;
+export const boardOf = (s: GameState, id: string): CompanyBoard | undefined => s.boards?.[id] ?? startupOf(s, id)?.board ?? listedOf(s, id)?.board;
+export const boardName = (s: GameState, id: string) => s.entities[id]?.name ?? startupOf(s, id)?.name ?? listedOf(s, id)?.name ?? id;
+/** Seats on this board: 7 for a listed company, 5 otherwise. */
+export const seatsOf = (s: GameState, id: string) => (listedOf(s, id) ? LISTED_SEATS : SEATS);
 
 export function yourSeats(s: GameState, companyId: string): number {
   const st = startupOf(s, companyId);
   if (st) return startupSeats(s, st);
+  const lc = listedOf(s, companyId);
+  if (lc) return listedSeats(s, lc);
   const co = s.entities[companyId]!;
   return Math.max(1, Math.min(SEATS, Math.round(stakeOf(co, s.holdingId) * SEATS)));
 }
@@ -81,9 +86,11 @@ const hashOf = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0))
 
 /** Directors in the seats you don't hold: investors with a board seat first. */
 export function directorsOf(s: GameState, companyId: string): Director[] {
-  const free = SEATS - yourSeats(s, companyId);
+  const free = seatsOf(s, companyId) - yourSeats(s, companyId);
   const st = startupOf(s, companyId);
   if (st) return st.directors.slice(0, free);
+  const lc = listedOf(s, companyId);
+  if (lc) return lc.directors.slice(0, free);
   const out: Director[] = [];
   for (const inv of s.ownership.investors.filter((x) => x.boardSeat)) {
     if (out.length >= free) break;
@@ -113,7 +120,7 @@ export function tally(s: GameState, companyId: string, dec: BoardDecision, choic
   const mine = yourSeats(s, companyId);
   const votes = directorsOf(s, companyId).map((director) => ({ director, agrees: directorPick(director, dec, choice) === choice }));
   const forSeats = mine + votes.filter((v) => v.agrees).length;
-  const againstSeats = SEATS - forSeats;
+  const againstSeats = seatsOf(s, companyId) - forSeats;
   return { forSeats, againstSeats, passed: forSeats > againstSeats, votes };
 }
 
@@ -636,6 +643,8 @@ export function newBoard(companyId: string, week: number): CompanyBoard {
 export function agendaOptions(s: GameState, companyId: string = s.mainCompanyId) {
   const st = startupOf(s, companyId);
   if (st) return startupAgenda(s, st);
+  const lc = listedOf(s, companyId);
+  if (lc) return listedAgenda(s, lc);
   return (Object.keys(DEFS) as DecisionKind[]).map((kind) => {
     const d = DEFS[kind];
     const blocked = d.blocked(s);
@@ -646,14 +655,19 @@ export function agendaOptions(s: GameState, companyId: string = s.mainCompanyId)
 function makeDecision(s: GameState, kind: string, rng: Rng, yours = false, companyId = s.mainCompanyId): BoardDecision {
   const st = startupOf(s, companyId);
   if (st) return buildStartupDecision(s, st, kind, yours);
+  const lc = listedOf(s, companyId);
+  if (lc) return buildListedDecision(s, lc, kind, yours);
   return { id: `bd${s.nextId++}`, kind, ...DEFS[kind as DecisionKind].build(s, rng), ...(yours ? { yours } : {}) };
 }
 
 export function openMeeting(s: GameState, board: CompanyBoard, special = false): Meeting {
   const rng = Rng.fromSeed(s.seed, `board:${board.companyId}:${s.week}`);
   const st = startupOf(s, board.companyId);
-  const kinds: string[] = st ? startupMeetingKinds(s, st, rng) : [];
-  if (!st) {
+  const lc = listedOf(s, board.companyId);
+  // A seat you earned (5%+) takes effect at this meeting.
+  if (lc) lc.seated = yourStake(s, lc) >= LISTED_SEAT_FROM;
+  const kinds: string[] = st ? startupMeetingKinds(s, st, rng) : lc ? listedMeetingKinds(s, lc, rng) : [];
+  if (!st && !lc) {
   const pool = (Object.keys(DEFS) as DecisionKind[]).filter((k) => !DEFS[k].blocked(s) && k !== board.requested);
   const n = rng.int(1, 2);
   for (let i = 0; i < n && pool.length; i++) {
@@ -681,9 +695,11 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
   if (!board || !m) return "No meeting is open.";
   const co = s.entities[companyId];
   const st = startupOf(s, companyId);
-  const quiet = !!st && !yourSeats(s, companyId) && !(st.shareholders[s.holdingId] ?? 0);
+  const lc = listedOf(s, companyId);
+  const holds = st ? (st.shareholders[s.holdingId] ?? 0) > 0 : lc ? (lc.holders[s.holdingId] ?? 0) > 0 : true;
+  const quiet = (!!st || !!lc) && !yourSeats(s, companyId) && !holds;
   const lines: string[] = [];
-  const show = !quiet && (!st || yourSeats(s, companyId) > 0 || (st.shareholders[s.holdingId] ?? 0) > 0);
+  const show = !quiet;
   m.decisions.forEach((d, i) => {
     const mine = choices?.[i] ?? d.pick;
     const t = tally(s, companyId, d, mine);
@@ -697,6 +713,9 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
     if (st) {
       const b = applyStartupDecision(s, st, d, chosen, say, fit);
       if (b) effect.bump = b;
+    } else if (lc) {
+      const b = listedEffect(lc, d.kind, chosen, fit);
+      if (b) effect.listed = b;
     } else {
       DEFS[d.kind as DecisionKind].apply(s, co!, d, chosen, say);
       effect.mood = fit * 0.05;
@@ -723,9 +742,12 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
 export function situationFit(s: GameState, companyId: string, tags: Tag[], rng: Rng): number {
   const st = startupOf(s, companyId);
   let tight: boolean, room: boolean, people: boolean, demand: boolean;
+  const lc = listedOf(s, companyId);
   if (st) {
     const w = runwayWeeks(st);
     tight = w < 20; room = w > 45; people = st.team < 45; demand = st.market >= 55 && st.product >= 50;
+  } else if (lc) {
+    ({ tight, room, people, demand } = listedSituation(lc));
   } else {
     const cw = cashWeeks(s);
     tight = cw < 8; room = cw > 26; people = ownOpen(s).length > 0 && satisfaction(s) < 0.6; demand = util(s) > 0.75 || (valuation(s).growth ?? 0) > 0.03;
@@ -744,16 +766,18 @@ export function situationFit(s: GameState, companyId: string, tags: Tag[], rng: 
 export function companyValue(s: GameState, companyId: string): Cents {
   const st = startupOf(s, companyId);
   if (st) return st.status === "active" ? startupValue(st) : (st.exit?.value ?? 0);
+  const lc = listedOf(s, companyId);
+  if (lc) return marketCap(lc);
   return valuation(s).equity;
 }
 export function companyLogo(s: GameState, companyId: string): { icon: string; color: string } {
   const st = startupOf(s, companyId);
-  return st ? logoOf(st) : { icon: "☕", color: "#c8873a" };
+  return st ? logoOf(st) : listedOf(s, companyId)?.logo ?? { icon: "☕", color: "#c8873a" };
 }
 
-/** Listed companies take 1–2 weeks before the market prices a decision in (none yet: the exchange comes in M5c). */
-function listedCompany(_s: GameState, _companyId: string): boolean {
-  return false;
+/** Listed companies take 1–2 weeks before the market prices a decision in. */
+function listedCompany(s: GameState, companyId: string): boolean {
+  return !!listedOf(s, companyId);
 }
 
 const verdict = (fit: number): BoardOutcome["direction"] => (fit > 0.25 ? "up" : fit < -0.25 ? "down" : "flat");
@@ -776,7 +800,7 @@ function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen
   const o: BoardOutcome = {
     week: s.week, companyId, company: name, logo: companyLogo(s, companyId), question: d.question, choice: label,
     headline, body: `${body} What it does shows in next week's paper.`,
-    votes: `${t.passed ? t.forSeats : SEATS - t.forSeats} of ${SEATS} votes.`, voted, outvoted, valueBefore: value, valueAfter: value, direction,
+    votes: `${t.passed ? t.forSeats : seatsOf(s, companyId) - t.forSeats} of ${seatsOf(s, companyId)} votes.`, voted, outvoted, valueBefore: value, valueAfter: value, direction,
   };
   (s.boardResults ??= []).push(o);
 }
@@ -793,10 +817,18 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     if (!board) continue;
     const before = companyValue(s, p.companyId);
     const metersBefore = st ? (startupMeters(st) as unknown as Record<string, number>) : null;
+    const lc = listedOf(s, p.companyId);
     if (st && p.bump) applyBump(st, p.bump);
-    if (!st && p.mood) board.mood = Math.max(-0.2, Math.min(0.2, (board.mood ?? 0) + p.mood));
+    if (lc && p.listed) {
+      // The market prices the news in: most of the change in fair value at once.
+      const fb = fairPrice(s, lc) * (1 + lc.sentiment);
+      applyListedBump(lc, p.listed);
+      const fa = fairPrice(s, lc) * (1 + lc.sentiment);
+      if (fb > 0) lc.price = Math.max(50, Math.round(lc.price * Math.pow(fa / fb, 0.7)));
+    }
+    if (!st && !lc && p.mood) board.mood = Math.max(-0.2, Math.min(0.2, (board.mood ?? 0) + p.mood));
     const after = companyValue(s, p.companyId);
-    const held = st ? (st.shareholders[s.holdingId] ?? 0) > 0 : true;
+    const held = st ? (st.shareholders[s.holdingId] ?? 0) > 0 : lc ? (lc.holders[s.holdingId] ?? 0) > 0 : true;
     if (!held) continue;
     const name = boardName(s, p.companyId);
     const change = before > 0 ? (after - before) / before : 0;
@@ -813,7 +845,7 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     const headline = dir === "up" ? `${name}: "${p.choice}" pays off` : dir === "down" ? `${name}: "${p.choice}" backfires` : `${name}: "${p.choice}"`;
     say(`🏛️ ${headline}. ${reaction}`, dir === "down" ? "bad" : dir === "up" ? "good" : "neutral", {
       headline, body: [`${p.question}`, reaction, ...moved].join(" "), company: name, logo: companyLogo(s, p.companyId), tag: st ? undefined : "Your company",
-      badge: p.voted ? "vote" : "hold", section: st ? "startups" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}),
+      badge: p.voted ? "vote" : "hold", section: st ? "startups" : lc ? "markets" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
     });
   }
 }
@@ -832,6 +864,7 @@ export function requestItem(s: GameState, companyId: string, kind: string): stri
   const board = boardOf(s, companyId);
   if (!board) return "No board.";
   if (startupOf(s, companyId) && !yourSeats(s, companyId)) return "You need a board seat (10%+) to set the agenda.";
+  if (listedOf(s, companyId) && !yourSeats(s, companyId)) return "You need a board seat (5%+, from the next meeting) to set the agenda.";
   const why = requestBlocked(s, companyId, kind);
   if (why) return why;
   if (board.meeting && board.meeting.decisions.length < 3 && !board.meeting.decisions.some((d) => d.yours)) {
@@ -845,7 +878,7 @@ export function requestItem(s: GameState, companyId: string, kind: string): stri
 
 /** Weekly: open meetings when due, let late ones decide without you. */
 export function allBoards(s: GameState): CompanyBoard[] {
-  return [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active").map((x) => x.board)];
+  return [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active").map((x) => x.board), ...Object.values(s.exchange?.companies ?? {}).map((x) => x.board)];
 }
 
 export function runBoards(s: GameState, say: Say): void {
@@ -854,7 +887,8 @@ export function runBoards(s: GameState, say: Say): void {
   for (const board of allBoards(s)) {
     const st = startupOf(s, board.companyId);
     if (st && st.status !== "active") continue;
-    const absent = !!st && yourSeats(s, board.companyId) === 0;
+    const lcb = listedOf(s, board.companyId);
+    const absent = (!!st || !!lcb) && yourSeats(s, board.companyId) === 0;
     if (board.meeting) {
       board.meeting.weeksLeft -= 1;
       if (absent || board.autoVote || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
@@ -873,7 +907,7 @@ export function runBoards(s: GameState, say: Say): void {
 
 // ───────────────────────── Net worth ─────────────────────────
 
-export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" | "startups" }
+export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" | "startups" | "shares" }
 export function netWorthParts(s: GameState): NetWorthPart[] {
   const co = s.entities[s.mainCompanyId]!;
   const holding = s.entities[s.holdingId]!;
@@ -881,6 +915,7 @@ export function netWorthParts(s: GameState): NetWorthPart[] {
     { id: co.id, label: co.name, value: Math.round(valuation(s).equity * stakeOf(co, s.holdingId)), kind: "company" },
     { id: "wallet", label: "Wallet", value: holding.ledger.cash, kind: "wallet" },
     ...(s.startups && Object.keys(s.startups).length ? [{ id: "startups", label: "Startups", value: startupStakes(s).reduce((a, x) => a + x.value, 0), kind: "startups" as const }] : []),
+    ...(listedStakes(s).length ? [{ id: "shares", label: "Shares", value: listedStakes(s).reduce((a, x) => a + x.value, 0), kind: "shares" as const }] : []),
   ];
 }
 export const netWorth = (s: GameState) => netWorthParts(s).reduce((a, p) => a + p.value, 0);

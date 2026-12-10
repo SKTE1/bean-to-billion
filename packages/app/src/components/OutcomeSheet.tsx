@@ -17,7 +17,7 @@ export function OutcomeSheet({ items }: { items: BoardOutcome[] }) {
   const o = items[i];
   if (!o) return null;
   const next = () => (i + 1 < items.length ? setI(i + 1) : setSheet(null));
-  const isStartup = o.companyId.startsWith("su");
+  const target = o.companyId.startsWith("su") ? { kind: "startup" as const, startupId: o.companyId } : o.companyId.startsWith("lc") ? { kind: "listed" as const, listedId: o.companyId } : null;
   return (
     <div className="outcome" key={i}>
       <div className="outcome-top tiny">{o.company} board decides{items.length > 1 ? ` · ${i + 1} of ${items.length}` : ""}</div>
@@ -29,7 +29,7 @@ export function OutcomeSheet({ items }: { items: BoardOutcome[] }) {
       <p className="outcome-votes">{o.votes}</p>
       {o.outvoted && <p className="outcome-votes warn-text">You were outvoted.</p>}
       <div className="outcome-foot">
-        {isStartup && <button className="btn ghost dark" onClick={() => { setSheet(null); open({ kind: "startup", startupId: o.companyId }); }}>Open {o.company}</button>}
+        {target && <button className="btn ghost dark" onClick={() => { setSheet(null); open(target); }}>Open {o.company}</button>}
         <button className="btn blue grow" onClick={next}>{i + 1 < items.length ? "Next" : "Continue"}</button>
       </div>
     </div>

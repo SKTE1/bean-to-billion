@@ -55,13 +55,13 @@ describe("decisions depend on the moment", () => {
     expect(["up", "flat", "down"]).toContain(o.direction);
     expect(o.valueAfter).toBe(o.valueBefore);
     expect(s.news.some((n) => n.story?.badge === "vote")).toBe(false);
-    expect(s.boardPending?.length).toBe(m.decisions.length);
+    expect(s.boardPending?.filter((p) => p.companyId === st.id).length).toBe(m.decisions.length);
     const week = resolveWeek(s, []);
     expect(week.report.meetings?.length).toBe(m.decisions.length);
     expect(week.state.boardResults).toEqual([]);
     expect(week.report.news.some((n) => n.story?.badge === "vote")).toBe(false);
     const next = resolveWeek(week.state, []);
     expect(next.report.news.some((n) => n.story?.badge === "vote" && n.story.startupId === st.id)).toBe(true);
-    expect(next.state.boardPending).toEqual([]);
+    expect(next.state.boardPending?.filter((p) => p.companyId === st.id)).toEqual([]);
   });
 });

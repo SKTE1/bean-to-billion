@@ -56,7 +56,10 @@ export function WeekReportSheet() {
   const meetings = report.meetings ?? [];
   const shown = section === "top" ? stories.slice(0, 9) : stories.filter((s) => s.section === section);
   const [lead, ...rest] = shown;
-  const tapStory = (s: Story) => { if (s.startupId && game.startups?.[s.startupId]) { close(); open({ kind: "startup", startupId: s.startupId }); } };
+  const tapStory = (s: Story) => {
+    if (s.startupId && game.startups?.[s.startupId]) { close(); open({ kind: "startup", startupId: s.startupId }); }
+    else if (s.listedId && game.exchange?.companies[s.listedId]) { close(); open({ kind: "listed", listedId: s.listedId }); }
+  };
   const sign = (v: number) => `${v >= 0 ? "+" : ""}${usd0(v)}`;
 
   return (

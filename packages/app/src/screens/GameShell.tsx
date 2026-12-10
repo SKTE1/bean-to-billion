@@ -10,6 +10,7 @@ import { SettingsSheet } from "../components/SettingsSheet";
 import { NetWorthSheet } from "../components/NetWorthSheet";
 import { AgendaSheet, MeetingSheet } from "../components/BoardSheets";
 import { OutcomeSheet } from "../components/OutcomeSheet";
+import { ExchangePlace, ListedPlace } from "../places/ExchangePlace";
 import { SkipConfirm } from "../components/SkipConfirm";
 import { usdShort } from "../lib/format";
 import { ShopPlace } from "../places/ShopPlace";
@@ -61,7 +62,8 @@ function PlaceView({ place }: { place: Place }) {
     case "land": return <LandListPlace />;
     case "plot": return <PlotPlace plotId={place.plotId} />;
     case "lease": return <LeasePlace listingId={place.listingId} />;
-    case "exchange": return <LockedPlace which="exchange" />;
+    case "exchange": return <ExchangePlace />;
+    case "listed": return <ListedPlace listedId={place.listedId} />;
     case "hub": return <HubPlace />;
     case "startup": return <StartupPlace startupId={place.startupId} />;
   }

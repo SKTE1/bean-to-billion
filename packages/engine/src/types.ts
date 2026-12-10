@@ -1,10 +1,11 @@
+import type { Exchange, ListedBump, TradeKind } from "./exchange";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -558,6 +559,7 @@ export interface Story {
   /** 0..100: what tops the paper. */
   importance: number;
   startupId?: string;
+  listedId?: string;
 }
 
 export interface PendingEffect {
@@ -570,6 +572,7 @@ export interface PendingEffect {
   outvoted: boolean;
   bump?: Partial<Record<"team" | "product" | "market" | "traction", number>> & { burn?: number; cashWeeks?: number; price?: number; dilute?: number };
   mood?: number;
+  listed?: ListedBump;
 }
 
 /** A board decision: the verdict right after the vote (the effect follows in a later paper). */
@@ -630,6 +633,8 @@ export interface GameState {
   boardResults: BoardOutcome[];
   /** Decision effects that show (and hit the meters/value) in a later week's paper. */
   boardPending?: PendingEffect[];
+  /** The stock exchange (M5c). */
+  exchange?: Exchange;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -714,6 +719,7 @@ export type Decision =
   | { type: "boardVote"; companyId: string; choices: number[] | null }
   | { type: "requestBoardItem"; companyId: string; kind: string }
   | { type: "investStartup"; startupId: string; how: InvestKind }
+  | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }

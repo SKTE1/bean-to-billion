@@ -137,7 +137,7 @@ export function HubPlace() {
       </div>
       {tab === "rounds" ? (
         <section className="stack">
-          <p className="tiny muted">Founders pitch every {DEMO_EVERY} weeks. Buy a 5% or 10% package, or keep your share as a startup raises again. Your money is locked until it's sold or lists. Good meters mean a higher value, and a round only fills if investors like the score.</p>
+          <p className="tiny muted">Founders pitch every {DEMO_EVERY} weeks. Buy a 5%, 10% or 15% package, or keep your share as a startup raises again. Your money is locked until it's sold or lists. Good meters mean a higher value, and a round only fills if investors like the score.</p>
           {!rounds.length && <p className="small muted">No rounds open. Next demo day in {demoIn} weeks.</p>}
           {rounds.map((st) => <RoundCard key={st.id} st={st} />)}
         </section>

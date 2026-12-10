@@ -207,7 +207,7 @@ function buildScene(game: GameState, city: string) {
   {
     const [x, y] = lm("exchange");
     things.push({ key: "exchange", depth: x + y + 1, node: <g key="exchange"><IsoBox x={x + 0.05} y={y + 0.05} w={0.9} d={0.9} h={28} color="#e7e2d6" /><IsoBox x={x} y={y} w={1} d={1} h={4} z={28} color="#9a9488" /></g> });
-    pins.push({ key: "pExchange", x: x + 0.5, y: y + 0.5, z: 40, icon: "📈", tone: "locked", label: "Exchange", place: { kind: "exchange" } });
+    pins.push({ key: "pExchange", x: x + 0.5, y: y + 0.5, z: 40, icon: "📈", tone: "light", label: "Exchange", place: { kind: "exchange" } });
   }
   {
     const [x, y] = lm("hub");
