@@ -301,6 +301,10 @@ export function migrateState(s: GameState): GameState {
     s.schemaVersion = 23;
   }
   if (s.schemaVersion === 23) s.schemaVersion = 24;
+  if (s.schemaVersion === 24) {
+    if (s.funds && Object.keys(s.funds).length) s.fundHouse ??= { city: s.hqCity ?? s.startCity, since: s.week };
+    s.schemaVersion = 25;
+  }
   s.boardResults ??= [];
   return s;
 }
@@ -547,7 +551,7 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "goPublic": { const err = goPublic(state, d.float, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyRest": { const err = buyRest(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
-    case "launchFund": { const err = launchFund(state, d.commit, d.settings, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "launchFund": { const err = launchFund(state, d.commit, d.settings, (t, tone, x) => news(t, tone, x), d.city); if (err) warn(err); return; }
     case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
     case "endFundInvesting": { const err = endInvesting(state, d.fundId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "mergeCompany": { const err = mergeIntoGroup(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }

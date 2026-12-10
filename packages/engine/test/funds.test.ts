@@ -30,6 +30,7 @@ describe("fund manager", () => {
     expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(cash0 - q.yourCommit);
     expect(f.lps.reduce((a, l) => a + l.commit, 0) + f.yourCommit).toBe(f.size);
     expect(fundBlocked(s)).toMatch(/still investing/);
+    expect(s.fundHouse?.city).toBe(s.hqCity ?? s.startCity);
     for (let i = 0; i < 26; i++) s = resolveWeek(s, []).state;
     const g = s.funds![f.id]!;
     expect(g.feesEarned).toBeGreaterThan(0);

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { CARRY, FUND_COMMITS, LP_TEXT, MGMT_FEE, fundBlocked, fundHoldings, fundNav, launchQuote, multiple, standing, yourFundValue, type Fund, type FundRisk, type FundSettings, type FundSpeed, type FundTarget } from "@b2b/engine";
 import { useApp } from "../store";
+import { PlaceFrame } from "../components/PlaceFrame";
+import { CITIES, type CityId } from "@b2b/engine";
 import { usdShort } from "../lib/format";
 
 const TARGETS: [FundTarget, string][] = [["startups", "Startups"], ["listed", "Listed"], ["both", "Both"]];
@@ -42,12 +44,14 @@ function LaunchCard() {
   const act = useApp((s) => s.act);
   const [commit, setCommit] = useState(FUND_COMMITS[1]!);
   const [settings, setSettings] = useState<FundSettings>({ target: "both", risk: "balanced", deploy: 0.9, speed: "normal", on: true });
+  const city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
   const why = fundBlocked(game);
   const q = launchQuote(game, commit);
   const n = Object.keys(game.funds ?? {}).length;
   return (
     <div className="card">
       <strong>🏦 Raise {n ? "your next fund" : "a fund"}</strong>
+      {!game.fundHouse && <p className="tiny">📍 Your fund house will open here in {CITIES[city].name}. Later funds start from the same office.</p>}
       <p className="tiny muted">Pension funds and trusts give your company money to invest. It buys for 2 years, then sells over 3 and pays everyone back. Your company earns {Math.round(MGMT_FEE * 100)}% a year to run it and {Math.round(CARRY * 100)}% of the gains. Its stakes count toward your board seats.</p>
       {why ? <p className="small">🔒 {why}</p> : (
         <>
@@ -57,7 +61,7 @@ function LaunchCard() {
           <div className="row between small"><span className="muted">From your company</span><span>{usdShort(q.yourCommit)}</span></div>
           <div className="row between small"><span className="muted">Fee to your company a year</span><span className="pos">+{usdShort(q.feePerYear)}</span></div>
           <SettingsRows s={settings} set={(p) => setSettings({ ...settings, ...p })} />
-          <button className="btn primary" onClick={() => { if (confirm(`Raise a ${usdShort(q.size)} fund? Your company puts in ${usdShort(q.yourCommit)}.`)) act({ type: "launchFund", commit, settings }); }}>Raise the fund · {usdShort(q.size)}</button>
+          <button className="btn primary" onClick={() => { if (confirm(`Raise a ${usdShort(q.size)} fund? Your company puts in ${usdShort(q.yourCommit)}.`)) act({ type: "launchFund", commit, settings, city }); }}>Raise the fund · {usdShort(q.size)}</button>
         </>
       )}
     </div>
@@ -119,8 +123,18 @@ function FundCard({ f }: { f: Fund }) {
   );
 }
 
-/** Office → Funds: run money for outside investors. */
-export function FundsDept() {
+/** The fund house pin: run money for outside investors. */
+export function FundsPlace() {
+  const game = useApp((s) => s.game)!;
+  const name = `${game.entities[game.mainCompanyId]!.name.replace(/[.\s]+$/, "")} Capital`;
+  return (
+    <PlaceFrame title={game.fundHouse ? name : "Fund offices"} subtitle={game.fundHouse ? `Your fund house in ${CITIES[game.fundHouse.city].name} · since week ${game.fundHouse.since}` : "Space for a fund manager"} icon="💼">
+      <FundsDept />
+    </PlaceFrame>
+  );
+}
+
+function FundsDept() {
   const game = useApp((s) => s.game)!;
   const funds = Object.values(game.funds ?? {}).sort((a, b) => b.number - a.number);
   const live = funds.filter((f) => f.phase !== "closed");

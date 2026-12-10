@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FundsPlace } from "../places/FundsDept";
 import { CITIES, START_YEAR } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { CityView } from "../components/CityView";
@@ -63,6 +64,7 @@ function PlaceView({ place }: { place: Place }) {
     case "plot": return <PlotPlace plotId={place.plotId} />;
     case "lease": return <LeasePlace listingId={place.listingId} />;
     case "exchange": return <ExchangePlace />;
+    case "funds": return <FundsPlace />;
     case "listed": return <ListedPlace listedId={place.listedId} />;
     case "hub": return <HubPlace />;
     case "startup": return <StartupPlace startupId={place.startupId} />;

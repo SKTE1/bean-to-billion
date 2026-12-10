@@ -18,11 +18,12 @@ const ZONES: Zone[][] = [
 ];
 
 /** Fixed landmark lots: [blockX, blockY, cellX, cellY]. */
-const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub", [number, number, number, number]> = {
+const LANDMARKS: Record<"office" | "bank" | "exchange" | "hub" | "fund", [number, number, number, number]> = {
   office: [2, 1, 1, 1],
   bank: [3, 0, 0, 2],
   exchange: [2, 0, 1, 1],
   hub: [0, 1, 1, 1],
+  fund: [2, 2, 2, 0],
 };
 
 const PALETTE: Record<DistrictKind, { walls: string[]; h: [number, number] }> = {
@@ -213,6 +214,13 @@ function buildScene(game: GameState, city: string) {
     const [x, y] = lm("hub");
     things.push({ key: "hub", depth: x + y + 1, node: <IsoBox key="hub" x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={20} color="#d9e8dc" /> });
     pins.push({ key: "pHub", x: x + 0.5, y: y + 0.5, z: 32, icon: "🚀", tone: "light", label: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length || undefined, place: { kind: "hub" } });
+  }
+
+  if (!game.fundHouse || game.fundHouse.city === city) {
+    const [x, y] = lm("fund");
+    const mine = !!game.fundHouse;
+    things.push({ key: "fund", depth: x + y + 1, node: <g key="fund"><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={30} color={mine ? "#2f3d55" : "#dfe4ea"} /><IsoBox x={x + 0.1} y={y + 0.1} w={0.8} d={0.8} h={3} z={30} color="#c9a227" /></g> });
+    pins.push({ key: "pFund", x: x + 0.5, y: y + 0.5, z: 42, icon: "💼", tone: mine ? "dark" : "light", label: mine ? "Fund house" : "Fund offices", place: { kind: "funds" } });
   }
 
   things.sort((a, b) => a.depth - b.depth);

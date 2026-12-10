@@ -4,7 +4,7 @@ import { post } from "./ledger";
 import { valuation } from "./ownership";
 import { LISTED_SECTORS, NO_SEAT_CAP, fairPrice, yourShares, type ListedCo } from "./exchange";
 import { roundBar, score, stakeIn, startupValue, type Startup } from "./startups";
-import type { GameState, NewsItem, Story } from "./types";
+import type { CityId, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
@@ -108,9 +108,13 @@ export function launchQuote(s: GameState, commitPct: number) {
   return { size, yourCommit: roundTo(size * commitPct), fromOthers: size - roundTo(size * commitPct), feePerYear: Math.round(size * MGMT_FEE) };
 }
 
-export function launchFund(s: GameState, commitPct: number, settings: FundSettings, say: Say): string | null {
+/** Where your fund company sits: set by the first fund. */
+export const fundHouseCity = (s: GameState): CityId | null => s.fundHouse?.city ?? null;
+
+export function launchFund(s: GameState, commitPct: number, settings: FundSettings, say: Say, city?: CityId): string | null {
   const why = fundBlocked(s);
   if (why) return why;
+  if (s.fundHouse && city && city !== s.fundHouse.city) return "Your fund house is in another city; new funds start there.";
   if (!FUND_COMMITS.includes(commitPct)) return "Pick 5%, 10% or 20%.";
   const q = launchQuote(s, commitPct);
   const co = s.entities[s.mainCompanyId]!;
@@ -129,6 +133,7 @@ export function launchFund(s: GameState, commitPct: number, settings: FundSettin
     return { name: rng.pick(LP_NAMES[kind]), kind, commit, received: 0 };
   });
   post(co, [["investments", q.yourCommit], ["cash", -q.yourCommit]]);
+  s.fundHouse ??= { city: city ?? s.hqCity ?? s.startCity, since: s.week };
   const id = `fund${number}`;
   const name = `${co.name.replace(/[.\s]+$/, "")} Capital ${["I", "II", "III", "IV", "V", "VI"][number - 1] ?? number}`;
   (s.funds ??= {})[id] = {
