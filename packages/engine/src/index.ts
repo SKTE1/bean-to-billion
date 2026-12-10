@@ -32,3 +32,4 @@ export * from "./exchange";
 export * from "./supply";
 export * from "./data/rivals";
 export * from "./ipo";
+export * from "./funds";

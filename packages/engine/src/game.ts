@@ -1,5 +1,6 @@
 import { cents, mulRate, type Cents } from "./money";
 import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
+import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
 import {
@@ -299,6 +300,7 @@ export function migrateState(s: GameState): GameState {
     if (b && b.meeting && !b.meeting.special) b.meeting = null;
     s.schemaVersion = 23;
   }
+  if (s.schemaVersion === 23) s.schemaVersion = 24;
   s.boardResults ??= [];
   return s;
 }
@@ -545,6 +547,9 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "goPublic": { const err = goPublic(state, d.float, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyRest": { const err = buyRest(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "launchFund": { const err = launchFund(state, d.commit, d.settings, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
+    case "endFundInvesting": { const err = endInvesting(state, d.fundId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "mergeCompany": { const err = mergeIntoGroup(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); if (!ownPrivate(state, d.companyId)) news("🏛️ Added to the board's agenda."); return; }
     case "setBoardAutoVote": { const b = state.boards[d.companyId] ?? state.startups?.[d.companyId]?.board; if (b) b.autoVote = d.on; return; }
@@ -796,6 +801,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runExchange(state, (t, tone, x) => news(t, tone, x));
   runOwnListing(state, (t, tone, x) => news(t, tone, x));
   runGroup(state, (t, tone, x) => news(t, tone, x));
+  runFunds(state, (t, tone, x) => news(t, tone, x));
   runBoards(state, (t, tone, x) => news(t, tone, x));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));

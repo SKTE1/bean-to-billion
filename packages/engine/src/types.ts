@@ -1,12 +1,13 @@
 import type { Exchange, ListedBump, ListedCo, TradeKind } from "./exchange";
 import type { OwnListing } from "./ipo";
+import type { Fund, FundSettings } from "./funds";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -642,6 +643,8 @@ export interface GameState {
   ownListing?: OwnListing;
   /** Listed companies you bought outright and added to your group. */
   group?: Record<string, ListedCo>;
+  /** Funds your company runs for outside investors. */
+  funds?: Record<string, Fund>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
@@ -728,6 +731,9 @@ export type Decision =
   | { type: "goPublic"; float: number }
   | { type: "buyRest"; companyId: string }
   | { type: "mergeCompany"; companyId: string }
+  | { type: "launchFund"; commit: number; settings: FundSettings }
+  | { type: "fundSettings"; fundId: string; settings: Partial<FundSettings> }
+  | { type: "endFundInvesting"; fundId: string }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }

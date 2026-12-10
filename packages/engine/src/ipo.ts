@@ -1,4 +1,5 @@
 import { type Cents } from "./money";
+import { fundSellAll } from "./funds";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { MIN_CONTROL, valuation } from "./ownership";
@@ -152,6 +153,7 @@ export function buyRest(s: GameState, companyId: string, say: Say): string | nul
   if (co.ledger.cash < q.cost) return `Your company needs ${fmt(q.cost)} in cash; it has ${fmt(co.ledger.cash)}.`;
   post(co, [["investments", q.cost], ["cash", -q.cost]]);
   c.yourCost += q.cost;
+  fundSellAll(s, c, q.price);
   c.holders = { [s.holdingId]: c.shares };
   c.seated = true;
   say(`🤝 You now own all of ${c.name}: ${fmt(q.cost)} for the last ${pct(q.rest / c.shares)}.`, "good", {

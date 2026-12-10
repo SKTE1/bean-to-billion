@@ -1,4 +1,5 @@
 import { cents, type Cents } from "./money";
+import { fundDividends, fundSharesIn } from "./funds";
 import { Rng } from "./rng";
 import { post } from "./ledger";
 import { gapOf } from "./economy";
@@ -153,7 +154,7 @@ export function fairPrice(s: GameState, c: ListedCo): Cents {
 const marketGap = (s: GameState) => { try { return gapOf(s, "new_york"); } catch { return 0; } };
 
 export function listedSeats(s: GameState, c: ListedCo): number {
-  const k = yourStake(s, c);
+  const k = (yourShares(s, c) + fundSharesIn(s, c.holders)) / c.shares;
   if (!c.seated || k < LISTED_SEAT_FROM) return 0;
   return clamp(Math.round(k * LISTED_SEATS), 1, LISTED_SEATS);
 }
@@ -282,6 +283,7 @@ function report(s: GameState, c: ListedCo, rng: Rng, say: Say): void {
     post(s.entities[s.mainCompanyId]!, [["cash", paid], ["other_income", -paid]]);
     c.yourDividends += paid;
   }
+  fundDividends(s, c, dps);
   if (mine > 0 || Math.abs(surprise) > 0.12) {
     const beat = surprise > 0.02, miss = surprise < -0.02;
     say(`📊 ${c.name} ${beat ? "beats" : miss ? "misses" : "meets"} expectations: profit ${fmt(profit)} on ${fmt(c.revenueQ)} of sales.${dps > 0 && mine > 0 ? ` Your dividend: ${fmt(dps * mine)}.` : ""}`, beat ? "good" : miss ? "bad" : "neutral",

@@ -1,5 +1,6 @@
 import { cents, type Cents } from "./money";
 import { groupValue } from "./ipo";
+import { activeFunds, fundsValue } from "./funds";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES, CITY_ORDER as CITY_IDS } from "./data/cities";
@@ -930,7 +931,7 @@ export function runBoards(s: GameState, say: Say): void {
 
 // ───────────────────────── Net worth ─────────────────────────
 
-export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" | "startups" | "shares" | "group" }
+export interface NetWorthPart { id: string; label: string; value: Cents; kind: "company" | "wallet" | "startups" | "shares" | "group" | "funds" }
 export function netWorthParts(s: GameState): NetWorthPart[] {
   const co = s.entities[s.mainCompanyId]!;
   const holding = s.entities[s.holdingId]!;
@@ -941,6 +942,7 @@ export function netWorthParts(s: GameState): NetWorthPart[] {
     ...(s.startups && Object.keys(s.startups).length ? [{ id: "startups", label: "Startups", value: startupStakes(s).reduce((a, x) => a + x.value, 0), kind: "startups" as const }] : []),
     ...(listedStakes(s).length ? [{ id: "shares", label: "Shares", value: listedStakes(s).reduce((a, x) => a + x.value, 0), kind: "shares" as const }] : []),
     ...(Object.keys(s.group ?? {}).length ? [{ id: "group", label: "Group companies", value: groupValue(s), kind: "group" as const }] : []),
+    ...(activeFunds(s).length ? [{ id: "funds", label: "Funds", value: fundsValue(s), kind: "funds" as const }] : []),
   ];
 }
 export const netWorth = (s: GameState) => netWorthParts(s).reduce((a, p) => a + p.value, 0);

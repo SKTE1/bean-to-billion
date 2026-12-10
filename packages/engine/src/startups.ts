@@ -1,4 +1,5 @@
 import { cents, type Cents } from "./money";
+import { fundBust, fundExit, fundJoinRound, fundSharesIn } from "./funds";
 import { Rng } from "./rng";
 import { post } from "./ledger";
 import type { BoardDecision, BoardFact, BoardOption, CompanyBoard, Director, Leaning, Tag } from "./boards";
@@ -148,7 +149,7 @@ export const meterReading = (st: Startup, id: MeterId) => {
 
 /** Your seats on its board of 5. */
 export function startupSeats(s: GameState, st: Startup): number {
-  const k = stakeIn(st, s.holdingId);
+  const k = ((st.shareholders[s.holdingId] ?? 0) + fundSharesIn(s, st.shareholders)) / st.sharesOutstanding;
   return k < SEAT_FROM ? 0 : Math.max(1, Math.min(5, Math.round(k * 5)));
 }
 
@@ -289,8 +290,10 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
   const sc = score(st);
   const need = roundBar(r.stage);
   const fill = sc >= need ? 1 : sc >= need - 10 ? (sc - need + 10) / 10 : 0;
-  const rest = Math.max(0, Math.round((r.raise - r.youPaid) * fill));
   const pricePerShare = r.preMoney / r.sharesBefore;
+  const open = Math.max(0, Math.round((r.raise - r.youPaid) * fill));
+  const fundIn = fill >= 0.5 ? fundJoinRound(s, st, open, pricePerShare, say) : 0;
+  const rest = open - fundIn;
   const others = `round${r.stage}`;
   if (rest > 0) {
     const sh = Math.round(rest / pricePerShare);
@@ -298,7 +301,7 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
     st.sharesOutstanding += sh;
     st.cash += rest;
   }
-  const raised = r.youPaid + rest;
+  const raised = r.youPaid + rest + fundIn;
   const mine = st.shareholders[s.holdingId] ?? 0;
   if (fill < 0.5) {
     st.raised += raised;
@@ -324,6 +327,7 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
   const k = stakeIn(st, s.holdingId);
   const bonus = exitBonus(s, st);
   const yours = Math.round(value * k * (1 + bonus));
+  fundExit(s, st, value, say);
   st.status = kind;
   st.round = null;
   st.board.meeting = null;
@@ -341,6 +345,7 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
 }
 
 function bust(s: GameState, st: Startup, say: Say): void {
+  fundBust(s, st);
   st.status = "bust";
   st.round = null;
   st.board.meeting = null;

@@ -1,4 +1,4 @@
-import { LISTED_SECTORS, SECTORS, groupCompanies, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+import { LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
@@ -121,6 +121,7 @@ export function NetWorthSheet() {
         <h3>Your other holdings</h3>
         <div className="card">
           <div className="row between small"><span>📈 Listed companies</span><span className="muted">{shares.length} stake{shares.length === 1 ? "" : "s"} · {usdShort(shares.reduce((a, x) => a + x.value, 0))}</span></div>
+          {activeFunds(game).length > 0 && <div className="row between small"><span>🏦 Funds you run</span><span className="muted">{activeFunds(game).length} · your part {usdShort(activeFunds(game).reduce((a, f) => a + yourFundValue(game, f), 0))}</span></div>}
           <div className="row between small"><span>🚀 Startups</span><span className="muted">{stakes.length} stake{stakes.length === 1 ? "" : "s"} · {usdShort(stakes.reduce((a, x) => a + x.value, 0))}</span></div>
         </div>
         {shares.map(({ c, stake, cost, value, gain }) => (
