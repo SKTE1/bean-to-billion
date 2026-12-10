@@ -275,6 +275,14 @@ export function migrateState(s: GameState): GameState {
     for (const st of Object.values(s.startups ?? {})) if (st.round && !st.round.offered) st.round.offered = [0.05, 0.1];
     s.schemaVersion = 20;
   }
+  if (s.schemaVersion === 20) {
+    // Store managers were overpaid: bring existing ones to the new pay scale.
+    for (const sh of Object.values(s.shops)) {
+      const m = sh.manager;
+      if (m && !m.star) m.hourlyWage = Math.round(m.hourlyWage * (1.0 + m.skill * 0.3) / (1.1 + m.skill * 0.4));
+    }
+    s.schemaVersion = 21;
+  }
   s.boardResults ??= [];
   return s;
 }
@@ -336,9 +344,22 @@ function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsIt
       headhunted++;
     }
     if (!best) break;
+    // Hire for the hours that are missing, not a fixed block.
     const gap = need - staffHours(shop);
-    hireApplicant(state, shop, best, gap > 24 ? 38 : 20);
+    hireApplicant(state, shop, best, Math.min(38, Math.max(12, Math.ceil(gap / 4) * 4)));
     news(`${shop.name} hired ${best.name} (skill ${Math.round(best.skill * 100)}).`);
+  }
+  // Too many hours for the traffic: the manager trims the rota, priciest hours first (no one is fired).
+  let excess = staffHours(shop) - Math.round(need * 1.05);
+  if (excess >= 4) {
+    for (const b of shop.staff.slice().sort((x, y) => y.hourlyWage / Math.max(0.1, y.skill) - x.hourlyWage / Math.max(0.1, x.skill))) {
+      if (excess < 4) break;
+      const cut = Math.min(excess, b.hoursPerWeek - 12);
+      if (cut < 4) continue;
+      b.hoursPerWeek -= cut;
+      b.morale = Math.max(0, b.morale - 0.02);
+      excess -= cut;
+    }
   }
 }
 

@@ -51,7 +51,7 @@ export const FOUNDER_SKILL = 0.45;
 
 /** Paid staff hours plus the founder's own (unpaid) hours behind the counter. */
 /** Hours a store manager spends behind the bar each week. */
-export const MANAGER_BAR_HOURS = 32;
+export const MANAGER_BAR_HOURS = 36;
 
 export const staffHours = (shop: Shop) =>
   shop.staff.reduce((s, b) => s + b.hoursPerWeek, 0) + shop.founderHours + (shop.manager ? MANAGER_BAR_HOURS : 0);
