@@ -6,29 +6,10 @@ import {
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { BoardCard } from "../components/BoardSheets";
+import { MeterBars } from "../components/MeterBars";
 import { usd0, usdShort } from "../lib/format";
 
 const pct1 = (x: number) => `${(x * 100).toFixed(1)}%`;
-const tone = (v: number) => (v >= 75 ? "pos" : v < 35 ? "neg" : "");
-
-function MeterBars({ st }: { st: Startup }) {
-  const m = meters(st);
-  return (
-    <div className="mbars">
-      {METERS.map(({ id, label }) => {
-        const d = m[id] - (st.lastQuarter?.[id] ?? m[id]);
-        return (
-          <div key={id} className="mbar">
-            <small>{label}</small>
-            <span className="meter thin"><span style={{ width: `${m[id]}%`, background: m[id] >= 75 ? "#1f8a5b" : m[id] < 35 ? "#d1453b" : undefined }} /></span>
-            <b className={tone(m[id])}>{m[id]}{d !== 0 && <em className={d > 0 ? "pos" : "neg"}> {d > 0 ? "+" : ""}{d}</em>}</b>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function Radar({ st }: { st: Startup }) {
   const m = meters(st);
   const ids: MeterId[] = ["team", "product", "market", "traction", "runway"];
@@ -107,11 +88,13 @@ function StakeRow({ st }: { st: Startup }) {
   const k = stakeIn(st, game.holdingId);
   const value = st.status === "active" ? Math.round(startupValue(st) * k) : st.exit?.yours ?? 0;
   const gain = value - st.yourCost;
-  const waits = !!st.board.meeting && startupSeats(game, st) > 0;
+  const seats = startupSeats(game, st);
+  const waits = !!st.board.meeting && seats > 0;
+  const nextIn = Math.max(0, st.board.nextMeetingWeek - game.week);
   return (
     <button className="card plain stake" onClick={() => open({ kind: "startup", startupId: st.id })}>
       <div className="row between">
-        <span><b>{SECTORS[st.sector].icon} {st.name}</b> {waits && <span className="badge">Meeting waits</span>}<br /><small className="muted">{st.status === "active" ? `${STAGES[st.stage]} · ${pct1(k)} · ${startupSeats(game, st)} seat${startupSeats(game, st) === 1 ? "" : "s"}` : st.status === "bust" ? "Shut down" : st.status === "sold" ? "Sold" : "Listed"}</small></span>
+        <span><b>{SECTORS[st.sector].icon} {st.name}</b> {waits ? <span className="badge">Meeting waits</span> : st.status === "active" && seats > 0 ? <span className="meet-chip">📅 {nextIn === 0 ? "this week" : `in ${nextIn} wk`}</span> : null}<br /><small className="muted">{st.status === "active" ? `${STAGES[st.stage]} · ${pct1(k)} · ${startupSeats(game, st)} seat${startupSeats(game, st) === 1 ? "" : "s"}` : st.status === "bust" ? "Shut down" : st.status === "sold" ? "Sold" : "Listed"}</small></span>
         <span className="right"><b>{usdShort(value)}</b><br /><small className={gain >= 0 ? "pos" : "neg"}>{gain >= 0 ? "+" : ""}{usdShort(gain)} ({st.yourCost ? `${gain >= 0 ? "+" : ""}${Math.round((gain / st.yourCost) * 100)}%` : "—"})</small></span>
       </div>
       {st.status === "active" && <small className="tiny muted">🔒 Locked until an exit · cost {usdShort(st.yourCost)}</small>}
@@ -129,6 +112,9 @@ export function HubPlace() {
   const waiting = stakes.filter((x) => x.st.board.meeting && startupSeats(game, x.st) > 0);
   const demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week);
   const held = stakes.reduce((a, x) => a + x.value, 0);
+  // Soonest board meeting first: open meetings, then by weeks to the next one; seatless and finished stakes last.
+  const meetIn = (st: Startup) => st.status !== "active" ? 1e6 : startupSeats(game, st) === 0 ? 1e5 + st.board.nextMeetingWeek : st.board.meeting ? -1 : st.board.nextMeetingWeek - game.week;
+  const byMeeting = [...stakes].sort((a, b) => meetIn(a.st) - meetIn(b.st));
   return (
     <PlaceFrame title="Startup hub" subtitle={`Company cash ${usd0(wallet)} · next demo day in ${demoIn} wk`} icon="🚀">
       <div className="seg">
@@ -143,14 +129,13 @@ export function HubPlace() {
         </section>
       ) : (
         <section className="stack">
-          {waiting.length > 0 && <h3>Meetings wait</h3>}
-          {waiting.map(({ st }) => <StakeRow key={`w${st.id}`} st={st} />)}
           <div className="card">
             <div className="row between"><strong>Your startups</strong><b>{usdShort(held)}</b></div>
             <div className="row between tiny"><span className="muted">Put in so far · paid out</span><span>{usdShort(game.hub?.invested ?? 0)} · {usdShort(game.hub?.returned ?? 0)}</span></div>
           </div>
           {!stakes.length && <p className="small muted">No stakes yet. Invest in a round to get a seat (from 10%).</p>}
-          {stakes.map(({ st }) => <StakeRow key={st.id} st={st} />)}
+          {waiting.length > 0 && <p className="tiny muted">{waiting.length} meeting{waiting.length === 1 ? "" : "s"} wait{waiting.length === 1 ? "s" : ""} for your vote. Sorted by the next board meeting, soonest first.</p>}
+          {byMeeting.map(({ st }) => <StakeRow key={st.id} st={st} />)}
         </section>
       )}
     </PlaceFrame>

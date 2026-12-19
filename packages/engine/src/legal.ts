@@ -157,8 +157,35 @@ export const openSuits = (s: GameState) => (s.legal?.suits ?? []).filter((x) => 
 export const suitsToAnswer = (s: GameState) => (s.legal?.suits ?? []).filter((x) => x.status === "open");
 
 /** What the other side accepts now; a good firm gets it lower. */
-export const settleOffer = (s: GameState, x: Lawsuit): Cents => Math.round(x.claim * (0.15 + x.merit * 0.6) * COUNSEL[legal(s).counsel].settle);
-export const loseChance = (s: GameState, x: Lawsuit) => Math.max(0.05, Math.min(0.95, x.merit - COUNSEL[legal(s).counsel].edge));
+/** An in-house General Counsel: better settlements and odds, on top of any outside firm. */
+const gcSkill = (s: GameState) => s.executives?.gc?.skill ?? 0;
+const gcSettle = (s: GameState) => (s.executives?.gc ? 0.95 - 0.15 * gcSkill(s) : 1);
+const gcEdge = (s: GameState) => (s.executives?.gc ? 0.04 + 0.08 * gcSkill(s) : 0);
+export const settleOffer = (s: GameState, x: Lawsuit): Cents => Math.round(x.claim * (0.15 + x.merit * 0.6) * COUNSEL[legal(s).counsel].settle * gcSettle(s));
+export const loseChance = (s: GameState, x: Lawsuit) => Math.max(0.05, Math.min(0.95, x.merit - COUNSEL[legal(s).counsel].edge - gcEdge(s)));
+
+/** Settle when that's cheaper than the expected cost of a trial (what a lawyer would advise). */
+const courtCost = (s: GameState, x: Lawsuit) => loseChance(s, x) * x.claim + courtFeesPerWeek(s, x) * 12;
+export const adviseSettle = (s: GameState, x: Lawsuit) => settleOffer(s, x) <= courtCost(s, x);
+
+/**
+ * The General Counsel answers every new case at once and keeps the insurance in place,
+ * so legal matters never wait on the CEO.
+ */
+function runGc(s: GameState, say: Say): void {
+  const gc = s.executives?.gc;
+  if (!gc) return;
+  const ins = insurance(s);
+  const add: PolicyId[] = [];
+  for (const id of ["property", "liability", "directors"] as PolicyId[]) if (!ins.policies[id] && !policyBlocked(s, id)) { setPolicy(s, id, true, "high"); add.push(id); }
+  if (add.length) say(`⚖️ ${gc.name} (General Counsel) took out ${add.map((id) => POLICIES[id].label.toLowerCase()).join(" and ")} insurance.`, "neutral");
+  for (const x of s.legal?.suits ?? []) {
+    if (x.status !== "open") continue;
+    const settle = adviseSettle(s, x);
+    say(`⚖️ ${gc.name} (General Counsel) ${settle ? `settled "${x.title}"` : `takes "${x.title}" to court`}.`, "neutral");
+    answerSuit(s, x.id, settle ? "settle" : "fight", say);
+  }
+}
 export const courtFeesPerWeek = (s: GameState, x: Lawsuit): Cents => Math.max(50_000, Math.round(x.claim * COUNSEL[legal(s).counsel].feeRate));
 
 export function setCounsel(s: GameState, c: Counsel): string | null {
@@ -200,6 +227,7 @@ export function runLegal(s: GameState, weekPnl: Partial<Record<string, Cents>>, 
   if (L && L.counsel !== "none") expense(co, "fees", cents(COUNSEL[L.counsel].perWeek * level(hqCity(s))), weekPnl as never);
   const rng = Rng.fromSeed(s.seed, `legal:${s.week}`);
   const plain = (t: string, tone: NewsItem["tone"]) => say(t, tone);
+  runGc(s, say);
   // Running cases.
   for (const x of L?.suits ?? []) {
     if (x.status === "court") {
@@ -219,9 +247,8 @@ export function runLegal(s: GameState, weekPnl: Partial<Record<string, Cents>>, 
     } else if (x.status === "open" && s.week >= x.answerBy) {
       if (L!.counsel !== "none") {
         // The firm answers: it settles when the trial would cost more on average.
-        const court = loseChance(s, x) * x.claim + courtFeesPerWeek(s, x) * 12;
         say(`⚖️ Your lawyers answered "${x.title}" for you.`, "neutral");
-        answerSuit(s, x.id, settleOffer(s, x) <= court ? "settle" : "fight", say);
+        answerSuit(s, x.id, adviseSettle(s, x) ? "settle" : "fight", say);
       } else {
         // Nobody answered: the court decides without you.
         x.status = "lost";

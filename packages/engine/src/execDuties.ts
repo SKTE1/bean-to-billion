@@ -23,7 +23,7 @@ const shortName = (s: GameState, shop: Shop) => shop.name.replace(`${s.companyNa
 
 /** Which executive answers which decision event. */
 export const EXEC_EVENTS: Record<string, ExecRole> = {
-  landlord_extension: "cfo", slip_claim: "cfo",
+  landlord_extension: "cfo", slip_claim: "gc",
   descaling: "coo", inspection: "coo", noise_complaint: "coo",
   bad_review_viral: "cmo", coffee_award: "cmo", delivery_app: "cmo", charity: "cmo", film_crew: "cmo",
   star_offer: "chro", training_request: "chro", staff_party: "chro", union_talk: "chro",

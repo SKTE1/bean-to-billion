@@ -5,7 +5,7 @@ import { expense } from "./ledger";
 import { hqCity, officeIn } from "./office";
 import type { Account, Entity, ExecCandidate, ExecRole, GameState } from "./types";
 
-export const EXEC_ROLES: ExecRole[] = ["cfo", "coo", "cmo", "chro"];
+export const EXEC_ROLES: ExecRole[] = ["cfo", "coo", "cmo", "chro", "gc"];
 export const EXEC_MIN_CAFES = 3;
 
 /**
@@ -56,6 +56,16 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
       "Answers staff events (training, parties, unions, star hires)",
     ],
   },
+  gc: {
+    title: "General Counsel", short: "Legal", icon: "⚖️",
+    does: "Handles every legal matter so lawsuits never land on your desk.",
+    duties: [
+      "Answers every lawsuit the week it arrives: settles when that's cheaper than court, fights when the case is weak",
+      "Gets better settlements and better odds in court (on top of any law firm you retain)",
+      "Keeps the company insured: property and liability for the cafés, directors' cover once you're listed",
+      "Answers legal events (customer claims, contracts)",
+    ],
+  },
 };
 
 /** Skill of the executive in this role, or 0 if the seat is empty. */
@@ -82,6 +92,7 @@ const BIOS: Record<ExecRole, string[]> = {
   coo: ["Ran logistics for a national grocery chain.", "Built the supply chain of a fast-growing burger brand.", "Lean-operations nerd; cut waste by a third at her last job."],
   cmo: ["Launched a sneaker brand across Europe.", "Ex-agency creative director with three big campaign awards.", "Grew a juice bar into a household name in five years."],
   chro: ["Known for the lowest staff turnover in hospitality.", "Rebuilt the culture of a struggling hotel group.", "Ran hiring for 4,000 store staff at a retail chain."],
+  gc: ["Former litigation partner who settled more cases than she lost.", "Ran the legal team of a 2,000-outlet franchise.", "Ex-regulator who knows how the other side thinks."],
 };
 
 function makeCandidate(s: GameState, role: ExecRole, rng: Rng): ExecCandidate {

@@ -261,7 +261,7 @@ export interface GrowthOfficer {
   nextProposalWeek: number;
 }
 
-export type ExecRole = "cfo" | "coo" | "cmo" | "chro";
+export type ExecRole = "cfo" | "coo" | "cmo" | "chro" | "gc";
 
 export type InvestorKind = "angel" | "family_office" | "vc";
 

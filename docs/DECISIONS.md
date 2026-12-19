@@ -280,3 +280,14 @@ Append-only. Each entry: date, decision, why.
 
 ## v0.23.0 — Faster late game
 - Footfall grows 2%/yr (cafés and restaurants). AI lab unlocks at $150M, with a smaller API market and contracts so it doesn't run away. Targets: $250M ≈ year 10, $1B ≈ year 13–16 for a sensible player. See BALANCING.md.
+
+## v0.24.0 — Playtest fixes
+- **Map.** The city is 5×5 blocks instead of 4×4, so each district has more lots. Pins are drawn at 70% and you can zoom further out. Buildings have windows, doors, roofs and shop awnings. Lots are claimed by street address and remembered, so a listing you lease (or land you build on) stays in the same spot.
+- **"Skip to the next week?"** The "don't ask again" box is gone from the popup; the switch lives only in Settings.
+- **Leasing with group money.** The top bar shows the whole group's cash, but the coffee company pays leases. When it is short, the lease button moves the gap from the restaurant, hotel, property or AI company (keeping 10% there), or from the credit line, and signs in one tap.
+- **Credit line.** The limit is set with a slider when opening and can be raised or lowered later. The 1% arrangement fee is charged only on the added limit.
+- **Restaurants.** The manager picks the head chef, replaces one who leaves with someone at least as good (headhunted if the market has nobody), and sets the opening (lunch only when it fills, 5–7 days on how full dinner is). Head chefs now sometimes leave (about 20% a year; famous chefs more often). The CHRO picks chefs only where a restaurant has no manager. The restaurant page has tabs: Overview, Team, Menu & hours, Premises.
+- **City menu.** Cafés, restaurants and hotels are counted apart, with each city's profit last week.
+- **Boards.** The startup boards list is sorted by the next meeting, soonest first, with weeks to go. The meeting sheet shows the five meters on top. All outcomes of a vote come on one page.
+- **C-suite: General Counsel (5th seat).** Answers every lawsuit at once (settles when cheaper than court), improves settlements and odds, and keeps property, liability and D&O insurance in place. With it, lawsuits stay off the CEO desk.
+- **CEO desk.** Café problems that someone else fixes stay off the desk: stock-outs and queues with a manager or COO, low morale with a CHRO, a loss-making café with a COO, poaching offers with a CHRO.

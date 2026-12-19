@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, claimEventCost, legal, premium, resolveWeek, settleOffer, totalPremium, yearTotals, type GameState, type Lawsuit,
+  ACCOUNTS, applyInstant, claimEventCost, inboxItems, legal, premium, resolveWeek, settleOffer, totalPremium, yearTotals, type GameState, type Lawsuit,
 } from "../src";
 import { play } from "./helpers";
 
@@ -75,3 +75,23 @@ describe("statistics", () => {
     expect(yearTotals(s)[0]!.revenue).toBeGreaterThan(0);
   });
 });
+
+describe("general counsel", () => {
+  it("answers every new case and keeps the cafés insured, so nothing waits on the desk", () => {
+    let s = structuredClone(play(20).state) as GameState;
+    s.executives = { ...s.executives, gc: { id: "g", role: "gc", name: "Lee", skill: 0.8, salaryWeek: 100_00, bio: "", hiredWeek: 0 } };
+    const x = suit(s);
+    const before = settleOffer(s, x);
+    s = resolveWeek(s, []).state;
+    const y = s.legal!.suits.find((z) => z.id === x.id)!;
+    expect(y.status === "settled" || y.status === "court").toBe(true);
+    expect(s.insurance?.policies.property).toBeTruthy();
+    expect(s.insurance?.policies.liability).toBeTruthy();
+    expect(inboxItems(s).some((i) => i.id.startsWith("law:"))).toBe(false);
+    // In-house counsel gets a better deal than none at all.
+    const s2 = structuredClone(play(20).state) as GameState;
+    expect(before).toBeLessThan(settleOffer(s2, suit(s2)));
+    expect(sum(s)).toBe(0);
+  });
+});
+

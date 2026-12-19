@@ -70,6 +70,8 @@ export interface Restaurant {
   /** Guide stars, fine dining only (0–3). */
   guideStars: number;
   history: RestaurantKpis[];
+  /** Skill of the head chef who just left: their replacement must be at least as good. */
+  chefLeftSkill?: number;
 }
 
 export interface DiningState {
@@ -288,7 +290,7 @@ export function chefsFor(s: GameState, city: CityId): Chef[] {
       const skill = Math.round(clamp(rng.normal(0.55, 0.18), 0.25, 0.97) * 100) / 100;
       return {
         id: `chef${city}${D.chefsWeek}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, style: rng.pick(CUISINE_IDS),
-        salaryWeek: Math.round(weekWage(city) * (1.6 + 5 * skill * skill) * rng.range(0.9, 1.1)), fame: skill > 0.85 ? Math.round(rng.range(0.05, 0.25) * 100) / 100 : 0,
+        salaryWeek: Math.round(chefSalary(city, skill) * rng.range(0.9, 1.1)), fame: skill > 0.85 ? Math.round(rng.range(0.05, 0.25) * 100) / 100 : 0,
       };
     });
   }
@@ -301,6 +303,7 @@ export function hireChef(s: GameState, id: string, chefId: string | "promote", s
   if (chefId === "promote") {
     r.chef = { id: `chef${s.nextId++}`, name: `${FIRST[s.week % FIRST.length]} ${LAST[(s.week * 7) % LAST.length]}`, skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
     say(`👩‍🍳 A cook at ${r.name} becomes head chef.`, "neutral");
+    delete r.chefLeftSkill;
     return null;
   }
   const pool = chefsFor(s, r.city);
@@ -308,6 +311,7 @@ export function hireChef(s: GameState, id: string, chefId: string | "promote", s
   if (!c) return "That chef has taken another job.";
   r.chef = c;
   s.dining!.chefs[r.city] = pool.filter((x) => x !== c);
+  delete r.chefLeftSkill;
   say(`👩‍🍳 ${c.name} is the new head chef at ${r.name}.`, "good");
   return null;
 }
@@ -500,7 +504,7 @@ export function runRestaurants(s: GameState, rng: Rng, say: Say): Pnl {
   if (!e) return pnl;
   runDiningExecs(s, e, pnl, say);
   for (const r of restaurants(s)) {
-    if (r.status === "open") manageRestaurant(s, r);
+    if (r.status === "open" || (r.status === "fitting_out" && r.weeksUntilOpen <= 1)) manageRestaurant(s, r, say);
     if (r.status === "fitting_out") {
       if (r.weeksUntilOpen <= 0) {
         r.status = "open";
@@ -518,6 +522,7 @@ export function runRestaurants(s: GameState, rng: Rng, say: Say): Pnl {
     simulateRestaurantWeek(s, r, e, rng, p);
     for (const [k, v] of Object.entries(p)) pnl[k as Account] = (pnl[k as Account] ?? 0) + (v ?? 0);
     guideVisit(s, r, say);
+    chefMayLeave(s, r, say);
   }
   if (e.bankrupt) for (const r of restaurants(s)) if (r.status !== "closed") { r.status = "closed"; say(`🔒 ${r.name} closes: ${e.name} went bankrupt.`, "bad"); }
   return pnl;
@@ -545,19 +550,102 @@ const fmt = (c: Cents) => {
 // ───────────────────────── Management ─────────────────────────
 
 /** Who runs what in a restaurant: like the cafés — you, its manager, or your C-suite. */
-export function diningWhoDoes(s: GameState, r: Restaurant, duty: "staff" | "prices" | "marketing" | "chef"): "you" | "manager" | "cmo" | "chro" {
+export function diningWhoDoes(s: GameState, r: Restaurant, duty: "staff" | "prices" | "marketing" | "chef" | "hours"): "you" | "manager" | "cmo" | "chro" {
   if (duty === "prices" || duty === "marketing") return s.executives?.cmo ? "cmo" : r.gm ? "manager" : "you";
-  if (duty === "chef") return s.executives?.chro ? "chro" : "you";
+  // The manager picks the head chef (and replaces one who leaves); without one, the CHRO does.
+  if (duty === "chef") return r.gm ? "manager" : s.executives?.chro ? "chro" : "you";
   return r.gm ? "manager" : "you";
+}
+
+/** Salary a head chef of this skill asks in this city. */
+const chefSalary = (city: CityId, skill: number) => Math.round(weekWage(city) * (1.6 + 5 * skill * skill));
+
+/**
+ * The best head chef on the market for this restaurant who is at least `floor` good,
+ * or (when `headhunt`) one found through an agency at exactly that level.
+ */
+function findChef(s: GameState, r: Restaurant, floor: number, headhunt: boolean, tag: string): Chef | null {
+  const pool = chefsFor(s, r.city);
+  const pick = pool.filter((c) => c.skill >= floor)
+    .sort((a, b) => b.skill + (b.style === r.cuisine ? 0.1 : 0) - a.skill - (a.style === r.cuisine ? 0.1 : 0))[0];
+  if (pick) { s.dining!.chefs[r.city] = pool.filter((x) => x !== pick); return pick; }
+  if (!headhunt) return null;
+  const rng = Rng.fromSeed(s.seed, `${tag}:${r.id}:${s.week}`);
+  const skill = Math.round(Math.min(0.97, floor + rng.range(0, 0.04)) * 100) / 100;
+  return { id: `chef${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, style: r.cuisine, salaryWeek: chefSalary(r.city, skill), fame: 0 };
+}
+
+/** The level of head chef a restaurant aims for: fine dining needs more, a better manager aims higher. */
+const chefTarget = (r: Restaurant) => (r.concept === "fine" ? 0.65 : 0.45) + (r.gm ? 0.1 * r.gm.skill : 0);
+
+/**
+ * The manager keeps a head chef in the kitchen. When one leaves, the replacement is at least as good
+ * (headhunted if nobody on the market is); a weak chef is swapped when a clearly better one is free.
+ */
+function gmKeepsChef(s: GameState, r: Restaurant, say: Say): void {
+  const m = r.gm!;
+  const left = r.chefLeftSkill;
+  if (!r.chef) {
+    const floor = Math.max(left ?? 0, Math.min(chefTarget(r), 0.5));
+    const c = findChef(s, r, floor, left !== undefined || r.status === "open", "gmchef");
+    if (c) {
+      r.chef = c;
+      delete r.chefLeftSkill;
+      say(`👩‍🍳 ${m.name}, manager of ${r.name}, hired ${c.name} (skill ${Math.round(c.skill * 100)}) as head chef${left !== undefined ? `, replacing a chef of skill ${Math.round(left * 100)}` : ""}.`, "good");
+    }
+    return;
+  }
+  if (r.chef.skill < chefTarget(r) && s.week % 4 === 0) {
+    const better = findChef(s, r, Math.max(chefTarget(r), r.chef.skill + 0.15), false, "gmchef");
+    if (better) {
+      say(`👩‍🍳 ${m.name} brought in ${better.name} (skill ${Math.round(better.skill * 100)}) as head chef at ${r.name}; ${r.chef.name} moves on.`, "good");
+      r.chef = better;
+    }
+  }
+}
+
+/**
+ * Every four weeks the manager sets the opening: lunch only where enough guests come for it,
+ * and five to seven days on how full the dinner room is.
+ */
+function gmSetsHours(s: GameState, r: Restaurant): void {
+  if (s.week % 4 !== 0) return;
+  const c = CONCEPTS[r.concept];
+  const lunchSeats = r.seats * c.turnsLunch;
+  const lunchDemand = demandPerService(s, r, "lunch") * Math.max(0.3, r.awareness);
+  const fill = lunchSeats > 0 ? lunchDemand / lunchSeats : 0;
+  if (r.lunch && fill < 0.22) r.lunch = false;
+  else if (!r.lunch && fill > 0.38) r.lunch = true;
+  r.dinner = true;
+  const last = r.history.slice(-4);
+  if (last.length < 2) return;
+  const occ = last.reduce((a, k) => a + k.occupancy, 0) / last.length;
+  const profit = last.reduce((a, k) => a + k.profit, 0) / last.length;
+  if ((occ > 0.8 || last.some((k) => k.lostCovers > k.covers * 0.08)) && r.daysOpen < 7) r.daysOpen = (r.daysOpen + 1) as 6 | 7;
+  else if (occ < 0.42 && profit < 0 && r.daysOpen > 5) r.daysOpen = (r.daysOpen - 1) as 5 | 6;
+}
+
+/** Head chefs sometimes leave: tempted by a rival, or ready to open their own place. Famous ones more often. */
+function chefMayLeave(s: GameState, r: Restaurant, say: Say): void {
+  if (!r.chef || r.status !== "open") return;
+  const rng = Rng.fromSeed(s.seed, `chefquit:${r.id}:${s.week}`);
+  if (!rng.chance(0.004 + 0.02 * r.chef.fame)) return;
+  const c = r.chef;
+  r.chefLeftSkill = c.skill;
+  r.chef = null;
+  const who = r.gm ? `${r.gm.name} (manager) is looking for a replacement at least as good.` : s.executives?.chro ? `${s.executives.chro.name} (CHRO) is looking for a replacement.` : "Hire a new head chef on the restaurant's page.";
+  say(`👋 ${c.name}, head chef at ${r.name}, ${c.fame > 0 ? "was poached by a rival" : "left to open their own place"}. ${who}`, r.gm || s.executives?.chro ? "neutral" : "bad");
 }
 
 const lastRev = (r: Restaurant) => r.history.at(-1)?.revenueNet ?? avgTicket(r, "dinner") * 40;
 
 /** Start of the week: the restaurant manager sets the team, prices and local marketing. */
-export function manageRestaurant(s: GameState, r: Restaurant): void {
+export function manageRestaurant(s: GameState, r: Restaurant, say: Say = () => {}): void {
   const m = r.gm;
   if (!m) return;
   m.weeks = (m.weeks ?? 0) + 1;
+  gmKeepsChef(s, r, say);
+  if (r.status === "open") gmSetsHours(s, r);
   const need = recommendedStaff(r, expectedCovers(r, s));
   // Weaker managers keep a spare pair of hands on the floor.
   r.cooks = need.cooks;
@@ -614,14 +702,15 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
         expense(e, "fees", c.salaryWeek * 3, pnl);
         say(`🤝 ${chro.name} (CHRO) hired ${c.name} (skill ${Math.round(c.skill * 100)}) to run ${r.name}.`, "good");
       }
+      // A restaurant with a manager: the manager picks the chef (see gmKeepsChef).
+      if (r.gm) continue;
       const weak = !r.chef || r.chef.skill < 0.4;
       if (weak && e.ledger.cash > diningWeeklyCosts(s) * 4) {
         const want = r.concept === "fine" ? 0.65 : 0.45;
-        const pick = chefsFor(s, r.city).filter((c) => c.skill >= Math.max(want, (r.chef?.skill ?? 0) + 0.15))
-          .sort((a, b) => b.skill + (b.style === r.cuisine ? 0.1 : 0) - a.skill - (a.style === r.cuisine ? 0.1 : 0))[0];
+        const pick = findChef(s, r, Math.max(want, (r.chef?.skill ?? 0) + 0.15, r.chefLeftSkill ?? 0), r.chefLeftSkill !== undefined, "chrochef");
         if (pick) {
           r.chef = pick;
-          s.dining!.chefs[r.city] = chefsFor(s, r.city).filter((x) => x !== pick);
+          delete r.chefLeftSkill;
           say(`👩‍🍳 ${chro.name} (CHRO) hired ${pick.name} as head chef at ${r.name}.`, "good");
         } else if (!r.chef && r.status === "open") {
           r.chef = { id: `chef${s.nextId++}`, name: `${FIRST[s.week % FIRST.length]} ${LAST[(s.week * 7) % LAST.length]}`, skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };

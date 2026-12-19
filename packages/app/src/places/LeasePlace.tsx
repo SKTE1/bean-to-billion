@@ -7,6 +7,7 @@ import { useApp } from "../store";
 import { pct, shopNameFor, usd0 } from "../lib/format";
 import { Sparkline } from "../components/Sparkline";
 import { PlaceFrame } from "../components/PlaceFrame";
+import { coverShortfall } from "../lib/group";
 
 export function LeasePlace({ listingId }: { listingId: string }) {
   const game = useApp((s) => s.game)!;
@@ -28,6 +29,8 @@ function LeaseDesigner({ listing }: { listing: Listing }) {
   const forecast = useMemo(() => forecastShop(game, listing, fit), [game, listing, fit]);
   const cash = company.ledger.cash;
   const affordable = cash >= cost.grandTotal;
+  // Money elsewhere in the group (restaurants, hotels, credit line) can cover the gap in one tap.
+  const cover = affordable ? null : coverShortfall(game, cost.grandTotal - cash);
   const set = (p: Partial<Fitout>) => setFit({ ...fit, ...p });
   const tmpl = DISTRICT_TEMPLATES[d.kind];
   const passers = Math.round(d.footfall * (0.6 + 0.6 * listing.visibility));
@@ -48,10 +51,15 @@ function LeaseDesigner({ listing }: { listing: Listing }) {
           Sign lease · {usd0(cost.grandTotal)}
           <span className="btn-sub">Paid now · opens in 2 weeks · {usd0(cash - cost.grandTotal)} cash left</span>
         </button>
+      ) : cover ? (
+        <button className="btn primary" onClick={() => { if (act(...cover.decisions, { type: "openShop", listingId: listing.id, name: shopNameFor(game.companyName, listing.address), fitout: fit })) open(null); }}>
+          Sign lease · {usd0(cost.grandTotal)}
+          <span className="btn-sub">Your coffee company has {usd0(cash)}: {cover.label}</span>
+        </button>
       ) : (
         <button className="btn ghost" onClick={() => open({ kind: "bank" })}>
           Not enough cash · {usd0(cost.grandTotal - cash)} short
-          <span className="btn-sub">Visit the bank for a loan, or choose a cheaper fit-out</span>
+          <span className="btn-sub">The coffee company pays the lease. Visit the bank for a loan, or choose a cheaper fit-out</span>
         </button>
       )}
     >
