@@ -85,7 +85,7 @@ export function inboxItems(s: GameState): InboxItem[] {
 
   // ── Opportunities ──
   for (const p of s.proposals ?? []) {
-    out.push({ id: `prop:${p.id}`, priority: "opportunity", icon: "🚀", title: "Expansion proposal", text: p.note, link: { kind: "office", dept: "growth" }, proposalId: p.id });
+    out.push({ id: `prop:${p.id}`, priority: "opportunity", icon: "🚀", title: p.title ?? "Expansion proposal", text: p.note, link: { kind: "office", dept: "growth" }, proposalId: p.id });
   }
   if (!cov || cov === "ok") {
     const cheaper = co.loans.find((l) => refinanceRate(s, co, l) <= l.annualRate - 0.005);

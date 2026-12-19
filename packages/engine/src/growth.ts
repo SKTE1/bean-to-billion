@@ -2,9 +2,15 @@ import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import { forecastShop } from "./forecast";
-import { maxSeats } from "./game";
+import { cityEntryCost, maxSeats, openCity } from "./game";
+import { valuation } from "./ownership";
+import { groupSpendable } from "./groupCash";
+import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeats, restaurantEstimate, type Concept, type Cuisine } from "./restaurant";
+import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
+import { HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelForecast, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
+import { aiBlocked } from "./ai";
 import { expense } from "./ledger";
-import type { Account, CityId, Entity, Fitout, GameState, GrowthTier, Listing, NewsItem, Proposal } from "./types";
+import type { Account, CityId, Entity, Fitout, GameState, GroupSector, GrowthOfficer, GrowthTier, Listing, NewsItem, Proposal, ProposalKind } from "./types";
 
 export interface GrowthTierDef {
   label: string;
@@ -12,16 +18,18 @@ export interface GrowthTierDef {
   wageMult: number;
   /** Weeks between proposals. */
   every: number;
-  /** Typical error of the profit estimate (share of a café's weekly profit scale). */
+  /** Everyday error of an estimate (share of the profit scale). */
   error: number;
+  /** Chance a plan is badly misjudged (usually too rosy). Falls as the advisor gains experience. */
+  miss: number;
   scope: "hq" | "all";
   pitch: string;
 }
 
 export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
-  junior: { label: "Junior scout", wageMult: 2.5, every: 4, error: 0.45, scope: "hq", pitch: "Cheap. One city, one idea a month — and rough guesses. Double-check the numbers." },
-  senior: { label: "Senior expansion manager", wageMult: 5, every: 2, error: 0.2, scope: "all", pitch: "All your cities, a plan every two weeks, decent forecasts." },
-  partner: { label: "Chief Growth Officer", wageMult: 9, every: 1, error: 0.07, scope: "all", pitch: "Weekly plans across every city, near-exact forecasts, first pick of prime spots." },
+  junior: { label: "Junior scout", wageMult: 2.5, every: 4, error: 0.15, miss: 0.3, scope: "all", pitch: "Cheap. One idea a month across the group, and about one in three is badly off. Double-check the numbers." },
+  senior: { label: "Senior expansion manager", wageMult: 5, every: 2, error: 0.08, miss: 0.12, scope: "all", pitch: "A plan every two weeks across every company and city. Usually right; now and then a dud." },
+  partner: { label: "Chief Growth Officer", wageMult: 9, every: 1, error: 0.03, miss: 0.04, scope: "all", pitch: "Weekly plans across the whole group, near-exact forecasts, first pick of prime spots. Rarely wrong, but not never." },
 };
 
 const NAMES = ["Camille Laurent", "Diego Ferreira", "Hannah Weiss", "Kofi Mensah", "Lucía Ortega", "Mika Tanaka", "Noah Brennan", "Sana Iqbal", "Theo Vasquez", "Zara Ahmed"];
@@ -57,52 +65,199 @@ export function proposalFitout(state: GameState, l: Listing, tier: GrowthTier): 
   return { machine: big ? 3 : 2, decor: big ? 2 : 1, seats: Math.min(maxSeats(l.sizeM2), big ? 34 : 24), beanTier: state.template.beanTier };
 }
 
-/** Officer-specific, stable misjudgement of a site (same advisor, same site → same error). */
-function estimateBias(state: GameState, officerId: string, listingId: string, error: number): number {
-  return Rng.fromSeed(state.seed, `bias:${officerId}:${listingId}`).normal(0, error);
+/** Chance this advisor badly misjudges a plan: by level, down to half after two years in the job. */
+export function growthMissChance(state: GameState): number {
+  const go = state.growthOfficer;
+  if (!go) return 0;
+  const years = Math.max(0, state.week - go.hiredWeek) / 52;
+  return GROWTH_TIERS[go.tier].miss * Math.max(0.5, 1 - 0.25 * years);
 }
 
 /**
- * Scouts the listings in reach, estimates each with the real forecast plus
- * the advisor's own error, and proposes the best-looking one.
+ * The advisor's stable misjudgement of one opportunity (same advisor, same plan → same error):
+ * mostly a small error, but now and then a big one — usually too optimistic.
+ */
+function estimateBias(state: GameState, officerId: string, key: string, error: number, miss: number): number {
+  const r = Rng.fromSeed(state.seed, `bias:${officerId}:${key}`);
+  const small = r.normal(0, error);
+  if (!r.chance(miss)) return small;
+  return (r.chance(0.8) ? 1 : -1) * r.range(0.6, 1.4) + small;
+}
+
+/** Longest payback (weeks) the advisor will still pitch, per kind of plan. */
+const HURDLE_WEEKS: Record<ProposalKind, number> = { cafe: 130, city: 156, restaurant: 156, building: 1300, hotel: 1040, found: Infinity };
+
+type Candidate = { score: number; p: Omit<Proposal, "id" | "week" | "confidence"> };
+
+/** Opportunities the advisor can see this week, across the group, with their real numbers. */
+function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: string; trueWeekly: Cents; upfront: Cents; scale: Cents; p: Omit<Proposal, "id" | "week" | "confidence" | "estWeeklyProfit" | "estPaybackWeeks" | "upfront"> }[] {
+  const out: ReturnType<typeof scout> = [];
+  const taken = new Set(state.proposals.flatMap((p) => [p.listingId, p.plotId, p.buildingListingId, p.kind === "city" ? `city:${p.city}` : "", p.sector ? `found:${p.sector}` : ""]).filter(Boolean) as string[]);
+  const cafeScale = (city: CityId) => cents(300 * (CITIES[city].cappuccinoPrice / 4));
+  const main = state.mainCompanyId;
+  // Cafés in your cities.
+  for (const l of state.listings) {
+    if (!state.cities.includes(l.city) || taken.has(l.id) || l.weeksLeft < 1) continue;
+    const fitout = proposalFitout(state, l, go.tier);
+    const f = forecastShop(state, l, fitout, 52);
+    const d = state.districts[l.districtId];
+    out.push({ kind: "cafe", key: l.id, trueWeekly: f.steadyProfit, upfront: f.upfront, scale: Math.max(Math.abs(f.steadyProfit), cafeScale(l.city)),
+      p: { kind: "cafe", listingId: l.id, city: l.city, fitout, payerId: main, title: `Café · ${l.address}`, estVisitsPerDay: f.steadyVisitsPerDay,
+        note: `${l.address}, ${d?.name ?? ""} · ${l.sizeM2} m²${l.prime ? " · prime corner" : ""}` } });
+  }
+  // A new city: the best café unit there, plus the entry costs. Two unexplored cities a week.
+  // Only once the home market is proven (three cafés), and one city plan on the table at a time.
+  const ownCafes = Object.values(state.shops).filter((x) => x.ownerId === main).length;
+  const cityOpen = state.proposals.some((p) => p.kind === "city");
+  const fresh = ownCafes < 3 || cityOpen ? [] : (Object.keys(CITIES) as CityId[]).filter((c) => !state.cities.includes(c) && !taken.has(`city:${c}`));
+  const look = Rng.fromSeed(state.seed, `scout-city:${go.id}:${state.week}`);
+  for (let n = 0; n < 2 && fresh.length; n++) {
+    const city = fresh.splice(look.int(0, fresh.length - 1), 1)[0]!;
+    const peek = peekCity(state, city);
+    let best: { l: Listing; f: ReturnType<typeof forecastShop>; fit: Fitout } | null = null;
+    for (const l of peek.listings.filter((x) => x.city === city)) {
+      const fit = proposalFitout(peek, l, go.tier);
+      const f = forecastShop(peek, l, fit, 52);
+      if (!best || f.steadyProfit / f.upfront > best.f.steadyProfit / best.f.upfront) best = { l, f, fit };
+    }
+    if (!best) continue;
+    const entry = cityEntryCost(city);
+    const d = peek.districts[best.l.districtId];
+    out.push({ kind: "city", key: `city:${city}`, trueWeekly: best.f.steadyProfit, upfront: best.f.upfront + entry, scale: Math.max(Math.abs(best.f.steadyProfit), cafeScale(city)),
+      p: { kind: "city", listingId: "", address: best.l.address, city, fitout: best.fit, payerId: main, title: `Expand to ${CITIES[city].name}`, estVisitsPerDay: best.f.steadyVisitsPerDay,
+        note: `Enter ${CITIES[city].name} (${fmt(entry)} permits and scouting) with a first café at ${best.l.address}, ${d?.name ?? ""} · ${best.l.sizeM2} m²` } });
+  }
+  // Restaurants, if you run a restaurant group.
+  const dining = diningCo(state);
+  if (dining) {
+    for (const l of state.listings) {
+      if (!state.cities.includes(l.city) || taken.has(l.id) || l.sizeM2 < RESTAURANT_MIN_M2 || l.weeksLeft < 1) continue;
+      for (const concept of ["bistro", "brasserie"] as Concept[]) {
+        const seats = Math.round(maxRestaurantSeats(l.sizeM2, concept) * 0.9);
+        const setup = { concept, cuisine: "local" as Cuisine, kitchen: 2 as const, decor: 2 as const, seats };
+        const e = restaurantEstimate(state, l, setup);
+        out.push({ kind: "restaurant", key: `${l.id}:${concept}`, trueWeekly: e.weeklyProfit, upfront: e.upfront, scale: Math.max(Math.abs(e.weeklyProfit), cafeScale(l.city) * 3),
+          p: { kind: "restaurant", listingId: l.id, city: l.city, fitout: proposalFitout(state, l, go.tier), payerId: dining.id, restaurant: setup, estVisitsPerDay: e.covers,
+            title: `${CONCEPTS[concept].label} · ${l.address}`, note: `${CONCEPTS[concept].label}, ${seats} seats at ${l.address}, ${state.districts[l.districtId]?.name ?? ""} · ${l.sizeM2} m²` } });
+      }
+    }
+  }
+  // Buildings for sale, if you run a property company.
+  const prop = propertyCo(state);
+  if (prop) {
+    for (const l of state.property!.listings) {
+      if (taken.has(l.id)) continue;
+      const f = listingForecast(state, l);
+      out.push({ kind: "building", key: l.id, trueWeekly: Math.round(f.noiYear / 52), upfront: f.upfront, scale: Math.max(Math.abs(Math.round(f.noiYear / 52)), Math.round(f.upfront * 0.0006)),
+        p: { kind: "building", listingId: "", buildingListingId: l.id, city: l.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: prop.id,
+          title: `Buy ${l.address}`, estVisitsPerDay: 0, note: `${PROPERTY_KINDS[l.kind].label}, ${l.m2.toLocaleString("en-US")} m² at ${l.address}, ${Math.round(l.occupancy * 100)}% let today` } });
+    }
+  }
+  // Hotels on land, if you run a hotel company.
+  const hotelsCo = hotelCo(state);
+  if (hotelsCo) {
+    for (const plot of state.landPlots.filter((x) => state.cities.includes(x.city) && !taken.has(x.id)).slice(0, 6)) {
+      const tax = Math.round(plot.price * HOTEL_TRANSFER_TAX);
+      const stars = (plot.bestUse === "hotel" ? 4 : 3) as HotelStars;
+      const design: HotelDesign = { stars, floors: stars === 4 ? 9 : 7, suitePct: stars === 4 ? 0.1 : 0.05, facilities: [...STARS[stars].expects] };
+      const f = hotelForecast(state, { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + tax }, design);
+      const weekly = Math.round((f.gopYear - f.taxYear) / 52);
+      out.push({ kind: "hotel", key: plot.id, trueWeekly: weekly, upfront: plot.price + tax + f.total, scale: Math.max(Math.abs(weekly), Math.round((plot.price + f.total) * 0.0006)),
+        p: { kind: "hotel", listingId: "", plotId: plot.id, hotel: design, city: plot.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: hotelsCo.id,
+          title: `${STARS[stars].label} hotel · ${plot.address}`, estVisitsPerDay: 0, note: `${f.rooms} rooms on ${plot.sizeM2.toLocaleString("en-US")} m² at ${plot.address}, ${state.districts[plot.districtId]?.name ?? ""}; ready in about ${f.weeks} weeks` } });
+    }
+  }
+  return out;
+}
+
+/** A scratch view of the state with a city opened, to scout it without entering. */
+function peekCity(state: GameState, city: CityId): GameState {
+  const peek = {
+    ...state, districts: { ...state.districts }, listings: [...state.listings], landPlots: [...state.landPlots], applicants: [...state.applicants],
+    managerCandidates: [...state.managerCandidates], cities: [...state.cities], rivalChains: structuredClone(state.rivalChains ?? {}),
+  } as GameState;
+  openCity(peek, city);
+  return peek;
+}
+
+/** Group companies that unlocked but that you haven't started: the advisor points them out. */
+function sectorIdeas(state: GameState): Omit<Proposal, "id" | "week" | "confidence">[] {
+  const v = valuation(state).equity;
+  const taken = new Set(state.proposals.map((p) => p.sector).filter(Boolean));
+  const ideas: [GroupSector, boolean, string, string, Cents][] = [
+    ["dining", !state.dining && !diningBlocked(state, v), "Start a restaurant group", "Your cafés have proven the brand; a restaurant group can use bigger units in the same streets.", 250_000_00],
+    ["property", !state.property && !propertyBlocked(state, v), "Start a property company", "Own the buildings your cafés rent, and earn rent from offices and flats.", 1_000_000_00],
+    ["hotels", !state.hotelGroup && !hotelsBlocked(state, v), "Start a hotel group", "Build hotels on land in tourist and business districts.", 5_000_000_00],
+    ["ai", !state.ai && !aiBlocked(state, v), "Start an AI lab", "A model that serves the API market and makes your own companies leaner.", 20_000_000_00],
+  ];
+  return ideas.filter(([sec, ok]) => ok && !taken.has(sec)).map(([sector, , title, note, upfront]) => ({
+    kind: "found" as const, sector, listingId: "", city: state.hqCity ?? state.startCity, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), "junior"),
+    title, note, upfront, estWeeklyProfit: 0, estVisitsPerDay: 0, estPaybackWeeks: null,
+  }));
+}
+
+/** Drops proposals whose site, building or plot is gone (or whose city you entered meanwhile). */
+export function pruneProposals(state: GameState): void {
+  state.proposals = state.proposals.filter((p) => {
+    switch (p.kind ?? "cafe") {
+      case "cafe": case "restaurant": return state.listings.some((l) => l.id === p.listingId);
+      case "city": return !state.cities.includes(p.city);
+      case "building": return !!state.property?.listings.some((l) => l.id === p.buildingListingId);
+      case "hotel": return !!state.hotelGroup && state.landPlots.some((l) => l.id === p.plotId);
+      case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : !state.ai;
+    }
+  });
+}
+
+/**
+ * Scouts the whole group — cafés, new cities, restaurants, buildings and hotels — estimates
+ * each with the real forecast plus the advisor's own error, and proposes the best-looking one.
+ * Every few plans it also points out a group company you could start.
  */
 export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["tone"]) => void): void {
-  state.proposals = state.proposals.filter((p) => state.listings.some((l) => l.id === p.listingId));
+  pruneProposals(state);
   const go = state.growthOfficer;
   if (!go || state.week < go.nextProposalWeek || state.proposals.length >= MAX_OPEN_PROPOSALS) return;
   const def = GROWTH_TIERS[go.tier];
   go.nextProposalWeek = state.week + def.every;
-  const cities = def.scope === "hq" ? [growthHqCity(state)] : state.cities;
-  const taken = new Set(state.proposals.map((p) => p.listingId));
-  const candidates = state.listings.filter((l) => cities.includes(l.city) && !taken.has(l.id) && l.weeksLeft >= 1);
-  let best: Proposal | null = null;
-  let bestScore = -Infinity;
-  for (const l of candidates) {
-    const fitout = proposalFitout(state, l, go.tier);
-    const f = forecastShop(state, l, fitout, 52);
-    const scale = Math.max(Math.abs(f.steadyProfit), cents(300 * (CITIES[l.city].cappuccinoPrice / 4)));
-    const bias = estimateBias(state, go.id, l.id, def.error);
-    const est = Math.round(f.steadyProfit + bias * scale);
-    if (est <= 0) continue;
-    const payback = Math.ceil(f.upfront / est) + 2;
-    const score = est / f.upfront + (go.tier === "partner" && l.prime ? 0.02 : 0);
-    if (score > bestScore) {
-      bestScore = score;
-      const d = state.districts[l.districtId];
-      best = {
-        id: `prop${state.nextId}`, week: state.week, listingId: l.id, city: l.city, fitout, upfront: f.upfront,
-        estWeeklyProfit: est,
-        estVisitsPerDay: Math.round(f.steadyVisitsPerDay * Math.max(0.3, 1 + bias * 0.5)),
-        estPaybackWeeks: payback,
-        confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low",
-        note: `${l.address}, ${d?.name ?? ""} · ${l.sizeM2} m²${l.prime ? " · prime corner" : ""}`,
-      };
+  const idea = sectorIdeas(state)[0];
+  if (idea && !state.proposals.some((p) => p.kind === "found") && Rng.fromSeed(state.seed, `idea:${go.id}:${state.week}`).chance(0.35)) {
+    state.proposals.push({ ...idea, id: `prop${state.nextId++}`, week: state.week, confidence: "medium" });
+    say(`🚀 ${go.name}: ${(idea.title ?? "").toLowerCase()}? ${idea.note}`, "neutral");
+    return;
+  }
+  const miss = growthMissChance(state);
+  // The best-looking plan in each kind of business. Each kind is judged against its own
+  // hurdle (a building yields less than a café but carries far less risk).
+  const bestOf = new Map<ProposalKind, Candidate>();
+  for (const c of scout(state, go)) {
+    const bias = estimateBias(state, go.id, c.key, def.error, miss);
+    const est = Math.round(c.trueWeekly + bias * c.scale);
+    if (est <= 0 || c.upfront <= 0) continue;
+    const payback = c.upfront / est;
+    if (payback > HURDLE_WEEKS[c.kind]) continue;
+    const score = (HURDLE_WEEKS[c.kind] / payback) * (c.kind === "city" ? 0.6 : 1)
+      + (go.tier === "partner" && c.kind === "cafe" && state.listings.find((l) => l.id === c.p.listingId)?.prime ? 0.2 : 0);
+    const cur = bestOf.get(c.kind);
+    if (!cur || score > cur.score) {
+      bestOf.set(c.kind, { score, p: { ...c.p, upfront: c.upfront, estWeeklyProfit: est, estVisitsPerDay: Math.round(c.p.estVisitsPerDay * Math.max(0.3, 1 + bias * 0.5)), estPaybackWeeks: Math.ceil(payback) + 2 } });
     }
   }
+  // Spread the plans over the group: the kind least seen lately (on the table or recently pitched) goes first.
+  const recent = go.recent ?? [];
+  const open = (k: ProposalKind) => state.proposals.filter((p) => (p.kind ?? "cafe") === k).length + recent.filter((x) => x === k).length;
+  let best: Candidate | null = null;
+  for (const [k, c] of bestOf) {
+    if (!best || open(k) < open(best.p.kind ?? "cafe") || (open(k) === open(best.p.kind ?? "cafe") && c.score > best.score)) best = c;
+  }
   if (!best) return;
-  state.nextId += 1;
-  state.proposals.push(best);
-  say(`🚀 ${go.name} proposes a new café: ${best.note}. Est. ${fmt(best.estWeeklyProfit)}/week once established.`, "neutral");
+  const p: Proposal = { ...best.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low" };
+  state.proposals.push(p);
+  go.recent = [...recent, p.kind ?? "cafe"].slice(-3);
+  say(`🚀 ${go.name} proposes: ${p.title}. Est. ${fmt(p.estWeeklyProfit)}/week once established.`, "neutral");
 }
+
+/** What the group can put towards a proposal now (the paying company plus what the rest can move in). */
+export const proposalBudget = (state: GameState, p: Proposal): Cents => groupSpendable(state, p.payerId ?? state.mainCompanyId);
 
 const fmt = (c: Cents) => `$${Math.round(c / 100).toLocaleString("en-US")}`;

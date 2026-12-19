@@ -1,7 +1,7 @@
 import { marketGrowth } from "./calendar";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
-import { expense, post } from "./ledger";
+import { emptyLedger, expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES } from "./data/districts";
 import { SEGMENT_IDS } from "./data/segments";
@@ -211,6 +211,26 @@ export function restaurantCost(l: Pick<Listing, "city" | "sizeM2" | "rentPerWeek
   const kit = cents(KITCHENS[kitchen].dollars * ci);
   const deposit = l.rentPerWeek * 13;
   return { fitout, kitchen: kit, deposit, total: fitout + kit, grandTotal: fitout + kit + deposit };
+}
+
+/**
+ * What a restaurant would earn a week once established (known to 70% of the area, a decent
+ * head chef, staffed to the advice), for planning. Runs one quiet week on a scratch copy.
+ */
+export function restaurantEstimate(s: GameState, l: Listing, x: Omit<RestaurantSetup, "listingId" | "name">): { weeklyProfit: Cents; covers: number; upfront: Cents } {
+  const cost = restaurantCost(l, x.concept, x.kitchen, x.decor);
+  const r: Restaurant = {
+    id: "estimate", ownerId: "estimate", name: "", city: l.city, districtId: l.districtId, address: l.address, sizeM2: l.sizeM2, visibility: l.visibility,
+    rentPerWeek: l.rentPerWeek, deposit: cost.deposit, status: "open", weeksUntilOpen: 0, openedWeek: s.week - 52, concept: x.concept, cuisine: x.cuisine,
+    seats: x.seats, kitchen: x.kitchen, decor: x.decor, priceLevel: 1, menuSize: "medium", produce: "fresh", lunch: x.concept !== "fine", dinner: true, daysOpen: 6,
+    chef: { id: "c", name: "", skill: 0.55, style: x.cuisine, salaryWeek: chefSalary(l.city, 0.55), fame: 0 }, gm: null, cooks: 1, waiters: 1,
+    marketingPerWeek: 0, capex: cost.total, depreciated: 0, awareness: 0.7, rating: 4.1, reviewCount: 60, guideStars: 0, history: [],
+  };
+  const need = recommendedStaff(r, expectedCovers(r, s));
+  r.cooks = need.cooks; r.waiters = need.waiters;
+  const scratch = { ledger: emptyLedger(), quarterPnl: {} } as unknown as Entity;
+  const k = simulateRestaurantWeek(s, r, scratch, Rng.fromSeed(s.seed, `rest-est:${l.id}`), {});
+  return { weeklyProfit: k.profit, covers: Math.round(k.covers / 7), upfront: cost.grandTotal };
 }
 
 export interface RestaurantSetup { listingId: string; name: string; concept: Concept; cuisine: Cuisine; kitchen: Tier; decor: Tier; seats: number }

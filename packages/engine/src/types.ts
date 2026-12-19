@@ -259,6 +259,8 @@ export interface GrowthOfficer {
   tier: GrowthTier;
   hiredWeek: number;
   nextProposalWeek: number;
+  /** Kinds of plan pitched lately, so the next one looks at another part of the group. */
+  recent?: ProposalKind[];
 }
 
 export type ExecRole = "cfo" | "coo" | "cmo" | "chro" | "gc";
@@ -337,13 +339,31 @@ export interface ExecCandidate {
   weeksLeft: number;
 }
 
-/** A ready-to-sign expansion plan from the Growth Officer. */
+export type ProposalKind = "cafe" | "city" | "restaurant" | "building" | "hotel" | "found";
+export type GroupSector = "dining" | "property" | "hotels" | "ai";
+
+/** A ready-to-sign expansion plan from the Growth Officer: anywhere in the group. */
 export interface Proposal {
   id: string;
   week: number;
+  /** What kind of plan (older saves: a café). */
+  kind?: ProposalKind;
+  /** Café, restaurant or new-city café: the shop unit to lease ("" otherwise). */
   listingId: string;
   city: CityId;
   fitout: Fitout;
+  /** Short headline, e.g. "Restaurant · 12 Rua Augusta". */
+  title?: string;
+  /** Which company pays (default: the coffee company). */
+  payerId?: string;
+  restaurant?: { concept: import("./restaurant").Concept; cuisine: import("./restaurant").Cuisine; kitchen: 1 | 2 | 3; decor: 1 | 2 | 3; seats: number };
+  buildingListingId?: string;
+  plotId?: string;
+  hotel?: import("./hotel").HotelDesign;
+  /** For kind "city": the address of the café unit the scout picked there. */
+  address?: string;
+  /** For kind "found": the group company to start. */
+  sector?: GroupSector;
   upfront: Cents;
   /** The officer's estimate — junior advisors can be badly wrong. */
   estWeeklyProfit: Cents;

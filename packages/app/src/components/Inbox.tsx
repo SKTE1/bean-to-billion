@@ -1,4 +1,4 @@
-import { INBOX_LIMIT, inboxItems, type InboxItem } from "@b2b/engine";
+import { INBOX_LIMIT, inboxItems, proposalBudget, type InboxItem } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { usd0 } from "../lib/format";
 
@@ -28,7 +28,7 @@ export function Inbox() {
               <span className="grow left">
                 <b className="small">{i.title}</b>
                 <span className="tiny muted block">{i.text}</span>
-                {proposal && <span className="tiny block">{usd0(proposal.upfront)} upfront · est. {usd0(proposal.estWeeklyProfit)}/wk · {proposal.confidence} confidence</span>}
+                {proposal && proposal.kind !== "found" && <span className="tiny block">{usd0(proposal.upfront)} upfront · est. {usd0(proposal.estWeeklyProfit)}/wk · {proposal.confidence} confidence</span>}
               </span>
               {i.link && <span className="chev">›</span>}
             </button>
@@ -38,9 +38,9 @@ export function Inbox() {
                 <button className="mini" onClick={() => act({ type: "answerPoach", offerId: i.poachOfferId!, match: false })}>Let them go</button>
               </div>
             )}
-            {proposal && (
+            {proposal && proposal.kind !== "found" && (
               <div className="row">
-                <button className="mini dark" onClick={() => act({ type: "approveProposal", proposalId: proposal.id })}>Approve · {usd0(proposal.upfront)}</button>
+                <button className="mini dark" disabled={proposalBudget(game, proposal) < proposal.upfront} onClick={() => act({ type: "approveProposal", proposalId: proposal.id })}>Approve · {usd0(proposal.upfront)}</button>
                 <button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: proposal.id })}>Not now</button>
               </div>
             )}

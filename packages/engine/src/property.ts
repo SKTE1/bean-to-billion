@@ -270,6 +270,17 @@ export function designForecast(s: GameState, plot: { city: CityId; districtId: s
   };
 }
 
+/** What an existing building on the market earns a year once you own it (at today's rents and occupancy). */
+export function listingForecast(s: GameState, l: BuildingListing) {
+  const b = { ...blank(), city: l.city, districtId: l.districtId, kind: l.kind, tier: l.tier, modules: l.modules, layout: l.layout, floors: l.floors, m2: l.m2, landM2: l.landM2, occupancy: l.occupancy, status: "let", rentLevel: 1, agent: true } as Building;
+  const potential = potentialRentWeek(s, b) * 52;
+  const occ = Math.max(l.occupancy, targetOccupancy(s, b) * 0.9);
+  const rent = potential * occ;
+  const noiYear = Math.round(rent - yearlyCosts(b, potential) - rent * 0.03);
+  const upfront = l.price + Math.round(l.price * TRANSFER_TAX);
+  return { noiYear, upfront, occupancy: occ };
+}
+
 function blank(): Omit<Building, "id" | "ownerId" | "name" | "city" | "districtId" | "address"> {
   return { status: "land", kind: "residential", tier: 2, landM2: 0, floors: 0, m2: 0, modules: [], rentLevel: 1, occupancy: 0, agent: true,
     landCost: 0, buildCost: 0, works: null, completedWeek: null, depreciated: 0, history: [] };

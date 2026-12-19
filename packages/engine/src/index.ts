@@ -40,3 +40,4 @@ export * from "./property";
 export * from "./hotel";
 export * from "./ai";
 export * from "./bids";
+export * from "./groupCash";
