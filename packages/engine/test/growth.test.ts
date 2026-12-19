@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, GOALS, applyInstant, currentChapter, forecastShop, growthWeeklyCost, inboxItems, newGame, resolveWeek, type GameState,
+  ACCOUNTS, GOALS, applyInstant, growthMissChance, type GrowthTier, currentChapter, forecastShop, growthWeeklyCost, inboxItems, newGame, resolveWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -17,7 +17,7 @@ describe("growth officer", () => {
     expect(s.proposals.length).toBeGreaterThan(0);
     const p = s.proposals[0]!;
     expect(p.estWeeklyProfit).toBeGreaterThan(0);
-    expect(s.listings.some((l) => l.id === p.listingId)).toBe(true);
+    expect(s.listings.some((l) => l.id === p.listingId) || p.kind !== "cafe").toBe(true);
     expect(sum(s)).toBe(0);
   });
 
@@ -50,6 +50,62 @@ describe("growth officer", () => {
     const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
     expect(errs.partner.length).toBeGreaterThan(3);
     expect(avg(errs.junior)).toBeGreaterThan(avg(errs.partner));
+  });
+});
+
+describe("growth officer across the group", () => {
+  const rich = () => {
+    let s = newGame({ seed: 11, startCity: "lisbon", playerName: "T", companyName: "T" });
+    const co = s.entities[s.mainCompanyId]!;
+    co.ledger.cash += 60_000_000_00; co.ledger.equity_capital -= 60_000_000_00;
+    s = applyInstant(s, [
+      { type: "foundProperty", name: "P", capital: 25_000_000_00 },
+      { type: "foundHotels", name: "H", capital: 25_000_000_00 },
+    ]).state;
+    // Almost all the money now sits in the subsidiaries.
+    const main = s.entities[s.mainCompanyId]!;
+    main.ledger.equity_capital += main.ledger.cash - 20_000_00; main.ledger.cash = 20_000_00;
+    return s;
+  };
+
+  it("proposes plans for different companies, and the group pays for them", () => {
+    let s = rich();
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
+    const kinds = new Set<string>();
+    for (let i = 0; i < 16; i++) {
+      s = resolveWeek(s, []).state;
+      for (const p of s.proposals) kinds.add(p.kind ?? "cafe");
+      s.proposals = s.proposals.filter((p) => p.kind !== "found");
+      const p = s.proposals.find((x) => x.upfront > s.entities[s.mainCompanyId]!.ledger.cash && x.kind === "cafe");
+      if (p) {
+        const r = applyInstant(s, [{ type: "approveProposal", proposalId: p.id }]);
+        expect(r.warnings).toEqual([]);
+        expect(r.state.proposals.some((x) => x.id === p.id)).toBe(false);
+        expect(sum(r.state)).toBe(sum(s));
+        s = r.state;
+      }
+    }
+    expect(kinds.has("building") && kinds.has("hotel") && kinds.has("cafe")).toBe(true);
+  });
+
+  it("drops a proposal whose unit was leased by someone else", () => {
+    let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
+    s = resolveWeek(s, []).state; s = resolveWeek(s, []).state;
+    const p = s.proposals[0]!;
+    s.listings = s.listings.filter((l) => l.id !== p.listingId);
+    const r = applyInstant(s, [{ type: "approveProposal", proposalId: p.id }]);
+    expect(r.state.proposals.some((x) => x.id === p.id)).toBe(false);
+    expect(Object.keys(r.state.shops).length).toBe(0);
+  });
+
+  it("is badly wrong now and then — less often at a higher level and with experience", () => {
+    const s = newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "T" });
+    const at = (tier: GrowthTier, weeks: number) => growthMissChance({ ...s, week: 100 + weeks, growthOfficer: { id: "g", name: "G", tier, hiredWeek: 100, nextProposalWeek: 0 } as GameState["growthOfficer"] });
+    expect(at("junior", 0)).toBeGreaterThan(at("senior", 0));
+    expect(at("senior", 0)).toBeGreaterThan(at("partner", 0));
+    expect(at("partner", 0)).toBeGreaterThan(0);
+    expect(at("senior", 104)).toBeLessThan(at("senior", 0));
   });
 });
 

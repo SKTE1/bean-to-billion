@@ -20,7 +20,8 @@ import { modProduct, tickModifiers } from "./mods";
 import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
-import { hireGrowthOfficer, payGrowthOfficer, tickGrowth } from "./growth";
+import { hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
+import { raiseCash } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
 import { RESEARCH, startResearch, tickResearch } from "./research";
@@ -691,9 +692,43 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "approveProposal": {
       const p = state.proposals.find((x) => x.id === d.proposalId);
       if (!p) return warn("That proposal is no longer on the table.");
-      const before = Object.keys(state.shops).length;
-      applyDecision(state, { type: "openShop", listingId: p.listingId, name: "", fitout: p.fitout }, warn, news);
-      if (Object.keys(state.shops).length > before) state.proposals = state.proposals.filter((x) => x !== p);
+      pruneProposals(state);
+      if (!state.proposals.includes(p)) return warn("That opportunity is gone: someone else took it. The proposal was removed.");
+      if (p.kind === "found") return warn("Start the company from its page in the group menu.");
+      const payer = p.payerId ?? state.mainCompanyId;
+      // Money comes from wherever it sits in the group: subsidiaries first, then the credit line.
+      const err = raiseCash(state, payer, Math.round(p.upfront * 1.02));
+      if (err && (state.entities[payer]?.ledger.cash ?? 0) < p.upfront) return warn(err);
+      let done = false;
+      const kind = p.kind ?? "cafe";
+      if (kind === "cafe" || kind === "city") {
+        let listingId = p.listingId;
+        if (kind === "city") {
+          applyDecision(state, { type: "enterCity", city: p.city }, warn, news);
+          if (!state.cities.includes(p.city)) return;
+          listingId = state.listings.find((l) => l.city === p.city && l.address === p.address)?.id ?? "";
+          if (!listingId) { state.proposals = state.proposals.filter((x) => x !== p); return warn(`You're in ${CITIES[p.city].name} now, but that unit is gone. Look at the city's other listings.`); }
+        }
+        const before = Object.keys(state.shops).length;
+        applyDecision(state, { type: "openShop", listingId, name: "", fitout: p.fitout }, warn, news);
+        done = Object.keys(state.shops).length > before;
+        if (kind === "city") done = true;
+      } else if (kind === "restaurant" && p.restaurant) {
+        const before = Object.keys(state.restaurants ?? {}).length;
+        applyDecision(state, { type: "openRestaurant", listingId: p.listingId, name: "", ...p.restaurant } as Decision, warn, news);
+        done = (Object.keys(state.restaurants ?? {}).length) > before;
+      } else if (kind === "building" && p.buildingListingId) {
+        const before = Object.keys(state.buildings ?? {}).length;
+        applyDecision(state, { type: "buyBuilding", listingId: p.buildingListingId }, warn, news);
+        done = (Object.keys(state.buildings ?? {}).length) > before;
+      } else if (kind === "hotel" && p.plotId && p.hotel) {
+        const plot = state.landPlots.find((x) => x.id === p.plotId);
+        const before = new Set(Object.keys(state.hotels ?? {}));
+        applyDecision(state, { type: "buyHotelLand", plotId: p.plotId }, warn, news);
+        const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id) && (!plot || x.address === plot.address));
+        if (h) { applyDecision(state, { type: "buildHotel", hotelId: h.id, ...p.hotel }, warn, news); done = true; }
+      }
+      if (done) state.proposals = state.proposals.filter((x) => x !== p);
       return;
     }
     case "dismissProposal": { state.proposals = state.proposals.filter((x) => x.id !== d.proposalId); return; }
