@@ -10,9 +10,15 @@ registerSW({ immediate: true });
 window.addEventListener("pointerdown", (e) => {
   document.documentElement.style.setProperty("--tap-x", `${e.clientX}px`);
   document.documentElement.style.setProperty("--tap-y", `${e.clientY}px`);
+  // Centre the button ripple on the finger.
+  const b = (e.target as HTMLElement | null)?.closest?.(".btn") as HTMLElement | null;
+  if (b) { const r = b.getBoundingClientRect(); b.style.setProperty("--rx", `${e.clientX - r.left}px`); b.style.setProperty("--ry", `${e.clientY - r.top}px`); }
 }, { passive: true });
 // Ask iOS/Chrome not to evict our saves under storage pressure.
 navigator.storage?.persist?.().catch(() => {});
+
+// Dev only: lets a test script load a saved game.
+if (import.meta.env.DEV) void import("./store").then((m) => { (window as unknown as { __app: unknown }).__app = m.useApp; });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

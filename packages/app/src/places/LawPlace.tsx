@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, claimLoad, courtFeesPerWeek, legal, loseChance, policyBlocked, premium, settleOffer, totalPremium,
+  COUNSEL, DEDUCTIBLE, adviseSettle, POLICIES, POLICY_IDS, claimLoad, courtFeesPerWeek, legal, loseChance, policyBlocked, premium, settleOffer, totalPremium,
   type Counsel, type Deductible, type Lawsuit,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -76,6 +76,7 @@ function SuitCard({ x }: { x: Lawsuit }) {
           <div className="row between small"><span className="muted">They accept now</span><span>{usd0(offer)}</span></div>
           <div className="row between small"><span className="muted">In court: chance you lose · lawyers</span><span>{Math.round(lose * 100)}% · ~{usdShort(courtFeesPerWeek(game, x) * 12)}</span></div>
           <p className="tiny muted">If you don't answer in time {legal(game).counsel === "none" ? "the court rules against you by default and you pay the full claim." : "your lawyers answer for you."}</p>
+          {game.executives?.gc && <p className="small">⚖️ {game.executives.gc.name} (General Counsel) answers this next week: {adviseSettle(game, x) ? "settle" : "fight it in court"}. You can still decide yourself now.</p>}
           <div className="row">
             <button className="btn" onClick={() => act({ type: "answerSuit", suitId: x.id, how: "settle" })}>Settle · {usdShort(offer)}</button>
             <button className="btn primary" onClick={() => act({ type: "answerSuit", suitId: x.id, how: "fight" })}>Fight it</button>

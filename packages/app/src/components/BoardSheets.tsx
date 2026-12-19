@@ -5,6 +5,7 @@ import { LEANING_TEXT, MEETING_EVERY, agendaOptions, ownPrivate, seatsOf, boardN
 const stakeOfAny = (g: GameState, id: string) => { const lc = g.exchange?.companies[id]; if (lc) return (lc.holders[g.holdingId] ?? 0) / lc.shares; const st = g.startups?.[id]; const sh = st ? st.shareholders : g.entities[id]!.shareholders; const n = st ? st.sharesOutstanding : g.entities[id]!.sharesOutstanding; return (sh[g.holdingId] ?? 0) / n; };
 import { useApp } from "../store";
 import { Toggle } from "./ShopCards";
+import { MeterBars } from "./MeterBars";
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
 
@@ -89,6 +90,12 @@ export function MeetingSheet({ companyId }: { companyId: string }) {
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <SheetBar title={m.title} subtitle={<>{boardName(game, companyId)} · {ownPrivate(game, companyId) ? `your manager's suggestion goes ahead in ${m.weeksLeft} wk` : `votes without you in ${m.weeksLeft} wk`}</>} onClose={close} />
+        {game.startups?.[companyId] && (
+          <div className="card meeting-meters">
+            <div className="row between"><strong>How {game.startups[companyId]!.name} is doing</strong><span className="tiny muted">vs last quarter</span></div>
+            <MeterBars st={game.startups[companyId]!} />
+          </div>
+        )}
         {m.decisions.map((d, i) => (
           <DecisionCard key={d.id} companyId={companyId} d={d} n={i + 1} total={m.decisions.length} choice={choices[i] ?? d.pick}
             onChoose={(c) => setChoices((xs) => xs.map((x, j) => (j === i ? c : x)))} />

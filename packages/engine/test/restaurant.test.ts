@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, chefsFor, gmsFor, diningBlocked, diningCo, diningValue, hiringPlan, maxSeats, newGame, post, resolveWeek, valuation, type GameState,
+  ACCOUNTS, applyInstant, chefsFor, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, hiringPlan, maxSeats, newGame, post, resolveWeek, valuation, type GameState,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -75,6 +75,38 @@ describe("restaurant group", () => {
     expect(rb.priceLevel).not.toBe(1);
     expect(report!.group!.parts).toHaveLength(2);
     expect(report!.group!.revenue).toBe(report!.group!.parts.reduce((x, p) => x + p.revenue, 0));
+    expect(sum(s)).toBe(0);
+  });
+
+  it("the manager hires a head chef, replaces one who leaves with someone as good, and sets the hours", () => {
+    let s = chain();
+    post(s.entities[s.mainCompanyId]!, [["cash", 3_000_000_00], ["equity_capital", -3_000_000_00]]);
+    s = applyInstant(s, [{ type: "foundDining", name: "Bean Dining", capital: 1_500_000_00 }]).state;
+    s.listings.push({ ...s.listings[0]!, id: "big", sizeM2: 140 });
+    s = applyInstant(s, [{ type: "openRestaurant", listingId: "big", name: "A", concept: "bistro", cuisine: "local", kitchen: 2, decor: 2, seats: 60 }]).state;
+    const id = Object.keys(s.restaurants!)[0]!;
+    s = applyInstant(s, [{ type: "hireGm", restaurantId: id, candidateId: gmsFor(s, "paris")[0]!.id! }]).state;
+    expect(diningWhoDoes(s, s.restaurants![id]!, "chef")).toBe("manager");
+    expect(diningWhoDoes(s, s.restaurants![id]!, "hours")).toBe("manager");
+    for (let i = 0; i < 16; i++) s = resolveWeek(s, []).state;
+    const r = s.restaurants![id]!;
+    expect(r.status).toBe("open");
+    expect(r.chef).not.toBeNull();
+    // The chef walks out: the manager finds one at least as good.
+    const was = 0.9;
+    r.chef = null;
+    r.chefLeftSkill = was;
+    s = resolveWeek(s, []).state;
+    const r2 = s.restaurants![id]!;
+    expect(r2.chef).not.toBeNull();
+    expect(r2.chef!.skill).toBeGreaterThanOrEqual(was);
+    expect(r2.chefLeftSkill).toBeUndefined();
+    // Hours: an empty lunch room gets closed at the next four-weekly review.
+    r2.lunch = true;
+    s.districts[r2.districtId]!.footfall = 50;
+    for (let i = 0; i < 4; i++) s = resolveWeek(s, []).state;
+    expect(s.restaurants![id]!.lunch).toBe(false);
+    expect(s.restaurants![id]!.dinner).toBe(true);
     expect(sum(s)).toBe(0);
   });
 });

@@ -55,11 +55,12 @@ export function inboxItems(s: GameState): InboxItem[] {
   if ((!cov || cov === "ok") && covenantAtRisk(co)) {
     out.push({ id: "covrisk", priority: "urgent", icon: "📏", title: "Debt close to the covenant limit", text: `Net debt is ${leverageRatio(co).toFixed(1)}× EBITDA (limit ${COVENANT_MAX_LEVERAGE}×). Grow profit or hold cash before the quarterly test.`, link: { kind: "bank" } });
   }
-  for (const x of (s.legal?.suits ?? []).filter((y) => y.status === "open")) {
+  // A General Counsel answers lawsuits; the desk only sees them without one.
+  for (const x of (s.executives?.gc ? [] : s.legal?.suits ?? []).filter((y) => y.status === "open")) {
     const left = x.answerBy - s.week;
     out.push({ id: `law:${x.id}`, priority: "urgent", icon: "⚖️", title: x.title, text: `${x.plaintiff} wants ${Math.round(x.claim / 100).toLocaleString("en-US")}. ${left <= 0 ? "Settle or fight this week." : `Settle or fight within ${left} week${left === 1 ? "" : "s"}.`}`, link: { kind: "law" } });
   }
-  for (const o of s.poachOffers ?? []) {
+  for (const o of s.executives?.chro ? [] : s.poachOffers ?? []) {
     out.push({ id: `poach:${o.id}`, priority: "urgent", icon: "📨", title: `${o.chainName} wants ${o.managerName}`, text: `Match +${Math.round(o.raise * 100)}% pay or they leave (${o.weeksLeft} week${o.weeksLeft === 1 ? "" : "s"} to decide).`, link: { kind: "shop", shopId: o.shopId }, poachOfferId: o.id });
   }
   for (const shop of Object.values(s.shops)) {
@@ -67,13 +68,17 @@ export function inboxItems(s: GameState): InboxItem[] {
     const k = shop.history.at(-1);
     if (!k) continue;
     const name = shortName(shop.name);
-    if (k.stockoutRate > 0.05) out.push({ id: `stock:${shop.id}`, priority: "urgent", icon: "📦", title: `${name} ran out of stock`, text: `${Math.round(k.stockoutRate * 100)}% of orders couldn't be served. Raise the stock days.`, link: { kind: "shop", shopId: shop.id } });
+    // Problems someone else fixes stay off your desk: a manager or the COO restocks and adds
+    // capacity, the CHRO handles morale, the COO trims a café that keeps losing money.
+    const ex = s.executives ?? {};
+    const runs = !!shop.manager || !!ex.coo;
+    if (runs) { /* handled */ } else if (k.stockoutRate > 0.05) out.push({ id: `stock:${shop.id}`, priority: "urgent", icon: "📦", title: `${name} ran out of stock`, text: `${Math.round(k.stockoutRate * 100)}% of orders couldn't be served. Raise the stock days.`, link: { kind: "shop", shopId: shop.id } });
     else if (k.utilization > 0.95) out.push({ id: `busy:${shop.id}`, priority: "urgent", icon: "⏳", title: `${name} is overloaded`, text: "Customers walk out at peak hours. Add staff or a bigger machine.", link: { kind: "shop", shopId: shop.id } });
     if (whoDoes(s, shop, "hiring") === "you" && staffGap(shop) > 8) out.push({ id: `staff:${shop.id}`, priority: "urgent", icon: "🧑‍🍳", title: `${name} is short-staffed`, text: `${staffGap(shop)} hours a week aren't covered. Hire baristas or work there yourself.`, link: { kind: "shop", shopId: shop.id } });
-    if (shop.staff.some((b) => b.morale < 0.4)) out.push({ id: `mood:${shop.id}`, priority: "urgent", icon: "😟", title: `Unhappy staff at ${name}`, text: "Low morale means slow service and people quitting.", link: { kind: "shop", shopId: shop.id } });
+    if (!ex.chro && shop.staff.some((b) => b.morale < 0.4)) out.push({ id: `mood:${shop.id}`, priority: "urgent", icon: "😟", title: `Unhappy staff at ${name}`, text: "Low morale means slow service and people quitting.", link: { kind: "shop", shopId: shop.id } });
     const weeksOpen = shop.openedWeek === null ? 0 : s.week - shop.openedWeek;
     const recent = shop.history.slice(-8);
-    if (weeksOpen > 20 && recent.length === 8 && recent.every((h) => h.profit < 0)) {
+    if (!ex.coo && weeksOpen > 20 && recent.length === 8 && recent.every((h) => h.profit < 0)) {
       out.push({ id: `loss:${shop.id}`, priority: "urgent", icon: "📉", title: `${name} keeps losing money`, text: "Eight weeks in the red. Check its diagnosis card.", link: { kind: "shop", shopId: shop.id } });
     }
   }
@@ -99,7 +104,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
 
   if (!execLocked(s) && Object.keys(s.executives ?? {}).length === 0 && s.execCandidates.length > 0) {
-    out.push({ id: "csuite", priority: "opportunity", icon: "👔", title: "You can hire a C-suite", text: "Headhunters have shortlists for CFO, COO, CMO and CHRO.", link: { kind: "office", dept: "csuite" } });
+    out.push({ id: "csuite", priority: "opportunity", icon: "👔", title: "You can hire a C-suite", text: "Headhunters have shortlists for CFO, COO, CMO, CHRO and a General Counsel.", link: { kind: "office", dept: "csuite" } });
   }
 
   // ── Info ──

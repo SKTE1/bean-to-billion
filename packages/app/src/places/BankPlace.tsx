@@ -5,7 +5,6 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
-import { Stepper } from "../components/ShopCards";
 import { usd, usd0 } from "../lib/format";
 import { RatingTab } from "./RatingTab";
 import { MoveSlider } from "../components/MoveSlider";
@@ -33,6 +32,8 @@ export function BankPlace() {
   const cov = co.credit?.covenant.status ?? "ok";
   const cash = co.ledger.cash;
   const [cvRaw, setCv] = useState(0);
+  const [newLimitRaw, setNewLimit] = useState(cl?.limit ?? 0);
+  const newLimit = cl ? Math.max(Math.ceil(cl.drawn / 100_000) * 100_000, Math.min(Math.max(clMax, cl.limit), newLimitRaw || cl.limit)) : 0;
   const drawRoom = cl ? cl.limit - cl.drawn : 0;
   const payRoom = cl ? Math.max(0, Math.min(cl.drawn, cash)) : 0;
   const cv = Math.max(-payRoom, Math.min(drawRoom, cvRaw));
@@ -117,11 +118,7 @@ export function BankPlace() {
           <div className="card">
             <strong>Credit line (overdraft facility)</strong>
             <p className="tiny muted">Borrow and pay back whenever you like. You pay {(clRate * 100).toFixed(1)}% a year on what you use and {(CREDIT_COMMITMENT_FEE * 100).toFixed(1)}% on the unused part. If your cash goes negative, the line covers it automatically.</p>
-            {!cl && (
-              <div className="row between small"><span>Limit</span>
-                <Stepper value={limit} step={100_000} min={100_000} max={clMax} format={(v) => usd0(v)} onChange={setLimit} />
-              </div>
-            )}
+            {!cl && <LimitSlider value={limit} min={100_000} max={clMax} onChange={setLimit} />}
           </div>
           {cl && (
             <div className="card">
@@ -134,12 +131,32 @@ export function BankPlace() {
                 leftLabel={payRoom > 0 ? `Pay back ${usd0(payRoom)}` : "Nothing used"} rightLabel={drawRoom > 0 ? `Draw up to ${usd0(drawRoom)}` : "Fully used"} />
               <div className="row between small"><span className="muted">Used after · cash after</span><span>{usd0(cl.drawn + cv)} · {usd0(cash + cv)}</span></div>
               <div className="row between small"><span className="muted">Max limit now</span><span>{usd0(clMax)}</span></div>
-              {cl.limit < clMax && <button className="mini" onClick={() => act({ type: "openCreditLine", limit: clMax })}>Raise limit to {usd0(clMax)}</button>}
+              <div className="divider" />
+              <LimitSlider value={newLimit} min={Math.max(100_000, Math.ceil(cl.drawn / 100_000) * 100_000)} max={Math.max(clMax, cl.limit)} onChange={setNewLimit} />
+              {newLimit !== cl.limit && (
+                <button className="mini" onClick={() => act({ type: "openCreditLine", limit: newLimit })}>
+                  {newLimit > cl.limit ? `Raise limit to ${usd0(newLimit)} · fee ${usd0(Math.round((newLimit - cl.limit) * 0.01))}` : `Lower limit to ${usd0(newLimit)} · free`}
+                </button>
+              )}
             </div>
           )}
           <p className="tiny muted">The rate moves with the central bank and your rating ({rating}); a better rating also raises the maximum limit.</p>
         </section>
       )}
     </PlaceFrame>
+  );
+}
+
+/** Credit-line limit on a slider, in $1,000 steps. */
+function LimitSlider({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (v: number) => void }) {
+  const step = 100_000;
+  const v = Math.max(min, Math.min(max, value));
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <div className="row between small"><span className="muted">Limit</span><b>{usd0(v)}</b></div>
+      <input className="range" type="range" min={min} max={Math.max(min, max)} step={step} value={v} disabled={max <= min}
+        onChange={(e) => onChange(Number(e.target.value))} aria-label="Credit line limit" />
+      <div className="row between tiny muted"><span>{usd0(min)}</span><span>max {usd0(max)}</span></div>
+    </div>
   );
 }

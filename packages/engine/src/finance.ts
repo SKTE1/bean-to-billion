@@ -76,7 +76,9 @@ export function openCreditLine(state: GameState, entity: Entity, limit: Cents): 
   const max = creditLineMax(state);
   if (limit <= 0 || limit > max) return `The bank offers a credit line up to $${(max / 100).toLocaleString("en-US")}.`;
   if (entity.creditLine && entity.creditLine.drawn > limit) return "Repay the drawn amount below the new limit first.";
-  expense(entity, "fees", Math.round(limit * 0.01)); // 1% arrangement fee
+  // 1% arrangement fee on the new or added limit; lowering it is free.
+  const fee = Math.round(Math.max(0, limit - (entity.creditLine?.limit ?? 0)) * 0.01);
+  if (fee > 0) expense(entity, "fees", fee);
   entity.creditLine = {
     limit,
     drawn: entity.creditLine?.drawn ?? 0,
