@@ -13,6 +13,7 @@ import "./css/builder.css";
 import "./css/report.css";
 import "./css/bank.css";
 import "./css/teams.css";
+import "./css/office.css";
 import "./css/pages.css";
 import "./lib/settings";
 

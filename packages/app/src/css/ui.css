@@ -3,3 +3,4 @@
 .portrait { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 750; overflow: hidden; flex: 0 0 auto; }
 .art { display: block; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 22%, var(--surface)), color-mix(in srgb, var(--gold) 26%, var(--surface))); }
 .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.linechart { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; }

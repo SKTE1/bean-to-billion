@@ -11,6 +11,9 @@ const EMOJI = {
   lock: "🔒", bell: "🔔", mail: "📨", warning: "⚠️", check: "✓", close: "✕", plus: "＋", minus: "−", back: "‹", next: "›", more: "▾", info: "ⓘ", search: "🔍",
   gear: "⚙️", hammer: "🔨", box: "📦", shield: "🛡️", swords: "⚔️", paper: "📄", news: "📰", scroll: "📜", calendar: "📅", clock: "🕰️", vote: "🗳️",
   sun: "☀️", moon: "🌙", auto: "🌗", world: "🌍", compass: "🧭", pin: "📍", plane: "✈️", train: "🚆", tree: "🌳", plug: "🔌", machine: "☕", chair: "🪑", brush: "🖌️", beans: "🫘",
+  safe: "🔐", coins: "🪙", card: "💳", crown: "👑", medal: "🏅", hourglass: "⏳", eye: "👁️", link: "🔗", phone: "📱", chip: "🧠", gavel: "🔨", bed: "🛏️", suitcase: "🧳",
+  sofa: "🛋️", leaf: "🌿", grinder: "⚙️", palette: "🎨", door: "🚪", home: "🏠", truck: "🚚", ship: "🚢", play: "▶", refresh: "↻", trash: "🗑️", edit: "✎", download: "⬇", upload: "⬆",
+  filter: "☰", zoom_in: "⊕", zoom_out: "⊖", smile: "🙂", frown: "🙁", rain: "🌧️", snow: "❄️",
 } as const;
 
 export type IconName = keyof typeof EMOJI;
