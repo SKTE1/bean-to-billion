@@ -1,13 +1,123 @@
-/* Styles of the city map, its markers and labels. */
-.citymap { isolation: isolate; position: absolute; inset: 0; overflow: hidden; touch-action: none; background: var(--sky); -webkit-user-select: none; user-select: none; }
-.citymap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.pins { position: absolute; inset: 0; pointer-events: none; }
+/* The city map: its surface, the markers on the roofs, the curtain while a city loads, the small tools. */
+.citymap { isolation: isolate; position: absolute; inset: 0; overflow: hidden; background: var(--land); }
+.map-surface { position: absolute; inset: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.map-surface * { touch-action: none; }
+.map-surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+@media (hover: hover) { .map-surface { cursor: grab; } .map-surface:active { cursor: grabbing; } }
+
+/* ── Markers. The layer moves with the map; `--z` is the zoom, `--x`/`--y` the spot at zoom 1. ── */
+.marks { position: absolute; left: 0; top: 0; width: 0; height: 0; --z: 1; will-change: transform; }
+.mk, .mk-town, .mk-party { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate3d(calc(var(--x, 0px) * var(--z)), calc(var(--y, 0px) * var(--z)), 0); }
+.mk[hidden], .mk-town[hidden] { display: none; }
+.mk { --size: 34px; --r: 17px; --p: var(--accent); --i: #fffaf2; --ring: #fffaf2; --ink: #2c211a; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); will-change: transform; }
+.mk-body { position: absolute; left: calc(var(--size) / -2); bottom: calc(8px + var(--lift, 0px)); height: var(--size); min-width: var(--size); display: flex; align-items: center; border-radius: var(--r);
+  background: var(--ring); box-shadow: 0 1px 2px rgba(44, 28, 14, .28), 0 5px 12px rgba(44, 28, 14, .26); transform-origin: calc(var(--size) / 2) calc(100% + 8px); transition: transform .14s ease, opacity .14s ease; animation: mkIn .24s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.mk-plate { position: relative; flex: 0 0 auto; width: calc(var(--size) - 5px); height: calc(var(--size) - 5px); margin: 2.5px; display: grid; place-items: center; border-radius: calc(var(--r) - 2.5px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p) 86%, #fff), var(--p) 70%); color: var(--i); font-size: 11px; font-weight: 800; line-height: 1; }
+.mk-text { display: none; min-width: 0; max-width: 167px; padding: 0 11px 0 5px; line-height: 1.16; white-space: nowrap; }
+.mk-text b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; }
+.mk-text small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 600; opacity: .72; font-variant-numeric: tabular-nums; }
+.mk-text small.up { color: #1d7f57; opacity: 1; } .mk-text small.down { color: #c23b33; opacity: 1; }
+.mk[data-form="full"] .mk-text { display: block; }
+.mk[data-side="left"] .mk-body { left: auto; right: calc(var(--size) / -2); flex-direction: row-reverse; transform-origin: calc(100% - var(--size) / 2) calc(100% + 8px); }
+.mk[data-side="left"] .mk-text { padding: 0 5px 0 11px; text-align: right; }
+/* The point on the roof, or a pole when the marker looks over its neighbour. */
+.mk-point { position: absolute; left: -6px; bottom: 0; width: 12px; height: 9px; background: var(--ring); clip-path: polygon(0 0, 100% 0, 58% 88%, 50% 100%, 42% 88%); }
+.mk[data-lift] .mk-point { left: -1.5px; width: 3px; height: calc(9px + var(--lift)); clip-path: none; border-radius: 2px; box-shadow: 0 0 2px rgba(44, 28, 14, .5); }
+.mk::before { content: ""; position: absolute; left: -9px; bottom: -4px; width: 18px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(30, 18, 8, .42), transparent); }
+
+/* Yours: a shop sign in the colour of the company. */
+.k-mine { --size: 38px; --r: 12px; --i: var(--accent-text); }
+/* On offer, in cool colours: rent green, land teal, houses blue; the best spots in gold. */
+.k-rent { --p: var(--green); } .k-land { --p: var(--teal); } .k-buy { --p: var(--blue); }
+.mk.prime { --p: var(--butter); --i: #4a3208; }
+/* The institutions stay in the background; your own companies wear your colour. */
+.k-site { --r: 11px; --p: #f1e6d3; --i: #4b3a2d; }
+.k-site.own { --p: color-mix(in srgb, var(--accent) 22%, #fff6e8); --i: #9c3a26; }
+/* Sights: the shape of an arch. */
+.k-sight { --p: var(--violet); }
+.k-sight:not([data-form="full"]) { --r: 17px 17px 9px 9px; }
+.k-sight:not([data-form="full"]) .mk-plate, .k-sight:not([data-form="full"]) .mk-body { border-radius: 17px 17px 9px 9px; }
+.k-sight:not([data-form="full"]) .mk-plate { border-radius: 14.5px 14.5px 7px 7px; }
+.k-rival { --size: 20px; --r: 10px; }
+.k-rival .mk-plate { font-size: 10px; } .k-rival .mk-point { left: -4px; width: 8px; height: 9px; }
+.k-rival .mk-text { padding-left: 3px; }
+
+.mk[data-small]:not(.k-rival) { --size: 28px; } .mk[data-small] .mk-plate .ico { transform: scale(.8); }
+.mk[data-small] .mk-text small { display: none; } .mk[data-small] .mk-text b { font-size: 11.5px; }
+.mk[data-form="dot"] { --size: 15px; --r: 7.5px; }
+.mk[data-form="dot"] .mk-body { bottom: -7.5px; transform-origin: center; } .mk[data-form="dot"] .mk-plate > *, .mk[data-form="dot"] .mk-point, .mk[data-form="dot"]::before { display: none; }
+.mk[data-form="dot"] .mk-plate { font-size: 0; }
+/* Several places of one kind: the sign of the first with their number, and the edge of a second sign behind it. */
+.mk[data-group] .mk-body { left: 0; right: auto; bottom: 0; translate: -50% 50%; flex-direction: row; transform-origin: center; box-shadow: 0 -4px 0 -1.5px color-mix(in srgb, var(--p) 55%, var(--ring)), 0 1px 2px rgba(44, 28, 14, .28), 0 5px 12px rgba(44, 28, 14, .28); }
+.mk[data-group] .mk-text { display: block; padding: 0 9px 0 3px; } .mk[data-group] .mk-text b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mk[data-group] .mk-point, .mk[data-group]::before { display: none; }
+
+/* Small signs on a marker: earns or loses, weeks to go, needs you. */
+.mk-trend { position: absolute; right: -7px; bottom: -6px; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--ring); background: #1d7f57; }
+.mk-trend::after { content: ""; position: absolute; inset: 2.6px 2.2px 3px; background: #fffaf2; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.mk-trend.down { background: #c8372e; } .mk-trend.down::after { inset: 3px 2.2px 2.6px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.mk-weeks { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 0 5px; border-radius: 8px; border: 2px solid var(--ring); background: var(--butter); color: #3a2707; font: 800 10px/12px inherit; font-style: normal; font-size: 10px; line-height: 12px; white-space: nowrap; }
+.mk[data-form="full"] .mk-trend, .mk[data-form="full"] .mk-weeks { display: none; }
+.mk-plate:has(.mk-weeks) { background: repeating-linear-gradient(135deg, var(--p) 0 5px, color-mix(in srgb, var(--p) 78%, #fff) 5px 10px); }
+.mk-badge { position: absolute; top: -8px; right: -8px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; border: 2px solid var(--ring); background: #cf352d; color: #fffaf2; font-style: normal; font-size: 11px; font-weight: 800; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums; }
+.mk[data-form="dot"] .mk-badge { display: none; }
+
+.mk[data-off] .mk-body { opacity: 0; transform: scale(.6); } .mk[data-off] .mk-point, .mk[data-off]::before { opacity: 0; }
+.mk[data-down] .mk-body { transform: scale(.9); filter: brightness(.94); }
+.mk:focus-visible { outline: none; } .mk:focus-visible .mk-body { outline: 3px solid var(--blue); outline-offset: 2px; }
 /* A page is open: only the town itself shows above it. */
-.citymap.peek .pins { visibility: hidden; }
-.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; font: inherit; pointer-events: auto; --pin: #fffaf2; --pin-ink: #2c211a; }
-.pin-head { position: absolute; left: -17px; bottom: 7px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50% 50% 50% 50%; background: var(--pin); color: var(--pin-ink); border: 2px solid #fffaf2; box-shadow: 0 3px 8px rgba(40, 26, 14, .3); }
-.pin-head::after { content: ""; position: absolute; bottom: -8px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid #fffaf2; border-bottom: 0; }
-.pin.t-mine { --pin: #bf4f38; --pin-ink: #fffaf2; } .pin.t-gold { --pin: #f2c14e; } .pin.t-offer { --pin: #dff0e0; } .pin.t-sight { --pin: #e8e2f6; }
-.pin.t-rival .pin-head { width: 22px; height: 22px; left: -11px; color: #fff; font-size: 11px; font-weight: 800; }
-.pin-label { position: absolute; top: 3px; left: 0; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: rgba(255, 250, 242, .94); color: #2c211a; font-size: 11px; font-weight: 700; box-shadow: 0 1px 4px rgba(40, 26, 14, .2); }
-.pin-badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d63d35; color: #fff; border: 2px solid #fffaf2; font: 800 10px/14px inherit; font-style: normal; }
+.marks > .mk, .marks > .mk-town { transition: opacity .18s ease; }
+.citymap.peek .marks > .mk, .citymap.peek .marks > .mk-town { opacity: 0; pointer-events: none; }
+@keyframes mkIn { from { opacity: 0; transform: scale(.5); } }
+
+/* Names of the districts, when far out. */
+.mk-town { display: grid; place-items: center; z-index: 1; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: #fff8ec; text-shadow: 0 0 2px rgba(52, 32, 16, .9), 0 0 6px rgba(52, 32, 16, .75), 0 1px 10px rgba(52, 32, 16, .6); pointer-events: none; }
+.mk-town[data-off] { opacity: 0; }
+
+/* By night the signs are lit. */
+:root[data-theme="dark"] .mk { --ring: #1a2136; --ink: #f5eee3; --i: #16203a; }
+:root[data-theme="dark"] .mk-body { box-shadow: 0 0 0 1px rgba(255, 236, 208, .14), 0 3px 10px rgba(3, 6, 18, .6), 0 0 16px color-mix(in srgb, var(--p) 45%, transparent); }
+:root[data-theme="dark"] .k-mine { --i: var(--accent-text); }
+:root[data-theme="dark"] .k-site { --p: #313b59; --i: #f5e6cf; } :root[data-theme="dark"] .k-site .mk-body { box-shadow: 0 0 0 1px rgba(255, 236, 208, .16), 0 3px 10px rgba(3, 6, 18, .6); }
+:root[data-theme="dark"] .k-site.own { --p: color-mix(in srgb, var(--accent) 30%, #313b59); --i: #ffd9ad; }
+:root[data-theme="dark"] .k-rival { --i: #fffaf2; }
+:root[data-theme="dark"] .mk-text small.up { color: #5fd0a0; } :root[data-theme="dark"] .mk-text small.down { color: #ff8a7d; }
+:root[data-theme="dark"] .mk-town { color: #ffe9c9; text-shadow: 0 0 3px rgba(6, 10, 26, .95), 0 0 9px rgba(6, 10, 26, .85); }
+
+/* ── A new place: two rings and a handful of beans. ── */
+.mk-party { z-index: 400; pointer-events: none; }
+.mk-party .ring { position: absolute; left: -30px; top: -17px; width: 60px; height: 34px; border-radius: 50%; border: 3px solid var(--butter); opacity: 0; animation: ring 1.25s cubic-bezier(.2, .7, .3, 1) 2; }
+.mk-party .ring.late { animation-delay: .3s; }
+.mk-party .bean { position: absolute; left: -4px; top: -22px; width: 8px; height: 11px; border-radius: 50%; background: var(--butter); opacity: 0; animation: bean 1.3s cubic-bezier(.15, .75, .35, 1); }
+.mk-party .c1 { background: var(--accent); } .mk-party .c2 { background: #7a4b2c; } .mk-party .c3 { background: #fff3dc; }
+.mk[data-new] { z-index: 401 !important; } .mk[data-new] .mk-body { animation: drop .7s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes ring { from { opacity: .95; transform: scale(.35); } to { opacity: 0; transform: scale(2.3); } }
+@keyframes bean { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 26px)) rotate(calc(var(--r) + 200deg)); } }
+@keyframes drop { 0% { opacity: 0; transform: translateY(-46px) scale(.8); } 55% { opacity: 1; transform: translateY(3px) scale(1.04, .94); } }
+
+/* ── The curtain: the colours of the city until the city itself is there. ── */
+.map-veil { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 8vh; background: linear-gradient(168deg, var(--water) 0%, var(--land) 62%); opacity: 0; pointer-events: none; transition: opacity .42s ease; }
+.map-veil[data-on] { opacity: 1; transition-duration: .12s; }
+.map-veil b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; color: rgba(60, 40, 22, .5); }
+.map-veil[data-on] b { animation: nameIn .5s .18s ease-out backwards; }
+.citymap.peek .map-veil { place-items: start center; padding-top: calc(var(--band) / 2 - 20px); } .citymap.peek .map-veil b { font-size: 24px; }
+@keyframes nameIn { from { opacity: 0; transform: translateY(8px); } }
+:root[data-theme="dark"] .map-veil { background: linear-gradient(168deg, color-mix(in srgb, var(--water) 20%, #10172c), color-mix(in srgb, var(--land) 16%, #171d33) 62%); }
+:root[data-theme="dark"] .map-veil b { color: rgba(255, 233, 201, .5); }
+
+/* ── Small tools above the settings button. ── */
+.map-tools { position: absolute; right: 12px; bottom: calc(max(var(--sab), 8px) + 70px); z-index: 9; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; animation: hudIn .3s ease-out both; }
+.map-buttons { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.map-tool, .map-lens { height: 46px; border: 0; border-radius: 23px; background: var(--float); color: var(--text); box-shadow: var(--float-shadow); font: inherit; }
+.map-tool { width: 46px; padding: 0; display: grid; place-items: center; transition: transform .1s ease; } .map-tool:active { transform: scale(.93); }
+.map-lens { display: flex; align-items: stretch; background: var(--accent); color: var(--accent-text); }
+.map-lens button { border: 0; background: none; color: inherit; font: inherit; font-size: 14px; display: flex; align-items: center; gap: 7px; min-width: 44px; justify-content: center; padding: 0 12px 0 4px; } .map-lens button:first-child { padding: 0 4px 0 14px; }
+.map-filter { width: 208px; padding: 6px; border-radius: 20px; background: var(--float); box-shadow: var(--float-shadow); transform-origin: 100% 100%; animation: menuIn .2s cubic-bezier(.2, .9, .3, 1.1) both; }
+.map-filter button { width: 100%; min-height: 46px; padding: 0 12px 0 7px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; }
+.map-filter button b { flex: 1; font-size: 15px; font-weight: 650; } .map-filter button small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.map-filter button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); } .map-filter button:active { background: var(--surface-2); }
+.swatch-pin { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); color: var(--text); }
+.swatch-pin.f-mine { background: var(--accent); color: var(--accent-text); } .swatch-pin.f-offers { background: var(--green); color: var(--surface); border-radius: 50%; }
+.swatch-pin.f-sights { background: var(--violet); color: var(--surface); border-radius: 15px 15px 8px 8px; }
+@keyframes menuIn { from { opacity: 0; transform: scale(.85) translateY(10px); } }

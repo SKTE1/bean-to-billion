@@ -1,4 +1,4 @@
-import { useState , useEffect } from "react";
+import { Component, createRef, useEffect, useState, type ReactNode } from "react";
 import { HotelPlace, HotelsPlace } from "../places/HotelPlace";
 import { AiLabPlace } from "../places/AiLabPlace";
 import { BuildingListingPlace, BuildingPlace, PropertyPlace } from "../places/PropertyPlace";
@@ -22,6 +22,10 @@ import { OutcomeSheet } from "../components/OutcomeSheet";
 import { ExchangePlace, ListedPlace } from "../places/ExchangePlace";
 import { SkipConfirm } from "../components/SkipConfirm";
 import { usdShort } from "../lib/format";
+import { useTheme } from "../lib/settings";
+import { groupCash, signed } from "../map/text";
+import { Icon } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
 import { ShopPlace } from "../places/ShopPlace";
 import { OfficePlace } from "../places/OfficePlace";
 import { BankPlace } from "../places/BankPlace";
@@ -35,12 +39,12 @@ import { hasDept } from "@b2b/engine";
 export function GameShell() {
   const game = useApp((s) => s.game)!;
   const place = useApp((s) => s.place);
-  // Tint the iPhone status bar / home-bar area like the screen behind it: sky blue on the map, page colour elsewhere.
+  const theme = useTheme();
+  // Tint the iPhone status bar / home-bar area like the screen behind it: sky on the map, page colour elsewhere.
   useEffect(() => {
-    const m = document.querySelector('meta[name="theme-color"]');
-    const page = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#fbf6ee";
-    m?.setAttribute("content", place ? page : "#86cfe6");
-  }, [place]);
+    const color = getComputedStyle(document.documentElement).getPropertyValue(place ? "--bg" : "--sky").trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color || "#cfe8f0");
+  }, [place, theme]);
   const open = useApp((s) => s.open);
   const showReport = useApp((s) => s.showWeekReport);
   const showEvents = useApp((s) => s.showEvents);
@@ -48,15 +52,16 @@ export function GameShell() {
   const citySheet = useApp((s) => s.citySheet);
   const sheet = useApp((s) => s.sheet);
   const viewCity = useApp((s) => s.viewCity) ?? game.startCity;
+  const covered = showReport || showEvents;
 
   return (
     <div className="game">
-      <CityMap game={game} city={viewCity} place={place} covered={showReport || showEvents} onOpen={open} />
+      <CityMap game={game} city={viewCity} place={place} covered={covered} onOpen={open} />
       {!place && <TopBar />}
       {!place && <BottomBar />}
       {menuOpen && <SettingsSheet />}
       {citySheet && <CitySheet />}
-      {place && <PlaceView place={place} />}
+      <PageSlide open={!!place} still={covered}>{place && <PlaceView place={place} />}</PageSlide>
       {sheet?.kind === "networth" && <NetWorthSheet />}
       {sheet?.kind === "stats" && <StatsSheet />}
       {sheet?.kind === "meeting" && <MeetingSheet key={sheet.companyId} companyId={sheet.companyId} />}
@@ -67,6 +72,28 @@ export function GameShell() {
       <Toast />
     </div>
   );
+}
+
+/**
+ * Lets a closing page slide away while the map moves back underneath. React has already let go of the page by then, so a
+ * picture of it (a copy of its elements) does the last movement.
+ */
+class PageSlide extends Component<{ open: boolean; still: boolean; children: ReactNode }> {
+  private box = createRef<HTMLDivElement>();
+  override getSnapshotBeforeUpdate(prev: { open: boolean }): HTMLElement | null {
+    const page = this.box.current?.firstElementChild as HTMLElement | null | undefined;
+    if (!prev.open || this.props.open || this.props.still || !page || page.getElementsByTagName("*").length > 2500 || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    const copy = page.cloneNode(true) as HTMLElement, at = page.querySelector(".place-scroll")?.scrollTop ?? 0;
+    copy.classList.add("leaving"); copy.setAttribute("aria-hidden", "true"); copy.inert = true;
+    copy.style.setProperty("--scrolled", `${-at}px`);
+    return copy;
+  }
+  override componentDidUpdate(_p: unknown, _s: unknown, copy: HTMLElement | null): void {
+    if (!copy) return;
+    this.box.current?.parentElement?.append(copy);
+    setTimeout(() => copy.remove(), 300);
+  }
+  override render() { return <div ref={this.box}>{this.props.children}</div>; }
 }
 
 function PlaceView({ place }: { place: Place }) {
@@ -100,40 +127,42 @@ function PlaceView({ place }: { place: Place }) {
 
 function TopBar() {
   const game = useApp((s) => s.game)!;
-  const busy = useApp((s) => s.busy);
+  const report = useApp((s) => s.lastReport);
   const pending = useApp((s) => s.pending.length);
   const nextWeek = useApp((s) => s.nextWeek);
   const open = useApp((s) => s.open);
   const go = useApp((s) => s.go);
   const setSheet = useApp((s) => s.setSheet);
-  const meetings = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
   const [ask, setAsk] = useState(false);
-  const play = () => (localStorage.getItem("b2b.skipConfirm") === "off" ? nextWeek() : setAsk(true));
-  const company = game.entities[game.mainCompanyId]!;
-  const weekOfYear = (game.week % 52) + 1;
-  const year = START_YEAR + Math.floor(game.week / 52);
+  const [busy, setBusy] = useState(false);
+  const meetings = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
+  const waiting = game.pendingEvents.length + meetings;
+  const { cash, change, group } = groupCash(game, report);
+  // The week is worked out in one go: first let the button show that it is busy.
+  const run = () => { setBusy(true); requestAnimationFrame(() => setTimeout(() => void nextWeek().finally(() => setBusy(false)))); };
+  const play = () => (localStorage.getItem("b2b.skipConfirm") === "off" ? run() : setAsk(true));
   return (
     <header className="hud-top">
-      <div className="hud-left">
-      <button className="avatar-btn" onClick={() => setSheet({ kind: "networth" })} aria-label="Net worth">
-        {(game.playerName || "?").trim().slice(0, 1).toUpperCase()}
-        {meetings > 0 && <i className="dot-badge">{meetings}</i>}
-      </button>
-      <button key={game.week} className="hud-pill cashpill bump" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
-        {(() => { const subs = [game.dining?.companyId, game.property?.companyId, game.hotelGroup?.companyId, game.ai?.companyId].map((id) => (id ? game.entities[id] : undefined)).filter(Boolean); const d = subs.length > 0; const cash = company.ledger.cash + subs.reduce((a, x) => a + x!.ledger.cash, 0); return <>
-          <span className="tiny muted">{game.companyName}{d ? " group" : ""}</span>
-          <b className={cash < 0 ? "neg" : ""}>{usdShort(cash)}</b></>; })()}
-      </button>
+      <div className="purse">
+        <button className="purse-face" onClick={() => setSheet({ kind: "networth" })} aria-label={`${game.playerName}: your net worth`}>
+          <Portrait name={game.playerName || "You"} size={46} role="player" />
+          {meetings > 0 && <i className="dot-badge">{meetings}</i>}
+        </button>
+        <button className="purse-cash" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
+          <small>{game.companyName}{group ? " group" : ""}</small>
+          <span><b className={cash < 0 ? "neg" : ""} key={game.week}>{usdShort(cash)}</b>{change !== null && <em className={change < 0 ? "neg" : "pos"} aria-label={`${signed(change)} last week`}>{signed(change)}</em>}</span>
+        </button>
       </div>
       {game.gameOver ? (
-        <button className="weekbtn over" onClick={() => go("title")}>Game over</button>
+        <button className="weekbtn over" onClick={() => go("title")}><span><b>Game over</b><small>Back to the title</small></span></button>
       ) : (
-        <button className={`weekbtn ${busy ? "busy" : ""}`} disabled={busy} onClick={play} aria-label="Play this week">
-          <span className="wk">W{weekOfYear} <small>{year}</small></span>
-          <span className="go">{pending > 0 ? `${pending} queued` : "play"} ›</span>
+        <button className={`weekbtn ${busy ? "busy" : ""}`} disabled={busy} onClick={play} aria-label={`Play week ${(game.week % 52) + 1}${waiting ? `, ${waiting} decisions wait` : ""}`}>
+          <span><b>{busy ? "One moment" : "Next week"}</b><small>{pending > 0 ? `${pending} queued` : `W${(game.week % 52) + 1} · ${START_YEAR + Math.floor(game.week / 52)}`}</small></span>
+          <i className="go" aria-hidden><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4.8v14.4a1.2 1.2 0 0 0 1.8 1l12-7.2a1.2 1.2 0 0 0 0-2l-12-7.2A1.2 1.2 0 0 0 7 4.8z" fill="currentColor" /></svg></i>
+          {waiting > 0 && !busy && <i className="dot-badge">{waiting}</i>}
         </button>
       )}
-      {ask && <SkipConfirm onClose={() => setAsk(false)} onSkip={() => { setAsk(false); nextWeek(); }} />}
+      {ask && <SkipConfirm onClose={() => setAsk(false)} onSkip={() => { setAsk(false); run(); }} />}
     </header>
   );
 }
@@ -145,12 +174,13 @@ function BottomBar() {
   const city = CITIES[useApp((s) => s.viewCity) ?? game.startCity];
   return (
     <nav className="hud-bottom">
-      <button className="hud-pill citypill" onClick={() => setCitySheet(true)}>
+      <button className="citypill" onClick={() => setCitySheet(true)} aria-label={`${city.name}. Your cities`}>
         <span className="flag">{city.flag}</span>
         <b>{city.name}</b>
-        <span className="tiny muted">{game.cities.length} {game.cities.length === 1 ? "city" : "cities"} ▾</span>
+        <small>{game.cities.length === 1 ? "1 city" : `${game.cities.length} cities`}</small>
+        <Icon name="more" size={16} />
       </button>
-      <button className="hud-round" onClick={() => setMenu(true)} aria-label="Settings">⚙︎</button>
+      <button className="hud-round" onClick={() => setMenu(true)} aria-label="Settings"><Icon name="gear" size={24} /></button>
     </nav>
   );
 }
