@@ -61,6 +61,8 @@ export function shoreline(plan: CityPlan): Vec[][] {
   return out;
 }
 
+const green = (g: string) => g === "grass" || g === "forest" || g === "lawn";
+
 export function shoresOf(plan: CityPlan): Shore[] {
   let s = lines.get(plan);
   if (s) return s;
@@ -75,7 +77,9 @@ export function shoresOf(plan: CityPlan): Shore[] {
     if (plan.shore(p[0] + q[0] * 0.3, p[1] + q[1] * 0.3) < plan.shore(p[0] - q[0] * 0.3, p[1] - q[1] * 0.3)) into = into.map(([x, z]) => [-x, -z]);
     const at = [0]; for (let i = 1; i < n; i++) at.push(at[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
     const kind = new Uint8Array(n);
-    for (let i = 1; i < n; i++) { const g = plan.groundAt((pts[i]![0] + pts[i - 1]![0]) / 2 + into[i]![0] * 0.8, (pts[i]![1] + pts[i - 1]![1]) / 2 + into[i]![1] * 0.8); kind[i] = g === "sand" ? 2 : g === "grass" || g === "forest" || g === "lawn" ? 1 : 0; }
+    for (let i = 1; i < n; i++) { const g = plan.groundAt((pts[i]![0] + pts[i - 1]![0]) / 2 + into[i]![0] * 0.8, (pts[i]![1] + pts[i - 1]![1]) / 2 + into[i]![1] * 0.8); kind[i] = g === "sand" ? 2 : green(g) ? 1 : 0;
+      // A strip of grass along a street belongs to the town: it gets a wall as well.
+      if (kind[i] === 1) for (const k of [2.2, 3.4]) if (!green(plan.groundAt(pts[i]![0] + into[i]![0] * k, pts[i]![1] + into[i]![1] * k))) kind[i] = 0; }
     // A single odd piece follows its neighbours.
     for (let i = 2; i + 1 < n; i++) if (kind[i] !== kind[i - 1] && kind[i] !== kind[i + 1]) kind[i] = kind[i - 1]!;
     kind[0] = kind[1]!;
@@ -87,7 +91,7 @@ export function shoresOf(plan: CityPlan): Shore[] {
 
 /** Quay walls with a promenade, beaches with wet sand and green banks, for one tile of the map. */
 export function shoreChunk(b: MeshBuilder, plan: CityPlan, st: CityStyle, t: GroundTile): void {
-  const quay = st.ground.quay, sand = st.ground.sand, earth = lighten(st.ground.dirt, 0.12);
+  const quay = st.ground.quay, sand = st.ground.sand, earth = darken(st.ground.grass, 0.03);
   for (const { pts, into, kind } of shoresOf(plan)) for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]!, c = pts[i]!, n = into[i - 1]!, m = into[i]!, [u, v] = uv((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
     if (u < t.u0 || u >= t.u1 || v < t.v0 || v >= t.v1) continue;
@@ -109,7 +113,7 @@ export function shoreChunk(b: MeshBuilder, plan: CityPlan, st: CityStyle, t: Gro
       const wet = kind[i] === 2 ? darken(sand, 0.22) : darken(earth, 0.18), dry = kind[i] === 2 ? sand : earth;
       b.paint(mix(wet, st.water.shallow, 0.25), "sand"); band(-0.7, WATER_Y - 0.03, -0.16, WATER_Y + 0.05);
       b.paint(wet, "sand"); band(-0.16, WATER_Y + 0.05, 0.12, 0.0);
-      b.paint(dry, "sand"); band(0.12, 0.0, kind[i] === 2 ? 0.8 : 0.34, 0.066); band(kind[i] === 2 ? 0.8 : 0.34, 0.066, kind[i] === 2 ? 1.1 : 0.62, 0.048);
+      b.paint(dry, kind[i] === 2 ? "sand" : "grass"); band(0.12, 0.0, kind[i] === 2 ? 0.8 : 0.34, 0.066); band(kind[i] === 2 ? 0.8 : 0.34, 0.066, kind[i] === 2 ? 1.1 : 0.62, 0.048);
     }
   }
 }

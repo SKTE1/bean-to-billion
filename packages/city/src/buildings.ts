@@ -43,6 +43,37 @@ function roofTop(b: MeshBuilder, r: Rand, st: CityStyle, kind: RoofKind, w: numb
   }
 }
 
+/** A roof window: a small house on the slope, looking to the front. */
+function dormer(b: MeshBuilder, st: CityStyle, x: number, y: number, z: number, color: string, wall: string): void {
+  b.paint(lighten(wall, 0.15), "plain").box(x, y, z - 0.09, 0.2, 0.17, 0.2, { foot: 0 }).paint("#5d7c92", "plain").glow(0.55).box(x, y + 0.04, z + 0.012, 0.12, 0.1, 0.01, { foot: 0 });
+  b.paint(color, st.roofLayer).gable(x, y + 0.17, z - 0.09, 0.2, 0.22, 0.09, { axis: "z", over: 0.03, wall });
+}
+
+/** Four sloping wings around a yard with a tree: for buildings that are too deep for one roof. */
+function courtyard(b: MeshBuilder, r: Rand, st: CityStyle, w: number, d: number, y: number, wall: string, sloped: boolean): void {
+  const t = Math.min(0.95, Math.min(w, d) * 0.3), X = w / 2, Z = d / 2, x = X - t, z = Z - t, o = 0.07, color = r.pick(st.roofs), h = 0.32, low = Math.max(-0.75, 0.38 - y);
+  // The yard lies lower: only its back walls can be seen.
+  b.paint(st.ground.lawn, "grass").flat([[-x, -z], [x, -z], [x, z], [-x, z]], y + low);
+  b.paint(darken(wall, 0.05), "win_classic").quad([-x, y + low, -z], [x, y + low, -z], [x, y, -z], [-x, y, -z], [0, 0, Math.round((2 * x) / 0.4), 2]).quad([-x, y + low, z], [-x, y + low, -z], [-x, y, -z], [-x, y, z], [0, 0, Math.round((2 * z) / 0.4), 2]);
+  b.paint(st.ground.paving, "paving").box(0, y + low, 0, 2 * x, 0.012, 0.22, { foot: 0 });
+  for (const s of [-1, 1]) b.paint(mix(st.leaves.tree[0], st.leaves.tree[1], 0.5), "leaf").sway(0.4).ball(s * x * 0.5, y + low + 0.28, -z * 0.3, Math.min(0.3, x * 0.5), 7, 5);
+  if (sloped) {
+    b.paint(color, st.roofLayer);
+    const mX = X - t / 2, mZ = Z - t / 2, T = [0, 0, w * 1.4, 1] as const, U = [0, 0, d * 1.4, 1] as const, A = X + o, B = Z + o;
+    b.quad([-A, y, B], [A, y, B], [mX, y + h, mZ], [-mX, y + h, mZ], T).quad([A, y, B], [A, y, -B], [mX, y + h, -mZ], [mX, y + h, mZ], U).quad([A, y, -B], [-A, y, -B], [-mX, y + h, -mZ], [mX, y + h, -mZ], T).quad([-A, y, -B], [-A, y, B], [-mX, y + h, mZ], [-mX, y + h, -mZ], U);
+    b.quad([-x, y, -z], [x, y, -z], [mX, y + h, -mZ], [-mX, y + h, -mZ], T).quad([-x, y, z], [-x, y, -z], [-mX, y + h, -mZ], [-mX, y + h, mZ], U).quad([x, y, z], [-x, y, z], [-mX, y + h, mZ], [mX, y + h, mZ], T).quad([x, y, -z], [x, y, z], [mX, y + h, mZ], [mX, y + h, -mZ], U);
+    const n = Math.max(1, Math.floor(w / 0.75));
+    if (r.chance(0.7)) for (let i = 0; i < n; i++) dormer(b, st, -X + ((i + 0.5) * w) / n, y + 0.07, Z - t * 0.13, color, wall);
+    for (const [cx, cz] of [[-mX * 0.4, -mZ], [mX, -mZ * 0.3]] as const) b.paint(lighten(wall, 0.2), "plain").box(cx, y + 0.1, cz, 0.13, 0.42, 0.13, { foot: 0 });
+  } else {
+    b.paint(r.pick(st.flats), "gravel");
+    for (const [px, pz, pw, pd] of [[0, Z - t / 2, w, t], [0, -Z + t / 2, w, t], [X - t / 2, 0, t, 2 * z], [-X + t / 2, 0, t, 2 * z]] as const) b.flat([[px - pw / 2, pz - pd / 2], [px + pw / 2, pz - pd / 2], [px + pw / 2, pz + pd / 2], [px - pw / 2, pz + pd / 2]], y);
+    b.paint(lighten(wall, 0.25), "plain").parapet(0, y, 0, w, d, 0.09, 0.06);
+    b.paint("#d9d5cc", "plain").box(-X * 0.4, y, -Z + t / 2, 0.42, 0.22, 0.34); b.paint("#c3c7c8", "metal").box(X * 0.35, y, -Z + t / 2, 0.22, 0.13, 0.2).box(X - t / 2, y, 0, 0.22, 0.13, 0.22);
+    b.paint("#c99b6b", "wood").box(-X * 0.1, y, Z - t / 2, w * 0.4, 0.02, t * 0.6, { foot: 0 }); const c = r.pick(st.accents); for (const s of [-1, 1]) parasol(b, -X * 0.1 + s * w * 0.12, y + 0.02, Z - t / 2, 0.16, c);
+  }
+}
+
 function chimney(b: MeshBuilder, r: Rand, w: number, d: number, y: number, wall: string): void {
   if (!r.chance(0.7)) return;
   const x = r.range(-0.3, 0.3) * w, z = -d * 0.18;
@@ -51,7 +82,7 @@ function chimney(b: MeshBuilder, r: Rand, w: number, d: number, y: number, wall:
 }
 
 export function flatRoof(b: MeshBuilder, r: Rand, st: CityStyle, w: number, d: number, y: number, wall: string | Rgb, clutter: boolean): void {
-  b.paint(r.pick(st.flats), "gravel").flat([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], y);
+  b.paint(r.pick(st.flats), "gravel").flat([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], y + 0.006);
   b.paint(lighten(wall, 0.25), "plain").parapet(0, y, 0, w, d, 0.09, 0.06);
   if (!clutter) return;
   const g = r.next();
@@ -89,12 +120,15 @@ export function filler(b: MeshBuilder, lot: Lot, st: CityStyle): void {
       shell(b, w, d, 0, GROUND_FLOOR, base === "shopfront" ? lighten(r.pick(st.accents), 0.15) : darken(wall, 0.06), base, lot.corner ? base : "stucco", 1, { bay: base === "shopfront" ? 0.6 : 0.45 });
       if (lot.floors > 1) shell(b, w, d, GROUND_FLOOR, H - GROUND_FLOOR, wall, win, side, lot.floors - 1);
       b.paint(st.trim, "plain").box(0, GROUND_FLOOR - 0.02, 0, w + 0.05, 0.04, d + 0.05, { foot: 0 });
-      b.box(0, H - 0.03, 0, w + 0.08, 0.06, d + 0.08, { foot: 0 });
+      const sloped = roof === "hip" || roof === "gable", yard = Math.min(w, d) > 2.3 && lot.floors > 1 && (sloped || roof === "flat" || roof === "terrace");
+      if (yard) b.parapet(0, H - 0.03, 0, w + 0.08, d + 0.08, 0.06, 0.1); else b.box(0, H - 0.03, 0, w + 0.08, 0.06, d + 0.08, { foot: 0 });
       if (base === "shopfront" && r.chance(0.75)) b.paint(r.pick(st.accents), "stripes").awning(0, GROUND_FLOOR - 0.03, d / 2, w * 0.86);
       if (lot.form === "block" && lot.floors > 2 && r.chance(0.6)) {
         const n = Math.max(1, Math.round(w / 0.9));
         for (let f = 1; f < lot.floors; f++) for (let i = 0; i < n; i++) { const x = -w / 2 + ((i + 0.5) * w) / n, y = GROUND_FLOOR + (f - 1) * FLOOR + 0.03; b.paint(st.trim, "plain").box(x, y, d / 2 + 0.08, 0.5, 0.03, 0.17, { foot: 0 }); b.paint(lighten(wall, 0.35), "plain").box(x, y + 0.03, d / 2 + 0.155, 0.5, 0.09, 0.02, { foot: 0 }); }
       }
+      if (yard) { courtyard(b, r, st, w, d, H + 0.03, wall, sloped); break; }
+      if (lot.form === "row" && sloped && d > 1 && r.chance(0.35)) { const c = r.pick(st.roofs), n = Math.max(1, Math.round(w / 0.8)); for (let i = 0; i < n; i++) dormer(b, st, -w / 2 + ((i + 0.5) * w) / n, H + 0.06, d / 2 - 0.1, c, wall); }
       roofTop(b, r, st, lot.form === "block" && (roof === "gable" || roof === "hip") && lot.floors > 4 ? "flat" : roof, w, d, H + 0.03, wall);
       break;
     }
@@ -169,9 +203,22 @@ function hall(b: MeshBuilder, r: Rand, st: CityStyle, w: number, d: number, floo
   } else if (k < 0.62) { // saw-tooth roof
     const n = Math.max(2, Math.round(d / 0.8)), s = d / n;
     for (let i = 0; i < n; i++) { const z1 = d / 2 - i * s, z0 = z1 - s; b.paint(r.pick(st.flats), "metal").quad([-w / 2, y, z1], [w / 2, y, z1], [w / 2, y + 0.3, z0], [-w / 2, y + 0.3, z0], [0, 0, w * 2, 1]); b.paint("#8fc0d6", "plain").glow(0.4).quad([w / 2, y, z0], [-w / 2, y, z0], [-w / 2, y + 0.3, z0], [w / 2, y + 0.3, z0]); b.paint(wall, "plain").tri([w / 2, y, z1], [w / 2, y, z0], [w / 2, y + 0.3, z0]).tri([-w / 2, y, z0], [-w / 2, y, z1], [-w / 2, y + 0.3, z0]); }
-  } else {
-    flatRoof(b, r, st, w, d, y, wall, true);
-    b.paint(c, "sign").glow(0.7).box(0, y + 0.02, d / 2 - 0.05, w * 0.5, 0.24, 0.06, { foot: 0 });
+  } else if (k < 0.82) { // department store: a sloping rim around a glass dome
+    const m = Math.min(w, d), rim = Math.min(0.5, m * 0.18), top = y + 0.3, iw = w - 2 * rim, id = d - 2 * rim, color = r.pick(st.roofs);
+    b.paint(color, st.roofLayer); const X = w / 2 + 0.04, Z = d / 2 + 0.04, x = iw / 2, z = id / 2;
+    b.quad([-X, y, Z], [X, y, Z], [x, top, z], [-x, top, z], [0, 0, w * 1.4, 1]).quad([X, y, Z], [X, y, -Z], [x, top, -z], [x, top, z], [0, 0, d * 1.4, 1]).quad([-X, y, -Z], [-X, y, Z], [-x, top, z], [-x, top, -z], [0, 0, d * 1.4, 1]).quad([X, y, -Z], [-X, y, -Z], [-x, top, -z], [x, top, -z], [0, 0, w * 1.4, 1]);
+    b.paint(r.pick(st.flats), "paving").flat([[-x, -z], [x, -z], [x, z], [-x, z]], top); b.paint(st.trim, "plain").parapet(0, top, 0, iw, id, 0.07, 0.06);
+    const R = Math.min(iw, id) * 0.3; b.paint(st.trim, "plain").cyl(0, top, 0, R * 1.12, 0.12, { seg: 14 }).paint("#a9d3e6", "glass").glow(0.35).dome(0, top + 0.12, 0, R, R * 0.7, 14, 4).paint(st.trim, "plain").cyl(0, top + 0.1 + R * 0.7, 0, 0.07, 0.14, { r2: 0.02, seg: 7 });
+    const n = Math.max(2, Math.round(w / 0.7)); for (let i = 0; i < n; i++) dormer(b, st, -w / 2 + ((i + 0.5) * w) / n, y + 0.05, d / 2 - rim * 0.18, color, wall);
+    for (const s of [-1, 1]) for (const q of [-1, 1]) if (r.chance(0.7)) b.paint(st.leaves.bush[1], "leaf").ball(s * x * 0.75, top + 0.1, q * z * 0.75, 0.13, 6, 4);
+  } else { // offices with a planted roof, a glass hall and a sign
+    b.paint(r.pick(st.flats), "paving").flat([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]], y + 0.006); b.paint(lighten(wall, 0.25), "plain").parapet(0, y, 0, w, d, 0.09, 0.06);
+    b.paint(wall, "win_wide").box(-w * 0.17, y, -d * 0.16, w * 0.5, FLOOR, d * 0.48, { floors: 1, bay: 0.45, foot: 0, top: { color: r.pick(st.flats), layer: "gravel" } }).paint(st.trim, "plain").box(-w * 0.17, y + FLOOR, -d * 0.16, w * 0.5 + 0.07, 0.04, d * 0.48 + 0.07, { foot: 0 });
+    b.paint("#ffffff", "solar").push().move(-w * 0.17, y + FLOOR + 0.1, -d * 0.16).tilt(0.25).quad([-w * 0.2, 0, d * 0.14], [w * 0.2, 0, d * 0.14], [w * 0.2, 0, -d * 0.14], [-w * 0.2, 0, -d * 0.14], [0, 0, 2, 1]).pop();
+    b.paint(st.ground.lawn, "grass").box(w * 0.3, y, -d * 0.05, w * 0.24, 0.05, d * 0.7, { foot: 0 }); b.paint("#c99b6b", "wood").box(-w * 0.17, y, d * 0.29, w * 0.5, 0.02, d * 0.24, { foot: 0 });
+    for (let i = 0; i < 4; i++) b.paint(st.leaves.bush[i % 2]!, "leaf").sway(0.3).ball(w * (0.26 + 0.08 * (i % 2)), y + 0.14, d * (-0.3 + i * 0.18), 0.12 + 0.03 * (i % 3), 6, 4);
+    for (const s of [-1, 1]) parasol(b, w * (-0.17 + s * 0.13), y + 0.02, d * 0.29, 0.17, c);
+    b.paint(c, "sign").glow(0.7).box(0, y + 0.02, d / 2 - 0.05, w * 0.4, 0.22, 0.06, { foot: 0 });
   }
   return H;
 }

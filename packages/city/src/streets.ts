@@ -13,6 +13,8 @@ export interface Way {
   width: number;
   kind: RoadKind | "bridge";
   bridge?: Bridge;
+  /** Half the width of the green strip in the middle; 0 = none. */
+  green: number;
 }
 export interface Crossing { x: number; z: number; ways: number[] }
 export interface Streets { ways: Way[]; crossings: Crossing[] }
@@ -111,8 +113,14 @@ function weave(plan: CityPlan): Streets {
     for (let i = 1; i < stops.length; i++) {
       const p = stops[i - 1]!, q = stops[i]!, pts = piece(l, p.s, q.s), at = measure(pts), len = at[at.length - 1]!;
       const a = p.n < 0 ? 0 : reach(p.n, l), e = q.n < 0 ? 0 : reach(q.n, l);
-      if (len > a + e + 0.1) ways.push({ pts, at, len, from: p.n, to: q.n, a, b: len - e, width: l.width, kind: l.kind, bridge: l.bridge });
+      if (len > a + e + 0.1) ways.push({ pts, at, len, from: p.n, to: q.n, a, b: len - e, width: l.width, kind: l.kind, bridge: l.bridge, green: 0 });
     }
+  }
+  for (const w of ways) if (w.kind === "boulevard") {
+    const p = [0, 0, 0, 0]; let n = 0, hit = 0, half = 0.1;
+    const leafy = (o: number) => { const g = plan.groundAt(p[0]! - p[3]! * o, p[1]! + p[2]! * o); return g === "lawn" || g === "grass"; };
+    for (let s = w.a + 0.2; s < w.b; s += 0.6, n++) { along(w, s, p); if (leafy(0)) { hit++; let o = 0.1; while (o < w.width / 2 - 0.3 && leafy(o)) o += 0.05; half = Math.max(half, o); } }
+    if (hit > n / 3) w.green = half;
   }
   // A bridge that lies on top of the street it continues: the bridge wins.
   const key = (w: Way) => `${Math.min(w.from, w.to)},${Math.max(w.from, w.to)}`, over = new Set(ways.filter((w) => w.kind === "bridge").map(key));
@@ -120,4 +128,28 @@ function weave(plan: CityPlan): Streets {
   const crossings: Crossing[] = nodes.map((n) => ({ x: n.x, z: n.z, ways: [] }));
   ways.forEach((w, i) => { if (w.from >= 0) crossings[w.from]!.ways.push(i); if (w.to >= 0) crossings[w.to]!.ways.push(i); });
   return { ways, crossings };
+}
+
+const open = new WeakMap<CityPlan, boolean[]>();
+/** Which ways cars can use: over asphalt or a bridge, never through water, houses or squares. */
+export function drivable(plan: CityPlan): boolean[] {
+  let ok = open.get(plan);
+  if (ok) return ok;
+  const p = [0, 0, 0, 0];
+  open.set(plan, (ok = streetsOf(plan).ways.map((w) => {
+    if (w.kind === "bridge") return true;
+    const own = w.kind === "boulevard" || w.kind === "tram", x = w.pts.map((q) => q[0]), z = w.pts.map((q) => q[1]);
+    const x0 = Math.min(...x) - 3, x1 = Math.max(...x) + 3, z0 = Math.min(...z) - 3, z1 = Math.max(...z) + 3;
+    const near = plan.lots.filter((l) => l.form !== "empty" && l.x > x0 && l.x < x1 && l.z > z0 && l.z < z1);
+    for (let s = w.a; s <= w.b; s += 0.45) {
+      along(w, s, p);
+      const [a, c] = p as [number, number, number, number];
+      if (plan.hasWater && plan.shore(a, c) < w.width / 2) return false;
+      if (!own && plan.groundAt(a, c) !== "asphalt") return false;
+      if (near.some((l) => Math.abs(l.x - a) < l.w / 2 + 0.28 && Math.abs(l.z - c) < l.d / 2 + 0.28)) return false;
+      if (plan.landmarks.some((l) => Math.abs(l.x - a) < l.w * 0.45 && Math.abs(l.z - c) < l.d * 0.45)) return false;
+    }
+    return true;
+  })));
+  return ok;
 }

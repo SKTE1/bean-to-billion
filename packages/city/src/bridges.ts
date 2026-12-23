@@ -34,7 +34,7 @@ export function deckOf(plan: CityPlan, g: Bridge): Deck {
   const hump = g.style === "stone" || g.style === "arch" ? Math.min(0.24, (w1 - w0) * 0.02) : 0, open = w1 > len - 0.5;
   const lamps: number[] = [];
   for (let t = w0 - 0.2; t < Math.min(w1, seen) + 0.4; t += Math.max(2.2, (w1 - w0) / Math.max(1, Math.round((w1 - w0) / 2.8)))) lamps.push(t);
-  d = { len, wet: [w0, w1], seen, lamps, y: (t) => 0.03 + rise * Math.min(smooth((t - up) / run), open ? 1 : smooth((down - t) / run)) + hump * Math.sin(Math.PI * Math.max(0, Math.min(1, (t - w0) / (w1 - w0)))) };
+  d = { len, wet: [w0, w1], seen, lamps, y: (t) => 0.115 + rise * Math.min(smooth((t - up) / run), open ? 1 : smooth((down - t) / run)) + hump * Math.sin(Math.PI * Math.max(0, Math.min(1, (t - w0) / (w1 - w0)))) };
   decks.set(g, d);
   return d;
 }
