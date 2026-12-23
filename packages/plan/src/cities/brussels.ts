@@ -116,7 +116,7 @@ export const brussels: CitySpec = {
       paths: [[[-10, -34], [-10, -42.6]], [[-34, -56], [-20, -51], [-10, -52], [4, -50], [15, -56]], [[-27, -40], [-17, -47]], [[-10, -52], [-12, -62], [-8, -76]]],
       pond: { at: [-24.5, -46], rx: 5.4, ry: 3 }, extras: [{ kind: "x_greenhouse", at: [6.5, -44], rot: Math.PI / 4 }, { kind: "flowers", at: [-14, -39], s: 1.6 }, { kind: "flowers", at: [-6, -39], s: 1.6 }] },
     { fit: true, poly: [[30, -15], [54, -15], [54, 13], [30, 13]], smooth: false, trees: 85, species: ["tree2", "tree2", "tree2", "tree"], name: "Jubilee park",
-      paths: [[[41, 13], [41, -0.2]], [[31, 5], [41, 6], [53, 5]], [[31, -12], [35, 1], [41, 6]], [[53, -12], [47, 1], [41, 6]]] },
+      paths: [[[41, 15.6], [41, -0.2]], [[29, 5], [41, 6], [53, 5]], [[30.2, -14], [35, 1], [41, 6]], [[53, -12], [47, 1], [41, 6]]] },
     { fit: true, poly: [[-60, 28], [-44, 24], [-31, 30], [-29, 44], [-38, 53], [-60, 52]], trees: 72, species: ["tree2", "tree2", "tree", "pine"], paths: [[[-60, 38], [-44, 36], [-30, 40]], [[-44, 25], [-43, 38], [-46, 52]]], pond: { at: [-38, 41], rx: 3.6, ry: 2.4 } },
     { fit: true, poly: [[18, 74], [20, 58], [32, 50], [48, 48], [62, 52], [62, 74]], trees: 120, species: ["tree2", "tree2", "tree2", "pine"], ground: "forest", paths: [[[20, 66], [34, 58], [46, 60], [60, 56]]], pond: { at: [40, 62], rx: 6, ry: 3 } },
     // Two long ponds in a green valley.
@@ -129,7 +129,7 @@ export const brussels: CitySpec = {
   boulevards: [
     { pts: [...RING, RING[0]!].map(([x, z]) => at(x, z)), width: 3, smooth: false },
     { pts: [at(-31, -7), [-11, -34.5]], width: 1.9, smooth: false },
-    { pts: [at(33.5, -5), [41, 26], [41, 13.4]], width: 1.9, smooth: false },
+    { pts: [at(33.5, -5), [41, 26], [41, 15.6]], width: 1.9, smooth: false },
     { pts: [[41, 26], [38, 47]], width: 1.9, smooth: false },
   ],
   bridges: [-39.4, -19, -3, 19, 34.9].map((x) => ({ a: at(x, 28.2), b: at(x, 33), width: 1.5, style: "stone" as const, snap: true })),

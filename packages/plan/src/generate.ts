@@ -77,7 +77,7 @@ function fitBlocks(poly: Vec[], xs: Line[], zs: Line[]): Vec[] {
     const a = best[(i + best.length - 1) % best.length]!, b = best[(i + 1) % best.length]!;
     const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
     const s: Vec = [p[0] + ((a[0] - p[0]) / la) * R, p[1] + ((a[1] - p[1]) / la) * R], e: Vec = [p[0] + ((b[0] - p[0]) / lb) * R, p[1] + ((b[1] - p[1]) / lb) * R];
-    return [0, 0.25, 0.5, 0.75, 1].map((t): Vec => [0, 1].map((k) => s[k]! * (1 - t) ** 2 + p[k]! * 2 * t * (1 - t) + e[k]! * t * t) as Vec);
+    return [0, 0.25, 0.5, 0.75, 1].map((t): Vec => { const q = (k: 0 | 1) => s[k] * (1 - t) ** 2 + p[k] * 2 * t * (1 - t) + e[k] * t * t; return [q(0), q(1)]; });
   });
 }
 
