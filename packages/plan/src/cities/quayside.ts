@@ -31,7 +31,7 @@ export function plots(d: PlanDraft, from: number, to: number, lo: number, hi: nu
 /** The street lines of the grid: `x` = streets with a fixed x, running along z. */
 export function streetLines(d: PlanDraft, axis: "x" | "z"): { at: number; w: number }[] {
   const k = axis === "x" ? 0 : 1, m = new Map<number, number>();
-  for (const r of d.roads) if ((r.kind === "street" || r.kind === "avenue") && r.pts.length === 2 && r.pts[0]![k] === r.pts[1]![k]) m.set(r.pts[0]![k], r.width);
+  for (const r of d.roads) if ((r.kind === "street" || r.kind === "avenue") && r.pts.length === 2 && r.pts[0]![k] === r.pts[1]![k]) m.set(r.pts[0]![k]!, r.width);
   return [...m].map(([at, w]) => ({ at, w })).sort((a, b) => a.at - b.at);
 }
 

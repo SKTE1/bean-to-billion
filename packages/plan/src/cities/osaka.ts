@@ -68,13 +68,13 @@ function railway(d: PlanDraft): void {
     len.push(len[i - 1]! + l);
     const station = STATIONS.some((s) => Math.hypot(s[0] - x, s[1] - z) < 3.6);
     const shops = !station && Math.abs((ax - bx) * (az - bz)) < 0.01 && d.shore(x, z) > 1.6 && !street(x, z, 1.1) && hash2(i, 77) < 0.72;
-    put(d, shops ? "x_viaduct_shops" : "x_viaduct", x, z, Math.atan2(bx - ax, bz - az), l + 0.04);
+    put(d, shops ? "x_viaduct_shops" : d.shore(x, z) < 0 ? "x_viaduct_wet" : "x_viaduct", x, z, Math.atan2(bx - ax, bz - az), l + 0.04);
   }
   const total = len[len.length - 1]!;
   const at = (s: number): [number, number, number] => { const q = ((s % total) + total) % total; let i = 1; while (len[i]! < q) i++; const a = LOOP[i - 1]!, b = LOOP[i]!, t = (q - len[i - 1]!) / (len[i]! - len[i - 1]!); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])]; };
   STATIONS.forEach(([x, z], i) => { put(d, i ? "x_station" : "x_station_big", x, z, i % 2 ? Math.PI / 2 : 0); });
   // Trains keep left: outer track one way, inner track the other.
-  [12, 47, 88, 121, 158, 203, 246].forEach((s, k) => { const side = k % 2 ? 1 : -1; for (let c = 0; c < 4; c++) { const [x, z, a] = at(s + c * 1.62); put(d, "x_train", x + Math.cos(a) * 0.27 * side, z - Math.sin(a) * 0.27 * side, a, c === 0 || c === 3 ? 1 : 0.99); } });
+  [12, 47, 88, 121, 158, 203, 246].forEach((s, k) => { const side = k % 2 ? 1 : -1; for (let c = 0; c < 4; c++) { const [mx, mz, a] = at(s + c * 1.62), x = mx + Math.cos(a) * 0.27 * side, z = mz - Math.sin(a) * 0.27 * side; put(d, d.shore(x, z) < 0 ? "x_train_wet" : "x_train", x, z, a, c === 0 || c === 3 ? 1 : 0.99); } });
 }
 
 /** The long island: roses at the point, the red hall and the city hall, then two office towers. */
@@ -135,6 +135,15 @@ function oldStreets(d: PlanDraft): void {
     return false;
   });
   d.lots.push(...extra);
+  // A tiny shrine here and there between the houses.
+  let shrines = 0;
+  keepOnly(d.lots, (l) => {
+    const m = Math.min(l.w, l.d);
+    if (shrines > 17 || l.face > 1 || m < 1.2 || m > 2 || l.form !== "row" || l.id.startsWith("quay") || l.district === "business" || hash2(Math.round(l.x * 31), Math.round(l.z * 37)) > 0.09) return true;
+    shrines++; put(d, "x_shrine", l.x, l.z, (l.face * Math.PI) / 2, m); return false;
+  });
+  // Cherry trees along three avenues.
+  for (const p of d.props) if (p.kind === "tree" && (Math.abs(p.x - 25.9) < 1.5 || Math.abs(p.z - 25.2) < 1.5 || Math.abs(p.z) < 1.5)) p.kind = "tree2";
   for (const [axis, at, from, to] of [["z", 12.1, 27.4, 45], ["z", 18.3, 27.4, 45], ["x", 32.7, 1.6, 24]] as const)
     for (let k = from; k < to; k += 1.75) { const x = axis === "z" ? k : at, z = axis === "z" ? at : k; if (Math.abs(x - 34.15) > 1.2 || axis === "x") put(d, "x_chochin", x, z, axis === "z" ? Math.PI / 2 : 0); }
 }
@@ -143,7 +152,7 @@ export const osaka: CitySpec = {
   city: "osaka",
   seed: 7104,
   w: 116, h: 140,
-  start: [7.6, 21],
+  start: [9.6, 22],
   grid: { x: [5, 6.6], z: [4.5, 5.6], street: 0.95, avenueEvery: 4, avenue: 1.7 },
   water: [
     { kind: "river", pts: onGrid([[-27, -96], [-21, -66], [-15.4, -45], [-16.5, -27], [-16.5, -14], [-16.5, 22], [-16.5, 36], [-16.5, 58]]), width: [9, 8.4, 8, 9.4, 15.4, 15.4, 13.4, 17] },
@@ -162,12 +171,12 @@ export const osaka: CitySpec = {
     { poly: keyhole(0), ground: "forest", smooth: false },
   ],
   zones: [
-    { district: "old_town", at: g(30, 14), r: 1.05, floors: [2, 4], mix: { perimeter: 9, plaza: 0.7, plots: 0.5 } },
-    { district: "shopping", at: g(4, 6), r: 0.95, floors: [3, 7], mix: { perimeter: 6, rows: 1.4, mall: 1, plaza: 0.5, plots: 0.8 } },
+    { district: "old_town", at: g(30, 14), r: 1.05, floors: [2, 4], mix: { perimeter: 9, plaza: 0.15, plots: 0.6 } },
+    { district: "shopping", at: g(4, 6), r: 0.95, floors: [3, 7], mix: { perimeter: 6, rows: 1.4, mall: 0.7, plaza: 0.2, plots: 0.7 } },
     { district: "shopping", at: g(8, 38), r: 0.6, floors: [2, 4], mix: { mall: 3, plots: 2, perimeter: 3 } },
-    { district: "business", at: g(-36, 6), r: 1.2, floors: [7, 21], mix: { towers: 6, perimeter: 2, plaza: 0.5, plots: 0.8 } },
+    { district: "business", at: g(-36, 6), r: 1.2, floors: [9, 27], mix: { towers: 9, perimeter: 2, plaza: 0.2, plots: 0.6 } },
     { district: "university", at: g(-44, -36), r: 1.1, floors: [2, 5], mix: { campus: 2.4, perimeter: 4, park: 0.5, plots: 0.8 } },
-    { district: "residential", at: g(54, 6), r: 1.25, floors: [1, 3], mix: { perimeter: 5, garden: 3, estate: 0.8, park: 0.5, plots: 0.6 } },
+    { district: "residential", at: g(54, 6), r: 1.25, floors: [1, 3], mix: { perimeter: 6, garden: 2, estate: 0.8, park: 0.3, plots: 0.9 } },
     { district: "residential", at: g(28, -42), r: 0.9, floors: [1, 4], mix: { perimeter: 5, garden: 2, estate: 1.4, plots: 0.6 } },
   ],
   parks: [
@@ -193,14 +202,14 @@ export const osaka: CitySpec = {
   ],
   landmarks: [
     { id: "osaka_castle", at: g(CASTLE.x, CASTLE.z), w: 13, d: 13, onWater: true, margin: 0 },
-    { id: "billiken_tower", at: g(29.4, 15.2), w: 3.4, d: 3.4, ground: "plaza", margin: 0.95 },
+    { id: "billiken_tower", at: g(29.4, 15.2), w: 3.4, d: 3.4, ground: "paving", margin: 0.95 },
     { id: "harbor_wheel", at: g(2.6, 53), rot: Math.PI / 4, w: 10.5, d: 3.6, ground: "plaza", margin: 0.3 },
   ],
   streetTree: "tree",
   boatLanes: [onGrid([[19, -9], [19, 20], [19, 52]]), onGrid([[-22.2, 50], [-22.2, 10], [-21, -20], [-15.4, -45], [-24, -80]]), onGrid([[-60, 62], [0, 64], [30, 66], [60, 58]])],
   props: [
     ...([[-14, 60, 0.6], [-22, 64, 2.2], [-6, 66, 1.1], [30, 68, 2.7], [-30, 58, 0.3]] as const).map(([x, z, rot]) => ({ kind: "sailboat" as const, at: g(x, z), rot })),
-    { kind: "x_skygate", at: g(-43.6, 15.2) }, { kind: "x_kofun", at: g(KOFUN.x, KOFUN.z) }, { kind: "x_footbridge", at: g(6.6, -14.7), rot: 0, s: 4.4 }, { kind: "x_redbridge", at: g(48.9, 12), rot: Math.PI / 2 },
+    { kind: "x_skygate", at: g(-43.6, 15.2) }, { kind: "x_kofun", at: g(KOFUN.x, KOFUN.z) }, { kind: "x_footbridge", at: g(6.6, -14.7), rot: 0, s: 4.4 }, { kind: "x_redbridge", at: g(48.9, 12), rot: 0 },
   ],
   finish: (d) => {
     canal(d); railway(d); island(d); temple(d); harbour(d); castleGrounds(d); oldStreets(d);
