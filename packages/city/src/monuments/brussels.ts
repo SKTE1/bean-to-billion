@@ -78,7 +78,8 @@ const townHall: ModelFn = (b, c) => {
 /** Triumphal arch: three equal openings, a bronze chariot on top, colonnades that curve forward on both sides. */
 const jubileeArch: ModelFn = (b) => {
   const z = -0.9, D = 1.5, H = 3.1, op = 1.12, bay = 1.62;
-  b.paint("#e2d6bd", "paving").box(0, 0, 0, 14.6, 0.06, 5.2, { foot: 0 });
+  // An oval forecourt that follows the curve of the colonnades.
+  b.paint("#e2d6bd", "paving").prism(Array.from({ length: 48 }, (_, i) => { const a = (-i / 24) * Math.PI; return [Math.cos(a) * 7.9, 0.1 + Math.sin(a) * 3.1] as P2; }), 0, 0.06);
   b.paint(LIGHT, "stone").box(0, 0.06, z, 5.9, 0.1, D + 0.5, { foot: 0 });
   for (const s of [-1, 0, 1]) {
     b.paint(STONE, "stone").glow(0.24).archway(s * bay, 0.16, z, bay, H, D, op, 1.75, 12);

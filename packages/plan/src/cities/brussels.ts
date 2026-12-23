@@ -135,8 +135,8 @@ export const brussels: CitySpec = {
   bridges: [-39.4, -19, -3, 19, 34.9].map((x) => ({ a: at(x, 28.2), b: at(x, 33), width: 1.5, style: "stone" as const, snap: true })),
   landmarks: [
     { id: "town_hall", at: at(4.6, 2.5), rot: 0, w: 7.2, d: 3.4, ground: "cobble", margin: 0.2 },
-    { id: "atomium", at: [-10, -47], rot: Math.PI / 4, w: 9.4, d: 9.4, ground: "plaza", margin: 0.3 },
-    { id: "jubilee_arch", at: [41, -3], rot: Math.PI / 4, w: 15, d: 5.4, ground: "plaza", margin: 0.6 },
+    { id: "atomium", at: [-10, -47], rot: Math.PI / 4, w: 9.4, d: 9.4, ground: "grass", margin: 0.3 },
+    { id: "jubilee_arch", at: [41, -3], rot: Math.PI / 4, w: 15, d: 5.4, ground: "grass", margin: 0.6 },
   ],
   streetTree: "tree2",
   boatLanes: [[at(-70, 30.6), at(0, 30.6), at(70, 30.6)]],
