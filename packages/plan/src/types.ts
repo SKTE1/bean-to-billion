@@ -158,6 +158,8 @@ export interface CitySpec {
     street: number;
     /** Every n-th street is an avenue. */
     avenueEvery?: number; avenue?: number;
+    /** Another rhythm for the streets that run along x (default: avenueEvery). */
+    crossEvery?: number;
     /** Shift the grid. */
     offset?: Vec;
   };

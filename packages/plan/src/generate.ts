@@ -1,4 +1,5 @@
 import { Rand, ellipse, hash2, inside, lineDist, polyArea, polyBox, polyDist, segDist, smooth, toXZ, uv, xz } from "./geom";
+import { Outline } from "./outline";
 import type {
   Area, Block, Bridge, BuildForm, CityPlan, CitySpec, GroundKind, Lot, Pattern, PlanDistrict, Prop, PropKind, Road, RoadKind,
   SiteId, Vec, ZoneSpec,
@@ -55,24 +56,18 @@ export function generate(spec: CitySpec): CityPlan {
       const n = pts.length - 1, m = widths.length - 1;
       const wAt = (i: number) => { const t = (i / n) * m, k = Math.min(m - 1, Math.floor(t)); return m > 0 ? widths[k]! + (widths[k + 1]! - widths[k]!) * (t - k) : widths[0]!; };
       const ws = pts.map((_, i) => wAt(i) / 2);
-      shapes.push((x, z) => {
-        let best = Infinity;
-        for (let i = 1; i < pts.length; i++) {
-          const { d, t } = segDist(x, z, pts[i - 1]!, pts[i]!);
-          best = Math.min(best, d - (ws[i - 1]! + (ws[i]! - ws[i - 1]!) * t));
-        }
-        return best;
-      });
+      const line = new Outline(pts, false, ws);
+      shapes.push((x, z) => line.dist(x, z));
     } else {
-      const poly = s.kind === "sea" ? outline(s.poly, s.smooth ?? true) : ellipse(s.at, s.rx, s.ry, s.turn ?? 0).map(toXZ);
-      shapes.push((x, z) => polyDist(x, z, poly));
+      const edge = new Outline(s.kind === "sea" ? outline(s.poly, s.smooth ?? true) : ellipse(s.at, s.rx, s.ry, s.turn ?? 0).map(toXZ), true);
+      shapes.push((x, z) => edge.signed(x, z));
     }
   }
-  const islands = (spec.islands ?? []).map((i) => ({ ...i, poly: outline(i.poly, i.smooth ?? true) }));
+  const islands = (spec.islands ?? []).map((i) => { const poly = outline(i.poly, i.smooth ?? true); return { ...i, poly, edge: new Outline(poly, true) }; });
   const exactShore = (x: number, z: number): number => {
     let d = Infinity;
     for (const f of shapes) d = Math.min(d, f(x, z));
-    for (const i of islands) d = Math.max(d, -polyDist(x, z, i.poly));
+    for (const i of islands) d = Math.max(d, -i.edge.signed(x, z));
     return d === Infinity ? 99 : d;
   };
   // Far from the water a rough distance will do: it cannot change faster than you walk.
@@ -89,7 +84,7 @@ export function generate(spec: CitySpec): CityPlan {
   const g = spec.grid;
   const av = g.avenue ?? g.street * 1.7, every = g.avenueEvery ?? 0;
   const xs = gridLines(r, g.x, g.street, av, every, half, g.offset?.[0] ?? 0);
-  const zs = gridLines(r, g.z, g.street, av, every, half, g.offset?.[1] ?? 0);
+  const zs = gridLines(r, g.z, g.street, av, g.crossEvery ?? every, half, g.offset?.[1] ?? 0);
   const nearest = (ls: Line[], at: number) => ls.reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a));
 
   // ── Parks, squares, monuments: land that is not built ──
