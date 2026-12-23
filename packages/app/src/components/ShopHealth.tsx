@@ -1,4 +1,4 @@
-import { CITIES, MACHINES, chainStoresIn, managerWeeklyCost, refPrice, rivalCount, shopQualities, type GameState, type Shop } from "@b2b/engine";
+import { CITIES, MACHINES, chainStoresIn, managerWeeklyCost, passersPerDay, refPrice, rivalCount, shopQualities, type GameState, type Shop } from "@b2b/engine";
 import { pct, usd, usd0 } from "../lib/format";
 
 interface Finding { tone: "bad" | "warn" | "good"; title: string; text: string }
@@ -8,7 +8,7 @@ export function diagnose(game: GameState, shop: Shop): { findings: Finding[]; pa
   const d = game.districts[shop.districtId]!;
   const city = CITIES[shop.city];
   const k = shop.history.at(-1);
-  const passers = Math.round(d.footfall * (0.6 + 0.6 * shop.visibility));
+  const passers = Math.round(passersPerDay(game, shop));
   const out: Finding[] = [];
   if (!k) return { findings: out, passers };
   const revenue = k.revenueNet;

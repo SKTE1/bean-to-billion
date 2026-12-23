@@ -10,7 +10,8 @@ Design: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) · Decisions: [docs/DECISIONS
 $env:Path = "C:\Program Files\nodejs;" + $env:Path   # npm is not on PATH on this machine
 npm install
 npm run dev        # http://localhost:5180 (also on your LAN via --host)
-npm test           # engine tests
+npm test           # all tests
+npm run check      # types and tests of everything at the same time
 npm run typecheck
 npm run build
 ```
@@ -19,6 +20,8 @@ npm run build
 
 - `packages/engine` — deterministic headless simulation (integer cents, seeded RNG substreams, pure `resolveWeek`).
 - `packages/app` — React PWA (portrait, iPhone-first).
+- `packages/plan` — city plans: water, streets, districts, lots and monuments of the ten cities.
+- `packages/city` — the 3D city (three.js): models, façades, light, renderer. See [docs/CITY_AND_UI_GUIDE.md](docs/CITY_AND_UI_GUIDE.md).
 - `packages/art` — hand-made isometric SVG components + palette.
 - `tools/sim-cli` — headless balancing runs (from M1).
 

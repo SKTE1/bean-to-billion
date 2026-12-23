@@ -1,0 +1,33 @@
+/* What floats on the map: cash, week button, city button, settings. */
+.weekbtn { border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-text); font: inherit; padding: 8px 14px; min-height: 48px; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.weekbtn:active { transform: scale(0.97); }
+.weekbtn:disabled { opacity: .5; }
+.weekbtn .wk { font-size: 18px; font-weight: 800; }
+.weekbtn .wk small { font-size: 12px; font-weight: 600; opacity: .7; }
+.weekbtn .go { font-size: 11px; font-weight: 600; opacity: .75; text-transform: uppercase; letter-spacing: .05em; }
+.weekbtn.over { background: var(--neg); justify-content: center; font-weight: 700; }
+.game { position: fixed; inset: 0; overflow: hidden; background: #86cfe6; }
+.hud-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--sat) + 8px) 12px 0; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; }
+.hud-top > * { pointer-events: auto; }
+.hud-pill { background: rgba(255,255,255,.96); border: 0; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.14); color: var(--text); font: inherit; }
+.cashpill { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 14px; min-height: 48px; }
+.cashpill b { font-size: 21px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hud-top .weekbtn { box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.hud-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px calc(max(var(--sab), 10px) + 6px); display: flex; gap: 10px; align-items: center; z-index: 10; }
+.hud-round { position: relative; width: 54px; height: 54px; flex: 0 0 54px; border-radius: 50%; border: 0; background: #111113; color: #fff; font-size: 22px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.citypill { flex: 1; min-height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 27px; background: #111113; color: #fff; }
+.citypill .flag { font-size: 22px; } .citypill b { font-size: 17px; } .citypill .muted { color: #a1a1aa; margin-left: auto; }
+.dot-badge { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 800; font-style: normal; display: grid; place-items: center; border: 2px solid #fff; }
+.citypill { border: 0; font: inherit; text-align: left; }
+.hud-bottom .citypill { flex: 1; }
+:root[data-theme="dark"] .hud-pill { background: rgba(24,24,27,.95); color: var(--text); }
+:root[data-theme="dark"] .hud-round, :root[data-theme="dark"] .citypill { background: #f4f4f5; color: #111113; }
+:root[data-theme="dark"] .citypill .muted { color: #6e6e76; }
+:root[data-theme="dark"] .weekbtn { background: #f4f4f5; color: #111113; }
+:root[data-theme="dark"] .game { background: #1d4f63; }
+.cashpill.bump { animation: bump .45s ease-out; }
+.weekbtn.busy { animation: busyPulse .6s ease-in-out infinite; }
+.hud-left { display: flex; gap: 8px; align-items: flex-start; }
+.avatar-btn { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 3px solid #fff; background: linear-gradient(135deg, #e0a526, #d1453b); color: #fff; font: inherit; font-weight: 800; font-size: 20px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.hud-top { padding-top: calc(var(--sat) + 2px); }
+.hud-bottom { padding-bottom: calc(max(var(--sab), 8px) + 2px); }

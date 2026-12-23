@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 export type ThemePref = "system" | "light" | "dark";
 
 const KEY_THEME = "b2b.theme";
@@ -10,7 +12,7 @@ export const loadMentor = (): boolean => localStorage.getItem(KEY_MENTOR) !== "1
 export function applyTheme(pref: ThemePref): void {
   const dark = pref === "dark" || (pref === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f0f11" : "#ffffff");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141826" : "#fbf6ee");
 }
 
 export function saveTheme(pref: ThemePref): void {
@@ -26,3 +28,8 @@ export function saveMentor(on: boolean): void {
 // Follow the OS when the preference is "system".
 window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyTheme(loadTheme()));
 applyTheme(loadTheme());
+
+const themeNow = (): "light" | "dark" => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+const onTheme = (f: () => void) => { const o = new MutationObserver(f); o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); return () => o.disconnect(); };
+/** The theme on screen right now ("system" already resolved). */
+export const useTheme = (): "light" | "dark" => useSyncExternalStore(onTheme, themeNow);

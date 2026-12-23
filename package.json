@@ -10,8 +10,9 @@
   "scripts": {
     "dev": "npm run dev -w @b2b/app",
     "build": "npm run build -w @b2b/app",
-    "test": "npm run test -w @b2b/engine",
-    "typecheck": "tsc -p packages/engine && tsc -p packages/app --noEmit",
+    "test": "npm run test -w @b2b/plan && npm run test -w @b2b/engine && npm run test -w @b2b/city",
+    "typecheck": "tsc -p packages/plan && tsc -p packages/engine && tsc -p packages/city && tsc -p packages/app --noEmit",
+    "check": "node tools/check.mjs",
     "sim": "npm run sim -w @b2b/sim-cli"
   },
   "devDependencies": {

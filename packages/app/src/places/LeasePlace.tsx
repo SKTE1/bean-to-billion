@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import {
+import { passersPerDay,
   BEAN_TIERS, CITIES, RESTAURANT_MIN_M2, DECOR, DISTRICT_TEMPLATES, MACHINES, chainStoresIn, forecastShop, maxSeats, openingCost, rivalCount,
   type BeanTier, type DecorTier, type Fitout, type Listing, type MachineTier,
 } from "@b2b/engine";
@@ -33,7 +33,7 @@ function LeaseDesigner({ listing }: { listing: Listing }) {
   const cover = affordable ? null : coverShortfall(game, cost.grandTotal - cash);
   const set = (p: Partial<Fitout>) => setFit({ ...fit, ...p });
   const tmpl = DISTRICT_TEMPLATES[d.kind];
-  const passers = Math.round(d.footfall * (0.6 + 0.6 * listing.visibility));
+  const passers = Math.round(passersPerDay(game, listing));
   const rentMonth = Math.round((listing.rentPerWeek * 52) / 12);
   const topSegments = Object.entries(tmpl.segmentMix).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k);
 

@@ -1,0 +1,396 @@
+import { Rand, ellipse, hash2, inside, lineDist, polyArea, polyBox, polyDist, segDist, smooth, toXZ, uv, xz } from "./geom";
+import type {
+  Area, Block, Bridge, BuildForm, CityPlan, CitySpec, GroundKind, Lot, Pattern, PlanDistrict, Prop, PropKind, Road, RoadKind,
+  SiteId, Vec, ZoneSpec,
+} from "./types";
+
+/** How far the city is built beyond the visible map edge, so the border never shows. */
+const EDGE = 5;
+const WALK = 0.32; // sidewalk between the curb and the façades
+const QUAY = 0.75; // free strip along the water
+
+const DEFAULT_MIX: Record<PlanDistrict, Partial<Record<Pattern, number>>> = {
+  old_town: { perimeter: 8, plaza: 0.8, plots: 0.9 },
+  shopping: { perimeter: 5, mall: 2.2, plaza: 0.7, plots: 1 },
+  business: { towers: 6, perimeter: 1.5, plaza: 0.6, plots: 1.2 },
+  university: { campus: 3, perimeter: 3, park: 0.6, plots: 1 },
+  residential: { garden: 5, rows: 2.5, estate: 1, park: 0.7, plots: 0.9 },
+};
+const DEFAULT_FLOORS: Record<PlanDistrict, [number, number]> = {
+  old_town: [2, 4], shopping: [3, 5], business: [6, 18], university: [2, 5], residential: [1, 3],
+};
+
+interface Line { at: number; w: number }
+
+function gridLines(r: Rand, range: [number, number], street: number, avenue: number, every: number, half: number, shift: number): Line[] {
+  // Grow outwards from the middle so the centre never changes when the map gets bigger.
+  const out: Line[] = [{ at: shift, w: every ? avenue : street }];
+  for (const dir of [1, -1]) {
+    let at = shift, n = 0, prev = every ? avenue : street;
+    while (Math.abs(at) < half) {
+      n += 1;
+      const w = every && n % every === 0 ? avenue : street;
+      at += dir * (r.range(range[0], range[1]) + prev / 2 + w / 2);
+      prev = w;
+      out.push({ at, w });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+export function generate(spec: CitySpec): CityPlan {
+  const r = new Rand(spec.seed);
+  const { w: W, h: H } = spec;
+  const half = (W + H) * Math.SQRT1_2 * 0.5 + EDGE;
+  const inMap = (x: number, z: number, m = EDGE) => { const [u, v] = uv(x, z); return Math.abs(u) <= W / 2 + m && Math.abs(v) <= H / 2 + m; };
+
+  // ── Water ──
+  type Shape = (x: number, z: number) => number;
+  const shapes: Shape[] = [];
+  const outline = (poly: readonly Vec[], sm?: boolean) => (sm ? smooth(poly, true) : [...poly]).map(toXZ);
+  for (const s of spec.water ?? []) {
+    if (s.kind === "river") {
+      const widths = Array.isArray(s.width) ? s.width : s.pts.map(() => s.width as number);
+      const pts = smooth(s.pts, false, 10).map(toXZ);
+      const n = pts.length - 1, m = widths.length - 1;
+      const wAt = (i: number) => { const t = (i / n) * m, k = Math.min(m - 1, Math.floor(t)); return m > 0 ? widths[k]! + (widths[k + 1]! - widths[k]!) * (t - k) : widths[0]!; };
+      const ws = pts.map((_, i) => wAt(i) / 2);
+      shapes.push((x, z) => {
+        let best = Infinity;
+        for (let i = 1; i < pts.length; i++) {
+          const { d, t } = segDist(x, z, pts[i - 1]!, pts[i]!);
+          best = Math.min(best, d - (ws[i - 1]! + (ws[i]! - ws[i - 1]!) * t));
+        }
+        return best;
+      });
+    } else {
+      const poly = s.kind === "sea" ? outline(s.poly, s.smooth ?? true) : ellipse(s.at, s.rx, s.ry, s.turn ?? 0).map(toXZ);
+      shapes.push((x, z) => polyDist(x, z, poly));
+    }
+  }
+  const islands = (spec.islands ?? []).map((i) => ({ ...i, poly: outline(i.poly, i.smooth ?? true) }));
+  const exactShore = (x: number, z: number): number => {
+    let d = Infinity;
+    for (const f of shapes) d = Math.min(d, f(x, z));
+    for (const i of islands) d = Math.max(d, -polyDist(x, z, i.poly));
+    return d === Infinity ? 99 : d;
+  };
+  // Far from the water a rough distance will do: it cannot change faster than you walk.
+  const FAR = 8, STEP = 4, coarse = new Map<number, number>();
+  const shore = (x: number, z: number): number => {
+    const gx = Math.round(x / STEP), gz = Math.round(z / STEP), k = gx * 4096 + gz;
+    let d = coarse.get(k);
+    if (d === undefined) coarse.set(k, (d = exactShore(gx * STEP, gz * STEP)));
+    return Math.abs(d) - Math.abs(x - gx * STEP) - Math.abs(z - gz * STEP) > FAR ? d : exactShore(x, z);
+  };
+  const hasWater = shapes.length > 0;
+
+  // ── Street grid ──
+  const g = spec.grid;
+  const av = g.avenue ?? g.street * 1.7, every = g.avenueEvery ?? 0;
+  const xs = gridLines(r, g.x, g.street, av, every, half, g.offset?.[0] ?? 0);
+  const zs = gridLines(r, g.z, g.street, av, every, half, g.offset?.[1] ?? 0);
+  const nearest = (ls: Line[], at: number) => ls.reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a));
+
+  // ── Parks, squares, monuments: land that is not built ──
+  const areas: Area[] = [];
+  const keepOut: { poly: Vec[]; m: number; box: ReturnType<typeof polyBox> }[] = [];
+  const keep = (poly: Vec[], m: number) => keepOut.push({ poly, m, box: polyBox(poly) });
+  /** Is the point inside, or closer than `m` to, a kept-free area? */
+  const hits = (k: (typeof keepOut)[number], x: number, z: number, m: number) =>
+    x > k.box.x0 - m && x < k.box.x1 + m && z > k.box.z0 - m && z < k.box.z1 + m && polyDist(x, z, k.poly) < m;
+  const parkPlans: { poly: Vec[]; trees: number; species: PropKind[]; paths: Vec[][]; pond?: Vec[] }[] = [];
+  const paths: Road[] = [];
+  const props: Prop[] = [];
+  const prop = (kind: PropKind, x: number, z: number, rot = 0, s = 1) => props.push({ kind, x, z, rot, s, seed: hash2(Math.round(x * 97), Math.round(z * 89)) });
+
+  for (const i of islands) if (!i.build) { areas.push({ poly: i.poly, ground: i.ground ?? "grass", lift: 0.05 }); keep(i.poly, 0.2); }
+  for (const p of spec.parks ?? []) {
+    let poly: Vec[];
+    if (p.poly) poly = outline(p.poly, p.smooth ?? true);
+    else {
+      const [cx, cz] = toXZ(p.at!), w = p.w!, d = p.d!;
+      let x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+      if (p.snap ?? true) {
+        const a = nearest(xs, x0), b = nearest(xs, x1), c = nearest(zs, z0), e = nearest(zs, z1);
+        x0 = a.at + a.w / 2; x1 = b.at - b.w / 2; z0 = c.at + c.w / 2; z1 = e.at - e.w / 2;
+      }
+      poly = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    }
+    areas.push({ poly, ground: p.ground ?? "grass", lift: 0.08, name: p.name });
+    keep(poly, 0.15);
+    let pond: Vec[] | undefined;
+    if (p.pond) { pond = ellipse(p.pond.at, p.pond.rx, p.pond.ry, p.pond.turn ?? 0).map(toXZ); const q = pond; shapes.push((x, z) => polyDist(x, z, q)); }
+    const ways = (p.paths ?? []).map((l) => smooth(l, false).map(toXZ) as Vec[]);
+    for (const l of ways) paths.push({ pts: l, width: 0.55, kind: "path" });
+    parkPlans.push({ poly, trees: p.trees ?? 34, species: p.species ?? ["tree", "tree2"], paths: ways, pond });
+    for (const e of p.extras ?? []) { const [x, z] = toXZ(e.at); prop(e.kind, x, z, e.rot ?? 0, e.s ?? 1); }
+  }
+  for (const a of spec.areas ?? []) {
+    const poly = outline(a.poly, a.smooth);
+    areas.push({ poly, ground: a.ground, lift: a.lift ?? 0.05, name: a.name });
+    if (a.clear ?? true) keep(poly, 0.1);
+  }
+  const landmarks = spec.landmarks.map((l) => {
+    const [x, z] = toXZ(l.at), rot = l.rot ?? 0, m = l.margin ?? 1;
+    const c = Math.cos(rot), s = Math.sin(rot);
+    const box = (e: number): Vec[] => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => {
+      const px = a * (l.w / 2 + e), pz = b * (l.d / 2 + e);
+      return [x + px * c + pz * s, z - px * s + pz * c] as Vec;
+    });
+    if (!l.onWater) { areas.push({ poly: box(m), ground: l.ground ?? "plaza", lift: 0.1 }); }
+    keep(box(m), 0.25);
+    return { id: l.id, x, z, rot, w: l.w, d: l.d };
+  });
+  const boulevards: Road[] = (spec.boulevards ?? []).map((b) => ({ pts: (b.smooth ?? true ? smooth(b.pts, false) : [...b.pts]).map(toXZ), width: b.width ?? 1.9, kind: b.kind ?? "boulevard" }));
+
+  const bridges: Bridge[] = (spec.bridges ?? []).map((b) => {
+    let a = toXZ(b.a), e = toXZ(b.b);
+    if (b.snap) {
+      // Line the bridge up with the street it continues.
+      if (Math.abs(a[0] - e[0]) < Math.abs(a[1] - e[1])) { const l = nearest(xs, (a[0] + e[0]) / 2).at; a = [l, a[1]]; e = [l, e[1]]; }
+      else { const l = nearest(zs, (a[1] + e[1]) / 2).at; a = [a[0], l]; e = [e[0], l]; }
+    }
+    return { a, b: e, width: b.width ?? 1.5, style: b.style ?? "stone", name: b.name };
+  });
+
+  const blockedAt = (x: number, z: number, m = 0): boolean => {
+    if (shore(x, z) < m + 0.1) return true;
+    return keepOut.some((k) => hits(k, x, z, m + k.m));
+  };
+
+  // ── Streets: grid lines cut where water, parks or monuments are ──
+  const roads: Road[] = [];
+  const addLine = (axis: "x" | "z", l: Line) => {
+    const kind: RoadKind = l.w > g.street * 1.3 ? "avenue" : "street";
+    let from: number | null = null;
+    for (let t = -half; t <= half + 0.01; t += 0.5) {
+      const x = axis === "x" ? l.at : t, z = axis === "x" ? t : l.at;
+      const ok = t < half && inMap(x, z) && !blockedAt(x, z, -0.05);
+      if (ok && from === null) from = t;
+      if (!ok && from !== null) {
+        if (t - from > 2) roads.push({ pts: axis === "x" ? [[l.at, from], [l.at, t - 0.5]] : [[from, l.at], [t - 0.5, l.at]], width: l.w, kind });
+        from = null;
+      }
+    }
+  };
+  for (const l of xs) addLine("x", l);
+  for (const l of zs) addLine("z", l);
+
+  // ── Zones ──
+  const zones = spec.zones.map((z) => ({ ...z, p: toXZ(z.at) }));
+  const zoneAt = (x: number, z: number): (ZoneSpec & { p: [number, number] }) & { t: number } => {
+    let best = zones[0]!, bd = Infinity;
+    for (const q of zones) { const d = Math.hypot(x - q.p[0], z - q.p[1]) / q.r; if (d < bd) { bd = d; best = q; } }
+    return { ...best, t: Math.max(0, 1 - bd) };
+  };
+
+  // ── Blocks and lots ──
+  const blocks: Block[] = [];
+  const lots: Lot[] = [];
+  let bi = 0;
+  // Every district keeps a few blocks with big plots free for land, hotels and own buildings.
+  const forced = new Map<string, Pattern>();
+  for (const k of ["old_town", "business", "university", "residential", "shopping"] as const) {
+    const cand: { key: string; s: number }[] = [];
+    for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
+      const cx = (xs[i]!.at + xs[i + 1]!.at) / 2, cz = (zs[j]!.at + zs[j + 1]!.at) / 2;
+      const q = zoneAt(cx, cz);
+      if (q.district !== k || !inMap(cx, cz, -5) || shore(cx, cz) < 4 || keepOut.some((o) => hits(o, cx, cz, 3))) continue;
+      if (boulevards.some((b) => lineDist(cx, cz, b.pts) < 3.5)) continue;
+      cand.push({ key: `${i},${j}`, s: Math.abs(q.t - 0.55) + hash2(i * 7 + 3, j * 11 + 5) * 0.35 });
+    }
+    cand.sort((a, b) => a.s - b.s).slice(0, 6).forEach((c) => forced.set(c.key, "plots"));
+  }
+  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
+    const a = xs[i]!, b = xs[i + 1]!, c = zs[j]!, e = zs[j + 1]!;
+    const x0 = a.at + a.w / 2, x1 = b.at - b.w / 2, z0 = c.at + c.w / 2, z1 = e.at - e.w / 2;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    // Every block draws from its own numbers: a change on one side of town leaves the rest alone.
+    const br = new Rand(spec.seed * 31 + Math.floor(hash2(i - 200 + Math.round(a.at), j - 300 + Math.round(c.at)) * 1e9));
+    if (!inMap(cx, cz, Math.max(w, d) / 2 + EDGE)) continue;
+    const corners: Vec[] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [cx, cz]];
+    if (corners.every(([x, z]) => shore(x, z) < 0)) continue;
+    if (keepOut.some((k) => corners.every(([x, z]) => inside(x, z, k.poly)))) continue;
+    const zone = zoneAt(cx, cz);
+    const drawn = br.weighted(zone.mix ?? DEFAULT_MIX[zone.district]);
+    const pattern = forced.get(`${i},${j}`) ?? drawn;
+    const fl = zone.floors ?? DEFAULT_FLOORS[zone.district];
+    const id = `b${bi++}`;
+    const ground: GroundKind = pattern === "garden" || pattern === "campus" || pattern === "park" || pattern === "estate" ? "lawn" : pattern === "plaza" ? "plaza" : "paving";
+    blocks.push({ x: cx, z: cz, w, d, ground, district: zone.district, pattern });
+    const free = (x: number, z: number, lw: number, ld: number) => {
+      for (const [sx, sz] of [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+        const px = x + (sx * lw) / 2, pz = z + (sz * ld) / 2;
+        if (shore(px, pz) < QUAY) return false;
+        for (const k of keepOut) if (hits(k, px, pz, k.m)) return false;
+        for (const v of boulevards) if (lineDist(px, pz, v.pts) < v.width / 2 + 0.45) return false;
+        for (const v of bridges) if (segDist(px, pz, v.a, v.b).d < v.width / 2 + 0.3) return false;
+      }
+      return true;
+    };
+    let li = 0;
+    const lot = (x: number, z: number, lw: number, ld: number, face: Lot["face"], form: BuildForm, floors: number, corner = false) => {
+      const n = li++;
+      if (!free(x, z, lw, ld) || !inMap(x, z)) return;
+      const avenue = (face === 0 && e.w > g.street * 1.3) || (face === 1 && b.w > g.street * 1.3);
+      const m = Math.min(lw, ld);
+      lots.push({
+        id: `${id}.${n}`, x, z, w: lw, d: ld, face, district: zone.district, form, floors: Math.max(1, Math.round(floors)),
+        size: m >= 2.2 ? "l" : m >= 1.65 ? "m" : "s", seed: br.next(), corner,
+        prime: Math.min(1, zone.t * 0.7 + (avenue ? 0.2 : 0) + (corner ? 0.1 : 0)), play: face <= 1 && m >= 1.1,
+      });
+    };
+    const floorsHere = (bias = 0) => { const t = Math.max(0, Math.min(1, zone.t * 1.15 + bias)); return fl[0] + (fl[1] - fl[0]) * t * t + br.range(-0.6, 0.9); };
+    const X0 = x0 + WALK, X1 = x1 - WALK, Z0 = z0 + WALK, Z1 = z1 - WALK, IW = X1 - X0, ID = Z1 - Z0;
+    /** Cut a length into plots of about `lo`..`hi`. */
+    const cut = (len: number, lo: number, hi: number): number[] => {
+      const n = Math.max(1, Math.round(len / br.range(lo, hi)));
+      const parts = Array.from({ length: n }, () => br.range(0.85, 1.15)), t = parts.reduce((p, q) => p + q, 0);
+      return parts.map((p) => (p / t) * len);
+    };
+    /** Terraced houses along the four sides, a court in the middle. */
+    const perimeter = (form: BuildForm, depth: number, lo: number, hi: number) => {
+      const dz = Math.min(depth, ID / 2 - 0.15), dx = Math.min(depth, IW / 2 - 0.15);
+      const run = (len: number, f: (at: number, w: number, first: boolean, last: boolean) => void) => { let at = 0; const cs = cut(len, lo, hi); cs.forEach((cw, k) => { f(at + cw / 2, cw, k === 0, k === cs.length - 1); at += cw; }); };
+      run(IW, (at, cw, p, q) => lot(X0 + at, Z1 - dz / 2, cw - 0.03, dz, 0, form, floorsHere(), p || q));
+      run(IW, (at, cw, p, q) => lot(X0 + at, Z0 + dz / 2, cw - 0.03, dz, 2, form, floorsHere(), p || q));
+      if (ID - 2 * dz > 1.1) {
+        run(ID - 2 * dz, (at, cw) => lot(X1 - dx / 2, Z0 + dz + at, dx, cw - 0.03, 1, form, floorsHere()));
+        run(ID - 2 * dz, (at, cw) => lot(X0 + dx / 2, Z0 + dz + at, dx, cw - 0.03, 3, form, floorsHere()));
+        // Trees in the court.
+        const ix0 = X0 + dx + 0.4, ix1 = X1 - dx - 0.4, iz0 = Z0 + dz + 0.4, iz1 = Z1 - dz - 0.4;
+        if (ix1 > ix0 && iz1 > iz0) for (let k = 0; k < Math.min(6, (ix1 - ix0) * (iz1 - iz0) * 0.8); k++) { const tx = br.range(ix0, ix1), tz = br.range(iz0, iz1); if (free(tx, tz, 0.3, 0.3)) prop("tree", tx, tz, 0, br.range(0.55, 0.8)); }
+      }
+    };
+    const split = (lo: number, hi: number, gap: number, f: (x: number, z: number, w: number, d: number, front: boolean) => void) => {
+      const cw = cut(IW, lo, hi), cd = cut(ID, lo, hi);
+      let px = X0;
+      for (const [m, aw] of cw.entries()) { let pz = Z0; for (const [n, ad] of cd.entries()) { f(px + aw / 2, pz + ad / 2, aw - gap, ad - gap, n === cd.length - 1); pz += ad; } px += aw; void m; }
+    };
+    switch (pattern) {
+      case "perimeter": perimeter("row", br.range(1.5, 1.9), 1.25, 1.8); break;
+      case "rows": perimeter("block", br.range(1.6, 2), 1.9, 2.8); break;
+      case "towers": split(3, 4.4, 0.5, (x, z, lw, ld, f) => lot(x, z, lw, ld, f ? 0 : 1, br.chance(0.72) ? "tower" : "block", floorsHere(br.range(-0.25, 0.2)))); break;
+      case "mall": split(3, 4.6, 0.25, (x, z, lw, ld, f) => lot(x, z, lw, ld, f ? 0 : 1, "hall", br.range(1.6, 3.4))); break;
+      case "plots": split(2.9, 3.8, 0.3, (x, z, lw, ld, f) => lot(x, z, lw, ld, f ? 0 : 1, br.chance(0.5) ? "block" : "hall", floorsHere(-0.2))); break;
+      case "garden": split(2.1, 2.9, 0.15, (x, z, lw, ld, f) => {
+        const hw = Math.min(lw - 0.7, br.range(1.15, 1.55)), hd = Math.min(ld - 0.7, br.range(1.1, 1.45));
+        const ox = br.range(-0.12, 0.12), oz = f ? 0.15 : br.range(-0.1, 0.1);
+        lot(x + ox, z + oz, hw, hd, f ? 0 : 1, "villa", br.range(1, Math.max(1.4, fl[1])));
+        for (let k = 0; k < 2; k++) { const tx = x + (br.chance(0.5) ? 1 : -1) * (lw / 2 - 0.2), tz = z + br.range(-0.45, 0.45) * ld; if (free(tx, tz, 0.3, 0.3)) prop(br.chance(0.6) ? "tree" : "bush", tx, tz, 0, br.range(0.5, 0.9)); }
+      }); break;
+      case "estate": split(3.2, 5, 1.1, (x, z, lw, ld, f) => {
+        const slim = Math.min(lw, ld, 1.7);
+        lot(x, z, lw >= ld ? lw : slim, lw >= ld ? slim : ld, f ? 0 : 1, "block", floorsHere(0.25) + 1);
+        const tx = x + lw / 2 + 0.35, tz = z + ld / 2 + 0.2; if (free(tx, tz, 0.3, 0.3)) prop("tree2", tx, tz, 0, br.range(0.7, 1));
+      }); break;
+      case "campus": {
+        const n = br.int(1, 2), dd = Math.min(2.2, ID * 0.4);
+        lot(cx, Z0 + dd / 2 + 0.2, IW * 0.82, dd, 0, "campus", br.range(2, Math.max(2.5, fl[1])));
+        if (n > 1 && ID > 5) lot(X1 - 1.1, cz + 0.6, 1.7, ID - dd - 1.6, 1, "campus", br.range(2, 3.4));
+        for (let k = 0; k < 7; k++) { const tx = br.range(X0 + 0.2, X1 - 0.2), tz = br.range(cz, Z1 - 0.2); if (free(tx, tz, 0.3, 0.3) && !lots.some((q) => Math.abs(q.x - tx) < q.w / 2 + 0.35 && Math.abs(q.z - tz) < q.d / 2 + 0.35)) prop(br.pick(["tree", "tree2", "bush"] as const), tx, tz, 0, br.range(0.6, 1)); }
+        break;
+      }
+      case "plaza": {
+        if (free(cx, cz, 0.6, 0.6)) prop(br.chance(0.55) ? "fountain" : "statue", cx, cz, 0, 1);
+        for (let k = 0; k < 10; k++) { const s = k / 10 * Math.PI * 2, tx = cx + Math.cos(s) * IW * 0.42, tz = cz + Math.sin(s) * ID * 0.42; if (free(tx, tz, 0.3, 0.3)) prop(k % 5 === 4 ? "umbrella" : "tree", tx, tz, 0, 0.75); }
+        for (let k = 0; k < 3; k++) { const tx = br.range(X0 + 0.6, X1 - 0.6), tz = br.range(Z0 + 0.6, Z1 - 0.6); if (free(tx, tz, 0.4, 0.4) && Math.hypot(tx - cx, tz - cz) > 1) prop(br.pick(["bench", "kiosk", "umbrella"] as const), tx, tz, br.range(0, 6), 1); }
+        break;
+      }
+      case "park": {
+        areas.push({ poly: [[x0 + 0.1, z0 + 0.1], [x1 - 0.1, z0 + 0.1], [x1 - 0.1, z1 - 0.1], [x0 + 0.1, z1 - 0.1]], ground: "grass", lift: 0.09 });
+        for (let k = 0; k < w * d * 0.34; k++) { const tx = br.range(X0, X1), tz = br.range(Z0, Z1); if (free(tx, tz, 0.3, 0.3) && Math.abs(tx - tz - (cx - cz)) > 0.55) prop(br.pick(["tree", "tree2", "tree", "bush"] as const), tx, tz, 0, br.range(0.7, 1.1)); }
+        paths.push({ pts: [[x0 + 0.2, cz - (cx - x0) + 0.2], [x1 - 0.2, cz + (x1 - cx) - 0.2]].map(([x, z]) => [x!, Math.max(z0 + 0.2, Math.min(z1 - 0.2, z!))] as Vec), width: 0.5, kind: "path" });
+        break;
+      }
+    }
+  }
+
+  // ── Trees in the parks ──
+  for (const p of parkPlans) {
+    const box = polyBox(p.poly), pr = new Rand(Math.round((box.x0 * 13 + box.z1 * 7) * 100));
+    const n = Math.round((polyArea(p.poly) / 100) * p.trees);
+    for (let k = 0; k < n; k++) {
+      const x = pr.range(box.x0, box.x1), z = pr.range(box.z0, box.z1);
+      if (!inMap(x, z) || polyDist(x, z, p.poly) > -0.45 || shore(x, z) < 0.45) continue;
+      if (p.paths.some((l) => lineDist(x, z, l) < 0.55)) continue;
+      if (keepOut.some((q) => q.poly !== p.poly && hits(q, x, z, 0.3)) || boulevards.some((b) => lineDist(x, z, b.pts) < b.width / 2 + 0.4)) continue;
+      // Leave open lawns: trees grow in groups.
+      if (hash2(Math.round(x / 3.1), Math.round(z / 3.1)) < 0.34) continue;
+      prop(pr.pick(p.species), x, z, 0, pr.range(0.75, 1.25));
+    }
+  }
+  // ── Trees and lamps along avenues ──
+  const lineUp = (pts: readonly Vec[], off: number, step: number, f: (x: number, z: number, k: number) => void) => {
+    let k = 0, carry = step / 2;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1]!, [bx, bz] = pts[i]!, l = Math.hypot(bx - ax, bz - az);
+      if (l < 1e-6) continue;
+      const nx = -(bz - az) / l, nz = (bx - ax) / l;
+      for (; carry < l; carry += step) { const t = carry / l; f(ax + (bx - ax) * t + nx * off, az + (bz - az) * t + nz * off, k++); }
+      carry -= l;
+    }
+  };
+  const crosses = (x: number, z: number, own: number, axis: "x" | "z") => (axis === "x" ? zs : xs).some((l) => Math.abs((axis === "x" ? z : x) - l.at) < l.w / 2 + 0.25) && own >= 0;
+  const tree = spec.streetTree ?? "tree";
+  for (const rd of roads) {
+    const axis = rd.pts[0]![0] === rd.pts[1]![0] ? "x" : "z";
+    for (const side of [1, -1]) {
+      if (rd.kind === "avenue") lineUp(rd.pts, side * (rd.width / 2 + 0.16), 1.5, (x, z) => { if (!crosses(x, z, 0, axis) && !blockedAt(x, z, 0.05)) prop(tree, x, z, 0, 0.62); });
+      lineUp(rd.pts, side * (rd.width / 2 + 0.1), 4.2, (x, z, k) => { if ((k + (side > 0 ? 0 : 1)) % 2 === 0 && !crosses(x, z, 0, axis) && !blockedAt(x, z, 0.05)) prop("lamp", x, z, axis === "x" ? (side > 0 ? 0 : Math.PI) : side > 0 ? -Math.PI / 2 : Math.PI / 2, 1); });
+    }
+  }
+  for (const b of boulevards) if (b.kind === "boulevard") for (const side of [1, -1]) lineUp(b.pts, side * (b.width / 2 + 0.2), 1.4, (x, z) => { if (inMap(x, z) && !blockedAt(x, z, 0.1)) prop(tree, x, z, 0, 0.62); });
+
+  // Nothing grows on a street, a house or a boulevard.
+  const cell = 4, near = new Map<string, Lot[]>();
+  for (const l of lots) { const k = `${Math.floor(l.x / cell)},${Math.floor(l.z / cell)}`; (near.get(k) ?? near.set(k, []).get(k)!).push(l); }
+  const lotsNear = (x: number, z: number) => { const o: Lot[] = [], a = Math.floor(x / cell), b = Math.floor(z / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) o.push(...(near.get(`${a + i},${b + j}`) ?? [])); return o; };
+  const clean = props.filter((p) => !lotsNear(p.x, p.z).some((l) => Math.abs(l.x - p.x) < l.w / 2 + 0.08 && Math.abs(l.z - p.z) < l.d / 2 + 0.08)
+    && !boulevards.some((b) => lineDist(p.x, p.z, b.pts) < b.width / 2 + 0.05));
+  for (const p of spec.props ?? []) { const [x, z] = toXZ(p.at); clean.push({ kind: p.kind, x, z, rot: p.rot ?? 0, s: p.s ?? 1, seed: hash2(Math.round(x * 97), Math.round(z * 89)) }); }
+
+  roads.push(...boulevards, ...paths);
+  spec.finish?.({ blocks, areas, roads, bridges, lots, props: clean, landmarks, shore, rand: new Rand(spec.seed + 1) });
+
+  // ── Fixed places ──
+  const start: Vec = spec.start ? toXZ(spec.start) : zones.find((z) => z.district === "old_town")?.p ?? [0, 0];
+  const districts = {} as Record<PlanDistrict, Vec>;
+  for (const k of ["old_town", "business", "university", "residential", "shopping"] as const) {
+    const of = lots.filter((l) => l.district === k && inMap(l.x, l.z, -4));
+    districts[k] = of.length ? [of.reduce((a, l) => a + l.x, 0) / of.length, of.reduce((a, l) => a + l.z, 0) / of.length] : start;
+  }
+  const PREFER: [SiteId, PlanDistrict[]][] = [
+    ["office", ["business"]], ["bank", ["old_town", "business"]], ["exchange", ["business"]], ["hub", ["university"]],
+    ["fund", ["business"]], ["law", ["old_town", "business"]], ["dining", ["shopping", "old_town"]], ["property", ["business", "shopping"]],
+    ["hotels", ["shopping", "old_town"]], ["ai", ["university", "business"]],
+  ];
+  const sites = {} as Record<SiteId, Lot>;
+  const used: Lot[] = [];
+  for (const [id, ds] of PREFER) {
+    let best: Lot | undefined, bs = -Infinity;
+    for (const l of lots) {
+      if (!l.play || l.site || Math.min(l.w, l.d) < 1.9 || !inMap(l.x, l.z, -5)) continue;
+      const at = ds.indexOf(l.district);
+      const spread = used.length ? Math.min(...used.map((q) => Math.hypot(q.x - l.x, q.z - l.z))) : 99;
+      if (spread < 4.5) continue;
+      const s = (at < 0 ? -4 : 2 - at) + Math.min(l.w, l.d) * 0.5 + (l.face === 0 ? 0.4 : 0) - Math.hypot(l.x - start[0], l.z - start[1]) * 0.055 + l.prime;
+      if (s > bs) { bs = s; best = l; }
+    }
+    if (best) { best.site = id; best.play = false; sites[id] = best; used.push(best); }
+  }
+  const ground = [...areas].sort((a, b) => a.lift - b.lift);
+  return {
+    city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, districts,
+    boatLanes: (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ)), shore, hasWater,
+    groundAt: (x, z) => {
+      if (shore(x, z) < 0) return "water";
+      for (let i = ground.length - 1; i >= 0; i--) if (inside(x, z, ground[i]!.poly)) return ground[i]!.ground;
+      for (const b of blocks) if (Math.abs(b.x - x) < b.w / 2 && Math.abs(b.z - z) < b.d / 2) return b.ground;
+      return "asphalt";
+    },
+  };
+}
+
+export { xz };

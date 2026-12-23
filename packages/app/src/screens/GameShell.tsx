@@ -8,7 +8,9 @@ import { StatsSheet } from "../components/StatsSheet";
 import { FundsPlace } from "../places/FundsDept";
 import { CITIES, START_YEAR } from "@b2b/engine";
 import { useApp, type Place } from "../store";
-import { CityView } from "../components/CityView";
+import { CityMap } from "../map/CityMap";
+import { MonumentPlace } from "../places/MonumentPlace";
+import { RestylePlace } from "../places/RestylePlace";
 import { WeekReportSheet } from "../components/WeekReportSheet";
 import { Toast } from "../components/Toast";
 import { CitySheet } from "../components/CitySheet";
@@ -36,7 +38,7 @@ export function GameShell() {
   // Tint the iPhone status bar / home-bar area like the screen behind it: sky blue on the map, page colour elsewhere.
   useEffect(() => {
     const m = document.querySelector('meta[name="theme-color"]');
-    const page = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#ffffff";
+    const page = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#fbf6ee";
     m?.setAttribute("content", place ? page : "#86cfe6");
   }, [place]);
   const open = useApp((s) => s.open);
@@ -49,9 +51,9 @@ export function GameShell() {
 
   return (
     <div className="game">
-      <CityView key={viewCity} game={game} city={viewCity} onOpen={open} />
-      <TopBar />
-      <BottomBar />
+      <CityMap game={game} city={viewCity} place={place} covered={showReport || showEvents} onOpen={open} />
+      {!place && <TopBar />}
+      {!place && <BottomBar />}
       {menuOpen && <SettingsSheet />}
       {citySheet && <CitySheet />}
       {place && <PlaceView place={place} />}
@@ -89,6 +91,8 @@ function PlaceView({ place }: { place: Place }) {
     case "restaurant": return <RestaurantPlace restaurantId={place.restaurantId} />;
     case "newRestaurant": return <NewRestaurantPlace listingId={place.listingId} />;
     case "listed": return <ListedPlace listedId={place.listedId} />;
+    case "monument": return <MonumentPlace id={place.id} />;
+    case "restyle": return <RestylePlace shopId={place.shopId} />;
     case "hub": return <HubPlace />;
     case "startup": return <StartupPlace startupId={place.startupId} />;
   }

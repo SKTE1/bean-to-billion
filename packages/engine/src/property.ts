@@ -25,6 +25,8 @@ export interface Building {
   name: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   /** land = owned plot, not built on; building = under construction; let = finished and let out; premises = your own café or restaurant's building. */
   status: "land" | "building" | "let" | "premises" | "sold";
@@ -57,7 +59,7 @@ export interface Building {
 }
 
 export interface BuildingListing {
-  id: string; city: CityId; districtId: string; address: string; kind: BuildingKind; tier: BuildingTier;
+  id: string; city: CityId; districtId: string; /** Lot on the city plan. */ lot?: string; address: string; kind: BuildingKind; tier: BuildingTier;
   landM2: number; floors: number; m2: number; modules: ModuleId[]; occupancy: number; price: Cents; weeksLeft: number; age: number; layout?: Layout;
 }
 
@@ -388,7 +390,7 @@ export function buyLand(s: GameState, plotId: string, say: Say): string | null {
   if (e.ledger.cash < plot.price + tax) return `${e.name} needs ${fmt(plot.price + tax)} (price plus ${Math.round(TRANSFER_TAX * 100)}% transfer tax).`;
   post(e, [["fixed_assets", plot.price + tax], ["cash", -(plot.price + tax)]]);
   s.landPlots = s.landPlots.filter((p) => p !== plot);
-  newBuilding(s, e, { name: plot.address, city: plot.city, districtId: plot.districtId, address: plot.address, landM2: plot.sizeM2, landCost: plot.price + tax });
+  newBuilding(s, e, { name: plot.address, city: plot.city, districtId: plot.districtId, lot: plot.lot, address: plot.address, landM2: plot.sizeM2, landCost: plot.price + tax });
   say(`🏗️ ${e.name} bought ${plot.sizeM2.toLocaleString("en-US")} m² of land at ${plot.address} for ${fmt(plot.price)}.`, "good");
   return null;
 }
@@ -444,7 +446,7 @@ export function buyBuilding(s: GameState, listingId: string, say: Say): string |
   s.property!.listings = s.property!.listings.filter((x) => x !== l);
   const landShare = 0.3;
   newBuilding(s, e, {
-    name: l.address, city: l.city, districtId: l.districtId, address: l.address, status: "let", kind: l.kind, tier: l.tier, landM2: l.landM2, floors: l.floors,
+    name: l.address, city: l.city, districtId: l.districtId, lot: l.lot, address: l.address, status: "let", kind: l.kind, tier: l.tier, landM2: l.landM2, floors: l.floors,
     m2: l.m2, modules: [...l.modules], layout: l.layout, occupancy: l.occupancy, landCost: Math.round((l.price + tax) * landShare), buildCost: Math.round((l.price + tax) * (1 - landShare)), completedWeek: s.week - 52,
   });
   say(`🏢 ${e.name} bought ${l.address} (${KINDS[l.kind].label.toLowerCase()}, ${l.m2.toLocaleString("en-US")} m², ${Math.round(l.occupancy * 100)}% let) for ${fmt(l.price)}.`, "good");
@@ -472,7 +474,7 @@ export function buyPremises(s: GameState, kind: "shop" | "restaurant", id: strin
   post(e, [["fixed_assets", price + tax], ["cash", -(price + tax)]]);
   const m2 = x.sizeM2;
   newBuilding(s, e, {
-    name: x.name, city: x.city, districtId: x.districtId, address: x.address, status: "premises", kind: "retail", tier: 2,
+    name: x.name, city: x.city, districtId: x.districtId, lot: x.lot, address: x.address, status: "premises", kind: "retail", tier: 2,
     landM2: m2, floors: 1, m2, occupancy: 1, landCost: Math.round((price + tax) * 0.4), buildCost: Math.round((price + tax) * 0.6), completedWeek: s.week, tenant: { kind, id },
   });
   say(`🔑 ${e.name} bought the building of ${x.name} for ${fmt(price)}. Its rent now stays in the group.`, "good");

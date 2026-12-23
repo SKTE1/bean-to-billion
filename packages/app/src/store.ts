@@ -1,6 +1,6 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type LandmarkId, type WeekReport } from "@b2b/engine";
 import { saveGame } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
@@ -29,6 +29,8 @@ export type Place =
   | { kind: "restaurant"; restaurantId: string }
   | { kind: "newRestaurant"; listingId: string }
   | { kind: "listed"; listedId: string }
+  | { kind: "monument"; id: LandmarkId }
+  | { kind: "restyle"; shopId: string }
   | { kind: "hub" }
   | { kind: "startup"; startupId: string };
 

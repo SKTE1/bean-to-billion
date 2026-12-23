@@ -1,3 +1,7 @@
+import type { WeekDigest } from "./digest";
+import type { FeatureDecision } from "./features";
+import type { CafeLook } from "./looks";
+import type { MonumentState } from "./monuments";
 import type { Exchange, ListedBump, ListedCo, TradeKind } from "./exchange";
 import type { OwnListing } from "./ipo";
 import type { Fund, FundSettings } from "./funds";
@@ -14,7 +18,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -169,6 +173,8 @@ export interface Listing {
   id: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   sizeM2: number;
   /** 0..1 — corner/main street = high. Drives awareness growth. */
@@ -186,6 +192,8 @@ export interface LandPlot {
   id: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   sizeM2: number;
   price: Cents;
@@ -440,6 +448,8 @@ export interface Shop {
   name: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   sizeM2: number;
   visibility: number;
@@ -473,6 +483,8 @@ export interface Shop {
   /** Rolling usage of last week, for auto-reorder. */
   lastDailyUsage: Stock;
   history: ShopKpis[];
+  /** Style outside and inside. */
+  look?: CafeLook;
   /** Skill of the manager who just quit (a CHRO replaces them with someone as good). */
   managerLeftSkill?: number;
 }
@@ -485,6 +497,8 @@ export interface RivalStore {
   id: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   openedWeek: number;
   /** Estimated customers per day last week. */
   visitsPerDay: number;
@@ -693,6 +707,7 @@ export interface GameState {
   /** Group companies you sold. */
   sold?: SoldCompany[];
   buildings?: Record<string, Building>;
+  monuments?: MonumentState;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
@@ -734,9 +749,12 @@ export interface Fitout {
   decor: DecorTier;
   seats: number;
   beanTier: BeanTier;
+  /** Style outside and inside (left out: the house style). */
+  look?: CafeLook;
 }
 
 export type Decision =
+  | FeatureDecision
   | { type: "openShop"; listingId: string; name: string; fitout: Fitout }
   | { type: "setPrice"; shopId: ShopId; item: MenuItemId; price: Cents }
   | { type: "setMenuItem"; shopId: ShopId; item: MenuItemId; enabled: boolean }
@@ -864,4 +882,6 @@ export interface WeekReport {
   };
   news: NewsItem[];
   warnings: string[];
+  /** Movers, agenda and how your people did. */
+  digest?: WeekDigest;
 }

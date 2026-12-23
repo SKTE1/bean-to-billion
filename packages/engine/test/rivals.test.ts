@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DISTRICT_TEMPLATES, CITIES, Rng, createDistricts, migrateState, newGame, rivalCount, seedChains, tickChains, type GameState,
+  SCHEMA_VERSION, DISTRICT_TEMPLATES, CITIES, Rng, createDistricts, migrateState, newGame, rivalCount, seedChains, tickChains, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -68,7 +68,7 @@ describe("rival chains", () => {
     old.schemaVersion = 7;
     old.districts = createDistricts("paris", Rng.fromSeed(9, "city:paris"));
     const m = migrateState(old);
-    expect(m.schemaVersion).toBe(31);
+    expect(m.schemaVersion).toBe(SCHEMA_VERSION);
     expect(m.economy).toBeTruthy();
     expect(m.entities[m.mainCompanyId]!.credit?.rating).toBe("B");
     expect(Object.keys(m.rivalChains).length).toBeGreaterThan(2);

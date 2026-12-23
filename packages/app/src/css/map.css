@@ -1,0 +1,13 @@
+/* Styles of the city map, its markers and labels. */
+.citymap { isolation: isolate; position: absolute; inset: 0; overflow: hidden; touch-action: none; background: var(--sky); -webkit-user-select: none; user-select: none; }
+.citymap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+/* A page is open: only the town itself shows above it. */
+.citymap.peek .pins { visibility: hidden; }
+.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; font: inherit; pointer-events: auto; --pin: #fffaf2; --pin-ink: #2c211a; }
+.pin-head { position: absolute; left: -17px; bottom: 7px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50% 50% 50% 50%; background: var(--pin); color: var(--pin-ink); border: 2px solid #fffaf2; box-shadow: 0 3px 8px rgba(40, 26, 14, .3); }
+.pin-head::after { content: ""; position: absolute; bottom: -8px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid #fffaf2; border-bottom: 0; }
+.pin.t-mine { --pin: #bf4f38; --pin-ink: #fffaf2; } .pin.t-gold { --pin: #f2c14e; } .pin.t-offer { --pin: #dff0e0; } .pin.t-sight { --pin: #e8e2f6; }
+.pin.t-rival .pin-head { width: 22px; height: 22px; left: -11px; color: #fff; font-size: 11px; font-weight: 800; }
+.pin-label { position: absolute; top: 3px; left: 0; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: rgba(255, 250, 242, .94); color: #2c211a; font-size: 11px; font-weight: 700; box-shadow: 0 1px 4px rgba(40, 26, 14, .2); }
+.pin-badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d63d35; color: #fff; border: 2px solid #fffaf2; font: 800 10px/14px inherit; font-style: normal; }

@@ -1,0 +1,39 @@
+import { applyBank, ensureBanking, runBanking, type BankDecision } from "./banking";
+import type { Cents } from "./money";
+import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
+import { ensureLots } from "./lots";
+import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
+import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
+import type { Account, Entity, GameState, NewsItem, Story } from "./types";
+
+/**
+ * Where newer features plug into the game: their decisions, their weekly work and
+ * what older saves need. Each lives in a file of its own.
+ *
+ * Randomness: never use the game's shared streams here, but
+ * `Rng.fromSeed(state.seed, "monuments:" + state.week)`, so other numbers stay the same.
+ */
+export type Say = (text: string, tone?: NewsItem["tone"], story?: Story) => void;
+export interface FeatureCtx {
+  /** This week's profit and loss of a company: book with `expense(e, account, amount, pnlFor(e))`. */
+  pnlFor: (e: Entity) => Partial<Record<Account, Cents>>;
+  say: Say;
+}
+
+export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | BankDecision;
+
+/** Returns what went wrong, or null. */
+export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string | null {
+  switch (d.type) {
+    case "buyMonument": return applyMonument(s, d, say);
+    case "setTeam": return applyTeam(s, d, say);
+    case "restyle": return applyLook(s, d, say);
+    case "bankPerk": return applyBank(s, d, say);
+  }
+}
+
+/** Runs every week, after shops, restaurants, buildings and hotels, before interest and taxes. */
+export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); }
+
+/** Fills in what a new game or an older save does not have yet. Runs on every load. */
+export function ensureFeatures(s: GameState): void { ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); }

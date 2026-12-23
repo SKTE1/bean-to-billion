@@ -1,0 +1,12 @@
+[
+  { "name": "city-lisbon", "city": "lisbon", "at": "triumph_arch", "zoom": 1.15 },
+  { "name": "city-madrid", "city": "madrid", "at": "royal_palace", "zoom": 1.15 },
+  { "name": "city-brussels", "city": "brussels", "at": "atomium", "zoom": 1.15 },
+  { "name": "city-osaka", "city": "osaka", "at": "osaka_castle", "zoom": 1.15 },
+  { "name": "city-dubai", "city": "dubai", "at": "sail_hotel", "zoom": 1.15 },
+  { "name": "city-paris", "city": "paris", "at": "iron_tower", "zoom": 1.15 },
+  { "name": "city-sydney", "city": "sydney", "at": "opera_house", "zoom": 1.15 },
+  { "name": "city-london", "city": "london", "at": "tower_bridge", "zoom": 1.15 },
+  { "name": "city-los_angeles", "city": "los_angeles", "at": "observatory", "zoom": 1.15 },
+  { "name": "city-new_york", "city": "new_york", "at": "liberty_statue", "zoom": 1.15 }
+]

@@ -39,6 +39,8 @@ export interface Hotel {
   name: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   landM2: number;
   landCost: Cents;
@@ -188,7 +190,7 @@ export function buyHotelLand(s: GameState, plotId: string, say: Say): string | n
   const id = `hotel${s.nextId++}`;
   s.hotels ??= {};
   s.hotels[id] = {
-    id, name: `Hotel ${plot.address.replace(/^\d+\s*/, "")}`, city: plot.city, districtId: plot.districtId, address: plot.address, landM2: plot.sizeM2, landCost: total,
+    id, name: `Hotel ${plot.address.replace(/^\d+\s*/, "")}`, city: plot.city, districtId: plot.districtId, lot: plot.lot, address: plot.address, landM2: plot.sizeM2, landCost: total,
     status: "land", stars: 3, floors: 0, rooms: 0, suitePct: 0, facilities: [], buildCost: 0, depreciated: 0,
     priceLevel: 1, seasonal: true, staff: 0, marketingPerWeek: 0, gm: null, awareness: 0, rating: 4, reviewCount: 0, history: [],
   };

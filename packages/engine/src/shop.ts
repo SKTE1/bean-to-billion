@@ -15,8 +15,9 @@ import { runDailyStock } from "./duties";
 import { beanCostPerG } from "./supply";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
+import { sightsFactor } from "./monuments";
 import type {
-  Account, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
+  Account, CityId, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
 } from "./types";
 
 // ───────────────────────── Pricing & costs ─────────────────────────
@@ -141,6 +142,10 @@ export interface ShopWeekResult {
  * Simulates one week of an open shop and books everything in the owner's ledger.
  * Pure aside from mutating `shop`, `entity` and the RNGs passed in.
  */
+/** People walking past a spot on an average day: the street, how visible it is, and the sights nearby. */
+export const passersPerDay = (s: GameState, p: { city: CityId; districtId: string; visibility: number; lot?: string }): number =>
+  s.districts[p.districtId]!.footfall * marketGrowth(s.week) * (0.6 + 0.6 * p.visibility) * sightsFactor(s, p);
+
 export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, rng: Rng): ShopWeekResult {
   const city = CITIES[shop.city];
   const district = state.districts[shop.districtId]!;
@@ -166,14 +171,14 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const ownNeighbours = Object.values(state.shops).filter((o) => o.id !== shop.id && o.districtId === shop.districtId && o.status === "open").length;
   const noise = Math.max(0.8, rng.normal(1, 0.05));
   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
-  const passersPerDay = district.footfall * marketGrowth(state.week) * (0.6 + 0.6 * shop.visibility);
+  const passers = passersPerDay(state, shop);
   const culture = 0.7 + 0.4 * city.coffeeCulture;
 
   const weekdayVisits: Record<SegmentId, number> = { students: 0, office: 0, tourists: 0, snobs: 0, families: 0 };
   const weekendVisits: Record<SegmentId, number> = { ...weekdayVisits };
   for (const s of SEGMENT_IDS) {
     const seg = SEGMENTS[s];
-    const occasionsPerDay = passersPerDay * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
+    const occasionsPerDay = passers * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
