@@ -1,4 +1,4 @@
-import { Color, DataTexture, MeshLambertMaterial, RGBAFormat, UnsignedByteType, Vector4, type DataArrayTexture } from "three";
+import { Color, DataTexture, MeshLambertMaterial, RGBAFormat, UnsignedByteType, Vector2, Vector4, type DataArrayTexture } from "three";
 import { layerTextures } from "./layers";
 
 /** Range of the shore distance stored in the ground map, in world units each way. */
@@ -19,6 +19,9 @@ export interface CityUniforms {
   uDeep: { value: Color };
   uShallow: { value: Color };
   uFoam: { value: Color };
+  /** Colour the map dissolves into beyond its edge, and half its width and height. */
+  uHaze: { value: Color };
+  uHalf: { value: Vector2 };
 }
 
 export function blankGround(): DataTexture {
@@ -33,14 +36,19 @@ export function makeUniforms(): CityUniforms {
     uAlbedo: { value: albedo }, uMask: { value: mask }, uGround: { value: blankGround() }, uGroundRect: { value: new Vector4(0, 0, 0, 0) },
     uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new Color("#cfe6f2") },
     uDeep: { value: new Color("#2f86a6") }, uShallow: { value: new Color("#7fd0cf") }, uFoam: { value: new Color("#ffffff") },
+    uHaze: { value: new Color("#cfe6f2") }, uHalf: { value: new Vector2(1e4, 1e4) },
   };
 }
 
 const PARS = /* glsl */ `
-uniform sampler2D uGround; uniform vec4 uGroundRect; uniform float uNight; uniform float uTime; uniform vec3 uSky;
+uniform sampler2D uGround; uniform vec4 uGroundRect; uniform float uNight; uniform float uTime; uniform vec3 uSky; uniform vec3 uHaze; uniform vec2 uHalf;
 varying vec3 vWPos;
 vec4 groundInfo(vec2 p) { return texture2D(uGround, (vec2(p.x - p.y, p.x + p.y) * 0.70710678 - uGroundRect.xy) * uGroundRect.zw); }
 float shoreAt(vec4 g) { return (g.b - 0.5) * ${(SHORE_RANGE * 2).toFixed(1)}; }
+vec3 hazed(vec3 c, vec3 w) {
+  vec2 q = abs(vec2(w.x - w.z, w.x + w.z) * 0.70710678) - uHalf;
+  return mix(c, uHaze, smoothstep(-1.5, 3.0, max(q.x, q.y)));
+}
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 `;
 
@@ -82,20 +90,24 @@ vec4 alb = texture(uAlbedo, vec3(vTuv, vTexInfo.x));
 vec4 msk = texture(uMask, vec3(vTuv, vTexInfo.x));
 vec3 tint = pow(vCol.rgb, vec3(2.2));
 vec3 base = alb.rgb * mix(vec3(1.0), tint, alb.a);
+// Moonlight: colours fade towards blue, so that roofs stay readable.
+vec3 warmBase = base;
+base = mix(base, base * 0.62 + dot(base, vec3(0.36, 0.52, 0.12)) * vec3(0.26, 0.38, 0.52) + vec3(0.004, 0.012, 0.028), uNight);
 float pane = hash21(floor(vTuv) + vTexInfo.y * 1.7);
 base *= mix(1.0, 0.74 + 0.5 * pane, msk.r * (1.0 - uNight * 0.4));
 base = mix(base, uSky, msk.g * (0.10 + 0.22 * pane * pane) * (1.0 - uNight * 0.75));
 diffuseColor.rgb = base;`)
       .replace("#include <emissivemap_fragment>", `
-float lit = smoothstep(0.42, 0.46, pane);
+float lit = smoothstep(0.46, 0.50, pane) * (0.62 + 0.5 * fract(pane * 13.7));
 vec3 warm = mix(vec3(1.0, 0.66, 0.30), vec3(1.0, 0.86, 0.58), fract(pane * 7.3));
 totalEmissiveRadiance += uNight * (msk.r * lit * warm * 0.95 + vCol.a * tint * 1.5);
 totalEmissiveRadiance += vCol.a * tint * 0.10 * (1.0 - uNight);
-totalEmissiveRadiance += uNight * gInfo.g * vec3(1.0, 0.64, 0.32) * (base * 1.9 + 0.02) * (1.0 - smoothstep(0.1, 2.0, vWPos.y));`)
+totalEmissiveRadiance += uNight * gInfo.g * vec3(1.0, 0.60, 0.26) * (warmBase * 1.5 + 0.02) * (1.0 - smoothstep(0.1, 1.7, vWPos.y));`)
       .replace("#include <aomap_fragment>", `
 float openSky = mix(gInfo.r, 1.0, smoothstep(0.0, 1.5, vWPos.y));
 reflectedLight.indirectDiffuse *= openSky;
-reflectedLight.directDiffuse *= mix(1.0, openSky, 0.35);`);
+reflectedLight.directDiffuse *= mix(1.0, openSky, 0.35);`)
+      .replace("#include <opaque_fragment>", "outgoingLight = hazed(outgoingLight, vWPos);\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => `city${o.cut ? "-cut" : ""}`;
   return m;
@@ -135,9 +147,10 @@ float foam = smoothstep(0.10, 0.02, abs(edge)) * 0.75 + smoothstep(0.12, 0.0, se
 wcol = mix(wcol, uFoam, clamp(foam, 0.0, 0.85));
 diffuseColor.rgb = wcol;`)
       .replace("#include <emissivemap_fragment>", `
-totalEmissiveRadiance += uNight * gInfo.g * vec3(1.0, 0.62, 0.30) * (0.10 + 0.25 * n2);`)
-      .replace("#include <aomap_fragment>", `
-reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, vec3(dot(reflectedLight.directDiffuse, vec3(0.333))), 0.0);`);
+totalEmissiveRadiance += uNight * gInfo.g * vec3(1.0, 0.60, 0.28) * (0.10 + 0.22 * n2);
+// The moon on the waves.
+totalEmissiveRadiance += uNight * vec3(0.30, 0.42, 0.75) * smoothstep(0.70, 1.0, n2) * smoothstep(0.55, 0.9, n1) * 0.09;`)
+      .replace("#include <opaque_fragment>", "outgoingLight = hazed(outgoingLight, vWPos);\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => "city-water";
   return m;
