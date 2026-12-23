@@ -1,6 +1,25 @@
 /* Shared building blocks of every page: icons, portraits, pictures. */
-.ico { display: inline-grid; place-items: center; line-height: 1; flex: 0 0 auto; }
-.portrait { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 750; overflow: hidden; flex: 0 0 auto; }
+
+/* Icons take the colour of the text; the soft fill is one warm colour that works on paper, at night and on terracotta. */
+:root { --ico-soft: color-mix(in srgb, var(--butter) 62%, transparent); }
+:root[data-theme="dark"] { --ico-soft: color-mix(in srgb, var(--accent) 38%, transparent); }
+.ico { display: inline-grid; place-items: center; line-height: 1; flex: 0 0 auto; vertical-align: -.2em; }
+svg.ico { display: inline-block; overflow: visible; }
+.ico-soft { fill: var(--ico-soft); }
+
+/* Icon on a tile. A tone sets the backdrop, the line and the fill at once. */
+.ico-tile { --tone: var(--accent); --ico-soft: color-mix(in srgb, var(--tone) 34%, transparent); display: inline-grid; place-items: center; flex: 0 0 auto; border-radius: 30%; background: color-mix(in srgb, var(--tone) 14%, var(--surface)); color: color-mix(in srgb, var(--tone) 55%, var(--text)); }
+.t-gold { --tone: var(--gold); } .t-blue { --tone: var(--blue); } .t-teal { --tone: var(--teal); } .t-violet { --tone: var(--violet); } .t-green { --tone: var(--green); } .t-rose { --tone: var(--rose); }
+.t-pos { --tone: var(--pos); } .t-neg { --tone: var(--neg); } .t-muted { --tone: var(--muted); }
+
+/* Text of the engine with a tile in front. */
+.rich { display: flex; align-items: flex-start; gap: 10px; }
+.rich > span:last-child { min-width: 0; align-self: center; }
+
+.portrait { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; flex: 0 0 auto; }
+.portrait svg { display: block; }
+:root[data-theme="dark"] { --face-mix: 30%; }
+
 .art { display: block; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 22%, var(--surface)), color-mix(in srgb, var(--gold) 26%, var(--surface))); }
 .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .linechart { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; }
