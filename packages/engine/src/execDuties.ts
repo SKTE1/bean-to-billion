@@ -9,12 +9,12 @@ import { refPrice, shopQualities } from "./shop";
 import { answerPoach, marketWageMult } from "./talent";
 import { managerWeeklyCost } from "./managers";
 import { execPayroll } from "./execs";
-import { groupMoney, managersPay } from "./groupCash";
+import { groupMoney, managersPay, raiseCash, safeCash } from "./groupCash";
 import type { CityId, Entity, ExecRole, Executive, GameState, MenuItemId, NewsItem, Shop } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"]) => void;
 
-export const DEFAULT_EXEC_POLICY = { cfoBufferWeeks: 4, cooBudgetQuarter: 2_500_000, cooSpent: 0, cooQuarter: 0 };
+export const DEFAULT_EXEC_POLICY = { cooBudgetQuarter: 2_500_000, cooSpent: 0, cooQuarter: 0 };
 
 const policy = (s: GameState) => (s.execPolicy ??= { ...DEFAULT_EXEC_POLICY });
 const ownOpen = (s: GameState) => Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === s.mainCompanyId);
@@ -53,7 +53,6 @@ export function weeklyFixedCosts(s: GameState): Cents {
   return c;
 }
 
-export const cashBuffer = (s: GameState) => weeklyFixedCosts(s) * policy(s).cfoBufferWeeks;
 export const covenantAtRisk = (co: Entity) => co.loans.length > 0 && leverageRatio(co) > covenantLimit(co) * 0.85;
 
 /** Only when you ask for it: the CFO fills a balance below zero from the credit line. It pays bills, never a purchase, so what you can spend stays what you have. */
@@ -69,15 +68,15 @@ export function cfoCovers(s: GameState, co: Entity, say: Say): void {
 export function runCfo(s: GameState, co: Entity, say: Say): void {
   const cfo = s.executives?.cfo;
   if (!cfo) return;
-  const buffer = cashBuffer(s);
+  const safe = safeCash(s);
   const did: string[] = [];
   const breach = co.credit?.covenant.status === "breach";
 
-  // The CFO never borrows for a buffer, and pays back early only when you ask: money you borrowed to buy something must still be there next week.
+  // Pays back early only when you ask: money you borrowed to buy something must still be there next week. The whole group pays from one balance, so its costs count, and its money.
   const cl = co.creditLine, repay = !!policy(s).cfoRepay;
-  if (repay && cl && cl.drawn > 0 && co.ledger.cash > buffer * 1.5) {
-    const before = cl.drawn;
-    if (!repayCredit(co, Math.min(cl.drawn, co.ledger.cash - Math.round(buffer * 1.2)))) did.push(`repaid ${fmt(before - cl.drawn)} on the credit line`);
+  if (repay && cl && cl.drawn > 0 && groupMoney(s) > safe * 1.5) {
+    const before = cl.drawn, pay = Math.min(cl.drawn, groupMoney(s) - Math.round(safe * 1.2));
+    if (!raiseCash(s, co.id, pay) && !repayCredit(co, pay)) did.push(`repaid ${fmt(before - cl.drawn)} on the credit line`);
   }
 
   // Loans: refinance when cheaper, prepay with spare cash.
@@ -91,10 +90,10 @@ export function runCfo(s: GameState, co: Entity, say: Say): void {
     }
   }
   const atRisk = covenantAtRisk(co);
-  if (repay && !atRisk && co.ledger.cash > buffer * 3 && co.loans.length && !(cl && cl.drawn > 0)) {
+  if (repay && !atRisk && groupMoney(s) > safe * 3 && co.loans.length && !(cl && cl.drawn > 0)) {
     const loan = [...co.loans].sort((a, b) => b.annualRate - a.annualRate)[0]!;
-    const pay = Math.min(loan.balance, co.ledger.cash - buffer * 2);
-    if (pay > 0 && !repayLoan(co, loan.id, pay)) did.push(`paid ${fmt(pay)} off a ${(loan.annualRate * 100).toFixed(1)}% loan early`);
+    const pay = Math.min(loan.balance, groupMoney(s) - safe * 2);
+    if (pay > 0 && !raiseCash(s, co.id, pay) && !repayLoan(co, loan.id, pay)) did.push(`paid ${fmt(pay)} off a ${(loan.annualRate * 100).toFixed(1)}% loan early`);
   }
   if (did.length) say(`💼 ${cfo.name} (CFO) ${did.join(", ")}.`, "neutral");
 }

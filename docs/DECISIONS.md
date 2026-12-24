@@ -511,3 +511,9 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 
 **The CFO can take credit when you run short**
 - Gone since v0.30.0, back as a switch that is off. It only covers a balance below zero after the bills of the week, says so in the paper, and never pays a purchase. So what you can spend stays the balance.
+
+## v0.32.1 — One button less for the CFO, no tax on your own money
+
+- "Cash to keep" is gone. Since v0.30.0 it only mattered while "Pay debt back early" was on, and to the board for a dividend. The CFO now always leaves four weeks of costs (`safeCash`), the same as your managers do.
+- Those four weeks counted only the cafés. Now they count every company, because all of them pay from the one balance. The CFO also pays back from the whole balance, not only from the coffee company's part.
+- When a purchase needed money another company of yours had earned, moving it was booked as income of the coffee company and taxed a second time. Like the quarterly dividend, it now goes straight to retained earnings.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, cashBuffer, execLocked, groupMoney, resolveWeek, runCoo, type Executive, type ExecRole, type GameState } from "../src";
+import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, execLocked, groupMoney, resolveWeek, runCoo, safeCash, type Executive, type ExecRole, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -37,7 +37,7 @@ describe("C-suite", () => {
     const s = structuredClone(play(20).state) as GameState, co = s.entities.co1!;
     s.executives.cfo = exec("cfo");
     co.ledger.fixed_assets += co.ledger.cash - 3_000_00; co.ledger.cash = 3_000_00;
-    expect(cashBuffer(s)).toBeGreaterThan(3_000_00);
+    expect(safeCash(s)).toBeGreaterThan(3_000_00);
     expect(resolveWeek(s, []).state.entities.co1!.creditLine?.drawn ?? 0).toBe(co.creditLine?.drawn ?? 0);
     // You draw a lot to buy something next week: it is still there.
     co.creditLine = { limit: 2_000_000_00, drawn: 0, annualRate: 0.08 };
@@ -45,7 +45,7 @@ describe("C-suite", () => {
     expect(off.creditLine!.drawn).toBe(1_000_000_00);
     const on = resolveWeek(applyInstant(rich, [{ type: "setExecPolicy", cfoRepay: true }]).state, []).state;
     expect(on.entities.co1!.creditLine!.drawn).toBeLessThan(off.creditLine!.drawn / 2);
-    expect(on.entities.co1!.ledger.cash).toBeGreaterThan(cashBuffer(on));
+    expect(groupMoney(on)).toBeGreaterThan(safeCash(on));
     expect(sum(on)).toBe(0);
   });
 

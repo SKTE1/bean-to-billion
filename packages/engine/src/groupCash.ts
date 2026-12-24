@@ -93,8 +93,12 @@ export function groupCovers(s: GameState, e: Entity, amount: Cents): boolean {
 /** What the whole group spends in a normal week: rent, wages, works and loans of every company. */
 export const groupWeeklyCosts = (s: GameState): Cents => weeklyFixedCosts(s) + diningWeeklyCosts(s) + propertyWeeklyCosts(s) + hotelWeeklyCosts(s) + (s.ai ? aiWeeklyCosts(s) : 0);
 
+/** Weeks of costs of the whole group that your people always leave on the balance. */
+export const SAFE_WEEKS = 4;
+export const safeCash = (s: GameState): Cents => groupWeeklyCosts(s) * SAFE_WEEKS;
+
 /** Your people spend by themselves only while this many weeks of costs of the whole group stay on the balance. */
-export const mayManagersSpend = (s: GameState, amount: Cents, weeks = 4): boolean => groupMoney(s) >= amount + groupWeeklyCosts(s) * weeks;
+export const mayManagersSpend = (s: GameState, amount: Cents, weeks = SAFE_WEEKS): boolean => groupMoney(s) >= amount + groupWeeklyCosts(s) * weeks;
 
 /** The same for a real bill: true when they may, and then the money is with the company that pays. */
 export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): boolean => mayManagersSpend(s, amount, weeks) && !raiseCash(s, e.id, amount);

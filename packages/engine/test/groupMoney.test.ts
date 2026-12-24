@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, FIRST_LEVELS, FRANCHISE_START_COST, shelfFee, applyInstant, borrowingCapacity, diningValue, groupMoney, groupWeeklyCosts, managersPay, mayManagersSpend, newGame, START_NEED, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
+import { ACCOUNTS, safeCash, runCfo, raiseCash, FIRST_LEVELS, FRANCHISE_START_COST, shelfFee, applyInstant, borrowingCapacity, diningValue, groupMoney, groupWeeklyCosts, managersPay, mayManagersSpend, newGame, START_NEED, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
 import { EVENTS } from "../src/data/events";
 import { fit } from "./helpers";
 
@@ -134,6 +134,26 @@ describe("one purse for the group", () => {
     expect(r.state.dining).toBeTruthy();
     expect(groupMoney(r.state)).toBe(START_NEED.dining);
     expect(diningValue(r.state)).toBe(0);
+  });
+
+  it("moving profit between your own companies is not income, so it is not taxed again", () => {
+    const s = group(0, 0), d = s.entities.dining!;
+    post(d, [["cash", 9_000_000_00], ["retained_earnings", -9_000_000_00]]);
+    expect(raiseCash(s, s.mainCompanyId, 8_000_000_00)).toBeNull();
+    expect(main(s).ledger.cash).toBe(8_000_000_00);
+    expect([main(s).quarterPnl.other_income ?? 0, main(s).ledger.other_income]).toEqual([0, 0]);
+    expect(balanced(s)).toBe(true);
+  });
+
+  it("the CFO pays the credit line back from the whole balance, and leaves weeks of costs of every company", () => {
+    let s = group(0, 5_000_000_00);
+    s.executives.cfo = { name: "C", role: "cfo", skill: 1, salaryWeek: 1_000_00, hiredWeek: 0, bio: "" } as never;
+    main(s).creditLine = { limit: 9_000_000_00, drawn: 9_000_000_00, annualRate: 0.08 } as NonNullable<Entity["creditLine"]>;
+    s = applyInstant(s, [{ type: "setExecPolicy", cfoRepay: true }]).state;
+    runCfo(s, main(s), () => {});
+    expect(main(s).creditLine!.drawn).toBeLessThan(9_000_000_00);
+    expect(groupMoney(s)).toBeGreaterThanOrEqual(safeCash(s));
+    expect(groupMoney(s)).toBeLessThan(safeCash(s) * 1.3);
   });
 
   it("your people look at the balance of the group, and leave weeks of costs on it", () => {

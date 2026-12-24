@@ -694,7 +694,6 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellPlantation": { const err = sellPlantation(state, company, d.farmId); if (err) return warn(err); news("Plantation sold."); return; }
     case "setExecPolicy": {
       state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
-      if (d.cfoBufferWeeks !== undefined) state.execPolicy.cfoBufferWeeks = Math.min(13, Math.max(1, Math.round(d.cfoBufferWeeks)));
       if (d.cfoRepay !== undefined) state.execPolicy.cfoRepay = d.cfoRepay;
       if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));

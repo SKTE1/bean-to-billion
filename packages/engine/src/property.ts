@@ -372,7 +372,7 @@ export function fundProperty(s: GameState, amount: Cents): string | null {
     const fromCapital = Math.min(back, Math.max(0, -d.ledger.equity_capital));
     post(d, [["equity_capital", fromCapital], ["retained_earnings", back - fromCapital], ["cash", -back]]);
     const atCost = Math.min(fromCapital, Math.max(0, co.ledger.investments));
-    post(co, [["cash", back], ["investments", -atCost], ["other_income", -(back - atCost)]]);
+    post(co, [["cash", back], ["investments", -atCost], ["retained_earnings", -(back - atCost)]]); // profit from your own company: already taxed there
   }
   return null;
 }
