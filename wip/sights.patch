@@ -1,0 +1,1460 @@
+# apply on 0ddd81993d751ffb462c431e58938451084af942
+diff --git a/packages/app/src/components/CitySheet.tsx b/packages/app/src/components/CitySheet.tsx
+index 9fe7295..8fcbbec 100644
+--- a/packages/app/src/components/CitySheet.tsx
++++ b/packages/app/src/components/CitySheet.tsx
+@@ -1,76 +1,133 @@
+-import { CITIES, CITY_ORDER, cityEntryCost, economyMood, gapOf, type CityId, type GameState } from "@b2b/engine";
++import { useMemo, useState } from "react";
++import { CITIES, CITY_ORDER, cityEntryCost, type CityId } from "@b2b/engine";
+ import { SheetBar } from "./SheetBar";
+ import { useApp } from "../store";
++import { CITY_LEVEL, cityFacts, cityWords, type CityFacts } from "../lib/cities";
+ import { usd0, usdShort } from "../lib/format";
++import { Art } from "../ui/Art";
++import { Icon, IconTile } from "../ui/Icon";
+ 
+-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
++const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
++const signed = (c: number) => `${c >= 0 ? "+" : "−"}${usdShort(Math.abs(c))}`;
++const tone = (c: number | null) => (c === null ? "muted" : c < 0 ? "neg" : "pos");
++const free = (f: CityFacts) => f.toRent + f.plots + f.forSale;
+ 
+-/** What you run in a city and what it earned last week (cafés, restaurants and hotels, before head-office costs). */
+-function cityStats(game: GameState, c: CityId) {
+-  const cafes = Object.values(game.shops).filter((s) => s.city === c && s.status !== "closed");
+-  const rest = Object.values(game.restaurants ?? {}).filter((r) => r.city === c && r.status !== "closed");
+-  const hot = Object.values(game.hotels ?? {}).filter((h) => h.city === c && h.status !== "closed");
+-  const last = (h: { week: number; profit: number }[]) => { const k = h.at(-1); return k && k.week >= game.week - 1 ? k.profit : 0; };
+-  const profit = cafes.reduce((a, s) => a + last(s.history), 0) + rest.reduce((a, r) => a + last(r.history), 0) + hot.reduce((a, h) => a + last(h.history), 0);
+-  const any = [...cafes, ...rest, ...hot].some((x) => x.history.length > 0);
+-  return { cafes: cafes.length, restaurants: rest.length, hotels: hot.filter((h) => h.status === "open").length, profit, any };
+-}
+-
+-const DIFF = ["", "Easy", "Moderate", "Challenging", "Hard", "Brutal"];
++type Sort = "value" | "profit" | "economy" | "rivals" | "free";
++const SORTS: Record<Sort, { label: string; of: (f: CityFacts) => number; show: (f: CityFacts) => string; /** Fewest first. */ up?: boolean }> = {
++  value: { label: "Value", of: (f) => f.value, show: (f) => usdShort(f.value) },
++  profit: { label: "Last week", of: (f) => f.profit ?? 0, show: (f) => (f.profit === null ? "nothing yet" : signed(f.profit)) },
++  economy: { label: "Economy", of: (f) => f.economy.gap, show: (f) => f.economy.label },
++  rivals: { label: "Fewest rivals", of: (f) => f.rivals, show: (f) => `${f.rivals}`, up: true },
++  free: { label: "Places free", of: free, show: (f) => `${free(f)}` },
++};
+ 
+ export function CitySheet() {
+   const game = useApp((s) => s.game)!;
+   const view = useApp((s) => s.viewCity) ?? game.startCity;
+-  const setView = useApp((s) => s.setViewCity);
+   const close = useApp((s) => s.setCitySheet);
+-  const act = useApp((s) => s.act);
+-  const cash = game.entities[game.mainCompanyId]!.ledger.cash;
+-  const active = CITY_ORDER.filter((c) => game.cities.includes(c));
+-  const others = CITY_ORDER.filter((c) => !game.cities.includes(c));
++  const [sort, setSort] = useState<Sort>("value"), [compare, setCompare] = useState(false);
++  const mine = useMemo(() => CITY_ORDER.filter((c) => game.cities.includes(c)).map((c) => cityFacts(game, c)), [game]);
++  const list = useMemo(() => [...mine].sort((a, b) => (SORTS[sort].of(b) - SORTS[sort].of(a)) * (SORTS[sort].up ? -1 : 1)), [mine, sort]);
++  const others = CITY_ORDER.filter((c) => !game.cities.includes(c)), several = mine.length > 1;
+ 
+   return (
+     <div className="sheet-backdrop" onClick={() => close(false)}>
+-      <div className="sheet menu" onClick={(e) => e.stopPropagation()}>
+-        <SheetBar title="Your cities" onClose={() => close(false)} />
+-        {active.map((c) => {
+-          const st = cityStats(game, c);
+-          const parts = [
+-            plural(st.cafes, "café"), st.restaurants ? plural(st.restaurants, "restaurant") : null, st.hotels ? plural(st.hotels, "hotel") : null,
+-            c === (game.hqCity ?? game.startCity) ? "HQ" : game.offices?.[c] ? "office" : null,
+-          ].filter(Boolean).join(" · ");
+-          return (
+-            <button key={c} className={`menu-item ${c === view ? "current" : ""}`} onClick={() => setView(c)}>
+-              <span className="menu-icon">{CITIES[c].flag}</span>
+-              <span className="grow left">
+-                <b>{CITIES[c].name}</b>
+-                <small className="muted block">{parts}</small>
+-                <small className="muted block">economy {economyMood(gapOf(game, c)).label.toLowerCase()}</small>
+-              </span>
+-              <span className="city-profit">
+-                <b className={st.profit >= 0 ? "pos" : "neg"}>{st.any ? usdShort(st.profit) : "—"}</b>
+-                <small className="muted">last week</small>
+-              </span>
+-              <span className="chev">{c === view ? "●" : "›"}</span>
+-            </button>
+-          );
+-        })}
+-        <h3>Expand to a new city</h3>
+-        <p className="tiny muted">Entering a market costs permits, lawyers and scouting. Prices, wages, rents and taxes follow the local market.</p>
+-        {others.map((c) => {
+-          const fee = cityEntryCost(c);
+-          const d = CITIES[c];
+-          return (
+-            <div key={c} className="menu-item static">
+-              <span className="menu-icon">{d.flag}</span>
+-              <span className="grow left">
+-                <b>{d.name}</b> <small className={`diff d${d.difficulty}`}>{DIFF[d.difficulty]}</small>
+-                <small className="muted block">☕ ${d.cappuccinoPrice.toFixed(2)} · wage ${d.baristaWageHourly}/h · tax {Math.round(d.corporateTax * 100)}% · {economyMood(gapOf(game, c)).label.toLowerCase()}</small>
+-              </span>
+-              <button className="mini dark" disabled={cash < fee} onClick={() => { if (act({ type: "enterCity", city: c })) setView(c); }}>Enter · {usd0(fee)}</button>
+-            </div>
+-          );
+-        })}
++      <div className="sheet cities" onClick={(e) => e.stopPropagation()}>
++        <SheetBar title="Your cities" subtitle={several ? `${mine.length} of ${CITY_ORDER.length}` : undefined} onClose={() => close(false)} />
++        {several && <Totals all={mine} />}
++        {several && (
++          <div className="ct-sort">
++            <div className="chips" role="group" aria-label="Sort by">{(Object.keys(SORTS) as Sort[]).map((k) => <button key={k} className={sort === k ? "on" : ""} aria-pressed={sort === k} onClick={() => setSort(k)}>{SORTS[k].label}</button>)}</div>
++            <div className="seg small"><button className={compare ? "" : "on"} aria-pressed={!compare} onClick={() => setCompare(false)}>Pictures</button><button className={compare ? "on" : ""} aria-pressed={compare} onClick={() => setCompare(true)}>Compare</button></div>
++          </div>
++        )}
++        {several && compare ? <Compare list={list} sort={sort} view={view} /> : list.map((f) => <CityCard key={f.id} f={f} here={f.id === view} />)}
++        {others.length > 0 && <><h3>{several ? "Where next?" : "Open a second city"}</h3>
++          <p className="small muted ct-intro">Opening pays for permits, lawyers and scouts. After that you rent and hire at the prices of that city.</p>
++          {others.map((c, i) => <NewCity key={c} id={c} first={i === 0} />)}</>}
+       </div>
+     </div>
+   );
+ }
++
++/** The group in one look. */
++function Totals({ all }: { all: CityFacts[] }) {
++  const sum = (of: (f: CityFacts) => number) => all.reduce((a, f) => a + of(f), 0), profit = sum((f) => f.profit ?? 0), needs = sum((f) => f.needs);
++  return (
++    <div className="card ct-total">
++      <div className="ct-two"><div><small>Worth in all cities</small><b>{usdShort(sum((f) => f.value))}</b></div><div><small>Last week</small><b className={tone(profit)}>{signed(profit)}</b></div></div>
++      <Counts f={{ cafes: sum((f) => f.cafes), restaurants: sum((f) => f.restaurants), hotels: sum((f) => f.hotels), buildings: sum((f) => f.buildings), monuments: sum((f) => f.monuments) }} />
++      {needs > 0 && <div className="ct-needs"><Icon name="bell" size={17} />{many(needs, "place needs", "places need")} you</div>}
++    </div>
++  );
++}
++
++const KINDS = [["cafes", "cup", "café"], ["restaurants", "restaurant", "restaurant"], ["hotels", "hotel", "hotel"], ["buildings", "building", "building"], ["monuments", "monument", "monument"]] as const;
++/** What you own, as small icons with numbers. */
++function Counts({ f }: { f: Pick<CityFacts, (typeof KINDS)[number][0]> }) {
++  const has = KINDS.filter(([k]) => f[k] > 0);
++  if (!has.length) return <div className="ct-counts muted">Nothing here yet. Tap to find your first place.</div>;
++  // A few kinds get their word as well, many only the number.
++  return <div className="ct-counts">{has.map(([k, icon, word]) => <span key={k} aria-label={many(f[k], word)}><Icon name={icon} size={19} /><b>{f[k]}</b>{has.length < 4 && <small>{f[k] === 1 ? word : `${word}s`}</small>}</span>)}</div>;
++}
++
++function CityCard({ f, here }: { f: CityFacts; here: boolean }) {
++  const go = useApp((s) => s.setViewCity), c = CITIES[f.id];
++  const offers = [f.toRent && `${f.toRent} to rent`, f.plots && many(f.plots, "plot"), f.forSale && `${f.forSale} for sale`].filter(Boolean).join(", ");
++  return (
++    <button className={`ct-card ${here ? "here" : ""}`} onClick={() => go(f.id)} aria-label={`${c.name}. Go there`}>
++      <span className="ct-pic">
++        <Art name={`city-${f.id}`} />
++        <span className="ct-name"><span className="flag">{c.flag}</span><b>{c.name}</b></span>
++        {(here || f.seat) && <span className="ct-tag">{here ? "You are here" : f.seat === "hq" ? "Head office" : "Office"}</span>}
++        {f.needs > 0 && <span className="ct-bell"><Icon name="bell" size={15} />{f.needs}</span>}
++      </span>
++      <span className="ct-body">
++        <Counts f={f} />
++        <span className="ct-three">
++          <span><small>Worth</small><b>{usdShort(f.value)}</b></span>
++          <span><small>Last week</small><b className={tone(f.profit)}>{f.profit === null ? "None yet" : signed(f.profit)}</b></span>
++          <span><small>Economy</small><b><i className={`dot ${f.economy.tone}`} />{f.economy.label}</b></span>
++        </span>
++        <span className="ct-foot"><span><Icon name="swords" size={16} />{many(f.rivals, "rival café")}</span><span><Icon name="key" size={16} />{offers || "nothing free"}</span></span>
++      </span>
++    </button>
++  );
++}
++
++/** The same cities as bars, by what you sort on. */
++function Compare({ list, sort, view }: { list: CityFacts[]; sort: Sort; view: CityId }) {
++  const go = useApp((s) => s.setViewCity), s = SORTS[sort], low = sort === "economy" ? -1.3 : 0, top = sort === "economy" ? 1.3 : Math.max(1, ...list.map((f) => Math.abs(s.of(f))));
++  return (
++    <div className="card ct-bars">
++      {list.map((f) => {
++        const v = s.of(f), part = sort === "economy" ? (v - low) / (top - low) : Math.abs(v) / top;
++        return (
++          <button key={f.id} className={`plain ${f.id === view ? "here" : ""}`} onClick={() => go(f.id)}>
++            <span className="flag">{CITIES[f.id].flag}</span>
++            <span className="grow"><span className="row between"><b>{CITIES[f.id].name}</b><b className={sort === "profit" ? tone(f.profit) : ""}>{s.show(f)}</b></span>
++              <span className="meter"><span style={{ width: `${Math.max(2, part * 100)}%`, background: sort === "profit" ? (v < 0 ? "var(--neg)" : "var(--pos)") : sort === "economy" ? `var(--${f.economy.tone === "good" ? "pos" : f.economy.tone === "bad" ? "neg" : "gold"})` : undefined }} /></span></span>
++            {f.needs > 0 ? <span className="ct-dot" aria-label={`${f.needs} need you`}>{f.needs}</span> : <Icon name="next" size={16} className="chev" />}
++          </button>
++        );
++      })}
++    </div>
++  );
++}
++
++function NewCity({ id, first }: { id: CityId; first: boolean }) {
++  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), go = useApp((s) => s.setViewCity);
++  const [more, setMore] = useState(first);
++  const c = CITIES[id], fee = cityEntryCost(id), short = fee - game.entities[game.mainCompanyId]!.ledger.cash;
++  return (
++    <div className="card ct-new">
++      <button className="plain ct-newhead" aria-expanded={more} onClick={() => setMore(!more)}>
++        <Art name={`city-${id}`} />
++        <span className="grow"><b><span className="flag">{c.flag}</span> {c.name}</b><small className={`diff d${c.difficulty}`}>{CITY_LEVEL[c.difficulty]}</small><small className="muted">{c.blurb}</small></span>
++        <Icon name={more ? "up" : "down"} size={16} className="chev" />
++      </button>
++      {more && <div className="ct-words">{cityWords(c).map((w) => <div key={w.label}><IconTile name={w.icon} size={34} tone={w.good === null ? "gold" : w.good ? "pos" : "neg"} /><span>{w.label}</span><span className="right"><b>{w.word}</b><small>{w.figure}</small></span></div>)}</div>}
++      <button className={`btn small ${short <= 0 && more ? "primary" : ""}`} disabled={short > 0} onClick={() => { if (act({ type: "enterCity", city: id })) go(id); }}>{short > 0 ? `Opening costs ${usd0(fee)}, you are ${usd0(short)} short` : `Open ${c.name} · ${usd0(fee)}`}</button>
++    </div>
++  );
++}
+diff --git a/packages/app/src/components/NetWorthSheet.tsx b/packages/app/src/components/NetWorthSheet.tsx
+index 0cc90ad..7791871 100644
+--- a/packages/app/src/components/NetWorthSheet.tsx
++++ b/packages/app/src/components/NetWorthSheet.tsx
+@@ -1,4 +1,4 @@
+-import { buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
++import { monumentsResult, buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+ import { SheetBar } from "./SheetBar";
+ import { useApp } from "../store";
+ import { usd0, usdShort } from "../lib/format";
+@@ -104,9 +104,9 @@ export function NetWorthSheet() {
+ 
+         <h3>Your companies</h3>
+         {companyCard(game)}
+-        {game.property && (() => { const d = game.entities[game.property.companyId]!; const bs = buildings(game); const p = bs.reduce((x, b) => x + (b.history.at(-1)?.noi ?? 0), 0); return (
++        {game.property && (() => { const d = game.entities[game.property.companyId]!; const bs = buildings(game); const p = bs.reduce((x, b) => x + (b.history.at(-1)?.noi ?? 0), 0) + monumentsResult(game), sights = Object.keys(game.monuments?.owned ?? {}).length; return (
+           <button className="card plain" onClick={() => { useApp.getState().setSheet(null); useApp.getState().open({ kind: "property" }); }}>
+-            <div className="line"><IconTile name="property" tone="blue" size={44} /><span className="grow"><b>{d.name}</b><small className="muted">Property · {bs.length}</small></span>
++            <div className="line"><IconTile name="property" tone="blue" size={44} /><span className="grow"><b>{d.name}</b><small className="muted">Property · {bs.length}{sights ? `, ${sights} monument${sights === 1 ? "" : "s"}` : ""}</small></span>
+               <span className="right"><b>{usdShort(propertyValue(game))}</b><small className={tone(p)}>{usd0(p)} last week</small></span></div>
+             <small className="tiny muted">Owned by {game.entities[game.mainCompanyId]!.name} and counted in its value</small>
+           </button>); })()}
+diff --git a/packages/app/src/components/SightNote.tsx b/packages/app/src/components/SightNote.tsx
+new file mode 100644
+index 0000000..38276d2
+--- /dev/null
++++ b/packages/app/src/components/SightNote.tsx
+@@ -0,0 +1,16 @@
++import { sightsWhy, type CityId } from "@b2b/engine";
++import { useApp } from "../store";
++import { Icon, IconTile } from "../ui/Icon";
++
++/** "+18% people from Belém Tower, 90 m": why a spot near a sight is busier. Shows nothing when there is none near. Tap: the sight. */
++export function SightNote({ spot, note }: { spot: { city: CityId; lot?: string }; /** What it means here. */ note?: string }) {
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), why = sightsWhy(game, spot);
++  if (!why) return null;
++  return (
++    <button className="sight-note" onClick={() => open({ kind: "monument", id: why.sights[0]!.id })}>
++      <IconTile name="monument" tone="gold" size={36} />
++      <span className="grow"><b>{why.text.replace("% from", "% people from")}</b>{note && <small>{note}</small>}</span>
++      <Icon name="next" size={16} className="chev" />
++    </button>
++  );
++}
+diff --git a/packages/app/src/css/cities.css b/packages/app/src/css/cities.css
+index d28569d..4ebf54f 100644
+--- a/packages/app/src/css/cities.css
++++ b/packages/app/src/css/cities.css
+@@ -1 +1,25 @@
+ /* Styles of the city picker. */
++.ct-total { gap: 12px; padding: 16px; }
++.ct-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ct-two small { font-size: 12.5px; color: var(--muted); } .ct-two b { display: block; font: 800 28px/1.15 var(--round); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
++.ct-counts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; } .ct-counts span { display: inline-flex; align-items: center; gap: 6px; } .ct-counts b { font: 750 15.5px/1.2 var(--round); font-variant-numeric: tabular-nums; } .ct-counts small { font-size: 13px; color: var(--muted); margin-left: -2px; }
++.ct-needs { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--accent-ink); }
++.ct-sort { display: flex; flex-direction: column; gap: 8px; } .ct-sort .chips button { min-height: 40px; }
++/* One city: its picture with the name on it, then what matters. */
++.ct-card { display: block; width: 100%; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: var(--surface); color: var(--text); font: inherit; text-align: left; box-shadow: var(--shadow); transition: transform .12s ease; }
++.ct-card:active { transform: scale(.98); }
++.ct-card.here { box-shadow: 0 0 0 2.5px var(--accent), var(--shadow); }
++.ct-pic { position: relative; display: block; height: 148px; } .ct-pic .art { position: absolute; inset: 0; }
++.ct-pic::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(30, 18, 8, .7)); }
++.ct-pic > span:not(.art) { position: absolute; z-index: 1; }
++.ct-name { left: 16px; bottom: 11px; display: flex; align-items: center; gap: 9px; color: #fffaf3; font: 800 24px/1.1 var(--round); letter-spacing: -.02em; text-shadow: 0 1px 8px rgba(20, 10, 4, .5); } .ct-name .flag { font-size: 21px; }
++.ct-tag { right: 12px; bottom: 12px; padding: 5px 11px; border-radius: 999px; font: 700 12.5px/1.2 var(--round); background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text); } .here .ct-tag { background: var(--accent); color: var(--accent-text); }
++.ct-bell { right: 12px; top: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; font: 800 13.5px/1 var(--round); background: var(--accent); color: var(--accent-text); --ico-soft: color-mix(in srgb, currentColor 30%, transparent); box-shadow: 0 2px 8px rgba(30, 18, 8, .3); }
++.ct-body { display: flex; flex-direction: column; gap: 11px; padding: 13px 16px 14px; }
++.ct-three { display: grid; grid-template-columns: 1fr 1fr 1.05fr; gap: 10px; } .ct-three small { display: block; font-size: 12px; color: var(--muted); } .ct-three b { display: block; font: 750 16.5px/1.3 var(--round); letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } .ct-three .dot { margin-right: 6px; background: var(--gold); } .dot.good { background: var(--pos) !important; } .dot.bad { background: var(--neg) !important; }
++.ct-foot { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); } .ct-foot span { display: inline-flex; align-items: center; gap: 6px; }
++.ct-bars { gap: 0; padding: 4px 14px; } .ct-bars > button { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 9px 0; } .ct-bars > button + button { border-top: 1px solid var(--line); } .ct-bars .flag { font-size: 23px; } .ct-bars b { font-size: 15px; font-variant-numeric: tabular-nums; } .ct-bars .meter { margin-top: 6px; } .ct-bars .here b:first-child { color: var(--accent-ink); }
++.ct-dot { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; font: 800 12px/1 var(--round); background: var(--accent); color: var(--accent-text); }
++.ct-intro { margin: -4px 2px 0; line-height: 1.4; }
++/* A city you are not in yet. */
++.ct-new { gap: 12px; padding: 12px; } .ct-newhead { display: flex; align-items: center; gap: 13px; } .ct-newhead .art { flex: 0 0 104px; height: 92px; border-radius: 13px; } .ct-newhead b { display: block; font: 750 18px/1.25 var(--round); letter-spacing: -.01em; } .ct-newhead .flag { font-size: 17px; } .ct-newhead small { display: block; font-size: 13px; line-height: 1.35; margin-top: 2px; }
++.ct-words { display: flex; flex-direction: column; } .ct-words > div { display: flex; align-items: center; gap: 11px; padding: 7px 2px; font-size: 14.5px; } .ct-words > div + div { border-top: 1px solid var(--line); } .ct-words .right { margin-left: auto; } .ct-words b { font-weight: 680; } .ct-words small { display: block; font-size: 12.5px; color: var(--muted); }
+diff --git a/packages/app/src/css/monuments.css b/packages/app/src/css/monuments.css
+index 3ec07d1..334f0a0 100644
+--- a/packages/app/src/css/monuments.css
++++ b/packages/app/src/css/monuments.css
+@@ -1 +1,23 @@
+ /* Styles of monument pages and nearby places. */
++.mon-about { font-size: 15.5px; line-height: 1.45; text-wrap: pretty; }
++.mon-now { display: flex; align-items: center; gap: 12px; } .mon-now > b { font: 800 38px/1 var(--round); letter-spacing: -.035em; font-variant-numeric: tabular-nums; } .mon-now > span { font-size: 14.5px; font-weight: 600; line-height: 1.3; } .mon-now small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
++/* A year of visitors: one bar a month, this month in colour. */
++.mon-year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; height: 92px; margin-top: 8px; }
++.mon-year span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
++.mon-year i { width: 100%; border-radius: 5px; background: color-mix(in srgb, var(--gold) 30%, var(--surface)); }
++.mon-year .now { color: var(--text); font-weight: 750; } .mon-year .now i { background: var(--gold); }
++/* From the foot of the sight to where nobody notices it. */
++.mon-ring { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
++.mon-ring > div { border-radius: 12px; padding: 10px 11px; background: color-mix(in srgb, var(--gold) 12%, var(--surface)); }
++.mon-ring b { display: block; font: 800 19px/1.2 var(--round); letter-spacing: -.02em; } .mon-ring small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); text-wrap: balance; }
++.mon-group { display: flex; flex-direction: column; } .mon-group h4 { margin: 10px 0 2px; font: 750 13.5px/1.3 var(--round); color: var(--muted); }
++.mon-group > .line { padding: 9px 0; min-height: 54px; } .mon-group > .line + .line { border-top: 1px solid var(--line); } .mon-group .link { align-self: flex-start; } .mon-group .line b { overflow-wrap: anywhere; }
++button.plain.line { display: flex; }
++.mon-pull { color: color-mix(in srgb, var(--gold) 82%, var(--text)); font-variant-numeric: tabular-nums; }
++.mon-facts { grid-template-columns: repeat(3, 1fr); margin-top: 4px; } .mon-facts b { font-size: 17px; font-family: var(--round); }
++.mon-sums { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; font-variant-numeric: tabular-nums; } .mon-sums .total { border-top: 1px solid var(--line); padding-top: 9px; } .mon-sums .tiny { line-height: 1.4; }
++.mon-mine { background: color-mix(in srgb, var(--gold) 9%, var(--surface)); } .mon-mine .fact { background: color-mix(in srgb, var(--gold) 13%, var(--surface)); }
++.mon-why { display: flex; align-items: center; gap: 11px; font-size: 14px; line-height: 1.35; color: var(--muted); min-height: 48px; } .mon-why > span { flex: 1; }
++/* A line that says a sight nearby brings people (land, buildings). */
++.sight-note { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; border: 0; border-radius: 14px; padding: 9px 12px; font: 500 14px/1.35 -apple-system, system-ui, sans-serif; color: var(--text); text-align: left; background: color-mix(in srgb, var(--gold) 13%, var(--surface)); }
++.sight-note b { font-weight: 680; } .sight-note small { display: block; font-size: 12.5px; color: var(--muted); }
+diff --git a/packages/app/src/lib/cities.ts b/packages/app/src/lib/cities.ts
+new file mode 100644
+index 0000000..7e7b674
+--- /dev/null
++++ b/packages/app/src/lib/cities.ts
+@@ -0,0 +1,63 @@
++import {
++  CITIES, buildingValue, concessionOf, concessionValue, economyMood, gapOf, monumentsIn, rivalCount, valuation, type CityDef, type CityId, type Cents, type GameState,
++} from "@b2b/engine";
++import { mapScene } from "../map/scene";
++
++export interface CityFacts {
++  id: CityId;
++  cafes: number; restaurants: number; hotels: number; buildings: number; monuments: number;
++  /** Head office here, or rented floors. */
++  seat: "hq" | "office" | null;
++  /** What you own here is worth about this. */
++  value: Cents;
++  /** Last week's result of everything here, before head-office costs. Null = nothing has run yet. */
++  profit: Cents | null;
++  economy: { label: string; tone: "good" | "bad" | "neutral"; gap: number };
++  rivals: number;
++  toRent: number; plots: number; forSale: number;
++  /** Places that need you. */
++  needs: number;
++}
++
++/** Everything the city picker says about one city. */
++export function cityFacts(game: GameState, id: CityId): CityFacts {
++  const here = <T extends { city: CityId; status: string }>(xs: Record<string, T> | undefined, gone = "closed") => Object.values(xs ?? {}).filter((x) => x.city === id && x.status !== gone);
++  const shops = here(game.shops), rest = here(game.restaurants), hotels = here(game.hotels), builds = here(game.buildings, "sold");
++  const sights = monumentsIn(id).flatMap((m) => concessionOf(game, m.id) ?? []);
++  const last = (h: readonly { week: number }[], pick: (k: never) => Cents) => { const k = h.at(-1); return k && k.week >= game.week - 1 ? pick(k as never) : 0; };
++  const year = (h: readonly { profit: Cents }[]) => { const w = h.slice(-52); return w.length ? (w.reduce((a, k) => a + k.profit, 0) / w.length) * 52 : 0; };
++  // A café is worth its fit-out, or some years of profit when it does well: as many as buyers pay for your company.
++  const years = Math.max(4, valuation(game).multiple);
++  const place = (x: { capex: Cents; depreciated: Cents; history: readonly { profit: Cents }[] }) => Math.max(0, x.capex - x.depreciated, year(x.history) * years);
++  const value = [...shops, ...rest].reduce((a, x) => a + place(x), 0) + builds.reduce((a, b) => a + buildingValue(game, b), 0) + sights.reduce((a, o) => a + concessionValue(o), 0)
++    + hotels.reduce((a, h) => a + Math.max(0, h.landCost + h.buildCost - (h.works?.toPay ?? 0) - h.depreciated, year(h.history) * 9), 0);
++  const profit = [...shops, ...rest, ...hotels].reduce((a, x) => a + last(x.history, (k: { profit: Cents }) => k.profit), 0)
++    + builds.reduce((a, b) => a + last(b.history, (k: { noi: Cents }) => k.noi), 0) + sights.reduce((a, o) => a + last(o.history, (k: { result: Cents }) => k.result), 0);
++  const gap = gapOf(game, id);
++  return {
++    id, cafes: shops.length, restaurants: rest.length, hotels: hotels.length, buildings: builds.length, monuments: sights.length,
++    seat: id === (game.hqCity ?? game.startCity) ? "hq" : game.offices?.[id]?.floors.length ? "office" : null,
++    value: Math.round(value), profit: [...shops, ...rest, ...hotels, ...builds, ...sights].some((x) => x.history.length) ? profit : null,
++    economy: { ...economyMood(gap), gap },
++    rivals: Object.values(game.districts).filter((d) => d.city === id).reduce((a, d) => a + rivalCount(game, d.id), 0),
++    toRent: game.listings.filter((l) => l.city === id).length, plots: game.landPlots.filter((l) => l.city === id).length, forSale: (game.property?.listings ?? []).filter((l) => l.city === id).length,
++    needs: mapScene(game, id).pins.filter((p) => p.kind === "mine" && p.badge).length,
++  };
++}
++
++/** What a city is like, in plain words. `good`: it helps you (true), it costs you (false), or neither. */
++export interface CityWord { icon: string; label: string; word: string; figure: string; good: boolean | null }
++const three = (v: number, lo: number, hi: number): 0 | 1 | 2 => (v <= lo ? 0 : v < hi ? 1 : 2);
++const cost = (v: 0 | 1 | 2) => [true, null, false][v]!;
++export function cityWords(c: CityDef): CityWord[] {
++  const rent = three(c.retailRentM2Month, 32, 80), pay = c.baristaWageHourly * (1 + c.employerPayrollTax), wage = three(pay, 12, 18.5), tax = three(c.corporateTax, 0.21, 0.3);
++  return [
++    { icon: "camera", label: "Guests", word: c.tourism >= 0.9 ? "Crowds of tourists" : c.tourism >= 0.7 ? "Tourists and locals" : "Mostly locals", figure: `pay $${c.cappuccinoPrice.toFixed(2)} a cup`, good: c.tourism >= 0.9 ? true : null },
++    { icon: "beans", label: "Coffee", word: c.coffeeCulture >= 0.95 ? "Real connoisseurs" : c.coffeeCulture >= 0.75 ? "A daily ritual" : c.coffeeCulture >= 0.65 ? "Fond of a good cup" : "Still discovering it", figure: c.coffeeCulture >= 0.75 ? "many coffee lovers" : "fewer coffee lovers", good: c.coffeeCulture >= 0.75 ? true : null },
++    { icon: "key", label: "Rent", word: ["Low", "Middling", "High"][rent]!, figure: `$${c.retailRentM2Month} per m² a month`, good: cost(rent) },
++    { icon: "team", label: "Wages", word: ["Low", "Middling", "High"][wage]!, figure: `$${pay.toFixed(0)} an hour with charges`, good: cost(wage) },
++    { icon: "percent", label: "Tax", word: ["Low", "Middling", "High"][tax]!, figure: `${Math.round(c.corporateTax * 100)}% of profit`, good: cost(tax) },
++  ];
++}
++
++export const CITY_LEVEL = ["", "Easy", "Moderate", "Challenging", "Hard", "Brutal"];
+diff --git a/packages/app/src/places/LandPlace.tsx b/packages/app/src/places/LandPlace.tsx
+index f630e09..7556091 100644
+--- a/packages/app/src/places/LandPlace.tsx
++++ b/packages/app/src/places/LandPlace.tsx
+@@ -4,6 +4,7 @@ import { KINDS, LAYOUTS, LAYOUTS_FOR, TRANSFER_TAX, demandFor, designForecast, p
+ import { DemandCard } from "./PropertyPlace";
+ import { BuyHotelLand, HotelIdea } from "./HotelPlace";
+ import { PlaceFrame } from "../components/PlaceFrame";
++import { SightNote } from "../components/SightNote";
+ import { usd0 } from "../lib/format";
+ 
+ export const USE_INFO: Record<BestUse, { label: string; icon: string; why: string }> = {
+@@ -32,6 +33,7 @@ export function PlotPlace({ plotId }: { plotId: string }) {
+     <PlaceFrame title={plot.address} subtitle={`${d.name} · ${plot.sizeM2.toLocaleString("en-US")} m² of land`} icon="🏗️"
+       footer={<div className="stack" style={{ gap: 8 }}><BuyLand plotId={plot.id} price={plot.price} /><BuyHotelLand plot={plot} /></div>}>
+       <section className="stack">
++        <SightNote spot={plot} note="Shops here can ask more rent, homes and offices a little" />
+         <QuickIdeas plot={plot} />
+         <HotelIdea plot={plot} />
+         <div className="card">
+diff --git a/packages/app/src/places/MonumentPlace.tsx b/packages/app/src/places/MonumentPlace.tsx
+index 9d6660c..6b86865 100644
+--- a/packages/app/src/places/MonumentPlace.tsx
++++ b/packages/app/src/places/MonumentPlace.tsx
+@@ -1,8 +1,238 @@
+-import { MONUMENTS, type LandmarkId } from "@b2b/engine";
++import { useState } from "react";
++import {
++  CITIES, LEAVE_SHARE, MONUMENTS, PART_YEARS, RESTORE_WEEKS, START_YEAR, TICKETS, brandBonus, concessionOf, concessionValue, fameWord, firstPayment, groupSpendable, inHand, monthOf, monumentBlocked,
++  monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentSeason, monumentVisitors, neighboursOf, partsOffer, propertyCo, pullOf, restorePrice, ticketPrice,
++  type Cents, type Concession, type GameState, type LandmarkId, type MonumentDef, type Neighbour, type TicketLevel,
++} from "@b2b/engine";
+ import { PlaceFrame } from "../components/PlaceFrame";
+-import { CITIES } from "@b2b/engine";
++import { Sparkline } from "../components/Sparkline";
++import { usd0, usdShort as compact } from "../lib/format";
++import { useApp, type Place } from "../store";
++import { Icon, IconTile, type Tone } from "../ui/Icon";
++
++/** Round millions without the empty decimal. */
++const usdShort = (c: Cents) => compact(c).replace(/\.0(?=[KMB])/, "");
++const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1000)}K` : n >= 1e3 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
++const plus = (x: number) => `+${Math.round(x * 100)}%`;
++const signed = (c: Cents) => `${c >= 0 ? "+" : "−"}${usdShort(Math.abs(c))}`;
++const LEVELS = Object.keys(TICKETS) as TicketLevel[];
+ 
+ export function MonumentPlace({ id }: { id: LandmarkId }) {
+-  const m = MONUMENTS[id];
+-  return <PlaceFrame title={m.name} subtitle={CITIES[m.city].name} icon="monument"><p className="small muted">One of the sights of {CITIES[m.city].name}.</p></PlaceFrame>;
++  const game = useApp((s) => s.game)!;
++  const m = MONUMENTS[id], o = concessionOf(game, id);
++  return (
++    <PlaceFrame title={m.name} subtitle={`${CITIES[m.city].name} · ${m.built}`} icon="monument" footer={o ? undefined : <BuyFoot id={id} />}>
++      <div className="stack">
++        <p className="mon-about">{m.about}</p>
++        {o && <Yours game={game} m={m} o={o} />}
++        <Visitors game={game} m={m} />
++        <Around game={game} m={m} />
++        {!o && <Offer game={game} m={m} />}
++        {o && <Papers game={game} m={m} o={o} />}
++      </div>
++    </PlaceFrame>
++  );
++}
++
++// ───────────────────────── Visitors ─────────────────────────
++
++const MONTHS = "JFMAMJJASOND";
++const SEASON = { high: "High season", low: "Quiet season", middle: "Normal season" };
++
++function Visitors({ game, m }: { game: GameState; m: MonumentDef }) {
++  const now = monumentVisitors(game, m.id), month = monthOf(game.week), first = game.week - (game.week % 52);
++  // One bar a month: the average week in it.
++  const bars = [...MONTHS].map((_, i) => { const w = Array.from({ length: 52 }, (_, k) => first + k).filter((k) => monthOf(k) === i); return w.reduce((a, k) => a + monumentVisitors(game, m.id, k), 0) / Math.max(1, w.length); });
++  const top = Math.max(...bars), o = concessionOf(game, m.id);
++  return (
++    <div className="card">
++      <div className="row between"><strong>Visitors</strong><span className="badge gold"><Icon name="star" size={13} />{fameWord(m)}</span></div>
++      <div className="mon-now"><b>{count(now)}</b><span>this week<small>{SEASON[monumentSeason(m.city, game.week)]}{o?.works ? ", fewer because of the works" : ""}</small></span></div>
++      <div className="mon-year" role="img" aria-label="Visitors through the year">
++        {bars.map((b, i) => <span key={i} className={i === month ? "now" : ""}><i style={{ height: `${Math.round((b / top) * 100)}%` }} />{MONTHS[i]}</span>)}
++      </div>
++    </div>
++  );
++}
++
++// ───────────────────────── The streets around it ─────────────────────────
++
++const LOOK: Record<Neighbour["kind"], { icon: string; tone: Tone }> = {
++  shop: { icon: "cup", tone: "accent" }, restaurant: { icon: "restaurant", tone: "rose" }, hotel: { icon: "hotel", tone: "blue" }, building: { icon: "building", tone: "violet" },
++  listing: { icon: "key", tone: "teal" }, plot: { icon: "land", tone: "green" }, forSale: { icon: "tag", tone: "gold" }, rival: { icon: "swords", tone: "muted" },
++};
++const placeOf = (n: Neighbour): Place | null => {
++  switch (n.kind) {
++    case "shop": return { kind: "shop", shopId: n.id };
++    case "restaurant": return { kind: "restaurant", restaurantId: n.id };
++    case "hotel": return { kind: "hotel", hotelId: n.id };
++    case "building": return { kind: "building", buildingId: n.id };
++    case "listing": return { kind: "lease", listingId: n.id };
++    case "plot": return { kind: "plot", plotId: n.id };
++    case "forSale": return { kind: "buildingListing", listingId: n.id };
++    case "rival": return null;
++  }
++};
++const noteOf = (n: Neighbour) => (n.kind === "listing" ? `${usd0(n.rent!)} a week, ${n.m2} m²` : n.kind === "plot" ? `Land, ${usdShort(n.rent!)}` : n.kind === "forSale" ? `For sale, ${usdShort(n.rent!)}` : n.guests ? `about ${n.guests} extra guests a day` : "");
++
++function Near({ n }: { n: Neighbour }) {
++  const open = useApp((s) => s.open), place = placeOf(n), look = LOOK[n.kind], note = noteOf(n);
++  const body = <><IconTile name={look.icon} tone={look.tone} size={38} /><span className="grow"><b>{n.name.split(" · ").at(-1)}</b><small className="muted">{n.metres} m {n.way}{note && <><br />{note}</>}</small></span><span className="right"><b className="mon-pull">{plus(n.pct)}</b></span></>;
++  return place ? <button className="plain line" onClick={() => open(place)}>{body}<Icon name="next" size={16} className="chev" /></button> : <div className="line">{body}</div>;
++}
++
++function Group({ title, list, empty }: { title: string; list: Neighbour[]; empty?: string }) {
++  const [all, setAll] = useState(false);
++  if (!list.length && !empty) return null;
++  return (
++    <div className="mon-group">
++      <h4>{title}</h4>
++      {list.length ? (all ? list : list.slice(0, 3)).map((n) => <Near key={n.id} n={n} />) : <p className="small muted">{empty}</p>}
++      {list.length > 3 && !all && <button className="link" onClick={() => setAll(true)}>Show all {list.length}</button>}
++    </div>
++  );
++}
++
++function Around({ game, m }: { game: GameState; m: MonumentDef }) {
++  const all = neighboursOf(game, m.id), of = (...k: Neighbour["kind"][]) => all.filter((n) => k.includes(n.kind)), rivals = of("rival");
++  const chains = [...new Set(rivals.map((r) => r.name))];
++  return (
++    <div className="card">
++      <strong>The streets around it</strong>
++      <div className="mon-ring">
++        <div><b>{plus(pullOf(m))}</b><small>people at its foot</small></div>
++        <div><b>270 m</b><small>is how far you feel it</small></div>
++        <div><b>{plus(pullOf(m) * 0.6)}</b><small>rent on new offers there</small></div>
++      </div>
++      <Group title="Yours" list={of("shop", "restaurant", "hotel", "building")} />
++      <Group title="Free close by" list={of("listing", "plot", "forSale")} empty="Nothing on offer right now. New places come up every few weeks." />
++      {rivals.length > 0 && <div className="mon-group"><h4>Rivals</h4><div className="line"><IconTile name="swords" tone="muted" size={38} /><span className="grow"><b>{rivals.length} chain café{rivals.length === 1 ? "" : "s"}</b><small className="muted">{chains.join(", ")}, nearest {rivals[0]!.metres} m {rivals[0]!.way}</small></span></div></div>}
++    </div>
++  );
++}
++
++// ───────────────────────── The concession ─────────────────────────
++
++const Row = ({ label, value, tone = "" }: { label: string; value: string; tone?: string }) => <div className="row between small"><span className="muted">{label}</span><span className={tone}>{value}</span></div>;
++
++/** Where the money of a year comes from and goes to. */
++function YearSums({ game, m }: { game: GameState; m: MonumentDef }) {
++  const f = monumentForecast(game, m.id);
++  return (
++    <div className="mon-sums">
++      <Row label={`Tickets, $${ticketPrice(m, concessionOf(game, m.id)?.ticket ?? "normal")} each`} value={usdShort(f.tickets)} />
++      <Row label="Museum shop and events" value={usdShort(f.shop + f.events)} />
++      {f.cafe > 0 && <Row label="Your café" value={usdShort(f.cafe)} />}
++      <Row label="The city's part of the tickets" value={`−${usdShort(f.city)}`} />
++      <Row label="Staff" value={`−${usdShort(f.staff)}`} />
++      <Row label="Upkeep and goods" value={`−${usdShort(f.upkeep + f.goods)}`} />
++      <div className="row between total"><b>Result a year</b><b className={f.result >= 0 ? "pos" : "neg"}>{usdShort(f.result)}</b></div>
++      <p className="tiny muted">In the economy of today. The price is written off over the years, {usdShort(f.writeOff)} a year, and only what is left after that is taxed.</p>
++    </div>
++  );
++}
++
++function Offer({ game, m }: { game: GameState; m: MonumentDef }) {
++  const f = monumentForecast(game, m.id), more = (p: Parameters<typeof monumentForecast>[2]) => monumentForecast(game, m.id, p).result - f.result;
++  return (
++    <>
++      <div className="card">
++        <div className="row between"><strong>Run it yourself</strong><span className="badge quiet">{m.years} years</span></div>
++        <p className="small muted">The city stays the owner. You sell the tickets, pay the people who work there, and keep what is left.</p>
++        <div className="facts mon-facts">
++          <div className="fact"><small>Price</small><b>{usdShort(monumentPrice(m.id))}</b></div>
++          <div className="fact"><small>Result a year</small><b className="pos">{usdShort(f.result)}</b></div>
++          <div className="fact"><small>Of the price</small><b>{(f.yieldPct * 100).toFixed(1)}%</b></div>
++        </div>
++        <YearSums game={game} m={m} />
++      </div>
++      <div className="card lines">
++        <div className="line"><IconTile name="ticket" tone="gold" size={38} /><span className="grow"><b>You set the ticket price</b><small className="muted">Friendly brings a crowd, high brings money</small></span></div>
++        <div className="line"><IconTile name="cup" size={38} /><span className="grow"><b>Your café on the ground floor</b><small className="muted">{usdShort(monumentCafePrice(m.id))} to open, {signed(more({ ticket: "normal", cafe: true }))} a year</small></span></div>
++        <div className="line"><IconTile name="hammer" tone="violet" size={38} /><span className="grow"><b>A restoration</b><small className="muted">{usdShort(restorePrice(m.id))}, then 15% more visitors and {signed(more({ ticket: "normal", restored: true }))} a year</small></span></div>
++        <div className="line"><IconTile name="heart" tone="rose" size={38} /><span className="grow"><b>Your name on a famous place</b><small className="muted">{(brandBonus(m) * 100).toFixed(0)}% more guests for all your cafés in {CITIES[m.city].name}</small></span></div>
++      </div>
++    </>
++  );
++}
++
++function BuyFoot({ id }: { id: LandmarkId }) {
++  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), cities = useApp((s) => s.setCitySheet);
++  const [parts, setParts] = useState(false);
++  const why = monumentBlocked(game, id), m = MONUMENTS[id], e = propertyCo(game);
++  if (why) {
++    const go = !game.cities.includes(m.city) ? () => { open(null); cities(true); } : !e ? () => open({ kind: "property" }) : null;
++    const far = /worth/.test(why);
++    return <div className="mon-why"><Icon name="lock" size={20} /><span>{why}</span>{!far && go && <button className="mini dark" onClick={go}>{e || !game.cities.includes(m.city) ? "Cities" : "Found one"}</button>}</div>;
++  }
++  const now = firstPayment(id, parts), offer = partsOffer(game, id), need = now + inHand(id), can = groupSpendable(game, e!.id), short = need - can;
++  return (
++    <div className="stack tight">
++      <div className="seg small">
++        <button className={parts ? "" : "on"} onClick={() => setParts(false)}>All at once<small>{usdShort(monumentPrice(id))}</small></button>
++        <button className={parts ? "on" : ""} onClick={() => setParts(true)}>In parts<small>{usdShort(firstPayment(id, true))} now</small></button>
++      </div>
++      {short > 0
++        ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>The group is {usdShort(short)} short<span className="btn-sub">It can free up {usdShort(can)} of the {usdShort(need)} it takes</span></button>
++        : <button className="btn primary" onClick={() => act({ type: "buyMonument", id, parts })}>Take it over · {usdShort(now)}<span className="btn-sub">{parts ? `Then ${usdShort(offer.perWeek)} a week for ${PART_YEARS} years, at ${(offer.rate * 100).toFixed(1)}%` : `Plus ${usdShort(inHand(id))} kept in hand for quiet months`}</span></button>}
++    </div>
++  );
++}
++
++// ───────────────────────── Yours ─────────────────────────
++
++function Yours({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession }) {
++  const act = useApp((s) => s.act);
++  const last = o.history.at(-1), f = monumentForecast(game, m.id), year = o.history.slice(-52).reduce((a, x) => a + x.result, 0);
++  const plan = { ticket: o.ticket, cafe: o.cafe, restored: o.restored }, more = (p: Partial<typeof plan>) => monumentForecast(game, m.id, { ...plan, ...p }).result - f.result;
++  const e = propertyCo(game)!, can = groupSpendable(game, e.id) - inHand(m.id), cafe = monumentCafePrice(m.id), fix = restorePrice(m.id);
++  return (
++    <>
++      <div className="card mon-mine">
++        <div className="row between"><strong>Run by you</strong><span className="badge gold"><Icon name="crown" size={13} />until {START_YEAR + Math.floor(o.until / 52)}</span></div>
++        {last ? <div className="mon-now"><b className={last.result >= 0 ? "pos" : "neg"}>{signed(last.result)}</b><span>last week<small>{count(last.visitors)} visitors left {usdShort(last.revenue)}</small></span></div>
++          : <p className="small muted">The keys are yours. The first result comes after this week.</p>}
++        {o.history.length > 2 && <Sparkline values={o.history.slice(-52).map((x) => x.result)} />}
++        <div className="facts mon-facts">
++          <div className="fact"><small>{o.history.length >= 52 ? "Last 52 weeks" : `Last ${o.history.length} weeks`}</small><b>{usdShort(year)}</b></div>
++          <div className="fact"><small>Expected a year</small><b>{usdShort(f.result)}</b></div>
++          <div className="fact"><small>Value on the books</small><b>{usdShort(concessionValue(o))}</b></div>
++        </div>
++      </div>
++      <div className="card">
++        <div className="row between"><strong>Ticket price</strong><span className="small muted">result a year</span></div>
++        <div className="seg">
++          {LEVELS.map((t) => <button key={t} className={o.ticket === t ? "on" : ""} aria-pressed={o.ticket === t} onClick={() => { if (o.ticket !== t) act({ type: "setMonument", id: m.id, ticket: t }); }}>{TICKETS[t].label} ${ticketPrice(m, t)}<small>{usdShort(monumentForecast(game, m.id, { ...plan, ticket: t }).result)}</small></button>)}
++        </div>
++        <p className="tiny muted">{TICKETS[o.ticket].text}</p>
++      </div>
++      <div className="card lines">
++        <div className="line"><IconTile name="cup" size={38} /><span className="grow"><b>Your café on the ground floor</b><small className="muted">{o.cafe ? `Open, sells ${usdShort(f.cafe)} a year` : `${signed(more({ cafe: true }))} a year`}</small></span>
++          {o.cafe ? <span className="badge good"><Icon name="check" size={13} />Open</span> : <button className="mini dark" disabled={can < cafe} onClick={() => act({ type: "monumentCafe", id: m.id })}>Open · {usdShort(cafe)}</button>}</div>
++        <div className="line"><IconTile name="hammer" tone="violet" size={38} /><span className="grow"><b>Restoration</b><small className="muted">{o.restored ? "Done: 15% more people come to see it" : o.works ? `${o.works} weeks to go, 30% fewer visitors` : `${RESTORE_WEEKS} weeks with fewer visitors, then ${signed(more({ restored: true }))} a year`}</small></span>
++          {o.restored ? <span className="badge good"><Icon name="check" size={13} />Like new</span> : o.works ? <span className="badge">Works</span> : <button className="mini dark" disabled={can < fix} onClick={() => act({ type: "restoreMonument", id: m.id })}>Start · {usdShort(fix)}</button>}</div>
++        <div className="line"><IconTile name="heart" tone="rose" size={38} /><span className="grow"><b>Good name in {CITIES[m.city].name}</b><small className="muted">{(brandBonus(m) * 100).toFixed(0)}% more guests for all your cafés here</small></span></div>
++      </div>
++    </>
++  );
++}
++
++function Papers({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession }) {
++  const act = useApp((s) => s.act), loan = monumentLoan(game, m.id), [sure, setSure] = useState(false);
++  return (
++    <>
++      <div className="card"><strong>A year in money</strong><YearSums game={game} m={m} /></div>
++      <div className="card">
++        <strong>The concession</strong>
++        <Row label="Paid so far, with works" value={usdShort(o.cost - (loan?.balance ?? 0))} />
++        <Row label="Written off" value={usdShort(o.writtenOff)} />
++        {loan && <><Row label={`Still to pay, at ${(loan.annualRate * 100).toFixed(1)}%`} value={usdShort(loan.balance)} /><Row label="Each week" value={usd0(loan.weeklyPayment)} />
++          <button className="btn small" disabled={groupSpendable(game, propertyCo(game)!.id) < loan.balance + inHand(m.id)} onClick={() => act({ type: "payMonument", id: m.id })}>Pay off the rest · {usdShort(loan.balance)}</button></>}
++        {sure
++          ? <><p className="small">The city pays {usdShort(Math.round(concessionValue(o) * LEAVE_SHARE))} for the years that are left, {Math.round(LEAVE_SHARE * 100)}% of the value on the books. Your café there closes.</p>
++            <div className="row"><button className="btn small grow" onClick={() => setSure(false)}>Keep it</button><button className="btn small danger grow" onClick={() => act({ type: "leaveMonument", id: m.id })}>Give it back</button></div></>
++          : <button className="link" onClick={() => setSure(true)}>Give it back to the city</button>}
++      </div>
++    </>
++  );
+ }
+diff --git a/packages/app/src/places/PropertyPlace.tsx b/packages/app/src/places/PropertyPlace.tsx
+index 7aa39ff..94dda69 100644
+--- a/packages/app/src/places/PropertyPlace.tsx
++++ b/packages/app/src/places/PropertyPlace.tsx
+@@ -1,12 +1,14 @@
+ import { BidsCard, SoldNote } from "../components/BidsCard";
+ import { useState } from "react";
+ import {
+-  CITIES, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
++  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
+   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyReserve, propertyValue, renovationCost, targetOccupancy, valuation,
+-  type Building, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
++  type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
+ } from "@b2b/engine";
+ import { useApp } from "../store";
+ import { PlaceFrame } from "../components/PlaceFrame";
++import { IconTile } from "../ui/Icon";
++import { SightNote } from "../components/SightNote";
+ import { MoveMoney } from "../components/MoveSlider";
+ import { Sparkline } from "../components/Sparkline";
+ import { Stepper, Toggle } from "../components/ShopCards";
+@@ -61,6 +63,7 @@ export function PropertyPlace() {
+   return (
+     <PlaceFrame title={e.name} subtitle={`Owned by ${co.name} · since week ${game.property!.founded}`} icon="🏢">
+       <BidsCard kind="property" />
++      <OwnedSights />
+       <div className="card">
+         <div className="row between"><strong>💼 The company</strong><b>{usdShort(propertyValue(game))}</b></div>
+         <div className="row between small"><span className="muted">Cash</span><span className={e.ledger.cash < 0 ? "neg" : ""}>{usd0(e.ledger.cash)}</span></div>
+@@ -120,7 +123,7 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
+   const e = propertyCo(game);
+   if (!l) return <PlaceFrame title="Building" onBack={() => open({ kind: "property" })}><p className="small muted">This building has been sold.</p></PlaceFrame>;
+   const tax = Math.round(l.price * TRANSFER_TAX);
+-  const b = { kind: l.kind, tier: l.tier, modules: l.modules, city: l.city, districtId: l.districtId, m2: l.m2, rentLevel: 1, occupancy: l.occupancy, status: "let" } as Building;
++  const b = { kind: l.kind, tier: l.tier, modules: l.modules, city: l.city, districtId: l.districtId, lot: l.lot, m2: l.m2, rentLevel: 1, occupancy: l.occupancy, status: "let" } as Building;
+   const rentYear = potentialRentWeek(game, b) * 52 * l.occupancy;
+   const enough = !!e && e.ledger.cash >= l.price + tax;
+   return (
+@@ -128,6 +131,7 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
+       footer={!e ? <button className="btn ghost" onClick={() => open({ kind: "property" })}>Found a property company first</button>
+         : enough ? <button className="btn primary" onClick={() => { if (act({ type: "buyBuilding", listingId: l.id })) open({ kind: "property" }); }}>Buy · {usd0(l.price + tax)}<span className="btn-sub">Price {usdShort(l.price)} + {Math.round(TRANSFER_TAX * 100)}% transfer tax</span></button>
+         : <button className="btn ghost" onClick={() => open({ kind: "property" })}>{e.name} is {usdShort(l.price + tax - e.ledger.cash)} short<span className="btn-sub">Move money in or take a mortgage</span></button>}>
++      <SightNote spot={l} note="Part of the rent this building can ask" />
+       <div className="card">
+         <div className="row between small"><span className="muted">Floors · lettable space</span><span>{l.floors} · {l.m2.toLocaleString("en-US")} m²</span></div>
+         <div className="row between small"><span className="muted">Let now</span><span>{pct(l.occupancy)}</span></div>
+@@ -140,6 +144,14 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
+   );
+ }
+ 
++/** Monuments the property company runs. */
++function OwnedSights() {
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), ids = Object.keys(game.monuments?.owned ?? {}) as LandmarkId[];
++  if (!ids.length) return null;
++  return <div className="card lines">{ids.map((id) => { const o = concessionOf(game, id)!, r = o.history.at(-1)?.result; return (
++    <button key={id} className="plain line" onClick={() => open({ kind: "monument", id })}><IconTile name="monument" tone="gold" /><span className="grow"><b>{MONUMENTS[id].name}</b><small className="muted">{CITIES[MONUMENTS[id].city].name}, worth {usdShort(concessionValue(o))}</small></span>{r !== undefined && <span className="right"><b className={r < 0 ? "neg" : "pos"}>{usdShort(r)}</b><small className="muted">last week</small></span>}</button>); })}</div>;
++}
++
+ const DEMAND_COLOR = { "Very high": "pos", High: "pos", Medium: "", Low: "neg" } as const;
+ 
+ /** Demand for each kind of building in a district: homes, offices, and the crowd for a mall. */
+@@ -179,7 +191,7 @@ function Designer({ b }: { b: Building }) {
+   const floors = Math.min(KINDS[kind].maxFloors, floorsWanted);
+   const modules = mods.filter((m) => KINDS[kind].modules.includes(m));
+   const needLift = kind !== "mall" && floors > 4 && !modules.includes("lift");
+-  const f = designForecast(game, { city: b.city, districtId: b.districtId, sizeM2: b.landM2, price: b.landCost }, { kind, tier, floors, modules, layout });
++  const f = designForecast(game, { city: b.city, districtId: b.districtId, lot: b.lot, sizeM2: b.landM2, price: b.landCost }, { kind, tier, floors, modules, layout });
+   const e = propertyCo(game)!;
+   const first = Math.round(f.total * 0.2);
+   const lay = LAYOUTS[layout];
+@@ -260,6 +272,7 @@ export function BuildingPlace({ buildingId }: { buildingId: string }) {
+   );
+   return (
+     <PlaceFrame title={b.name} subtitle={`${d?.name} · ${b.status === "land" ? `${b.landM2.toLocaleString("en-US")} m² of land` : `${b.floors} floor${b.floors === 1 ? "" : "s"} · ${b.m2.toLocaleString("en-US")} m²`}`} icon={buildingIcon(b)} onBack={() => open({ kind: "property" })}>
++      <SightNote spot={b} note="Part of the rent this building can ask" />
+       {b.status === "land" && <><div className="card"><div className="row between small"><span className="muted">Paid for the land</span><span>{usd0(b.landCost)}</span></div><p className="tiny muted">Land costs a little property tax while you wait. Design a building below.</p></div><Designer b={b} />{sell}</>}
+       {b.status === "building" && b.works && (
+         <div className="card">
+diff --git a/packages/engine/src/bids.ts b/packages/engine/src/bids.ts
+index 275cd3f..0ab7eb2 100644
+--- a/packages/engine/src/bids.ts
++++ b/packages/engine/src/bids.ts
+@@ -108,6 +108,7 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
+   }
+   if (bid.kind === "property") {
+     s.property = undefined;
++    if (s.monuments) s.monuments.owned = {}; // they go with the company
+     for (const b of Object.values(s.buildings ?? {})) if (b.ownerId === id) delete s.buildings![b.id];
+   }
+   if (bid.kind === "hotels") { s.hotelGroup = undefined; s.hotels = {}; }
+diff --git a/packages/engine/src/features.ts b/packages/engine/src/features.ts
+index d6c45d8..7fe1c2b 100644
+--- a/packages/engine/src/features.ts
++++ b/packages/engine/src/features.ts
+@@ -25,7 +25,7 @@ export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | B
+ /** Returns what went wrong, or null. */
+ export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string | null {
+   switch (d.type) {
+-    case "buyMonument": return applyMonument(s, d, say);
++    case "buyMonument": case "setMonument": case "monumentCafe": case "restoreMonument": case "payMonument": case "leaveMonument": return applyMonument(s, d, say);
+     case "setTeam": return applyTeam(s, d, say);
+     case "restyle": return applyLook(s, d, say);
+     case "bankPerk": return applyBank(s, d, say);
+diff --git a/packages/engine/src/monuments.ts b/packages/engine/src/monuments.ts
+index c13710d..9258316 100644
+--- a/packages/engine/src/monuments.ts
++++ b/packages/engine/src/monuments.ts
+@@ -1,39 +1,441 @@
+-import type { LandmarkId } from "@b2b/plan";
++import { METERS_PER_UNIT, planFor, uv, type LandmarkId } from "@b2b/plan";
+ import type { FeatureCtx, Say } from "./features";
+-import type { CityId, GameState } from "./types";
++import { cents, type Cents } from "./money";
++import { Rng } from "./rng";
++import { expense, post } from "./ledger";
++import { CITIES } from "./data/cities";
++import { chainDef } from "./rivals";
++import { economyDemand } from "./economy";
++import { annuityWeeklyPayment } from "./finance";
++import { raiseCash } from "./groupCash";
++import { lotOf } from "./lots";
++import { valuation } from "./ownership";
++import { mortgageRate, propertyCo } from "./property";
++import { seasonFactor } from "./shop";
++import type { CityId, Entity, GameState, Loan, SegmentId } from "./types";
+ 
+ export type { LandmarkId } from "@b2b/plan";
+ 
+-/** The sights of the ten cities: they draw tourists to the streets around them, and money can buy them. */
+-export interface MonumentDef { id: LandmarkId; city: CityId; name: string }
++/**
++ * The sights of the ten cities. They draw tourists to the streets around them, landlords there ask more, and a
++ * large group can buy a long concession: the city stays the owner, you run the place and keep what is left.
++ */
++export interface MonumentDef {
++  id: LandmarkId; city: CityId; name: string;
++  /** When it was built, as shown. */ built: string;
++  about: string;
++  /** 0..1: known in the neighbourhood … known all over the world. */ fame: number;
++  /** People who come to see it in an average year. */ visitors: number;
++  /** Normal ticket in dollars (going in, going up, a tour). */ ticket: number;
++  /** Length of the concession. */ years: number;
++}
+ 
+-const def = (city: CityId, ...xs: [LandmarkId, string][]) => xs.map(([id, name]) => [id, { id, city, name }] as const);
++type Row = [LandmarkId, string, string, number, number, number, number, string];
++const def = (city: CityId, ...xs: Row[]) => xs.map(([id, name, built, fame, thousands, ticket, years, about]) => [id, { id, city, name, built, about, fame, visitors: thousands * 1000, ticket, years }] as const);
+ export const MONUMENTS = Object.fromEntries([
+-  ...def("lisbon", ["belem_tower", "Belém Tower"], ["castle_hill", "São Jorge Castle"], ["triumph_arch", "Rua Augusta Arch"]),
+-  ...def("madrid", ["royal_palace", "Royal Palace"], ["alcala_gate", "Puerta de Alcalá"], ["crystal_palace", "Crystal Palace"]),
+-  ...def("brussels", ["atomium", "Nine Spheres"], ["town_hall", "Old Town Hall"], ["jubilee_arch", "Jubilee Arch"]),
+-  ...def("osaka", ["osaka_castle", "Osaka Castle"], ["billiken_tower", "Lucky Tower"], ["harbor_wheel", "Harbour Wheel"]),
+-  ...def("dubai", ["needle_tower", "The Needle"], ["sail_hotel", "Sail Hotel"], ["golden_frame", "Golden Frame"]),
+-  ...def("paris", ["iron_tower", "Eiffel Tower"], ["star_arch", "Arc de Triomphe"], ["cathedral", "Notre-Dame"]),
+-  ...def("sydney", ["opera_house", "Opera House"], ["harbour_bridge", "Harbour Bridge"], ["sydney_tower", "Sky Tower"]),
+-  ...def("london", ["clock_tower", "Big Ben"], ["tower_bridge", "Tower Bridge"], ["river_wheel", "River Wheel"]),
+-  ...def("los_angeles", ["observatory", "Hill Observatory"], ["pier_wheel", "Pier Wheel"], ["city_hall", "City Hall"]),
+-  ...def("new_york", ["liberty_statue", "Statue of Liberty"], ["empire_tower", "Empire Tower"], ["brooklyn_bridge", "Brooklyn Bridge"]),
++  ...def("lisbon",
++    ["belem_tower", "Belém Tower", "1519", 0.7, 850, 9, 60, "A white fortress with its feet in the river. Ships once left from here for the other side of the world."],
++    ["castle_hill", "São Jorge Castle", "11th century", 0.65, 1500, 14, 75, "Old walls on the highest hill, with peacocks and the best view over the roofs."],
++    ["triumph_arch", "Rua Augusta Arch", "1875", 0.55, 1100, 6, 50, "The gate between the river square and the shopping streets. A lift takes you to the top."]),
++  ...def("madrid",
++    ["royal_palace", "Royal Palace", "1764", 0.7, 1700, 16, 75, "More than three thousand rooms, and still used for state visits. Few palaces in Europe are larger."],
++    ["alcala_gate", "Puerta de Alcalá", "1778", 0.5, 750, 8, 50, "Five arches in the middle of the traffic. Everybody in town meets here."],
++    ["crystal_palace", "Crystal Palace", "1887", 0.45, 900, 7, 50, "A house of glass and iron beside a pond in the park. It holds art and a lot of light."]),
++  ...def("brussels",
++    ["atomium", "Nine Spheres", "1958", 0.6, 800, 17, 60, "Nine shining balls joined by tubes, made for a world fair and too loved to take down."],
++    ["town_hall", "Old Town Hall", "1455", 0.6, 1200, 9, 75, "A lace of stone on the main square, with a tower that is not quite in the middle."],
++    ["jubilee_arch", "Jubilee Arch", "1905", 0.35, 500, 8, 40, "Three arches with four bronze horses on top, at the edge of a quiet park."]),
++  ...def("osaka",
++    ["osaka_castle", "Osaka Castle", "1583, rebuilt 1931", 0.75, 2500, 9, 75, "Green roofs and golden fish behind a wide moat. In spring the whole city comes for the blossom."],
++    ["billiken_tower", "Lucky Tower", "1912, rebuilt 1956", 0.55, 1300, 9, 50, "Neon, fried snacks and a smiling god on the top floor. Rub his feet for luck."],
++    ["harbor_wheel", "Harbour Wheel", "1997", 0.4, 800, 8, 40, "A big wheel by the bay. Its lights tell the weather for tomorrow."]),
++  ...def("dubai",
++    ["needle_tower", "The Needle", "2010", 0.95, 2600, 42, 99, "The tallest building in the world. From the top you see the desert and the sea at the same time."],
++    ["sail_hotel", "Sail Hotel", "1999", 0.75, 900, 60, 80, "A white sail on an island of its own. Most people come for the photo, some for tea."],
++    ["golden_frame", "Golden Frame", "2018", 0.45, 1000, 14, 40, "A golden picture frame of 150 metres: the old town on one side, the new one on the other."]),
++  ...def("paris",
++    ["iron_tower", "Eiffel Tower", "1889", 1, 5600, 29, 99, "Built for twenty years and never taken down. The most visited tower on earth."],
++    ["star_arch", "Arc de Triomphe", "1836", 0.8, 1900, 17, 75, "Twelve avenues meet at its feet. 284 steps lead to the best view of them."],
++    ["cathedral", "Notre-Dame", "1345", 0.9, 5000, 10, 99, "Eight centuries old, burnt and built up again. The heart of the city, on its island."]),
++  ...def("sydney",
++    ["opera_house", "Opera House", "1973", 0.95, 3000, 30, 99, "White sails of tile on the harbour. Forty shows a week, and a crowd on the steps every evening."],
++    ["harbour_bridge", "Harbour Bridge", "1932", 0.8, 900, 65, 75, "The locals call it the coat hanger. The brave climb over the top."],
++    ["sydney_tower", "Sky Tower", "1981", 0.4, 750, 20, 40, "A golden basket on a long stalk, high above the shops."]),
++  ...def("london",
++    ["clock_tower", "Big Ben", "1859", 0.95, 2600, 28, 99, "The clock the world sets its watch by. The name is really that of the bell."],
++    ["tower_bridge", "Tower Bridge", "1894", 0.85, 1900, 17, 75, "Two towers, a road that opens for ships, and a glass floor high above the water."],
++    ["river_wheel", "River Wheel", "2000", 0.65, 2400, 36, 50, "Half an hour for one turn, with the whole city below. It was meant to stay five years."]),
++  ...def("los_angeles",
++    ["observatory", "Hill Observatory", "1935", 0.6, 1500, 12, 60, "Domes on a hill, a big telescope for everyone, and the city lights below."],
++    ["pier_wheel", "Pier Wheel", "1996", 0.6, 1700, 14, 40, "A wheel on a wooden pier, turning on sunshine. It has been in more films than most actors."],
++    ["city_hall", "City Hall", "1928", 0.35, 500, 11, 50, "For forty years nothing in town was allowed to be taller. The view from the top is still a secret tip."]),
++  ...def("new_york",
++    ["liberty_statue", "Statue of Liberty", "1886", 1, 3900, 26, 99, "A gift that came in 350 pieces. She has welcomed every ship since."],
++    ["empire_tower", "Empire Tower", "1931", 0.9, 2700, 46, 99, "Built in thirteen months, and for forty years the tallest in the world. Its top glows in a new colour every night."],
++    ["brooklyn_bridge", "Brooklyn Bridge", "1883", 0.8, 1800, 24, 75, "Stone gates and steel strings. Walk over it at sunset, everyone does."]),
+ ]) as Record<LandmarkId, MonumentDef>;
+ 
+ export const monumentsIn = (city: CityId): MonumentDef[] => Object.values(MONUMENTS).filter((m) => m.city === city);
++export const fameWord = (m: MonumentDef) => (m.fame >= 0.9 ? "Known all over the world" : m.fame >= 0.7 ? "Famous far abroad" : m.fame >= 0.5 ? "Known across the country" : "A favourite of the city");
++
++// ───────────────────────── State ─────────────────────────
++
++export type TicketLevel = "low" | "normal" | "high";
++/** What a ticket price does: to the price, to the share of visitors who go in, and to how many come at all. */
++export const TICKETS: Record<TicketLevel, { label: string; price: number; inside: number; visitors: number; text: string }> = {
++  low: { label: "Friendly", price: 0.7, inside: 1.25, visitors: 1.08, text: "You earn less, but more people come, also to the streets around." },
++  normal: { label: "Normal", price: 1, inside: 1, visitors: 1, text: "What visitors expect to pay." },
++  high: { label: "High", price: 1.35, inside: 0.82, visitors: 0.94, text: "You earn more, but some visitors stay away, also from the streets around." },
++};
++
++export interface MonumentWeek { week: number; visitors: number; revenue: Cents; result: Cents }
++export interface Concession {
++  since: number;
++  /** What it cost, with a restoration and your café in it: written off over the years of the concession. */
++  cost: Cents;
++  writtenOff: Cents;
++  /** Last week of the concession. */
++  until: number;
++  ticket: TicketLevel;
++  /** Your own café on the ground floor. */
++  cafe?: boolean;
++  /** Weeks of restoration to go. */
++  works?: number;
++  restored?: boolean;
++  /** Loan of the city, when you pay in parts. */
++  loan?: string;
++  history: MonumentWeek[];
++}
+ 
+ /** Stored in the save. */
+-export interface MonumentState { owned: Partial<Record<LandmarkId, { since: number }>> }
++export interface MonumentState { owned: Partial<Record<LandmarkId, Concession>> }
++
++export type MonumentDecision =
++  | { type: "buyMonument"; id: LandmarkId; /** Pay a part now, the rest over the years. */ parts?: boolean }
++  | { type: "setMonument"; id: LandmarkId; ticket: TicketLevel }
++  | { type: "monumentCafe"; id: LandmarkId }
++  | { type: "restoreMonument"; id: LandmarkId }
++  | { type: "payMonument"; id: LandmarkId }
++  | { type: "leaveMonument"; id: LandmarkId };
++
++export function ensureMonuments(s: GameState): void { s.monuments ??= { owned: {} }; }
++export const concessionOf = (s: GameState, id: LandmarkId): Concession | undefined => s.monuments?.owned[id];
++const ownedIds = (s: GameState) => Object.keys(s.monuments?.owned ?? {}) as LandmarkId[];
++
++// ───────────────────────── The streets around it ─────────────────────────
++
++/** How far a sight is felt: 17 units on the map, about 270 m from its walls. */
++const REACH = 17;
++/** Several sights together never add more than this. */
++export const SIGHTS_MAX = 0.4;
++/** Extra passers-by right at the foot. */
++export const pullOf = (m: MonumentDef) => 0.06 + 0.24 * m.fame;
++
++const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
++
++/** Units from a point to the walls of a sight, and the way there on the screen. */
++function away(id: LandmarkId, at: { x: number; z: number }) {
++  const l = planFor(MONUMENTS[id].city).landmarks.find((x) => x.id === id);
++  if (!l) return null;
++  const dx = at.x - l.x, dz = at.z - l.z, c = Math.cos(l.rot), n = Math.sin(l.rot);
++  const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * n) - l.w / 2), Math.max(0, Math.abs(dx * n + dz * c) - l.d / 2));
++  return { d, dx, dz };
++}
+ 
+-export type MonumentDecision = { type: "buyMonument"; id: LandmarkId };
++/** Whether more or fewer people than usual come: ticket price, restoration. */
++const drawOf = (o: Concession | undefined) => (o ? TICKETS[o.ticket].visitors * (o.works ? 0.7 : o.restored ? 1.15 : 1) : 1);
++
++type Spot = { city: CityId; lot?: string };
++export interface SightEffect { id: LandmarkId; name: string; pct: number; metres: number }
++
++/** The sights that bring people to a spot, strongest first. */
++export function sightsNear(s: GameState, p: Spot): SightEffect[] {
++  const lot = lotOf(p);
++  if (!lot) return [];
++  const out: SightEffect[] = [];
++  for (const m of monumentsIn(p.city)) {
++    const a = away(m.id, lot);
++    if (!a || a.d >= REACH) continue;
++    const fall = 1 - (a.d / REACH) ** 2;
++    out.push({ id: m.id, name: m.name, pct: pullOf(m) * fall * fall * drawOf(concessionOf(s, m.id)), metres: Math.max(10, Math.round((a.d * METERS_PER_UNIT) / 10) * 10) });
++  }
++  return out.sort((a, b) => b.pct - a.pct);
++}
+ 
+ /** Factor on the people passing a spot thanks to the sights nearby (1 = none near). */
+-export function sightsFactor(_s: GameState, _p: { city: CityId; lot?: string }): number { return 1; }
+-/** Factor on the rent landlords ask at a spot. */
+-export function sightsRent(_s: GameState, _p: { city: CityId; lot?: string }): number { return 1; }
++export const sightsFactor = (s: GameState, p: Spot): number => 1 + Math.min(SIGHTS_MAX, sightsNear(s, p).reduce((a, x) => a + x.pct, 0));
++/** Factor on the rent landlords ask at a spot: they want a good half of the advantage. */
++export const sightsRent = (s: GameState, p: Spot): number => 1 + (sightsFactor(s, p) - 1) * 0.6;
++
++/** Why more people pass here, in words: "+18% from Belém Tower, 90 m". Null when no sight is near enough to notice. */
++export function sightsWhy(s: GameState, p: Spot): { pct: number; text: string; sights: SightEffect[] } | null {
++  const pct = sightsFactor(s, p) - 1, sights = sightsNear(s, p).filter((x) => x.pct >= 0.005);
++  if (pct < 0.005 || !sights.length) return null;
++  return { pct, sights, text: `+${Math.round(pct * 100)}% from ${sights.map((x) => `${x.name}, ${x.metres} m`).join(" and ")}` };
++}
++
++/** Who passes a spot: the people a sight brings are tourists above all. Shares add up to 1, like the mix they start from. */
++export function crowdMix(s: GameState, p: Spot, mix: Record<SegmentId, number>): Record<SegmentId, number> {
++  const f = sightsFactor(s, p);
++  if (f === 1) return mix;
++  return Object.fromEntries((Object.entries(mix) as [SegmentId, number][]).map(([k, v]) => [k, (v + (f - 1) * (0.4 * v + (k === "tourists" ? 0.6 : 0))) / f])) as Record<SegmentId, number>;
++}
++
++const WAYS = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"];
++export interface Neighbour { id: string; kind: "shop" | "restaurant" | "hotel" | "building" | "listing" | "plot" | "forSale" | "rival"; name: string; metres: number; /** Seen from the sight, up on the map is north. */ way: string; pct: number; /** Extra guests a day thanks to the sight (your open cafés). */ guests?: number; rent?: Cents; m2?: number }
++
++/** What lies in the streets around a sight, nearest first. */
++export function neighboursOf(s: GameState, id: LandmarkId): Neighbour[] {
++  const city = MONUMENTS[id].city, out: Neighbour[] = [];
++  const add = (p: Spot & { id: string }, x: Omit<Neighbour, "id" | "metres" | "way" | "pct">) => {
++    const lot = p.city === city ? lotOf(p) : undefined, a = lot && away(id, lot);
++    if (!a || a.d >= REACH) return;
++    const pct = sightsNear(s, p).find((e) => e.id === id)?.pct ?? 0;
++    if (pct < 0.005) return;
++    const [u, v] = uv(a.dx, a.dz);
++    out.push({ id: p.id, metres: Math.max(10, Math.round((a.d * METERS_PER_UNIT) / 10) * 10), way: WAYS[(Math.round(Math.atan2(v, u) / (Math.PI / 4)) + 8) % 8]!, pct, ...x });
++  };
++  for (const x of Object.values(s.shops)) if (x.status !== "closed") {
++    const k = x.history.at(-1), all = sightsFactor(s, x), own = sightsNear(s, x).find((e) => e.id === id)?.pct ?? 0;
++    add(x, { kind: "shop", name: x.name, guests: k ? Math.round((k.visits / 7) * (Math.min(own, all - 1) / all)) : undefined });
++  }
++  for (const x of Object.values(s.restaurants ?? {})) if (x.status !== "closed") add(x, { kind: "restaurant", name: x.name });
++  for (const x of Object.values(s.hotels ?? {})) if (x.status !== "closed") add(x, { kind: "hotel", name: x.name });
++  for (const x of Object.values(s.buildings ?? {})) if (x.status !== "sold" && !x.tenant) add(x, { kind: "building", name: x.name });
++  for (const x of s.listings) add(x, { kind: "listing", name: x.address, rent: x.rentPerWeek, m2: x.sizeM2 });
++  for (const x of s.landPlots) add(x, { kind: "plot", name: x.address, rent: x.price, m2: x.sizeM2 });
++  for (const x of s.property?.listings ?? []) add(x, { kind: "forSale", name: x.address, rent: x.price, m2: x.m2 });
++  for (const c of Object.values(s.rivalChains ?? {})) if (c.status === "active") for (const x of c.stores) add(x, { kind: "rival", name: chainDef(c.id)?.name ?? c.name });
++  return out.sort((a, b) => a.metres - b.metres);
++}
++
++// ───────────────────────── Visitors and money ─────────────────────────
++
++const INSIDE = 0.45; // share of the visitors who buy a ticket at the normal price
++const SHOP_SPEND = 1.8; // dollars a visitor leaves in the museum shop
++const CITY_SHARE = 0.4; // of the tickets goes to the city
++const EVENTS = 0.12; // evenings, weddings, film crews: on top of tickets and shop
++const CAFE_VISIT = 0.07; // share of the visitors who sit down in your café
++export const DOWN = 0.4;
++export const PART_YEARS = 25;
++export const RESTORE_WEEKS = 26;
++
++const TOURIST_MEAN = 12.3 / 12;
++
++/** Visitors in a week: the season, the economy and what the one who runs it does. */
++export const monumentVisitors = (s: GameState, id: LandmarkId, week = s.week, o = concessionOf(s, id)): number => {
++  const m = MONUMENTS[id];
++  return Math.round((m.visitors / 52) * (seasonFactor(CITIES[m.city], week, "tourists") / TOURIST_MEAN) * economyDemand(s, m.city, "tourists") * drawOf(o));
++};
++/** High, low or middle season for its visitors. */
++export const monumentSeason = (city: CityId, week: number): "high" | "low" | "middle" => { const f = seasonFactor(CITIES[city], week, "tourists"); return f >= 1.15 ? "high" : f <= 0.85 ? "low" : "middle"; };
++
++export interface MonumentMoney { visitors: number; tickets: Cents; shop: Cents; events: Cents; cafe: Cents; revenue: Cents; city: Cents; staff: Cents; upkeep: Cents; goods: Cents; result: Cents }
++
++/** Money of one week with this many visitors. No booking: used by the week, the forecast and the price. */
++function moneyFor(m: MonumentDef, visitors: number, ticket: TicketLevel, cafe: boolean, mood = 1): MonumentMoney {
++  const t = TICKETS[ticket], base = (m.visitors / 52) * (INSIDE * m.ticket + SHOP_SPEND) * (1 + EVENTS), full = visitors / (m.visitors / 52);
++  const tickets = cents(visitors * INSIDE * t.inside * m.ticket * t.price), shop = cents(visitors * SHOP_SPEND);
++  const events = cents(base * (EVENTS / (1 + EVENTS)) * mood);
++  const spend = cafe ? cents(visitors * CAFE_VISIT * CITIES[m.city].cappuccinoPrice * 1.7) : 0;
++  const city = Math.round(tickets * CITY_SHARE), upkeep = cents(base * 0.15);
++  const staff = cents(base * (0.1 + 0.1 * full)) + Math.round(spend * 0.4), goods = Math.round(shop * 0.45) + Math.round(spend * 0.28);
++  const revenue = tickets + shop + events + spend;
++  return { visitors: Math.round(visitors), tickets, shop, events, cafe: spend, revenue, city, staff, upkeep, goods, result: revenue - city - staff - upkeep - goods };
++}
++
++const nice = (c: Cents) => { const step = c >= 100_000_000_00 ? 5_000_000_00 : 1_000_000_00; return Math.round(c / step) * step; };
++
++/** What the city asks: an average year's result against 6.5% for a local sight and 4.5% for a world wonder. */
++export function monumentPrice(id: LandmarkId): Cents {
++  const m = MONUMENTS[id];
++  return nice((moneyFor(m, m.visitors / 52, "normal", false).result * 52) / (0.065 - 0.02 * m.fame));
++}
++export const restorePrice = (id: LandmarkId): Cents => Math.round((monumentPrice(id) * 0.08) / 100_000_00) * 100_000_00;
++export const monumentCafePrice = (id: LandmarkId): Cents => {
++  const m = MONUMENTS[id], a = moneyFor(m, m.visitors / 52, "normal", true).result - moneyFor(m, m.visitors / 52, "normal", false).result;
++  return Math.max(1, Math.round((a * 52 * 2.5) / 50_000_00)) * 50_000_00;
++};
++
++export type MonumentPlan = Pick<Concession, "ticket" | "cafe" | "restored">;
++
++/** A year with these choices, through the seasons, in the economy of today. */
++export function monumentForecast(s: GameState, id: LandmarkId, plan: MonumentPlan = concessionOf(s, id) ?? { ticket: "normal" }) {
++  const m = MONUMENTS[id], o = concessionOf(s, id);
++  const as: Concession = { since: s.week, cost: 0, writtenOff: 0, until: 0, history: [], ticket: plan.ticket, restored: plan.restored };
++  const sum: MonumentMoney = { visitors: 0, tickets: 0, shop: 0, events: 0, cafe: 0, revenue: 0, city: 0, staff: 0, upkeep: 0, goods: 0, result: 0 };
++  for (let w = 0; w < 52; w++) {
++    const x = moneyFor(m, monumentVisitors(s, id, s.week + w, as), plan.ticket, !!plan.cafe, economyDemand(s, m.city, "office"));
++    for (const k of Object.keys(sum) as (keyof MonumentMoney)[]) sum[k] += x[k];
++  }
++  const paid = (o?.cost ?? monumentPrice(id)) + (plan.restored && !o?.restored ? restorePrice(id) : 0) + (plan.cafe && !o?.cafe ? monumentCafePrice(id) : 0);
++  const writeOff = o ? Math.round(((o.cost - o.writtenOff) / Math.max(52, o.until - s.week)) * 52) : Math.round(paid / m.years);
++  return { ...sum, paid, writeOff, yieldPct: sum.result / paid };
++}
++
++// ───────────────────────── The concession ─────────────────────────
++
++const fmt = (c: Cents) => (c >= 1_000_000_000_00 ? `$${(c / 1_000_000_000_00).toFixed(2)}B` : Math.abs(c) >= 1_000_000_00 ? `$${(c / 1_000_000_00).toFixed(1).replace(/\.0$/, "")}M` : `$${Math.round(c / 100).toLocaleString("en-US")}`);
++
++/** The city only talks to groups worth at least twice the price. */
++export const groupNeeded = (id: LandmarkId): Cents => monumentPrice(id) * 2;
++
++/** Why you cannot buy it yet, or null. */
++export function monumentBlocked(s: GameState, id: LandmarkId): string | null {
++  const m = MONUMENTS[id], worth = valuation(s).equity;
++  if (concessionOf(s, id)) return "You already run it.";
++  if (worth < groupNeeded(id)) return `The city wants a strong partner: a group worth ${fmt(groupNeeded(id))}. Yours is worth ${fmt(worth)}.`;
++  if (!s.cities.includes(m.city)) return `Open ${CITIES[m.city].name} first: the city only deals with companies that are there.`;
++  const e = propertyCo(s);
++  if (!e || e.bankrupt) return "Your property company would run it. Found one first.";
++  return null;
++}
++
++/** What a concession is worth on the books: what it cost, minus what is written off. */
++export const concessionValue = (o: Concession): Cents => Math.max(0, o.cost - o.writtenOff);
++export const monumentsValue = (s: GameState): Cents => ownedIds(s).reduce((a, id) => a + concessionValue(concessionOf(s, id)!), 0);
++/** Result of all your monuments last week. */
++export const monumentsResult = (s: GameState): Cents => ownedIds(s).reduce((a, id) => a + (concessionOf(s, id)!.history.at(-1)?.result ?? 0), 0);
++export const monumentLoan = (s: GameState, id: LandmarkId): Loan | undefined => { const l = concessionOf(s, id)?.loan; return l ? propertyCo(s)?.loans.find((x) => x.id === l) : undefined; };
++/** When you leave early, the city pays back this part of what is not written off. */
++export const LEAVE_SHARE = 0.85;
++
++export const brandBonus = (m: MonumentDef) => 0.01 + 0.03 * m.fame;
++/** The name of your group on a sight: a few more guests for all your cafés in that city. */
++function setBrand(s: GameState): void {
++  s.modifiers = s.modifiers.filter((m) => !m.label.startsWith("Host of "));
++  for (const id of ownedIds(s)) { const m = MONUMENTS[id]; s.modifiers.push({ kind: "demand", value: 1 + brandBonus(m), weeksLeft: 2, city: m.city, label: `Host of ${m.name}` }); }
++}
++
++/** Money the property company keeps in hand when it pays for a monument: winters are quiet and scaffolding costs visitors. */
++export const inHand = (id: LandmarkId): Cents => Math.round(monumentPrice(id) * 0.02);
++/** What the first payment takes, all at once or in parts. */
++export const firstPayment = (id: LandmarkId, parts: boolean): Cents => (parts ? Math.round(monumentPrice(id) * DOWN) : monumentPrice(id));
++/** Rate and weekly payment when the rest is paid over the years. */
++export function partsOffer(s: GameState, id: LandmarkId): { rest: Cents; rate: number; perWeek: Cents } {
++  const rest = monumentPrice(id) - firstPayment(id, true), rate = mortgageRate(s);
++  return { rest, rate, perWeek: annuityWeeklyPayment(rest, rate, PART_YEARS * 52) };
++}
++
++const HOLD = "You don't run this monument.";
+ 
+ /** Returns what went wrong, or null. */
+-export function applyMonument(_s: GameState, _d: MonumentDecision, _say: Say): string | null { return "Not for sale yet."; }
+-export function runMonuments(_s: GameState, _c: FeatureCtx): void {}
+-export function ensureMonuments(s: GameState): void { s.monuments ??= { owned: {} }; }
++export function applyMonument(s: GameState, d: MonumentDecision, say: Say): string | null {
++  const m = MONUMENTS[d.id], o = concessionOf(s, d.id), e = propertyCo(s);
++  if (!m) return "Unknown monument.";
++  if (d.type === "buyMonument") {
++    const why = monumentBlocked(s, d.id);
++    if (why) return why;
++    const price = monumentPrice(d.id), now = firstPayment(d.id, !!d.parts);
++    const short = raiseCash(s, e!.id, now + inHand(d.id));
++    if (short) return short;
++    let loan: string | undefined;
++    if (d.parts) {
++      const { rest, rate, perWeek } = partsOffer(s, d.id);
++      loan = `loan${s.nextId++}`;
++      e!.loans.push({ id: loan, principal: rest, balance: rest, annualRate: rate, weeklyPayment: perWeek, weeksLeft: PART_YEARS * 52 });
++      post(e!, [["fixed_assets", price], ["cash", -now], ["loans", -rest]]);
++    } else post(e!, [["fixed_assets", price], ["cash", -price]]);
++    ensureMonuments(s);
++    s.monuments!.owned[d.id] = { since: s.week, cost: price, writtenOff: 0, until: s.week + m.years * 52, ticket: "normal", loan, history: [] };
++    setBrand(s);
++    say(`🏛️ ${e!.name} runs ${m.name} for the next ${m.years} years.`, "good", {
++      headline: `${s.companyName} takes over ${m.name}`, body: `${CITIES[m.city].name} hands over its famous sight for ${m.years} years, for ${fmt(price)}. The city stays the owner.`, company: e!.name,
++      logo: { icon: "🏛️", color: "#b9803a" }, tag: "Monuments", badge: "you", section: "coffee", importance: 95, kind: "other",
++    });
++    return null;
++  }
++  if (!o || !e) return HOLD;
++  switch (d.type) {
++    case "setMonument":
++      if (!TICKETS[d.ticket]) return "Pick a ticket price.";
++      o.ticket = d.ticket;
++      say(`🎟️ ${m.name}: a ticket now costs $${ticketPrice(m, d.ticket)}.`, "neutral");
++      return null;
++    case "monumentCafe": {
++      if (o.cafe) return "Your café is already open here.";
++      const cost = monumentCafePrice(d.id), short = raiseCash(s, e.id, cost + inHand(d.id));
++      if (short) return short;
++      post(e, [["fixed_assets", cost], ["cash", -cost]]);
++      o.cost += cost; o.cafe = true;
++      say(`☕ Your café opens on the ground floor of ${m.name}.`, "good");
++      return null;
++    }
++    case "restoreMonument": {
++      if (o.works) return "The restoration is already going on.";
++      if (o.restored) return "It has been restored: it looks like new.";
++      const cost = restorePrice(d.id), short = raiseCash(s, e.id, cost + inHand(d.id));
++      if (short) return short;
++      post(e, [["fixed_assets", cost], ["cash", -cost]]);
++      o.cost += cost; o.works = RESTORE_WEEKS;
++      say(`🔨 The restoration of ${m.name} starts: ${RESTORE_WEEKS} weeks behind scaffolding.`, "neutral");
++      return null;
++    }
++    case "payMonument": {
++      const l = monumentLoan(s, d.id);
++      if (!l) return "Nothing left to pay.";
++      const short = raiseCash(s, e.id, l.balance + inHand(d.id));
++      if (short) return short;
++      payOff(e, l);
++      delete o.loan;
++      say(`🏛️ ${m.name} is paid off.`, "good");
++      return null;
++    }
++    case "leaveMonument": {
++      const back = Math.round(concessionValue(o) * LEAVE_SHARE), l = monumentLoan(s, d.id);
++      if (l && e.ledger.cash + back < l.balance) return `First bring ${fmt(l.balance - back - e.ledger.cash)} into ${e.name}: the city wants the rest of its loan back.`;
++      close(e, o, back);
++      if (l) payOff(e, l);
++      delete s.monuments!.owned[d.id];
++      setBrand(s);
++      say(`🏛️ ${m.name} goes back to the city. You get ${fmt(back)} for the years that were left.`, "neutral");
++      return null;
++    }
++  }
++}
++
++export const ticketPrice = (m: MonumentDef, t: TicketLevel) => Math.round(m.ticket * TICKETS[t].price);
++
++function payOff(e: Entity, l: Loan): void {
++  post(e, [["loans", l.balance], ["cash", -l.balance]]);
++  e.loans = e.loans.filter((x) => x !== l);
++}
++
++/** Takes a concession off the books, with what the city pays for it. */
++function close(e: Entity, o: Concession, back: Cents, pnl?: Parameters<typeof post>[2]): void {
++  post(e, [["cash", back], ["fixed_assets", -o.cost], ["accum_depreciation", o.writtenOff], ["other_income", o.cost - o.writtenOff - back]], pnl);
++}
++
++/** Every week: visitors, tickets and costs, the write-off, and the end of works and concessions. */
++export function runMonuments(s: GameState, c: FeatureCtx): void {
++  const ids = ownedIds(s);
++  if (!ids.length) return;
++  const e = propertyCo(s);
++  // Sold or bankrupt: who ran the monuments is gone, the city takes them back.
++  if (!e || e.bankrupt) { s.monuments!.owned = {}; setBrand(s); return; }
++  const rng = Rng.fromSeed(s.seed, `monuments:${s.week}`), pnl = c.pnlFor(e);
++  for (const id of ids) {
++    const m = MONUMENTS[id], o = concessionOf(s, id)!;
++    const x = moneyFor(m, monumentVisitors(s, id) * clamp(rng.normal(1, 0.04), 0.85, 1.15), o.ticket, !!o.cafe, economyDemand(s, m.city, "office"));
++    // Ticket prices are shown without sales tax: the city collects that itself.
++    post(e, [["cash", x.revenue], ["revenue", -x.revenue]], pnl);
++    expense(e, "fees", x.city, pnl);
++    expense(e, "wages", x.staff, pnl);
++    expense(e, "maintenance", x.upkeep, pnl);
++    expense(e, "cogs", x.goods, pnl);
++    const off = Math.min(concessionValue(o), Math.round(concessionValue(o) / Math.max(1, o.until - s.week)));
++    if (off > 0) { post(e, [["depreciation", off], ["accum_depreciation", -off]], pnl); o.writtenOff += off; }
++    o.history = [...o.history, { week: s.week, visitors: x.visitors, revenue: x.revenue, result: x.result }].slice(-104);
++    if (o.loan && !monumentLoan(s, id)) delete o.loan;
++    if (o.works && (o.works -= 1) <= 0) {
++      delete o.works; o.restored = true;
++      c.say(`✨ The scaffolding around ${m.name} is gone. More people come to see it now.`, "good");
++    }
++    if (s.week + 1 >= o.until) {
++      close(e, o, 0, pnl);
++      delete s.monuments!.owned[id];
++      c.say(`🏛️ The concession for ${m.name} has ended: it goes back to the city.`, "neutral");
++    }
++  }
++  setBrand(s);
++}
+diff --git a/packages/engine/src/property.ts b/packages/engine/src/property.ts
+index 3605564..d33f293 100644
+--- a/packages/engine/src/property.ts
++++ b/packages/engine/src/property.ts
+@@ -5,6 +5,7 @@ import { CITIES } from "./data/cities";
+ import { DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
+ import { economyDemand } from "./economy";
+ import { annuityWeeklyPayment, loanRate } from "./finance";
++import { monumentsValue, sightsRent } from "./monuments";
+ import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, SegmentId, Story } from "./types";
+ 
+ type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
+@@ -178,19 +179,21 @@ const fitOf = (s: GameState, b: Pick<Building, "districtId" | "kind">) =>
+   b.kind === "retail" ? 0.8 : FIT[s.districts[b.districtId]?.kind ?? "residential"][b.kind];
+ 
+ /** Going rent per lettable m² per month (dollars) for a kind and tier in a district. */
+-export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules" | "layout"> & { id?: string; floors?: number }): number {
++export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules" | "layout"> & { id?: string; floors?: number; lot?: string }): number {
+   const c = CITIES[b.city];
+   const d = s.districts[b.districtId];
+   const base = b.kind === "retail" ? c.retailRentM2Month : c.retailRentM2Month * KINDS[b.kind].rentVsRetail;
+   const mods = b.modules.reduce((a, m) => a + MODULES[m].rent, 0);
+-  if (b.kind === "retail") return base * (d?.rentMultiplier ?? 1) * TIERS[b.tier].rent * (0.8 + 0.25 * fitOf(s, b)) * (1 + mods);
++  // Shops feel a famous sight nearby most, homes and offices a little.
++  const sight = 1 + (sightsRent(s, b) - 1) * (b.kind === "retail" || b.kind === "mall" ? 1 : 0.4);
++  if (b.kind === "retail") return sight * base * (d?.rentMultiplier ?? 1) * TIERS[b.tier].rent * (0.8 + 0.25 * fitOf(s, b)) * (1 + mods);
+   const lay = layoutOf(b)!;
+   const dem = demandFor(s, b.districtId, b.kind, lay, b.id).score;
+   // Homes and offices vary less from district to district than shop rents do.
+   const local = Math.pow(d?.rentMultiplier ?? 1, b.kind === "residential" ? 0.3 : b.kind === "office" ? 0.5 : 0.8);
+   // Shoppers thin out on each floor up.
+   const upstairs = b.kind === "mall" && b.floors ? Array.from({ length: b.floors }, (_, i) => Math.pow(0.85, i)).reduce((a, x) => a + x, 0) / b.floors : 1;
+-  return base * local * upstairs * TIERS[b.tier].rent * LAYOUTS[lay].rent * (0.7 + 0.3 * Math.min(1.4, dem)) * (1 + mods);
++  return sight * base * local * upstairs * TIERS[b.tier].rent * LAYOUTS[lay].rent * (0.7 + 0.3 * Math.min(1.4, dem)) * (1 + mods);
+ }
+ 
+ /** Rent the whole building would bring in a week, fully let. */
+@@ -240,10 +243,10 @@ export function designCost(city: CityId, landM2: number, d: Design) {
+  * depreciation, tax, profit), how long it takes to pay back, and the
+  * cumulative cash over 12 years: building, letting up, then running.
+  */
+-export function designForecast(s: GameState, plot: { city: CityId; districtId: string; sizeM2: number; price?: Cents }, d: Design) {
++export function designForecast(s: GameState, plot: { city: CityId; districtId: string; lot?: string; sizeM2: number; price?: Cents }, d: Design) {
+   const cost = designCost(plot.city, plot.sizeM2, d);
+   const layout = d.layout ?? layoutOf({ kind: d.kind, layout: undefined })!;
+-  const b = { ...blank(), city: plot.city, districtId: plot.districtId, kind: d.kind, tier: d.tier, modules: d.modules, layout, floors: d.floors, m2: cost.m2, buildCost: cost.total, landCost: plot.price ?? 0, rentLevel: 1, agent: true } as Building;
++  const b = { ...blank(), city: plot.city, districtId: plot.districtId, lot: plot.lot, kind: d.kind, tier: d.tier, modules: d.modules, layout, floors: d.floors, m2: cost.m2, buildCost: cost.total, landCost: plot.price ?? 0, rentLevel: 1, agent: true } as Building;
+   const demand = demandFor(s, plot.districtId, d.kind, layout);
+   const occ = targetOccupancy(s, b);
+   const potential = potentialRentWeek(s, b) * 52;
+@@ -274,7 +277,7 @@ export function designForecast(s: GameState, plot: { city: CityId; districtId: s
+ 
+ /** What an existing building on the market earns a year once you own it (at today's rents and occupancy). */
+ export function listingForecast(s: GameState, l: BuildingListing) {
+-  const b = { ...blank(), city: l.city, districtId: l.districtId, kind: l.kind, tier: l.tier, modules: l.modules, layout: l.layout, floors: l.floors, m2: l.m2, landM2: l.landM2, occupancy: l.occupancy, status: "let", rentLevel: 1, agent: true } as Building;
++  const b = { ...blank(), city: l.city, districtId: l.districtId, lot: l.lot, kind: l.kind, tier: l.tier, modules: l.modules, layout: l.layout, floors: l.floors, m2: l.m2, landM2: l.landM2, occupancy: l.occupancy, status: "let", rentLevel: 1, agent: true } as Building;
+   const potential = potentialRentWeek(s, b) * 52;
+   const occ = Math.max(l.occupancy, targetOccupancy(s, b) * 0.9);
+   const rent = potential * occ;
+@@ -315,11 +318,11 @@ export function buildingValue(s: GameState, b: Building): Cents {
+ 
+ export const securedDebt = (e: Entity): Cents => e.loans.reduce((a, l) => a + (l.secured ? l.balance : 0), 0);
+ 
+-/** The property company: buildings and land at value, plus cash, minus debt. */
++/** The property company: buildings, land and monuments at value, plus cash, minus debt. */
+ export function propertyValue(s: GameState): Cents {
+   const e = propertyCo(s);
+   if (!e) return 0;
+-  const v = buildings(s).reduce((a, b) => a + buildingValue(s, b), 0);
++  const v = buildings(s).reduce((a, b) => a + buildingValue(s, b), 0) + monumentsValue(s);
+   const debt = e.loans.reduce((a, l) => a + l.balance, 0) + (e.creditLine?.drawn ?? 0);
+   return Math.max(0, v + e.ledger.cash - debt);
+ }
+diff --git a/packages/engine/src/restaurant.ts b/packages/engine/src/restaurant.ts
+index 899453c..613a4ce 100644
+--- a/packages/engine/src/restaurant.ts
++++ b/packages/engine/src/restaurant.ts
+@@ -5,6 +5,7 @@ import { CITIES } from "./data/cities";
+ import { DISTRICT_TEMPLATES } from "./data/districts";
+ import { SEGMENT_IDS } from "./data/segments";
+ import { passersPerDay, seasonFactor } from "./shop";
++import { crowdMix } from "./monuments";
+ import { economyDemand } from "./economy";
+ import { trailing } from "./credit";
+ import { debtOf } from "./ownership";
+@@ -400,11 +401,11 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
+   const q = restaurantQuality(r);
+   const amb = DECORS[r.decor].ambiance;
+   const fit = CUISINES[r.cuisine].fit[r.city] ?? 1;
+-  const passers = passersPerDay(s, r);
++  const passers = passersPerDay(s, r), mix = crowdMix(s, r, tmpl.segmentMix);
+   const wealth = r.concept === "fine" ? 0.4 + city.purchasingPower : r.concept === "brasserie" ? 0.7 + 0.4 * city.purchasingPower : 1;
+   let total = 0;
+   for (const seg of SEGMENT_IDS) {
+-    const occ = passers * tmpl.segmentMix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
++    const occ = passers * mix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
+     const u = 2.4 * (q - 0.55) + 1.2 * (amb - 0.55) - c.priceSens * (seg === "snobs" ? 0.5 : seg === "students" ? 1.6 : 1) * 2 * Math.log(r.priceLevel)
+       + (r.reviewCount > 10 ? 0.6 * (r.rating - 3.8) : 0) + 0.35 * r.guideStars + (r.chef?.fame ?? 0);
+     const share = Math.exp(u) / (Math.exp(u) + RIVALS);
+diff --git a/packages/engine/src/shop.ts b/packages/engine/src/shop.ts
+index 1c9e5ab..b4ce031 100644
+--- a/packages/engine/src/shop.ts
++++ b/packages/engine/src/shop.ts
+@@ -15,7 +15,7 @@ import { runDailyStock } from "./duties";
+ import { beanCostPerG } from "./supply";
+ import { rivalWeight } from "./rivals";
+ import { economyDemand } from "./economy";
+-import { sightsFactor } from "./monuments";
++import { crowdMix, sightsFactor } from "./monuments";
+ import type {
+   Account, CityId, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
+ } from "./types";
+@@ -173,12 +173,13 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
+   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
+   const passers = passersPerDay(state, shop);
+   const culture = 0.7 + 0.4 * city.coffeeCulture;
++  const mix = crowdMix(state, shop, tmpl.segmentMix);
+ 
+   const weekdayVisits: Record<SegmentId, number> = { students: 0, office: 0, tourists: 0, snobs: 0, families: 0 };
+   const weekendVisits: Record<SegmentId, number> = { ...weekdayVisits };
+   for (const s of SEGMENT_IDS) {
+     const seg = SEGMENTS[s];
+-    const occasionsPerDay = passers * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
++    const occasionsPerDay = passers * mix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
+     const eu = Math.exp(segmentUtility(shop, q, district, s));
+     // Your own other cafés on the same streets compete for the same customers.
+     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
+diff --git a/packages/engine/test/monuments.test.ts b/packages/engine/test/monuments.test.ts
+new file mode 100644
+index 0000000..1eb3dab
+--- /dev/null
++++ b/packages/engine/test/monuments.test.ts
+@@ -0,0 +1,119 @@
++import { describe, expect, it } from "vitest";
++import { planFor } from "@b2b/plan";
++import {
++  ACCOUNTS, CITY_ORDER, MONUMENTS, SIGHTS_MAX, applyInstant, concessionOf, crowdMix, migrateState, monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentVisitors,
++  monumentsIn, neighboursOf, netWorth, newGame, passersPerDay, post, propertyCo, propertyValue, pullOf, resolveWeek, restorePrice, sightsFactor, sightsNear, sightsRent, sightsWhy, type CityId, type GameState, type LandmarkId,
++} from "../src";
++
++const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
++const ids = Object.keys(MONUMENTS) as LandmarkId[];
++const start = (city: CityId = "lisbon") => newGame({ seed: 7, startCity: city, playerName: "T", companyName: "Bean" });
++function rich(city: CityId = "lisbon", money = 2_000_000_000_00): GameState {
++  const s = start(city);
++  post(s.entities[s.mainCompanyId]!, [["cash", money], ["equity_capital", -money]]);
++  return applyInstant(s, [{ type: "foundProperty", name: "Bean Properties", capital: 5_000_000_00 }]).state;
++}
++const weeks = (s: GameState, n: number) => { for (let i = 0; i < n; i++) s = resolveWeek(s, []).state; return s; };
++
++describe("the streets around a sight", () => {
++  it("brings more people the closer a spot lies, within limits", () => {
++    for (const city of CITY_ORDER) {
++      const s = start(city);
++      for (const l of planFor(city).lots) {
++        const f = sightsFactor(s, { city, lot: l.id }), near = sightsNear(s, { city, lot: l.id });
++        expect(f).toBeGreaterThanOrEqual(1);
++        expect(f).toBeLessThanOrEqual(1 + SIGHTS_MAX);
++        for (const x of near) { expect(x.pct).toBeLessThanOrEqual(pullOf(MONUMENTS[x.id]) + 1e-9); expect(x.metres).toBeLessThanOrEqual(280); }
++      }
++      for (const m of monumentsIn(city)) {
++        const by = planFor(city).lots.flatMap((l) => sightsNear(s, { city, lot: l.id }).filter((x) => x.id === m.id)).sort((a, b) => a.metres - b.metres);
++        for (let i = 1; i < by.length; i++) if (by[i]!.metres > by[i - 1]!.metres) expect(by[i]!.pct).toBeLessThan(by[i - 1]!.pct);
++      }
++    }
++  });
++  it("says why, raises the rent by less, and brings tourists above all", () => {
++    const s = start(), city = "lisbon" as const, lot = planFor(city).lots.map((l) => l.id).sort((a, b) => sightsFactor(s, { city, lot: b }) - sightsFactor(s, { city, lot: a }))[0]!;
++    const p = { city, lot, districtId: "lisbon:old_town", visibility: 0.5 }, f = sightsFactor(s, p);
++    expect(f).toBeGreaterThan(1.15);
++    expect(sightsRent(s, p) - 1).toBeCloseTo((f - 1) * 0.6, 9);
++    expect(sightsWhy(s, p)!.text).toMatch(/^\+\d+% from .+, \d+ m/);
++    expect(sightsWhy(s, { city })).toBeNull();
++    expect(passersPerDay(s, p)).toBeCloseTo(passersPerDay(s, { ...p, lot: undefined }) * f, 6);
++    const mix = { students: 0.2, office: 0.3, tourists: 0.2, snobs: 0.1, families: 0.2 }, m = crowdMix(s, p, mix);
++    expect(Object.values(m).reduce((a, x) => a + x, 0)).toBeCloseTo(1, 9);
++    expect(m.tourists).toBeGreaterThan(0.2);
++    // Nobody who came before stays away.
++    for (const k of Object.keys(mix) as (keyof typeof mix)[]) expect(m[k] * f).toBeGreaterThanOrEqual(mix[k]);
++  });
++  it("lists the neighbours with distance and direction", () => {
++    const s = rich(), all = monumentsIn("lisbon").flatMap((m) => neighboursOf(s, m.id));
++    expect(all.length).toBeGreaterThan(0);
++    for (const n of all) { expect(n.metres).toBeLessThanOrEqual(280); expect(n.way).toMatch(/north|south|east|west/); }
++  });
++});
++
++describe("running a monument", () => {
++  it("asks tens to hundreds of millions for 4 to 7% a year", () => {
++    for (const id of ids) {
++      const price = monumentPrice(id) / 100, f = monumentForecast({ ...start(MONUMENTS[id].city), economy: undefined } as unknown as GameState, id);
++      expect(price, id).toBeGreaterThanOrEqual(10e6);
++      expect(price, id).toBeLessThanOrEqual(700e6);
++      expect(f.yieldPct, id).toBeGreaterThan(0.04);
++      expect(f.yieldPct, id).toBeLessThan(0.07);
++      expect(monumentVisitors(start(MONUMENTS[id].city), id, 30)).not.toBe(monumentVisitors(start(MONUMENTS[id].city), id, 2));
++    }
++  });
++  it("is only for large groups that are in the city", () => {
++    const poor = applyInstant(start(), [{ type: "buyMonument", id: "belem_tower" }]);
++    expect(poor.warnings[0]).toMatch(/worth/);
++    expect(applyInstant(rich("lisbon"), [{ type: "buyMonument", id: "star_arch" }]).warnings[0]).toMatch(/Paris/);
++  });
++  it("earns what the page promised, keeps the books straight and the net worth whole", () => {
++    let s = rich("paris");
++    const before = netWorth(s), promised = monumentForecast(s, "star_arch");
++    s = applyInstant(s, [{ type: "buyMonument", id: "star_arch" }]).state;
++    expect(sum(s)).toBe(0);
++    expect(Math.abs(netWorth(s) - before)).toBeLessThan(2);
++    s = weeks(s, 52);
++    const o = concessionOf(s, "star_arch")!;
++    const got = o.history.reduce((a, x) => a + x.result, 0);
++    expect(got / promised.result).toBeGreaterThan(0.85);
++    expect(got / promised.result).toBeLessThan(1.15);
++    expect(o.writtenOff / promised.writeOff).toBeCloseTo(1, 1);
++    expect(sum(s)).toBe(0);
++    expect(s.modifiers.filter((m) => m.label.startsWith("Host of"))).toHaveLength(1);
++  });
++  it("pays in parts, opens the café, restores, changes the price and gives it back", () => {
++    let s = rich();
++    const id = "castle_hill" as const, price = monumentPrice(id);
++    s = applyInstant(s, [{ type: "buyMonument", id, parts: true }]).state;
++    expect(monumentLoan(s, id)!.balance).toBe(price - Math.round(price * 0.4));
++    s = applyInstant(s, [{ type: "monumentCafe", id }, { type: "restoreMonument", id }, { type: "setMonument", id, ticket: "low" }]).state;
++    expect(concessionOf(s, id)!.cost).toBe(price + monumentCafePrice(id) + restorePrice(id));
++    const during = monumentVisitors(s, id);
++    s = weeks(s, 27);
++    expect(concessionOf(s, id)).toMatchObject({ restored: true, cafe: true, ticket: "low" });
++    expect(monumentVisitors(s, id, 0)).toBeGreaterThan(during);
++    expect(monumentForecast(s, id, { ticket: "high" }).result).toBeGreaterThan(monumentForecast(s, id, { ticket: "low" }).result);
++    s = applyInstant(s, [{ type: "payMonument", id }]).state;
++    expect(monumentLoan(s, id)).toBeUndefined();
++    const value = propertyValue(s);
++    s = applyInstant(s, [{ type: "leaveMonument", id }]).state;
++    expect(concessionOf(s, id)).toBeUndefined();
++    expect(propertyValue(s)).toBeLessThan(value);
++    expect(sum(s)).toBe(0);
++    const e = propertyCo(s)!;
++    expect(e.ledger.fixed_assets + e.ledger.accum_depreciation).toBe(0);
++  });
++  it("ends with the concession, and loads saves without monuments", () => {
++    let s = rich();
++    s = applyInstant(s, [{ type: "buyMonument", id: "belem_tower" }]).state;
++    concessionOf(s, "belem_tower")!.until = s.week + 3;
++    s = weeks(s, 4);
++    expect(concessionOf(s, "belem_tower")).toBeUndefined();
++    expect(sum(s)).toBe(0);
++    const old = structuredClone(s) as GameState;
++    delete old.monuments;
++    expect(migrateState(old).monuments).toEqual({ owned: {} });
++  });
++});
