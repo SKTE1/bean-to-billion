@@ -134,10 +134,18 @@ export const DINING_MIN_CAFES = 5;
 export const DINING_MIN_VALUE: Cents = 1_000_000_00;
 export const RESTAURANT_MIN_M2 = 60;
 export const RESTAURANT_FIT_WEEKS = 8;
+/** How many restaurants you run in this district. */
+export const restaurantsNear = (s: GameState, districtId: string, except?: string): number =>
+  Object.values(s.restaurants ?? {}).filter((x) => x.id !== except && x.districtId === districtId && x.status !== "closed").length;
+/** Yours are better known than the average rival, so they pull harder. */
+const OWN_PULL = 1.5;
 const LUNCH_RATE = 0.05;
 const DINNER_RATE = 0.045;
 /** How many comparable restaurants a district's diners weigh you against. */
 const RIVALS = 8;
+/** Your own restaurants in the same district fish in the same pond: one of the same kind counts fully, another kind for half. */
+export const ownNearby = (s: GameState, r: Pick<Restaurant, "id" | "districtId" | "concept">): number =>
+  Object.values(s.restaurants ?? {}).reduce((a, x) => a + (x.id !== r.id && x.districtId === r.districtId && x.status === "open" ? (x.concept === r.concept ? 1 : 0.5) : 0), 0);
 const HOURS = { lunch: 4, dinner: 5, prep: 3 };
 const STAFF_WEEK_HOURS = 40;
 const DEPRECIATION_WEEKS = 520;
@@ -401,12 +409,13 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
   const fit = CUISINES[r.cuisine].fit[r.city] ?? 1;
   const passers = passersPerDay(s, r), mix = crowdMix(s, r, tmpl.segmentMix);
   const wealth = r.concept === "fine" ? 0.4 + city.purchasingPower : r.concept === "brasserie" ? 0.7 + 0.4 * city.purchasingPower : 1;
+  const rivals = RIVALS + ownNearby(s, r) * OWN_PULL;
   let total = 0;
   for (const seg of SEGMENT_IDS) {
     const occ = passers * mix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
     const u = 2.4 * (q - 0.55) + 1.2 * (amb - 0.55) - c.priceSens * (seg === "snobs" ? 0.5 : seg === "students" ? 1.6 : 1) * 2 * Math.log(r.priceLevel)
       + (r.reviewCount > 10 ? 0.6 * (r.rating - 3.8) : 0) + 0.35 * r.guideStars + (r.chef?.fame ?? 0);
-    const share = Math.exp(u) / (Math.exp(u) + RIVALS);
+    const share = Math.exp(u) / (Math.exp(u) + rivals);
     total += occ * c.appeal[seg] * share * seasonFactor(city, s.week, seg) * economyDemand(s, r.city, seg);
   }
   return total * fit * wealth * MENU_SIZES[r.menuSize].appeal * (service === "dinner" ? tmpl.weekendFactor * 0.25 + 0.75 : 1);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -11,6 +11,18 @@ function rich(): GameState {
 }
 
 describe("AI lab", () => {
+  it("the world market grows fast at first and calms down later", () => {
+    const at = (week: number) => aiMarket({ week } ), year = (w: number) => at(w + 52) / at(w) - 1;
+    expect(year(26)).toBeGreaterThan(0.25);
+    expect(year(26 + 520)).toBeLessThan(0.12);
+    expect(at(5000) / at(0)).toBeLessThan(13);
+    // A game with a lab from before keeps the market it had and cools down from there.
+    const old = { week: 526, aiMarketFrom: oldAiMarket(526) }, before = 9_000_000_00 * 1.005 ** 500;
+    expect(aiMarket(old) / before).toBeCloseTo(1, 5);
+    expect(aiMarket({ ...old, week: 578 }) / before).toBeGreaterThan(1.05);
+    expect(aiMarket({ ...old, week: 578 }) / before).toBeLessThan(1.12);
+  });
+
   it("unlocks at a $150M company", () => {
     const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "Bean" });
     expect(aiBlocked(s, valuation(s).equity)).toMatch(/worth/);
@@ -43,6 +55,9 @@ describe("AI lab", () => {
     const M = (c: number) => `$${Math.round(c / 1e8)}M`;
     LOG.push(`after 2y: models ${a.models.map((m) => m.score).join(",")}; rivals ${a.rivals.map((r) => r.score).join(",")}; gpus ${a.history.at(-1)!.gpus}; api/yr ${M(y.reduce((x, k) => x + k.apiRevenue, 0))}; deals/yr ${M(y.reduce((x, k) => x + k.dealRevenue, 0))}; profit/yr ${M(y.reduce((x, k) => x + k.profit, 0))}; share ${y.at(-1)!.share}; value ${M(aiValue(s))}; cash ${M(aiCo(s)!.ledger.cash)}; deals ${a.deals.length}`);
     expect(a.models.length).toBeGreaterThan(1);
+    // Renting far more chips than you can sell makes the lab worth less, not more.
+    const crammed = structuredClone(s); crammed.ai!.gpusRented = 60_000;
+    expect(aiValue(crammed)).toBeLessThan(aiValue(s));
     expect(sum(s)).toBe(0);
     // Any number of buyers can bid at once; bids keep coming while you hold out.
     let open = 0;

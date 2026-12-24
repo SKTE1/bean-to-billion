@@ -451,3 +451,14 @@ Append-only. Each entry: date, decision, why.
 
 - The page Supply showed farms in tonnes a harvest and the roastery in kilos a week, so nobody could see if the farms were enough. A card above the farms now compares both per year: what your farms bring, what is bought, what is left in stock and for how long, and when the next harvest comes (`farmOutlook`).
 - `harvestDue` holds the rule for a harvest once; the week itself and the forecast both use it, so the date on the card is the date it happens. The amount is for normal weather.
+
+## v0.30.3 — The big test: a fairer late game
+
+Bots played the whole game, a robot pressed about 4,700 buttons in eight saves, and a set of scripts tried to get free money out of every part of the game. Two things made the late game too easy:
+
+- **Restaurants did not compete with your own restaurants.** You could open ten in one street and each earned as if it were alone. Now your open restaurants in the same district share its guests: one of the same kind counts fully, another kind for half (`ownNearby` in `restaurant.ts`). A second brasserie costs each about a fifth of its profit; with eight others hardly anything is left. The page for a new restaurant shows what it should bring, with your own restaurants counted, and says how many you already have there. The Growth Officer uses the same estimate.
+- **The world's AI market grew 30% a year forever.** It still starts that way, but calms down as it gets big, to 12 times the start (`aiMarket`). A game that already has a lab keeps the market it has and cools down from there (`aiMarketFrom`, save version 36).
+
+- **An AI lab with far too many chips was worth billions.** Its worth was only a number of times its sales. Now it is at most 20 years of profit after tax, or twice its sales (`aiValue`).
+
+Tried and left alone, because it gives no free money: buying and selling buildings, picking shares, going public and buying back, funds, startups, and court cases.

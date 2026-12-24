@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, chefsFor, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, hiringPlan, maxSeats, newGame, post, resolveWeek, valuation, type GameState,
+  ACCOUNTS, restaurantEstimate, restaurantsNear, applyInstant, chefsFor, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, hiringPlan, maxSeats, newGame, post, resolveWeek, valuation, type GameState,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -49,6 +49,28 @@ describe("restaurant group", () => {
     s = applyInstant(s, [{ type: "closeRestaurant", restaurantId: id }]).state;
     expect(s.restaurants![id]!.status).toBe("closed");
     expect(sum(s)).toBe(0);
+  });
+
+  it("your own restaurants in one district share its guests", () => {
+    let s = chain();
+    post(s.entities[s.mainCompanyId]!, [["cash", 9_000_000_00], ["equity_capital", -9_000_000_00]]);
+    s = applyInstant(s, [{ type: "foundDining", name: "Bean Dining" }]).state;
+    const l = { ...s.listings[0]!, sizeM2: 220 }, set = { concept: "brasserie" as const, cuisine: "local" as const, kitchen: 2 as const, decor: 2 as const, seats: 100 };
+    const alone = restaurantEstimate(s, l, set);
+    s.listings = [{ ...l, id: "a" }, ...s.listings];
+    s = applyInstant(s, [{ type: "openRestaurant", listingId: "a", name: "First", ...set }]).state;
+    const first = Object.values(s.restaurants!)[0]!;
+    expect(restaurantEstimate(s, l, set).covers).toBe(alone.covers); // still being built
+    first.status = "open";
+    for (let i = 0; i < 7; i++) s.restaurants![`r${i}`] = { ...structuredClone(first), id: `r${i}` };
+    expect(restaurantsNear(s, l.districtId)).toBe(8);
+    const crowded = restaurantEstimate(s, l, set);
+    expect(crowded.covers).toBeLessThan(alone.covers * 0.6);
+    // Another kind of restaurant is hurt less, another district not at all.
+    const fine = { ...set, concept: "fine" as const, seats: 40 }, other = Object.keys(s.districts).find((d) => d !== l.districtId && s.districts[d]!.city === l.city)!;
+    const calm = structuredClone(s); calm.restaurants = {};
+    expect(restaurantEstimate(s, l, fine).covers / restaurantEstimate(calm, l, fine).covers).toBeGreaterThan(crowded.covers / alone.covers);
+    expect(restaurantEstimate(s, { ...l, districtId: other }, set)).toEqual(restaurantEstimate(calm, { ...l, districtId: other }, set));
   });
 
   it("managers, the C-suite and the group figures", () => {

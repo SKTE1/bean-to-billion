@@ -1,9 +1,7 @@
-import { START_NEED } from "@b2b/engine";
-import { useState } from "react";
-import { groupMoney } from "@b2b/engine";
+import { useMemo, useState } from "react";
 import {
   CITIES, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
-  avgTicket, chefsFor, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
+  START_NEED, avgTicket, chefsFor, groupMoney, restaurantEstimate, restaurantsNear, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
   valuation, weekToDate, weeklyStaffCost, type CityId, type Concept, type Cuisine, type MenuSize, type Produce, type Restaurant, type RestaurantPatch, type SegmentId, type Tier,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -92,9 +90,11 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
   const l = game.listings.find((x) => x.id === listingId);
   const [concept, setConcept] = useState<Concept>("brasserie"), [cuisine, setCuisine] = useState<Cuisine>("local"), [kitchen, setKitchen] = useState<Tier>(2), [decor, setDecor] = useState<Tier>(2);
   const [seatsWanted, setSeats] = useState(0), [name, setName] = useState("");
+  const seatsNow = l ? Math.min(maxRestaurantSeats(l.sizeM2, concept), seatsWanted || Math.round(maxRestaurantSeats(l.sizeM2, concept) * 0.9)) : 0;
+  const bring = useMemo(() => (l ? restaurantEstimate(game, l, { concept, cuisine, kitchen, decor, seats: seatsNow }) : null), [game, l, concept, cuisine, kitchen, decor, seatsNow]);
   const d = diningCo(game), back = () => open({ kind: "dining" });
-  if (!l || !d) return <PlaceFrame title="Restaurant" onBack={back}><Empty icon="key" title={d ? "Someone else took this space" : "You need a restaurant group first"} /></PlaceFrame>;
-  const max = maxRestaurantSeats(l.sizeM2, concept), seats = Math.min(max, seatsWanted || Math.round(max * 0.9)), cost = restaurantCost(l, concept, kitchen, decor);
+  if (!l || !d || !bring) return <PlaceFrame title="Restaurant" onBack={back}><Empty icon="key" title={d ? "Someone else took this space" : "You need a restaurant group first"} /></PlaceFrame>;
+  const max = maxRestaurantSeats(l.sizeM2, concept), seats = seatsNow, near = restaurantsNear(game, l.districtId), cost = restaurantCost(l, concept, kitchen, decor);
   const district = game.districts[l.districtId]!, C = CONCEPTS[concept], enough = groupMoney(game) >= cost.grandTotal;
   const ticket = (c: Concept, sv: "lunch" | "dinner") => avgTicket({ concept: c, city: l.city, priceLevel: 1 } as Restaurant, sv);
   const food = restaurantQuality({ kitchen, cuisine, produce: "fresh", menuSize: "medium", chef: { skill: 0.6, style: cuisine } } as Restaurant);
@@ -110,6 +110,10 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
         <div className="card">
           <Bar label="Food" value={food} word={`${Math.round(food * 100)}`} /><Bar label="Atmosphere" value={DECORS[decor].ambiance} word={`${Math.round(DECORS[decor].ambiance * 100)}`} color="var(--violet)" /><Bar label="Kitchen speed" value={KITCHENS[kitchen].capacity / 1.25} word={pct(KITCHENS[kitchen].capacity)} color="var(--teal)" />
           <p className="tiny muted">With a good chef (skill 60). Draws mostly {crowd}.</p>
+        </div>
+        <div className="card"><strong>What it should bring</strong>
+          <Facts rows={[["Guests a day", String(bring.covers)], ["Profit a week", `${bring.weeklyProfit < 0 ? "−" : ""}${usd0(Math.abs(bring.weeklyProfit))}`, bring.weeklyProfit < 0 ? "neg" : "pos"], ["Pays itself back in", bring.weeklyProfit <= 0 ? "never like this" : bring.upfront / bring.weeklyProfit > 520 ? "more than 10 years" : `about ${plural(Math.ceil(bring.upfront / bring.weeklyProfit), "week")}`]]} />
+          <p className="tiny muted">Once people know it, after about a year.{near > 0 && ` You already have ${plural(near, "restaurant")} in ${district.name}: they share the same guests.`}</p>
         </div>
         <h3>Concept</h3>
         <Picks value={concept} onPick={setConcept} options={CONCEPT_IDS.map((c) => ({ id: c, label: CONCEPTS[c].label, ...CONCEPT_LOOK[c], sub: `${usd0(ticket(c, "dinner"))} a dinner` }))} />
@@ -170,6 +174,7 @@ function RestaurantOverview({ r, go }: { r: Restaurant; go: (t: RTab) => void })
       {r.history.length > 2 && <div className="card"><strong>Profit a week</strong><LineChart height={140} from={0} series={[{ name: "Profit", color: "var(--teal)", points: r.history.slice(-52).map((x) => [x.week, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>}
       <div className="card"><strong>Why guests come</strong>
         <Bar label="Food" value={q} word={`${Math.round(q * 100)}`} /><Bar label="Atmosphere" value={DECORS[r.decor].ambiance} word={`${Math.round(DECORS[r.decor].ambiance * 100)}`} color="var(--violet)" /><Bar label="Known" value={r.awareness} word={pct(r.awareness)} color="var(--blue)" />
+        {restaurantsNear(game, r.districtId, r.id) > 0 && <p className="tiny muted">You have {plural(restaurantsNear(game, r.districtId, r.id), "other restaurant")} in {game.districts[r.districtId]?.name}: they share the same guests.</p>}
         {h && <Facts rows={[["Average bill", usd0(h.avgTicket)], ["Food cost", `${pct(h.foodCostPct)} of sales`], ["Wages", `${usd0(weeklyStaffCost(r))} a week`]]} />}
       </div>
       <h3>Who runs it</h3>
