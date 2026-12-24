@@ -1,4 +1,4 @@
-# apply on d82af896cdf5f026439c04e84351b2a94bf27329
+# apply on d45e7947a97e2f7d40c801b48657214773c9a2eb
 diff --git a/packages/app/src/css/ui.css b/packages/app/src/css/ui.css
 index 2346c4e..3d7c4d2 100644
 --- a/packages/app/src/css/ui.css

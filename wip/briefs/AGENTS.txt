@@ -35,3 +35,4 @@ Merged and pushed: Madrid, Sydney, Lisbon. Running: Dubai (a1fced861858fae42, wt
 Merged and pushed: Dubai, models. Running: Los Angeles (a27334ba219668024, wt/lisbon_madrid). Next: cafe builder, map screen, theme.
 Running also: map screen (wt/map).
 All ten cities merged and pushed. Running: map screen (a415361cf888dbcb2), cafe builder (wt/cafe). Next: theme, sights, bank, report, office, pages.
+Map screen merged and pushed. Running: cafe builder (aad0ed4565a238fca), theme (wt/theme). Next: sights, bank, report, office, pages.
