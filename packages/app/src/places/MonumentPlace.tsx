@@ -1,15 +1,17 @@
 import { useState } from "react";
 import {
-  CITIES, DOWN, LEAVE_SHARE, MONUMENTS, PART_YEARS, RESTORE_WEEKS, START_YEAR, TICKETS, brandBonus, concessionOf, concessionValue, fameWord, firstPayment, groupSpendable, inHand, monthOf, monumentBlocked,
+  CITIES, LEAVE_SHARE, MONUMENTS, PART_YEARS, RESTORE_WEEKS, START_YEAR, TICKETS, brandBonus, concessionOf, concessionValue, fameWord, firstPayment, groupSpendable, inHand, monthOf, monumentBlocked,
   monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentSeason, monumentVisitors, neighboursOf, partsOffer, propertyCo, pullOf, restorePrice, ticketPrice,
   type Cents, type Concession, type GameState, type LandmarkId, type MonumentDef, type Neighbour, type TicketLevel,
 } from "@b2b/engine";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Sparkline } from "../components/Sparkline";
-import { usd0, usdShort } from "../lib/format";
+import { usd0, usdShort as compact } from "../lib/format";
 import { useApp, type Place } from "../store";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 
+/** Round millions without the empty decimal. */
+const usdShort = (c: Cents) => compact(c).replace(/\.0(?=[KMB])/, "");
 const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1000)}K` : n >= 1e3 ? `${(n / 1000).toFixed(1)}K` : `${n}`);
 const plus = (x: number) => `+${Math.round(x * 100)}%`;
 const signed = (c: Cents) => `${c >= 0 ? "+" : "−"}${usdShort(Math.abs(c))}`;
@@ -99,7 +101,7 @@ function Around({ game, m }: { game: GameState; m: MonumentDef }) {
       <strong>The streets around it</strong>
       <div className="mon-ring">
         <div><b>{plus(pullOf(m))}</b><small>people at its foot</small></div>
-        <div><b>270 m</b><small>and nobody notices it any more</small></div>
+        <div><b>270 m</b><small>is how far you feel it</small></div>
         <div><b>{plus(pullOf(m) * 0.6)}</b><small>rent on new offers there</small></div>
       </div>
       <Group title="Yours" list={of("shop", "restaurant", "hotel", "building")} />
@@ -168,11 +170,11 @@ function BuyFoot({ id }: { id: LandmarkId }) {
     <div className="stack tight">
       <div className="seg small">
         <button className={parts ? "" : "on"} onClick={() => setParts(false)}>All at once<small>{usdShort(monumentPrice(id))}</small></button>
-        <button className={parts ? "on" : ""} onClick={() => setParts(true)}>In parts<small>{Math.round(DOWN * 100)}% now, {usdShort(offer.perWeek)} a week for {PART_YEARS} years</small></button>
+        <button className={parts ? "on" : ""} onClick={() => setParts(true)}>In parts<small>{usdShort(firstPayment(id, true))} now</small></button>
       </div>
       {short > 0
         ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>The group is {usdShort(short)} short<span className="btn-sub">It can free up {usdShort(can)} of the {usdShort(need)} it takes</span></button>
-        : <button className="btn primary" onClick={() => act({ type: "buyMonument", id, parts })}>Take it over · {usdShort(now)}<span className="btn-sub">{e!.name} also keeps {usdShort(inHand(id))} in hand for quiet months</span></button>}
+        : <button className="btn primary" onClick={() => act({ type: "buyMonument", id, parts })}>Take it over · {usdShort(now)}<span className="btn-sub">{parts ? `Then ${usdShort(offer.perWeek)} a week for ${PART_YEARS} years, at ${(offer.rate * 100).toFixed(1)}%` : `Plus ${usdShort(inHand(id))} kept in hand for quiet months`}</span></button>}
     </div>
   );
 }

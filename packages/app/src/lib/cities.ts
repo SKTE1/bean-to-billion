@@ -1,5 +1,5 @@
 import {
-  CITIES, buildingValue, concessionOf, concessionValue, economyMood, gapOf, monumentsIn, rivalCount, type CityDef, type CityId, type Cents, type GameState,
+  CITIES, buildingValue, concessionOf, concessionValue, economyMood, gapOf, monumentsIn, rivalCount, valuation, type CityDef, type CityId, type Cents, type GameState,
 } from "@b2b/engine";
 import { mapScene } from "../map/scene";
 
@@ -26,8 +26,9 @@ export function cityFacts(game: GameState, id: CityId): CityFacts {
   const sights = monumentsIn(id).flatMap((m) => concessionOf(game, m.id) ?? []);
   const last = (h: readonly { week: number }[], pick: (k: never) => Cents) => { const k = h.at(-1); return k && k.week >= game.week - 1 ? pick(k as never) : 0; };
   const year = (h: readonly { profit: Cents }[]) => { const w = h.slice(-52); return w.length ? (w.reduce((a, k) => a + k.profit, 0) / w.length) * 52 : 0; };
-  // A café is worth its fit-out, or a few years of profit when it does well.
-  const place = (x: { capex: Cents; depreciated: Cents; history: readonly { profit: Cents }[] }) => Math.max(0, x.capex - x.depreciated, year(x.history) * 5);
+  // A café is worth its fit-out, or some years of profit when it does well: as many as buyers pay for your company.
+  const years = Math.max(4, valuation(game).multiple);
+  const place = (x: { capex: Cents; depreciated: Cents; history: readonly { profit: Cents }[] }) => Math.max(0, x.capex - x.depreciated, year(x.history) * years);
   const value = [...shops, ...rest].reduce((a, x) => a + place(x), 0) + builds.reduce((a, b) => a + buildingValue(game, b), 0) + sights.reduce((a, o) => a + concessionValue(o), 0)
     + hotels.reduce((a, h) => a + Math.max(0, h.landCost + h.buildCost - (h.works?.toPay ?? 0) - h.depreciated, year(h.history) * 9), 0);
   const profit = [...shops, ...rest, ...hotels].reduce((a, x) => a + last(x.history, (k: { profit: Cents }) => k.profit), 0)

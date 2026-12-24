@@ -127,7 +127,7 @@ function NewCity({ id, first }: { id: CityId; first: boolean }) {
         <Icon name={more ? "up" : "down"} size={16} className="chev" />
       </button>
       {more && <div className="ct-words">{cityWords(c).map((w) => <div key={w.label}><IconTile name={w.icon} size={34} tone={w.good === null ? "gold" : w.good ? "pos" : "neg"} /><span>{w.label}</span><span className="right"><b>{w.word}</b><small>{w.figure}</small></span></div>)}</div>}
-      <button className={`btn small ${short > 0 ? "" : "primary"}`} disabled={short > 0} onClick={() => { if (act({ type: "enterCity", city: id })) go(id); }}>{short > 0 ? `Opening costs ${usd0(fee)}, you are ${usd0(short)} short` : `Open ${c.name} · ${usd0(fee)}`}</button>
+      <button className={`btn small ${short <= 0 && more ? "primary" : ""}`} disabled={short > 0} onClick={() => { if (act({ type: "enterCity", city: id })) go(id); }}>{short > 0 ? `Opening costs ${usd0(fee)}, you are ${usd0(short)} short` : `Open ${c.name} · ${usd0(fee)}`}</button>
     </div>
   );
 }
