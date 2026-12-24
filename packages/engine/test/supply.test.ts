@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, RESEARCH, applyInstant, ROAST_SIZE, ROAST_TRACKS, bestRoastUpgrade, farmPrice, migrateState, resolveWeek, roastTop, roastUpgrade, roasteryBuildCost, roasteryFixedWeek, roasteryWeek, unitCosts, type GameState,
+  ACCOUNTS, RESEARCH, ROAST_LOSS, farmOutlook, nextHarvestWeek, applyInstant, ROAST_SIZE, ROAST_TRACKS, bestRoastUpgrade, farmPrice, migrateState, resolveWeek, roastTop, roastUpgrade, roasteryBuildCost, roasteryFixedWeek, roasteryWeek, unitCosts, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -120,5 +120,29 @@ describe("plantations", () => {
     expect(s.supply.farms[0]!.lastHarvestKg).toBeGreaterThan(20_000);
     expect(s.news.some((n) => n.text.includes("harvest"))).toBe(true);
     expect(sum(s)).toBe(0);
+  });
+
+  it("tells beforehand when the next harvest comes, and it comes that week", () => {
+    let s = done(hq(), "roasting", "direct_trade");
+    s = applyInstant(s, [{ type: "buyPlantation", origin: "brazil" }, { type: "buyPlantation", origin: "vietnam" }]).state;
+    for (let n = 0; n < 3; n++) {
+      const next = farmOutlook(s).next!;
+      expect(next.week).toBe(Math.min(...s.supply.farms.map((f) => nextHarvestWeek(f, s.week))));
+      while (s.week <= next.week) { expect(s.supply.farms.some((f) => f.lastHarvestWeek === next.week)).toBe(false); s = resolveWeek(s, []).state; }
+      expect(s.supply.farms.filter((f) => f.lastHarvestWeek === next.week).map((f) => f.origin)).toEqual(next.origins);
+    }
+  });
+
+  it("compares what the farms bring with what the roastery uses", () => {
+    let s = done(hq(4), "roasting", "direct_trade");
+    s = applyInstant(s, [{ type: "buildRoastery", city: s.startCity }, { type: "buyPlantation", origin: "ethiopia" }]).state;
+    const w = roasteryWeek(s, s.supply.roastery!), week = (w.bottlesKg + w.cafesKg + w.soldKg) * ROAST_LOSS;
+    s.supply.greenKg = week * 5.5;
+    const o = farmOutlook(s);
+    expect(o).toMatchObject({ growKg: 16_500, stockWeeks: 5 });
+    expect(o.needKg).toBeCloseTo(week * 52, 3);
+    expect(o.share).toBeCloseTo(Math.min(1, 16_500 / (week * 52)), 6);
+    s.supply.farms = [];
+    expect(farmOutlook(s).next).toBeNull();
   });
 });
