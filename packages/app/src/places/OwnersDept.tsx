@@ -1,144 +1,120 @@
 import { useState } from "react";
 import { INVESTOR_KINDS, IPO_FLOATS, MIN_CONTROL, OWNER_COOLDOWN, buyoutPrice, investorsLocked, ipoBlocked, ipoQuote, ownMarketCap, stakeOf, valuation } from "@b2b/engine";
-import { PriceChart } from "./ExchangePlace";
 import { BoardCard } from "../components/BoardSheets";
 import { useApp } from "../store";
+import { Icon, IconTile } from "../ui/Icon";
+import { LineChart } from "../ui/LineChart";
+import { Portrait } from "../ui/Portrait";
 import { usd0, usdShort } from "../lib/format";
+import { change, Fold, KV, Locked, Section, weeks } from "./office/parts";
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
+const pct = (x: number) => `${(x > 0 && x < 0.01) || (x > 0.99 && x < 1) ? (x * 100).toFixed(1) : Math.round(x * 100)}%`;
+const COLORS = ["var(--gold)", "var(--violet)", "var(--teal)", "var(--rose)", "var(--blue)"];
 
-/** Who owns the company, what it's worth, investors, dividends and the board. */
+/** Who owns the company, what it is worth, investors, dividends and the board. */
 export function OwnersDept() {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const co = game.entities[game.mainCompanyId]!;
-  const holding = game.entities[game.holdingId]!;
-  const own = game.ownership;
-  const v = valuation(game);
-  const mine = stakeOf(co, game.holdingId);
-  const locked = investorsLocked(game);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [why, setWhy] = useState(false);
+  const co = game.entities[game.mainCompanyId]!, holding = game.entities[game.holdingId]!, own = game.ownership, v = valuation(game), mine = stakeOf(co, game.holdingId), locked = investorsLocked(game);
+  const parts = [{ id: "you", name: "You", v: mine, color: "var(--accent)" }, ...own.investors.map((i, k) => ({ id: i.id, name: i.name, v: stakeOf(co, i.id), color: COLORS[k % COLORS.length]! }))];
+  const rest = 1 - parts.reduce((a, p) => a + p.v, 0);
+  if (rest > 0.001) parts.push({ id: "public", name: "Stock market", v: rest, color: "var(--muted)" });
 
   return (
     <section className="stack">
-      {game.ownListing ? <><ListingCard /><BoardCard companyId={co.id} /></> : <><OwnerCard /><IpoCard /></>}
-      <div className="card">
-        <strong>Ownership</strong>
-        <div className="row between small"><span>🏦 {holding.name}</span><span><b>{pct(mine)}</b></span></div>
-        {own.investors.map((i) => <div key={i.id} className="row between small"><span>{INVESTOR_KINDS[i.kind].icon} {i.name}</span><span>{pct(stakeOf(co, i.id))}</span></div>)}
-        <p className="tiny muted">Your holding owns {co.name.replace(/.$/, "")}. Dividends flow up to the holding; investors get their share. You always keep at least {pct(MIN_CONTROL)}, so you stay in control.</p>
-        <div className="row between small"><span className="muted">Holding cash</span><span>{usd0(holding.ledger.cash)}</span></div>
+      <div className="of-look t-gold of-own">
+        <Ring parts={parts} />
+        <div><small>{co.name} is worth</small><b className="of-big">{usdShort(v.equity)}</b><p>{mine > 0.999 ? "All of it is yours." : `Your part: ${usdShort(Math.round(v.equity * mine))}`}</p>
+          {parts.length > 1 && <div className="of-names">{parts.map((p) => <span key={p.id}><i style={{ background: p.color }} />{p.name}<b>{pct(p.v)}</b></span>)}</div>}</div>
       </div>
 
-      <div className="card">
-        <div className="row between"><strong>What {co.name} is worth</strong><span><b>{usd0(v.equity)}</b></span></div>
-        {v.multiple > 0 ? (
-          <>
-            <div className="row between small"><span className="muted">EBITDA, last 12 months</span><span>{usd0(v.ebitda)}</span></div>
-            <div className="row between small"><span className="muted">Multiple (higher when growing)</span><span>{v.multiple}×</span></div>
-            <div className="row between small"><span className="muted">Revenue growth, last quarter</span><span className={v.growth >= 0 ? "pos" : "neg"}>{v.growth >= 0 ? "+" : ""}{pct(v.growth)}</span></div>
-          </>
-        ) : <p className="tiny muted">Too early for a multiple — valued at its assets for now.</p>}
-        <div className="row between small"><span className="muted">Debt / cash</span><span>−{usd0(v.debt)} / +{usd0(Math.max(0, v.cash))}</span></div>
-        <div className="row between small"><span className="muted">Your stake is worth</span><span className="pos">{usd0(Math.round(v.equity * mine))}</span></div>
-      </div>
+      {game.ownListing ? <><Listing /><BoardCard companyId={co.id} /></> : <Decide />}
 
-      {own.dividendsPaid > 0 && <p className="tiny muted">Dividends paid so far: {usd0(own.dividendsPaid)}. {game.ownListing ? "A dividend goes through the board: Set the agenda → A dividend." : "Pay one with Make a decision → A dividend."}</p>}
+      <Section title="Investors" note={own.offers.length ? `${own.offers.length} at the door` : undefined} i={1}>
+        {locked && <Locked text={locked} />}
+        {!locked && !own.offers.length && <p className="of-hint">Nobody calls right now. Investors come every couple of months, and fast growth brings the big ones.</p>}
+        {own.offers.map((o) => { const k = INVESTOR_KINDS[o.kind]; return (
+          <article key={o.id} className="wr-card of-offer">
+            <div className="wr-row"><Portrait name={o.name} role="investor" size={52} /><span className="wr-mid"><b>{o.name}</b><small>{k.label}</small></span><span className="badge gold">{weeks(o.weeksLeft)} left</span></div>
+            <div className="of-price"><span><small>You get</small><b className="pos">{usd0(o.amount)}</b></span><Icon name="next" size={15} className="muted" /><span><small>They get</small><b>{pct(o.stake)}</b></span><span className="of-far"><small>You keep</small><b>{pct(mine * (1 - o.stake))}</b></span></div>
+            <p className="small muted">{k.pitch}</p>
+            <div><KV k="They say you are worth" v={usd0(o.preMoney)} /><KV k="We say" v={usd0(v.equity)} />{o.boardSeat && <KV k="Board seat" v="a director who wants growth" />}</div>
+            <div className="of-acts"><button className="mini dark grow" onClick={() => act({ type: "acceptInvestment", offerId: o.id })}>Accept</button><button className="mini grow" onClick={() => act({ type: "declineInvestment", offerId: o.id })}>Decline</button></div>
+          </article>
+        ); })}
+        {own.investors.length > 0 && <div className="wr-card">{own.investors.map((i) => { const price = buyoutPrice(game, i.id); return (
+          <div key={i.id} className="wr-row"><Portrait name={i.name} role="investor" size={42} /><span className="wr-mid"><b>{i.name}, {pct(stakeOf(co, i.id))}</b><small>Put in {usdShort(i.invested)}, got {usdShort(i.dividends)} in dividends</small></span>
+            <button className="mini" disabled={co.ledger.cash < price} onClick={() => { if (confirm(`Buy ${i.name} out for ${usd0(price)} (value + 20%)?`)) act({ type: "buyOutInvestor", investorId: i.id }); }}>Buy out {usdShort(price)}</button></div>
+        ); })}</div>}
+      </Section>
 
-      <h3>Investors</h3>
-      {locked && <p className="small muted">🔒 {locked}</p>}
-      {!locked && !own.offers.length && <p className="small muted">No offers right now. Investors call every couple of months; faster growth attracts venture capital.</p>}
-      {own.offers.map((o) => {
-        const k = INVESTOR_KINDS[o.kind];
-        return (
-          <div key={o.id} className="card">
-            <div className="row between"><strong>{k.icon} {o.name}</strong><span className="tiny muted">{k.label}</span></div>
-            <p className="tiny muted">{k.pitch}</p>
-            <div className="row between small"><span className="muted">Invests</span><span><b>{usd0(o.amount)}</b> for {pct(o.stake)}</span></div>
-            <div className="row between small"><span className="muted">Values you at</span><span>{usd0(o.preMoney)} <small className="muted">(yours: {usd0(v.equity)})</small></span></div>
-            <div className="row between small"><span className="muted">Your stake after</span><span>{pct(mine * (1 - o.stake))}</span></div>
-            {o.boardSeat && <div className="row between small"><span className="muted">Board seat</span><span>a director who wants growth</span></div>}
-            <div className="row">
-              <button className="mini dark" onClick={() => act({ type: "acceptInvestment", offerId: o.id })}>Accept</button>
-              <button className="mini" onClick={() => act({ type: "declineInvestment", offerId: o.id })}>Decline</button>
-              <span className="tiny muted">{o.weeksLeft} wk left</span>
-            </div>
-          </div>
-        );
-      })}
-      {own.investors.map((i) => (
-        <div key={i.id} className="card">
-          <div className="row between"><strong>{INVESTOR_KINDS[i.kind].icon} {i.name}</strong><span>{pct(stakeOf(co, i.id))}</span></div>
-          <div className="row between small"><span className="muted">Invested · dividends received</span><span>{usd0(i.invested)} · {usd0(i.dividends)}</span></div>
-          <button className="mini" disabled={co.ledger.cash < buyoutPrice(game, i.id)} onClick={() => { if (confirm(`Buy ${i.name} out for ${usd0(buyoutPrice(game, i.id))} (value + 20%)?`)) act({ type: "buyOutInvestor", investorId: i.id }); }}>Buy out · {usd0(buyoutPrice(game, i.id))}</button>
+      {!game.ownListing && <Ipo />}
+
+      <Section title="Worth and dividends" i={3}>
+        <div className="wr-card">
+          <KV k="Dividends paid so far" v={usd0(own.dividendsPaid)} /><KV k={`Cash in ${holding.name}`} v={usd0(holding.ledger.cash)} />
+          <Fold open={why} onClick={() => setWhy(!why)}>How we get to {usdShort(v.equity)}</Fold>
+          {why && <div className="of-pad">
+            {v.multiple > 0 ? <><KV k="Yearly profit before interest and tax" v={usd0(v.ebitda)} /><KV k="Times, more when you grow" v={`${v.multiple}×`} /><KV k="Growth of sales, last quarter" v={<span className={v.growth >= 0 ? "pos" : "neg"}>{change(v.growth)}</span>} /></> : <p className="wr-quiet">Too early to count profits. For now you are worth what you own.</p>}
+            <KV k="Debt" v={`−${usd0(v.debt)}`} /><KV k="Cash" v={`+${usd0(Math.max(0, v.cash))}`} /><KV className="total" k="Your part" v={usd0(Math.round(v.equity * mine))} />
+          </div>}
         </div>
-      ))}
+        <p className="of-hint">Dividends flow to {holding.name}, your holding; investors get their share. {game.ownListing ? "A dividend goes through the board: set the agenda." : "Pay one with “Make a decision”."} You always keep at least {pct(MIN_CONTROL)}, so you stay in control.</p>
+      </Section>
     </section>
   );
 }
 
+/** Shares as a ring, yours in the middle. */
+function Ring({ parts }: { parts: { id: string; name: string; v: number; color: string }[] }) {
+  const R = 46, C = 2 * Math.PI * R, gap = parts.length > 1 ? 3 : 0; let at = 0;
+  return (
+    <svg className="of-ring" viewBox="0 0 120 120" role="img" aria-label={parts.map((p) => `${p.name} ${pct(p.v)}`).join(", ")}>
+      {parts.map((p) => { const from = at; at += p.v * C; return <circle key={p.id} cx={60} cy={60} r={R} fill="none" stroke={p.color} strokeWidth={15} strokeDasharray={`${Math.max(1.5, p.v * C - gap)} ${C}`} strokeDashoffset={-from} transform="rotate(-90 60 60)" />; })}
+      <text x={60} y={62} textAnchor="middle">{pct(parts[0]!.v)}</text><text x={60} y={77} textAnchor="middle" className="sub">yours</text>
+    </svg>
+  );
+}
+
 /** A private company has no board: you decide yourself, each item once a quarter. */
-function OwnerCard() {
-  const game = useApp((s) => s.game)!;
-  const setSheet = useApp((s) => s.setSheet);
-  const co = game.entities[game.mainCompanyId]!;
-  const m = game.boards[co.id]?.meeting;
-  const log = game.boards[co.id]?.log ?? [];
+function Decide() {
+  const game = useApp((s) => s.game)!, setSheet = useApp((s) => s.setSheet), co = game.entities[game.mainCompanyId]!, m = game.boards[co.id]?.meeting, log = game.boards[co.id]?.log ?? [];
   return (
     <div className={`card ${m ? "highlight" : ""}`}>
-      <strong>👤 Your decisions</strong>
-      <p className="small">{co.name} is a private company: there is no board. You decide dividends, prices, new cities, big hires and debt yourself, each item at most once every {OWNER_COOLDOWN} weeks. A board comes when you list on the exchange.</p>
-      {m ? (
-        <button className="btn primary" onClick={() => setSheet({ kind: "meeting", companyId: co.id })}>Finish your decision ({m.decisions.length})</button>
-      ) : (
-        <button className="btn primary" onClick={() => setSheet({ kind: "agenda", companyId: co.id })}>Make a decision</button>
-      )}
-      {log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">W{(l.week % 52) + 1}: {l.text}</p>)}
+      <div className="wr-row"><Portrait name={game.playerName || "You"} role="player" size={52} /><span className="wr-mid"><b>You decide alone</b><small>Dividends, prices, new cities, big hires and debt: each once every {OWNER_COOLDOWN} weeks. A board comes when you go public.</small></span></div>
+      {m ? <button className="btn primary" onClick={() => setSheet({ kind: "meeting", companyId: co.id })}>Finish your decision ({m.decisions.length})</button> : <button className="btn primary" onClick={() => setSheet({ kind: "agenda", companyId: co.id })}>Make a decision</button>}
+      {log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">Week {(l.week % 52) + 1}: {l.text}</p>)}
     </div>
   );
 }
 
 /** Going public: what it takes, what it raises, what you keep. */
-function IpoCard() {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const [float, setFloat] = useState(IPO_FLOATS[1]!);
-  const why = ipoBlocked(game);
-  const q = ipoQuote(game, float);
+function Ipo() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [float, setFloat] = useState(IPO_FLOATS[1]!), why = ipoBlocked(game), q = ipoQuote(game, float);
   return (
-    <div className="card">
-      <strong>🔔 List on the exchange</strong>
-      <p className="tiny muted">Sell part of the company to the public. The money goes to the company, your shares get a market price, and from then on a board of 5 meets every quarter. You always keep at least {Math.round(MIN_CONTROL * 100)}%.</p>
-      {why ? <p className="small">🔒 {why}</p> : (
-        <>
-          <div className="seg small">
-            {IPO_FLOATS.map((f) => <button key={f} className={float === f ? "on" : ""} onClick={() => setFloat(f)}>Sell {Math.round(f * 100)}%</button>)}
-          </div>
-          <div className="row between small"><span className="muted">Price per share</span><span>{usd0(q.perShare)}</span></div>
-          <div className="row between small"><span className="muted">Money raised</span><b>{usdShort(q.raise)}</b></div>
-          <div className="row between small"><span className="muted">Banks and fees (6%)</span><span className="neg">−{usdShort(q.fees)}</span></div>
-          <div className="row between small"><span className="muted">Your stake after</span><span>{Math.round(q.yoursAfter * 1000) / 10}%</span></div>
-          <button className="btn primary" disabled={q.yoursAfter < MIN_CONTROL} onClick={() => { if (confirm(`List on the exchange, selling ${Math.round(float * 100)}% for ${usdShort(q.raise)}? You can't go back to private.`)) act({ type: "goPublic", float }); }}>Ring the bell · {usdShort(q.net)}</button>
-        </>
-      )}
-    </div>
+    <Section title="Go public" i={2}>
+      <div className="wr-card of-ipo">
+        <div className="wr-row"><IconTile name="bell" tone="gold" size={46} /><span className="wr-mid"><b>Ring the bell at the exchange</b><small>Sell a part to the public. The company gets the money, your shares get a price, and a board of 5 meets every quarter.</small></span></div>
+        {why ? <Locked text={why} /> : <>
+          <div className="seg small">{IPO_FLOATS.map((f) => <button key={f} className={float === f ? "on" : ""} onClick={() => setFloat(f)}>Sell {Math.round(f * 100)}%</button>)}</div>
+          <div><KV k="Price per share" v={usd0(q.perShare)} /><KV k="Money raised" v={usdShort(q.raise)} /><KV k="Banks and fees, 6%" v={<span className="neg">−{usdShort(q.fees)}</span>} /><KV k="You keep" v={`${Math.round(q.yoursAfter * 1000) / 10}%`} /></div>
+          <button className="btn primary" disabled={q.yoursAfter < MIN_CONTROL} onClick={() => { if (confirm(`List on the exchange, selling ${Math.round(float * 100)}% for ${usdShort(q.raise)}? You can't go back to private.`)) act({ type: "goPublic", float }); }}>Ring the bell for {usdShort(q.net)}</button>
+        </>}
+      </div>
+    </Section>
   );
 }
 
 /** After the listing: your share price. */
-function ListingCard() {
-  const game = useApp((s) => s.game)!;
-  const L = game.ownListing!;
-  const co = game.entities[game.mainCompanyId]!;
-  const prev = L.history.at(-2) ?? L.price;
-  const ch = L.price / prev - 1;
+function Listing() {
+  const game = useApp((s) => s.game)!, L = game.ownListing!, co = game.entities[game.mainCompanyId]!, ch = L.price / (L.history.at(-2) ?? L.price) - 1;
   return (
-    <div className="card">
-      <div className="row between"><strong>📈 {L.ticker}</strong><span><b>{usd0(L.price)}</b> <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{(ch * 100).toFixed(1)}%</small></span></div>
-      <PriceChart values={L.history} height={44} />
-      <div className="row between small"><span className="muted">Market value</span><span>{usdShort(ownMarketCap(game))}</span></div>
-      <div className="row between small"><span className="muted">Your shares are worth</span><span className="pos">{usdShort(L.price * (co.shareholders[game.holdingId] ?? 0))}</span></div>
-      <div className="row between small"><span className="muted">Last quarter's profit · expected next</span><span>{usdShort(L.lastQ)} · {usdShort(L.expectedQ)}</span></div>
-      <p className="tiny muted">Beat what the market expects and the price rises; miss it and it falls.</p>
-    </div>
+    <Section title={`${L.ticker} on the exchange`} note={<span className={ch >= 0 ? "pos" : "neg"}>{change(ch)}</span>} i={0}>
+      <div className="wr-card of-chart">
+        <div className="wr-sum"><div><small>Share price</small><b>{usd0(L.price)}</b></div><div className="right"><small>Market value</small><b>{usdShort(ownMarketCap(game))}</b></div></div>
+        <LineChart height={110} format={usd0} series={[{ name: "Share price", color: ch >= 0 ? "var(--pos)" : "var(--neg)", points: L.history.map((p, i) => [i, p] as const) }]} />
+        <KV k="Your shares" v={<span className="pos">{usdShort(L.price * (co.shareholders[game.holdingId] ?? 0))}</span>} /><KV k="Profit last quarter" v={usdShort(L.lastQ)} /><KV k="Expected next" v={usdShort(L.expectedQ)} />
+        <p className="tiny muted">Beat what the market expects and the price rises. Miss it and it falls.</p>
+      </div>
+    </Section>
   );
 }
