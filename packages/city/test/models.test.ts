@@ -27,6 +27,17 @@ describe("models of the game", () => {
   });
 });
 
+describe("property of the game", () => {
+  const looks = [["building", "residential"], ["building", "office"], ["building", "mall"], ["building", "retail"], ["for_sale", "office"], ["hotel", "1"], ["hotel", "2"], ["hotel", "3"], ["hotel", "4"], ["hotel", "5"], ["roastery", ""], ["datacenter", ""], ["to_let", ""], ["land", ""]] as const;
+  it.each(looks)("%s %s: every variant, height and step of the work", (id, look) => {
+    for (const [w, d] of [[1.4, 1.5], [2.4, 1.9], [4.6, 4.4]] as const) for (const floors of [1, 2, 5, 9, 18, 40]) for (let v = 0; v < 5; v++) for (const progress of v ? [undefined] : [undefined, 0, 0.1, 0.3, 0.7, 0.8, 0.95, 1]) {
+      const b = new MeshBuilder();
+      drawModel(b, id, { w, d, seed: (v + 20.5) / 997, style: STYLES[v % 2 ? "sydney" : "lisbon"], floors, look, progress });
+      check(b, w, d, `${id} ${look} ${w}x${d}, ${floors} floors, variant ${v}, progress ${progress}`, floors > 12 ? 9000 : 6000);
+    }
+  });
+});
+
 describe("monuments", () => {
   const all = (Object.keys(STYLES) as PlanCity[]).flatMap((c) => planFor(c).landmarks.map((l) => [c, l.id, l.w, l.d] as const));
   it.each(all)("%s: %s", (city, id, w, d) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lotById } from "@b2b/plan";
+import { lotById, onMap, planFor } from "@b2b/plan";
 import { ensureLots, migrateState, newGame, openCity, spots, type GameState } from "../src";
 import { play } from "./helpers";
 
@@ -10,6 +10,7 @@ const taken = (s: GameState) => {
     const l = lotById(p.city, p.lot!)!;
     expect(l, p.id).toBeTruthy();
     expect(l.site).toBeUndefined();
+    expect(onMap(planFor(p.city), l), `${p.id} can be seen`).toBe(true);
     const k = `${p.city}/${p.lot}`;
     expect(seen.get(k), `${p.id} shares ${k}`).toBeUndefined();
     seen.set(k, p.id);

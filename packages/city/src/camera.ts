@@ -20,6 +20,8 @@ export class IsoCamera {
   width = 390; height = 844;
   /** Allowed ground rectangle (half sizes) and zoom range. */
   halfU = 50; halfV = 60; minZoom = 0.42; maxZoom = 2.6;
+  /** Extra room beyond the map edge (units): for the soft edge under a finger and while a page slides over the map. */
+  slack = 0;
 
   get scale(): number { return PX * this.zoom; }
   setSize(w: number, h: number): void { this.width = w; this.height = h; this.apply(); }
@@ -33,10 +35,12 @@ export class IsoCamera {
     const dx = sx - this.width / 2, dy = sy - this.height / 2;
     this.moveTo(this.u + dx / a - dx / b, this.v + (dy / a - dy / b) / SIN, z);
   }
+  /** How far the middle of the view may go from the middle of the map at this zoom, without slack. */
+  get reach(): [number, number] { return [Math.max(0, this.halfU - this.width / 2 / this.scale), Math.max(0, this.halfV - this.height / 2 / this.scale / SIN)]; }
   private apply(): void {
     this.zoom = Math.max(this.fitZoom, Math.min(this.maxZoom, this.zoom));
     const hw = this.width / 2 / this.scale, hh = this.height / 2 / this.scale;
-    const mu = Math.max(0, this.halfU - hw), mv = Math.max(0, this.halfV - hh / SIN);
+    const mu = this.reach[0] + this.slack, mv = this.reach[1] + this.slack;
     this.u = Math.max(-mu, Math.min(mu, this.u)); this.v = Math.max(-mv, Math.min(mv, this.v));
     const [x, z] = xz(this.u, this.v), c = this.cam;
     c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh;

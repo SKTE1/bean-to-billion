@@ -1,7 +1,7 @@
 /**
  * Typecheck and test everything at the same time; prints only what is wrong.
  *   node tools/check.mjs              all packages
- *   node tools/check.mjs city plan    only these (types of the app are checked with "app")
+ *   node tools/check.mjs city plan    only these
  */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,7 @@ const want = process.argv.slice(2), on = (p) => !want.length || want.includes(p)
 const jobs = [];
 for (const p of ["plan", "engine", "city", "app"]) if (on(p)) {
   jobs.push([`types ${p}`, ["tsc", "-p", `packages/${p}`, "--noEmit"]]);
-  if (p !== "app") jobs.push([`tests ${p}`, ["vitest", "run", "--root", `packages/${p}`, "--reporter=dot"]]);
+  jobs.push([`tests ${p}`, ["vitest", "run", "--root", `packages/${p}`, "--reporter=dot"]]);
 }
 const t0 = Date.now();
 const run = ([name, args]) => new Promise((done) => {
