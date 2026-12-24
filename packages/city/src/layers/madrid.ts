@@ -49,9 +49,9 @@ export const madrid = {
   },
   /** Glass between thin white ribs; shines like a lantern at night. */
   madrid_crystal: (t) => {
-    t.solid(0, 0, T, T, t.down(0, T, "#cfe8ea", "#8fc0c8"), { glow: 0.85, gloss: 1 });
-    t.shape((c) => { c.moveTo(0, 80); c.lineTo(80, 0); c.lineTo(112, 0); c.lineTo(0, 112); c.closePath(); }, "#e6f5f4", { glow: 0.85, gloss: 1 });
-    for (const x of [0, 42, 85]) t.solid(x, 0, x ? 4 : 7, T, "#fbf8ee", { glow: 0.25 });
-    for (const y of [0, 44]) t.solid(0, y, T, 5, "#fbf8ee", { glow: 0.25 });
+    t.solid(0, 0, T, T, t.down(0, T, "#e6ecd2", "#a9cfc4"), { gloss: 1 });
+    t.shape((c) => { c.moveTo(0, 80); c.lineTo(80, 0); c.lineTo(112, 0); c.lineTo(0, 112); c.closePath(); }, "#f6f1d6", { gloss: 1 });
+    for (const x of [0, 42, 85]) t.solid(x, 0, x ? 4 : 7, T, "#fbf8ee");
+    for (const y of [0, 44]) t.solid(0, y, T, 5, "#fbf8ee");
   },
 } satisfies Record<string, Paint>;

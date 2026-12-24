@@ -18,10 +18,10 @@ const LAKE: Rect = rect(25.5, 3.5, 37, 9.8), GLASS: Vec = [32.6, 17.6];
 const PALACE: Vec = [-27.4, 20.8];
 /** The upper boulevard in screen axes, and what stands beside it. */
 const UP = 21.4, LEAN = -33, FOUR = -47;
-const round = (c: Vec, r: number, n = 20): Vec[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return at(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r); });
+const round = (c: Vec, r: number, n = 16): Vec[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return at(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r); });
 const disc = (c: Vec, r: number): Vec[] => round(c, r).slice(0, -1);
-const MAIN: Vec[] = smooth([at(AXIS - 4, CROSS), at(2.5, -8.6), at(-4, -11.4), at(-12, -14.4), at(-20.5, -13.6), at(-27, -9), at(-30.6, -1), at(-30.8, 12.6)], false, 4);
-const NORTH: Vec[] = [...smooth([at(AXIS, CROSS - 4), at(AXIS, -15), [UP - 1.2, -7.5], [UP, -13], [UP, -24]], false, 5), [UP, -78]];
+const MAIN: Vec[] = smooth([at(AXIS - 4, CROSS), at(2.5, -8.6), at(-4, -11.4), at(-12, -14.4), at(-20.5, -13.6), at(-27, -9), at(-30.6, -1), at(-30.8, 12.6)], false, 3);
+const NORTH: Vec[] = [...smooth([at(AXIS, CROSS - 4), at(AXIS, -15), [UP - 1.2, -7.5], [UP, -13], [UP, -24]], false, 4), [UP, -78]];
 
 const NORTH_XZ: Vec[] = NORTH.map(([u, v]) => xz(u, v));
 
@@ -36,9 +36,9 @@ function finish(d: PlanDraft): void {
   const cx = (SQUARE.x0 + SQUARE.x1) / 2, cz = (SQUARE.z0 + SQUARE.z1) / 2;
   put("x_main_square", cx, cz);
   // Room around the sights in the park.
-  for (const [x, z, m] of [[43.6, 17.6, 2.7], [21.2, 28.4, 2.7], [43.6, 6.6, 1.1], [31.2, 1.1, 3.2]] as const) for (let i = d.props.length - 1; i >= 0; i--) { const p = d.props[i]!; if (/tree|pine|bush/.test(p.kind) && Math.hypot(p.x - x, p.z - z) < m) d.props.splice(i, 1); }
+  for (const [x, z, m] of [[43.6, 17.6, 2.7], [21.2, 28.4, 2.7], [43.6, 6.6, 1.1], [31.2, 1.1, 3.2], [-49.5, 1.6, 3.4], [-49.5, -2.4, 3.2]] as const) for (let i = d.props.length - 1; i >= 0; i--) { const p = d.props[i]!; if (/tree|pine|bush/.test(p.kind) && Math.hypot(p.x - x, p.z - z) < m) d.props.splice(i, 1); }
   for (let i = 0; i < 6; i++) { put("umbrella", cx - 3.7 + i * 0.62, cz - 2.6); put("umbrella", cx + 0.7 + i * 0.62, cz - 2.6); if (i < 5) put("umbrella", cx - 4, cz - 1.7 + i * 0.8); }
-  for (const s of [-1, 1]) for (const q of [-1, 1]) put("lamp", cx + s * 1.5, cz + q * 1.3);
+  for (const s of [-1, 1]) for (const q of [-1, 1]) { put("lamp", cx + s * 1.5, cz + q * 1.3); put("lamp", cx + s * 3.6, cz + q * 3.2); }
 
   // Fountain square, the white palace of the post, the domed corner where the main street forks.
   put("x_goddess", FOUNTAIN[0], FOUNTAIN[1]);
@@ -82,6 +82,8 @@ function finish(d: PlanDraft): void {
   // Corners the curved streets cut off stay green, but not as bare lawns.
   for (const l of d.lots) {
     if (l.form === "hall" && l.district !== "shopping") { l.form = "block"; l.floors = 5; }
+    // Lower houses in front of the station.
+    if (Math.abs(l.x - STATION.x) < 8 && l.z > STATION.z && l.z < STATION.z + 11) l.floors = Math.min(l.floors, 4);
     if (l.form === "tower" && lineDist(l.x, l.z, NORTH_XZ) < 9) l.floors += Math.round(l.seed * 7);
   }
 }
@@ -109,7 +111,7 @@ export const madrid: CitySpec = {
     { district: "residential", at: [-54, 40], r: 0.7, floors: [4, 6], mix: { perimeter: 7, rows: 3, park: 1 } },
   ],
   parks: [
-    { fit: true, smooth: false, poly: rectUV(18.5, -3, 48, 34), trees: 74, species: ["tree", "tree2", "tree2", "tree2", "pine"], name: "Great park",
+    { fit: true, smooth: false, poly: rectUV(18.5, -3, 48, 34), trees: 66, species: ["tree", "tree2", "tree2", "tree2", "pine"], name: "Great park",
       paths: [
         [at(18.9, 12), at(24, 12), at(38.6, 12), at(49.6, 13)], [at(23.4, -0.1), at(23.6, 4), at(23.8, 12), at(24.5, 20), at(24, 34.1)],
         [at(24, 14), at(28, 21.6), at(32.6, 21.8)], [at(32.6, 21.8), at(40, 22.5), at(49.6, 23)], [at(39, 12), at(39, 4), at(38, -0.1)], [at(38.8, 12), at(39.5, 22), at(37, 34.1)],
@@ -118,15 +120,15 @@ export const madrid: CitySpec = {
       extras: [{ kind: "x_colonnade", at: at(31.2, 1.1) }, { kind: "x_roses", at: at(43.6, 17.6) }, { kind: "x_roses", at: at(21.2, 28.4) }, { kind: "kiosk", at: at(24.8, 1.4) }, { kind: "fountain", at: at(43.6, 6.6), s: 1.3 }] },
     // Palace gardens down to the river.
     { fit: true, poly: [[-49, -13], [-36, -17], [-26, -10], [-27, 0], [-36, 8], [-44, 14], [-48, 8]], trees: 70, species: ["tree2", "tree", "cypress", "cypress"], name: "Palace gardens",
-      paths: [[at(-33.6, 25.05), at(-37, 25.6), at(-41.3, 24.4)], [at(-29.6, 27.4), at(-31.6, 30), at(-37, 33), at(-38, 41.6)]] },
+      paths: [[at(-33.6, 25.05), at(-37, 25.6), at(-41.3, 24.4)], [at(-29.6, 27.4), at(-31.2, 30.4), at(-33.4, 34.3)]] },
     // West park with the old temple in its pool.
     { fit: true, poly: [[-36, -62], [-26, -52], [-22, -40], [-26, -28], [-38, -26], [-44, -36]], trees: 66, species: ["tree", "tree2", "tree2", "pine"], name: "West park",
-      paths: [[[-24, -58], [-30, -46], [-31, -38], [-38, -27]], [[-20, -36], [-30, -39], [-41, -44]]], extras: [{ kind: "x_temple", at: [-30.5, -33.5], rot: Math.PI / 4 }] },
+      paths: [[at(-50, -14.7), at(-49.5, -4.4)], [at(-49.5, 3.4), at(-49.5, 5.7)], [at(-43.3, -9), at(-49.5, -8), at(-55.5, -7.6), at(-62.5, -6.5)]], extras: [{ kind: "x_temple", at: at(-49.5, -0.5) }] },
     // Woods beyond the river, riverside park further down.
-    { fit: true, poly: [[-66, -74], [-46, -74], [-44, -56], [-50, -38], [-55, -18], [-56, 4], [-66, 6]], trees: 85, species: ["pine", "tree", "tree2", "tree2"], ground: "forest", name: "Woods" },
-    { fit: true, poly: [[-43, 16], [-36, 26], [-32, 38], [-35, 50], [-46, 54], [-48, 36], [-51, 22]], trees: 62, species: ["tree2", "tree", "pine"], name: "River park", paths: [[[-40, 18], [-36.4, 32], [-36.5, 48]]] },
-    { fit: true, poly: [[-2, 74], [0, 60], [12, 58], [16, 74]], trees: 80, species: ["tree", "tree2", "pine"], paths: [[[-2, 66], [7, 63], [15, 68]]] },
-    { fit: true, poly: [[40, -34], [58, -36], [58, -14], [44, -16]], trees: 78, species: ["tree", "tree2", "pine"], paths: [[[41, -26], [48, -24], [58, -27]]], pond: { at: [50, -20], rx: 3.4, ry: 2 } },
+    { fit: true, poly: [[-60, -71], [-46, -71], [-44, -56], [-50, -38], [-55, -18], [-56, 4], [-60, 5]], trees: 85, species: ["pine", "tree", "tree2", "tree2"], ground: "forest", name: "Woods" },
+    { fit: true, poly: [[-43, 16], [-36, 26], [-32, 38], [-35, 50], [-46, 54], [-48, 36], [-51, 22]], trees: 62, species: ["tree2", "tree", "pine"], name: "River park", paths: [[at(-15, 43.3), at(-9, 45.5), at(-2.5, 49), at(3.5, 54.6), at(8.7, 59)]] },
+    { fit: true, poly: [[-2, 74], [0, 60], [12, 58], [16, 74]], trees: 80, species: ["tree", "tree2", "pine"], paths: [[[-4, 67.6], [7, 63], [17, 70]]] },
+    { fit: true, poly: [[40, -34], [58, -36], [58, -14], [44, -16]], trees: 78, species: ["tree", "tree2", "pine"], paths: [[[40, -26.4], [48, -24], [58, -27]]], pond: { at: [50, -20], rx: 3.4, ry: 2 } },
   ],
   areas: [
     { poly: rectUV(SQUARE.x0, SQUARE.z0, SQUARE.x1, SQUARE.z1), ground: "cobble", lift: 0.1, name: "Main square" },

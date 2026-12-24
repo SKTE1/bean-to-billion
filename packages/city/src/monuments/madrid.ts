@@ -86,7 +86,7 @@ const alcalaGate: ModelFn = (b) => {
 /** Glass palace: a tall nave and a round front hall under a glass dome, white iron ribs, steps down to the pond. */
 const crystalPalace: ModelFn = (b) => {
   const K = "madrid_crystal" as const, z0 = -0.7;
-  const glass = (g = 0.55) => b.paint("#ffffff", K).glow(g * 0.1), rib = (g = 0.3) => b.paint(WHITE, "plain").glow(g * 0.5);
+  const glass = (g = 0.55) => b.paint("#ffffff", K).glow(g * 0.5), rib = (g = 0.3) => b.paint(WHITE, "plain").glow(g * 0.5);
   // Brick and tile base, cross-shaped like the hall.
   const base = (x: number, z: number, w: number, d: number) => { b.paint("#c78463", "brick").box(x, 0, z, w + 0.24, 0.2, d + 0.24, { foot: 0 }); rib(0.15).box(x, 0.2, z, w + 0.3, 0.05, d + 0.3, { foot: 0 }); };
   const nave = (x: number, z: number, w: number, d: number, h: number, vault: number, axis: "x" | "z") => {

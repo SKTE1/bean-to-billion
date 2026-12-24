@@ -37,8 +37,8 @@ const arcs = (b: MeshBuilder, n: number, r0: number, r1: number, y0: number, h: 
 function mainSquare(b: MeshBuilder): void {
   const W = 12.9, D = 12.3, t = 2.3, H = 1.66, red = "#b8523f";
   const wing = (x: number, z: number, w: number, d: number) => {
-    b.paint("#e9d6b4", "arcade").glow(0.08).box(x, 0, z, w, 0.46, d, { floors: 1, bay: 0.46 });
-    b.paint(red, "madrid_square").box(x, 0.46, z, w, H - 0.46, d, { floors: 4, bay: 0.46, foot: 0, open: true });
+    b.paint("#e9d6b4", "arcade").glow(0.34).box(x, 0, z, w, 0.46, d, { floors: 1, bay: 0.46 });
+    b.paint(red, "madrid_square").glow(0.14).box(x, 0.46, z, w, H - 0.46, d, { floors: 4, bay: 0.46, foot: 0, open: true });
     b.paint(TRIM, "plain").box(x, 0.44, z, w + 0.05, 0.05, d + 0.05, { foot: 0 }).box(x, H - 0.03, z, w + 0.1, 0.07, d + 0.1, { foot: 0 });
     b.paint(SLATE, "slate").hip(x, H + 0.04, z, w, d, 0.62, { over: 0.03 });
     // Dormers along the slopes you can see.
@@ -230,7 +230,7 @@ export const madrid: CityStyle = {
       const s = p.s, c = madrid.leaves.tree, h = 0.64 * s, q = p.seed * 6.3;
       b.paint("#a08a6c", "plain").cyl(0, 0, 0, 0.042 * s, h * 0.72, { seg: 4, cap: false });
       const crown = (x: number, y: number, z: number, r: number, seg: number) => { const o: P2[] = [[0.02, -0.72 * r], [0.86 * r, -0.4 * r], [r, 0.1 * r], [0.66 * r, 0.62 * r], [0.001, 0.84 * r]]; b.paint(c[0], "leaf").sway(0.8).lathe(x, y, z, o.slice(0, 3), seg).paint(mix(c[0], c[1], 0.7), "leaf").sway(0.8).lathe(x, y, z, o.slice(2), seg); };
-      crown(0, h, 0, 0.38 * s, 7); if (p.seed > 0.7) crown(Math.cos(q) * 0.2 * s, h - 0.1 * s, Math.sin(q) * 0.2 * s, 0.23 * s, 5);
+      crown(0, h, 0, 0.38 * s, 6); if (p.seed > 0.7) crown(Math.cos(q) * 0.2 * s, h - 0.1 * s, Math.sin(q) * 0.2 * s, 0.23 * s, 5);
     },
     x_jet: (b, p) => { b.scale(p.s); basin(b, 0.62, 0.14); arcs(b, 4, 0.08, 0.42, 0.16, 0.3, 0.02); b.paint(FOAM, "plain").glow(0.4).lathe(0, 0.14, 0, [[0.06, 0], [0.03, 0.4], [0.07, 0.56], [0.001, 0.7]], 6); },
     x_bed: (b, p) => { const c = [["#d9485a", "#f3c14b"], ["#f3c14b", "#fbf0dc"], ["#d9485a", "#f0a0a8"]][Math.floor(p.seed * 3)]!; for (let i = 0; i < 4; i++) { const a = i * 1.57 + p.seed * 6; b.paint(c[i % 2]!, "plain").dome(Math.cos(a) * 0.14 * p.s, 0.02, Math.sin(a) * 0.14 * p.s, 0.1 * p.s, 0.12 * p.s, 5, 2); } },
@@ -238,7 +238,7 @@ export const madrid: CityStyle = {
     x_roses: (b) => { // round beds in rings, a pergola and a small fountain
       b.paint("#e6d5b0", "paving").cyl(0, 0, 0, 2.5, 0.04, { seg: 28 }); basin(b, 0.5, 0.16); arcs(b, 6, 0.08, 0.36, 0.16, 0.25);
       const cs = ["#d9485a", "#f1a3ad", "#fbeede", "#e8743f", "#f3c14b", "#c8385f"];
-      for (const [r, n] of [[1.15, 6], [2, 10]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; b.paint("#6d9a4a", "leaf").cyl(x, 0.04, z, 0.36, 0.1, { seg: 9 }); for (let j = 0; j < 5; j++) b.paint(cs[(i + (r > 1.5 ? 2 : 0)) % 6]!, "plain").dome(x + Math.cos(j * 1.26) * 0.2, 0.13, z + Math.sin(j * 1.26) * 0.2, 0.1, 0.11, 5, 2); }
+      for (const [r, n] of [[1.15, 5], [2, 9]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; b.paint("#6d9a4a", "leaf").cyl(x, 0.04, z, 0.36, 0.1, { seg: 9 }); for (let j = 0; j < 5; j++) b.paint(cs[(i + (r > 1.5 ? 2 : 0)) % 6]!, "plain").dome(x + Math.cos(j * 1.26) * 0.2, 0.13, z + Math.sin(j * 1.26) * 0.2, 0.1, 0.11, 5, 2); }
     },
     kiosk: (b) => { b.paint("#2f6f50", "shopfront").cyl(0, 0, 0, 0.27, 0.4, { seg: 8, floors: 1, bays: 4 }); b.paint("#2f6f50", "plain").cyl(0, 0.4, 0, 0.36, 0.05, { seg: 8 }).lathe(0, 0.45, 0, [[0.3, 0], [0.22, 0.12], [0.06, 0.2], [0.001, 0.36]], 8); b.paint("#ffe2a0", "plain").glow(0.8).cyl(0, 0.36, 0, 0.29, 0.04, { seg: 8, cap: false }); },
   },
