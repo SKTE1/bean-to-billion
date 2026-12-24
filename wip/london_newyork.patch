@@ -1,0 +1,585 @@
+# apply on f3d43e7867297f7f6f452b3414efb738cbe3ab47
+diff --git a/packages/city/src/layers/london.ts b/packages/city/src/layers/london.ts
+index f971a4b..3a9790f 100644
+--- a/packages/city/src/layers/london.ts
++++ b/packages/city/src/layers/london.ts
+@@ -1,4 +1,58 @@
+-import type { Paint } from "./tile";
++import { TILE as T, type Paint, type Tile } from "./tile";
+ 
+-/** Walls and roofs only London has. Names start with "london_". */
+-export const london = {} satisfies Record<string, Paint>;
++const IRON = "#23272f", WHITE = "#f8f4ea", STONE = "#efe6d3";
++const courses = (t: Tile, rows = 14) => {
++  for (let r = 0; r < rows; r++) {
++    const y = (r * T) / rows, h = T / rows;
++    for (let k = 0; k < 6; k++) t.tint(((k * T) / 5 + (r % 2 ? T / 10 : 0)) - T / 10 + 0.8, y + 0.8, T / 5 - 1.6, h - 1.4, 0.9 + (((r * 7 + k * 5) % 6) / 6) * 0.1);
++    t.tint(0, y - 0.5, T, 1.1, 0.84);
++  }
++};
++const pointed = (t: Tile, x: number, y: number, w: number, h: number, color: string | CanvasGradient, glow = 0) =>
++  t.shape((c) => { c.moveTo(x, y + h); c.lineTo(x, y + w * 0.7); c.quadraticCurveTo(x + w * 0.08, y + w * 0.2, x + w / 2, y); c.quadraticCurveTo(x + w * 0.92, y + w * 0.2, x + w, y + w * 0.7); c.lineTo(x + w, y + h); c.closePath(); }, color, { glow, gloss: glow * 0.7 });
++
++/** Walls only London has. */
++export const london = {
++  /** Terrace of stock brick: a tall white sash window under a fan of rubbed bricks. */
++  london_sash: (t) => {
++    courses(t);
++    t.shape((c) => { c.moveTo(34, 26); c.lineTo(28, 10); c.lineTo(100, 10); c.lineTo(94, 26); c.closePath(); }, 1); for (let k = 0; k < 7; k++) t.line([[38 + k * 8.6, 26], [34 + k * 10, 10]], 1.2, 0.76);
++    t.window(36, 26, 56, 82, { cols: 3, rows: 4, frame: WHITE, f: 6 }); t.solid(36, 64, 56, 5, WHITE);
++  },
++  /** Red mansion flats: white stone bands and a white framed window. */
++  london_bands: (t) => {
++    courses(t);
++    for (const y of [4, 60, 112]) { t.solid(0, y, T, 9, STONE); t.tint(0, y + 9, T, 2, 0.7); }
++    t.solid(26, 16, 76, 96, STONE); t.window(33, 24, 62, 82, { cols: 2, rows: 2, frame: WHITE, f: 6, sill: false }); t.solid(56, 8, 16, 16, WHITE);
++  },
++  /** Cream stucco: a window with its own little cornice behind a black iron balcony. */
++  london_stucco: (t) => {
++    t.tint(0, 122, T, 6, 0.86); t.tint(0, 118, T, 4, 1);
++    t.solid(24, 8, 80, 7, WHITE); t.tint(26, 15, 76, 4, 0.7); t.window(36, 22, 56, 94, { cols: 2, rows: 3, frame: WHITE, f: 6, sill: false });
++    t.solid(16, 82, 96, 3.4, IRON); t.solid(16, 112, 96, 3.4, IRON); for (let x = 18; x < 112; x += 7.5) t.solid(x, 82, 2.2, 32, IRON);
++    for (let x = 24; x < 104; x += 22) t.shape((c) => { c.arc(x + 2, 97, 6, 0, Math.PI * 2); c.arc(x + 2, 97, 3.6, 0, Math.PI * 2, true); }, IRON);
++  },
++  /** Ground floor of a terrace: white rusticated wall, painted door under a fanlight, sash window, black railings. */
++  london_door: (t) => {
++    t.solid(0, 0, T, T, "#f3ecdc"); for (let y = 12; y < T; y += 18) t.solid(0, y, T, 2, "#d5cbb8");
++    t.window(8, 26, 42, 66, { cols: 2, rows: 2, frame: WHITE, f: 5 });
++    t.shape((c) => { c.moveTo(66, 128); c.lineTo(66, 42); c.arc(91, 42, 25, Math.PI, 0); c.lineTo(116, 128); c.closePath(); }, "#fffaf0");
++    t.shape((c) => { c.arc(91, 42, 18, Math.PI, 0); c.closePath(); }, "#ffe0a0", { glow: 1, gloss: 0.4 }); for (const a of [-0.8, 0, 0.8]) t.line([[91, 42], [91 + Math.sin(a) * 18, 42 - Math.cos(a) * 18]], 2, WHITE);
++    t.tint(73, 46, 36, 82, 0.62); t.tint(78, 52, 11, 26, 0.5); t.tint(93, 52, 11, 26, 0.5); t.tint(78, 84, 11, 34, 0.5); t.tint(93, 84, 11, 34, 0.5); t.solid(89, 78, 4, 6, "#e9c46a");
++    t.solid(0, 98, 60, 3, IRON); for (let x = 2; x < 60; x += 7) t.solid(x, 94, 2.4, 34, IRON);
++  },
++  /** Pub and shop front: painted timber, small panes, gold band, hanging baskets of flowers. */
++  london_pub: (t) => {
++    t.tint(0, 0, T, T, 0.8); t.tint(0, 8, T, 22, 1); t.solid(6, 12, 116, 2, "#e2b75c"); t.solid(6, 25, 116, 2, "#e2b75c"); t.tint(0, 30, T, 5, 0.52);
++    for (const [x, w] of [[8, 66], [92, 28]] as const) { t.solid(x, 40, w, 56, t.down(40, 96, "#ffe3a6", "#d79f5c"), { glow: 1, gloss: 0.5 }); for (let i = 1; i < w / 16; i++) t.tint(x + i * 16.5, 40, 2.4, 56, 0.9); t.tint(x, 58, w, 2.4, 0.9); }
++    t.tint(8, 102, 66, 20, 0.95); t.tint(12, 106, 58, 12, 0.7); t.tint(80, 36, 6, 92, 1); t.tint(92, 98, 28, 30, 0.6);
++    for (const [x, c] of [[20, "#e9637b"], [30, "#f3c14b"], [39, "#ef8fa6"], [49, "#ffffff"], [59, "#d9486a"]] as const) { t.shape((k) => { k.arc(x, 38, 6.5, 0, Math.PI * 2); }, "#5b9450"); t.shape((k) => { k.arc(x + 1, 36, 4, 0, Math.PI * 2); }, c); }
++  },
++  /** Honey stone in thin upright ribs with pointed windows: parliament, clock tower, bridge towers. */
++  london_gothic: (t) => {
++    t.tint(0, 0, T, T, 0.9);
++    for (const x of [8, 70]) { pointed(t, x, 16, 50, 88, STONE); for (const q of [5, 27]) pointed(t, x + q, 26, 18, 74, t.down(26, 100, "#7f9db0", "#40586e"), 1); t.solid(x + 5, 62, 40, 3, STONE); }
++    for (const x of [0, 62, 124]) { t.tint(x - 2, 0, 8, T, 1); t.tint(x + 6, 0, 2, T, 0.66); }
++    t.tint(0, 108, T, 7, 1); t.tint(0, 115, T, 3, 0.62); for (let x = 6; x < T; x += 12) t.tint(x, 119, 6, 8, 0.72);
++  },
++} satisfies Record<string, Paint>;
+diff --git a/packages/city/src/monuments/london.ts b/packages/city/src/monuments/london.ts
+index b6bf299..a26e791 100644
+--- a/packages/city/src/monuments/london.ts
++++ b/packages/city/src/monuments/london.ts
+@@ -1,5 +1,146 @@
+ import type { LandmarkId } from "@b2b/plan";
+ import type { ModelFn } from "../models/types";
++import { type MeshBuilder, type P2, type V3 } from "../mesh";
++import { clockFace, curve, gothicGate, spire, turret } from "./shapes";
+ 
+-/** Monuments of London: clock_tower, tower_bridge, river_wheel. */
+-export const london: Partial<Record<LandmarkId, ModelFn>> = {};
++const HONEY = "#e6c78e", PALE = "#f4dfb2", LEAD = "#6f7f8c", GOLD = "#e8b74e", LAMP = "#ffe2a0";
++
++/** The flag of the kingdom: a red cross with white edges on blue. */
++export function jack(b: MeshBuilder, x: number, y: number, z: number, h: number, w: number): void {
++  b.paint("#efe9dc", "plain").box(x, y, z, 0.03, h, 0.03, { foot: 0 }); const fh = w * 0.62, y0 = y + h - fh;
++  const bar = (u0: number, v0: number, u1: number, v1: number, e: number, c: string) => { const p = (u: number, v: number, s: number): V3 => [x + u * w, y0 + v * fh - u * 0.04, z + u * 0.08 + s * e]; b.paint(c, "plain").glow(0.12).sway(0.4).quad(p(u0, v0, 1), p(u1, v0, 1), p(u1, v1, 1), p(u0, v1, 1)).quad(p(u1, v0, -1), p(u0, v0, -1), p(u0, v1, -1), p(u1, v1, -1)); };
++  bar(0, 0, 1, 1, 0.002, "#2c4f8f"); bar(0, 0.32, 1, 0.68, 0.006, "#fbf4e8"); bar(0.38, 0, 0.62, 1, 0.006, "#fbf4e8"); bar(0, 0.41, 1, 0.59, 0.01, "#c8372f"); bar(0.44, 0, 0.56, 1, 0.01, "#c8372f");
++}
++
++/** Row of small pinnacles along x. */
++function pins(b: MeshBuilder, x0: number, x1: number, y: number, z: number, step: number, h = 0.3): void {
++  const n = Math.max(1, Math.round((x1 - x0) / step));
++  for (let i = 0; i <= n; i++) b.box(x0 + ((x1 - x0) * i) / n, y, z, 0.075, h, 0.075, { taper: 0.1, foot: 0 });
++}
++
++/** Lawn with rounded ends that belongs to the ground around it, with paths along the walls. */
++function lawn(b: MeshBuilder, w: number, d: number, color: string, path: string): void {
++  const r = d / 2, half: P2[] = Array.from({ length: 13 }, (_, i) => { const a = -Math.PI / 2 + (i / 12) * Math.PI; return [w / 2 - r + Math.cos(a) * r, Math.sin(a) * r] as P2; });
++  const o: P2[] = [...half, ...half.map(([x, z]) => [-x, -z] as P2)];
++  b.paint(path, "paving").flat(o, 0.012); b.paint(color, "grass").flat(o.map(([x, z]) => [x * 0.965, z * 0.88] as P2), 0.02);
++}
++
++/** Clock tower and the long gothic parliament. The front looks at the river. */
++const clockTower: ModelFn = (b, c) => {
++  lawn(b, c.w, c.d, c.style.ground.lawn, c.style.ground.paving);
++  const wing = (x: number, w: number, d: number, n: number, z = 0) => {
++    const h = 0.42 * n;
++    b.paint(HONEY, "london_gothic").glow(0.34).box(x, 0, z, w, h, d, { floors: n, bay: 0.5, foot: 0.08 });
++    b.paint(PALE, "plain").glow(0.46).box(x, h, z, w + 0.06, 0.07, d + 0.06, { foot: 0 });
++    b.paint(LEAD, "slate").gable(x, h + 0.07, z, w - 0.12, d - 0.14, 0.42, { axis: "x", over: 0, wall: HONEY });
++    b.paint(PALE, "plain").glow(0.49); pins(b, x - w / 2 + 0.06, x + w / 2 - 0.06, h + 0.05, z + d / 2, 0.5); pins(b, x - w / 2 + 0.06, x + w / 2 - 0.06, h + 0.05, z - d / 2, 0.8);
++  };
++  // River terrace with lamps.
++  b.paint("#e9dcc0", "paving").box(-0.55, 0, 1.12, 9, 0.1, 0.62); b.paint(PALE, "plain").box(-0.55, 0.1, 1.4, 9, 0.1, 0.05, { foot: 0 });
++  for (let i = 0; i < 9; i++) { const x = -4.7 + i * 1.04; b.paint("#3a4350", "plain").box(x, 0.2, 1.4, 0.03, 0.22, 0.03, { foot: 0 }); b.paint(LAMP, "plain").glow(1).box(x, 0.42, 1.4, 0.075, 0.085, 0.075, { foot: 0 }); }
++  wing(-0.5, 7.4, 1.2, 3, 0.15); wing(-0.5, 5.4, 0.9, 3, -0.95);
++  for (const x of [-2.9, -0.5, 1.9]) { // pavilions that step forward
++    b.paint(HONEY, "london_gothic").glow(0.36).box(x, 0, 0.3, 0.96, 1.68, 1.3, { floors: 4, bay: 0.48 }); b.paint(PALE, "plain").glow(0.49).box(x, 1.68, 0.3, 1.02, 0.07, 1.36, { foot: 0 });
++    b.paint(LEAD, "slate").hip(x, 1.75, 0.3, 0.9, 1.2, 0.62, { over: 0 }); for (const q of [-0.48, 0.48]) turret(b, x + q, 0.95, 0, 1.9, 0.09, HONEY, LEAD, 0.4);
++  }
++  // Slim lantern in the middle.
++  b.push().move(-0.5, 0, -0.55); b.paint(HONEY, "london_gothic").glow(0.44).cyl(0, 1.3, 0, 0.42, 1.3, { seg: 8, floors: 2, bays: 8 }); for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; b.paint(PALE, "plain").glow(0.54).box(Math.cos(a) * 0.4, 2.5, Math.sin(a) * 0.4, 0.07, 0.42, 0.07, { taper: 0.1, foot: 0 }); }
++  b.paint(LEAD, "slate").cyl(0, 2.6, 0, 0.36, 1.35, { r2: 0.01, seg: 8, cap: false }); b.paint(GOLD, "plain").glow(0.5).box(0, 3.9, 0, 0.035, 0.24, 0.035, { foot: 0 }); b.pop();
++  // Great square tower at the far end, with the flag.
++  b.push().move(-4.72, 0, 0); b.paint(HONEY, "london_gothic").glow(0.38).box(0, 0, 0, 1.44, 4.1, 1.44, { floors: 6, bay: 0.72, foot: 0.06 });
++  b.paint("#5a4a3c", "plain").box(-0.725, 0, 0, 0.012, 0.75, 0.55, { foot: 0 }); b.paint(LAMP, "plain").glow(0.8).box(0, 0, 0.722, 0.5, 0.72, 0.012, { foot: 0 });
++  for (const y of [1.36, 2.72, 4.06]) b.paint(PALE, "plain").glow(0.49).box(0, y, 0, 1.52, 0.09, 1.52, { foot: 0 });
++  for (const x of [-0.72, 0.72]) for (const z of [-0.72, 0.72]) turret(b, x, z, 0, 4.5, 0.17, HONEY, LEAD, 0.55, "stone", GOLD);
++  b.paint(PALE, "plain").glow(0.49); pins(b, -0.5, 0.5, 4.12, 0.7, 0.33, 0.26); b.paint(LEAD, "slate").hip(0, 4.13, 0, 1.1, 1.1, 0.4, { over: 0 }); jack(b, 0, 4.4, 0, 1.3, 0.62); b.pop();
++  // The clock tower.
++  b.push().move(4.55, 0, 0.1);
++  b.paint(PALE, "stone").glow(0.34).box(0, 0, 0, 1.5, 0.2, 1.5).box(0, 0.2, 0, 1.36, 0.16, 1.36);
++  b.paint(HONEY, "london_gothic").glow(0.4).box(0, 0.36, 0, 1.12, 4.7, 1.12, { floors: 8, bay: 0.56, foot: 0.05 });
++  for (const x of [-0.56, 0.56]) for (const z of [-0.56, 0.56]) b.paint(PALE, "plain").glow(0.44).box(x, 0.3, z, 0.17, 5, 0.17, { foot: 0 });
++  for (const y of [1.5, 2.7, 3.9]) b.paint(PALE, "plain").glow(0.46).box(0, y, 0, 1.24, 0.07, 1.24, { foot: 0 });
++  b.paint(PALE, "plain").glow(0.54).box(0, 5, 0, 1.42, 0.12, 1.42, { foot: 0 }); b.paint(HONEY, "stone").glow(0.49).box(0, 5.12, 0, 1.36, 1.28, 1.36, { foot: 0 });
++  for (let k = 0; k < 4; k++) { b.push().turn((k * Math.PI) / 2); b.paint(GOLD, "plain").glow(0.4).box(0, 5.17, 0.685, 1.12, 1.16, 0.02, { foot: 0 }); b.paint("#f0e2bd", "plain").glow(0.35).box(0, 5.2, 0.69, 1.05, 1.1, 0.025, { foot: 0 }); clockFace(b, 0, 5.75, 0.7, 0.46, GOLD, "#26406b"); b.pop(); }
++  for (const x of [-0.68, 0.68]) for (const z of [-0.68, 0.68]) { b.paint(PALE, "plain").glow(0.49).box(x, 5, z, 0.16, 1.6, 0.16, { foot: 0 }); spire(b, x, 6.6, z, 0.17, 0.42, LEAD, "plain", GOLD); }
++  b.paint(PALE, "plain").glow(0.59).box(0, 6.4, 0, 1.52, 0.1, 1.52, { foot: 0 });
++  // Belfry with light behind its arches, then the steep roof in two steps.
++  b.paint("#ffd98c", "plain").glow(1).box(0, 6.5, 0, 0.98, 0.52, 0.98, { foot: 0 }); b.paint(PALE, "plain").glow(0.59); for (let i = 0; i < 6; i++) { const q = -0.53 + i * 0.212; b.box(q, 6.5, 0.53, 0.07, 0.52, 0.07, { foot: 0 }).box(q, 6.5, -0.53, 0.07, 0.52, 0.07, { foot: 0 }).box(0.53, 6.5, q, 0.07, 0.52, 0.07, { foot: 0 }).box(-0.53, 6.5, q, 0.07, 0.52, 0.07, { foot: 0 }); }
++  b.box(0, 7, 0, 1.24, 0.08, 1.24, { foot: 0 }); b.paint(LEAD, "slate").glow(0.12).box(0, 7.08, 0, 1.14, 0.72, 1.14, { taper: 0.56, foot: 0 });
++  for (let k = 0; k < 4; k++) { b.push().turn((k * Math.PI) / 2); for (const x of [-0.26, 0.04, 0.34]) { b.paint(GOLD, "plain").glow(0.6).box(x - 0.04, 7.2, 0.5, 0.13, 0.2, 0.1, { foot: 0 }); } b.pop(); }
++  b.paint(LAMP, "plain").glow(1).box(0, 7.8, 0, 0.5, 0.26, 0.5, { foot: 0 }); b.paint(GOLD, "plain").glow(0.5); for (const x of [-0.27, 0.27]) for (const z of [-0.27, 0.27]) b.box(x, 7.78, z, 0.07, 0.32, 0.07, { foot: 0 }); b.box(0, 8.06, 0, 0.68, 0.06, 0.68, { foot: 0 });
++  spire(b, 0, 8.12, 0, 0.62, 1.3, LEAD, "slate", GOLD); b.paint(GOLD, "plain").glow(0.6).ball(0, 9.55, 0, 0.07, 6, 4).box(0, 9.6, 0, 0.022, 0.3, 0.022, { foot: 0 }); b.pop();
++  // Trees at both ends of the lawn.
++  for (const [x, z, s] of [[3.1, 1.25, 0.8], [3.15, -1.2, 0.9], [2.6, -1.45, 0.7], [-3.6, -1.35, 0.8], [5.35, 0.95, 0.6], [5.4, -0.8, 0.65]] as const) { b.paint("#8a6446", "plain").cyl(x, 0, z, 0.04, 0.4 * s, { seg: 5, cap: false }); b.paint("#76a957", "leaf").sway(0.6).ball(x, 0.62 * s, z, 0.32 * s, 8, 5); }
++};
++
++const SKY = "#7fb6d6", MILK = "#f6f3e8", GREY = "#dccfb4", ROOF = "#66798a";
++
++/** Bascule bridge: two gothic towers, high walkways, blue and white chains. The road under it is an ordinary bridge along x. */
++const towerBridge: ModelFn = (b) => {
++  const A = 2.95, E = 6.1, Y = 0.4;
++  for (const s of [-1, 1]) {
++    // Pier with pointed ends.
++    b.push().move(s * A, 0, 0);
++    const pier = (e: number): P2[] => [[-0.86 - e, -1.35], [0, -2.02 - e], [0.86 + e, -1.35], [0.86 + e, 1.35], [0, 2.02 + e], [-0.86 - e, 1.35]];
++    b.paint("#cdbfa5", "stone").prism(pier(0.06), -0.6, 0.02); b.paint(GREY, "stone").prism(pier(0), 0.02, 0.3, { foot: 0 });
++    b.paint(LAMP, "plain").glow(1); for (const z of [-1.7, 1.7]) b.box(0, 0.3, z, 0.1, 0.12, 0.1, { foot: 0 });
++    // Tower: the road runs through a wide arch.
++    b.turn(Math.PI / 2); b.push().move(0, 0.25, 0).paint(GREY, "stone").glow(0.36); gothicGate(b, 2.6, 1.85, 1.24, [0], 1.72, 0.85, 1.55); b.pop();
++    b.paint(MILK, "plain").glow(0.46).box(0, 2.08, 0, 2.7, 0.09, 1.34, { foot: 0 });
++    b.paint("#e3d5b4", "london_gothic").glow(0.4).box(0, 2.17, 0, 2.3, 2.2, 1.14, { floors: 4, bay: 0.58, foot: 0.04 });
++    for (const y of [3.2, 4.33]) b.paint(MILK, "plain").glow(0.49).box(0, y, 0, 2.4, 0.09, 1.24, { foot: 0 });
++    for (const q of [-1, 1]) b.push().move(0, 4.42, q * 0.52).paint(GREY, "stone").glow(0.44).box(0, 0, 0, 0.8, 0.42, 0.14, { foot: 0 }).paint(LAMP, "plain").glow(1).box(0, 0.08, q * 0.072, 0.26, 0.3, 0.01, { foot: 0 }).paint(MILK, "plain").glow(0.44).gable(0, 0.42, 0, 0.8, 0.14, 0.42, { axis: "z", over: 0, wall: MILK }).pop();
++    b.paint(ROOF, "slate").glow(0.08).hip(0, 4.42, 0, 2, 0.96, 1.45, { over: 0, ridge: 0.45 }); b.paint(GOLD, "plain").glow(0.6); for (const x of [-0.27, 0, 0.27]) b.box(x, 5.84, 0, 0.035, x ? 0.26 : 0.46, 0.035, { foot: 0 });
++    for (const x of [-1.16, 1.16]) for (const z of [-0.56, 0.56]) { turret(b, x, z, 0.2, 4.75, 0.2, "#ead9b6", ROOF, 0.95, "stone", GOLD); b.paint(LAMP, "plain").glow(0.9).box(x, 4.4, z + 0.19, 0.06, 0.2, 0.02, { foot: 0 }).box(x + 0.19, 4.4, z, 0.02, 0.2, 0.06, { foot: 0 }); }
++    b.pop();
++    // Small gate towers on the banks.
++    b.push().move(s * E, 0, 0).turn(Math.PI / 2); b.push().move(0, 0.05, 0).paint(GREY, "stone").glow(0.36); gothicGate(b, 2.36, 1.72, 0.62, [0], 1.64, 0.9, 1.45); b.pop();
++    b.paint(MILK, "plain").glow(0.46).box(0, 1.77, 0, 2.46, 0.08, 0.72, { foot: 0 }); b.paint(ROOF, "slate").hip(0, 1.85, 0, 2.1, 0.56, 0.5, { over: 0 }); for (const x of [-1.1, 1.1]) turret(b, x, 0, 0, 2.02, 0.19, "#ead9b6", ROOF, 0.5, "stone", GOLD); b.pop();
++  }
++  // Two walkways high above the water, with a cross lattice and a row of lamps.
++  for (const z of [-0.62, 0.62]) {
++    const w = 2 * A - 1.1;
++    b.paint(SKY, "plain").glow(0.3).box(0, 3.34, z, w, 0.1, 0.34, { foot: 0 }); b.paint(MILK, "plain").glow(0.59).box(0, 3.8, z, w, 0.09, 0.38, { foot: 0 }); b.paint("#bfe0ee", "plain").glow(0.8).box(0, 3.44, z, w, 0.36, 0.2, { foot: 0 });
++    b.paint(SKY, "plain").glow(0.3); for (let i = 0; i < 10; i++) { const x0 = -w / 2 + (w * i) / 10, x1 = x0 + w / 10; b.beam([x0, 3.44, z + 0.16], [x1, 3.8, z + 0.16], 0.035).beam([x0, 3.8, z + 0.16], [x1, 3.44, z + 0.16], 0.035); }
++  }
++  // Chains: deep blue-white bands that hang from the towers to the gates.
++  const lo = (x: number) => { const t = (x - A - 0.5) / (E - A - 0.7); return 0.72 + 2.2 * (1 - t) ** 2 + 0.55 * t * t; };
++  for (const s of [-1, 1]) for (const z of [-0.98, 0.98]) {
++    const N = 11, X = (i: number) => A + 0.5 + ((E - A - 0.7) * i) / N, thick = (i: number) => 0.1 + 0.3 * Math.sin((Math.PI * i) / N);
++    b.paint(SKY, "plain").glow(0.4).tube(curve(N, (t) => { const x = A + 0.5 + (E - A - 0.7) * t; return [s * x, lo(x), z] as V3; }), 0.055, 5);
++    b.paint(MILK, "plain").glow(0.6).tube(curve(N, (t) => { const i = t * N, x = X(i); return [s * x, lo(x) + thick(i), z] as V3; }), 0.045, 5);
++    for (let i = 0; i < N; i++) { b.paint(SKY, "plain").glow(0.3).beam([s * X(i), lo(X(i)) + (i % 2 ? thick(i) : 0), z], [s * X(i + 1), lo(X(i + 1)) + (i % 2 ? 0 : thick(i + 1)), z], 0.035); if (i) b.paint(MILK, "plain").glow(0.44).beam([s * X(i), lo(X(i)), z], [s * X(i), Y, z], 0.024); if (i % 2) b.paint(LAMP, "plain").glow(1).box(s * X(i), lo(X(i)) + thick(i) + 0.03, z, 0.05, 0.05, 0.05, { foot: 0 }); }
++  }
++  // Blue railings and the seam where the road opens.
++  for (const z of [-0.93, 0.93]) { b.paint(SKY, "plain").glow(0.2); for (const [x0, x1] of [[-A + 0.65, A - 0.65], [A + 0.65, E - 0.35], [-E + 0.35, -A - 0.65]] as const) { b.box((x0 + x1) / 2, Y - 0.16, z, x1 - x0, 0.2, 0.06, { foot: 0 }); b.paint(MILK, "plain").glow(0.49).box((x0 + x1) / 2, Y + 0.17, z, x1 - x0, 0.04, 0.07, { foot: 0 }); b.paint(SKY, "plain").glow(0.2); for (let x = x0 + 0.1; x < x1; x += 0.3) b.box(x, Y + 0.04, z, 0.035, 0.14, 0.04, { foot: 0 }); } }
++  // Curved ribs under the opening half.
++  for (const z of [-0.86, 0.86]) for (const s of [-1, 1]) b.paint(SKY, "plain").glow(0.25).tube(curve(8, (t) => [s * (A - 0.8) * (1 - t), 0.02 + 0.26 * Math.sin((t * Math.PI) / 2), z] as V3), 0.05, 5);
++};
++
++/** Slim observation wheel that leans over the river (towards −z); its legs stand on the bank. */
++const riverWheel: ModelFn = (b, c) => {
++  const R = 3.3, H = 4.05, Z = -0.75, WHITE = "#f4f6f4", STEEL = "#dfe8ec", N = 40;
++  // Rounded landing stage and a small round pavilion.
++  const oval = (w: number, d: number): P2[] => Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return [Math.cos(a) * w, Math.sin(a) * d] as P2; });
++  b.push().move(0, 0, 0.75).paint(c.style.ground.plaza, "paving").prism(oval(2.9, 1.15), 0, 0.06, { foot: 0 }); b.paint("#7fae5c", "leaf"); for (const s of [-1, 1]) b.box(s * 2.1, 0.06, 0.35, 0.8, 0.12, 0.2, { foot: 0 }); b.pop();
++  b.paint("#c9bda6", "wood").box(0, 0.04, Z - 0.1, 3.6, 0.08, 0.9); b.paint(STEEL, "plain"); for (const z of [Z - 0.52, Z + 0.32]) b.box(0, 0.12, z, 3.6, 0.13, 0.025, { foot: 0 });
++  for (const x of [-1.6, -0.6, 0.6, 1.6]) b.paint("#8f9aa2", "plain").box(x, -0.6, Z - 0.35, 0.14, 0.64, 0.14, { foot: 0 });
++  b.push().move(1.75, 0.06, 1.1); b.paint("#cfe6ee", "glass").glow(0.5).cyl(0, 0, 0, 0.4, 0.34, { seg: 14, bays: 8, floors: 1 }); b.paint(WHITE, "plain").glow(0.3).cyl(0, 0.34, 0, 0.5, 0.06, { seg: 14 }); b.pop();
++  // Legs lean from the bank to the hub; cables hold them back.
++  b.paint(WHITE, "plain").glow(0.3); for (const s of [-1, 1]) b.beam([s * 1.55, 0.05, 1.2], [s * 0.12, H, Z + 0.32], 0.22, 0.15);
++  b.paint(WHITE, "plain").glow(0.3).beam([0, H, Z - 0.42], [0, H, Z + 0.62], 0.24); b.paint("#5fc4e8", "plain").glow(1); b.push().move(0, H, Z + 0.64).tilt(Math.PI / 2).cyl(0, 0, 0, 0.2, 0.05, { seg: 14 }).pop();
++  b.paint(STEEL, "plain").glow(0.15); for (const s of [-1, 1]) b.beam([0, H, Z + 0.5], [s * 0.55, 0.06, 1.7], 0.035);
++  // Rim: two rings with lattice between them.
++  const P = (i: number, r: number, z: number): V3 => { const a = (i / N) * Math.PI * 2; return [Math.sin(a) * r, H + Math.cos(a) * r, z]; };
++  b.paint(WHITE, "plain").glow(0.75); for (const [r, z, t] of [[R, Z - 0.12, 0.04], [R, Z + 0.12, 0.04], [R - 0.24, Z, 0.034]] as const) b.tube(Array.from({ length: N + 1 }, (_, i) => P(i, r, z)), t, 5);
++  b.paint("#a9d7ea", "plain").glow(0.55); for (let i = 0; i < N; i++) { b.beam(P(i, R, Z + 0.12), P(i + 0.5, R - 0.24, Z), 0.02).beam(P(i + 0.5, R - 0.24, Z), P(i + 1, R, Z + 0.12), 0.02).beam(P(i, R, Z - 0.12), P(i, R, Z + 0.12), 0.02); }
++  // Thin spokes.
++  b.paint("#cfdde2", "plain").glow(0.12); for (let i = 0; i < 32; i++) b.beam([0, H, Z + (i % 2 ? 0.3 : -0.3)], P((i * N) / 32, R - 0.24, Z), 0.013);
++  // Egg shaped capsules on the outside.
++  for (let i = 0; i < 24; i++) {
++    const [x, y] = P((i * N) / 24, R + 0.17, Z); b.push().move(x, y, Z).tilt(Math.PI / 2);
++    b.paint("#bfe3ef", "plain").glow(0.8).lathe(0, 0, 0, [[0.001, -0.2], [0.09, -0.15], [0.115, 0], [0.09, 0.15], [0.001, 0.2]], 8); b.paint(WHITE, "plain").glow(0.3).cyl(0, -0.03, 0, 0.122, 0.06, { seg: 8, cap: false }); b.pop();
++  }
++};
++
++/** Monuments of London. */
++export const london: Partial<Record<LandmarkId, ModelFn>> = { clock_tower: clockTower, tower_bridge: towerBridge, river_wheel: riverWheel };
+diff --git a/packages/city/src/styles/london.ts b/packages/city/src/styles/london.ts
+index e2c831c..70a6060 100644
+--- a/packages/city/src/styles/london.ts
++++ b/packages/city/src/styles/london.ts
+@@ -1,5 +1,260 @@
+-import { lisbon } from "./lisbon";
++import type { PropKind } from "@b2b/plan";
++import { lighten, mix, type MeshBuilder, type P2, type V3 } from "../mesh";
++import { hullShape } from "../props";
++import { jack } from "../monuments/london";
++import { clockFace, curve, octo } from "../monuments/shapes";
+ import type { CityStyle } from "./types";
+ 
+-/** London: borrowed colours until the city gets its own. */
+-export const london: CityStyle = { ...lisbon };
++/** London: yellow and red brick with white frames, slate roofs full of chimneys, cream stucco, deep green parks, a silver river. */
++
++const RED = "#cf3a30", STONE = "#efe4cd", WHITE = "#f7f2e6", SLATE = "#6d7683", BRICK = "#b8624a", STOCK = "#d8b684", GOLD = "#e8b74e", LAMP = "#ffe0a0", DARK = "#2c313b", STEEL = "#dbe5ea", LEAD = "#8b9ba6", POT = "#c9764f";
++const LEAVES: [string, string] = ["#3f7a45", "#86b654"];
++
++const ring = (r: number, n: number, turn = 0): P2[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + turn; return [Math.cos(a) * r, Math.sin(a) * r]; });
++const oval = (w: number, d: number, n = 24): P2[] => ring(1, n).map(([x, z]) => [x * w, z * d] as P2);
++
++/** Soft crown of leaves in few triangles: this is the greenest city of all. */
++function crown(b: MeshBuilder, x: number, y: number, z: number, r: number, c = LEAVES): void {
++  const at = (a: number): P2 => [Math.cos(a) * r, Math.sin(a) * r * 0.86];
++  b.paint(mix(c[0], c[1], 0.12), "leaf").sway(0.8).lathe(x, y, z, [at(-1.2), at(-0.1)], 6); b.paint(mix(c[0], c[1], 0.52), "leaf").sway(0.8).lathe(x, y, z, [at(-0.1), at(0.8)], 6);
++  b.paint(c[1], "leaf").sway(0.8).cyl(x, y + Math.sin(0.8) * r * 0.86, z, Math.cos(0.8) * r, r * 0.24, { r2: 0.004, seg: 6, cap: false });
++}
++/** Chimney stack with a row of clay pots, its long side along z. */
++function stack(b: MeshBuilder, x: number, y: number, z: number, len: number, h: number, color: string): void {
++  b.paint(color, "brick").box(x, y, z, 0.13, h, len, { foot: 0, skip: "bl" }); b.paint(lighten(color, 0.25), "plain").box(x, y + h, z, 0.17, 0.035, len + 0.04, { foot: 0, skip: "bl" });
++  b.paint(POT, "plain"); const n = Math.max(2, Math.min(3, Math.round(len / 0.16))); for (let i = 0; i < n; i++) b.box(x, y + h + 0.03, z - len / 2 + ((i + 0.5) * len) / n, 0.06, 0.1, 0.06, { taper: 0.8, foot: 0, skip: "bl" });
++}
++/** Portico facing +z: columns, beam and pediment. */
++function portico(b: MeshBuilder, x: number, z: number, w: number, h: number, n: number, y = 0): void {
++  b.paint(WHITE, "plain").glow(0.18); for (let i = 0; i < n; i++) b.cyl(x - w / 2 + 0.08 + ((w - 0.16) * i) / (n - 1), y, z, 0.065, h, { seg: 7, cap: false });
++  b.box(x, y + h, z - 0.1, w + 0.1, 0.14, 0.42, { foot: 0 }); b.paint(LEAD, "metal").gable(x, y + h + 0.14, z - 0.1, w + 0.1, 0.42, 0.34, { axis: "z", over: 0.02, wall: STONE });
++}
++/** Dome on a ring of columns with a lantern on top. */
++function drum(b: MeshBuilder, y: number, r: number, color: string, s = 1): void {
++  b.paint(STONE, "stone").glow(0.32).cyl(0, y, 0, r * 1.06, 0.3 * s, { seg: 20 }); b.paint("#d8c49c", "plain").glow(0.55).cyl(0, y + 0.3 * s, 0, r * 0.84, 0.72 * s, { seg: 16, cap: false });
++  b.paint(WHITE, "plain").glow(0.25); for (const [x, z] of ring(r * 0.98, 16)) b.cyl(x, y + 0.3 * s, z, 0.055 * s, 0.72 * s, { seg: 5, cap: false }); b.cyl(0, y + 1.02 * s, 0, r * 1.1, 0.1 * s, { seg: 20 }).cyl(0, y + 1.12 * s, 0, r * 0.93, 0.2 * s, { seg: 20 });
++  b.paint(color, "metal").glow(0.22).lathe(0, y + 1.32 * s, 0, curve(7, (t) => [Math.cos(t * 1.42) * r * 0.92, Math.sin(t * 1.42) * r * 1.08, 0]).map((p) => [p[0], p[1]] as P2), 20, 16);
++  const t = y + 1.32 * s + r * 1.05; b.paint(WHITE, "plain").glow(0.5).cyl(0, t, 0, r * 0.2, 0.42 * s, { seg: 8 }); b.paint(LAMP, "plain").glow(1).cyl(0, t + 0.08 * s, 0, r * 0.215, 0.2 * s, { seg: 8, cap: false });
++  b.paint(color, "plain").glow(0.3).dome(0, t + 0.42 * s, 0, r * 0.2, r * 0.22, 8, 3); b.paint(GOLD, "plain").glow(0.8).ball(0, t + 0.42 * s + r * 0.26, 0, 0.075 * s, 7, 5).box(0, t + 0.42 * s + r * 0.26, 0, 0.035, 0.42 * s, 0.035, { foot: 0 }).box(0, t + 0.62 * s + r * 0.26, 0, 0.2 * s, 0.035, 0.035, { foot: 0 });
++}
++/** Glass body from rounded floors: a ring of points per level. */
++function skin(b: MeshBuilder, rows: readonly (readonly P2[])[], ys: readonly number[], u: number, v: number, color: string, layer: "glass" | "glass_dark" | "bands" = "glass"): void {
++  b.paint(color, layer).surface(rows.map((o, i) => [...o, o[0]!].map(([x, z]) => [x, ys[i]!, -z] as V3)), u, v);
++}
++const podium = (b: MeshBuilder, w: number, d: number) => { b.paint(STEEL, "london_pub").box(0, 0, 0, w, 0.42, d, { floors: 1, bay: 0.6, top: { color: "#c9ccca", layer: "gravel" } }); };
++
++const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: number }) => void>> = {
++  tree: (b, { s, seed }) => {
++    const h = 0.64 * s; b.paint("#8a7a62", "plain").cyl(0, 0, 0, 0.045 * s, h * 0.7, { seg: 4, cap: false });
++    crown(b, 0, h, 0, 0.39 * s); if (seed > 0.62) crown(b, 0.18 * s, h - 0.12 * s, 0.14 * s, 0.25 * s);
++  },
++  tree2: (b, { s }) => { b.paint("#8a7a62", "plain").cyl(0, 0, 0, 0.05 * s, 0.4 * s, { seg: 4, cap: false }); crown(b, 0, 0.62 * s, 0, 0.35 * s, ["#5a8a3e", "#a9c860"]); crown(b, -0.03 * s, 0.94 * s, 0.02, 0.25 * s, ["#6c9a48", "#b6d06a"]); },
++  // ── Towers in odd shapes: the City, the point across the river, the docks (3 × 3 units each) ──
++  /** A slim glass pickle with dark spirals. */
++  x_gherkin: (b, p) => {
++    b.scale(p.s); const H = 7.2, R = (t: number) => t < 0.36 ? 1 + 0.26 * Math.sin((t / 0.36) * (Math.PI / 2)) : 1.26 * Math.cos(((t - 0.36) / 0.64) * 1.53) ** 0.72;
++    b.paint("#d9d2c4", "paving").cyl(0, 0, 0, 1.45, 0.05, { seg: 20 });
++    for (let k = 0; k < 14; k++) { const t0 = k / 14, t1 = (k + 1) / 14; for (let q = 0; q < 6; q++) for (const dark of [0, 1]) {
++      const seg = (t: number, tw: number): V3[] => Array.from({ length: 3 }, (_, i) => { const a = -(((q + dark * 0.5 + i / 4) / 6) * Math.PI * 2 + tw * 1.9); return [Math.cos(a) * R(t), 0.05 + t * H, Math.sin(a) * R(t)]; });
++      b.paint(dark ? "#5f93a0" : "#cfe9ee", dark ? "glass_dark" : "glass").surface([seg(t0, t0), seg(t1, t1)], 2, 2); } }
++    b.paint(LAMP, "plain").glow(1).cyl(0, H - 0.12, 0, 0.2, 0.1, { seg: 12 }); b.paint(DARK, "plain").glow(0.2).dome(0, H - 0.02, 0, 0.19, 0.16, 12, 3);
++  },
++  /** Cheese wedge: one straight side, one long slope. */
++  x_wedge: (b, p) => {
++    b.scale(p.s); podium(b, 2.7, 2.7); const H = 7.6, X = 1.05, z0 = 1.2, z1 = -0.55, B = -1.2;
++    b.paint("#cfe4ec", "glass").quad([-X, 0.42, z0], [X, 0.42, z0], [X, H, z1], [-X, H, z1], [0, 0, 5, 24]);
++    b.paint("#9fc3d3", "glass_dark"); for (const s of [1, -1]) { const q: V3[] = [[s * X, 0.42, z0], [s * X, 0.42, B], [s * X, H, B], [s * X, H, z1]]; if (s > 0) b.quad(q[0]!, q[1]!, q[2]!, q[3]!, [0, 0, 5, 24]); else b.quad(q[1]!, q[0]!, q[3]!, q[2]!, [0, 0, 5, 24]); }
++    b.paint("#e7b23f", "bands").box(0, 0.42, B - 0.12, 1.5, H - 0.1, 0.5, { floors: 22, bay: 0.5, foot: 0 }); b.paint(WHITE, "plain").glow(0.8).box(0, H, (z1 + B) / 2, 2 * X, 0.07, z1 - B + 0.05, { foot: 0 });
++    b.paint(STEEL, "plain").glow(0.35); for (const s of [-1, 1]) b.beam([s * (X + 0.02), 0.42, z0 + 0.02], [s * (X + 0.02), H, z1 + 0.02], 0.07); for (let i = 1; i < 5; i++) { const y = 0.42 + ((H - 0.42) * i) / 5, z = z0 + (z1 - z0) * (i / 5); b.box(X + 0.01, y, (z + B) / 2, 0.05, 0.06, z - B, { foot: 0 }); }
++  },
++  /** Grows wider towards the top and carries a garden under a glass vault. */
++  x_walkie: (b, p) => {
++    b.scale(p.s); podium(b, 2.6, 2.4); const H = 5.6, o = (t: number): P2[] => { const w = 0.86 + 0.36 * t * t + 0.05 * t, d = 0.72 + 0.4 * t * t, n: P2[] = []; for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -0.2; n.push([c * k * w, s * k * d]); } return n; };
++    const ts = [0, 0.2, 0.4, 0.6, 0.8, 1]; skin(b, ts.map(o), ts.map((t) => 0.42 + t * H), 14, 19, "#d6e4ea", "bands");
++    const top = o(1), y = 0.42 + H; b.paint("#8fbf62", "grass").flat(top, y + 0.02); for (const [x, z] of [[-0.6, 0.3], [0.1, 0.5], [0.7, 0.2]] as const) crown(b, x, y + 0.16, z, 0.17);
++    b.paint("#e2f2f6", "glass").glow(0.5).surface([1, -1].map((s) => curve(7, (t) => [s * 1.2, y + Math.sin(t * Math.PI) * 0.62, Math.cos(t * Math.PI) * 1.02 - 0.12 + 0])), 7, 5);
++  },
++  /** Splinters of glass that do not quite meet at the top. */
++  x_shard: (b, p) => {
++    b.scale(p.s); podium(b, 2.6, 2.6); const H = 12.4, B = 1.12, T = 0.06;
++    for (let k = 0; k < 4; k++) { b.push().turn((k * Math.PI) / 2); const h = H - [0, 0.7, 0.35, 1][k]!, e = B + (T - B) * (h / H);
++      b.paint(k % 2 ? "#b9dbe8" : "#d9edf3", "glass").quad([-B * 0.93, 0.42, B], [B * 0.93, 0.42, B], [e * 0.72, h, e], [-e * 0.8, h, e], [0, 0, 5, 36]); b.paint("#eaf6f9", "plain").glow(0.4).beam([B * 0.93, 0.42, B], [e * 0.72, h, e], 0.045, 0.03); b.pop(); }
++    b.paint("#7fb0c4", "glass_dark").box(0, 0.42, 0, 2 * B * 0.94, H - 2.4, 2 * B * 0.94, { floors: 32, bay: 0.5, taper: 0.22, foot: 0 }); b.paint("#fff1cc", "plain").glow(1).box(0, H - 2, 0, 0.34, 1.1, 0.34, { taper: 0.4, foot: 0 }); b.paint("#ff5b45", "plain").glow(1).box(0, H - 0.75, 0, 0.07, 0.07, 0.07, { foot: 0 });
++  },
++  /** Steel building that wears its pipes, stairs and lifts outside. */
++  x_lift: (b, p) => {
++    b.scale(p.s); podium(b, 2.7, 2.6); b.paint("#c9d6da", "glass_dark").box(0, 0.42, 0, 1.6, 3.9, 2, { floors: 13, bay: 0.4, foot: 0, top: { color: "#aeb6ba", layer: "metal" } });
++    b.paint(STEEL, "metal").glow(0.15); for (const [x, z, h] of [[-0.95, 0.75, 4.7], [0.98, 0.7, 5], [0.98, -0.7, 4.5]] as const) { for (let i = 0; i < Math.floor(h / 0.36); i++) b.box(x, 0.42 + i * 0.36, z, 0.5, 0.29, 0.56, { foot: 0.1 }); b.box(x, 0.42, z, 0.36, h - 0.3, 0.4, { foot: 0 }); b.paint("#4d86c4", "plain").glow(0.6).box(x, h + 0.2, z, 0.12, 0.5, 0.12, { foot: 0 }).box(x, h + 0.62, z + 0.12, 0.5, 0.05, 0.05, { foot: 0 }); b.paint(STEEL, "metal").glow(0.15); }
++    for (const z of [-0.2, 0.06, 0.32]) b.paint("#eef3f4", "plain").glow(0.25).box(0.86, 0.42, z, 0.09, 4, 0.09, { foot: 0 }); b.paint("#d9edf3", "glass").glow(0.6).surface([-0.95, 0.95].map((x) => curve(8, (t) => [x * 0.7, 4.32 + Math.sin(t * Math.PI) * 0.75, -Math.cos(t * Math.PI) * 0.7])).reverse().map((q) => [...q].reverse()), 6, 4);
++  },
++  /** The square tower with a pyramid roof in the docks. */
++  x_canary: (b, p) => {
++    b.scale(p.s); podium(b, 2.8, 2.8); b.paint("#d5dee1", "grid").box(0, 0.42, 0, 2, 8.6, 2, { floors: 30, bay: 0.4, foot: 0 }); b.paint("#d5dee1", "bands").box(0, 0.42, 0, 1.5, 8.6, 2.14, { floors: 30, bay: 0.4, foot: 0 }).box(0, 0.42, 0, 2.14, 8.6, 1.5, { floors: 30, bay: 0.4, foot: 0 });
++    b.paint(WHITE, "plain").glow(0.7).box(0, 9.02, 0, 2.06, 0.12, 2.06, { foot: 0 }); b.paint("#c3d3d9", "metal").glow(0.35).hip(0, 9.14, 0, 1.96, 1.96, 1.25, { over: 0 }); b.paint("#fff6dc", "plain").glow(1).box(0, 10.32, 0, 0.12, 0.16, 0.12, { foot: 0 });
++  },
++  x_slab: (b, p) => {
++    b.scale(p.s); podium(b, 2.7, 2.7); const n = 17 + Math.floor(p.seed * 8), h = n * 0.29; b.paint(p.seed > 0.5 ? "#d9ecf2" : "#b3cfd8", p.seed > 0.5 ? "glass" : "glass_dark").box(0, 0.42, 0, 2.05, h, 1.75, { floors: n, bay: 0.45, foot: 0, top: { color: "#c7cbc9", layer: "gravel" } });
++    b.paint(STEEL, "plain").glow(0.5); for (const x of [-1.03, 1.03]) for (const z of [-0.88, 0, 0.88]) b.box(x, 0.42, z, 0.09, h + 0.3, 0.09, { foot: 0 }); b.box(0, 0.42 + h + 0.24, 0, 2.15, 0.08, 1.85, { foot: 0 }); b.paint(["#5fa8d3", "#e2574a", "#58b08a"][Math.floor(p.seed * 3)]!, "plain").glow(1).box(0, 0.42 + h - 0.36, 0.89, 1.3, 0.26, 0.04, { foot: 0 });
++  },
++  // ── Sights ──
++  /** The great cathedral: two west towers, cross-shaped nave, dome above everything. Its front looks along +x. */
++  x_cathedral: (b) => {
++    b.turn(Math.PI / 2); b.paint("#d9cfba", "paving").box(0, 0, 0.1, 3.9, 0.08, 6.4);
++    b.paint(STONE, "london_stucco").glow(0.28).box(0, 0.08, -0.1, 1.7, 1.5, 5.3, { floors: 3, bay: 0.55 }).box(0, 0.08, -0.45, 3.5, 1.5, 1.5, { floors: 3, bay: 0.55 });
++    b.paint(WHITE, "plain").glow(0.2).box(0, 1.58, -0.1, 1.8, 0.09, 5.4, { foot: 0 }).box(0, 1.58, -0.45, 3.6, 0.09, 1.6, { foot: 0 }); b.paint(LEAD, "metal").gable(0, 1.67, -0.1, 1.5, 5.1, 0.42, { axis: "z", over: 0, wall: STONE }).gable(0, 1.67, -0.45, 3.3, 1.3, 0.38, { axis: "x", over: 0, wall: STONE });
++    b.push().move(0, 0, -0.45); drum(b, 1.7, 1.02, "#9fb3bd", 1.05); b.pop();
++    for (const s of [-1, 1]) { b.push().move(s * 0.98, 0, 2.55); b.paint(STONE, "london_stucco").glow(0.3).box(0, 0.08, 0, 0.72, 1.9, 0.72, { floors: 3, bay: 0.6 }); b.paint(WHITE, "plain").glow(0.25).box(0, 1.98, 0, 0.82, 0.08, 0.82, { foot: 0 }).cyl(0, 2.06, 0, 0.28, 0.62, { seg: 8 }); for (const [x, z] of ring(0.33, 8, 0.4)) b.cyl(x, 2.06, z, 0.035, 0.55, { seg: 5, cap: false }); b.paint(LAMP, "plain").glow(0.9).cyl(0, 2.2, 0, 0.29, 0.3, { seg: 8, cap: false }); b.paint(LEAD, "metal").dome(0, 2.68, 0, 0.3, 0.42, 10, 4); b.paint(GOLD, "plain").glow(0.8).ball(0, 3.16, 0, 0.06, 6, 4); b.pop(); }
++    portico(b, 0, 2.86, 1.2, 0.8, 6, 0.08); portico(b, 0, 2.72, 1.05, 0.5, 6, 1.1); b.paint(WHITE, "plain"); for (let i = 0; i < 3; i++) b.box(0, 0, 3.14 + i * 0.08, 2 - i * 0.1, 0.12 - i * 0.035, 0.1, { foot: 0 });
++  },
++  /** Old white keep with four caps inside a ring of walls. */
++  x_castle: (b) => {
++    const W = "#e3d8c2"; b.paint(W, "stone").glow(0.32).box(0, 0, 0, 1.7, 1.7, 1.6, { foot: 0.1 }); b.paint("#5c6a78", "plain").glow(0.8); for (let i = 0; i < 3; i++) for (const y of [0.55, 1.1]) b.box(-0.5 + i * 0.5, y, 0.805, 0.11, 0.26, 0.012, { foot: 0 }).box(0.855, y, -0.45 + i * 0.45, 0.012, 0.26, 0.11, { foot: 0 });
++    const teeth = (x0: number, z0: number, x1: number, z1: number, y: number, s: number) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / s); for (let i = 0; i <= n; i++) b.box(x0 + ((x1 - x0) * i) / n, y, z0 + ((z1 - z0) * i) / n, 0.11, 0.1, 0.11, { foot: 0 }); };
++    b.paint(W, "plain").glow(0.12); teeth(-0.8, 0.75, 0.8, 0.75, 1.7, 0.24); teeth(0.8, 0.75, 0.8, -0.75, 1.7, 0.24);
++    for (const x of [-0.85, 0.85]) for (const z of [-0.8, 0.8]) { b.paint(W, "stone").glow(0.34).cyl(x, 0, z, 0.23, 2.15, { seg: 9 }); b.paint("#7d93a0", "metal").glow(0.15).lathe(x, 2.15, z, [[0.25, 0], [0.24, 0.12], [0.12, 0.27], [0.02, 0.36]], 9); b.paint(GOLD, "plain").glow(0.6).box(x, 2.48, z, 0.03, 0.24, 0.03, { foot: 0 }); }
++    jack(b, 0, 1.7, 0, 1, 0.5);
++    // Curtain wall with round towers, gate towards the river.
++    const w = 2.3; for (const s of [-1, 1]) { b.paint("#cfc2a8", "stone").glow(0.06).box(0, 0, s * w, 2 * w, 0.62, 0.16).box(s * w, 0, 0, 0.16, 0.62, 2 * w); b.paint("#cfc2a8", "plain"); teeth(-w, s * w, w, s * w, 0.62, 0.34); teeth(s * w, -w, s * w, w, 0.62, 0.34); }
++    for (const [x, z] of [[-w, w], [w, w], [w, -w], [-w, -w], [0.45, w], [-0.45, w]] as const) { b.paint("#d6caaf", "stone").glow(0.1).cyl(x, 0, z, 0.32, 0.95, { seg: 9 }); b.paint("#d6caaf", "plain"); for (const [p, q] of ring(0.27, 6)) b.box(x + p, 0.95, z + q, 0.1, 0.1, 0.1, { foot: 0 }); }
++    b.paint(LAMP, "plain").glow(0.9).box(0, 0, w + 0.09, 0.26, 0.4, 0.012, { foot: 0 });
++  },
++  /** Royal palace: long pale front, gilded gates, and the white memorial on a round basin. */
++  x_palace: (b) => {
++    b.push().move(0, 0, -1.3); b.paint("#f1e6cc", "london_stucco").glow(0.28).box(0, 0, 0, 5, 1.32, 1.3, { floors: 3, bay: 0.4 }); b.paint(WHITE, "plain").glow(0.22).box(0, 1.32, 0, 5.1, 0.12, 1.4, { foot: 0, top: { color: "#b7bcbd", layer: "metal" } });
++    b.paint("#f1e6cc", "london_stucco").glow(0.3); for (const x of [-2.15, 0, 2.15]) b.box(x, 0, 0.62, 0.95, 1.4, 0.22, { floors: 3, bay: 0.48 }); b.pop(); for (const x of [-2.15, 0, 2.15]) portico(b, x, -0.52, 0.86, 0.72, 4, 0.5);
++    jack(b, 0, 0.14, -1.4, 2.4, 0.6); b.paint(LAMP, "plain").glow(1); for (const x of [-2.15, 0, 2.15]) b.box(x, 0.05, -0.55, 0.24, 0.36, 0.012, { foot: 0 });
++    // Railings in a wide arc.
++    const rail = curve(26, (t) => { const a = Math.PI * t; return [Math.cos(a) * 2.45, 0.24, -0.3 + Math.sin(a) * 1.05]; }); b.paint(DARK, "plain").tube(rail, 0.018, 4).tube(rail.map(([x, , z]) => [x, 0.06, z] as V3), 0.018, 4); for (const [i, [x, , z]] of rail.entries()) { b.paint(i % 4 ? DARK : WHITE, "plain").box(x, 0, z, i % 4 ? 0.02 : 0.1, 0.3, i % 4 ? 0.02 : 0.1, { foot: 0 }); if (i % 4 === 0) b.paint(GOLD, "plain").glow(0.8).box(x, 0.3, z, 0.07, 0.07, 0.07, { foot: 0 }); }
++    b.push().move(0, 0, 1.85); b.paint(WHITE, "stone").cyl(0, 0, 0, 0.92, 0.12, { seg: 22, capColor: "#8fc3cf" }); b.paint(WHITE, "stone").glow(0.2).cyl(0, 0.1, 0, 0.5, 0.14, { seg: 16 }).box(0, 0.24, 0, 0.42, 0.75, 0.42, { taper: 0.7 }); b.paint(GOLD, "plain").glow(0.7).lathe(0, 0.99, 0, [[0.1, 0], [0.07, 0.2], [0.06, 0.34], [0.001, 0.44]], 7).box(0.12, 1.2, 0, 0.26, 0.05, 0.03, { foot: 0 });
++    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.paint([RED, "#f1c04b"][i % 2]!, "plain").box(s * (1.25 + i * 0.32), 0, 0.2, 0.26, 0.09, 0.4, { foot: 0 }); b.pop();
++  },
++  /** Brick power station with four white chimneys. */
++  x_power: (b) => {
++    b.paint("#b06a4c", "brick").glow(0.05).box(0, 0, 0, 4.8, 1.7, 2.5).box(0, 1.7, 0, 4.3, 0.5, 1.3); b.paint("#d8e8ea", "glass").glow(0.7); for (let i = 0; i < 7; i++) b.box(-1.8 + i * 0.6, 0.25, 1.255, 0.26, 1.15, 0.02, { floors: 4, bay: 0.3, foot: 0 }); for (let i = 0; i < 3; i++) b.box(2.405, 0.25, -0.65 + i * 0.65, 0.02, 1.15, 0.26, { floors: 4, bay: 0.3, foot: 0 });
++    b.paint("#d9c3a0", "plain").glow(0.1).box(0, 1.66, 0, 4.9, 0.09, 2.6, { foot: 0 });
++    for (const x of [-2.1, 2.1]) for (const z of [-1, 1]) { b.paint("#a65f45", "brick").box(x, 0, z, 0.95, 2.45, 0.85); b.paint("#c48a68", "plain").box(x, 2.45, z, 0.8, 0.16, 0.7, { foot: 0 }); b.paint("#f3ecdd", "plain").glow(0.4).cyl(x, 2.6, z, 0.25, 2, { r2: 0.19, seg: 12, capColor: "#55504e" }); b.paint("#e2d8c4", "plain").glow(0.4).cyl(x, 4.35, z, 0.225, 0.1, { seg: 12 }); b.paint("#ff5b45", "plain").glow(1).box(x, 4.6, z, 0.06, 0.06, 0.06, { foot: 0 }); }
++    b.paint("#8fc06a", "grass").box(0, 2.2, 0, 3, 0.03, 1, { foot: 0 }); b.paint("#d9d2c2", "paving").flat(oval(2.4, 0.55), 0.012).flat([[-0.3, 1.4], [0.3, 1.4], [0.3, 2.9], [-0.3, 2.9]].map(([x, z]) => [x!, z!] as P2), 0.014);
++  },
++  /** Brick gallery with its one tall chimney, and the round timber playhouse with a thatched roof. */
++  x_gallery: (b) => {
++    b.push().move(-0.4, 0, -0.9); b.paint("#a9604a", "brick").glow(0.05).box(0, 0, 0, 4.4, 1.15, 1.35, { top: { color: "#9b8f88", layer: "gravel" } }); b.paint("#dff0f3", "glass").glow(0.8).box(0, 1.15, 0, 3.9, 0.26, 0.9, { floors: 1, bay: 0.4, foot: 0 }); b.paint(DARK, "plain").glow(0.4); for (let i = 0; i < 10; i++) b.box(-1.9 + i * 0.42, 0.2, 0.68, 0.09, 0.75, 0.012, { foot: 0 });
++    b.paint("#b86e54", "brick").glow(0.12).box(0, 0, 0.55, 0.62, 3.9, 0.62, { taper: 0.9 }); b.paint("#fff0c8", "plain").glow(1).box(0, 3.72, 0.55, 0.585, 0.12, 0.585, { foot: 0 }); b.pop();
++    b.push().move(1.5, 0, 1.05); b.paint("#f6ecd6", "plain").glow(0.2).cyl(0, 0, 0, 1, 0.95, { seg: 14, cap: false }); b.paint("#6e4a34", "plain"); for (const [x, z] of ring(1.01, 14)) b.box(x, 0, z, 0.055, 0.95, 0.055, { foot: 0 }); for (const y of [0.3, 0.62, 0.9]) b.cyl(0, y, 0, 1.015, 0.045, { seg: 14, cap: false });
++    b.paint(LAMP, "plain").glow(0.9); for (const [x, z] of ring(1.0, 14, Math.PI / 14)) b.box(x, 0.4, z, 0.11, 0.15, 0.11, { foot: 0 }); b.paint("#c0a26c", "wood").lathe(0, 0.95, 0, [[1.14, -0.04], [0.82, 0.36], [0.5, 0.08], [0.5, -0.6]], 14, 10); b.paint("#c99b6b", "wood").cyl(0, 0.3, 0, 0.52, 0.05, { seg: 14 }); b.paint("#6e4a34", "plain").gable(0, 0.98, -0.42, 0.7, 0.5, 0.36, { axis: "x", wall: "#f6ecd6" }); b.pop();
++  },
++  /** Museum: a Greek front, long wings and a glass roof over the round reading room. */
++  x_museum: (b) => {
++    b.paint("#ede2ca", "stone").glow(0.1).box(0, 0, -0.4, 4.7, 1.15, 3.4, { top: { color: "#aab0b2", layer: "metal" } }).box(-1.85, 0, 1.5, 1, 1.15, 0.9).box(1.85, 0, 1.5, 1, 1.15, 0.9); b.paint(WHITE, "plain").glow(0.2).box(0, 1.15, -0.4, 4.8, 0.09, 3.5, { foot: 0, top: { color: "#aab0b2", layer: "metal" } });
++    b.paint("#d6ecf1", "glass").glow(0.75).dome(0, 1.2, -0.45, 1.35, 0.75, 16, 4); b.paint(WHITE, "plain").glow(0.4).cyl(0, 1.2, -0.45, 0.5, 0.9, { seg: 12 }); portico(b, 0, 1.75, 2.3, 0.98, 8, 0.06); for (const s of [-1, 1]) { b.paint(WHITE, "plain").glow(0.15); for (let i = 0; i < 3; i++) b.cyl(s * (1.45 + i * 0.4), 0, 2.02, 0.055, 1.05, { seg: 6, cap: false }); b.box(s * 1.85, 1.05, 1.95, 1.1, 0.12, 0.24, { foot: 0 }); }
++    b.paint(WHITE, "stone"); for (let i = 0; i < 3; i++) b.box(0, 0, 2.02 + i * 0.12, 2.3, 0.12 - i * 0.035, 0.14, { foot: 0 });
++  },
++  /** Railway hotel in red gothic brick with a clock tower and the glass train hall behind it. */
++  x_station: (b) => {
++    const R = "#b9583f"; b.paint(R, "london_bands").glow(0.05).box(-0.35, 0, 1.3, 5, 1.5, 0.95, { floors: 4, bay: 0.42 }); b.paint(SLATE, "slate").gable(-0.35, 1.5, 1.3, 5, 0.95, 0.72, { axis: "x", over: 0.03, wall: R });
++    for (let i = 0; i < 6; i++) { const x = -2.5 + i * 0.82; b.paint(R, "plain").box(x, 1.5, 1.66, 0.3, 0.36, 0.26, { foot: 0 }); b.paint("#ffe6b0", "plain").glow(0.9).box(x, 1.56, 1.795, 0.14, 0.22, 0.01, { foot: 0 }); b.paint(SLATE, "slate").hip(x, 1.86, 1.66, 0.32, 0.28, 0.42, { over: 0.02 }); stack(b, x + 0.41, 2, 1.1, 0.2, 0.4, R); }
++    const spired = (x: number, z: number, w: number, h: number, clock: boolean) => { b.push().move(x, 0, z); b.paint(R, "london_bands").glow(0.12).box(0, 0, 0, w, h, w, { floors: Math.round(h / 0.38), bay: w / 1.6 }); b.paint(STONE, "plain").glow(0.3).box(0, h, 0, w + 0.12, 0.1, w + 0.12, { foot: 0 }); if (clock) { b.push(); clockFace(b, 0, h - 0.36, w / 2, 0.24); b.turn(Math.PI / 2); clockFace(b, 0, h - 0.36, w / 2, 0.24); b.pop(); }
++      for (const p of [-1, 1]) for (const q of [-1, 1]) b.paint(SLATE, "slate").hip((p * w) / 2, h + 0.1, (q * w) / 2, 0.16, 0.16, 0.45, { over: 0 }); b.paint(SLATE, "slate").hip(0, h + 0.1, 0, w * 0.92, w * 0.92, w * 1.7, { over: 0 }); b.paint(GOLD, "plain").glow(0.6).box(0, h + 0.05 + w * 1.7, 0, 0.035, 0.24, 0.035, { foot: 0 }); b.pop(); };
++    spired(2.6, 1.45, 0.86, 3.3, true); spired(-2.75, 1.4, 0.7, 2.3, false);
++    b.paint("#cfe6ec", "glass").glow(0.6).surface([-2.4, 2.6].map((x) => curve(10, (t) => [x, 0.4 + Math.sin(t * Math.PI) * 1.35, -0.95 + Math.cos(t * Math.PI) * 1.6])).reverse(), 10, 12); b.paint("#b9583f", "brick").box(0.1, 0, -0.95, 5, 0.42, 3.2, { open: true });
++    b.paint("#e9f3f4", "plain").glow(0.6).tri([2.61, 0.4, 0.65], [2.61, 0.4, -2.55], [2.61, 1.7, -0.95]); b.paint(STEEL, "plain").glow(0.3).tube(curve(12, (t) => [2.63, 0.4 + Math.sin(t * Math.PI) * 1.36, -0.95 + Math.cos(t * Math.PI) * 1.61]), 0.06, 5);
++  },
++  /** Round concert hall of red brick with a glass dome and a pale frieze. */
++  x_hall: (b) => {
++    b.paint("#d8cdb6", "paving").flat(oval(2.55, 2.1), 0.012); b.paint("#b9583f", "london_bands").glow(0.08).prism(oval(1.9, 1.55), 0, 1.35, { floors: 4, bay: 0.4, open: true }); b.paint("#efdcae", "plain").glow(0.4).prism(oval(1.94, 1.59), 1.35, 1.52, { foot: 0 }); b.paint("#b9583f", "plain").prism(oval(1.72, 1.4), 1.52, 1.68, { foot: 0 });
++    b.push().scale(1, 1, 0.82); b.paint("#b7ccd2", "glass").glow(0.55).dome(0, 1.68, 0, 1.6, 0.85, 20, 5); b.pop(); b.paint(GOLD, "plain").glow(0.8).cyl(0, 2.5, 0, 0.14, 0.12, { seg: 8 }); for (const k of [0, 1]) { b.push().turn((k * Math.PI) / 2); b.paint("#b9583f", "london_bands").box(0, 0, k ? 1.95 : 1.6, 0.9, 1, 0.4, { floors: 3, bay: 0.45 }); b.paint(LAMP, "plain").glow(1).box(0, 0, (k ? 1.95 : 1.6) + 0.205, 0.5, 0.26, 0.012, { foot: 0 }); b.pop(); }
++  },
++  /** Cricket ground: round green, white stands, a pavilion. */
++  x_oval: (b) => {
++    b.paint("#86bd5c", "grass").flat(oval(3.1, 2.7, 28), 0.012); b.paint("#a9cf70", "grass").flat(oval(2.6, 2.2, 28), 0.018); b.paint("#d9c08a", "plain").box(0, 0, 0, 0.26, 0.024, 1.1, { foot: 0 });
++    const arc = (a0: number, a1: number, k: number, y: number) => curve(12, (t) => { const a = -(a0 + (a1 - a0) * t); return [Math.cos(a) * 3.1 * k, y, Math.sin(a) * 2.7 * k]; });
++    for (const [a0, a1, col] of [[1.9, 3.0, "#4d86c4"], [3.25, 4.3, RED], [0.5, 1.35, "#4d86c4"]] as const) { b.paint(col, "stripes").surface([arc(a0, a1, 0.88, 0.06), arc(a0, a1, 1.08, 0.55)].map((q) => [...q].reverse()), 14, 1); b.paint(WHITE, "plain").glow(0.3).surface([arc(a0, a1, 1.1, 0), arc(a0, a1, 1.1, 0.62)], 1, 1).surface([arc(a0, a1, 1.14, 0.74), arc(a0, a1, 0.94, 0.82)], 1, 1); }
++    b.push().move(-1.9, 0, 1.9).turn(-0.75); b.paint(BRICK, "london_bands").box(0, 0, 0, 1.5, 0.62, 0.5, { floors: 2, bay: 0.4 }); b.paint(SLATE, "slate").hip(0, 0.62, 0, 1.5, 0.5, 0.36); b.pop(); for (const [x, z] of [[-3.2, -2.4], [3.2, -2.4], [3.3, 2.5]] as const) { b.paint("#e6eaea", "plain").box(x, 0, z, 0.06, 2, 0.06, { foot: 0 }); b.paint("#fff6dc", "plain").glow(1).box(x, 2, z, 0.36, 0.24, 0.1, { foot: 0 }); }
++  },
++  /** White tent dome with yellow masts by the river. */
++  x_dome: (b) => {
++    b.paint("#f4f3ee", "plain").glow(0.5).lathe(0, 0, 0, [[2.95, 0], [2.95, 0.24], [2.45, 0.62], [1.7, 0.96], [0.85, 1.16], [0.3, 1.22]], 28); b.paint("#c9d3d6", "plain").glow(0.3).cyl(0, 1.2, 0, 0.32, 0.08, { seg: 12 });
++    for (const [x, z] of ring(1.75, 12, 0.13)) { b.paint("#f0b93a", "plain").glow(0.6).beam([x, 0.85, z], [x * 1.32, 2.5, z * 1.32], 0.07); b.paint("#dfe6e8", "plain").beam([x * 1.32, 2.5, z * 1.32], [x * 0.2, 1.24, z * 0.2], 0.014).beam([x * 1.32, 2.5, z * 1.32], [x * 1.72, 0.1, z * 1.72], 0.014); }
++  },
++  /** The admiral on his column between four lions. */
++  x_column: (b) => {
++    b.paint("#d8ccb6", "stone").cyl(0, 0, 0, 0.95, 0.07, { seg: 24 }).box(0, 0.07, 0, 1, 0.1, 1).box(0, 0.17, 0, 0.6, 0.5, 0.6, { taper: 0.92 }); b.paint(STONE, "stone").glow(0.4).cyl(0, 0.67, 0, 0.17, 2.9, { r2: 0.14, seg: 10 }); b.paint("#a98a55", "plain").glow(0.3).box(0, 3.55, 0, 0.42, 0.14, 0.42, { foot: 0 });
++    b.paint(STONE, "plain").glow(0.4).lathe(0, 3.69, 0, [[0.1, 0], [0.12, 0.16], [0.07, 0.34], [0.09, 0.42], [0.05, 0.52], [0.001, 0.6]], 7).box(0, 4.2, 0, 0.24, 0.05, 0.08, { foot: 0 });
++    for (let k = 0; k < 4; k++) { b.push().turn(Math.PI / 4 + (k * Math.PI) / 2).move(0, 0, 0.92); b.paint("#d8ccb6", "stone").box(0, 0, 0, 0.3, 0.2, 0.56); b.paint("#7a6c58", "plain").box(0, 0.2, -0.02, 0.17, 0.14, 0.42, { foot: 0 }).box(0, 0.3, 0.14, 0.15, 0.16, 0.14, { foot: 0 }).box(0, 0.2, 0.24, 0.19, 0.06, 0.14, { foot: 0 }); b.pop(); }
++  },
++  /** Bent corner of the shopping street, full of moving lights. No words, only colour. */
++  x_lights: (b, p) => {
++    b.scale(p.s); const o: P2[] = [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.1], [0.62, 0.45], [0.38, 0.68], [0.1, 0.8], [-0.8, 0.8]]; b.paint(STONE, "london_pub").prism(o, 0, 0.4, { floors: 1, bay: 0.5 }); b.paint(STONE, "london_stucco").prism(o, 0.4, 2, { floors: 5, bay: 0.4, foot: 0 }); b.paint(WHITE, "plain").glow(0.3).prism(o.map(([x, z]) => [x * 1.05, z * 1.05] as P2), 2, 2.1, { foot: 0 });
++    const c = ["#ff4f6d", "#ffb52e", "#37b9ee", "#fff1d0", "#8a5cf0", "#35d0a0"]; const e: P2[] = [[-0.55, 0.83], [0.12, 0.83], [0.41, 0.71], [0.66, 0.47], [0.83, 0.1], [0.83, -0.5]];
++    for (let i = 0; i + 1 < e.length; i++) for (let k = 0; k < 3; k++) { const [x0, z0] = e[i]!, [x1, z1] = e[i + 1]!, y = 0.55 + k * 0.46; b.paint(c[(i * 2 + k * 3 + (i > 2 ? 1 : 0)) % 6]!, "plain").glow(1).quad([x0, y, z0], [x1, y, z1], [x1, y + 0.4, z1], [x0, y + 0.4, z0]); }
++  },
++  /** One house of the curved terrace: cream stone, arcade below, slate above. */
++  x_terrace: (b, p) => {
++    const w = 1.56, d = 1.1, h = 1.56, c = p.seed > 0.5 ? "#f2e7cf" : "#eedfc2";
++    for (const s of [0, 1]) { b.push().turn(s * Math.PI); b.paint(["#2f5f52", "#7c2f35", "#33415f", "#4a3a5c"][Math.floor(p.seed * 39) % 4]!, "london_pub").box(0, 0, 0, w, 0.42, d, { floors: 1, bay: 0.52, skip: "rlb", open: true }); b.paint(c, "london_stucco").box(0, 0.42, 0, w, h - 0.42, d, { floors: 4, bay: 0.39, skip: "rlb", foot: 0, open: true }); b.pop(); }
++    b.paint(c, "london_stucco").box(0, 0, 0, w, h, d, { floors: 5, bay: 0.37, skip: "fb", open: true }); b.paint(WHITE, "plain").glow(0.12).box(0, h, 0, w, 0.09, d + 0.12, { foot: 0 }).box(0, 0.4, 0, w, 0.05, d + 0.08, { foot: 0 });
++    b.paint(SLATE, "slate").box(0, h + 0.09, 0, w, 0.36, d, { taper: 1, foot: 0, open: true, skip: "fb" }).quad([-w / 2, h + 0.09, d / 2], [w / 2, h + 0.09, d / 2], [w / 2, h + 0.45, d / 4], [-w / 2, h + 0.45, d / 4], [0, 0, w, 0.45]).quad([w / 2, h + 0.09, -d / 2], [-w / 2, h + 0.09, -d / 2], [-w / 2, h + 0.45, -d / 4], [w / 2, h + 0.45, -d / 4], [0, 0, w, 0.45]).box(0, h + 0.44, 0, w, 0.02, d / 2, { foot: 0 });
++    b.paint(WHITE, "plain"); for (const x of [-0.42, 0, 0.42]) b.box(x, h + 0.12, d / 2 - 0.12, 0.2, 0.24, 0.16, { foot: 0 }).box(x, h + 0.12, -d / 2 + 0.12, 0.2, 0.24, 0.16, { foot: 0 }); stack(b, -w / 2 + 0.1, h + 0.4, 0, 0.5, 0.3, STOCK);
++  },
++  x_observatory: (b, p) => {
++    b.move(0, 1.32 * p.s, 0); b.paint("#d9cfba", "paving").cyl(0, -0.12, 0, 0.95, 0.16, { seg: 18 }); b.paint(BRICK, "london_sash").glow(0.08).box(0, 0.04, 0, 1.1, 0.72, 0.8, { floors: 2, bay: 0.36 }); b.paint(WHITE, "plain").glow(0.2).box(0, 0.76, 0, 1.18, 0.07, 0.88, { foot: 0 }); for (const x of [-0.45, 0.45]) b.paint(BRICK, "brick").box(x, 0.8, 0.25, 0.24, 0.28, 0.24, { foot: 0 }).paint(LEAD, "metal").hip(x, 1.08, 0.25, 0.26, 0.26, 0.2);
++    b.paint("#6fa08f", "metal").glow(0.3).cyl(0, 0.83, -0.05, 0.34, 0.12, { seg: 12 }).dome(0, 0.95, -0.05, 0.34, 0.34, 12, 4); b.paint(DARK, "plain").box(0, 1.28, 0, 0.025, 0.42, 0.025, { foot: 0 }); b.paint(RED, "plain").glow(0.7).ball(0, 1.54, 0, 0.09, 8, 5);
++  },
++  // ── Park, water and street corner ──
++  x_bandstand: (b) => { b.paint("#e6dcc8", "stone").prism(octo(0.72), 0, 0.14); b.paint(DARK, "plain"); for (const [x, z] of octo(0.6)) b.box(x, 0.14, z, 0.035, 0.52, 0.035, { foot: 0 }); b.paint(LAMP, "plain").glow(1).box(0, 0.58, 0, 0.24, 0.05, 0.24, { foot: 0 }); b.paint("#4f8f7d", "metal").glow(0.1).cyl(0, 0.66, 0, 0.8, 0.36, { r2: 0.12, seg: 8 }); b.paint(GOLD, "plain").glow(0.5).box(0, 1, 0, 0.05, 0.2, 0.05, { foot: 0 }); },
++  x_phone: (b) => { b.paint(RED, "plain").box(0, 0, 0, 0.15, 0.38, 0.15, { foot: 0 }); b.paint("#fff0c4", "plain").glow(0.9).box(0, 0.07, 0, 0.1, 0.23, 0.156, { foot: 0 }).box(0, 0.07, 0, 0.156, 0.23, 0.1, { foot: 0 }); b.paint(RED, "plain").box(0, 0.13, 0, 0.16, 0.014, 0.16, { foot: 0 }).box(0, 0.21, 0, 0.16, 0.014, 0.16, { foot: 0 }).box(0, 0.38, 0, 0.13, 0.035, 0.13, { taper: 0.6, foot: 0 }); },
++  x_post: (b) => { b.paint(DARK, "plain").cyl(0, 0, 0, 0.065, 0.05, { seg: 8 }); b.paint(RED, "plain").cyl(0, 0.05, 0, 0.055, 0.2, { seg: 8 }).cyl(0, 0.24, 0, 0.07, 0.04, { r2: 0.03, seg: 8 }); },
++  /** Long painted canal boat with flower pots on the roof. */
++  x_narrowboat: (b, p) => {
++    b.move(0, -0.2, 0); const c = ["#2f6a55", "#8a2f38", "#2f4d80", "#c98a2e"][Math.floor(p.seed * 4)]!; hullShape(b, 1.9, 0.32, 0.15, DARK); b.paint(c, "plain").box(0, 0.13, -0.12, 0.25, 0.17, 1.2, { foot: 0, top: { color: lighten(c, 0.25) } }); b.paint(LAMP, "plain").glow(0.9); for (let i = 0; i < 4; i++) b.box(0, 0.18, -0.55 + i * 0.28, 0.256, 0.07, 0.12, { foot: 0 }); b.paint(RED, "plain").box(0, 0.12, 0.5, 0.24, 0.02, 0.06, { foot: 0 });
++    for (const [z, f] of [[-0.4, "#e9637b"], [-0.05, "#f3c14b"], [0.25, "#ef8fa6"]] as const) b.paint("#5b9450", "leaf").box(0, 0.3, z, 0.1, 0.05, 0.1, { foot: 0 }).paint(f, "plain").box(0, 0.345, z, 0.07, 0.03, 0.07, { foot: 0 });
++  },
++  x_warship: (b) => {
++    b.move(0, -0.28, 0); hullShape(b, 4.6, 0.72, 0.36, "#9fb0ba", "#5d7080"); b.paint("#b9c6cc", "bands").box(0, 0.36, 0.2, 0.42, 0.36, 1.2, { floors: 2, bay: 0.25 }).box(0, 0.72, 0.3, 0.32, 0.2, 0.5, { floors: 1, bay: 0.2 }); b.paint("#8fa1ab", "plain"); for (const z of [0, -0.62]) b.cyl(0, 0.6, z, 0.11, 0.52, { seg: 8, capColor: DARK });
++    for (const [z, s] of [[1.25, 1], [0.95, 1], [-1.35, -1]] as const) { b.paint("#a9b8c0", "plain").box(0, 0.36 + (z === 0.95 ? 0.12 : 0), z, 0.3, 0.15, 0.28, { taper: 0.85, foot: 0 }); for (const x of [-0.07, 0.07]) b.beam([x, 0.46 + (z === 0.95 ? 0.12 : 0), z], [x, 0.52 + (z === 0.95 ? 0.12 : 0), z + s * 0.42], 0.035); } b.paint("#8fa1ab", "plain").box(0, 0.9, 0.2, 0.04, 0.95, 0.04, { foot: 0 }).box(0, 1.45, 0.2, 0.36, 0.03, 0.03, { foot: 0 }); jack(b, 0, 0.36, -2.05, 0.5, 0.3);
++  },
++  x_clipper: (b) => { b.move(0, -0.28, 0); hullShape(b, 1.9, 0.5, 0.17, "#f4f2ea", "#2f5d9a"); b.paint("#cfe4ec", "bands").box(0, 0.17, -0.1, 0.42, 0.2, 1.25, { floors: 1, bay: 0.2 }); b.paint("#2f5d9a", "plain").box(0, 0.37, -0.1, 0.45, 0.03, 1.3, { foot: 0 }); b.paint(WHITE, "plain").box(0, 0.4, 0.2, 0.26, 0.1, 0.3, { foot: 0 }); },
++  /** Slim steel footbridge with low side cables that spread like wings. It crosses along z. */
++  x_footbridge: (b) => {
++    const Lz = 5.7, y = (t: number) => 0.06 + 0.5 * (1 - (t / Lz) ** 2), n = 14; for (let i = 0; i < n; i++) { const z0 = -Lz + (2 * Lz * i) / n, z1 = z0 + (2 * Lz) / n, a = y(z0), c = y(z1); b.paint("#dfe4e4", "metal").quad([-0.24, c, z1], [0.24, c, z1], [0.24, a, z0], [-0.24, a, z0]); b.paint(STEEL, "plain").glow(0.4).quad([0.24, c - 0.08, z1], [0.24, a - 0.08, z0], [0.24, a + 0.02, z0], [0.24, c + 0.02, z1]); if (i % 2) b.paint(LAMP, "plain").glow(1).box(0.26, c, z1, 0.04, 0.05, 0.04, { foot: 0 }).box(-0.26, c, z1, 0.04, 0.05, 0.04, { foot: 0 }); }
++    for (const z of [-2.2, 2.2]) { b.paint("#aeb9be", "plain").box(0, -0.6, z, 0.24, 0.9, 0.5, { foot: 0 }); for (const s of [-1, 1]) b.paint(STEEL, "plain").glow(0.4).beam([0, 0.2, z], [s * 0.62, 0.95, z], 0.09, 0.04); } for (const s of [-1, 1]) b.paint("#eef4f5", "plain").glow(0.7).tube(curve(18, (t) => { const z = -Lz + 2 * Lz * t, q = Math.abs(z); return [s * (0.3 + 0.32 * Math.cos((q / Lz) * 1.2)), q < 2.2 ? 0.8 + 0.15 * (q / 2.2) ** 2 : 0.95 - 0.8 * ((q - 2.2) / (Lz - 2.2)), z]; }), 0.028, 4);
++  },
++};
++
++const BRICKS = [STOCK, "#caa06c", BRICK, "#c97a58", "#e0c493", "#a9553f", "#d49a6c"];
++
++export const london: CityStyle = {
++  looks: {
++    old_town: { walls: [...BRICKS, "#f3e9d3", "#eee0c4"], windows: ["london_sash", "london_sash", "london_bands", "london_stucco"], ground: ["london_pub", "london_pub", "london_door"], roof: { gable: 6, mansard: 4 } },
++    shopping: { walls: ["#f3e9d3", "#eee0c4", "#bd5f47", "#c97a58", "#e6d3ac", "#f6efe0"], windows: ["london_stucco", "london_bands", "london_stucco"], ground: ["london_pub"], roof: { mansard: 7, gable: 3, flat: 1 } },
++    business: { walls: ["#efe4cd", "#e3d3b4", "#dfe2df", "#c97a58"], windows: ["london_stucco", "london_bands", "grid"], ground: ["london_pub", "arcade"], roof: { flat: 5, mansard: 3 } },
++    university: { walls: ["#b8624a", "#a9553f", STOCK, "#c97a58", "#efe4cd"], windows: ["london_bands", "london_sash", "london_sash"], ground: ["london_door", "london_door", "arcade"], roof: { gable: 7, mansard: 3 } },
++    residential: { walls: [STOCK, "#caa06c", BRICK, "#e0c493", "#f6efe0", "#f3e9d3", "#a9553f", "#c97a58"], windows: ["london_sash", "london_sash", "london_sash", "london_stucco"], ground: ["london_door"], roof: { gable: 8, mansard: 3 } },
++  },
++  roofs: ["#6d7683", "#7d828b", "#5f6a78", "#857f80", "#747c84", "#9a7566"], roofLayer: "slate",
++  flats: ["#b3aea6", "#a5a29d", "#c1b8aa"],
++  towers: { layers: ["glass", "glass", "glass_dark", "bands", "grid"], walls: ["#e3ecee", "#d3dfe4", "#c6d8de", "#eee6d6"], crowns: ["#eef1ee", "#c9d8dc", "#dfe6e6"] },
++  trim: WHITE,
++  accents: [RED, "#2f5f52", "#33507f", "#e0a83c", "#7c2f45"],
++  ground: { asphalt: "#7d7d82", paving: "#d3cdc0", plaza: "#e2d9c7", cobble: "#bdb4a6", lawn: "#8fc063", grass: "#7db556", forest: "#669c4c", sand: "#e8d8b0", dirt: "#cdb68e", dock: "#b7b0a4", quay: "#dcd5c6", line: "#f6f0e2" },
++  leaves: { tree: LEAVES, tree2: ["#5a8a3e", "#a9c860"], cypress: ["#2f6547", "#5f9463"], palm: ["#4d8a4a", "#a0c667"], pine: ["#3c7550", "#7fb06a"], bush: ["#4c8848", "#93c062"] },
++  water: { deep: "#6b95ab", shallow: "#a8c9cf" },
++  sun: "#fff0d8",
++  sky: "#d3e3ea",
++  touch: (b, lot, { w, d, h }, r) => {
++    if (lot.form === "tower") { if (r.chance(0.4)) b.paint(LAMP, "plain").glow(0.9).box(0, h + 0.1, 0, w * 0.34, 0.12, d * 0.34, { foot: 0 }); return; }
++    if (lot.form === "hall" || lot.form === "campus") return;
++    const wall = r.pick([STOCK, BRICK, "#caa06c"]), low = lot.form === "villa";
++    // Party-wall chimneys: a tall stack at one end, often at both.
++    const len = Math.min(0.62, d * 0.42), rise = low ? 0.5 : 0.5 + Math.min(w, d) * 0.12;
++    stack(b, w / 2 - 0.09, h - 0.06, -d * 0.08, len, rise, wall); if (w > 1.05 && r.chance(0.75)) stack(b, -w / 2 + 0.09, h - 0.06, -d * 0.08, len, rise, wall);
++    // A front door in a bright colour under a white porch on two columns.
++    if ((lot.district === "residential" || lot.district === "university") && r.chance(0.5)) {
++      const x = -w * 0.22; b.paint(r.pick(["#2f5f52", RED, "#33507f", "#e0a83c", "#2c313b", "#7c2f45"]), "plain").box(x, 0, d / 2 + 0.012, 0.17, 0.27, 0.014, { foot: 0, skip: "bl" });
++      b.paint(WHITE, "plain").box(x, 0.3, d / 2 + 0.08, 0.3, 0.04, 0.16, { foot: 0, skip: "bl" }); for (const s of [-0.12, 0.12]) b.box(x + s, 0, d / 2 + 0.13, 0.035, 0.3, 0.035, { foot: 0, skip: "bl" });
++    }
++  },
++  props: PROPS,
++  vehicles: [
++    { kind: "double_decker", color: RED, weight: 9 }, { kind: "taxi", color: "#2b2f38", weight: 5 }, { kind: "car", color: "#e9e6de", weight: 2 }, { kind: "car", color: "#33507f", weight: 2 }, { kind: "car", color: "#8b9298", weight: 1 }, { kind: "van", color: "#f1ece0", weight: 1 },
++  ],
++};
+diff --git a/packages/plan/src/cities/london.ts b/packages/plan/src/cities/london.ts
+index 90c6e2f..adc8747 100644
+--- a/packages/plan/src/cities/london.ts
++++ b/packages/plan/src/cities/london.ts
+@@ -28,16 +28,16 @@ function finish(d: PlanDraft): void {
+   const sq = on("x_column", "Column");
+   for (const s of [-1, 1]) put(d, "fountain", sq.x + s * sq.w * 0.3, sq.z + sq.d * 0.24, 0, 0.8);
+   // Glass towers in odd shapes: the City, the point across the river, the docks.
+-  const tower = (kind: PropKind, x: number, z: number) => { const l = take(d, x, z, 2.6); clear(d, l.x, l.z, 0.4); put(d, kind, l.x, l.z, 0, Math.min(l.w, l.d) / 3); };
+-  tower("x_gherkin", 26, -10); tower("x_wedge", 32, -15); tower("x_walkie", 21, -13); tower("x_shard", 27, 14.5); tower("x_lift", 27, -20);
+-  tower("x_canary", 53, -12); tower("x_slab", 49, -11); tower("x_slab", 57, -11);
++  const tower = (kind: PropKind, x: number, z: number, s = 1) => { clear(d, x, z, 1.5 * s); put(d, kind, x, z, 0, s); };
++  tower("x_gherkin", 25.4, -9.4); tower("x_wedge", 28.2, -13.6); tower("x_walkie", 25.2, -16.6); tower("x_lift", 28.2, -20.8); tower("x_slab", 25.2, -23.6, 0.9); tower("x_shard", 34.2, 13.2);
++  tower("x_slab", 46.9, -13.9, 0.95); tower("x_canary", 50, -13.9); tower("x_slab", 54.2, -13.9, 0.95); tower("x_slab", 57.8, -13.9, 0.95); tower("x_slab", 47, -22.8, 0.9); tower("x_slab", 54.4, -22.8, 0.9); tower("x_slab", 54.3, -0.9, 0.85); tower("x_slab", 57.9, -0.6, 0.85);
+ 
+   // Curved terraces on both sides of the shopping street, with gaps where streets cross.
+   const curve = smooth(CURVE, false).map(toXZ), street = d.roads.filter((q) => q.kind === "street" || q.kind === "avenue");
+   keepOnly(d.lots, (l) => { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]] as const) if (lineDist(l.x + (a * l.w) / 2, l.z + (b * l.d) / 2, curve) < 2.75) return false; return true; });
+   for (const side of [-1, 1]) along(curve, side * 1.95, 1.42, (x, z, dir) => {
+     if (street.some((q) => segDist(x, z, q.pts[0]!, q.pts[1]!).d < q.width / 2 + 0.72)) return;
+-    clear(d, x, z, 0.72); put(d, "x_terrace", x, z, dir + (side > 0 ? -Math.PI / 2 : Math.PI / 2));
++    clear(d, x, z, 0.72); put(d, "x_terrace", x, z, dir + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
+   });
+   const lights = take(d, -11.4, -6.6, 1.2); put(d, "x_lights", lights.x, lights.z, 0, Math.min(1.5, Math.min(lights.w, lights.d) / 1.7));
+ 
+@@ -65,7 +65,7 @@ export const london: CitySpec = {
+   city: "london",
+   seed: 7108,
+   w: 124, h: 142,
+-  start: at(-4.2, 17.6),
++  start: at(-4.2, 15.6),
+   // The first line of each direction runs exactly onto the bascule bridge and past the clock tower.
+   grid: { x: [5.2, 7.8], z: [4.8, 6.8], street: 0.95, avenueEvery: 4, avenue: 1.6, offset: [38, 22.5] },
+   water: [
+@@ -73,7 +73,7 @@ export const london: CitySpec = {
+     { kind: "river", pts: CANAL, width: 1.75 },
+     { kind: "lake", at: at(-56.5, -16.4), rx: 2.6, ry: 1.9 },
+     // The bent lake in the big park and the boating lake in the northern one.
+-    { kind: "river", pts: [at(-52, -5.4), at(-47.5, -3.6), at(-44.4, 1.4), at(-39.6, 4.4), at(-33, 5.2)], width: [1.4, 3, 3.8, 4, 2] },
++    { kind: "river", pts: [at(-51, -1.4), at(-46.6, -1), at(-43.6, 1.6), at(-39.4, 4.3), at(-32.8, 3.9)], width: [1.1, 2.2, 3.4, 3, 1.7] },
+     { kind: "river", pts: [at(-35, -40), at(-33.4, -36), at(-34, -32), at(-30.4, -30.6)], width: [1.2, 2.6, 2.4, 1.4] },
+     { kind: "river", pts: [at(-20.5, 18.6), at(-16, 17.8), at(-12, 19)], width: [1.2, 1.9, 1.3] },
+     // Docks.
+@@ -84,35 +84,38 @@ export const london: CitySpec = {
+     { district: "old_town", at: at(-5, 6), r: 1.2, floors: [3, 5], mix: { perimeter: 8, plaza: 0.5, park: 0.5, plots: 1 } },
+     { district: "old_town", at: at(17, 21), r: 0.85, floors: [2, 4], mix: { perimeter: 8, plaza: 0.5, park: 0.6, plots: 1, rows: 0.6 } },
+     { district: "shopping", at: at(-21, -13), r: 1.1, floors: [4, 6], mix: { perimeter: 7, park: 0.8, mall: 1, plots: 1 } },
+-    { district: "business", at: at(27, -13), r: 1, floors: [4, 13], mix: { towers: 5, perimeter: 2.6, plaza: 0.5, plots: 1.2 } },
++    { district: "business", at: at(27, -13), r: 1.22, floors: [4, 12], mix: { towers: 3.4, perimeter: 4.2, plaza: 0.3, plots: 1.6 } },
+     { district: "business", at: at(54, -12), r: 0.72, floors: [8, 17], mix: { towers: 8, plaza: 0.7, plots: 0.6 } },
+     { district: "university", at: at(6, -24), r: 1.05, floors: [3, 5], mix: { perimeter: 6, campus: 1.6, park: 1.5, plots: 1 } },
+     { district: "residential", at: at(-48, 25), r: 1.1, floors: [3, 4], mix: { perimeter: 6, garden: 1, park: 1, plots: 0.8 } },
+     { district: "residential", at: at(-8, -62), r: 1.1, floors: [2, 4], mix: { perimeter: 4, garden: 3, park: 0.8, plots: 0.8 } },
+     { district: "residential", at: at(33, -48), r: 1.15, floors: [2, 4], mix: { perimeter: 5, garden: 2.4, park: 0.9, plots: 0.8, estate: 0.5 } },
+     { district: "residential", at: at(14, 48), r: 1.15, floors: [2, 3], mix: { perimeter: 4, garden: 3.4, park: 0.7, plots: 0.8, estate: 0.5 } },
++    { district: "residential", at: at(74, 14), r: 1.1, floors: [2, 4], mix: { perimeter: 5, garden: 2, park: 0.8, plots: 0.8 } },
+   ],
+   parks: [
+-    { at: at(-42, 1), w: 31, d: 17, trees: 30, species: ["tree", "tree2", "tree"], name: "Big park", paths: [[at(-57, 6), at(-49, 5), at(-43, 7.6), at(-36, 8.4), at(-27, 3)], [at(-57, -6), at(-49, 0.4), at(-45, 6), at(-43, 9.4)], [at(-41, -7.4), at(-37, -1), at(-33, 1.6), at(-27, 1)], [at(-30, -7.4), at(-31, 0), at(-28, 9.4)]],
+-      extras: [{ kind: "boat", at: at(-42, 3), rot: 1 }, { kind: "boat", at: at(-39, 4.6), rot: 2.2 }, { kind: "boat", at: at(-44.8, -0.4), rot: 0.3 }, { kind: "x_bandstand", at: at(-34, -3.6) }] },
+-    { at: at(-27, -36), w: 21, d: 22, trees: 34, species: ["tree", "tree2", "tree"], name: "North park", paths: [[at(-37, -28), at(-29, -28), at(-22, -34), at(-17.4, -41)], [at(-26, -46), at(-27, -40), at(-23, -35), at(-22, -26)], [at(-28.4, -36), at(-26, -33.6), at(-23.6, -36), at(-26, -38.4), at(-28.4, -36)]],
+-      extras: [{ kind: "x_bandstand", at: at(-26, -36) }, { kind: "boat", at: at(-33.6, -34), rot: 0.4 }, { kind: "hill", at: at(-33, -44), s: 0.55 }] },
+-    { at: at(-15.5, 18.6), w: 11, d: 6, trees: 34, name: "Palace park", paths: [[at(-21, 16), at(-15, 15.8), at(-10, 16)]] },
+-    { at: at(-19, 58.5), w: 13, d: 9, trees: 44, name: "River park", paths: [[at(-25, 56), at(-19, 58), at(-13, 57)]], pond: { at: at(-20, 60), rx: 2, ry: 1 } },
+-    { at: at(37, 43), w: 20, d: 15, trees: 40, name: "South park", paths: [[at(27, 40), at(34, 42), at(47, 38)], [at(38, 50), at(36, 43), at(39, 36)]], extras: [{ kind: "hill", at: at(35, 45.4), s: 0.7 }, { kind: "x_observatory", at: at(35, 45.4) }] },
+-    { at: at(31, -52), w: 15, d: 13, trees: 40, name: "East park", paths: [[at(24, -50), at(31, -52), at(38, -49)]], pond: { at: at(32, -55), rx: 2.6, ry: 1.3 } },
+-    { at: at(-13, -78), w: 24, d: 13, trees: 60, ground: "forest", name: "Heath", paths: [[at(-24, -76), at(-13, -78), at(-2, -74)]], pond: { at: at(-10, -80), rx: 2.8, ry: 1.2, turn: 0.4 } },
+-    square(15, -7.6, 7, 6, "plaza", "Cathedral", 14), square(32, -5.4, 6, 6, "lawn", "Castle", 6), square(-24.4, 18.6, 6, 6, "plaza", "Palace"),
+-    square(-5, 56, 8, 7, "lawn", "Power station", 14), square(14.6, 13.6, 6, 5, "lawn", "Gallery", 14), square(5, -17, 6, 6, "plaza", "Museum", 6),
+-    square(9, -32, 7, 6, "plaza", "Station"), square(-45, 14.6, 6, 5, "lawn", "Hall", 14), square(11, 45, 8, 7, "lawn", "Oval"), square(-6, 8.6, 6, 5, "plaza", "Column", 8),
++    // Paths end at the streets around the park.
++    { at: at(-42, 1), w: 31, d: 17, trees: 62, species: ["tree", "tree2", "tree"], name: "Big park", paths: [[at(-53.6, 7), at(-49, 5.6), at(-43, 7.6), at(-36, 8), at(-30, 5.6), at(-23.7, 3.4)], [at(-53.6, 1.6), at(-49.6, 2.6), at(-46, 6), at(-43.4, 9.2)], [at(-40, -3.1), at(-37, -1), at(-33, 1.2), at(-27, 0.4), at(-23.7, -0.6)], [at(-30, -3.1), at(-31, 1), at(-29.4, 6), at(-28, 9.2)]],
++      extras: [{ kind: "boat", at: at(-42, 3), rot: 1 }, { kind: "boat", at: at(-39, 4.4), rot: 2.2 }, { kind: "boat", at: at(-45.4, 1), rot: 0.3 }, { kind: "x_bandstand", at: at(-33.4, -1.7) }] },
++    { at: at(-27, -36), w: 21, d: 22, trees: 60, species: ["tree", "tree2", "tree"], name: "North park", paths: [[at(-37.9, -28.4), at(-29, -28), at(-22, -34), at(-16.2, -41)], [at(-25.6, -45.9), at(-26, -41), at(-26, -38.2)], [at(-25.2, -34), at(-23.4, -31), at(-22, -26.2)],
++      Array.from({ length: 13 }, (_, i) => at(-26 + Math.cos((i / 6) * Math.PI) * 2.2, -36 + Math.sin((i / 6) * Math.PI) * 2.2))],
++      extras: [{ kind: "x_bandstand", at: at(-26, -36) }, { kind: "boat", at: at(-33.6, -34), rot: 0.4 }, { kind: "hill", at: at(-33, -44), s: 0.42 }] },
++    { at: at(-15.5, 18.6), w: 11, d: 6, trees: 34, name: "Palace park", paths: [[at(-22.1, 20.7), at(-15.5, 20.9), at(-9, 20.4)]] },
++    { at: at(-19, 58.5), w: 13, d: 9, trees: 44, name: "River park", paths: [[at(-22.1, 62.8), at(-19, 62.2), at(-16.2, 63)]], pond: { at: at(-19.2, 59.6), rx: 1.8, ry: 1 } },
++    { at: at(37, 43), w: 20, d: 15, trees: 46, name: "South park", paths: [[at(30.8, 41), at(35, 41.4), at(44.3, 38.6)], [at(39.4, 49.7), at(38.8, 44), at(39, 37)]], extras: [{ kind: "hill", at: at(35, 45.4), s: 0.7 }, { kind: "x_observatory", at: at(35, 45.4), s: 0.7 }] },
++    { at: at(31, -52), w: 15, d: 13, trees: 46, name: "East park", paths: [[at(23.7, -50.4), at(31, -51.4), at(37.2, -49.4)]], pond: { at: at(32, -55), rx: 2.6, ry: 1.3 } },
++    { at: at(-13, -78), w: 24, d: 13, trees: 60, ground: "forest", name: "Heath", paths: [[at(-22.1, -76.2), at(-13, -76.8), at(-2.3, -75.6)]], pond: { at: at(-10, -79), rx: 2.4, ry: 0.9, turn: 0.4 } },
++    square(18.9, -7.8, 7.7, 6.3, "plaza", "Cathedral", 5), square(34, -7.8, 6.4, 6.3, "lawn", "Castle"), square(-24.4, 18.6, 6, 6, "plaza", "Palace"),
++    square(-5, 56, 8, 7, "lawn", "Power station", 14), square(18.9, 13, 7.7, 5.6, "lawn", "Gallery", 9), square(1.8, -15, 6.2, 6.3, "plaza", "Museum"),
++    square(9, -32, 7, 6, "plaza", "Station"), square(-45, 14.6, 6, 5, "lawn", "Hall", 14), square(11, 45, 8, 7, "lawn", "Oval"), square(-6, 8.6, 6, 5, "plaza", "Column"),
+     square(58, 27, 8, 7, "plaza", "Dome"),
+   ],
+-  areas: [{ poly: rect(8.6, 13.4, 12.6, 21.2), ground: "grass", lift: 0.07, name: "Wheel garden" }],
++  areas: [{ poly: Array.from({ length: 10 }, (_, i) => at(10.1 + Math.cos((i / 5) * Math.PI) * 2.3, 17.2 + Math.sin((i / 5) * Math.PI) * 4)), smooth: true, ground: "lawn", lift: 0.065, name: "Wheel garden" }],
+   boulevards: [{ pts: CURVE, width: 1.5 }],
+   bridges: [
+     { a: at(-34, 38.6), b: at(-34, 49.6), width: 1.3, style: "stone", snap: true }, { a: at(-20, 41.6), b: at(-20, 52.8), width: 1.3, style: "arch", snap: true },
+     { a: at(-5.4, 39.4), b: at(6, 39.4), width: 1.3, style: "flat", snap: true }, { a: at(-3, 22.5), b: at(6.4, 22.5), width: 1.6, style: "stone", name: "Clock bridge" },
+-    { a: at(7.6, 1), b: at(7.6, 14), width: 1.3, style: "arch", snap: true }, { a: at(23.4, -2.4), b: at(23.4, 9.8), width: 1.5, style: "flat", snap: true },
++    { a: at(7.6, 1), b: at(7.6, 14), width: 1.3, style: "stone", snap: true }, { a: at(23.4, -2.4), b: at(23.4, 9.8), width: 1.5, style: "flat", snap: true },
+     // The monument stands on an ordinary bridge, so that the traffic can use it.
+     { a: at(38, -2.6), b: at(38, 11.6), width: 1.5, style: "flat", name: "Bascule bridge" },
+   ],
