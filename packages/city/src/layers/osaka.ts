@@ -22,6 +22,8 @@ export const osaka = {
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; disc(t, 96 + Math.cos(a) * 9.5, 64 + Math.sin(a) * 9.5, 7, w); } disc(t, 96, 64, 5, "#ffd05c");
     t.shape((c) => { c.moveTo(96, 121); c.arc(96, 121, 29, Math.PI * 1.17, Math.PI * 1.83); c.closePath(); }, w); for (const a of [1.3, 1.5, 1.7]) t.line([[96, 121], [96 + Math.cos(Math.PI * a) * 28, 121 + Math.sin(Math.PI * a) * 28]], 2, "#e06a5a");
   },
+  /** Colour of the canal; hides the vertex tint so that only its glow is seen at night. */
+  osaka_ripple: (t) => { t.solid(0, 0, T, T, "#7dd0cd"); },
   /** Wooden town house: dark lattice with lit paper behind it. */
   osaka_lattice: (t) => {
     t.tint(0, 0, T, T, 0.96); t.grain(0.05, 4);
@@ -48,12 +50,5 @@ export const osaka = {
   osaka_kawara: (t) => {
     for (let k = 0; k < 8; k++) { const x = k * 16; t.tint(x, 0, 16, T, 0.86); t.tint(x + 3, 0, 8, T, 0.98); t.tint(x + 5, 0, 3, T, 1); t.tint(x + 12, 0, 3, T, 0.68); }
     for (let y = 0; y < T; y += 21.3) t.tint(0, y, T, 2.4, 0.72);
-  },
-  /** Big screen: a red sun, a mountain and waves, with a frame of small lamps. */
-  osaka_screen: (t) => {
-    t.solid(0, 0, T, T, t.down(0, 100, "#3a4fa8", "#ffb27d")); disc(t, 82, 46, 24, "#ff5d55");
-    t.shape((c) => { c.moveTo(0, 96); c.lineTo(38, 40); c.lineTo(52, 40); c.lineTo(100, 96); c.closePath(); }, "#5665b8"); t.shape((c) => { c.moveTo(29, 53); c.lineTo(38, 40); c.lineTo(52, 40); c.lineTo(64, 54); c.lineTo(53, 50); c.lineTo(46, 58); c.lineTo(38, 50); c.closePath(); }, "#fff6ea");
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 5; i++) { disc(t, i * 32 + (k % 2) * 16, 100 + k * 12, 17, ["#fff2dc", "#6fd0dc", "#fff2dc"][k]!); disc(t, i * 32 + (k % 2) * 16, 101 + k * 12, 13, ["#46a7c4", "#2f7fae", "#2b6596"][k]!); }
-    for (let i = 0; i < 8; i++) for (const [x, y] of [[i * 16 + 6, 1], [i * 16 + 6, 122], [1, i * 16 + 6], [122, i * 16 + 6]] as const) t.solid(x, y, 5, 5, "#fff3b0");
   },
 } satisfies Record<string, Paint>;

@@ -48,13 +48,15 @@ function canal(d: PlanDraft): void {
     const next = zs[i + 1];
     if (!next) return;
     const from = l.at + l.w / 2 + 0.34, to = next.at - next.w / 2 - 0.34;
-    plots(d, from, to, 1.5, 2.2).forEach(([z, w], k) => addLot(d, { id: `canal${i}.${k}`, x: 14.75, z, w: 2.5, d: w - 0.04, face: 1, district: "old_town", form: "block", floors: d.rand.int(5, 8), prime: 0.95 }));
-    plots(d, from, to, 1.4, 2.4).forEach(([z, w], k) => addLot(d, { id: `quay${i}.${k}`, x: 23.35, z, w: 2.6, d: w - 0.04, face: 1, district: "old_town", form: "row", floors: d.rand.int(2, 3), prime: 0.8 }));
+    plots(d, from, to, 1.5, 2.2).forEach(([z, w], k) => addLot(d, { id: `canal${i}.${k}`, x: 14.75, z, w: 2.5, d: w - 0.04, face: 1, district: "shopping", form: "block", floors: d.rand.int(5, 8), prime: 0.95 }));
+    plots(d, from, to, 1.9, 2.9).forEach(([z, w], k) => addLot(d, { id: `quay${i}.${k}`, x: 23.35, z, w: 2.6, d: w - 0.04, face: 1, district: "old_town", form: "row", floors: d.rand.int(2, 3), prime: 0.8 }));
     for (let z = from; z < to; z += 2.1) { put(d, "x_quaylights", 16.95, z + 0.5, 0); put(d, "x_quaylights", 21.05, z + 0.5, 0); put(d, "lamp", 16.5, z + 1.4, Math.PI / 2); put(d, "lamp", 21.5, z + 0.2, -Math.PI / 2); }
+    for (let z = from - 0.2; z < to; z += 0.68) put(d, "x_glimmer", 17.35 + hash2(i, Math.round(z * 9)) * 0.3, z, 0, z + 2.6 < next.at - next.w / 2 ? 1.1 : 0.6);
     if (i % 2 === 0) put(d, "x_cruise", 18.2 + (i % 3) * 0.7, (from + to) / 2, i % 4 ? 0 : Math.PI);
   });
   // The short canal from the river: a quiet quay with cherry trees on both sides.
   for (let x = -6; x < 24; x += 1.5) for (const z of [-16.75, -12.65]) if (d.shore(x, z) > 0.4) put(d, Math.round(x / 1.5) % 4 === 0 ? "lamp" : "tree2", x, z, z < -14 ? 0 : Math.PI, Math.round(x / 1.5) % 4 === 0 ? 1 : 0.8);
+  for (let x = -5; x < 12; x += 1.5) if (d.shore(x, -15.8) < 0) put(d, "x_glimmer", x, -15.9, 0, 0.7);
   put(d, "x_cruise", 3, -14.7, Math.PI / 2);
 }
 
@@ -116,6 +118,27 @@ function harbour(d: PlanDraft): void {
   for (let i = 0; i < 7; i++) put(d, "pine", 10.2 + (i % 2) * 0.8, 68.4 + i * 1.3);
 }
 
+/** Lamps under the blossom: in the evening the cherry trees shine. */
+function blossomLight(d: PlanDraft): void {
+  const lit: Vec[] = [];
+  for (const p of [...d.props]) {
+    if (p.kind !== "tree2" || p.z > -17 || p.x < -26 || p.x > 19 || lit.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 2.1)) continue;
+    const x = p.x + 0.42, z = p.z + 0.42;
+    if (d.shore(x, z) < 0.35 || d.roads.some((r) => r.pts.length === 2 && Math.abs((r.pts[0]![0] === r.pts[1]![0] ? x - r.pts[0]![0] : z - r.pts[0]![1])) < r.width / 2 + 0.1 && (r.pts[0]![0] === r.pts[1]![0] || r.pts[0]![1] === r.pts[1]![1]))) continue;
+    lit.push([p.x, p.z]); put(d, "lamp", x, z, Math.PI / 4);
+  }
+  // Around the inner moat, and lanterns over the way to the gate.
+  for (let k = -50; k <= -40; k += 3.3) put(d, "lamp", 14.7, k, -Math.PI / 2);
+  for (let k = -2; k <= 12; k += 3.5) if (Math.abs(k - 5) > 1.4) put(d, "lamp", k, -36.4, 0);
+}
+
+/** Food stalls where people stroll: under the tower, on the pier, before the temple and the castle. */
+function stalls(d: PlanDraft): void {
+  for (const [x, z, a] of [[-2.8, 54, 1], [-2.8, 52.4, 1], [0.6, 57, 0], [4.4, 57, 0], [TEMPLE.x - 4.6, TEMPLE.z + 5.6, 0], [TEMPLE.x - 2.6, TEMPLE.z + 5.6, 0], [CASTLE.x - 3, -31, 0], [CASTLE.x + 3, -31, 0], [50.6, 9, 1], [50.6, 10.6, 1]] as const) {
+    keepOnly(d.props, (p) => Math.hypot(p.x - x, p.z - z) > 0.8); put(d, "x_stall", x, z, (a * Math.PI) / 2);
+  }
+}
+
 /** Outer works of the castle: gate, corner turrets and white walls along the moat. */
 function castleGrounds(d: PlanDraft): void {
   const F = CASTLE.z + 10.9, R = CASTLE.x + 9.9;
@@ -128,9 +151,11 @@ function castleGrounds(d: PlanDraft): void {
 /** Narrow houses side by side, lanterns over the lanes and small shrines: the streets around the lucky tower. */
 function oldStreets(d: PlanDraft): void {
   const extra: Lot[] = [];
+  // More blossom between the wooden houses.
+  for (const p of d.props) if (p.kind === "tree" && p.x > 24 && p.z < 46 && hash2(Math.round(p.x * 13), Math.round(p.z * 17)) < 0.45) p.kind = "tree2";
   keepOnly(d.lots, (l) => {
     const along = l.face % 2 ? l.d : l.w;
-    if (l.form !== "row" || (l.district !== "old_town" && l.district !== "residential") || along < 1.36 || l.id.startsWith("quay") || l.seed > (l.face > 1 ? 0.75 : 0.42)) return true;
+    if (l.form !== "row" || (l.district !== "old_town" && l.district !== "residential") || along < 1.36 || l.id.startsWith("quay") || (l.size === "l" && l.seed > 0.12) || l.seed > (l.face > 1 ? 0.75 : 0.42)) return true;
     for (const s of [-1, 1]) { const o = (s * along) / 4, w = along / 2 - 0.02; extra.push({ ...l, id: `${l.id}${s < 0 ? "a" : "b"}`, x: l.face % 2 ? l.x : l.x + o, z: l.face % 2 ? l.z + o : l.z, w: l.face % 2 ? l.w : w, d: l.face % 2 ? w : l.d, size: "s", play: false, corner: false, seed: hash2(Math.round(l.seed * 1e6), s + 2), floors: Math.max(1, l.floors + (s > 0 ? 0 : l.seed > 0.2 ? 1 : -1)) }); }
     return false;
   });
@@ -174,15 +199,15 @@ export const osaka: CitySpec = {
     { district: "old_town", at: g(30, 14), r: 1.05, floors: [2, 4], mix: { perimeter: 9, plaza: 0.15, plots: 0.6 } },
     { district: "shopping", at: g(4, 6), r: 0.95, floors: [3, 7], mix: { perimeter: 6, rows: 1.4, mall: 0.7, plaza: 0.2, plots: 0.7 } },
     { district: "shopping", at: g(8, 38), r: 0.6, floors: [2, 4], mix: { mall: 3, plots: 2, perimeter: 3 } },
-    { district: "business", at: g(-36, 6), r: 1.2, floors: [9, 27], mix: { towers: 9, perimeter: 2, plaza: 0.2, plots: 0.6 } },
+    { district: "business", at: g(-36, 6), r: 1.2, floors: [13, 48], mix: { towers: 12, perimeter: 1.2, plaza: 0.2, plots: 0.6 } },
     { district: "university", at: g(-44, -36), r: 1.1, floors: [2, 5], mix: { campus: 2.4, perimeter: 4, park: 0.5, plots: 0.8 } },
     { district: "residential", at: g(54, 6), r: 1.25, floors: [1, 3], mix: { perimeter: 6, garden: 2, estate: 0.8, park: 0.3, plots: 0.9 } },
     { district: "residential", at: g(28, -42), r: 0.9, floors: [1, 4], mix: { perimeter: 5, garden: 2, estate: 1.4, plots: 0.6 } },
   ],
   parks: [
-    { poly: rect(-5.9, -65.3, 18.3, -30.4), smooth: false, trees: 44, species: ["tree2", "tree2", "tree2", "tree", "pine"], paths: [onGrid([[5, -30.6], [5, -34], [5, -37.6]]), onGrid([[-4.9, -36], [5, -36.1], [14.6, -36.1]]), onGrid([[14.7, -36.4], [14.8, -46], [14.7, -56.4], [5, -56.6], [-4.9, -56.4]])], name: "Castle park" },
-    { poly: rect(-25.7, -98, -17, -24.7), smooth: false, trees: 40, species: ["tree2", "tree2", "tree"], name: "Cherry bank" },
-    { poly: rect(-17, -98, -6.9, -24.7), smooth: false, trees: 40, species: ["tree2", "tree2", "tree"] },
+    { poly: rect(-5.9, -65.3, 18.3, -30.4), smooth: false, trees: 84, species: ["tree2", "tree2", "tree2", "tree", "pine"], paths: [onGrid([[5, -30.6], [5, -34], [5, -37.6]]), onGrid([[-4.9, -36], [5, -36.1], [14.6, -36.1]]), onGrid([[14.7, -36.4], [14.8, -46], [14.7, -56.4], [5, -56.6], [-4.9, -56.4]])], name: "Castle park" },
+    { poly: rect(-25.7, -98, -17, -24.7), smooth: false, trees: 72, species: ["tree2", "tree2", "tree"], name: "Cherry bank" },
+    { poly: rect(-17, -98, -6.9, -24.7), smooth: false, trees: 72, species: ["tree2", "tree2", "tree"] },
     { poly: rect(0.9, 6.7, 6.1, 24.3), smooth: false, trees: 46, species: ["tree", "tree", "tree2"], paths: [onGrid([[3.5, 7], [3.2, 15], [3.6, 24]])], extras: [{ kind: "fountain", at: g(3.4, 15.4) }], name: "Long park" },
     { poly: rect(45.8, 6.7, 52.1, 24.3), smooth: false, trees: 46, species: ["tree", "tree2", "pine"], paths: [onGrid([[46, 16.6], [49, 16.9], [52, 16.4]]), onGrid([[49, 16.9], [48.8, 20], [49.4, 24]])], name: "Pond park" },
     { poly: rect(60, 0.9, 78.7, 17.8), smooth: false, trees: 34, species: ["tree", "pine", "tree2"], name: "Keyhole tomb" },
@@ -212,7 +237,7 @@ export const osaka: CitySpec = {
     { kind: "x_skygate", at: g(-43.6, 15.2) }, { kind: "x_kofun", at: g(KOFUN.x, KOFUN.z) }, { kind: "x_footbridge", at: g(6.6, -14.7), rot: 0, s: 4.4 }, { kind: "x_redbridge", at: g(48.9, 12), rot: 0 },
   ],
   finish: (d) => {
-    canal(d); railway(d); island(d); temple(d); harbour(d); castleGrounds(d); oldStreets(d);
+    canal(d); railway(d); island(d); temple(d); harbour(d); castleGrounds(d); oldStreets(d); blossomLight(d); stalls(d);
     // The covered shopping street: no cars, a glass roof over every stretch between two side streets.
     cutStreet(d, "z", -6.1, -6.4, 12.7);
     for (const [a, b] of [[-5.9, -0.9], [0.9, 6.1], [7.1, 12.2]] as const) { d.areas.push({ poly: [[a, -6.62], [b, -6.62], [b, -5.58], [a, -5.58]], ground: "plaza", lift: 0.07 }); put(d, "x_arcade", (a + b) / 2, -6.1, Math.PI / 2, b - a - 0.3); }

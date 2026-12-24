@@ -4,16 +4,16 @@ import type { ModelFn } from "../models/types";
 import { DARK, GOLDEN, RED, WHITE, curved, lantern, noble, torii } from "../styles/osaka";
 import { disc, octo } from "./shapes";
 
-const COPPER = "#4c8b78", GRANITE = "#b8ae9c";
+const COPPER = "#4c8b78", GRANITE = "#c2b295";
 
 /** Pointed gable that sits on a sloping roof, facing +z. */
 function dormer(b: MeshBuilder, x: number, y: number, z: number, w: number, d: number, h: number): void {
-  b.paint(COPPER, "osaka_kawara").gable(x, y, z - d / 2, w, d, h, { axis: "z", over: 0.09, wall: WHITE });
+  b.paint(COPPER, "osaka_kawara").glow(0.2).gable(x, y, z - d / 2, w, d, h, { axis: "z", over: 0.09, wall: WHITE });
   b.paint(GOLDEN, "plain").glow(0.55); for (const s of [-1, 1]) b.beam([x + s * (w / 2 + 0.07), y - 0.05, z + 0.1], [x, y + h + 0.03, z + 0.1], 0.05); b.box(x, y + h * 0.3, z + 0.04, w * 0.16, h * 0.28, 0.04, { foot: 0 }).box(x, y + h, z + 0.08, 0.08, 0.16, 0.08, { foot: 0 });
 }
 /** White wall with dark shutters (or the dark and gold top floor) on the two sides one can see. */
 function storey(b: MeshBuilder, y: number, w: number, d: number, h: number, dark = false): void {
-  b.paint(dark ? "#33404a" : WHITE, "plain").glow(dark ? 0.1 : 0.3).box(0, y, 0, w, h, d, { foot: 0.06 });
+  b.paint(dark ? "#33404a" : WHITE, "plain").glow(dark ? 0.1 : 0.48).box(0, y, 0, w, h, d, { foot: 0.06 });
   const row = (len: number, z: number) => {
     const n = Math.round(len / 0.62);
     for (let i = 0; i < n; i++) {
@@ -29,29 +29,29 @@ function storey(b: MeshBuilder, y: number, w: number, d: number, h: number, dark
 const castle: ModelFn = (b) => {
   // Inner court: eight-sided stone terrace with a low wall, pines and cherry trees.
   const court = (r: number): [number, number][] => { const k = r - 1.7; return [[-k, -r], [k, -r], [r, -k], [r, k], [k, r], [-k, r], [-r, k], [-r, -k]]; };
-  b.paint(GRANITE, "stone").prism(court(5.7), -0.1, 0.35, { foot: 0.2, top: { color: "#d9cfb9", layer: "gravel" } });
+  b.paint(GRANITE, "stone").glow(0.16).prism(court(5.7), -0.1, 0.35, { foot: 0.2, top: { color: "#d9cfb9", layer: "gravel" } });
   const c = court(5.5);
   for (let i = 0; i < 8; i++) {
     const [ax, az] = c[i]!, [ex, ez] = c[(i + 1) % 8]!, parts = i === 4 ? [[0, 0.38], [0.62, 1]] as const : [[0, 1]] as const;
-    for (const [s, e] of parts) { const x0 = ax + (ex - ax) * s, x1 = ax + (ex - ax) * e, z0 = az + (ez - az) * s, z1 = az + (ez - az) * e, L = Math.hypot(x1 - x0, z1 - z0); b.push().move((x0 + x1) / 2, 0.35, (z0 + z1) / 2).turn(Math.atan2(x1 - x0, z1 - z0)); b.paint(WHITE, "plain").glow(0.15).box(0, 0, 0, 0.18, 0.34, L); b.paint("#566370", "osaka_kawara").gable(0, 0.34, 0, 0.2, L, 0.12, { axis: "z", over: 0.09 }); b.pop(); }
+    for (const [s, e] of parts) { const x0 = ax + (ex - ax) * s, x1 = ax + (ex - ax) * e, z0 = az + (ez - az) * s, z1 = az + (ez - az) * e, L = Math.hypot(x1 - x0, z1 - z0); b.push().move((x0 + x1) / 2, 0.35, (z0 + z1) / 2).turn(Math.atan2(x1 - x0, z1 - z0)); b.paint(WHITE, "plain").glow(0.15).box(0, 0, 0, 0.18, 0.34, L); b.paint("#6d7f92", "osaka_kawara").gable(0, 0.34, 0, 0.2, L, 0.12, { axis: "z", over: 0.09 }); b.pop(); }
   }
   for (const s of [-1, 1]) { b.push().move(s * 1.55, 0.35, 5.35); b.paint(WHITE, "plain").glow(0.2).box(0, 0, 0, 1, 0.7, 0.95); noble(b, 0, 0.72, 0, 1, 0.95, 0.62, COPPER, { over: 0.2 }); b.pop(); }
-  for (const [x, z, k] of [[-4.5, 2.6, 0], [-4.6, 0.6, 1], [-3.4, 4.4, 1], [3.5, 4.3, 0], [4.5, 2.9, 1], [4.6, 0.6, 0], [4.6, -1.6, 0], [4.4, -3.4, 1], [-4.5, -2.4, 0]] as const) { b.paint("#7a5a48", "plain").box(x, 0.35, z, 0.08, 0.5, 0.08, { foot: 0 }); const t: [string, string] = k ? ["#4f8250", "#76a55c"] : ["#ef9fba", "#ffd9e3"]; b.paint(t[0], "leaf").sway(0.6).ball(x + 0.16, 0.95, z + 0.1, 0.36, 7, 5); b.paint(t[1], "leaf").sway(0.6).ball(x - 0.06, 1.18, z, 0.42, 8, 5); }
+  for (const [x, z, k] of [[-4.5, 2.6, 0], [-4.6, 0.6, 1], [-3.4, 4.4, 1], [3.5, 4.3, 0], [4.5, 2.9, 1], [4.6, 0.6, 0], [4.6, -1.6, 0], [4.4, -3.4, 1], [-4.5, -2.4, 0]] as const) { b.paint("#7a5a48", "plain").box(x, 0.35, z, 0.08, 0.5, 0.08, { foot: 0 }); const t: [string, string] = k ? ["#4f8250", "#76a55c"] : ["#ef9fba", "#ffd9e3"]; b.paint(t[0], "leaf").glow(0.3).sway(0.6).ball(x + 0.16, 0.95, z + 0.1, 0.36, 7, 5); b.paint(t[1], "leaf").sway(0.6).ball(x - 0.06, 1.18, z, 0.42, 8, 5); }
   // Stone base with a curve, and stairs.
   let y = 0.35; const base = [[3.55, 0], [3.2, 0.55], [2.96, 1.2], [2.86, 1.8]] as const;
-  for (let i = 0; i < 3; i++) { const [a, p] = base[i]!, [e, q] = base[i + 1]!; b.paint(i % 2 ? lighten(GRANITE, 0.06) : GRANITE, "stone").box(0, y + p, 0, a * 2, q - p, a * 1.86, { taper: e / a, foot: i ? 0 : 0.2 }); }
-  for (let i = 0; i < 9; i++) b.paint("#d8cfbd", "plain").box(0, y, 4.75 - i * 0.2, 1.3, 0.16 + i * 0.16, 0.22, { foot: 0 }); b.paint(DARK, "plain").box(0, y + 1.25, 2.72, 0.9, 0.7, 0.3, { foot: 0 });
+  for (let i = 0; i < 3; i++) { const [a, p] = base[i]!, [e, q] = base[i + 1]!; b.paint(i % 2 ? lighten(GRANITE, 0.06) : GRANITE, "stone").glow([0.42, 0.3, 0.24][i]!).box(0, y + p, 0, a * 2, q - p, a * 1.86, { taper: e / a, foot: i ? 0 : 0.2 }); }
+  for (let i = 0; i < 9; i++) b.paint("#d8cfbd", "plain").glow(0.25).box(0, y, 4.75 - i * 0.2, 1.3, 0.16 + i * 0.16, 0.22, { foot: 0 }); b.paint(DARK, "plain").box(0, y + 1.25, 2.72, 0.9, 0.7, 0.3, { foot: 0 });
   y += 1.8;
   const L = [[5.3, 4.9, 0.95], [4.5, 4.1, 0.85], [3.6, 3.2, 0.8], [2.8, 2.4, 0.7]] as const;
   L.forEach(([w, d, h], i) => {
     storey(b, y, w, d, h); y += h; const [nw, nd] = L[i + 1] ?? [2.15, 1.8];
-    curved(b, 0, y + 0.02, 0, w, d, 0.52, { over: 0.42, rx: nw / 2, rz: nd / 2, lift: 0.24, color: COPPER, rim: GOLDEN, n: 8 });
+    curved(b, 0, y + 0.02, 0, w, d, 0.52, { over: 0.42, rx: nw / 2, rz: nd / 2, lift: 0.24, color: COPPER, rim: GOLDEN, n: 8, glow: 0.2 });
     if (i === 0) for (const s of [-1, 1]) dormer(b, s * 1.35, y + 0.02, d / 2 + 0.2, 1.4, 1, 0.75); else if (i === 1) dormer(b, 0, y + 0.02, d / 2 + 0.22, 2, 1.1, 1); else if (i === 2) dormer(b, 0, y + 0.02, d / 2 + 0.2, 1.1, 0.8, 0.55);
     b.push().turn(Math.PI / 2); if (i === 0) dormer(b, 0, y + 0.02, w / 2 + 0.22, 2, 1.2, 0.95); else if (i === 1) for (const s of [-1, 1]) dormer(b, s * 0.95, y + 0.02, w / 2 + 0.2, 1.1, 0.8, 0.6); else if (i === 2) dormer(b, 0, y + 0.02, w / 2 + 0.2, 1.2, 0.8, 0.62); b.pop();
     y += 0.46;
   });
   storey(b, y, 2.15, 1.8, 0.72, true); b.paint(RED, "plain").glow(0.3).box(0, y + 0.02, 0, 2.5, 0.05, 2.15, { foot: 0 }); for (const [x, z, w, d] of [[0, 1.05, 2.46, 0.04], [1.23, 0, 0.04, 2.1]] as const) b.box(x, y + 0.2, z, w, 0.04, d, { foot: 0 });
-  y += 0.74; const top = noble(b, 0, y, 0, 2.3, 1.95, 1.15, COPPER, { over: 0.45, gold: true });
+  y += 0.74; const top = noble(b, 0, y, 0, 2.3, 1.95, 1.15, COPPER, { over: 0.45, gold: true, glow: 0.2 });
   for (const s of [-1, 1]) { // the fish: head down, tail up
     const x = s * 0.82; b.paint("#f0bd48", "plain").glow(0.75).tube([[x + s * 0.1, top + 0.08, 0], [x + s * 0.02, top + 0.26, 0], [x - s * 0.03, top + 0.42, 0]], 0.085, 7).tube([[x - s * 0.03, top + 0.4, 0], [x + s * 0.04, top + 0.56, 0]], 0.05, 6); for (const k of [-1, 1]) b.beam([x + s * 0.03, top + 0.54, 0], [x + s * (0.1 + k * 0.08), top + 0.7, k * 0.05], 0.05);
   }

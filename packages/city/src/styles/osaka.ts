@@ -5,11 +5,11 @@ import { hull } from "../monuments/shapes";
 import type { CityStyle } from "./types";
 
 const PLASTER = ["#f1ebdd", "#e6dcc8", "#d8c6a8", "#efe4cf"], WOOD = ["#8a6248", "#7a5540", "#9a7050", "#6f5040"], MODERN = ["#eceae4", "#dfe1e0", "#d3d8da", "#e8dfd2", "#cfc8bf", "#e4d6cb"], TILED = ["#c98d74", "#a9b9bb", "#b9a58f", "#8f9fa8"];
-const NEON = ["#e8413c", "#f2a72e", "#1f9fb0", "#d8447f", "#3f64c4", "#38a169", "#8a50bd"], KAWARA = ["#5f6a76", "#545f6b", "#6b747c", "#59656a"];
+const NEON = ["#e8413c", "#f2a72e", "#1f9fb0", "#d8447f", "#3f64c4", "#38a169", "#8a50bd"], KAWARA = ["#8492a3", "#74818f", "#96a2ab", "#7d8c90"];
 export const RED = "#d5452f", GOLDEN = "#e3b04a", DARK = "#4b3a33", WHITE = "#f4eee2";
 
 /** Roof with hollow slopes and corners that turn up. `rx`, `rz` = half size of the top (a ridge or a flat stump); its top is at y + h. */
-export function curved(b: MeshBuilder, x: number, y: number, z: number, w: number, d: number, h: number, o: { over?: number; rx?: number; rz?: number; lift?: number; color?: string | Rgb; layer?: LayerName; n?: number; rim?: string | null } = {}): void {
+export function curved(b: MeshBuilder, x: number, y: number, z: number, w: number, d: number, h: number, o: { over?: number; rx?: number; rz?: number; lift?: number; color?: string | Rgb; layer?: LayerName; n?: number; glow?: number; rim?: string | null } = {}): void {
   const e = o.over ?? 0.25, W = w / 2 + e, D = d / 2 + e, rx = o.rx ?? Math.max(0, W - D), rz = o.rz ?? Math.max(0, D - W), lift = o.lift ?? e * 0.55, n = o.n ?? 6, R = 3;
   const col = o.color ?? KAWARA[0]!;
   const pt = (side: number, s: number, t: number): V3 => {
@@ -18,7 +18,7 @@ export function curved(b: MeshBuilder, x: number, y: number, z: number, w: numbe
   };
   for (let side = 0; side < 4; side++) {
     const L = 2 * (side % 2 ? D : W);
-    b.paint(col, o.layer ?? "osaka_kawara").surface(Array.from({ length: R + 1 }, (_, r) => Array.from({ length: n + 1 }, (_, c) => pt(side, (c / n) * 2 - 1, r / R))), L, Math.hypot(h, side % 2 ? W - rx : D - rz));
+    b.paint(col, o.layer ?? "osaka_kawara").glow(o.glow ?? 0).surface(Array.from({ length: R + 1 }, (_, r) => Array.from({ length: n + 1 }, (_, c) => pt(side, (c / n) * 2 - 1, r / R))), L, Math.hypot(h, side % 2 ? W - rx : D - rz));
     if (o.rim !== null && side < 2) { // pale edge below the tiles
       b.paint(o.rim ?? lighten(col, 0.22), "plain");
       for (let c = 0; c < n; c++) { const p = pt(side, (c / n) * 2 - 1, 0), q = pt(side, ((c + 1) / n) * 2 - 1, 0); b.quad([p[0], p[1] - 0.05, p[2]], [q[0], q[1] - 0.05, q[2]], q, p); }
@@ -26,10 +26,10 @@ export function curved(b: MeshBuilder, x: number, y: number, z: number, w: numbe
   }
 }
 /** The noble roof: curved skirts below, a gable on top, a ridge with raised ends. */
-export function noble(b: MeshBuilder, x: number, y: number, z: number, w: number, d: number, h: number, color: string | Rgb, o: { over?: number; gold?: boolean; wall?: string } = {}): number {
+export function noble(b: MeshBuilder, x: number, y: number, z: number, w: number, d: number, h: number, color: string | Rgb, o: { over?: number; gold?: boolean; wall?: string; glow?: number } = {}): number {
   const gw = w * 0.36, gd = d * 0.27, h1 = h * 0.52, h2 = h * 0.48;
-  curved(b, x, y, z, w, d, h1, { over: o.over, rx: gw, rz: gd, color });
-  b.paint(color, "osaka_kawara").gable(x, y + h1, z, gw * 2, gd * 2, h2, { axis: "x", over: 0.05, wall: o.wall ?? WHITE });
+  curved(b, x, y, z, w, d, h1, { over: o.over, rx: gw, rz: gd, color, glow: o.glow });
+  b.paint(color, "osaka_kawara").glow(o.glow ?? 0).gable(x, y + h1, z, gw * 2, gd * 2, h2, { axis: "x", over: 0.05, wall: o.wall ?? WHITE });
   b.paint(o.gold ? GOLDEN : darken(color, 0.25), "plain").glow(o.gold ? 0.35 : 0).box(x, y + h - 0.03, z, gw * 2 + 0.16, 0.1, 0.12, { foot: 0 });
   for (const s of [-1, 1]) b.box(x + s * (gw + 0.06), y + h + 0.05, z, 0.09, 0.12, 0.14, { foot: 0 });
   return y + h;
@@ -49,11 +49,39 @@ function banner(b: MeshBuilder, x: number, y: number, z: number, w: number, h: n
   b.paint(c, "osaka_neon").glow(0.8).quad([x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z], [0, row / 3, 1, (row + 1) / 3]);
   b.paint(darken(c, 0.2), "plain").quad([x - w / 2, y + h, z], [x + w / 2, y + h, z], [x + w / 2, y + h, z - 0.05], [x - w / 2, y + h, z - 0.05]);
 }
+/** Big figures over the canal, like the ones real restaurants hang out: a crab, a puffed-up fish, an octopus. Faces +z. */
+function figure(b: MeshBuilder, kind: number, x: number, y: number, z: number, s: number): void {
+  b.push().move(x, y, z).scale(s);
+  const eye = (ex: number, ey: number, ez: number, r = 0.09) => { b.paint("#fffaf0", "plain").glow(0.8).ball(ex, ey, ez, r, 6, 4); b.paint("#2b2f38", "plain").ball(ex + r * 0.2, ey, ez + r * 0.62, r * 0.55, 5, 3); };
+  if (kind === 0) {
+    const c = "#ee4a2e"; b.paint(c, "plain").glow(0.55).lathe(0, -0.3, 0.12, [[0.2, 0], [0.62, 0.14], [0.66, 0.3], [0.4, 0.52], [0.001, 0.6]], 11);
+    for (const k of [-1, 1]) {
+      b.paint(c, "plain").glow(0.55); for (let i = 0; i < 3; i++) b.beam([k * 0.55, -0.12, 0.16], [k * (1.02 - i * 0.1), 0.02 - i * 0.16, 0.2], 0.09).beam([k * (1.02 - i * 0.1), 0.02 - i * 0.16, 0.2], [k * (1.16 - i * 0.16), -0.42 - i * 0.12, 0.2], 0.07);
+      b.beam([k * 0.5, 0.08, 0.2], [k * 0.86, 0.42, 0.28], 0.13).ball(k * 0.86, 0.62, 0.3, 0.2, 9, 6).beam([k * 0.92, 0.7, 0.3], [k * 0.98, 1, 0.3], 0.13).beam([k * 0.78, 0.7, 0.3], [k * 0.68, 0.94, 0.3], 0.1); eye(k * 0.2, 0.36, 0.36);
+    }
+  } else if (kind === 1) {
+    b.paint("#f6d57c", "plain").glow(0.75).ball(0, 0, 0.42, 0.62, 11, 7); b.paint("#fff6e2", "plain").glow(0.8).ball(0, -0.14, 0.52, 0.54, 10, 6);
+    b.paint("#4d7fb8", "plain").glow(0.5).ball(0, 0.2, 0.38, 0.53, 10, 6); for (const k of [-1, 1]) { b.beam([k * 0.55, 0, 0.42], [k * 0.86, 0.12, 0.42], 0.2); eye(k * 0.27, 0.2, 0.88, 0.11); } b.paint("#e8584a", "plain").glow(0.6).ball(0, -0.04, 1.05, 0.1, 6, 4);
+  } else {
+    const c = "#e8486a"; b.paint(c, "plain").glow(0.6).ball(0, 0.4, 0.36, 0.52, 11, 7);
+    for (let i = 0; i < 6; i++) { const k = i - 2.5; b.tube([[k * 0.16, 0.12, 0.5], [k * 0.3, -0.16, 0.6], [k * 0.38, -0.42, 0.5], [k * 0.46, -0.4 + (i % 2) * 0.12, 0.74]], 0.085, 5); }
+    for (const k of [-1, 1]) eye(k * 0.2, 0.42, 0.82, 0.11); b.paint("#ffd05c", "plain").glow(0.9).cyl(0, 0.2, 0.84, 0.1, 0.09, { seg: 8 }); b.paint("#fff6e2", "plain").glow(0.8).box(0, 0.76, 0.42, 0.86, 0.1, 0.72, { foot: 0 });
+  }
+  b.pop();
+}
+/** Light picture: a red sun behind a snowy mountain and waves. Every colour glows by itself. */
+function sunset(b: MeshBuilder, y: number, z: number, w: number, h: number): void {
+  const fill = (c: string, g: number, k: number, pts: [number, number][]) => { b.paint(c, "plain").glow(g); for (let i = 1; i + 1 < pts.length; i++) { const f = (p: [number, number]): V3 => [p[0] * w, y + p[1] * h, z + k * 0.004]; b.tri(f(pts[0]!), f(pts[i]!), f(pts[i + 1]!)); } };
+  const q = h / w; ["#ffb07a", "#f0809a", "#8a5cc0", "#4a4fb0"].forEach((c, i) => fill(c, 0.55, 0, [[-0.5, i / 4], [0.5, i / 4], [0.5, (i + 1) / 4], [-0.5, (i + 1) / 4]]));
+  fill("#ff4638", 0.9, 1, Array.from({ length: 12 }, (_, i) => [0.2 + Math.cos((i / 12) * Math.PI * 2) * 0.27 * q, 0.62 + Math.sin((i / 12) * Math.PI * 2) * 0.27]));
+  fill("#4257b4", 0.45, 2, [[-0.46, 0.2], [0.26, 0.2], [-0.04, 0.74], [-0.16, 0.74]]); fill("#fff6ea", 0.75, 3, [[-0.22, 0.6], [-0.1, 0.54], [0.05, 0.58], [-0.04, 0.74], [-0.16, 0.74]]);
+  fill("#2f9fc0", 0.6, 4, [[-0.5, 0], [0.5, 0], [0.5, 0.24], [-0.5, 0.24]]); for (let i = 0; i < 4; i++) { const x = -0.375 + i * 0.25; fill("#e8fbff", 0.7, 5, [[x - 0.11, 0.1], [x + 0.11, 0.1], [x + 0.05, 0.2], [x - 0.05, 0.2]]); }
+}
 /** Billboard on a roof, facing +z. */
 function billboard(b: MeshBuilder, y: number, z: number, w: number, h: number, r: Rand): void {
   b.paint("#565d68", "plain").box(0, y, z - 0.08, w + 0.06, h + 0.16, 0.06, { foot: 0 }).box(-w * 0.35, y, z - 0.3, 0.04, h * 0.7, 0.04, { foot: 0 });
   const y0 = y + 0.12, Z = z - 0.04;
-  if (r.chance(0.45)) { b.paint("#ffffff", "osaka_screen").glow(0.9).quad([-w / 2, y0, Z], [w / 2, y0, Z], [w / 2, y0 + h, Z], [-w / 2, y0 + h, Z], [0, 0, Math.max(1, Math.round(w / h)), 1]); return; }
+  if (r.chance(0.4)) { sunset(b, y0, Z, w, h); return; }
   const n = Math.max(1, Math.round(w / h / 1.5)), W = w / n;
   for (let i = 0; i < n; i++) { const k = r.int(0, 2), x = -w / 2 + i * W; b.paint(r.pick(NEON), "osaka_neon").glow(0.9).quad([x, y0, Z], [x + W, y0, Z], [x + W, y0 + h, Z], [x, y0 + h, Z], [0, k / 3, 1, (k + 1) / 3]); }
 }
@@ -81,7 +109,7 @@ const train = (wet: boolean) => (b: MeshBuilder, p: Prop) => {
 };
 const vault = (b: MeshBuilder, L: number, R: number, H: number, y: number, layer: LayerName, c: string, glow: number, ribs: number) => {
   const arc = (z: number, k = 1): V3[] => Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [Math.cos(a) * R * k, y + Math.sin(a) * H * k, z]; });
-  b.paint(c, layer).glow(glow).surface([arc(L / 2), arc(-L / 2)], 6, Math.round(L));
+  b.paint(c, layer).glow(glow).surface([arc(-L / 2), arc(L / 2)], 6, Math.round(L));
   for (let i = 0; i <= ribs; i++) b.paint("#f2f0ea", "plain").tube(arc(L / 2 - (i * L) / ribs, 1.01), 0.03, 4);
 };
 const station = (big: boolean) => (b: MeshBuilder) => {
@@ -89,7 +117,7 @@ const station = (big: boolean) => (b: MeshBuilder) => {
   b.paint("#dcd8ce", "paving"); for (const s of [-1, 1]) b.box(s * (R - 0.28), RAIL - 0.12, 0, 0.42, 0.24, L, { foot: 0 });
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) b.paint("#eeece5", "plain").box(s * (R - 0.04), 0, (i / 2 - 1) * (L / 2 - 0.15), 0.12, y, 0.14);
   b.paint("#fff0c4", "plain").glow(0.9).box(0, y - 0.05, 0, 0.06, 0.03, L * 0.92, { foot: 0 });
-  vault(b, L, R, H, y, "glass", "#cfe6e8", 0.45, big ? 8 : 5);
+  vault(b, L, R, H, y, "glass", "#c3dcdd", 0.12, big ? 8 : 5);
   if (big) { b.paint(NEON[4]!, "plain").glow(0.9).box(0, y + H * 0.35, L / 2 + 0.03, 1, 0.3, 0.05, { foot: 0 }); b.paint("#fff6dc", "plain").glow(1).push().move(0, y + H * 0.35 + 0.15, L / 2 + 0.06).tilt(Math.PI / 2).cyl(0, 0, 0, 0.24, 0.03, { seg: 14 }).pop(); }
 };
 
@@ -123,10 +151,10 @@ function pagoda(b: MeshBuilder): void {
     b.paint(WHITE, "osaka_lattice").glow(0.12).box(0, y, 0, w, h, w, { floors: 1, bay: w / 3, open: true }); b.paint(RED, "plain").glow(0.18);
     for (const [px, pz] of [[-1, 1], [1, 1], [1, -1], [-0.33, 1], [0.33, 1], [1, 0.33], [1, -0.33]] as const) b.box((px * w) / 2, y, (pz * w) / 2, 0.06, h, 0.06, { foot: 0 });
     b.box(0, y + h - 0.05, 0, w + 0.16, 0.08, w + 0.16, { foot: 0 }); if (i) b.box(0, y, 0, w + 0.22, 0.07, w + 0.22, { foot: 0 });
-    y += h; curved(b, 0, y + 0.05, 0, w, w, 0.36, { over: 0.46, rx: (w - 0.13) / 2, rz: (w - 0.13) / 2, lift: 0.16, color: "#566370", rim: "#c98b4a" });
+    y += h; curved(b, 0, y + 0.05, 0, w, w, 0.36, { over: 0.46, rx: (w - 0.13) / 2, rz: (w - 0.13) / 2, lift: 0.16, color: "#6d7f92", rim: "#d99a52", glow: 0.12 });
     lantern(b, w / 2 + 0.4, y - 0.2, w / 2 + 0.4, 0.04, "#ffd070", 5); y += 0.35;
   }
-  curved(b, 0, y, 0, 0.8, 0.8, 0.3, { over: 0, rx: 0, rz: 0, lift: 0, color: "#566370", rim: null, n: 2 });
+  curved(b, 0, y, 0, 0.8, 0.8, 0.3, { over: 0, rx: 0, rz: 0, lift: 0, color: "#6d7f92", rim: null, n: 2 });
   b.paint(GOLDEN, "plain").glow(0.55).cyl(0, y + 0.26, 0, 0.028, 1.15, { r2: 0.01, seg: 6 }); for (let i = 0; i < 6; i++) b.cyl(0, y + 0.42 + i * 0.11, 0, 0.1 - i * 0.009, 0.035, { seg: 8 });
 }
 /** Shrine between the houses; `s` = size of its plot. */
@@ -172,7 +200,7 @@ function archBridge(b: MeshBuilder, L: number, w: number, rise: number, foot: nu
   const n = 10, f = (t: number) => foot + Math.sin(t * Math.PI) * rise, X = w / 2 + 0.02;
   for (let i = 0; i < n; i++) {
     const a = i / n, e = (i + 1) / n, z0 = (0.5 - a) * L, z1 = (0.5 - e) * L; b.paint("#c08a5c", "wood").quad([-w / 2, f(a), z0], [w / 2, f(a), z0], [w / 2, f(e), z1], [-w / 2, f(e), z1], [0, 0, w, L / n]);
-    for (const s of [-1, 1]) { b.paint(RED, "plain").glow(0.22).beam([s * X, f(a) - 0.03, z0], [s * X, f(e) - 0.03, z1], 0.11).beam([s * X, f(a) + 0.24, z0], [s * X, f(e) + 0.24, z1], 0.05); b.box(s * X, f(a), z0, 0.05, 0.3, 0.05, { foot: 0 }); if (lamps && i % 2) lantern(b, s * X, f(a) + 0.28, z0, 0.05, "#ffd27a", 5); else b.paint(GOLDEN, "plain").box(s * X, f(a) + 0.3, z0, 0.06, 0.05, 0.06, { foot: 0 }); }
+    for (const s of [-1, 1]) { b.paint(RED, "plain").glow(0.4).beam([s * X, f(a) - 0.03, z0], [s * X, f(e) - 0.03, z1], 0.11).beam([s * X, f(a) + 0.24, z0], [s * X, f(e) + 0.24, z1], 0.05); b.box(s * X, f(a), z0, 0.05, 0.3, 0.05, { foot: 0 }); if (lamps && i % 2) lantern(b, s * X, f(a) + 0.28, z0, 0.05, "#ffd27a", 5); else b.paint(GOLDEN, "plain").box(s * X, f(a) + 0.3, z0, 0.06, 0.05, 0.06, { foot: 0 }); }
   }
 }
 
@@ -181,18 +209,31 @@ const PROPS: CityStyle["props"] = {
   x_footbridge: (b, p) => archBridge(b, p.s, 0.84, 0.34, 0.36, true), x_redbridge: (b) => archBridge(b, 4.7, 0.72, 0.62, 0.3, false),
   x_quaylights: (b, p) => {
     b.paint("#6b4c3c", "plain").box(0, 0, -1.02, 0.045, 0.72, 0.045, { foot: 0 }).box(0, 0, 0, 0.04, 0.12, 2.05, { foot: 0 });
-    for (let i = 0; i < 6; i++) { const t = (i + 0.5) / 6; lantern(b, 0, 0.5 - Math.sin(t * Math.PI) * 0.1, t * 2.05 - 1.02, 0.055, (i + Math.floor(p.seed * 9)) % 3 ? "#ff6a45" : "#ffd27a", 5); }
+    for (let i = 0; i < 6; i++) { const t = (i + 0.5) / 6; lantern(b, 0, 0.5 - Math.sin(t * Math.PI) * 0.1, t * 2.05 - 1.02, 0.078, (i + Math.floor(p.seed * 9)) % 3 ? "#ff5a38" : "#ffc45a", 4); }
   },
   x_cruise: (b, p) => {
     const c = NEON[Math.floor(p.seed * 5)]!; hull(b, 2.5, 0.72, 0.16, c, "#c89a68"); b.paint(WHITE, "osaka_lattice").box(0, 0.16, -0.2, 0.52, 0.22, 1.3, { floors: 1, bay: 0.3, foot: 0 });
     b.paint(KAWARA[1]!, "osaka_kawara").gable(0, 0.4, -0.2, 0.52, 1.3, 0.16, { axis: "z", over: 0.08, wall: WHITE }); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) lantern(b, s * 0.33, 0.24, 0.35 - i * 0.36, 0.045, "#ff7a4a", 5); lantern(b, 0, 0.2, 0.85, 0.07);
   },
+  // Light on the water: strokes in the colour of the canal by day, neon by night (the tile hides the tint, only the glow shows it).
+  x_glimmer: (b, p) => {
+    const r = new Rand(Math.floor(p.seed * 1e6)), c = p.s < 1 ? r.pick(["#ffb45c", "#ff8a4a"]) : r.pick([...NEON, "#ff4fa0", "#ffc04a", "#35d0e0"]), q = Math.SQRT1_2, w0 = r.range(0.17, 0.32), n = Math.round(r.range(9, 15) * Math.min(1, p.s));
+    for (let i = 0; i < n; i++) {
+      const t = 0.1 + i * 0.27 + r.range(-0.04, 0.04), w = w0 * (1 - (i / n) * 0.55) * r.range(0.6, 1.15), h = 0.055, o = r.range(-0.07, 0.07), at = (a: number, e: number): V3 => [(t + e) * q + (a + o) * q, 0.02, (t + e) * q - (a + o) * q];
+      b.paint(c, "osaka_ripple").glow(0.95 - (i / n) * 0.6).quad(at(-w, h), at(w, h), at(w * 0.8, -h), at(-w * 0.8, -h));
+    }
+  },
+  x_stall: (b, p) => { // food stall with a curtain and a bench
+    const c = [RED, NEON[4]!, "#2f6a58"][Math.floor(p.seed * 3)]!; b.paint("#8a6248", "wood").box(0, 0, 0, 0.9, 0.34, 0.42); b.paint("#5b463a", "plain"); for (const x of [-0.46, 0.46]) for (const z of [-0.24, 0.24]) b.box(x, 0, z, 0.04, 0.8, 0.04, { foot: 0 });
+    b.paint("#ffe2a8", "plain").glow(1).box(0, 0.35, -0.05, 0.84, 0.24, 0.3, { foot: 0 }); b.paint(c, "osaka_neon").glow(0.6).quad([-0.45, 0.55, 0.26], [0.45, 0.55, 0.26], [0.45, 0.78, 0.26], [-0.45, 0.78, 0.26], [0, 0, 1, 1 / 3]);
+    b.paint(c, "stripes").gable(0, 0.78, 0, 0.94, 0.52, 0.2, { axis: "x", over: 0.1, wall: WHITE }); for (const x of [-0.5, 0.5]) lantern(b, x, 0.46, 0.3, 0.07); b.paint("#a97b56", "wood").box(0, 0.12, 0.44, 0.7, 0.05, 0.13, { foot: 0 });
+  },
   x_chochin: (b, p) => {
     for (const s of [-1, 1]) b.paint("#5b463a", "plain").box(s * 0.66, 0, 0, 0.04, 1.06, 0.04, { foot: 0 });
-    b.paint("#5b463a", "plain").beam([-0.66, 1.04, 0], [0.66, 1.04, 0], 0.02); for (let i = 0; i < 5; i++) lantern(b, (i - 2) * 0.25, 0.86 - (i % 4 ? 0.04 : 0), 0, 0.065, (i + Math.floor(p.seed * 7)) % 2 ? "#ffe2a8" : "#ff5f3f");
+    b.paint("#5b463a", "plain").beam([-0.66, 1.04, 0], [0.66, 1.04, 0], 0.02); for (let i = 0; i < 5; i++) lantern(b, (i - 2) * 0.25, 0.84 - (i % 4 ? 0.04 : 0), 0, 0.085, (i + Math.floor(p.seed * 7)) % 2 ? "#ffe2a8" : "#ff5f3f");
   },
   x_arcade: (b, p) => {
-    const L = p.s; vault(b, L, 0.6, 0.42, 0.98, "glass_warm", "#ffe6b0", 0.6, Math.max(2, Math.round(L / 1.1)));
+    const L = p.s; vault(b, L, 0.6, 0.42, 0.98, "glass_warm", "#f6c98a", 0.3, Math.max(2, Math.round(L / 1.1)));
     for (let i = 0; i <= 3; i++) for (const s of [-1, 1]) b.paint("#b8433a", "plain").box(s * 0.58, 0, (i / 3 - 0.5) * (L - 0.1), 0.06, 0.98, 0.06, { foot: 0 });
     for (let i = 0; i < 5; i++) lantern(b, 0, 0.76, (i / 4 - 0.5) * (L - 0.6), 0.09); banner(b, 0, 0.86, L / 2 + 0.05, 1.1, 0.34, RED, 1); b.push().turn(Math.PI); banner(b, 0, 0.86, L / 2 + 0.05, 1.1, 0.34, NEON[2]!, 0); b.pop();
   },
@@ -211,9 +252,9 @@ const PROPS: CityStyle["props"] = {
   },
   x_temple: (b) => {
     hall(b, 4.6, 2.9, 0.9, 0.34); b.paint("#cfc8ba", "stone"); for (let i = 0; i < 4; i++) b.box(0, 0, 1.75 + 0.52 - i * 0.12, 1.5, 0.1 + i * 0.08, 0.16, { foot: 0 });
-    curved(b, 0, 1.36, 0, 4.7, 3, 0.42, { over: 0.62, rx: 2, rz: 1.12, lift: 0.24, color: "#566370", rim: "#c98b4a", n: 8 }); b.paint(WHITE, "osaka_lattice").glow(0.15).box(0, 1.7, 0, 3.9, 0.45, 2.15, { floors: 1, bay: 0.5, foot: 0 }); b.paint(RED, "plain").glow(0.2).box(0, 2.06, 0, 4.1, 0.09, 2.35, { foot: 0 });
-    noble(b, 0, 2.16, 0, 4, 2.3, 1.35, "#566370", { over: 0.56, gold: true }); b.paint(RED, "plain").box(0, 1.2, 1.95, 1.7, 0.08, 0.6, { foot: 0 }); for (const s of [-1, 1]) b.box(s * 0.78, 0, 2.18, 0.1, 1.24, 0.1, { foot: 0 });
-    b.paint("#566370", "osaka_kawara").gable(0, 1.28, 1.95, 1.9, 0.9, 0.5, { axis: "z", over: 0.1, wall: GOLDEN }); lantern(b, 0, 0.8, 2.1, 0.17, "#ff5a3c", 10); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) lantern(b, s * (1.1 + i * 0.5), 0.92, 1.66, 0.07, "#ffd27a");
+    curved(b, 0, 1.36, 0, 4.7, 3, 0.42, { over: 0.62, rx: 2, rz: 1.12, lift: 0.24, color: "#6d7f92", rim: "#c98b4a", n: 8, glow: 0.12 }); b.paint(WHITE, "osaka_lattice").glow(0.15).box(0, 1.7, 0, 3.9, 0.45, 2.15, { floors: 1, bay: 0.5, foot: 0 }); b.paint(RED, "plain").glow(0.2).box(0, 2.06, 0, 4.1, 0.09, 2.35, { foot: 0 });
+    noble(b, 0, 2.16, 0, 4, 2.3, 1.35, "#6d7f92", { over: 0.56, gold: true, glow: 0.12 }); b.paint(RED, "plain").box(0, 1.2, 1.95, 1.7, 0.08, 0.6, { foot: 0 }); for (const s of [-1, 1]) b.box(s * 0.78, 0, 2.18, 0.1, 1.24, 0.1, { foot: 0 });
+    b.paint("#6d7f92", "osaka_kawara").gable(0, 1.28, 1.95, 1.9, 0.9, 0.5, { axis: "z", over: 0.1, wall: GOLDEN }); lantern(b, 0, 0.8, 2.1, 0.17, "#ff5a3c", 10); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) lantern(b, s * (1.1 + i * 0.5), 0.92, 1.66, 0.07, "#ffd27a");
   },
   x_gravel: (b) => {
     b.paint("#8f887b", "stone").box(0, 0, 0, 3.6, 0.09, 4.2); b.paint("#efe9da", "gravel").box(0, 0.09, 0, 3.4, 0.01, 4, { foot: 0 });
@@ -256,12 +297,12 @@ function filled(lot: Lot): { kind: string; wall: string } {
 export const osaka: CityStyle = {
   looks: {
     old_town: { walls: [...WOOD, ...WOOD, ...PLASTER, ...MODERN], windows: ["osaka_lattice", "osaka_lattice", "osaka_lattice", "osaka_flat"], ground: ["osaka_noren", "osaka_noren", "osaka_lattice"], roof: { pagoda: 4, gable: 5, flat: 1 } },
-    shopping: { walls: [...MODERN, ...MODERN, ...TILED, "#f3e3c4"], windows: ["osaka_flat", "osaka_flat", "win_wide", "bands", "osaka_lattice"], ground: ["shopfront", "osaka_noren", "osaka_noren"], roof: { flat: 5, pagoda: 2, gable: 1 } },
+    shopping: { walls: [...MODERN, ...MODERN, ...TILED, "#f3e3c4"], windows: ["osaka_flat", "osaka_flat", "win_wide", "bands", "osaka_lattice"], ground: ["shopfront", "osaka_noren", "osaka_noren"], roof: { flat: 7, pagoda: 2, gable: 1 } },
     business: { walls: [...MODERN, "#c9d3d8", "#b9c4c9"], windows: ["bands", "grid", "osaka_flat", "win_wide"], ground: ["shopfront", "shopfront", "osaka_noren"], roof: { flat: 6, terrace: 1 } },
     university: { walls: [...MODERN, ...TILED, ...PLASTER], windows: ["osaka_flat", "win_wide", "osaka_lattice"], ground: ["osaka_noren", "osaka_lattice", "shopfront"], roof: { flat: 3, gable: 3, pagoda: 2 } },
     residential: { walls: [...PLASTER, ...PLASTER, ...WOOD, ...MODERN], windows: ["osaka_lattice", "osaka_lattice", "osaka_flat"], ground: ["osaka_lattice", "osaka_lattice", "osaka_noren"], roof: { gable: 6, pagoda: 3, flat: 1 } },
   },
-  roofs: [...KAWARA, "#5f6a76", "#6d6660", "#47706a"],
+  roofs: [...KAWARA, "#8492a3", "#a4acb0", "#9c8674", "#5f9484"],
   roofLayer: "osaka_kawara",
   flats: ["#cfd0cc", "#c2c5c4", "#d8d5cc", "#b7c2b9"],
   towers: { layers: ["glass", "bands", "glass_dark", "grid"], walls: ["#e6ecee", "#dbe2e4", "#ece7dd", "#cddade"], crowns: ["#dfe5e7", "#ebe6da", "#c7d3d8"] },
@@ -285,16 +326,20 @@ export const osaka: CityStyle = {
       if (low && lot.floors > 1 && kind !== "flat" && lot.form !== "villa") { b.paint(col, "osaka_kawara").awning(0, F + 0.13, z, w + 0.04, 0.24, 0.12); if (lot.corner && seen) b.push().turn(Math.PI / 2).awning(0, F + 0.13, w / 2, d + 0.04, 0.2, 0.1).pop(); }
     }
     if (!seen) return;
-    const k = r.next();
+    const k = r.next(), star = lot.id.startsWith("canal");
     if (low && !busy) { if (k < 0.62) for (const s of k < 0.3 ? [-1, 1] : [1]) lantern(b, s * w * 0.32, 0.16, z + 0.1, 0.06, k < 0.45 ? "#ff6a45" : "#ffe0a4", 5); if (k > 0.86 && lot.floors > 1) upright(b, w * 0.36, F + 0.16, z, 0.5, sign(), r.int(0, 1)); return; }
     // Busy streets: upright signs one above the other, a banner over the door, lanterns, a screen on the roof.
-    if (k > (busy ? 0.95 : lot.district === "business" ? 0.45 : 0.65)) return;
+    if (!star && k > (busy ? 0.95 : lot.district === "business" ? 0.45 : 0.65)) return;
     const H = h - F, n = Math.max(1, Math.min(3, Math.floor(H / 0.62)));
     for (const s of w > 1.2 && r.chance(0.6) ? [-1, 1] : [1]) for (let i = 0; i < n; i++) if (r.chance(0.8)) upright(b, s * (w / 2 - 0.09), F + 0.06 + (i * H) / n, z, Math.min(0.72, H * 0.8) * r.range(0.75, 1), sign(), r.int(0, 1));
     if (r.chance(busy ? 0.9 : 0.4)) banner(b, 0, F - 0.02, z + 0.06, w * 0.74, w * 0.25, sign(), r.int(0, 2));
-    if (busy && lot.floors > 3 && r.chance(0.55)) banner(b, -w * 0.08, F + 0.55 + r.int(0, lot.floors - 4) * 0.3, z + 0.03, w * 0.6, w * 0.22, sign(), r.int(0, 2));
+    if (busy && lot.floors > 3 && r.chance(star ? 0.95 : 0.55)) banner(b, -w * 0.08, F + 0.55 + r.int(0, lot.floors - 4) * 0.3, z + 0.03, w * 0.6, w * 0.22, sign(), r.int(0, 2));
     if (r.chance(busy ? 0.7 : 0.3)) for (let i = 0; i < 4; i++) lantern(b, (i / 3 - 0.5) * w * 0.8, 0.2, z + 0.2, 0.055, i % 2 ? "#ffe0a4" : "#ff5f3f", 5);
-    if (kind === "flat" && lot.floors > 3 && r.chance(busy ? 0.65 : 0.22)) billboard(b, h + 0.04, z, w * 0.88, Math.min(0.62, w * 0.42), r);
+    if (star) { // the canal front: a figure on every second house, a big light picture on every roof
+      if (lot.id.endsWith(".1") || lot.id.endsWith(".0")) figure(b, Math.floor(lot.seed * 97) % 3, w * 0.02, h - 0.75, z + 0.03, Math.min(0.72, w * 0.42));
+      billboard(b, h + 0.04, z + (kind === "flat" ? 0 : 0.28), w * 0.92, Math.min(1.05, w * 0.6), r);
+      for (let i = 1; i < lot.floors; i += 2) b.paint(i % 4 === 1 ? "#ff7ab0" : "#ffcf6a", "plain").glow(1).box(0, F + (i * H) / lot.floors, z + 0.02, w * 0.96, 0.025, 0.03, { foot: 0 });
+    } else if (kind === "flat" && lot.floors > 3 && r.chance(busy ? 0.7 : 0.25)) billboard(b, h + 0.04, z, w * 0.88, Math.min(0.62, w * 0.42), r);
   },
   props: PROPS,
   vehicles: [{ kind: "taxi", color: "#2f3238", weight: 3 }, { kind: "taxi", color: "#f0b429", weight: 2 }, { kind: "car", color: "#eceae4", weight: 5 }, { kind: "car", color: "#9aa4ac", weight: 2 }, { kind: "car", color: "#b83c42", weight: 1 }, { kind: "van", color: "#f2eee4", weight: 2 }, { kind: "bus", color: "#4f9a72", weight: 1 }],
