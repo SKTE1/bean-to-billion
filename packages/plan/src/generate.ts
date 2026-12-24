@@ -416,11 +416,11 @@ export function generate(spec: CitySpec): CityPlan {
   // The middle of that part: near where the map opens, with plenty of room for them.
   let u0 = 0, most = -Infinity;
   for (let u = -W / 2 + 19; u <= W / 2 - 19; u += 2) {
-    const n = Math.min(40, fit.filter(([a, v]) => Math.abs(a - u) < 13 && v > -H / 2 + 31 && v < H / 2 - 29).length) - Math.abs(u - uv(start[0], start[1])[0]) * 0.8;
+    const n = Math.min(40, fit.filter(([a, v]) => Math.abs(a - u) < 13 && v > -H / 2 + 42 && v < H / 2 - 29).length) - Math.abs(u - uv(start[0], start[1])[0]) * 0.8;
     if (n > most) { most = n; u0 = u; }
   }
   /** How far outside that part. */
-  const outside = (l: Lot) => { const [u, v] = uv(l.x, l.z); return Math.max(0, Math.abs(u - u0) - 13) + Math.max(0, -H / 2 + 31 - v) + Math.max(0, v - H / 2 + 29); };
+  const outside = (l: Lot) => { const [u, v] = uv(l.x, l.z); return Math.max(0, Math.abs(u - u0) - 13) + Math.max(0, -H / 2 + 42 - v) + Math.max(0, v - H / 2 + 29); };
   /** A district keeps enough big plots for the game itself. */
   const scarce = (d: PlanDistrict) => lots.filter((l) => l.play && l.size === "l" && l.district === d).length <= 8;
   const crowded = (a: Lot, b: Lot, du: number, dv: number) => { const [u, v] = uv(a.x - b.x, a.z - b.z); return Math.abs(u) < du && Math.abs(v) < dv; };

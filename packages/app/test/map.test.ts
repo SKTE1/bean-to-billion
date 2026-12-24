@@ -109,6 +109,15 @@ describe("what stands on the map", () => {
     expect(keys).toContain("site:law"); expect(paris).not.toContain("site:law"); expect(keys).toContain("site:roastery"); expect(paris).not.toContain("site:roastery"); expect(paris).toContain("site:bank");
     expect(new Set(keys).size).toBe(keys.length);
   });
+  it("the seats of your companies stand with the head office and move along with it", () => {
+    const seats = ["fund", "dining", "property", "hotels", "ai", "law"].map((s) => `site:${s}`);
+    const co = { ...game.entities[game.mainCompanyId]!, id: "prop1", hqCity: "lisbon" as const };
+    // Founded in Lisbon, but the head office is in Brussels now.
+    const moved = { ...game, hqCity: "brussels" as const, entities: { ...game.entities, prop1: co }, property: { companyId: "prop1", listings: [] }, fundHouse: { city: "lisbon" as const, since: 1 } } as unknown as typeof game;
+    const keys = (c: "lisbon" | "brussels") => mapScene(moved, c).pins.map((p) => p.key);
+    for (const s of seats) { expect(keys("brussels")).toContain(s); expect(keys("lisbon")).not.toContain(s); }
+    expect(spotOf(moved, { kind: "property" }, "lisbon")).toMatchObject({ key: "site:property", city: "brussels" });
+  });
   it("every marker's page leads back to its own spot", () => {
     for (const p of mapScene(game, "lisbon").pins) if (p.kind !== "rival" && p.key !== "site:office") expect(spotOf(game, p.place, "lisbon")?.key, p.key).toBe(p.key);
   });
