@@ -411,3 +411,7 @@ Append-only. Each entry: date, decision, why.
 
 **Growth advisor**
 - One plan a month was too few now that prime spots are gone. It looks every week and brings nothing, one, two or three plans, drawn anew each week, together never more than your cash.
+
+**Renovations**
+- The list of properties only said "ready in 8 weeks" for one building, and nothing for the others. Now every building or hotel with works on says so in its own row, with the weeks to go. The card on top tells a renovation from a new building.
+- A building that is being renovated no longer asks you to look at the rent because it is partly empty: the builders are the reason.

@@ -43,6 +43,11 @@ export function Item({ icon, tone = "accent", pic, title, sub, right, note, note
   return onClick ? <button className="plain line" onClick={onClick}>{inside}</button> : <div className="line">{inside}</div>;
 }
 
+/** In a list: builders are busy here, with what and for how long. */
+export const Works = ({ word, weeksLeft, paused }: { word: string; weeksLeft: number; paused?: boolean }) => (
+  <span className={`pg-works ${paused ? "neg" : ""}`}><Icon name={paused ? "warning" : "hammer"} size={14} />{paused ? `${word} stopped` : `${word}: ${plural(weeksLeft, "week")}`}</span>
+);
+
 /** Label and value, one under the other. */
 export const Facts = ({ rows }: { rows: ([ReactNode, ReactNode, string?] | false | null | undefined)[] }) => (
   <div className="kv">{rows.map((r, i) => r && <Pair key={i} k={r[0]} v={r[1]} tone={r[2]} />)}</div>

@@ -76,7 +76,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   for (const b of Object.values(game.buildings ?? {})) if (b.city === city && b.status !== "sold" && b.status !== "premises") {
     const wip = b.status === "building", land = b.status === "land", weeks = b.works?.weeksLeft ?? 0;
     put({ id: b.id, lot: b.lot, model: land ? "land" : "building", look: b.kind, floors: b.floors, progress: wip && b.kind !== "retail" ? built(weeks, designCost(b.city, b.landM2, { ...b, kind: b.kind }).weeks) : undefined },
-      { kind: "mine", icon: land || wip ? "crane" : b.kind === "office" ? "building" : b.kind === "mall" ? "mall" : "homes", name: b.name, badge: b.status === "let" && b.occupancy < 0.5 ? 1 : undefined, place: { kind: "building", buildingId: b.id },
+      { kind: "mine", icon: land || wip ? "crane" : b.works ? "hammer" : b.kind === "office" ? "building" : b.kind === "mall" ? "mall" : "homes", name: b.name, badge: b.status === "let" && b.occupancy < 0.5 ? 1 : undefined, place: { kind: "building", buildingId: b.id },
         ...(wip ? { weeks: Math.max(1, weeks), note: weeksText(weeks, "ready") } : land ? { note: "your plot" } : b.forSale ? { note: "for sale" } : result(b.history.at(-1)?.noi)) });
   }
   for (const h of Object.values(game.hotels ?? {})) if (h.city === city && h.status !== "closed") {

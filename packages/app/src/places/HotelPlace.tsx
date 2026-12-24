@@ -14,7 +14,7 @@ import { pct, usd0 } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { BuildingDrawing } from "./drawing";
-import { Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, PurseCard, Setting, StartCompany, Tabs, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
+import { Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, PurseCard, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
 
 const FACILITY_ICON: Record<FacilityId, string> = { restaurant: "restaurant", bar: "wine", spa: "spa", pool: "pool", gym: "gym", meeting: "mic", parking: "car", cafe: "cup" };
 const perCent = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -50,7 +50,7 @@ export function HotelsPlace() {
     !!loss && { icon: "trend_down", tone: "neg", title: `${loss.name} loses money`, sub: `${pct(week(loss)!.occupancy)} full last week`, go: () => go(loss) },
     !!alone && !game.executives?.chro && { icon: "suit", tone: "blue", title: `${alone.name} has no manager`, sub: "You set prices and staff yourself", go: () => go(alone) },
     !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
-    !!work && work !== stopped && { icon: "crane", tone: "blue", title: `${work.name} is ready in ${plural(work.works!.weeksLeft, "week")}`, sub: work.status === "building" ? `${work.rooms} rooms, ${STARS[work.stars].label}` : work.works!.what, go: () => go(work) },
+    !!work && work !== stopped && { icon: "crane", tone: "blue", title: work.status === "building" ? `${work.name} is being built` : `${work.name} gets something new`, sub: `${work.status === "building" ? `${work.rooms} rooms, ${STARS[work.stars].label}` : work.works!.what}, ready in ${plural(work.works!.weeksLeft, "week")}`, go: () => go(work) },
   ];
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(live.length, "hotel")} open, ${plural(rooms, "room")}`} icon="hotel">
@@ -61,7 +61,7 @@ export function HotelsPlace() {
         <Alerts list={alerts} />
         {list.length ? <div className="card lines">{list.map((h) => { const k = week(h); return (
           <Item key={h.id} icon={h.status === "land" ? "land" : h.status === "building" ? "crane" : "hotel"} tone={h.status === "open" ? "violet" : "gold"} title={<>{h.name} {h.status !== "land" && <Stars n={h.stars} />}</>}
-            sub={`${CITIES[h.city].name} · ${h.status === "land" ? `${h.landM2.toLocaleString("en-US")} m² of land` : `${h.rooms} rooms${k ? `, ${pct(k.occupancy)} full` : ""}`}`} onClick={() => go(h)}
+            sub={<>{`${CITIES[h.city].name} · ${h.status === "land" ? `${h.landM2.toLocaleString("en-US")} m² of land` : `${h.rooms} rooms${k ? `, ${pct(k.occupancy)} full` : ""}`}`}{h.works && h.status === "open" && <Works word={h.works.what} weeksLeft={h.works.weeksLeft} paused={h.works.paused} />}</>} onClick={() => go(h)}
             right={k ? <span className={goodBad(k.profit)}>{usdShort(k.profit)}</span> : h.status === "land" ? "Design" : `${h.works?.weeksLeft ?? 0} wk`} note={k ? "a week" : h.status === "land" ? "it now" : "to go"} />); })}</div>
           : <><Empty icon="hotel" title="No hotels yet">Buy a plot, then draw your first one.</Empty><button className="btn primary" onClick={() => setTab("land")}>See the land in {CITIES[city].name}</button></>}
       </section>}
