@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { CITIES, DECOR, GROWTH_TIERS, MACHINES, growthMissChance, growthWeeklyCost, proposalBudget, type GrowthTier, type Proposal } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { Art } from "../ui/Art";
@@ -40,7 +41,7 @@ export function GrowthDept() {
 
 /** The three levels side by side; the button is for the chosen one. */
 function Advisors() {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), go = game.growthOfficer, cash = game.entities[game.mainCompanyId]!.ledger.cash;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), go = game.growthOfficer, cash = groupMoney(game);
   const [t, setT] = useState<GrowthTier>(go?.tier ?? "junior"), cost = growthWeeklyCost(game, t), poor = cash < cost * 2;
   return (
     <Section title={go ? "Another advisor?" : "Hire an advisor"} i={2}>
@@ -61,7 +62,7 @@ const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, nam
 function Plan({ p }: { p: Proposal }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const kind = p.kind ?? "cafe", [icon, tone, name] = KIND[kind], found = kind === "found", budget = proposalBudget(game, p), payer = game.entities[p.payerId ?? game.mainCompanyId], poor = !found && budget < p.upfront;
-  const fromGroup = payer && payer.ledger.cash < p.upfront && !poor && !found;
+  const fromCredit = payer && groupMoney(game) < p.upfront && !poor && !found;
   const listing = game.listings.find((x) => x.id === p.listingId);
   const gone = (kind === "cafe" || kind === "restaurant") && !listing
     || kind === "building" && !game.property?.listings.some((x) => x.id === p.buildingListingId)
@@ -96,7 +97,7 @@ function Plan({ p }: { p: Proposal }) {
             </div>
           </>}
           {poor && <p className="wr-warn"><Icon name="wallet" size={18} />The group can free up {usd0(budget)}. You need {usd0(p.upfront - budget)} more: ask the bank.</p>}
-          {fromGroup && <p>{payer!.name} holds {usd0(payer!.ledger.cash)}. The rest comes from your other companies, then the credit line.</p>}
+          {fromCredit && <p>{usd0(p.upfront - groupMoney(game))} of this comes from your credit line.</p>}
           {!found && <button className="btn primary" disabled={poor} onClick={() => act({ type: "approveProposal", proposalId: p.id })}>Approve for {brief(p.upfront)}</button>}
           <div className="of-acts">{look && <button className={`mini grow ${found ? "dark" : ""}`} onClick={() => open(look)}><Icon name="map" size={17} />{found ? "Have a look" : "See the place"}</button>}<button className="mini grow" onClick={() => act({ type: "dismissProposal", proposalId: p.id })}>Not now</button></div>
         </>}

@@ -85,8 +85,6 @@ export interface CreditLine {
   limit: Cents;
   drawn: Cents;
   annualRate: number;
-  /** Yearly fee on the undrawn part. */
-  commitmentFee: number;
 }
 
 export interface Loan {
@@ -784,7 +782,6 @@ export type Decision =
   | { type: "dismissProposal"; proposalId: string }
   | { type: "answerPoach"; offerId: string; match: boolean }
   | { type: "resolveEvent"; eventId: string; choice: number }
-  | { type: "openCreditLine"; limit: Cents }
   | { type: "drawCredit"; amount: Cents }
   | { type: "repayCredit"; amount: Cents }
   | { type: "enterCity"; city: CityId }

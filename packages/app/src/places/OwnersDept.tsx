@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { INVESTOR_KINDS, IPO_FLOATS, MIN_CONTROL, OWNER_COOLDOWN, buyoutPrice, investorsLocked, ipoBlocked, ipoQuote, ownMarketCap, stakeOf, valuation } from "@b2b/engine";
 import { BoardCard } from "../components/BoardSheets";
 import { useApp } from "../store";
@@ -43,7 +44,7 @@ export function OwnersDept() {
         ); })}
         {own.investors.length > 0 && <div className="wr-card">{own.investors.map((i) => { const price = buyoutPrice(game, i.id); return (
           <div key={i.id} className="wr-row"><Portrait name={i.name} role="investor" size={42} /><span className="wr-mid"><b>{i.name}, {pct(stakeOf(co, i.id))}</b><small>Put in {usdShort(i.invested)}, got {usdShort(i.dividends)} in dividends</small></span>
-            <button className="mini" disabled={co.ledger.cash < price} onClick={() => { if (confirm(`Buy ${i.name} out for ${usd0(price)} (value + 20%)?`)) act({ type: "buyOutInvestor", investorId: i.id }); }}>Buy out {usdShort(price)}</button></div>
+            <button className="mini" disabled={groupMoney(game) < price} onClick={() => { if (confirm(`Buy ${i.name} out for ${usd0(price)} (value + 20%)?`)) act({ type: "buyOutInvestor", investorId: i.id }); }}>Buy out {usdShort(price)}</button></div>
         ); })}</div>}
       </Section>
 

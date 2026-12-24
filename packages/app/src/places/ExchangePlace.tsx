@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   LISTED_SECTORS, LISTED_SEAT_FROM, NO_SEAT_CAP, dividendYield, listedSeats, listedStakes, marketCap, maxBuyShares, peRatio, quoteBuy, quoteSell,
   range52, weekChange, weekToDate, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, type ListedCo, type ListedSector,
@@ -59,7 +60,7 @@ export function ExchangePlace() {
   // Grouped by sector as long as nothing else is asked for.
   const groups = sector === "all" && sort === "value" ? (Object.keys(LISTED_SECTORS) as ListedSector[]).map((k) => ({ k, cs: list.filter((c) => c.sector === k) })).filter((g) => g.cs.length) : null;
   return (
-    <PlaceFrame title="Stock exchange" subtitle={`${usdShort(co.ledger.cash)} to invest`} icon="exchange">
+    <PlaceFrame title="Stock exchange" subtitle={`${usdShort(groupMoney(game))} to invest`} icon="exchange">
       <Tabs value={tab} onPick={setTab} options={[["market", "Market", plural(all.length, "company", "companies")], ["mine", "Your shares", stakes.length ? usdShort(value) : "none yet"]]} />
       {tab === "market" ? <section className="stack">
         <div className="card">
@@ -90,7 +91,7 @@ const StakeBar = ({ now, after = now }: { now: number; after?: number }) => (
 
 function Trade({ c }: { c: ListedCo }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [v, setV] = useState(0);
-  const wallet = game.entities[game.mainCompanyId]!.ledger.cash, mine = yourShares(game, c), maxShares = maxBuyShares(game, c);
+  const wallet = groupMoney(game), mine = yourShares(game, c), maxShares = maxBuyShares(game, c);
   const maxSpend = Math.max(0, Math.min(wallet, Math.round(maxShares * c.price * 1.2))), full = quoteBuy(game, c, maxSpend), can = Math.min(full.shares, maxShares), buyRoom = can > 0 ? Math.round(can * full.avg) : 0, sellAll = mine > 0 ? quoteSell(game, c, mine).proceeds : 0;
   const val = Math.max(-sellAll, Math.min(buyRoom, v)), buying = val > 0, selling = val < 0;
   const buyQ = quoteBuy(game, c, buying ? val : 0), buyShares = buying ? Math.min(buyQ.shares, maxShares) : 0, cost = Math.round(buyShares * buyQ.avg);
@@ -152,7 +153,7 @@ export function ListedPlace({ listedId }: { listedId: string }) {
 
 /** From 50% you can offer for every other share; at 100% the company can join your group. */
 function Takeover({ c }: { c: ListedCo }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = game.entities[game.mainCompanyId]!.ledger.cash;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = groupMoney(game);
   if ((c.holders[game.holdingId] ?? 0) >= c.shares) return (
     <div className="card highlight">
       <Head icon="trophy" tone="gold">It is all yours</Head>

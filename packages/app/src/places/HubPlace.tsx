@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageOptions, packagePrice, postMoney, proRataPrice, revenueWeek, roundBar, runwayWeeks,
   score, stakeIn, startupSeats, startupStakes, startupValue, weekToDate, type MeterId, type Startup, type StartupSector,
@@ -27,7 +28,7 @@ const need = (st: Startup) => roundBar(st.round?.stage ?? st.stage);
 const Steps = ({ stage }: { stage: number }) => <span className="pg-steps" role="img" aria-label={`Stage ${stage + 1} of ${STAGES.length}`}>{STAGES.map((s, i) => <i key={s} className={i < stage ? "done" : i === stage ? "now" : ""} />)}</span>;
 
 function InvestButtons({ st }: { st: Startup }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, co = game.entities[game.mainCompanyId]!, wallet = co.ledger.cash, keep = proRataPrice(game, st), options = packageOptions(st);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = groupMoney(game), keep = proRataPrice(game, st), options = packageOptions(st);
   return (
     <>
       <div className="pg-picks" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
@@ -41,7 +42,7 @@ function InvestButtons({ st }: { st: Startup }) {
           {canLead(game, st) && <button className="btn small ghost" disabled={keep * 2 > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "proRata", mult: 2 } })}>Lead with double<span className="btn-sub">{usdShort(keep * 2)}</span></button>}
         </div>
         <p className="tiny muted">New shares make your part smaller, unless you buy along.</p></>}
-      {wallet < packagePrice(r, Math.min(...options)) && <p className="small neg">{co.name} has only {usdShort(wallet)}.</p>}
+      {wallet < packagePrice(r, Math.min(...options)) && <p className="small neg">You have only {usdShort(wallet)}.</p>}
     </>
   );
 }
@@ -66,7 +67,7 @@ function RoundCard({ st }: { st: Startup }) {
 const END = { bust: "Shut down", sold: "Sold", listed: "On the exchange" } as Record<string, string>;
 export function HubPlace() {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), stakes = startupStakes(game), [tab, setTab] = useState<"rounds" | "yours">("rounds");
-  const wallet = game.entities[game.mainCompanyId]!.ledger.cash, demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week), demo = demoIn ? `Next pitch day in ${plural(demoIn, "week")}` : "Pitch day is this week";
+  const wallet = groupMoney(game), demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week), demo = demoIn ? `Next pitch day in ${plural(demoIn, "week")}` : "Pitch day is this week";
   const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round).sort((a, b) => a.round!.closesWeek - b.round!.closesWeek);
   const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), waiting = live.filter((x) => x.st.board.meeting && startupSeats(game, x.st) > 0), held = live.reduce((a, x) => a + x.value, 0);
   const poor = live.filter(({ st }) => netBurn(st) > 0 && runwayWeeks(st) < 12).sort((a, b) => runwayWeeks(a.st) - runwayWeeks(b.st))[0];

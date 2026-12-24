@@ -6,7 +6,6 @@ import {
 import { useApp, type Department } from "../store";
 import { OfficeFloor } from "../components/OfficeFloor";
 import { TowerLobby, TowerRoof } from "../components/OfficeParts";
-import { CityButton } from "./office/CityButton";
 import { usd0 } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
@@ -20,15 +19,12 @@ const busyWord = (b: number) => (b > 1.6 ? "far too busy" : b > 1.15 ? "too busy
 
 /** Your office in a city in cross-section: a floor per department, with its team. Tap a floor to run or rent it. */
 export function FloorsDept({ city, highlight }: { city: CityId; highlight?: Department }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), setCity = useApp((s) => s.setViewCity), open = useApp((s) => s.open);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act);
   const here = officeIn(game, city), hq = hqCity(game), mine = officeCities(game), rent = floorRent(game, city);
   const [shown, setShown] = useState<Dept | null>(STACK.find((d) => d === highlight) ?? null);
-  const go = (c: CityId) => { setCity(c); open({ kind: "office", dept: "floors" }); };
-  const cities = [...new Set([...mine, ...game.cities])];
   const total = here ? here.floors.reduce((a, f) => a + rent + (f.team ? teamCost(game, f.dept, city, f.team.size - f.team.away, f.team.pay) : 0), 0) : 0;
   return (
     <section className="stack">
-      <CityButton cities={cities} city={city} onPick={go} line={(c) => { const n = officeIn(game, c)?.floors.length ?? 0; return n ? `${n} floor${n === 1 ? "" : "s"}${c === hq ? ", head office" : ""}` : "No office yet"; }} />
       <div className="tower">
         <TowerRoof />
         <div className="tower-body">
@@ -46,7 +42,7 @@ export function FloorsDept({ city, highlight }: { city: CityId; highlight?: Depa
                 {isOpen && (t ? <TeamPanel key={`${city}${d}${t.size}${t.pay}`} game={game} dept={d} city={city} team={t} onClose={() => setShown(null)} />
                   : <div className="tower-panel">
                     <p className="small">{DEPARTMENTS[d].perk}</p>
-                    {where ? <button className="btn small" onClick={() => go(where)}>Go to {CITIES[where].name}</button> : <>
+                    {where ? <p className="small muted">One team works for the whole company. Yours sits in {CITIES[where].name}.</p> : <>
                       <div className="kv"><span>Rent</span><b>{usd0(rent)} a week</b><span>First specialist</span><b>{usd0(teamCost(game, d, city))} a week</b><span>Brings</span><b>{deptEffect(d, teamPlan(game, d, city, 1, 1).power)}</b></div>
                       <button className="btn primary" onClick={() => act({ type: "rentOfficeFloor", dept: d, city })}>Rent this floor<span className="btn-sub">{usd0(floorDeposit(game, city))} deposit, you get it back when you leave</span></button>
                     </>}
@@ -60,7 +56,7 @@ export function FloorsDept({ city, highlight }: { city: CityId; highlight?: Depa
       <div className="card">
         <div className="row between"><strong>{here ? here.address : `No office in ${CITIES[city].name} yet`}</strong>{here && <span className={`badge ${hq === city ? "gold" : "quiet"}`}>{hq === city ? "Head office" : "Regional office"}</span>}</div>
         {here ? <div className="kv"><span>Rent and teams</span><b>{usd0(total)} a week</b></div> : <p className="small muted">Tap a floor to rent it.{mine.length === 0 && " Your first office becomes the head office."}</p>}
-        <p className="tiny muted">Marketing and HR help the cafés of their own city. One finance team works for the whole company.</p>
+        <p className="tiny muted">Marketing and HR help the cafés of their own city. One finance team works for the whole company.{mine.some((c) => c !== city) && " Your other offices are in their own cities on the map."}</p>
         {here && hq !== city && <button className="btn small" onClick={() => act({ type: "moveHq", city })}>Make this the head office</button>}
       </div>
     </section>

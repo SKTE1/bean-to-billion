@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   BEAN_TIERS, CITIES, DECOR, DISTRICT_TEMPLATES, INSIDE, MACHINES, OUTSIDE, RESTAURANT_MIN_M2, SEGMENTS, chainStoresIn, defaultLook, forecastShop, insideStyle,
   maxSeats, openingCost, outsideStyle, passersPerDay, rivalCount, styleFit,
@@ -39,7 +40,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
   const set = (p: Partial<Fit>) => change({ fit: { ...fit, ...p } });
   const go = (to: number) => { change({ step: to }); requestAnimationFrame(() => document.querySelector(".place-scroll")?.scrollTo({ top: 0 })); };
 
-  const cost = openingCost(listing, fit), cash = company.ledger.cash, affordable = cash >= cost.grandTotal;
+  const cost = openingCost(listing, fit), cash = groupMoney(game), affordable = cash >= cost.grandTotal;
   const forecast = useMemo(() => (step === 0 || step === 4 ? forecastShop(game, listing, fit) : null), [game, listing, fit, step]);
   // Money elsewhere in the group (restaurants, hotels, credit line) can cover the gap in one tap.
   const cover = affordable ? null : coverShortfall(game, cost.grandTotal - cash);
@@ -62,7 +63,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
   const footer = step < 4 ? next : affordable ? (
     <button className="btn primary" onClick={() => sign()}>Sign and build · {usd0(cost.grandTotal)}<span className="btn-sub">Opens in 2 weeks · {usd0(cash - cost.grandTotal)} cash left</span></button>
   ) : cover ? (
-    <button className="btn primary" onClick={() => sign(cover.decisions)}>Sign and build · {usd0(cost.grandTotal)}<span className="btn-sub">Your coffee company has {usd0(cash)}: {cover.label}</span></button>
+    <button className="btn primary" onClick={() => sign(cover.decisions)}>Sign and build · {usd0(cost.grandTotal)}<span className="btn-sub">You have {usd0(cash)}, the rest: {cover.label}</span></button>
   ) : (
     <button className="btn ghost" onClick={() => open({ kind: "bank" })}>{usd0(cost.grandTotal - cash)} short · go to the bank<span className="btn-sub">Take a loan, or choose something cheaper</span></button>
   );

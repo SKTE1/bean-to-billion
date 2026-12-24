@@ -91,6 +91,6 @@ describe("a bank of your own", () => {
     expect(ownBank(s)!.yearNow).toBeLessThan(0);
     const step = ownBank(s)!.step!;
     expect(ownBank(s)!.breakEven(step)).toBeGreaterThan(5_000_000_00);
-    expect(borrowingCapacity(s.entities[s.mainCompanyId]!)).toBeGreaterThan(ownBank(s)!.breakEven(step));
+    expect(borrowingCapacity(s)).toBeGreaterThan(ownBank(s)!.breakEven(step));
   });
 });

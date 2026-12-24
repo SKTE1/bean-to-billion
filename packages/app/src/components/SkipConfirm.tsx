@@ -31,6 +31,6 @@ export function SkipConfirm({ onClose, onSkip }: { onClose: () => void; onSkip: 
         </div>
       </div>
     </div>,
-    document.body,
+    document.getElementById("root")!,
   );
 }

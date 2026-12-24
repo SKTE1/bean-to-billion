@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { CITIES, forecastShop, maxSeats, openingCost, type Fitout, type Listing } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -13,7 +14,7 @@ type Sort = "profit" | "rent" | "people";
 export function AgencyPlace() {
   const game = useApp((s) => s.game)!, city = useApp((s) => s.viewCity) ?? game.startCity, open = useApp((s) => s.open), pending = useApp((s) => s.pending);
   const [sort, setSort] = useState<Sort>("profit"), [only, setOnly] = useState<"all" | "prime" | "cash">("all");
-  const cash = game.entities[game.mainCompanyId]!.ledger.cash, queued = new Set(pending.flatMap((d) => (d.type === "openShop" ? [d.listingId] : [])));
+  const cash = groupMoney(game), queued = new Set(pending.flatMap((d) => (d.type === "openShop" ? [d.listingId] : [])));
   const all = useMemo(() => game.listings.filter((l) => l.city === city).map((l) => ({ l, d: game.districts[l.districtId]!, start: openingCost(l, standardFit(l)).grandTotal, profit: forecastShop(game, l, standardFit(l)).steadyProfit })), [game, city]);
   const list = all.filter((x) => only === "all" || (only === "prime" ? x.l.prime : x.start <= cash)).sort((a, b) => (sort === "profit" ? b.profit - a.profit : sort === "rent" ? a.l.rentPerWeek - b.l.rentPerWeek : b.d.footfall * b.l.visibility - a.d.footfall * a.l.visibility));
   const best = [...all].sort((a, b) => b.profit - a.profit)[0], most = Math.max(...all.map((x) => x.d.footfall), 1);

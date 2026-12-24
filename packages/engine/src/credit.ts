@@ -8,15 +8,15 @@ export const RATINGS: CreditRating[] = ["AAA", "AA", "A", "BBB", "BB", "B", "CCC
 const THRESHOLD: [CreditRating, number][] = [["AAA", 90], ["AA", 82], ["A", 72], ["BBB", 60], ["BB", 48], ["B", 36], ["CCC", 0]];
 
 /** What a grade means at the bank. */
-export const RATING_TERMS: Record<CreditRating, { spread: number; capacity: number; creditLine: number; label: string }> = {
-  AAA: { spread: -0.022, capacity: 2, creditLine: 8, label: "Prime" },
-  AA: { spread: -0.018, capacity: 1.75, creditLine: 6, label: "Very strong" },
-  A: { spread: -0.013, capacity: 1.5, creditLine: 4, label: "Strong" },
-  BBB: { spread: -0.008, capacity: 1.25, creditLine: 2.5, label: "Solid" },
-  BB: { spread: -0.003, capacity: 1.1, creditLine: 1.5, label: "Fair" },
-  B: { spread: 0, capacity: 1, creditLine: 1, label: "Small business" },
-  CCC: { spread: 0.02, capacity: 0.5, creditLine: 0.5, label: "Risky" },
-  D: { spread: 0.05, capacity: 0, creditLine: 0, label: "In default" },
+export const RATING_TERMS: Record<CreditRating, { spread: number; capacity: number; label: string }> = {
+  AAA: { spread: -0.022, capacity: 2, label: "Prime" },
+  AA: { spread: -0.018, capacity: 1.75, label: "Very strong" },
+  A: { spread: -0.013, capacity: 1.5, label: "Strong" },
+  BBB: { spread: -0.008, capacity: 1.25, label: "Solid" },
+  BB: { spread: -0.003, capacity: 1.1, label: "Fair" },
+  B: { spread: 0, capacity: 1, label: "Small business" },
+  CCC: { spread: 0.02, capacity: 0.5, label: "Risky" },
+  D: { spread: 0.05, capacity: 0, label: "In default" },
 };
 
 /** Net debt may be at most this many times yearly EBITDA. */

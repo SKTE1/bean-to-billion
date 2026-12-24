@@ -310,3 +310,12 @@ Append-only. Each entry: date, decision, why.
 - **Lawsuits.** A business claim is at most 15% of what the company is worth. Before, one trademark letter could bankrupt a healthy young chain (2 of 12 bot games).
 - **Balance.** Twelve bot games of five years: mean worth $105M (was $81M), median $103M (was $98M), none bankrupt.
 - **Safety net.** A page that breaks shows a way back to the map instead of a white screen. `packages/app/tools/clicks.mjs` opens every page and presses every button.
+
+## v0.26.1 — One amount of money, a simpler bank, clearer signs
+- **One purse for the group.** The top bar showed the cash of all companies, while pages only looked at one of them. `groupMoney` is now the amount everywhere, and a purchase takes what is missing from the other companies by itself (`withGroupMoney`). A company below zero is topped up by the others before the credit line steps in. A test fails when a page uses the cash of one company again.
+- **Bank.** Three fixed offers a week (1, 3 and 5 years) instead of a term and an amount to choose. Amounts follow the value of the whole group: all of it up to $100K, 15% above, times the rating, less the debt. The credit line needs no opening and has no fee when unused; its limit follows the value of the group, shrinks at most 5% a week, and is used with one slider. Rates abroad and the rating moved one tap further.
+- **Balance.** Four bot games of five years (seeds 1, 2, 3, 9): mean worth $135M (v0.26.0: $93M), none bankrupt. Larger offers (25% of the worth) doubled the growth and were dropped.
+- **Map signs.** Larger (your places 50 px, institutions 48, offers 40), with a colour for each institution, its name from closer by, and a gold edge on what you own. Institutions also show when far out. Pinching out no longer opens the list of cities.
+- **Offices.** In a city without an office of yours you only see floors to rent there; the head office opens in its own city.
+- **One way out.** A page has a cross; an arrow only when it leads to another page.
+- **Full height.** An installed iPhone app can be told a height that is too short; `lib/screen.ts` corrects that and everything `fixed` measures itself against `#root`.

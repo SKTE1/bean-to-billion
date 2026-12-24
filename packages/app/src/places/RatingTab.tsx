@@ -1,5 +1,5 @@
 import {
-  COVENANT_GRACE_WEEKS, RATINGS, RATING_TERMS, STARTUP_WEEKS, covenantLimit, creditFactors, leverageRatio, sizeCap, trailing, type GameState,
+  COVENANT_GRACE_WEEKS, RATINGS, RATING_TERMS, STARTUP_WEEKS, covenantLimit, creditFactors, creditLineMax, leverageRatio, sizeCap, trailing, type GameState,
 } from "@b2b/engine";
 import { usd0 } from "../lib/format";
 
@@ -34,9 +34,9 @@ export function RatingTab({ game }: { game: GameState }) {
 
       <div className="card">
         <strong>What {c.rating} gets you</strong>
-        <div className="row between small"><span className="muted">Borrowing room</span><span>up to {terms.capacity.toFixed(2).replace(/\.?0+$/, "")}× equity</span></div>
+        <div className="row between small"><span className="muted">Borrowing room</span><span>up to {terms.capacity.toFixed(2).replace(/\.?0+$/, "")}× the standard</span></div>
         <div className="row between small"><span className="muted">Loan rates</span><span>{terms.spread === 0 ? "standard" : `${terms.spread < 0 ? "−" : "+"}${Math.abs(terms.spread * 100).toFixed(1)}%`}</span></div>
-        <div className="row between small"><span className="muted">Credit line up to</span><span>{usd0(Math.round(1_500_000 * terms.creditLine / 100_000) * 100_000)}</span></div>
+        <div className="row between small"><span className="muted">Credit line up to</span><span>{usd0(creditLineMax(game))}</span></div>
         {cap.nextAt !== null && RATINGS.indexOf(c.rating) <= RATINGS.indexOf(cap.max) && (
           <p className="tiny muted">Small companies top out at {cap.max}. Grow past {usd0(cap.nextAt * 100)} revenue a year to go higher.</p>
         )}

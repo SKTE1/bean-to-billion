@@ -4,7 +4,7 @@ import { MACHINES, MENU_IDS } from "./data/menu";
 import { monthOf } from "./calendar";
 import { expense, post } from "./ledger";
 import { covenantLimit, leverageRatio, ratingOf } from "./credit";
-import { creditLineMax, drawCredit, openCreditLine, refinanceLoan, refinanceRate, repayCredit, repayLoan } from "./finance";
+import { drawCredit, refinanceLoan, refinanceRate, repayCredit, repayLoan } from "./finance";
 import { refPrice, shopQualities } from "./shop";
 import { answerPoach, marketWageMult } from "./talent";
 import { managerWeeklyCost } from "./managers";
@@ -63,10 +63,6 @@ export function runCfo(s: GameState, co: Entity, say: Say): void {
   const breach = co.credit?.covenant.status === "breach";
 
   // Credit line as a safety net.
-  if (!co.creditLine && !breach && ratingOf(co) !== "D" && co.ledger.cash < buffer * 2) {
-    const limit = creditLineMax(s);
-    if (limit > 0 && !openCreditLine(s, co, limit)) did.push(`opened a ${fmt(limit)} credit line`);
-  }
   const cl = co.creditLine;
   if (cl && co.ledger.cash < buffer && cl.drawn < cl.limit) {
     const before = cl.drawn;

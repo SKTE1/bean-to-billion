@@ -18,7 +18,7 @@ const savedFilter = (): Filter => { const f = localStorage.getItem(KEY); return 
  * The living map of one city: the 3D town, the markers on its roofs and the tools at its edge. An open page shows its own
  * spot in the strip above it. Everything that moves is done by `Stage`; React only renders when the game changes.
  */
-export function CityMap({ game, city, place, covered, onOpen, onFar }: { /** Pinched further out than this city. */ onFar: () => void; game: GameState; city: CityId; place: Place | null; /** Something hides the map: stop drawing. */ covered: boolean; onOpen: (p: Place) => void }) {
+export function CityMap({ game, city, place, covered, onOpen }: { game: GameState; city: CityId; place: Place | null; /** Something hides the map: stop drawing. */ covered: boolean; onOpen: (p: Place) => void }) {
   const box = useRef<HTMLDivElement>(null), surface = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const [filter, setFilter] = useState(savedFilter);
@@ -30,7 +30,7 @@ export function CityMap({ game, city, place, covered, onOpen, onFar }: { /** Pin
   const scene = useMemo(() => mapScene(game, shown), [game, shown]);
   const names = useMemo(() => Object.fromEntries(Object.values(game.districts).filter((d) => d.city === shown).map((d) => [d.kind, d.name])), [game.districts, shown]);
   const wish: Wish = { city: shown, spot, objects: scene.objects, pins: scene.pins, names, filter, theme, awake: !covered && !(place && !spot) };
-  const latest = useRef({ wish, onOpen, onFar }); latest.current = { wish, onOpen, onFar };
+  const latest = useRef({ wish, onOpen }); latest.current = { wish, onOpen };
 
   useEffect(() => {
     let dead = false;
@@ -39,7 +39,6 @@ export function CityMap({ game, city, place, covered, onOpen, onFar }: { /** Pin
       if (dead) return;
       stage.current = new Stage(part, surface.current!, canvas.current!, marks.current!, matchMedia("(prefers-reduced-motion: reduce)").matches, {
         tap: (hit) => { if ("pin" in hit) latest.current.onOpen(hit.pin.place); },
-        far: () => latest.current.onFar(),
         whole: setWhole,
         veil: (on) => veil.current?.toggleAttribute("data-on", on),
       });
@@ -79,7 +78,7 @@ export function CityMap({ game, city, place, covered, onOpen, onFar }: { /** Pin
 /** One marker. `MarkerLayer` decides where it is and how much of it shows; taps come from the map, a keyboard clicks. */
 const Marker = memo(function Marker({ pin, onOpen }: { pin: MapPin; onOpen: (p: Place) => void }) {
   return (
-    <button type="button" hidden data-key={pin.key} className={`mk k-${pin.kind}${pin.own ? " own" : ""}${pin.prime ? " prime" : ""}`} style={pin.color ? ({ "--p": pin.color } as CSSProperties) : undefined}
+    <button type="button" hidden data-key={pin.key} className={`mk k-${pin.kind}${"site" in pin.at ? ` s-${pin.at.site}` : ""}${pin.own ? " own" : ""}${pin.prime ? " prime" : ""}`} style={pin.color ? ({ "--p": pin.color } as CSSProperties) : undefined}
       onClick={() => onOpen(pin.place)} aria-label={[pin.name, pin.note, pin.badge ? "needs you" : ""].filter(Boolean).join(", ")}>
       <span className="mk-body">
         <span className="mk-plate">{pin.letter ?? <Icon name={pin.icon} size={21} />}</span>

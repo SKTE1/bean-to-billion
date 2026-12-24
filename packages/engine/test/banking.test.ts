@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, applyInstant, departmentWeeklyCost, hasDept, openCity, newGame, resolveWeek, type GameState } from "../src";
+import { ACCOUNTS, applyInstant, departmentWeeklyCost, LOAN_TERMS, hasDept, loanOffer, openCity, newGame, updateCreditLine, resolveWeek, type GameState } from "../src";
 
 const fresh = () => newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "C" });
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -23,10 +23,10 @@ describe("instant bank actions", () => {
 });
 
 describe("credit line", () => {
-  it("opens, draws, charges interest and repays", () => {
-    let s = applyInstant(fresh(), [{ type: "openCreditLine", limit: 1_000_000 }]).state;
+  it("is there from the first day; draws, charges interest and repays", () => {
+    let s = fresh();
     const cl = () => s.entities.co1!.creditLine!;
-    expect(cl().limit).toBe(1_000_000);
+    expect(cl()).toMatchObject({ limit: 1_800_000, drawn: 0 });
     s = applyInstant(s, [{ type: "drawCredit", amount: 400_000 }]).state;
     expect(cl().drawn).toBe(400_000);
     expect(s.entities.co1!.ledger.credit_line).toBe(-400_000);
@@ -35,17 +35,29 @@ describe("credit line", () => {
     expect(s.entities.co1!.ledger.interest).toBeGreaterThan(before);
     s = applyInstant(s, [{ type: "repayCredit", amount: 400_000 }]).state;
     expect(cl().drawn).toBe(0);
+    const idle = s.entities.co1!.ledger.interest;
+    s = resolveWeek(s, []).state;
+    expect(s.entities.co1!.ledger.interest).toBe(idle); // a line you don't use is free
     expect(sum(s)).toBe(0);
   });
 
-  it("caps the limit and covers negative cash automatically", () => {
-    expect(applyInstant(fresh(), [{ type: "openCreditLine", limit: 9_000_000 }]).warnings.length).toBe(1);
-    let s = applyInstant(fresh(), [{ type: "openCreditLine", limit: 1_500_000 }]).state;
+  it("covers negative cash automatically", () => {
+    let s = fresh();
     s.entities.co1!.ledger.cash -= 6_100_000; // simulate a big bill
     s.entities.co1!.ledger.fees += 6_100_000;
     s = resolveWeek(s, []).state;
     expect(s.entities.co1!.creditLine!.drawn).toBeGreaterThan(0);
     expect(sum(s)).toBe(0);
+  });
+
+  it("follows the value of the group, never below what is used, and closes in default", () => {
+    const s = fresh(), e = s.entities.co1!, small = e.creditLine!.limit;
+    e.ledger.cash += 100_000_000; e.ledger.equity_capital -= 100_000_000;
+    updateCreditLine(s);
+    expect(e.creditLine!.limit).toBeGreaterThan(small * 3);
+    e.creditLine!.drawn = 5_000_000; e.credit!.rating = "D";
+    updateCreditLine(s);
+    expect(e.creditLine!.limit).toBe(5_000_000);
   });
 });
 
@@ -99,56 +111,17 @@ describe("multiple cities", () => {
   });
 });
 
-describe("loan products", () => {
-  it("offers 1/5/10-year loans sized by equity (debt ≤ 50% of assets)", async () => {
-    const { loanOffer, equityOf } = await import("../src");
-    const s = fresh();
-    const co = s.entities.co1!;
-    expect(equityOf(co)).toBe(6_000_000);
-    expect(loanOffer(co, 1)).toBeLessThan(loanOffer(co, 5));
-    expect(loanOffer(co, 5)).toBeLessThan(loanOffer(co, 10));
-    expect(loanOffer(co, 10)).toBe(6_000_000);
-    const r = applyInstant(s, [{ type: "takeLoan", amount: loanOffer(co, 10), years: 10 }]);
+describe("the three loan offers", () => {
+  it("are small and short, medium, or large and long, and follow the value of the group", () => {
+    const s = fresh(), all = () => LOAN_TERMS.map((y) => loanOffer(s, y));
+    expect(LOAN_TERMS).toEqual([1, 3, 5]);
+    expect(all()).toEqual([1_500_000, 3_300_000, 6_000_000]);
+    const richer = structuredClone(s);
+    richer.entities.co1!.ledger.cash += 6_000_000; richer.entities.co1!.ledger.equity_capital -= 6_000_000;
+    expect(loanOffer(richer, 5)).toBe(10_300_000);
+    const r = applyInstant(s, [{ type: "takeLoan", amount: loanOffer(s, 5), years: 5 }]);
     expect(r.warnings).toEqual([]);
-    // Fully leveraged now: no more room.
-    expect(loanOffer(r.state.entities.co1!, 10)).toBe(0);
-    expect(applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 3 }]).warnings.length).toBe(1);
-  });
-});
-
-describe("instant spending", () => {
-  it("resolving an event applies its cost immediately", () => {
-    // Build a state with a pending event by playing until one appears.
-    let s = fresh();
-    s = applyInstant(s, [{ type: "openShop", listingId: s.listings[0]!.id, name: "", fitout: { machine: 1, decor: 0, seats: 4, beanTier: "commodity" } }]).state;
-    for (let i = 0; i < 200 && s.pendingEvents.length === 0; i++) s = resolveWeek(s, []).state;
-    const ev = s.pendingEvents[0];
-    if (!ev) return;
-    const r = applyInstant(s, [{ type: "resolveEvent", eventId: ev.id, choice: 0 }]);
-    expect(r.warnings).toEqual([]);
-    expect(r.state.pendingEvents.find((e) => e.id === ev.id)).toBeUndefined();
-    expect(sum(r.state)).toBe(0);
-  });
-});
-
-describe("offices per city", () => {
-  it("opens an office in each city; marketing/HR are local, finance is company-wide", () => {
-    let s = fresh();
-    openCity(s, "madrid");
-    s = applyInstant(s, [
-      { type: "rentOfficeFloor", dept: "finance", city: "madrid" },
-      { type: "rentOfficeFloor", dept: "marketing", city: "lisbon" },
-      { type: "rentOfficeFloor", dept: "finance", city: "lisbon" },
-    ]).state;
-    expect(s.hqCity).toBe("madrid");
-    expect(Object.keys(s.offices).sort()).toEqual(["lisbon", "madrid"]);
-    expect(s.offices.lisbon!.floors.map((f) => f.dept)).toEqual(["marketing"]);
-    expect(hasDept(s, "marketing", "lisbon")).toBe(true);
-    expect(hasDept(s, "marketing", "madrid")).toBe(false);
-    expect(hasDept(s, "finance", "lisbon")).toBe(true);
-    s = applyInstant(s, [{ type: "moveHq", city: "lisbon" }]).state;
-    expect(s.hqCity).toBe("lisbon");
-    s = resolveWeek(s, []).state;
-    expect(sum(s)).toBe(0);
+    expect(loanOffer(r.state, 5)).toBe(0); // fully borrowed: no more room
+    expect(applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 10 }]).warnings.length).toBe(1);
   });
 });

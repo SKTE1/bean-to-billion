@@ -60,22 +60,25 @@ export function stepOf(zoom: number, now?: number): number {
 /** Height of the point below the plate. */
 export const POINT = 8;
 /** Poles a marker can stand on when it has no room lower down. */
-const LIFTS = [0, 15, 30, 45];
-const plateOf = (k: PinKind, small: boolean) => (k === "rival" ? 20 : small ? 28 : k === "mine" ? 38 : 34);
+const LIFTS = [0, 18, 36, 54];
+/** Your own places and the buildings you visit most are the biggest; what is on offer is smaller; rivals are only a mark. Same sizes as in map.css. */
+const PLATE: Record<PinKind, readonly [near: number, far: number]> = { mine: [50, 42], site: [48, 42], sight: [42, 36], rent: [40, 34], buy: [40, 34], land: [40, 34], rival: [24, 24] };
+export const plateOf = (k: PinKind, small: boolean) => PLATE[k][small ? 1 : 0];
+const DOT = 18;
 /** Width of a plate with a number next to it. */
-export const groupWidth = (plate: number, n: number) => plate + 9 + String(n).length * 8.5;
+export const groupWidth = (plate: number, n: number) => plate + 10 + String(n).length * 9.5;
 
 /** From which zoom a kind shows at all, with its icon, and with its text. Choosing it in the filter brings it forward. */
 const FROM: Record<PinKind, readonly [number, number, number]> = {
-  mine: [0, 0, 1.3], site: [0, 0.58, 1.12], sight: [0, 0, 0.92], rent: [0, 0.8, 1.3], buy: [0, 0.8, 1.3], land: [0, 0.8, 1.3], rival: [0.7, 0.8, 1.9],
+  mine: [0, 0, 1.12], site: [0, 0, 0.72], sight: [0, 0, 1.12], rent: [0, 0.8, 1.3], buy: [0, 0.8, 1.3], land: [0, 0.8, 1.3], rival: [0.7, 0.8, 1.9],
 };
 /** Places of one family closer than this (pixels) become one group: few markers when far out. */
-const reach = (z: number) => (z < 0.58 ? 62 : z < 0.8 ? 44 : 0);
+const reach = (z: number) => (z < 0.58 ? 74 : z < 0.8 ? 54 : 0);
 /** Below this zoom the names of the districts show. */
 export const DISTRICT_ZOOM = 0.8;
 
 export const rankOf = (p: MapPin): number =>
-  (p.badge ? 45 : 0) + (p.own ? 25 : 0) + ({ mine: 100, sight: 82, site: 70, rent: p.prime ? 60 : 50, buy: 48, land: 44, rival: 10 })[p.kind];
+  (p.badge ? 45 : 0) + (p.own ? 25 : 0) + ({ mine: 100, sight: 66, site: 92, rent: p.prime ? 60 : 50, buy: 48, land: 44, rival: 10 })[p.kind];
 
 interface Box { x0: number; y0: number; x1: number; y1: number; of: Shown | null }
 const GAP = 4;
@@ -115,7 +118,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
       const x = t.reduce((a, q) => a + q.x, 0) / n, y = t.reduce((a, q) => a + q.y, 0) / n;
       const form: Form = n > 1 || z >= from(m.pin, 1) - 1e-6 ? "plate" : "dot";
       const s: Shown = { key: m.pin.key, x, y, form, small, side: "right", lift: 0, box: [0, 0, 0, 0], ...(n > 1 ? { group: t.map((q) => q.pin.key) } : {}) };
-      const w = form === "dot" ? 15 : n > 1 ? groupWidth(plate, n) : plate, h = form === "dot" ? 15 : plate, up = form === "dot" || n > 1 ? -h / 2 : POINT;
+      const w = form === "dot" ? DOT : n > 1 ? groupWidth(plate, n) : plate, h = form === "dot" ? DOT : plate, up = form === "dot" || n > 1 ? -h / 2 : POINT;
       const box = (lift: number): Box => ({ x0: x * z - w / 2, x1: x * z + w / 2, y1: y * z - up - lift, y0: y * z - up - lift - h, of: s });
       // A long pole needs free sight as well: it never runs over the sign of a neighbour.
       const pole = (lift: number): Box => ({ x0: x * z - 1, x1: x * z + 1, y0: y * z - up - lift, y1: y * z - GAP, of: s });
@@ -125,7 +128,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
         if (join && f !== "site" && f !== "sight") {
           const into = list.filter((o) => o !== t && familyOf(o[0]!.pin) === f && shown.some((q) => q.key === o[0]!.pin.key))
             .map((o) => ({ o, d: Math.hypot(o[0]!.x - m.x, o[0]!.y - m.y) * z })).sort((a, b) => a.d - b.d)[0];
-          if (into && into.d < 84) return { from: t, into: into.o };
+          if (into && into.d < 96) return { from: t, into: into.o };
         }
         continue; // the important one wins
       }

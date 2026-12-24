@@ -1,5 +1,6 @@
 import type { Cents } from "./money";
 import { netWorth } from "./boards";
+import { groupMoney } from "./groupCash";
 import type { GameState, NewsItem } from "./types";
 
 export interface StatPoint { week: number; revenue: Cents; profit: Cents; cafes: number; cities: number; staff: number; netWorth: Cents; cash: Cents }
@@ -20,7 +21,7 @@ export function recordStats(s: GameState, revenue: Cents, profit: Cents, weekNew
   const prev = s.stats?.at(-1);
   const p: StatPoint = {
     week: s.week, revenue, profit, cafes: open.length, cities: new Set(open.map((x) => x.city)).size,
-    staff: open.reduce((a, x) => a + x.staff.length, 0), netWorth: netWorth(s), cash: co.ledger.cash,
+    staff: open.reduce((a, x) => a + x.staff.length, 0), netWorth: netWorth(s), cash: groupMoney(s),
   };
   s.stats = [...(s.stats ?? []), p].slice(-MAX_POINTS);
   for (const m of CAFE_MARKS) if (p.cafes >= m && (prev?.cafes ?? 0) < m) moment(s, "☕", m === 1 ? "Your first café opens." : `${m} cafés open.`);

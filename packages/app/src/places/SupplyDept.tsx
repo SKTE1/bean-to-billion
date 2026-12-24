@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   BEAN_TIERS, CITIES, FARM_HA, ORIGINS, ORIGIN_IDS, bottledRevenueWeek, farmOpexWeek, farmPrice, greenPrice, researched,
   roastCostPerKg, roasteryBuildCost, roasteryDemandKg, roasteryFixedWeek, ROASTERY_CAPACITY, type CityId, type Origin,
@@ -16,7 +17,7 @@ const kg = (n: number) => `${Math.round(n).toLocaleString("en-US")} kg`, tons = 
 export function SupplyDept() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), viewCity = useApp((s) => s.viewCity);
   const [city, setCity] = useState<CityId>(viewCity && game.cities.includes(viewCity) ? viewCity : game.startCity);
-  const sup = game.supply, r = sup?.roastery, farms = sup?.farms ?? [], cash = game.entities[game.mainCompanyId]!.ledger.cash, demand = roasteryDemandKg(game), cafes = Object.values(game.shops).length;
+  const sup = game.supply, r = sup?.roastery, farms = sup?.farms ?? [], cash = groupMoney(game), demand = roasteryDemandKg(game), cafes = Object.values(game.shops).length;
   const green = greenPrice(game, "specialty"), index = sup?.greenIndex ?? 1, bought = BEAN_TIERS.specialty.costPerKg * CITIES[game.startCity].ingredientIndex, roast = r ? roastCostPerKg(game, "specialty", r.city) : green * 1.18 + 1.2;
   const canRoast = researched(game, "roasting"), canFarm = researched(game, "direct_trade"), lab = () => open({ kind: "office", dept: "rnd" }), build = roasteryBuildCost(city);
 

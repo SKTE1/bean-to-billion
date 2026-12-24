@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { CITIES, CITY_ORDER, cityEntryCost, type CityId } from "@b2b/engine";
 import { SheetBar } from "./SheetBar";
 import { useApp } from "../store";
@@ -118,7 +119,7 @@ function Compare({ list, sort, view }: { list: CityFacts[]; sort: Sort; view: Ci
 function NewCity({ id, first }: { id: CityId; first: boolean }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), go = useApp((s) => s.setViewCity);
   const [more, setMore] = useState(first);
-  const c = CITIES[id], fee = cityEntryCost(id), short = fee - game.entities[game.mainCompanyId]!.ledger.cash;
+  const c = CITIES[id], fee = cityEntryCost(id), short = fee - groupMoney(game);
   return (
     <div className="card ct-new">
       <button className="plain ct-newhead" aria-expanded={more} onClick={() => setMore(!more)}>
