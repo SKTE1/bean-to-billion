@@ -1,5 +1,15 @@
 import { CITIES } from "@b2b/engine";
 import { useApp } from "../store";
+import { IconTile } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
+import { Rich, splitLead } from "../ui/Rich";
+
+/** What an event is about, for its picture. */
+const ABOUT: [RegExp, string][] = [
+  [/machine|descal|boiler/i, "machine"], [/grinder/i, "grinder"], [/job offer|contract/i, "handshake"], [/training/i, "cap"], [/night out|festival|dinner/i, "party"], [/review|influencer|blog/i, "star"],
+  [/fine|slip|court|lawsuit|legal/i, "law"], [/inspect|hygiene|safety/i, "clipboard"], [/donation|school|charity/i, "heart"], [/film/i, "film"], [/noise|neighbour/i, "megaphone"], [/lease|landlord|rent/i, "key"],
+  [/rival|price war|chain/i, "swords"], [/bean|supplier/i, "beans"], [/offer|buy|sell/i, "tag"], [/staff|team|strike/i, "team"], [/tax|bank|loan/i, "bank"], [/storm|rain/i, "rain"],
+];
 
 /** Stable per-event shuffle so the "best" answer isn't always in the same place. */
 function order(id: string, n: number): number[] {
@@ -27,16 +37,23 @@ export function EventPopup() {
   if (!e) { queueMicrotask(finish); return null; }
   const where = e.shopId ? game.shops[e.shopId]?.name.replace(`${game.companyName} · `, "") : e.city ? CITIES[e.city].name : "";
 
+  const { lead, rest } = splitLead(e.title);
+  // Someone of the team is in the title: show their face.
+  const person = e.shopId ? game.shops[e.shopId]?.staff.find((p) => e.title.includes(p.name.split(" ")[0]!)) : undefined;
+
   return (
     <div className="modal-backdrop">
       <div className="modal pop" key={e.id} role="dialog" aria-modal="true" aria-labelledby="ev-title">
         <div className="row between">
           <span className="tiny muted">{game.pendingEvents.length > 1 ? `${game.pendingEvents.length} decisions waiting` : "Decision"}{where ? ` · ${where}` : ""}</span>
-          <span className="badge">ACTION</span>
+          <span className="badge">Your call</span>
         </div>
-        <h2 id="ev-title">{e.title}</h2>
-        <p className="small">{e.text}</p>
-        <div className="stack">
+        <div className="confirm-top">
+          {person ? <Portrait name={person.name} role="barista" size={60} /> : <IconTile name={lead ?? ABOUT.find(([re]) => re.test(e.title))?.[1] ?? "bell"} size={56} />}
+          <h2 id="ev-title">{rest}</h2>
+        </div>
+        <p><Rich text={e.text} /></p>
+        <div className="stack tight">
           {order(e.id, e.choices.length).map((i) => {
             const c = e.choices[i]!;
             return (

@@ -12,7 +12,7 @@ export const loadMentor = (): boolean => localStorage.getItem(KEY_MENTOR) !== "1
 export function applyTheme(pref: ThemePref): void {
   const dark = pref === "dark" || (pref === "system" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141826" : "#fbf6ee");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || (dark ? "#141826" : "#fbf6ee"));
 }
 
 export function saveTheme(pref: ThemePref): void {

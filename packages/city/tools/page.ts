@@ -2,7 +2,7 @@ import { planFor, uv, type PlanCity } from "@b2b/plan";
 import { CityRenderer, type MapObject, type Theme } from "../src";
 
 /** Test page: `render(spec)` draws one picture. Driven by shot.mjs. */
-export interface ShotSpec { city: PlanCity; theme?: Theme; u?: number; v?: number; zoom?: number; w?: number; h?: number; dpr?: number; objects?: MapObject[]; at?: string; time?: number }
+export interface ShotSpec { city: PlanCity; theme?: Theme; u?: number; v?: number; zoom?: number; w?: number; h?: number; dpr?: number; objects?: MapObject[]; at?: string; /** With `at`: look this much higher up. */ up?: number; time?: number }
 
 let r: CityRenderer | null = null, shown: PlanCity | null = null;
 async function render(s: ShotSpec): Promise<object> {
@@ -15,7 +15,7 @@ async function render(s: ShotSpec): Promise<object> {
   if (s.at) {
     const l = plan.landmarks.find((x) => x.id === s.at) ?? (plan.sites as Record<string, { x: number; z: number }>)[s.at] ?? plan.lots.find((x) => x.id === s.at);
     const d = (plan.districts as Record<string, readonly [number, number]>)[s.at];
-    const p = l ? uv(l.x, l.z) : d ? uv(d[0], d[1]) : [0, 0]; u = p[0]!; v = p[1]! - 1.4;
+    const p = l ? uv(l.x, l.z) : d ? uv(d[0], d[1]) : [0, 0]; u = p[0]!; v = p[1]! - 1.4 - (s.up ?? 0);
   }
   // The same city again: only move the camera.
   if (shown !== s.city) await r.setCity(plan); shown = s.city;

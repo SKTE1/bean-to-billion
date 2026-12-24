@@ -1,5 +1,7 @@
 import { createPortal } from "react-dom";
 import { useApp } from "../store";
+import { Icon } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
 
 /** "Are you sure?" before the week runs, with what still waits for you. */
 export function SkipConfirm({ onClose, onSkip }: { onClose: () => void; onSkip: () => void }) {
@@ -16,19 +18,16 @@ export function SkipConfirm({ onClose, onSkip }: { onClose: () => void; onSkip: 
   const go = () => onSkip();
   return createPortal(
     <div className="confirm-backdrop" onClick={onClose}>
-      <div className="confirm" onClick={(e) => e.stopPropagation()}>
-        <div className="row between">
-          <span className="confirm-title tiny">Skip to the next week?</span>
-          <button className="confirm-x" onClick={onClose} aria-label="Close">✕</button>
+      <div className="confirm" role="dialog" aria-modal="true" aria-labelledby="skip-title" onClick={(e) => e.stopPropagation()}>
+        <div className="confirm-top">
+          <Portrait name="Rosa" role="mentor" size={64} />
+          <h2 id="skip-title">Skip to the next week?</h2>
         </div>
-        <div className="row confirm-msg">
-          <span className="confirm-face" aria-hidden>👵🏽</span>
-          <p className="grow">The week runs with your current settings. You see the results at the end.</p>
-        </div>
-        {waiting.map((w) => <p key={w} className="confirm-warn small">⚠ {w}</p>)}
+        <p>The week runs with your current settings. You see the results at the end.</p>
+        {waiting.map((w) => <div key={w} className="waiting"><Icon name="warning" size={22} /><span>{w}</span></div>)}
         <div className="row">
-          <button className="btn confirm-no grow" onClick={onClose}>Not now</button>
-          <button className="btn blue grow" onClick={go}>Skip</button>
+          <button className="btn grow" onClick={onClose}>Not now</button>
+          <button className="btn primary grow" onClick={go}>Skip</button>
         </div>
       </div>
     </div>,

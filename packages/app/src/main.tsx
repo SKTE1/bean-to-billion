@@ -5,6 +5,8 @@ import { App } from "./App";
 import "./styles.css";
 import "./css/ui.css";
 import "./css/place.css";
+import "./css/start.css";
+import "./css/sheets.css";
 import "./css/hud.css";
 import "./css/map.css";
 import "./css/cities.css";

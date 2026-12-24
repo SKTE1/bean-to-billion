@@ -1,12 +1,12 @@
 [
-  { "name": "city-lisbon", "city": "lisbon", "at": "triumph_arch", "zoom": 1.15 },
-  { "name": "city-madrid", "city": "madrid", "at": "royal_palace", "zoom": 1.15 },
-  { "name": "city-brussels", "city": "brussels", "at": "atomium", "zoom": 1.15 },
-  { "name": "city-osaka", "city": "osaka", "at": "osaka_castle", "zoom": 1.15 },
-  { "name": "city-dubai", "city": "dubai", "at": "sail_hotel", "zoom": 1.15 },
-  { "name": "city-paris", "city": "paris", "at": "iron_tower", "zoom": 1.15 },
+  { "name": "city-lisbon", "city": "lisbon", "at": "triumph_arch", "zoom": 1.15, "up": 0.3 },
+  { "name": "city-madrid", "city": "madrid", "at": "royal_palace", "zoom": 1.05 },
+  { "name": "city-brussels", "city": "brussels", "at": "atomium", "zoom": 0.85, "up": 2.2 },
+  { "name": "city-osaka", "city": "osaka", "at": "osaka_castle", "zoom": 0.92, "up": 1.8 },
+  { "name": "city-dubai", "city": "dubai", "at": "sail_hotel", "zoom": 0.72, "up": 3.2 },
+  { "name": "city-paris", "city": "paris", "at": "iron_tower", "zoom": 0.62, "up": 4.5 },
   { "name": "city-sydney", "city": "sydney", "at": "opera_house", "zoom": 1.15 },
-  { "name": "city-london", "city": "london", "at": "tower_bridge", "zoom": 1.15 },
-  { "name": "city-los_angeles", "city": "los_angeles", "at": "observatory", "zoom": 1.15 },
-  { "name": "city-new_york", "city": "new_york", "at": "liberty_statue", "zoom": 1.15 }
+  { "name": "city-london", "city": "london", "at": "tower_bridge", "zoom": 0.95, "up": 1 },
+  { "name": "city-los_angeles", "city": "los_angeles", "at": "observatory", "zoom": 1.1 },
+  { "name": "city-new_york", "city": "new_york", "at": "liberty_statue", "zoom": 0.95, "up": 2 }
 ]

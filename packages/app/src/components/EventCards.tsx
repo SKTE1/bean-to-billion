@@ -1,5 +1,6 @@
 import type { Decision, PendingEvent } from "@b2b/engine";
 import { useApp } from "../store";
+import { Rich } from "../ui/Rich";
 
 /** Decision cards for events that need an answer before next week. */
 export function EventCards() {
@@ -17,8 +18,8 @@ export function EventCards() {
         const chosen = answerOf(e);
         return (
           <div key={e.id} className="card decision">
-            <strong>{e.title}</strong>
-            <p className="small muted">{e.text}</p>
+            <strong><Rich text={e.title} /></strong>
+            <p className="small muted"><Rich text={e.text} /></p>
             {e.choices.map((c, i) => (
               <button key={i} className={`choice ${chosen === i ? "on" : ""}`} onClick={() => queue({ type: "resolveEvent", eventId: e.id, choice: i })}>
                 <b>{c.label}</b>
@@ -43,7 +44,7 @@ export function ActiveEffects() {
     <div className="card">
       <strong>Active effects</strong>
       {[...seen.entries()].map(([label, w]) => (
-        <div key={label} className="row between small"><span>{label}</span><span className="muted">{w} wk left</span></div>
+        <div key={label} className="row between small"><span><Rich text={label} /></span><span className="muted">{w} wk left</span></div>
       ))}
     </div>
   );
