@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   CARRY, CITIES, FUND_COMMITS, FUND_MIN_VALUE, LP_TEXT, MGMT_FEE, fundBlocked, fundHoldings, fundNav, launchQuote, multiple, standing, valuation, weekToDate, yourFundValue,
   type CityId, type Fund, type FundRisk, type FundSettings, type FundSpeed, type FundTarget,
@@ -35,7 +36,7 @@ function Life({ f, week }: { f: Fund; week: number }) {
 function LaunchCard() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
   const [commit, setCommit] = useState(FUND_COMMITS[1]!), [settings, setSettings] = useState<FundSettings>({ target: "both", risk: "balanced", deploy: 0.9, speed: "normal", on: true });
-  const why = fundBlocked(game), q = launchQuote(game, commit), n = Object.keys(game.funds ?? {}).length, cash = game.entities[game.mainCompanyId]!.ledger.cash;
+  const why = fundBlocked(game), q = launchQuote(game, commit), n = Object.keys(game.funds ?? {}).length, cash = groupMoney(game);
   if (why) return <div className="card lines"><Item icon="lock" tone="muted" title="A next fund" sub={why} /></div>;
   return (
     <div className="card">

@@ -7,6 +7,7 @@ import { Icon } from "../ui/Icon";
 /**
  * A page about a place. At the top you see the place itself: the live map, moved to that spot (CityMap does this for every
  * page that `spotOf` knows). Pages without a spot can give a picture (`art`) or draw something themselves (`hero`).
+ * The bar has a cross back to the map; an arrow only when `onBack` leads to another page.
  * Then a sheet of paper with the title and the content, and an optional footer with the main action.
  */
 export function PlaceFrame({ title, subtitle, icon, art, hero, children, footer, onBack }: {
@@ -23,7 +24,7 @@ export function PlaceFrame({ title, subtitle, icon, art, hero, children, footer,
   return (
     <div className={`place ${view ? "has-view" : ""} ${live ? "live" : ""} ${stuck ? "stuck" : ""}`}>
       <div className="place-bar">
-        <button className="icon-btn" onClick={onBack ?? (() => open(null))} aria-label="Back"><Icon name="back" size={20} /></button>
+        {onBack ? <button className="icon-btn" onClick={onBack} aria-label="Back"><Icon name="back" size={20} /></button> : <i className="bar-gap" aria-hidden />}
         <strong aria-hidden={!stuck}>{title}</strong>
         <button className="icon-btn" onClick={() => open(null)} aria-label="Close"><Icon name="close" size={18} /></button>
       </div>

@@ -3,6 +3,7 @@ import { CITIES } from "./data/cities";
 import { post, preTaxProfitOf, expense } from "./ledger";
 import { baseRate } from "./economy";
 import { ownBankCut } from "./banking";
+import { valuation } from "./ownership";
 import { loanPayment, ratingOf, ratingTerms } from "./credit";
 import type { Account, Entity, GameState, Loan } from "./types";
 
@@ -12,16 +13,15 @@ export const OVERDRAFT_RATE = 0.18;
 export const INSOLVENCY_WEEKS = 10;
 
 /**
- * The bank offers three loan products. Borrowed money may be at most 50% of
- * total assets (debt ≤ equity). Short loans are small and pricier; long loans
- * are bigger and cheaper.
+ * Every week the bank makes three offers: a small short loan, a medium one and a large long one. The amounts follow what
+ * the whole group is worth and what you owe already; the rate is fixed when you take one.
  */
-export type LoanTerm = 1 | 5 | 10;
-export const LOAN_TERMS: LoanTerm[] = [1, 5, 10];
+export type LoanTerm = 1 | 3 | 5;
+export const LOAN_TERMS: LoanTerm[] = [1, 3, 5];
 export const LOAN_PRODUCTS: Record<LoanTerm, { label: string; spread: number; shareOfCapacity: number }> = {
-  1: { label: "Short-term", spread: 0.055, shareOfCapacity: 0.3 },
-  5: { label: "Business loan", spread: 0.045, shareOfCapacity: 0.6 },
-  10: { label: "Long-term", spread: 0.038, shareOfCapacity: 1 },
+  1: { label: "Short", spread: 0.055, shareOfCapacity: 0.25 },
+  3: { label: "Medium", spread: 0.045, shareOfCapacity: 0.55 },
+  5: { label: "Long", spread: 0.038, shareOfCapacity: 1 },
 };
 
 export const totalDebt = (e: Entity): Cents => e.loans.reduce((s, l) => s + l.balance, 0) + (e.creditLine?.drawn ?? 0);
@@ -33,15 +33,22 @@ export function equityOf(e: Entity): Cents {
   return assets + l.loans + l.credit_line + l.vat_payable;
 }
 
-/** Debt may be at most equity × a multiple that grows with the credit rating (B = 1×, i.e. half of assets). */
-export function borrowingCapacity(e: Entity): Cents {
+/** Up to this value a group may owe as much as it is worth; of everything above it 15%. */
+const STARTER_WORTH: Cents = 10_000_000;
+/** What the bank lends against: the value of the whole group, so every company and every good year counts. */
+export const lendingBase = (s: GameState): Cents => { const worth = valuation(s).equity; return Math.round(worth * 0.15 + Math.min(worth, STARTER_WORTH) * 0.85); };
+
+/** What you can still borrow: the base × a multiple that grows with the credit rating, less what you owe. */
+export function borrowingCapacity(s: GameState): Cents {
+  const e = s.entities[s.mainCompanyId]!;
   if (e.credit?.covenant.status === "breach") return 0;
-  return Math.max(0, Math.round(equityOf(e) * ratingTerms(e).capacity) - totalDebt(e));
+  return Math.max(0, Math.round(lendingBase(s) * ratingTerms(e).capacity) - totalDebt(e));
 }
 
-export function loanOffer(e: Entity, years: LoanTerm): Cents {
-  return Math.floor((borrowingCapacity(e) * LOAN_PRODUCTS[years].shareOfCapacity) / 100_000) * 100_000;
-}
+/** Whole thousands, and for big amounts three figures: $43,000, $2,180,000. */
+const tidy = (c: Cents): Cents => { const unit = Math.max(100_000, Math.pow(10, Math.floor(Math.log10(Math.max(1, c))) - 2)); return Math.floor(c / unit) * unit; };
+
+export const loanOffer = (s: GameState, years: LoanTerm): Cents => tidy(borrowingCapacity(s) * LOAN_PRODUCTS[years].shareOfCapacity);
 
 export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks: number): Cents {
   const r = annualRate / 52;
@@ -59,14 +66,14 @@ export { hasDept };
 
 // ───────────────────────── Credit line (kaskrediet) ─────────────────────────
 
-export const CREDIT_LINE_MAX: Cents = 1_500_000; // $15k for starters
+/** Part of the lending base (see above) for a company rated B; a better rating makes it larger. */
+export const CREDIT_LINE_SHARE = 0.3;
 export const CREDIT_LINE_SPREAD = 0.065;
-export const CREDIT_COMMITMENT_FEE = 0.005;
 
 export function creditLineMax(state: GameState): Cents {
   const co = state.entities[state.mainCompanyId];
-  const mult = co ? ratingTerms(co).creditLine : 1;
-  return Math.round((CREDIT_LINE_MAX * mult) / 100_000) * 100_000 + Math.round(10 * teamPower(state, "finance")) * 100_000;
+  if (!co) return 0;
+  return tidy(lendingBase(state) * CREDIT_LINE_SHARE * ratingTerms(co).capacity) + Math.round(10 * teamPower(state, "finance")) * 100_000;
 }
 
 /** Variable rate on the credit line: central bank + spread + rating. */
@@ -74,25 +81,19 @@ export function creditLineRate(state: GameState, entity: Entity): number {
   return Math.max(0.02, baseRate(state, entity.hqCity) + CREDIT_LINE_SPREAD + ratingTerms(entity).spread - ownBankCut(state));
 }
 
-export function openCreditLine(state: GameState, entity: Entity, limit: Cents): string | null {
-  const max = creditLineMax(state);
-  if (limit <= 0 || limit > max) return `The bank offers a credit line up to $${(max / 100).toLocaleString("en-US")}.`;
-  if (entity.creditLine && entity.creditLine.drawn > limit) return "Repay the drawn amount below the new limit first.";
-  // 1% arrangement fee on the new or added limit; lowering it is free.
-  const fee = Math.round(Math.max(0, limit - (entity.creditLine?.limit ?? 0)) * 0.01);
-  if (fee > 0) expense(entity, "fees", fee);
-  entity.creditLine = {
-    limit,
-    drawn: entity.creditLine?.drawn ?? 0,
-    annualRate: creditLineRate(state, entity),
-    commitmentFee: CREDIT_COMMITMENT_FEE,
-  };
-  return null;
+/**
+ * Every company with a bank account has a credit line. Its limit follows the value of the group every week: nothing to open, no fee.
+ * After a bad week it shrinks slowly, so that it still helps when you need it.
+ */
+export function updateCreditLine(state: GameState): void {
+  const e = state.entities[state.mainCompanyId]!, drawn = e.creditLine?.drawn ?? 0;
+  const closed = e.bankrupt || ratingOf(e) === "D" || e.credit?.covenant.status === "breach";
+  e.creditLine = { limit: closed ? drawn : Math.max(drawn, creditLineMax(state), Math.floor(((e.creditLine?.limit ?? 0) * 0.95) / 100_000) * 100_000), drawn, annualRate: creditLineRate(state, e) };
 }
 
 export function drawCredit(entity: Entity, amount: Cents): string | null {
   const cl = entity.creditLine;
-  if (!cl) return "Open a credit line first.";
+  if (!cl) return "The bank gives you no credit now.";
   const take = Math.min(amount, cl.limit - cl.drawn);
   if (take <= 0) return "Your credit line is fully used.";
   post(entity, [["cash", take], ["credit_line", -take]]);
@@ -110,7 +111,7 @@ export function repayCredit(entity: Entity, amount: Cents): string | null {
   return null;
 }
 
-/** Auto-draw to cover negative cash, then weekly interest on drawn + commitment fee on undrawn. */
+/** Auto-draw to cover negative cash, then weekly interest on what is used. */
 export function serviceCreditLine(state: GameState, entity: Entity, weekPnl: Partial<Record<Account, Cents>>): void {
   const cl = entity.creditLine;
   if (!cl) return;
@@ -119,16 +120,16 @@ export function serviceCreditLine(state: GameState, entity: Entity, weekPnl: Par
     const take = Math.min(-entity.ledger.cash, cl.limit - cl.drawn);
     if (take > 0) { post(entity, [["cash", take], ["credit_line", -take]]); cl.drawn += take; }
   }
-  const interest = mulRate(cl.drawn, cl.annualRate / 52) + mulRate(cl.limit - cl.drawn, cl.commitmentFee / 52);
+  const interest = mulRate(cl.drawn, cl.annualRate / 52);
   if (interest > 0) expense(entity, "interest", interest, weekPnl);
 }
 
 export function takeLoan(state: GameState, entity: Entity, amount: Cents, years: number): Loan | string {
   if (amount <= 0) return "Loan amount must be positive.";
-  if (!LOAN_TERMS.includes(years as LoanTerm)) return "The bank offers 1, 5 or 10-year loans.";
+  if (!LOAN_TERMS.includes(years as LoanTerm)) return "The bank offers loans of 1, 3 or 5 years.";
   if (ratingOf(entity) === "D") return "The bank won't lend to a company in default.";
   if (entity.credit?.covenant.status === "breach") return "The bank won't lend more until you meet your loan covenant again.";
-  const offer = loanOffer(entity, years as LoanTerm);
+  const offer = loanOffer(state, years as LoanTerm);
   if (amount > offer) return `For a ${years}-year loan the bank lends you at most $${(offer / 100).toLocaleString("en-US")} now.`;
   const rate = loanRate(state, entity, years as LoanTerm);
   const weeks = Math.round(years * 52);
@@ -209,7 +210,7 @@ export function quarterEnd(entity: Entity, weekPnl: Partial<Record<Account, Cent
 }
 
 /** The loan product that matches a loan's remaining term. */
-export const termFor = (weeksLeft: number): LoanTerm => (weeksLeft <= 52 ? 1 : weeksLeft <= 260 ? 5 : 10);
+export const termFor = (weeksLeft: number): LoanTerm => (weeksLeft <= 52 ? 1 : weeksLeft <= 156 ? 3 : 5);
 
 /** Rate the bank would charge today to refinance this loan (same remaining term). */
 export const refinanceRate = (state: GameState, entity: Entity, loan: Loan) => loanRate(state, entity, termFor(loan.weeksLeft));

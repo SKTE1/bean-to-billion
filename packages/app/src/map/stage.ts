@@ -27,8 +27,6 @@ export interface StageEvents {
   tap(hit: Hit): void;
   /** The whole city shows because of the button (true), or the player moved closer again (false). */
   whole(on: boolean): void;
-  /** Pinched further out than the map goes. */
-  far(): void;
   /** Another city is being built (true) or can be seen (false). */
   veil(on: boolean, city: CityId): void;
 }
@@ -74,7 +72,7 @@ export class Stage {
       if (this.curtain) this.lifting ??= setTimeout(() => this.lift(), 90);
     };
     this.hands = part.mapGestures(surface, { view: this.r.view, moved: () => this.r.moved(), halt: () => this.halt() }, {
-      still, far: () => on.far(),
+      still,
       press: (at) => this.layer.press(at, this.r.view),
       tap: (x, y) => {
         const hit = this.layer.hit(x, y, this.r.view) ?? this.building(x, y);

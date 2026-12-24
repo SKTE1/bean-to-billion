@@ -27,12 +27,12 @@ export function sensibleBot(s: GameState): Decision[] {
   const out: Decision[] = [...founderHires(s)];
   // First café.
   if (shops.length === 0) {
-    const offer = loanOffer(co, 10);
+    const offer = loanOffer(s, 5);
     const l = s.listings.filter((x) => x.city === s.startCity && openingCost(x, fitOf(x)).grandTotal < (cash + offer) * 0.72).sort((a, b) => score(s, b) - score(s, a))[0];
     if (!l) return out;
     const cost = openingCost(l, fitOf(l)).grandTotal;
     const borrow = Math.min(offer, Math.max(0, Math.ceil((cost - cash * 0.7) / 100_000) * 100_000));
-    if (borrow > 0 && co.loans.length === 0) out.push({ type: "takeLoan", amount: borrow, years: 10 });
+    if (borrow > 0 && co.loans.length === 0) out.push({ type: "takeLoan", amount: borrow, years: 5 });
     out.push({ type: "openShop", listingId: l.id, name: "Bot Café", fitout: fitOf(l) });
     return out;
   }
@@ -58,8 +58,8 @@ export function sensibleBot(s: GameState): Decision[] {
   }
   // Borrow to grow when good sites wait and the bank says yes.
   if (sites.length > n && s.week % 13 === 0) {
-    const offer = loanOffer(co, 5);
-    if (offer >= 100_000_00) out.push({ type: "takeLoan", amount: Math.floor(offer * 0.5 / 100_000) * 100_000, years: 5 });
+    const offer = loanOffer(s, 3);
+    if (offer >= 100_000_00) out.push({ type: "takeLoan", amount: Math.floor(offer * 0.5 / 100_000) * 100_000, years: 3 });
   }
   // New city when the current ones are filling up.
   if (shops.length >= 3 * s.cities.length && free > 300_000_00) {

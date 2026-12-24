@@ -1,4 +1,5 @@
 import { EXEC_ROLES, RESEARCH, execLocked, hasDept, inboxItems, stakeOf, type GameState } from "@b2b/engine";
+import { groupMoney } from "@b2b/engine";
 import type { Department } from "../../store";
 import { pct, usdShort } from "../../lib/format";
 
@@ -32,7 +33,7 @@ export function floorsOf(g: GameState): Floor[] {
       room("chain", "Standards", "clipboard", "The same rules for every café", shops.length ? `${follow} of ${shops.length} cafés` : "Ready to set"),
       room("supply", "Supply", "beans", "Coffee, from the farm to the cup", g.supply?.roastery ? "Own roastery" : "Beans bought"),
       team("marketing", "Marketing", "megaphone", "How many people know you", `${usdShort(shops.reduce((a, s) => a + s.marketingPerWeek, 0))} a week`)]),
-    floor("money", "Money", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))} last week` : `${usdShort(co.ledger.cash)} in cash`, [
+    floor("money", "Money", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))} last week` : `${usdShort(groupMoney(g))} in cash`, [
       team("finance", "Finance", "chart", "Results, cash and the balance", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))}` : "The books"),
       room("owners", "Owners", "handshake", "Who owns the company, and its worth", `${pct(stakeOf(co, g.holdingId))} yours`)]),
     floor("teams", "Office teams", teams ? `${some(teams, "person", "people")} at work` : "Rent your first floor", [room("floors", "Office teams", "door", "Rent floors and hire specialists", "", teams, !teams)]),

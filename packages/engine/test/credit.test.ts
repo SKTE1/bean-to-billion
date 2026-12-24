@@ -51,10 +51,10 @@ describe("credit rating", () => {
   it("better grades mean more borrowing room and lower rates", () => {
     const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
     const co = s.entities.co1!;
-    const capB = borrowingCapacity(co), rateB = loanRate(s, co, 5);
+    const capB = borrowingCapacity(s), rateB = loanRate(s, co, 5);
     co.credit!.rating = "BBB";
-    expect(borrowingCapacity(co)).toBeGreaterThan(capB);
-    expect(borrowingCapacity(co)).toBe(Math.round(equityOf(co) * 1.25));
+    expect(borrowingCapacity(s)).toBeGreaterThan(capB);
+    expect(borrowingCapacity(s)).toBe(Math.round(equityOf(co) * 1.25));
     expect(loanRate(s, co, 5)).toBeLessThan(rateB);
   });
 
@@ -74,7 +74,7 @@ describe("credit rating", () => {
 describe("loan covenant", () => {
   function indebted() {
     const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
-    let st = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 10 }]).state;
+    let st = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 5 }]).state;
     const co = st.entities.co1!;
     // A year of weak results: EBITDA far below the debt.
     co.credit!.weekly = Array.from({ length: 52 }, (_, i) => ({ week: i, revenue: 300_000, ebitda: 5_000, interest: 15_000, negCash: false }));
@@ -97,7 +97,7 @@ describe("loan covenant", () => {
     testCovenant(co, s.week + 13, {}, (t) => news.push(t));
     expect(co.credit!.covenant.status).toBe("breach");
     expect(co.loans[0]!.weeklyPayment).toBeGreaterThan(pay1);
-    expect(borrowingCapacity(co)).toBe(0);
+    expect(borrowingCapacity(s)).toBe(0);
     expect(news.length).toBe(2);
     expect(sum(s)).toBe(0);
   });
@@ -113,7 +113,7 @@ describe("loan covenant", () => {
 describe("refinancing", () => {
   it("swaps a loan to a lower rate for a 1% fee", () => {
     let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
-    s = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 10 }]).state;
+    s = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 5 }]).state;
     const id = s.entities.co1!.loans[0]!.id;
     const old = s.entities.co1!.loans[0]!.annualRate;
     expect(applyInstant(s, [{ type: "refinanceLoan", loanId: id }]).warnings[0]).toMatch(/isn't lower/);

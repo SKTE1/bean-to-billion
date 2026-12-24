@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { CITIES, KINDS, LAYOUTS, LAYOUTS_FOR, TRANSFER_TAX, demandFor, designForecast, hotelCo, hotelDemand, propertyCo, type BestUse, type BuildingKind, type LandPlot } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -72,6 +73,6 @@ export function LandListPlace() {
 function BuyLand({ plotId, price, both }: { plotId: string; price: number; both: boolean }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), e = propertyCo(game), total = price + Math.round(price * TRANSFER_TAX), go = () => open({ kind: "property" });
   if (!e) return <button className="btn ghost" onClick={go}>{both ? "To build and let" : "Buy and build"}<span className="btn-sub">Start a property company first</span></button>;
-  if (e.ledger.cash < total) return <button className="btn ghost" onClick={go}>{both ? "To build and let" : `${e.name} is ${usdShort(total - e.ledger.cash)} short`}<span className="btn-sub">{both ? `${usdShort(total - e.ledger.cash)} short` : "Put money in first"}</span></button>;
+  if (groupMoney(game) < total) return <button className="btn ghost" onClick={go}>{both ? "To build and let" : `You are ${usdShort(total - groupMoney(game))} short`}<span className="btn-sub">{both ? `${usdShort(total - groupMoney(game))} short` : "Put money in first"}</span></button>;
   return <button className="btn primary" onClick={() => { const id = `bld${game.nextId}`; if (act({ type: "buyLand", plotId })) open({ kind: "building", buildingId: id }); }}>{both ? "To build and let" : `Buy the land for ${usdShort(total)}`}<span className="btn-sub">{both ? `${usdShort(total)} from ${e.name}` : `With ${Math.round(TRANSFER_TAX * 100)}% transfer tax, paid by ${e.name}`}</span></button>;
 }

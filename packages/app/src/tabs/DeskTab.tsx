@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { CITIES, currentChapter, inboxItems } from "@b2b/engine";
 import { useApp } from "../store";
 
@@ -27,7 +28,7 @@ export function DeskTab() {
           <div>
             <span className="of-says"><Portrait name="Rosa" role="mentor" size={46} /><small>Rosa, your mentor</small></span>
             <h3>Find your first café in {city.name}</h3>
-            <p>You have {brief(game.entities[game.mainCompanyId]!.ledger.cash)} and a dream. A busy street brings more guests but costs more rent, so check the forecast before you sign.</p>
+            <p>You have {brief(groupMoney(game))} and a dream. A busy street brings more guests but costs more rent, so check the forecast before you sign.</p>
             <button className="btn primary" onClick={() => setTab("city")}>See what is for rent</button>
           </div>
         </article>

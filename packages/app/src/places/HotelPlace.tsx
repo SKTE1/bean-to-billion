@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, facilityCost, hotelCo, hotelDemand, hotelForecast,
   hotelGmsFor, hotelQuality, hotelReserve, hotelWhoDoes, hotels, hotelsBlocked, hotelsValue, recommendedHotelStaff, valuation, weekToDate, weeklyHotelStaffCost,
@@ -81,7 +82,7 @@ export function BuyHotelLand({ plot }: { plot: LandPlot }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), e = hotelCo(game);
   if (!e) return null;
   const total = plot.price + Math.round(plot.price * HOTEL_TRANSFER_TAX);
-  if (e.ledger.cash < total) return <button className="btn ghost" onClick={() => open({ kind: "hotels" })}>For a hotel<span className="btn-sub">{usdShort(total - e.ledger.cash)} short</span></button>;
+  if (groupMoney(game) < total) return <button className="btn ghost" onClick={() => open({ kind: "hotels" })}>For a hotel<span className="btn-sub">{usdShort(total - groupMoney(game))} short</span></button>;
   return <button className="btn" onClick={() => { const id = `hotel${game.nextId}`; if (act({ type: "buyHotelLand", plotId: plot.id })) open({ kind: "hotel", hotelId: id }); }}>For a hotel<span className="btn-sub">{usdShort(total)} from {e.name}</span></button>;
 }
 
@@ -140,8 +141,8 @@ function Designer({ h }: { h: Hotel }) {
       <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.facilities > 0 && ["Facilities", usdShort(f.facilities)], [<b key="t">To build</b>, usd0(f.total)], ["Takes", `about ${f.weeks} weeks`], ["The land did cost", usdShort(h.landCost)]]} />
         <label className="field">Name<input value={name} onChange={(ev) => setName(ev.target.value)} maxLength={40} /></label></div>
       {f.rooms < 10 && <div className="bank-warn"><Icon name="warning" size={18} /><span>Too small for a hotel: add floors.</span></div>}
-      <button className="btn primary" disabled={f.rooms < 10 || e.ledger.cash < first} onClick={() => act({ type: "buildHotel", hotelId: h.id, name, stars, floors, suitePct: suites / 100, facilities })}>
-        Build it: {usdShort(first)} now<span className="btn-sub">{e.ledger.cash < first ? `${e.name} has only ${usdShort(e.ledger.cash)}` : `The other ${usdShort(f.total - first)} week by week from ${e.name}`}</span></button>
+      <button className="btn primary" disabled={f.rooms < 10 || groupMoney(game) < first} onClick={() => act({ type: "buildHotel", hotelId: h.id, name, stars, floors, suitePct: suites / 100, facilities })}>
+        Build it: {usdShort(first)} now<span className="btn-sub">{groupMoney(game) < first ? `You have only ${usdShort(groupMoney(game))}` : `The other ${usdShort(f.total - first)} week by week from ${e.name}`}</span></button>
     </section>
   );
 }
@@ -153,7 +154,7 @@ export function HotelPlace({ hotelId }: { hotelId: string }) {
   if (!h || h.status === "closed") return <PlaceFrame title="Hotel" onBack={back}><Empty icon="hotel" title="This hotel has closed" /></PlaceFrame>;
   const where = `${game.districts[h.districtId]?.name}, ${CITIES[h.city].name}`;
   if (h.status === "land") return <PlaceFrame title={h.address} subtitle={`${h.landM2.toLocaleString("en-US")} m² in ${where}`} icon="land" onBack={back}><Designer h={h} /></PlaceFrame>;
-  const set = (patch: HotelPatch) => act({ type: "setHotel", hotelId: h.id, patch }), ex = game.executives, cash = hotelCo(game)?.ledger.cash ?? 0;
+  const set = (patch: HotelPatch) => act({ type: "setHotel", hotelId: h.id, patch }), ex = game.executives, cash = groupMoney(game);
   const k = h.history.at(-1), occ = k?.occupancy ?? 0.6, need = recommendedHotelStaff(h, occ), q = hotelQuality(game, h, occ), gms = hotelGmsFor(game, h.city);
   const who = (d: "staff" | "prices" | "marketing") => hotelWhoDoes(game, h, d), byName = { you: "You", manager: h.gm?.name ?? "Manager", cmo: ex?.cmo?.name ?? "CMO", chro: ex?.chro?.name ?? "CHRO" };
   const lock = (d: "staff" | "prices" | "marketing") => who(d) !== "you" && <By>{byName[who(d)]}</By>;

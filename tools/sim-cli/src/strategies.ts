@@ -19,7 +19,7 @@ export const sensible: Strategy = (s) => {
   if (Object.keys(s.shops).length > 0) return [];
   const co = s.entities[s.mainCompanyId]!;
   const cash = co.ledger.cash;
-  const offer = loanOffer(co, 10);
+  const offer = loanOffer(s, 5);
   const budget = (cash + offer) * 0.72;
   const options = s.listings
     .filter((l) => openingCost(l, standardFitout(l)).grandTotal < budget)
@@ -30,7 +30,7 @@ export const sensible: Strategy = (s) => {
   const cost = openingCost(l, standardFitout(l)).grandTotal;
   // Borrow what's needed plus a cushion of working capital.
   const borrow = Math.min(offer, Math.max(0, Math.ceil((cost - cash * 0.7) / 100_000) * 100_000));
-  if (borrow > 0 && co.loans.length === 0) out.push({ type: "takeLoan", amount: borrow, years: 10 });
+  if (borrow > 0 && co.loans.length === 0) out.push({ type: "takeLoan", amount: borrow, years: 5 });
   out.push({ type: "openShop", listingId: l.id, name: "Bean & Co.", fitout: standardFitout(l) });
   return out;
 };
@@ -40,10 +40,10 @@ export const flashy: Strategy = (s) => {
   if (Object.keys(s.shops).length > 0) return [];
   const cash = s.entities[s.mainCompanyId]!.ledger.cash;
   const fit = (l: Listing): Fitout => ({ machine: 3, decor: 3, seats: maxSeats(l.sizeM2), beanTier: "single_origin" });
-  const offer = loanOffer(s.entities[s.mainCompanyId]!, 10);
+  const offer = loanOffer(s, 5);
   const l = s.listings.filter((x) => openingCost(x, fit(x)).grandTotal < cash + offer).sort((a, b) => b.rentPerWeek - a.rentPerWeek)[0];
   if (!l) return [];
-  return [{ type: "takeLoan", amount: offer, years: 10 }, { type: "openShop", listingId: l.id, name: "Flashy", fitout: fit(l) }];
+  return [{ type: "takeLoan", amount: offer, years: 5 }, { type: "openShop", listingId: l.id, name: "Flashy", fitout: fit(l) }];
 };
 
 export const STRATEGIES: Record<string, Strategy> = { sensible, flashy };

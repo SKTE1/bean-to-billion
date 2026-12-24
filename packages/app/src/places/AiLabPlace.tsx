@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   AI_MIN_VALUE, CITIES, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT,
   aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiReserve, aiValue, aiWeek, apiShare, bestModel, boostStrength, datacenterCost, datacenterWeeks, dealGpus,
@@ -82,7 +83,7 @@ export function AiLabPlace() {
         <div className="card"><Head icon="crane" tone="gold">Build a datacenter</Head>
           <p className="small muted">Your own chips cost a lot once, then only {usd0(GPU_OWN_RUN)} a week instead of {usd0(GPU_RENT_WEEK)}. They last 4 years.</p>
           <div className="chips pg-chips">{game.cities.map((c) => <button key={c} className={dcCity === c ? "on" : ""} onClick={() => setDcCity(c)}>{CITIES[c].name}</button>)}</div>
-          {DC_SIZES.map((g) => { const cost = datacenterCost(dcCity, g); return <Item key={g} icon="server" tone="muted" title={`${n(g)} chips`} sub={`${usdShort(cost)}, a quarter now · ${datacenterWeeks(g)} weeks`}><button className="mini" disabled={e.ledger.cash < cost * 0.25} onClick={() => act({ type: "buildDatacenter", city: dcCity, gpus: g })}>Build</button></Item>; })}</div>
+          {DC_SIZES.map((g) => { const cost = datacenterCost(dcCity, g); return <Item key={g} icon="server" tone="muted" title={`${n(g)} chips`} sub={`${usdShort(cost)}, a quarter now · ${datacenterWeeks(g)} weeks`}><button className="mini" disabled={groupMoney(game) < cost * 0.25} onClick={() => act({ type: "buildDatacenter", city: dcCity, gpus: g })}>Build</button></Item>; })}</div>
       </section>}
 
       {tab === "people" && <section className="stack">

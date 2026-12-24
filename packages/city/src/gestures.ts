@@ -7,8 +7,6 @@ export interface GestureEvents {
   tap(x: number, y: number): boolean;
   /** A finger went down here; null = lifted, or it became a drag. */
   press?(at: { x: number; y: number } | null): void;
-  /** Two fingers keep closing although the map cannot get any smaller. */
-  far?(): void;
   /** No glide and no animated zoom (the player asked for less movement). */
   still?: boolean;
 }
@@ -31,7 +29,7 @@ export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents
   /** Where the camera would be without a soft edge. */
   const free = { u: 0, v: 0, zoom: 1 };
   let trail: (P & { t: number })[] = [], start: P & { t: number } = { x: 0, y: 0, t: 0 };
-  let drag = false, multi = false, caught = false, tight = 1, raf = 0;
+  let drag = false, multi = false, caught = false, raf = 0;
   let lastTap: (P & { t: number }) | null = null, pull = false, lastPad = -1e9, wheelTo = 0, wheelAt: P = { x: 0, y: 0 };
   const now = () => performance.now();
   const at = (e: PointerEvent | WheelEvent): P => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -97,7 +95,7 @@ export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents
     const p = at(e), n = now();
     if (!pts.size) {
       caught = raf !== 0; rest(); t.halt?.(); grab();
-      drag = multi = false; tight = 1; start = { ...p, t: n }; trail = [start];
+      drag = multi = false; start = { ...p, t: n }; trail = [start];
       // A second touch right after a tap that hit nothing: zoom in, or pull to zoom with one finger.
       pull = !!lastTap && n - lastTap.t < DOUBLE_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < DOUBLE_PX;
       if (!caught && !pull) on.press?.(p);
@@ -129,7 +127,6 @@ export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents
     drag = true;
     const z0 = free.zoom, f = spread / s0;
     pan(middle.x - m0.x, middle.y - m0.y); zoom(f, middle.x, middle.y);
-    tight = free.zoom <= v.fitZoom * 1.001 && f < 1 ? tight * (f / (free.zoom / z0)) : Math.min(1, tight * f);
     pinch.push({ t: n, z: free.zoom }); show();
   };
   const up = (e: PointerEvent) => {
@@ -145,7 +142,6 @@ export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents
     on.press?.(null);
     if (multi) {
       if (ok && !drag && n - start.t < 300) return zoomBy(1 / 1.9, middle.x, middle.y); // a tap with two fingers
-      if (ok && tight < 0.72 && on.far) { settle(); on.far(); return; }
       const past = pinch.filter((x) => n - x.t < 90), a = past[0], b = past.at(-1), vz = a && b && b.t - a.t > 12 ? Math.log(b.z / a.z) / (b.t - a.t) : 0;
       if (ok && !on.still && Math.abs(vz) > 6e-4) return glide(0, 0, Math.max(-0.004, Math.min(0.004, vz)), middle);
       return settle();

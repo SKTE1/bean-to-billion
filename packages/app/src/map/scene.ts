@@ -101,7 +101,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   const seat = (companyId?: string) => (companyId ? game.entities[companyId]?.hqCity ?? city : hq) === city;
   const bids = (kind: string) => (game.bids ?? []).filter((b) => b.kind === kind).length;
   const rented = (game.offices?.[city]?.floors.length ?? 0) > 0;
-  site("office", { icon: "building", own: rented || undefined, badge: game.pendingEvents.length + urgentCount(game) + (game.proposals?.length ?? 0) || undefined, name: rented ? (city === hq ? "Head office" : "Regional office") : "Offices to let", place: { kind: "office", dept: rented || city === hq ? "desk" : "floors" } });
+  site("office", { icon: "building", own: rented || undefined, badge: city === hq ? game.pendingEvents.length + urgentCount(game) + (game.proposals?.length ?? 0) || undefined : undefined, name: city === hq ? (rented ? "Head office" : "Your office") : rented ? "Office" : "Offices to let", place: { kind: "office", dept: city === hq ? "desk" : "floors" } });
   site("bank", { icon: "bank", name: "Bank", place: { kind: "bank" } });
   site("exchange", { icon: "exchange", name: "Exchange", place: { kind: "exchange" } });
   site("hub", { icon: "hub", name: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length || undefined, place: { kind: "hub" } });

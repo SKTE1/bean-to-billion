@@ -25,6 +25,6 @@ svg.ico { display: inline-block; overflow: visible; }
 .linechart { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; }
 
 /* A page that broke (components/Oops.tsx). */
-.oops { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: var(--bg); color: var(--text); }
+.oops { min-height: var(--full, 100dvh); display: grid; place-items: center; padding: 20px; background: var(--bg); color: var(--text); }
 .oops .card { display: grid; gap: 12px; max-width: 420px; }
 .oops-why { overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { groupMoney } from "@b2b/engine";
 import { type Cents } from "@b2b/engine";
 import { MoveMoney } from "../components/MoveSlider";
 import { Toggle } from "../components/ShopCards";
@@ -153,7 +154,7 @@ export interface Need { label: string; have: number; want: number; show: (v: num
 export function StartCompany({ icon, tone, headline, promises, needs, why, capital, suffix, hint, verb = "Start", onStart }: {
   icon: string; tone: Tone; headline: string; promises: [icon: string, title: string, text: string][]; needs: Need[]; /** Why not yet. */ why: string | null; capital: Cents[]; suffix: string; hint: string; verb?: string; onStart: (name: string, capital: Cents) => void;
 }) {
-  const game = useApp((s) => s.game)!, co = game.entities[game.mainCompanyId]!, cash = co.ledger.cash;
+  const game = useApp((s) => s.game)!, co = game.entities[game.mainCompanyId]!, cash = groupMoney(game);
   const [start, setStart] = useState(capital.slice(0, 2).findLast((c) => c <= cash) ?? capital[0]!), [name, setName] = useState(`${plain(co.name)} ${suffix}`);
   return (
     <section className="stack">
@@ -162,10 +163,10 @@ export function StartCompany({ icon, tone, headline, promises, needs, why, capit
         <div className="card">
           <strong>Your new company</strong>
           <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>
-          <small className="muted">Start capital, from the {usdShort(cash)} of {co.name}</small>
+          <small className="muted">Start capital, you have {usdShort(cash)}</small>
           <Picks value={start} options={capital.map((c) => ({ id: c, label: usdShort(c), off: cash < c }))} onPick={setStart} />
           <p className="tiny muted">{hint} You can add more or take money back later.</p>
-          <button className="btn primary" disabled={cash < start || !name.trim()} onClick={() => onStart(name, start)}>{verb} {name}<span className="btn-sub">{cash < start ? `${co.name} is ${usdShort(start - cash)} short` : `${usdShort(start)} from ${co.name}, which owns all of it`}</span></button>
+          <button className="btn primary" disabled={cash < start || !name.trim()} onClick={() => onStart(name, start)}>{verb} {name}<span className="btn-sub">{cash < start ? `You are ${usdShort(start - cash)} short` : `${usdShort(start)} from ${co.name}, which owns all of it`}</span></button>
         </div>
       )}
     </section>

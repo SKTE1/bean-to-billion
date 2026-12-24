@@ -5,7 +5,7 @@ import { Icon, IconTile, type Tone } from "../../ui/Icon";
 import { brief, Fold, Section, signedShort, tone, useGoTo } from "./parts";
 
 const KIND: Record<PlaceWeek["kind"], [icon: string, tone: Tone, one: string, many: string]> = { cafe: ["cup", "accent", "café", "cafés"], restaurant: ["dining", "rose", "restaurant", "restaurants"], hotel: ["hotel", "violet", "hotel", "hotels"], building: ["building", "blue", "building", "buildings"], monument: ["monument", "gold", "monument", "monuments"] };
-const COMPANY: Record<string, [string, Tone, Place]> = { "☕": ["cup", "accent", { kind: "office", dept: "desk" }], "🍽️": ["dining", "rose", { kind: "dining" }], "🏢": ["building", "blue", { kind: "property" }], "🏨": ["hotel", "violet", { kind: "hotels" }], "🤖": ["ai", "teal", { kind: "ai" }] };
+const COMPANY: Record<string, [string, Tone, Place]> = { "☕": ["cup", "accent", { kind: "office", dept: "today" }], "🍽️": ["dining", "rose", { kind: "dining" }], "🏢": ["building", "blue", { kind: "property" }], "🏨": ["hotel", "violet", { kind: "hotels" }], "🤖": ["ai", "teal", { kind: "ai" }] };
 
 const Diff = ({ v }: { v: number | null }) => (v === null || Math.abs(v) < 100 ? <small className="muted">{v === null ? "new" : "same"}</small> : <small className={tone(v)}><Icon name={v < 0 ? "down" : "up"} size={11} /> {brief(Math.abs(v))}</small>);
 
@@ -40,7 +40,7 @@ export function Places({ places, report, i }: { places: PlaceWeek[]; report: Wee
   return (
     <Section title={parts.length ? "Companies and places" : places.length === 1 ? "Your café" : "Your places"} note={places.length > 1 ? what(places) : undefined} i={i}>
       {parts.length > 0 && <div className="wr-card">{parts.map((p) => {
-        const [icon, t, to] = COMPANY[p.icon] ?? ["building", "muted" as Tone, { kind: "office", dept: "desk" } as Place];
+        const [icon, t, to] = COMPANY[p.icon] ?? ["building", "muted" as Tone, { kind: "office", dept: "today" } as Place];
         return <button key={p.name} className="wr-row" onClick={() => go(to)}><IconTile name={icon} tone={t} size={36} /><span className="wr-mid"><b>{p.name}</b><small>{p.revenue > 0 ? `Sales ${brief(p.revenue)}` : "No sales yet"}</small></span><span className="wr-side"><b className={tone(p.netProfit)}>{signedShort(p.netProfit)}</b></span></button>;
       })}</div>}
       {places.length > 0 && <div className="wr-card">

@@ -22,7 +22,7 @@ export function CityButton({ cities, city, onPick, line }: { cities: readonly Ci
               </button>
             ))}</div>
           </div>
-        </div>, document.body)}
+        </div>, document.getElementById("root")!)}
     </>
   );
 }

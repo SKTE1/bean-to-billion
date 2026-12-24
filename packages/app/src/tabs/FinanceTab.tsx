@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { PNL_ACCOUNTS, balanceSheet, type Account } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
@@ -20,15 +21,15 @@ export function FinanceTab() {
   const co = game.entities[game.mainCompanyId]!, l = co.ledger, bs = balanceSheet(co), stats = game.stats ?? [], last = stats.at(-1), year = stats.slice(-52);
   const lines = PNL_ACCOUNTS.filter((a) => l[a] !== 0).map((a) => ({ a, v: -l[a] })), profit = lines.reduce((s, x) => s + x.v, 0), income = lines.reduce((s, x) => s + Math.max(0, x.v), 0);
   const costs = lines.filter((x) => x.v < 0).sort((a, b) => a.v - b.v);
-  const past = stats.slice(-LEARN), step = past.length ? past.reduce((s, p) => s + p.profit, 0) / past.length : 0, ahead = l.cash + step * AHEAD, left = step < 0 && l.cash > 0 ? Math.floor(l.cash / -step) : null;
-  const has: [string, number][] = [["Cash", l.cash], ["Stock", l.inventory], ["Equipment and fit-out", l.fixed_assets + l.accum_depreciation], ["Rent deposits", l.deposits]], owes = -(l.loans + l.credit_line + l.vat_payable);
+  const past = stats.slice(-LEARN), step = past.length ? past.reduce((s, p) => s + p.profit, 0) / past.length : 0, cash = groupMoney(game), ahead = cash + step * AHEAD, left = step < 0 && cash > 0 ? Math.floor(cash / -step) : null;
+  const has: [string, number][] = [["Cash of this company", l.cash], ["Stock", l.inventory], ["Equipment and fit-out", l.fixed_assets + l.accum_depreciation], ["Rent deposits", l.deposits]], owes = -(l.loans + l.credit_line + l.vat_payable);
   const wide = Math.max(1, ...has.map(([, v]) => Math.abs(v)), Math.abs(owes), Math.abs(bs.equity));
 
   return (
     <section className="stack">
       {last ? (
-        <Look tone={last.profit < 0 ? "neg" : "gold"} icon="chart" label="Result of last week" value={<span className={tone(last.profit)}>{signed(last.profit)}</span>} facts={[[brief(last.revenue), "sales"], [`${last.revenue ? Math.round((last.profit / last.revenue) * 100) : 0}%`.replace("-", "−"), "of sales is profit"], [minus(l.cash), "cash"]]}><WeekBars points={stats.slice(-16)} /></Look>
-      ) : <Look tone="gold" icon="chart" label="Cash" value={usd0(l.cash)} note="Results appear after your first week." />}
+        <Look tone={last.profit < 0 ? "neg" : "gold"} icon="chart" label="Result of last week" value={<span className={tone(last.profit)}>{signed(last.profit)}</span>} facts={[[brief(last.revenue), "sales"], [`${last.revenue ? Math.round((last.profit / last.revenue) * 100) : 0}%`.replace("-", "−"), "of sales is profit"], [minus(cash), "cash"]]}><WeekBars points={stats.slice(-16)} /></Look>
+      ) : <Look tone="gold" icon="chart" label="Cash" value={usd0(cash)} note="Results appear after your first week." />}
 
       {year.length > 3 && <Section title="Cash" note={left !== null && left < 26 ? `Enough for ${weeks(left)}` : `The next ${AHEAD} weeks`} i={1}>
         <div className="wr-card of-chart">

@@ -1,4 +1,4 @@
-import type { Cents, GameState, WeekReport } from "@b2b/engine";
+import { groupMoney, type Cents, type GameState, type WeekReport } from "@b2b/engine";
 
 /** Short enough for a marker: "$195", "$1.9K", "$48K", "$2.4M". */
 export function money(c: Cents): string {
@@ -16,7 +16,7 @@ export const signed = (c: Cents) => (c > 0 ? `+${money(c)}` : money(c));
 /** Cash of the coffee company and all companies it owns, and how much it changed last week (null = no week played yet). */
 export function groupCash(game: GameState, report: WeekReport | null): { cash: Cents; change: Cents | null; group: boolean } {
   const all = [game.mainCompanyId, game.dining?.companyId, game.property?.companyId, game.hotelGroup?.companyId, game.ai?.companyId].flatMap((id) => (id && game.entities[id] ? [game.entities[id]] : []));
-  const cash = all.reduce((a, e) => a + e.ledger.cash, 0), group = all.length > 1;
+  const cash = groupMoney(game), group = all.length > 1;
   // The report of the week just played knows it exactly. After loading a save the results of that week have to do.
   const r = report?.group ?? report;
   if (r) return { cash, group, change: r.cashEnd - r.cashStart };

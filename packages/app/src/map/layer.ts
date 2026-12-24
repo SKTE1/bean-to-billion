@@ -122,7 +122,7 @@ export class MarkerLayer {
     if (w === undefined) {
       this.font ??= getComputedStyle(document.body).fontFamily;
       const size = (text: string, font: string) => { if (!this.pen) return text.length * 6.6; this.pen.font = `${font} ${this.font}`; return this.pen.measureText(text).width; };
-      w = Math.min(150, Math.ceil(Math.max(size(p.name, "700 12.5px"), p.note ? size(p.note, "600 11px") : 0))) + 21;
+      w = Math.min(156, Math.ceil(Math.max(size(p.name, "750 14px"), p.note ? size(p.note, "600 12px") : 0))) + 24;
       this.widths.set(id, w);
     }
     return w;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll, type ExecCandidate, type ExecRole } from "@b2b/engine";
 import { useApp } from "../store";
 import { Stepper } from "../components/ShopCards";
@@ -53,7 +54,7 @@ function Boss({ role }: { role: ExecRole }) {
 
 /** Candidates side by side. */
 function Shortlist({ list, role }: { list: ExecCandidate[]; role: ExecRole }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = game.entities[game.mainCompanyId]!.ledger.cash;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = groupMoney(game);
   if (!list.length) return <div className="empty"><Icon name="search" size={34} /><b>The headhunter is still looking</b>A new shortlist comes every few weeks.</div>;
   return (
     <div className="wr-card of-short">

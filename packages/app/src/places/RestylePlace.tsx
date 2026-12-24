@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import { FRESH_WEEKS, INSIDE, OUTSIDE, RESTYLE_WEEKS, restyleCost, type CafeLook } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd0 } from "../lib/format";
@@ -12,7 +13,7 @@ export function RestylePlace({ shopId }: { shopId: string }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), shop = game.shops[shopId];
   const now: CafeLook = shop?.look ?? { outside: "classic", inside: "classic" }, [look, setLook] = useState<CafeLook>(now), [side, setSide] = useState<"out" | "in">("out"), [built, setBuilt] = useState(false);
   if (!shop) return null;
-  const back = () => open({ kind: "shop", shopId }), name = shop.name.replace(`${game.companyName} · `, ""), cost = restyleCost(shop, look), cash = game.entities[game.mainCompanyId]!.ledger.cash, kind = game.districts[shop.districtId]!.kind;
+  const back = () => open({ kind: "shop", shopId }), name = shop.name.replace(`${game.companyName} · `, ""), cost = restyleCost(shop, look), cash = groupMoney(game), kind = game.districts[shop.districtId]!.kind;
   const inside = { kind: "inside" as const, city: shop.city, look: look.inside, seats: shop.seats, machine: shop.machine, decor: shop.decor, baristas: 2, guests: Math.round(shop.seats * 0.5) }, outside = { kind: "outside" as const, city: shop.city, look: look.outside };
   if (built) return <BuildShow scene={side === "in" ? inside : outside} name={name} title="A new look" button="Back to your café" note="It is quiet for a week, then people come and see." onDone={back} />;
   return (

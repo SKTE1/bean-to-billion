@@ -26,7 +26,7 @@ import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
 import { hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
-import { raiseCash } from "./groupCash";
+import { raiseCash, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
 import { RESEARCH, startResearch, tickResearch } from "./research";
@@ -44,7 +44,7 @@ import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
 import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
-  INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, openCreditLine, quarterEnd, settleTaxes, repayCredit, repayLoan,
+  INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, quarterEnd, updateCreditLine, settleTaxes, repayCredit, repayLoan,
   serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
 } from "./finance";
 import {
@@ -148,6 +148,7 @@ export function newGame(opts: NewGameOptions): GameState {
   state.news.push({ week: 0, tone: "neutral", text: `${opts.companyName} is founded in ${CITIES[opts.startCity].name} with ${"$60,000"} of savings. Find a location to open your first café.` });
   state.boards[mainCompanyId] = newBoard(mainCompanyId, 0);
   ensureFeatures(state);
+  updateCreditLine(state);
   return state;
 }
 
@@ -347,6 +348,7 @@ export function migrateState(s: GameState): GameState {
   if (s.schemaVersion === 31) s.schemaVersion = 32;
   s.boardResults ??= [];
   ensureFeatures(s);
+  updateCreditLine(s);
   return s;
 }
 
@@ -429,6 +431,10 @@ function autoStaff(state: GameState, shop: Shop, news: (t: string, tone?: NewsIt
 const fmt = (c: Cents) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 function applyDecision(state: GameState, d: Decision, warn: (t: string) => void, news: (t: string, tone?: NewsItem["tone"], story?: Story) => void) {
+  withGroupMoney(state, d, () => carryOut(state, d, warn, news));
+}
+
+function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news: (t: string, tone?: NewsItem["tone"], story?: Story) => void) {
   const company = state.entities[state.mainCompanyId]!;
   const shopOf = (id: string) => {
     const s = state.shops[id];
@@ -512,12 +518,6 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     case "resolveEvent": {
       const err = resolveEventNow(state, d.eventId, d.choice, (t, tone) => news(t, tone));
       if (err) warn(err);
-      return;
-    }
-    case "openCreditLine": {
-      const err = openCreditLine(state, company, d.limit);
-      if (err) return warn(err);
-      news(`Credit line of ${fmt(d.limit)} opened.`);
       return;
     }
     case "drawCredit": {
@@ -886,6 +886,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   payGrowthOfficer(state, company, weekPnl);
   payExecutives(state, company, weekPnl);
   runFeatures(state, { pnlFor, say: news });
+  settleGroup(state, (t) => news(t, "neutral")); // money of your own first, then the credit line
+  updateCreditLine(state);
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
@@ -915,6 +917,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   if (endOfQuarter) { diningUpstream(state, (t, tone) => news(t, tone)); propertyUpstream(state, (t, tone) => news(t, tone)); hotelsUpstream(state, (t, tone) => news(t, tone)); aiUpstream(state, (t, tone) => news(t, tone)); }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
+  settleGroup(state, (t) => news(t, "neutral"));
   // Solvency
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;

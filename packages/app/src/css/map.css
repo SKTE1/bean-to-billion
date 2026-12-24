@@ -9,48 +9,50 @@
 .marks { position: absolute; left: 0; top: 0; width: 0; height: 0; --z: 1; will-change: transform; }
 .mk, .mk-town, .mk-party { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate3d(calc(var(--x, 0px) * var(--z)), calc(var(--y, 0px) * var(--z)), 0); }
 .mk[hidden], .mk-town[hidden] { display: none; }
-.mk { --size: 34px; --r: 17px; --p: var(--accent); --i: #fffaf2; --ring: #fffaf2; --ink: #2c211a; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); will-change: transform; }
+.mk { --size: 40px; --r: 20px; --p: var(--accent); --i: #fffaf2; --ring: #fffaf2; --ink: #2c211a; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); will-change: transform; }
 .mk-body { position: absolute; left: calc(var(--size) / -2); bottom: calc(8px + var(--lift, 0px)); height: var(--size); min-width: var(--size); display: flex; align-items: center; border-radius: var(--r);
   background: var(--ring); box-shadow: 0 1px 2px rgba(44, 28, 14, .28), 0 5px 12px rgba(44, 28, 14, .26); transform-origin: calc(var(--size) / 2) calc(100% + 8px); transition: transform .14s ease, opacity .14s ease; animation: mkIn .24s cubic-bezier(.3, 1.5, .5, 1) backwards; }
-.mk-plate { position: relative; flex: 0 0 auto; width: calc(var(--size) - 5px); height: calc(var(--size) - 5px); margin: 2.5px; display: grid; place-items: center; border-radius: calc(var(--r) - 2.5px);
+.mk-plate .ico { width: 62%; height: 62%; }
+.mk-plate { position: relative; flex: 0 0 auto; width: calc(var(--size) - 6px); height: calc(var(--size) - 6px); margin: 3px; display: grid; place-items: center; border-radius: calc(var(--r) - 3px);
   background: linear-gradient(180deg, color-mix(in srgb, var(--p) 86%, #fff), var(--p) 70%); color: var(--i); font-size: 11px; font-weight: 800; line-height: 1; }
-.mk-text { display: none; min-width: 0; max-width: 167px; padding: 0 11px 0 5px; line-height: 1.16; white-space: nowrap; }
-.mk-text b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; }
-.mk-text small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 600; opacity: .72; font-variant-numeric: tabular-nums; }
+.mk-text { display: none; min-width: 0; max-width: 176px; padding: 0 12px 0 6px; line-height: 1.16; white-space: nowrap; }
+.mk-text b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 750; letter-spacing: -.01em; }
+.mk-text small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; opacity: .72; font-variant-numeric: tabular-nums; }
 .mk-text small.up { color: #1d7f57; opacity: 1; } .mk-text small.down { color: #c23b33; opacity: 1; }
 .mk[data-form="full"] .mk-text { display: block; }
 .mk[data-side="left"] .mk-body { left: auto; right: calc(var(--size) / -2); flex-direction: row-reverse; transform-origin: calc(100% - var(--size) / 2) calc(100% + 8px); }
-.mk[data-side="left"] .mk-text { padding: 0 5px 0 11px; text-align: right; }
+.mk[data-side="left"] .mk-text { padding: 0 6px 0 12px; text-align: right; }
 /* The point on the roof, or a pole when the marker looks over its neighbour. */
 .mk-point { position: absolute; left: -6px; bottom: 0; width: 12px; height: 9px; background: var(--ring); clip-path: polygon(0 0, 100% 0, 58% 88%, 50% 100%, 42% 88%); }
 .mk[data-lift] .mk-point { left: -1.5px; width: 3px; height: calc(9px + var(--lift)); clip-path: none; border-radius: 2px; box-shadow: 0 0 2px rgba(44, 28, 14, .5); }
 .mk::before { content: ""; position: absolute; left: -9px; bottom: -4px; width: 18px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(30, 18, 8, .42), transparent); }
 
 /* Yours: a shop sign in the colour of the company. */
-.k-mine { --size: 38px; --r: 12px; --i: var(--accent-text); }
+.k-mine { --size: 50px; --r: 15px; --i: var(--accent-text); }
 /* On offer, in cool colours: rent green, land teal, houses blue; the best spots in gold. */
 .k-rent { --p: var(--green); } .k-land { --p: var(--teal); } .k-buy { --p: var(--blue); }
 .mk.prime { --p: var(--butter); --i: #4a3208; }
-/* The institutions stay in the background; your own companies wear your colour. */
-.k-site { --r: 11px; --p: #f1e6d3; --i: #4b3a2d; }
-.k-site.own { --p: color-mix(in srgb, var(--accent) 22%, #fff6e8); --i: #9c3a26; }
+/* The buildings you visit most: large, and each with a colour of its own. What you own in your own colour has a gold edge. */
+.k-site { --size: 48px; --r: 14px; --p: #6b5a4c; --i: #fffaf2; }
+.s-office { --p: #a8432f; } .s-bank { --p: #22599b; } .s-exchange { --p: #1b7a55; } .s-hub { --p: #d2691e; } .s-ai { --p: #4b45b8; } .s-fund { --p: #8a6410; } .s-law { --p: #51606e; } .s-dining { --p: #b83a62; } .s-property { --p: #2b7f8c; } .s-hotels { --p: #7a4b8f; }
+.k-site.own { --ring: #ffd36b; }
 /* Sights: the shape of an arch. */
-.k-sight { --p: var(--violet); }
-.k-sight:not([data-form="full"]) { --r: 17px 17px 9px 9px; }
-.k-sight:not([data-form="full"]) .mk-plate, .k-sight:not([data-form="full"]) .mk-body { border-radius: 17px 17px 9px 9px; }
-.k-sight:not([data-form="full"]) .mk-plate { border-radius: 14.5px 14.5px 7px 7px; }
-.k-rival { --size: 20px; --r: 10px; }
-.k-rival .mk-plate { font-size: 10px; } .k-rival .mk-point { left: -4px; width: 8px; height: 9px; }
+.k-sight { --size: 42px; --p: var(--violet); }
+.k-sight:not([data-form="full"]) { --r: 21px 21px 11px 11px; }
+.k-sight:not([data-form="full"]) .mk-plate, .k-sight:not([data-form="full"]) .mk-body { border-radius: 21px 21px 11px 11px; }
+.k-sight:not([data-form="full"]) .mk-plate { border-radius: 18px 18px 8px 8px; }
+.k-rival { --size: 24px; --r: 12px; }
+.k-rival .mk-plate { font-size: 12px; } .k-rival .mk-point { left: -4px; width: 8px; height: 9px; }
 .k-rival .mk-text { padding-left: 3px; }
 
-.mk[data-small]:not(.k-rival) { --size: 28px; } .mk[data-small] .mk-plate .ico { transform: scale(.8); }
-.mk[data-small] .mk-text small { display: none; } .mk[data-small] .mk-text b { font-size: 11.5px; }
-.mk.mk[data-form="dot"] { --size: 14px; --r: 7px; }
-.mk[data-form="dot"] .mk-body { bottom: -7px; transform-origin: center; } .mk[data-form="dot"] .mk-plate > *, .mk[data-form="dot"] .mk-point, .mk[data-form="dot"]::before { display: none; }
+.mk[data-small]:not(.k-rival) { --size: 34px; } .mk[data-small]:is(.k-mine, .k-site) { --size: 42px; } .mk[data-small].k-sight { --size: 36px; }
+.mk[data-small] .mk-text small { display: none; } .mk[data-small] .mk-text b { font-size: 13.5px; }
+.mk.mk[data-form="dot"] { --size: 18px; --r: 9px; }
+.mk[data-form="dot"] .mk-body { bottom: -9px; transform-origin: center; } .mk[data-form="dot"] .mk-plate > *, .mk[data-form="dot"] .mk-point, .mk[data-form="dot"]::before { display: none; }
 .mk[data-form="dot"] .mk-plate { font-size: 0; }
 /* Several places of one kind: the sign of the first with their number, and the edge of a second sign behind it. */
 .mk[data-group] .mk-body { left: 0; right: auto; bottom: 0; translate: -50% 50%; flex-direction: row; transform-origin: center; box-shadow: 0 -4px 0 -1.5px color-mix(in srgb, var(--p) 55%, var(--ring)), 0 1px 2px rgba(44, 28, 14, .28), 0 5px 12px rgba(44, 28, 14, .28); }
-.mk[data-group] .mk-text { display: block; padding: 0 9px 0 3px; } .mk[data-group] .mk-text b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mk[data-group] .mk-text { display: block; padding: 0 9px 0 3px; } .mk[data-group] .mk-text b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .mk[data-group] .mk-point, .mk[data-group]::before { display: none; }
 
 /* Small signs on a marker: earns or loses, weeks to go, needs you. */
@@ -79,8 +81,7 @@
 :root[data-theme="dark"] .mk { --ring: #1a2136; --ink: #f5eee3; --i: #16203a; }
 :root[data-theme="dark"] .mk-body { box-shadow: 0 0 0 1px rgba(255, 236, 208, .14), 0 3px 10px rgba(3, 6, 18, .6), 0 0 16px color-mix(in srgb, var(--p) 45%, transparent); }
 :root[data-theme="dark"] .k-mine { --i: var(--accent-text); }
-:root[data-theme="dark"] .k-site { --p: #313b59; --i: #f5e6cf; } :root[data-theme="dark"] .k-site .mk-body { box-shadow: 0 0 0 1px rgba(255, 236, 208, .16), 0 3px 10px rgba(3, 6, 18, .6); }
-:root[data-theme="dark"] .k-site.own { --p: color-mix(in srgb, var(--accent) 30%, #313b59); --i: #ffd9ad; }
+:root[data-theme="dark"] .k-site { --i: #fffaf2; } :root[data-theme="dark"] .k-site.own { --ring: #e0ad3f; }
 :root[data-theme="dark"] .k-rival { --i: #fffaf2; }
 :root[data-theme="dark"] .mk-text small.up { color: #5fd0a0; } :root[data-theme="dark"] .mk-text small.down { color: #ff8a7d; }
 :root[data-theme="dark"] .mk-town { color: #ffe9c9; text-shadow: 0 0 3px rgba(6, 10, 26, .95), 0 0 9px rgba(6, 10, 26, .85); }

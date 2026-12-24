@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { groupMoney } from "@b2b/engine";
 import {
   CITIES, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
   avgTicket, chefsFor, diningReserve, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
@@ -96,7 +97,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
   const d = diningCo(game), back = () => open({ kind: "dining" });
   if (!l || !d) return <PlaceFrame title="Restaurant" onBack={back}><Empty icon="key" title={d ? "Someone else took this space" : "You need a restaurant group first"} /></PlaceFrame>;
   const max = maxRestaurantSeats(l.sizeM2, concept), seats = Math.min(max, seatsWanted || Math.round(max * 0.9)), cost = restaurantCost(l, concept, kitchen, decor);
-  const district = game.districts[l.districtId]!, C = CONCEPTS[concept], enough = d.ledger.cash >= cost.grandTotal;
+  const district = game.districts[l.districtId]!, C = CONCEPTS[concept], enough = groupMoney(game) >= cost.grandTotal;
   const ticket = (c: Concept, sv: "lunch" | "dinner") => avgTicket({ concept: c, city: l.city, priceLevel: 1 } as Restaurant, sv);
   const food = restaurantQuality({ kitchen, cuisine, produce: "fresh", menuSize: "medium", chef: { skill: 0.6, style: cuisine } } as Restaurant);
   const crowd = (Object.entries(C.appeal) as [SegmentId, number][]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([g]) => GUESTS[g]).join(" and ");
@@ -105,7 +106,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
     <PlaceFrame title={l.address} subtitle={`${district.name} · ${l.sizeM2} m² · ${usd0(l.rentPerWeek)} rent a week`} icon="restaurant" onBack={back}
       footer={enough
         ? <button className="btn primary" onClick={() => { if (act({ type: "openRestaurant", listingId: l.id, name, concept, cuisine, kitchen, decor, seats })) back(); }}>Open it for {usd0(cost.grandTotal)}<span className="btn-sub">Paid by {d.name} · ready in {RESTAURANT_FIT_WEEKS} weeks</span></button>
-        : <button className="btn ghost" onClick={back}>{d.name} is {usd0(cost.grandTotal - d.ledger.cash)} short<span className="btn-sub">Put money in first</span></button>}>
+        : <button className="btn ghost" onClick={back}>You are {usd0(cost.grandTotal - groupMoney(game))} short<span className="btn-sub">Take a loan first, or choose something cheaper</span></button>}>
       <section className="stack">
         <RoomDrawing concept={concept} kitchen={kitchen} decor={decor} seats={seats}><span>{seats} seats</span></RoomDrawing>
         <div className="card">
@@ -124,7 +125,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
         <div className="card"><Setting title="Seats" sub={`Room for ${max}`} icon="chair"><Stepper value={seats} min={10} max={max} step={4} onChange={setSeats} /></Setting>
           <label className="field">Name<input value={name} placeholder={`${CUISINES[cuisine].label} ${C.label}`} onChange={(e) => setName(e.target.value)} maxLength={40} /></label></div>
         <div className="card"><strong>What you pay</strong>
-          <Facts rows={[["Building the room", usd0(cost.fitout)], ["Kitchen", usd0(cost.kitchen)], ["Deposit, 13 weeks of rent", usd0(cost.deposit)], [<b key="t">Together</b>, usd0(cost.grandTotal)], [`${d.name} has`, usd0(d.ledger.cash), enough ? "" : "neg"]]} /></div>
+          <Facts rows={[["Building the room", usd0(cost.fitout)], ["Kitchen", usd0(cost.kitchen)], ["Deposit, 13 weeks of rent", usd0(cost.deposit)], [<b key="t">Together</b>, usd0(cost.grandTotal)], [`${d.name} has`, usd0(groupMoney(game)), enough ? "" : "neg"]]} /></div>
       </section>
     </PlaceFrame>
   );

@@ -555,7 +555,7 @@ export function mortgageRoom(s: GameState): Cents {
 
 export const mortgageRate = (s: GameState) => {
   const e = propertyCo(s);
-  return e ? Math.max(0.025, loanRate(s, e, 10) - 0.015) : 0.05;
+  return e ? Math.max(0.025, loanRate(s, e, 5) - 0.015) : 0.05;
 };
 
 export function takeMortgage(s: GameState, amount: Cents): string | null {
