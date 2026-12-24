@@ -719,7 +719,14 @@ export interface GameState {
   digestMemo?: DigestMemo;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
-  supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
+  /** Others who run cafés under your name. */
+  franchise?: import("./franchise").FranchiseState;
+  /** Your place on the rich list. */
+  rich?: import("./richlist").RichState;
+  /** A milestone to celebrate, and the highest one you had. */
+  party?: { mark: Cents; week: number };
+  topMark?: Cents;
+  supply: { shelves?: import("./shelves").Shelves; roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
   applicants: Applicant[];
   managerCandidates: ManagerCandidate[];

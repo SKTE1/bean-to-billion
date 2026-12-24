@@ -31,7 +31,8 @@ import { newCredit, testCovenant, updateCredit } from "./credit";
 import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
-import { tickGoals } from "./goals";
+import { tickGoals, tickParty } from "./goals";
+import { tickRich } from "./richlist";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
@@ -927,7 +928,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   // Loan payments can empty one company while the others have money: no overdraft interest for that.
   settleGroup(state);
   for (const e of Object.values(state.entities)) if (e.kind === "company") chargeOverdraft(e, pnlFor(e));
-  runRoastery(state, company, weekPnl);
+  runRoastery(state, company, weekPnl, news);
   runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
   tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
   payPremiums(state, weekPnl);
@@ -1014,6 +1015,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runBoards(state, (t, tone, x) => news(t, tone, x));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
+  tickParty(state, news);
+  tickRich(state, news);
 
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
   tickEconomy(state, rng.economy);

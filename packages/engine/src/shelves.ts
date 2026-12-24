@@ -1,0 +1,105 @@
+import { CITIES } from "./data/cities";
+import { expense } from "./ledger";
+import { cents, type Cents } from "./money";
+import type { Say } from "./features";
+import type { BeanTier, CityId, GameState } from "./types";
+
+/**
+ * Your coffee on the shelves of supermarkets: one chain in every city. They buy big and pay less than
+ * a café would, so it is work for a roastery that has room left. The kilos and the money are part of
+ * the roastery's week (`roasteryWeek`).
+ */
+
+export type PackId = "house" | "fine" | "farm";
+export const PACKS: Record<PackId, { label: string; text: string; tier: BeanTier; /** Dollars a kilo in the shop, and what the supermarket pays you. */ shelf: number; pays: number; /** How much of it people buy. */ draw: number }> = {
+  house: { label: "House blend", text: "Cheap and for every day", tier: "commodity", shelf: 13, pays: 7.3, draw: 1.6 },
+  fine: { label: "Fine roast", text: "Good coffee for at home", tier: "specialty", shelf: 25, pays: 13.3, draw: 1 },
+  farm: { label: "Single farm", text: "For people who really taste", tier: "single_origin", shelf: 43, pays: 21.5, draw: 0.5 },
+};
+export const PACK_IDS = Object.keys(PACKS) as PackId[];
+
+export const SUPERMARKETS: Record<CityId, { name: string; stores: number; /** What its customers like best. */ likes: PackId }> = {
+  lisbon: { name: "Mercado Claro", stores: 60, likes: "house" }, madrid: { name: "Superluna", stores: 95, likes: "house" }, brussels: { name: "Vandeput Marché", stores: 70, likes: "fine" },
+  paris: { name: "Bonpanier", stores: 120, likes: "fine" }, london: { name: "Fairbrook", stores: 140, likes: "fine" }, new_york: { name: "Hudson Pantry", stores: 110, likes: "farm" },
+  los_angeles: { name: "Sunny Basket", stores: 115, likes: "farm" }, osaka: { name: "Kitahama Mart", stores: 90, likes: "house" }, dubai: { name: "Palm Grocer", stores: 45, likes: "farm" }, sydney: { name: "Harbour Foods", stores: 75, likes: "farm" },
+};
+
+export interface Shelf {
+  since: number; pack: PackId;
+  /** Weeks in a row with half-empty shelves; after too many the supermarket stops. */
+  short: number;
+  /** Last week. */
+  kg?: number; net?: Cents;
+}
+export type Shelves = Partial<Record<CityId, Shelf>>;
+export type ShelfDecision = { type: "fillShelf"; city: CityId; pack: PackId } | { type: "leaveShelf"; city: CityId };
+
+export const SHELF_FEE_PER_STORE: Cents = cents(900);
+export const shelfFee = (city: CityId): Cents => SUPERMARKETS[city].stores * SHELF_FEE_PER_STORE;
+/** Bags, boxes and the van, per kilo. */
+export const PACK_COST = 0.7;
+export const SHELF_MIN_BRAND = 0.15, SHELF_PATIENCE = 6;
+/** Below this part of what they ask, the shelves are half empty. */
+const FILLED = 0.7;
+const GROW_WEEKS = 16;
+
+const FIT: Record<PackId, Record<PackId, number>> = { house: { house: 1.35, fine: 0.9, farm: 0.6 }, fine: { house: 0.85, fine: 1.35, farm: 0.85 }, farm: { house: 0.6, fine: 0.9, farm: 1.35 } };
+export const packFit = (city: CityId, pack: PackId): number => FIT[SUPERMARKETS[city].likes][pack];
+
+/** How far people have found you on the shelf, 0.35..1. */
+export const shelfGrown = (s: Pick<GameState, "week">, x: Pick<Shelf, "since">): number => 0.35 + 0.65 * Math.min(1, Math.max(0, s.week - x.since) / GROW_WEEKS);
+/** Kilos a week this supermarket could sell of your coffee. */
+export function shelfWantsKg(s: Pick<GameState, "week"> & Partial<GameState>, city: CityId, x: Pick<Shelf, "since" | "pack">, taste: number, grown = shelfGrown(s, x)): number {
+  return SUPERMARKETS[city].stores * 9 * PACKS[x.pack].draw * packFit(city, x.pack) * (0.35 + 1.1 * (s.brand?.[city] ?? 0)) * (1 + 0.06 * taste) * grown;
+}
+
+export function shelfBlocked(s: GameState, city: CityId): string | null {
+  const r = s.supply.roastery;
+  if (!r) return "Build a roastery first.";
+  if (r.sales < 1) return "Your roastery needs a packing line first.";
+  if (!s.cities.includes(city)) return `Open a café in ${CITIES[city].name} first.`;
+  if ((s.brand?.[city] ?? 0) < SHELF_MIN_BRAND) return `Too few people know you in ${CITIES[city].name}: ${Math.round(SHELF_MIN_BRAND * 100)} of 100 needed.`;
+  return null;
+}
+
+export function applyShelf(s: GameState, d: ShelfDecision, say: Say): string | null {
+  const m = SUPERMARKETS[d.city], have = s.supply.shelves?.[d.city];
+  if (!m) return "Pick a city.";
+  if (d.type === "leaveShelf") {
+    if (!have) return "You are not on the shelves there.";
+    delete s.supply.shelves![d.city];
+    say(`📦 You stop at ${m.name} in ${CITIES[d.city].name}.`, "neutral");
+    return null;
+  }
+  if (!PACKS[d.pack]) return "Pick a coffee.";
+  if (have) {
+    if (have.pack === d.pack) return "That coffee is already on the shelf.";
+    // Another bag on the shelf: some people have to find you again.
+    s.supply.shelves![d.city] = { since: Math.max(have.since, s.week - 6), pack: d.pack, short: have.short };
+    say(`📦 ${m.name} in ${CITIES[d.city].name} now sells your ${PACKS[d.pack].label.toLowerCase()}.`, "good");
+    return null;
+  }
+  const why = shelfBlocked(s, d.city), co = s.entities[s.mainCompanyId]!, fee = shelfFee(d.city);
+  if (why) return why;
+  if (co.ledger.cash < fee) return "Not enough cash.";
+  expense(co, "marketing", fee);
+  s.supply.shelves = { ...s.supply.shelves, [d.city]: { since: s.week, pack: d.pack, short: 0 } };
+  say(`🛒 Your ${PACKS[d.pack].label.toLowerCase()} goes to ${m.stores} shops of ${m.name} in ${CITIES[d.city].name}.`, "good");
+  return null;
+}
+
+/** After the roastery's week: were the shelves full? */
+export function checkShelves(s: GameState, sent: Partial<Record<CityId, { kg: number; wants: number; net: Cents }>>, say: Say): void {
+  for (const [city, x] of Object.entries(s.supply.shelves ?? {}) as [CityId, Shelf][]) {
+    const w = sent[city], m = SUPERMARKETS[city];
+    x.kg = Math.round(w?.kg ?? 0);
+    x.net = w?.net ?? 0;
+    const full = w && w.wants > 0 ? w.kg / w.wants : 0;
+    if (full >= FILLED) { x.short = Math.max(0, x.short - 1); continue; }
+    x.short += 1;
+    if (x.short >= SHELF_PATIENCE) {
+      delete s.supply.shelves![city];
+      say(`🛒 ${m.name} in ${CITIES[city].name} stops with your coffee: its shelves were half empty for ${SHELF_PATIENCE} weeks.`, "bad");
+    } else if (x.short === 2) say(`🛒 The shelves of ${m.name} in ${CITIES[city].name} are half empty. Make your roastery bigger, or stop somewhere, within ${SHELF_PATIENCE - x.short} weeks.`, "bad");
+  }
+}
