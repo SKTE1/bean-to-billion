@@ -43,8 +43,13 @@
 /* ───────── Base ───────── */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--text); }
-/* Everything `fixed` measures itself against this box, so that it reaches the real bottom of the screen (lib/screen.ts). */
-#root { position: fixed; inset: 0 0 auto; height: var(--full, 100%); contain: layout; }
+/* iOS starts an installed app one clock bar too short and draws nothing below that. It only lets the app grow to the whole
+   screen when the page itself is `100vh` high. Never give anything a height beyond the window: iOS cuts it off. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; overflow: hidden; } }
+#root { position: fixed; inset: 0; height: auto; }
+/* iOS 26 lays a haze over the top of an installed app that reaches well below the clock, and no page can turn it off:
+   everything that starts under the clock starts under the haze instead. */
+@supports (-webkit-touch-callout: none) { @media (display-mode: standalone), (display-mode: fullscreen) { :root { --sat: calc(env(safe-area-inset-top) * 1.4); } } }
 .bar-gap { flex: 0 0 44px; }
 /* Full screen on iPhone: what shows behind the edges is the sky of the map, or paper when a page is open. */
 html { background: var(--sky); -webkit-text-size-adjust: 100%; }
@@ -255,7 +260,7 @@ details summary { cursor: pointer; font-weight: 650; padding: 10px 0; min-height
 
 /* ───────── Sheets, dialogs, messages ───────── */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 60; background: var(--veil); display: flex; align-items: flex-end; animation: fade .18s ease-out; }
-.sheet { width: 100%; max-width: 620px; max-height: calc(var(--full, 100dvh) - var(--sat) - 28px); margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--bg); border-radius: 26px 26px 0 0; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--lift); animation: sheetIn .34s cubic-bezier(.2, .9, .3, 1) both; }
+.sheet { width: 100%; max-width: 620px; max-height: calc(100dvh - var(--sat) - 28px); margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--bg); border-radius: 26px 26px 0 0; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--lift); animation: sheetIn .34s cubic-bezier(.2, .9, .3, 1) both; }
 /* Air above the home bar; a sheet with a footer brings its own. */
 .sheet::after { content: ""; flex: 0 0 calc(max(var(--sab), 10px) + 6px); } .sheet:has(> .sheet-foot)::after { display: none; }
 .sheet > * { flex-shrink: 0; }

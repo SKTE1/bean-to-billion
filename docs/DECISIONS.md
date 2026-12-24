@@ -318,4 +318,8 @@ Append-only. Each entry: date, decision, why.
 - **Map signs.** Larger (your places 50 px, institutions 48, offers 40), with a colour for each institution, its name from closer by, and a gold edge on what you own. Institutions also show when far out. Pinching out no longer opens the list of cities.
 - **Offices.** In a city without an office of yours you only see floors to rent there; the head office opens in its own city.
 - **One way out.** A page has a cross; an arrow only when it leads to another page.
-- **Full height.** An installed iPhone app can be told a height that is too short; `lib/screen.ts` corrects that and everything `fixed` measures itself against `#root`.
+
+## v0.26.2 — Buttons back on the screen
+- **Full height on iPhone.** 0.26.1 stretched the app to `screen.height` with JavaScript; iOS cuts off everything below its own (too short) window, so buttons fell half off the screen. Now the page is `100vh` high in the installed app, which makes iOS enlarge the window itself, and everything `fixed` follows that window. If iOS does not enlarge it, an empty strip stays but every button is visible.
+- **Below the haze.** iOS 26 blurs the top 100 points or so of an installed app. `--sat` is 1.4 times the clock bar there, so the top buttons sit under it. Another status bar style would avoid the haze, but needs the icon to be installed again, which can wipe the saved game.
+- **Check.** `packages/app/tools/height.mjs` tests all edge buttons in a window that starts too short and then grows.

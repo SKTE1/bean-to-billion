@@ -19,9 +19,7 @@ import "./css/teams.css";
 import "./css/office.css";
 import "./css/pages.css";
 import "./lib/settings";
-import { fillScreen } from "./lib/screen";
 
-fillScreen();
 
 registerSW({ immediate: true });
 // Remember where the finger touched so pages can zoom open from that spot.
