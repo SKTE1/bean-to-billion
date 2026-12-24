@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, claimEventCost, inboxItems, legal, premium, resolveWeek, settleOffer, totalPremium, yearTotals, type GameState, type Lawsuit,
+  ACCOUNTS, applyInstant, claimEventCost, claimSize, inboxItems, legal, premium, resolveWeek, settleOffer, totalPremium, yearTotals, type GameState, type Lawsuit, Rng, valuation,
 } from "../src";
 import { play } from "./helpers";
 
@@ -37,6 +37,12 @@ describe("insurance", () => {
 });
 
 describe("lawsuits", () => {
+  it("asks a young company for what it can bear", () => {
+    const s = play(20).state;
+    const most = Math.max(50_000_00, valuation(s).equity * 0.15);
+    for (let i = 0; i < 200; i++) expect(claimSize(s, "trademark", "new_york", Rng.fromSeed(i, "claim"))).toBeLessThanOrEqual(most + 1);
+  });
+
   it("settling pays the offer, and liability insurance pays most of it", () => {
     const s = structuredClone(play(20).state) as GameState;
     const a = suit(s);

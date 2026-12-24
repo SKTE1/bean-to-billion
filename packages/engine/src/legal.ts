@@ -221,6 +221,17 @@ function scale(s: GameState): number {
   return Math.max(1, Math.sqrt(n / 3));
 }
 
+/** A business claim is never more than this share of what the company is worth: one letter must not end a young chain. */
+const MAX_CLAIM_SHARE = 0.15;
+
+export function claimSize(s: GameState, kind: LawKind, city: CityId, rng: Rng): Cents {
+  if (kind === "shareholders") return Math.round(companyValue(s) * rng.range(0.005, 0.02));
+  const [low, high] = KINDS[kind].range;
+  const personal = kind === "injury" || kind === "food" || kind === "dismissal";
+  const claim = cents(rng.range(low, high) * level(city) * (personal ? 1 : scale(s)));
+  return personal ? claim : Math.min(claim, Math.max(cents(low), Math.round(companyValue(s) * MAX_CLAIM_SHARE)));
+}
+
 export function runLegal(s: GameState, weekPnl: Partial<Record<string, Cents>>, say: Say): void {
   const L = s.legal;
   const co = s.entities[s.mainCompanyId]!;
@@ -270,9 +281,7 @@ export function runLegal(s: GameState, weekPnl: Partial<Record<string, Cents>>, 
   const def = KINDS[kind];
   const cafe = rng.pick(openCafes(s));
   const city = kind === "shareholders" ? hqCity(s) : cafe.city;
-  const claim = kind === "shareholders"
-    ? Math.round(companyValue(s) * rng.range(0.005, 0.02))
-    : cents(rng.range(def.range[0], def.range[1]) * level(city) * (kind === "injury" || kind === "food" || kind === "dismissal" ? 1 : scale(s)));
+  const claim = claimSize(s, kind, city, rng);
   const plaintiff = rng.pick(def.plaintiffs);
   const L2 = legal(s);
   const ins = s.insurance?.policies;
