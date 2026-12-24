@@ -108,13 +108,9 @@ export function launchQuote(s: GameState, commitPct: number) {
   return { size, yourCommit: roundTo(size * commitPct), fromOthers: size - roundTo(size * commitPct), feePerYear: Math.round(size * MGMT_FEE) };
 }
 
-/** Where your fund company sits: set by the first fund. */
-export const fundHouseCity = (s: GameState): CityId | null => s.fundHouse?.city ?? null;
-
 export function launchFund(s: GameState, commitPct: number, settings: FundSettings, say: Say, city?: CityId): string | null {
   const why = fundBlocked(s);
   if (why) return why;
-  if (s.fundHouse && city && city !== s.fundHouse.city) return "Your fund house is in another city; new funds start there.";
   if (!FUND_COMMITS.includes(commitPct)) return "Pick 5%, 10% or 20%.";
   const q = launchQuote(s, commitPct);
   const co = s.entities[s.mainCompanyId]!;

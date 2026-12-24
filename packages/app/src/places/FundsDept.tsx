@@ -73,7 +73,7 @@ function FundCard({ f }: { f: Fund }) {
 export function FundsPlace() {
   const game = useApp((s) => s.game)!, funds = Object.values(game.funds ?? {}).sort((a, b) => b.number - a.number), live = funds.filter((f) => f.phase !== "closed"), closed = funds.filter((f) => f.phase === "closed");
   const co = game.entities[game.mainCompanyId]!, value = game.ownListing ? game.ownListing.price * co.sharesOutstanding : valuation(game).equity, wrap = (children: ReactNode) => (
-    <PlaceFrame title={game.fundHouse ? `${plain(co.name)} Capital` : "Fund house"} subtitle={game.fundHouse ? `In ${CITIES[game.fundHouse.city].name} since ${weekToDate(game.fundHouse.since)}` : "Invest with other people's money"} icon="fund"><section className="stack">{children}</section></PlaceFrame>);
+    <PlaceFrame title={game.fundHouse ? `${plain(co.name)} Capital` : "Fund house"} subtitle={game.fundHouse ? `In ${CITIES[game.hqCity ?? game.startCity].name} since ${weekToDate(game.fundHouse.since)}` : "Invest with other people's money"} icon="fund"><section className="stack">{children}</section></PlaceFrame>);
   if (!funds.length) return <LockedPlace which="funds" subtitle="Your next business" needs={fundBlocked(game) ? [{ label: "Worth of your company", have: value, want: FUND_MIN_VALUE, show: usdShort }] : []}>{!fundBlocked(game) && <LaunchCard />}</LockedPlace>;
   return wrap(<>
     {live.map((f) => <FundCard key={f.id} f={f} />)}

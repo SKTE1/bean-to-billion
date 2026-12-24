@@ -98,19 +98,20 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
 
   const site = (id: SiteId, pin: Omit<MapPin, "key" | "at" | "kind">) => pins.push({ key: `site:${id}`, at: { site: id }, kind: "site", ...pin });
   const hq = game.hqCity ?? game.startCity;
-  const seat = (companyId?: string) => (companyId ? game.entities[companyId]?.hqCity ?? city : hq) === city;
+  // The seats of your companies stand together with your head office, and move along with it.
+  const seat = city === hq;
   const bids = (kind: string) => (game.bids ?? []).filter((b) => b.kind === kind).length;
   const rented = (game.offices?.[city]?.floors.length ?? 0) > 0;
   site("office", { icon: "building", own: rented || undefined, badge: city === hq ? game.pendingEvents.length + urgentCount(game) + (game.proposals?.length ?? 0) || undefined : undefined, name: city === hq ? (rented ? "Head office" : "Your office") : rented ? "Office" : "Offices to let", place: { kind: "office", dept: city === hq ? "desk" : "floors" } });
   site("bank", { icon: "bank", name: "Bank", place: { kind: "bank" } });
   site("exchange", { icon: "exchange", name: "Exchange", place: { kind: "exchange" } });
   site("hub", { icon: "hub", name: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length || undefined, place: { kind: "hub" } });
-  if (!game.fundHouse || game.fundHouse.city === city) site("fund", { icon: "fund", own: !!game.fundHouse || undefined, name: game.fundHouse ? "Fund house" : "Funds", place: { kind: "funds" } });
-  if (seat(game.dining?.companyId)) site("dining", { icon: "dining", own: !!game.dining || undefined, badge: bids("dining") || undefined, name: game.dining ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
-  if (seat(game.property?.companyId)) site("property", { icon: "property", own: !!game.property || undefined, badge: bids("property") || undefined, name: game.property ? "Properties" : "Property", place: { kind: "property" } });
-  if (seat(game.hotelGroup?.companyId)) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
-  if (seat(game.ai?.companyId)) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
-  if (city === hq) site("law", { icon: "law", badge: (game.legal?.suits ?? []).filter((s) => s.status === "open").length || undefined, name: "Law", place: { kind: "law" } });
+  if (seat) site("fund", { icon: "fund", own: !!game.fundHouse || undefined, name: game.fundHouse ? "Fund house" : "Funds", place: { kind: "funds" } });
+  if (seat) site("dining", { icon: "dining", own: !!game.dining || undefined, badge: bids("dining") || undefined, name: game.dining ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
+  if (seat) site("property", { icon: "property", own: !!game.property || undefined, badge: bids("property") || undefined, name: game.property ? "Properties" : "Property", place: { kind: "property" } });
+  if (seat) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
+  if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
+  if (seat) site("law", { icon: "law", badge: (game.legal?.suits ?? []).filter((s) => s.status === "open").length || undefined, name: "Law", place: { kind: "law" } });
   const roast = game.supply?.roastery;
   if ((roast?.city ?? hq) === city) site("roastery", { icon: "roastery", own: !!roast || undefined, name: roast ? "Your roastery" : "Roastery", place: { kind: "office", dept: "supply" } });
   for (const m of monumentsIn(city)) pins.push({ key: `sight:${m.id}`, at: { landmark: m.id }, kind: "sight", icon: "monument", own: !!game.monuments?.owned[m.id] || undefined, name: m.name, place: { kind: "monument", id: m.id } });
@@ -135,7 +136,7 @@ export interface Spot { key: string; city: CityId; at: At }
 export function spotOf(game: GameState, place: Place | null, viewCity: CityId): Spot | null {
   if (!place) return null;
   const lot = (id: string, p?: { city: CityId; lot?: string }) => (p?.lot ? { key: id, city: p.city, at: { lot: p.lot } } : null);
-  const site = (s: SiteId, companyId?: string) => ({ key: `site:${s}`, city: (companyId ? game.entities[companyId]?.hqCity : undefined) ?? viewCity, at: { site: s } });
+  const site = (s: SiteId, city: CityId = viewCity) => ({ key: `site:${s}`, city, at: { site: s } }), hq = game.hqCity ?? game.startCity;
   switch (place.kind) {
     case "shop": case "restyle": return lot(place.shopId, game.shops[place.shopId]);
     case "restaurant": return lot(place.restaurantId, game.restaurants?.[place.restaurantId]);
@@ -145,16 +146,16 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "buildingListing": return lot(place.listingId, game.property?.listings.find((l) => l.id === place.listingId));
     case "plot": return lot(place.plotId, game.landPlots.find((l) => l.id === place.plotId));
     case "monument": return { key: `sight:${place.id}`, city: MONUMENTS[place.id].city, at: { landmark: place.id } };
-    case "office": if (place.dept === "supply") return { ...site("roastery"), city: game.supply?.roastery?.city ?? game.hqCity ?? game.startCity };
+    case "office": if (place.dept === "supply") return site("roastery", game.supply?.roastery?.city ?? hq);
     // falls through
     case "bank": case "exchange": case "hub": case "law": return site(place.kind);
     case "listed": return site("exchange");
     case "startup": return site("hub");
     case "agency": case "land": return site("property");
-    case "funds": return game.fundHouse ? { ...site("fund"), city: game.fundHouse.city } : site("fund");
-    case "dining": return site("dining", game.dining?.companyId);
-    case "property": return site("property", game.property?.companyId);
-    case "hotels": return site("hotels", game.hotelGroup?.companyId);
-    case "ai": return site("ai", game.ai?.companyId);
+    case "funds": return site("fund", hq);
+    case "dining": return site("dining", hq);
+    case "property": return site("property", hq);
+    case "hotels": return site("hotels", hq);
+    case "ai": return site("ai", hq);
   }
 }

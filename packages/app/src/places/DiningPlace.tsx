@@ -77,7 +77,7 @@ export function DiningPlace() {
         <h3>For rent in {CITIES[city].name}</h3>
         {spots.length ? <div className="card lines">{spots.map((l) => <Item key={l.id} icon="key" tone="gold" title={l.address} sub={`${game.districts[l.districtId]?.name} · ${l.sizeM2} m²`} right={`${usd0(l.rentPerWeek)}`} note={`up to ${maxRestaurantSeats(l.sizeM2, "brasserie")} seats`} onClick={() => open({ kind: "newRestaurant", listingId: l.id })} />)}</div>
           : <Empty icon="key" title="Nothing big enough right now">A restaurant needs {RESTAURANT_MIN_M2} m². New spaces come every week; other cities have their own.</Empty>}
-        {spots.length > 0 && <p className="tiny muted">Rent is per week. Look at another city on the map to see its spaces.</p>}
+        {spots.length > 0 && <p className="tiny muted">Rent is per week. For another city, tap a space to rent on its map.</p>}
       </section>}
       {tab === "money" && <section className="stack">
         <PurseCard cash={d.ledger.cash} reserve={diningReserve(game)} upstream={game.dining!.upstream !== false} onUpstream={(on) => act({ type: "diningUpstream", on })} onMove={(amount) => act({ type: "fundDining", amount })}>

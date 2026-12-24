@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, GOALS, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
+  ACCOUNTS, GOALS, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -99,21 +99,34 @@ describe("growth officer across the group", () => {
     return s;
   };
 
-  it("only proposes what the group can pay, with a loan at most a sensible share of its worth", () => {
+  it("only proposes what the group can pay from its cash", () => {
     let s = poor(), seen = 0, forSale = 0;
     for (let i = 0; i < 20; i++) {
       s = resolveWeek(s, []).state;
-      const worth = valuation(s).equity;
       forSale += s.property!.listings.length;
       for (const p of s.proposals.filter((x) => x.week === s.week || x.week === s.week - 1)) {
         seen++;
-        expect(p.upfront).toBeLessThanOrEqual(Math.max(groupMoney(s), worth * 0.35) * 1.5);
+        expect(p.upfront).toBeLessThanOrEqual(groupMoney(s) * 1.2);
       }
       expect(s.proposals.some((p) => p.kind === "building" || p.kind === "hotel")).toBe(false);
       s.proposals = [];
     }
     expect(seen).toBeGreaterThan(0);
     expect(forSale).toBeGreaterThan(0);
+  });
+
+  it("looks at the cash, not at what the group is worth or could borrow", () => {
+    let s = rich();
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
+    for (let i = 0; i < 30 && !s.property!.listings.length; i++) s = resolveWeek(s, []).state;
+    // Very valuable, a bank that would lend a lot, but the money is all tied up.
+    for (const e of Object.values(s.entities)) if (e.kind === "company" && e.ledger.cash > 0) { const over = e.ledger.cash - 300_000_00; if (over > 0) { e.ledger.cash -= over; e.ledger.fixed_assets += over; } }
+    expect(valuation(s).equity).toBeGreaterThan(groupMoney(s) * 5);
+    expect(growthReach(s)).toBeLessThanOrEqual(groupMoney(s));
+    const plan = (id: string, upfront: number) => ({ id, week: s.week, kind: "found" as const, sector: "ai" as const, listingId: "", city: s.startCity, fitout: { machine: 2 as const, decor: 1 as const, seats: 10, beanTier: "specialty" as const }, upfront, estWeeklyProfit: 0, estVisitsPerDay: 0, estPaybackWeeks: null, confidence: "medium" as const, note: "" });
+    s.proposals = [plan("small", 100_000_00), plan("big", groupMoney(s) * 3)];
+    // Opening a saved game already clears the table.
+    expect(migrateState(structuredClone(s)).proposals.map((p) => p.id)).toEqual(["small"]);
   });
 
   it("takes back a plan that is far too big", () => {
