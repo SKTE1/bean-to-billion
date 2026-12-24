@@ -4,7 +4,7 @@ import { CITIES } from "./data/cities";
 import { forecastShop } from "./forecast";
 import { cityEntryCost, maxSeats, openCity } from "./game";
 import { valuation } from "./ownership";
-import { groupMoney, groupSpendable } from "./groupCash";
+import { groupMoney } from "./groupCash";
 import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeats, restaurantEstimate, type Concept, type Cuisine } from "./restaurant";
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
 import { HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelForecast, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
@@ -95,7 +95,7 @@ function estimateBias(state: GameState, officerId: string, key: string, error: n
 const LET_GO = 1.2;
 
 /** The largest plan that suits the group now: what it has in cash. The worth of the group or a loan do not count: a plan should be one you can say yes to. */
-export const growthReach = (state: GameState): Cents => Math.max(0, Math.min(groupMoney(state), groupSpendable(state, state.mainCompanyId)));
+export const growthReach = (state: GameState): Cents => Math.max(0, groupMoney(state));
 
 /** Takes plans off the table that cost far more than the group has. They would only keep better ones away. */
 export function dropTooBig(state: GameState, say: (t: string, tone: NewsItem["tone"]) => void = () => {}): void {
@@ -346,8 +346,5 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
     go.quiet = (go.quiet ?? 0) + 1;
   }
 }
-
-/** What the group can put towards a proposal now (the paying company plus what the rest can move in). */
-export const proposalBudget = (state: GameState, p: Proposal): Cents => groupSpendable(state, p.payerId ?? state.mainCompanyId);
 
 const fmt = (c: Cents) => `$${Math.round(c / 100).toLocaleString("en-US")}`;

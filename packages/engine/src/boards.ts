@@ -9,6 +9,7 @@ import { leverageRatio } from "./credit";
 import { takeLoan } from "./finance";
 import { EXEC_INFO, SIGNING_WEEKS, execLocked, execSalary } from "./execs";
 import { cashBuffer, weeklyFixedCosts } from "./execDuties";
+import { raiseCash } from "./groupCash";
 import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } from "./research";
 import { buildRoastery, roasteryBuildCost } from "./roastery";
 import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
@@ -286,6 +287,7 @@ const DEFS: Record<DecisionKind, Def> = {
     apply: (s, co, d, o, say) => {
       if (o === 2) return;
       const cost = o === 0 ? Number(d.data.big) : Math.round(Number(d.data.big) / 3);
+      if (raiseCash(s, co.id, cost)) return say("📣 No campaign: there is not enough cash for it.", "bad");
       const lift = o === 0 ? 0.05 : 0.02;
       expense(co, "marketing", cost);
       for (const c of s.cities) s.brand[c] = Math.min(0.95, (s.brand[c] ?? 0) + lift);
@@ -314,6 +316,7 @@ const DEFS: Record<DecisionKind, Def> = {
     },
     apply: (s, co, d, o, say) => {
       if (o === 2) return;
+      if (o === 1 && raiseCash(s, co.id, Number(d.data.weekWages))) return say("🤝 No bonus: there is not enough cash for it.", "bad");
       for (const sh of ownOpen(s)) for (const b of sh.staff) {
         if (o === 0) b.hourlyWage = Math.round(b.hourlyWage * 1.05);
         b.morale = Math.min(1, b.morale + (o === 0 ? 0.08 : 0.05));
@@ -432,6 +435,7 @@ const DEFS: Record<DecisionKind, Def> = {
       const role = d.data.role as ExecRole;
       const skill = o === 0 ? 0.85 : 0.55;
       const salaryWeek = execSalary(s, skill);
+      if (raiseCash(s, co.id, salaryWeek * SIGNING_WEEKS)) return say("🎩 No new face at the top: there is not enough cash for the signing bonus.", "bad");
       expense(co, "wages", salaryWeek * SIGNING_WEEKS);
       const name = o === 0 ? STAR_NAMES[hashOf(role + s.week) % STAR_NAMES.length]! : INSIDE_NAMES[hashOf(role + s.week) % INSIDE_NAMES.length]!;
       s.executives[role] = { id: `exec${s.nextId++}`, role, name, skill, salaryWeek, bio: o === 0 ? "Headhunted star." : "Promoted from your own ranks.", hiredWeek: s.week };
@@ -544,7 +548,7 @@ const DEFS: Record<DecisionKind, Def> = {
       if (!r || r.status !== "active") return;
       const price = o === 0 ? Number(d.data.price) : Math.round(Number(d.data.price) * 0.6);
       if (o === 1 && !Rng.fromSeed(s.seed, `bid:${r.id}:${s.week}`).chance(0.5)) { say(`🙅 ${r.name} turns down your low bid.`, "bad"); return; }
-      if (co.ledger.cash < price) { say("Not enough cash to complete the purchase.", "bad"); return; }
+      if (raiseCash(s, co.id, price)) return say("Not enough cash to complete the purchase.", "bad");
       post(co, [["fixed_assets", price], ["cash", -price]]);
       r.status = "defunct"; r.stores = [];
       say(`🏁 You bought ${r.name} for ${fmt(price)} and closed its cafés.`, "good");

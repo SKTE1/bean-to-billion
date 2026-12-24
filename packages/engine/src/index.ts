@@ -45,6 +45,7 @@ export * from "./hotel";
 export * from "./ai";
 export * from "./bids";
 export * from "./groupCash";
+export { openChoices } from "./events";
 export * from "./lots";
 export * from "./monuments";
 export * from "./teams";

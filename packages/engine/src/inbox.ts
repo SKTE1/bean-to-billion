@@ -8,6 +8,7 @@ import { covenantAtRisk } from "./execDuties";
 import { covenantLimit, leverageRatio } from "./credit";
 import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
+import { groupMoney, pursesOf } from "./groupCash";
 import type { GameState } from "./types";
 
 export type InboxPriority = "urgent" | "opportunity" | "info";
@@ -47,8 +48,10 @@ export function inboxItems(s: GameState): InboxItem[] {
   const shortName = (n: string) => n.replace(`${s.companyName} · `, "");
 
   // ── Urgent ──
-  if (co.ledger.cash < 0) {
-    out.push({ id: "cash", priority: "urgent", icon: "🚨", title: `Overdrawn: ${INSOLVENCY_WEEKS - co.weeksInsolvent} weeks left`, text: "Get cash back above zero or the bank closes your accounts.", link: { kind: "bank" } });
+  const money = groupMoney(s);
+  if (money < 0) {
+    const left = INSOLVENCY_WEEKS - Math.max(...pursesOf(s).map((e) => e.weeksInsolvent));
+    out.push({ id: "cash", priority: "urgent", icon: "🚨", title: `You are $${Math.round(-money / 100).toLocaleString("en-US")} short`, text: `Borrow at the bank or sell something. After ${left} week${left === 1 ? "" : "s"} below zero the bank closes your accounts.`, link: { kind: "bank" } });
   }
   const cov = co.credit?.covenant.status;
   if (cov && cov !== "ok") {

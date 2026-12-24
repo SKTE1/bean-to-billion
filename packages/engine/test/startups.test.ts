@@ -53,6 +53,22 @@ describe("startup hub", () => {
     expect(s.entities[s.mainCompanyId]!.ledger.investments).toBe(price);
   });
 
+  it("sells you both packages: the last one is what is left when the round is smaller", () => {
+    let s = withHub();
+    const st = firstOpen(s), r = st.round!;
+    r.offered = [0.05, 0.15]; r.raise = Math.round(r.preMoney * 0.23); // the round sells 18.7% of the company
+    fund(s, 50_000_000);
+    const buy = (pct: number) => { const x = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct } }]); expect(x.warnings).toEqual([]); s = x.state; };
+    buy(0.05); buy(0.15);
+    const now = s.startups[st.id]!;
+    expect(now.round!.youPaid).toBe(now.round!.raise);
+    expect(now.round!.parts![0]).toBeCloseTo(0.05, 4);
+    expect(now.round!.parts![1]).toBeCloseTo(0.137, 3);
+    expect(stakeIn(now, "holding")).toBeCloseTo(0.187, 3);
+    expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.15 } }]).warnings[0]).toMatch(/already took/);
+    expect(sum(s)).toBe(0);
+  });
+
   it("startups you skip disappear when their round closes", () => {
     let s = withHub();
     const ids = Object.keys(s.startups);

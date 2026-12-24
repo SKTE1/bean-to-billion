@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  CITIES, LEAVE_SHARE, MONUMENTS, PART_YEARS, RESTORE_WEEKS, START_YEAR, TICKETS, brandBonus, concessionOf, concessionValue, fameWord, firstPayment, groupSpendable, inHand, monthOf, monumentBlocked,
+  CITIES, LEAVE_SHARE, MONUMENTS, PART_YEARS, RESTORE_WEEKS, START_YEAR, TICKETS, brandBonus, concessionOf, concessionValue, fameWord, firstPayment, groupMoney, monthOf, monumentBlocked,
   monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentSeason, monumentVisitors, neighboursOf, partsOffer, propertyCo, pullOf, restorePrice, ticketPrice,
   type Cents, type Concession, type GameState, type LandmarkId, type MonumentDef, type Neighbour, type TicketLevel,
 } from "@b2b/engine";
@@ -165,7 +165,7 @@ function BuyFoot({ id }: { id: LandmarkId }) {
     const far = /worth/.test(why);
     return <div className="mon-why"><Icon name="lock" size={20} /><span>{why}</span>{!far && go && <button className="mini dark" onClick={go}>{e || !game.cities.includes(m.city) ? "Cities" : "Found one"}</button>}</div>;
   }
-  const now = firstPayment(id, parts), offer = partsOffer(game, id), need = now + inHand(id), can = groupSpendable(game, e!.id), short = need - can;
+  const now = firstPayment(id, parts), offer = partsOffer(game, id), can = Math.max(0, groupMoney(game)), short = now - can;
   return (
     <div className="stack tight">
       <div className="seg small">
@@ -173,8 +173,8 @@ function BuyFoot({ id }: { id: LandmarkId }) {
         <button className={parts ? "on" : ""} onClick={() => setParts(true)}>In parts<small>{usdShort(firstPayment(id, true))} now</small></button>
       </div>
       {short > 0
-        ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>The group is {usdShort(short)} short<span className="btn-sub">It can free up {usdShort(can)} of the {usdShort(need)} it takes</span></button>
-        : <button className="btn primary" onClick={() => act({ type: "buyMonument", id, parts })}>Take it over · {usdShort(now)}<span className="btn-sub">{parts ? `Then ${usdShort(offer.perWeek)} a week for ${PART_YEARS} years, at ${(offer.rate * 100).toFixed(1)}%` : `Plus ${usdShort(inHand(id))} kept in hand for quiet months`}</span></button>}
+        ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>You are {usdShort(short)} short<span className="btn-sub">You have {usdShort(can)} of the {usdShort(now)} it takes now</span></button>
+        : <button className="btn primary" onClick={() => act({ type: "buyMonument", id, parts })}>Take it over · {usdShort(now)}<span className="btn-sub">{parts ? `Then ${usdShort(offer.perWeek)} a week for ${PART_YEARS} years, at ${(offer.rate * 100).toFixed(1)}%` : `Yours for ${MONUMENTS[id].years} years`}</span></button>}
     </div>
   );
 }
@@ -185,7 +185,7 @@ function Yours({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession 
   const act = useApp((s) => s.act);
   const last = o.history.at(-1), f = monumentForecast(game, m.id), year = o.history.slice(-52).reduce((a, x) => a + x.result, 0);
   const plan = { ticket: o.ticket, cafe: o.cafe, restored: o.restored }, more = (p: Partial<typeof plan>) => monumentForecast(game, m.id, { ...plan, ...p }).result - f.result;
-  const e = propertyCo(game)!, can = groupSpendable(game, e.id) - inHand(m.id), cafe = monumentCafePrice(m.id), fix = restorePrice(m.id);
+  const can = groupMoney(game), cafe = monumentCafePrice(m.id), fix = restorePrice(m.id);
   return (
     <>
       <div className="card mon-mine">
@@ -227,7 +227,7 @@ function Papers({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession
         <Row label="Paid so far, with works" value={usdShort(o.cost - (loan?.balance ?? 0))} />
         <Row label="Written off" value={usdShort(o.writtenOff)} />
         {loan && <><Row label={`Still to pay, at ${(loan.annualRate * 100).toFixed(1)}%`} value={usdShort(loan.balance)} /><Row label="Each week" value={usd0(loan.weeklyPayment)} />
-          <button className="btn small" disabled={groupSpendable(game, propertyCo(game)!.id) < loan.balance + inHand(m.id)} onClick={() => act({ type: "payMonument", id: m.id })}>Pay off the rest · {usdShort(loan.balance)}</button></>}
+          <button className="btn small" disabled={groupMoney(game) < loan.balance} onClick={() => act({ type: "payMonument", id: m.id })}>Pay off the rest · {usdShort(loan.balance)}</button></>}
         {sure
           ? <><p className="small">The city pays {usdShort(Math.round(concessionValue(o) * LEAVE_SHARE))} for the years that are left, {Math.round(LEAVE_SHARE * 100)}% of the value on the books. Your café there closes.</p>
             <div className="row"><button className="btn small grow" onClick={() => setSure(false)}>Keep it</button><button className="btn small danger grow" onClick={() => act({ type: "leaveMonument", id: m.id })}>Give it back</button></div></>

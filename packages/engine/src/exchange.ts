@@ -391,7 +391,7 @@ function splitShare(s: GameState, c: ListedCo, say: Say): void {
 // ───────────────────────── Trading ─────────────────────────
 
 /** Price impact of trading `frac` of the company: the bigger the order, the more it moves the price. */
-const impactOf = (frac: number) => frac * 1.5;
+export const impactOf = (frac: number) => frac * 1.5;
 
 export function quoteBuy(s: GameState, c: ListedCo, amount: Cents) {
   const avg = c.price * (1 + FEE);

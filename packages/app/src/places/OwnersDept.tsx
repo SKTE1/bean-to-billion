@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { INVESTOR_KINDS, IPO_FLOATS, MIN_CONTROL, OWNER_COOLDOWN, buyoutPrice, investorsLocked, ipoBlocked, ipoQuote, ownMarketCap, stakeOf, valuation } from "@b2b/engine";
+import { buyBackQuote, maxBuyBack, publicShares, INVESTOR_KINDS, IPO_FLOATS, MIN_CONTROL, OWNER_COOLDOWN, buyoutPrice, investorsLocked, ipoBlocked, ipoQuote, ownMarketCap, stakeOf, valuation } from "@b2b/engine";
 import { BoardCard } from "../components/BoardSheets";
+import { MoveSlider } from "../components/MoveSlider";
+import { purse } from "../lib/group";
 import { useApp } from "../store";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
@@ -17,8 +19,9 @@ export function OwnersDept() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [why, setWhy] = useState(false);
   const co = game.entities[game.mainCompanyId]!, holding = game.entities[game.holdingId]!, own = game.ownership, v = valuation(game), mine = stakeOf(co, game.holdingId), locked = investorsLocked(game);
   const parts = [{ id: "you", name: "You", v: mine, color: "var(--accent)" }, ...own.investors.map((i, k) => ({ id: i.id, name: i.name, v: stakeOf(co, i.id), color: COLORS[k % COLORS.length]! }))];
-  const rest = 1 - parts.reduce((a, p) => a + p.v, 0);
-  if (rest > 0.001) parts.push({ id: "public", name: "Stock market", v: rest, color: "var(--muted)" });
+  const market = publicShares(game) / co.sharesOutstanding, rest = 1 - market - parts.reduce((a, p) => a + p.v, 0);
+  if (market > 0) parts.push({ id: "public", name: "Stock market", v: market, color: "var(--muted)" });
+  if (rest > 0.001) parts.push({ id: "team", name: "Your team", v: rest, color: "var(--blue)" });
 
   return (
     <section className="stack">
@@ -28,7 +31,7 @@ export function OwnersDept() {
           {parts.length > 1 && <div className="of-names">{parts.map((p) => <span key={p.id}><i style={{ background: p.color }} />{p.name}<b>{pct(p.v)}</b></span>)}</div>}</div>
       </div>
 
-      {game.ownListing ? <><Listing /><BoardCard companyId={co.id} /></> : <Decide />}
+      {game.ownListing ? <><Listing /><BuyBack /><BoardCard companyId={co.id} /></> : <Decide />}
 
       <Section title="Investors" note={own.offers.length ? `${own.offers.length} at the door` : undefined} i={1}>
         {locked && <Locked text={locked} />}
@@ -98,8 +101,27 @@ function Ipo() {
         {why ? <Locked text={why} /> : <>
           <div className="seg small">{IPO_FLOATS.map((f) => <button key={f} className={float === f ? "on" : ""} onClick={() => setFloat(f)}>Sell {Math.round(f * 100)}%</button>)}</div>
           <div><KV k="Price per share" v={usd0(q.perShare)} /><KV k="Money raised" v={usdShort(q.raise)} /><KV k="Banks and fees, 6%" v={<span className="neg">−{usdShort(q.fees)}</span>} /><KV k="You keep" v={`${Math.round(q.yoursAfter * 1000) / 10}%`} /></div>
-          <button className="btn primary" disabled={q.yoursAfter < MIN_CONTROL} onClick={() => { if (confirm(`List on the exchange, selling ${Math.round(float * 100)}% for ${usdShort(q.raise)}? You can't go back to private.`)) act({ type: "goPublic", float }); }}>Ring the bell for {usdShort(q.net)}</button>
+          <button className="btn primary" disabled={q.yoursAfter < MIN_CONTROL} onClick={() => { if (confirm(`List on the exchange, selling ${Math.round(float * 100)}% for ${usdShort(q.raise)}? You can buy the shares back later.`)) act({ type: "goPublic", float }); }}>Ring the bell for {usdShort(q.net)}</button>
         </>}
+      </div>
+    </Section>
+  );
+}
+
+/** Buy your own shares back from the exchange: they disappear, so your part grows. */
+function BuyBack() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [want, setWant] = useState(0);
+  const co = game.entities[game.mainCompanyId]!, all = publicShares(game), max = maxBuyBack(game, groupMoney(game)), n = Math.min(want, max), q = buyBackQuote(game, n), full = buyBackQuote(game, max), last = n > 0 && n === all, mine = stakeOf(co, game.holdingId);
+  const one = (x: number) => `${Math.round(x * 1000) / 10}%`;
+  if (all <= 0) return null;
+  return (
+    <Section title="Buy shares back" note={purse(game)} i={0}>
+      <div className="wr-card of-chart">
+        <MoveSlider left={0} right={max} value={n} onChange={setWant} leftLabel="Nothing" rightLabel={max > 0 ? `${one(full.part)} for ${usdShort(full.cost)}` : "No money for shares"} name="Shares to buy back" />
+        <div className="amount-quick">{([["A quarter", 0.25], ["Half", 0.5], [max === all ? "All of it" : "All you can", 1]] as const).map(([t, k]) => <button key={t} disabled={max <= 0} className={n > 0 && n === Math.floor(max * k) ? "on" : ""} onClick={() => setWant(Math.floor(max * k))}>{t}</button>)}</div>
+        <div><KV k="On the exchange now" v={one(all / co.sharesOutstanding)} /><KV k="You own" v={n > 0 ? <>{one(mine)} → <span className="pos">{one(q.yoursAfter)}</span></> : one(mine)} />{n > 0 && <KV k="Price per share" v={usd0(q.avg)} />}</div>
+        <button className="btn primary" disabled={n <= 0} onClick={() => { if (!last || confirm(`Buy the last ${one(q.part)} back for ${usdShort(q.cost)}? ${co.name} then leaves the exchange and has no board any more.`)) { act({ type: "buyBackOwn", shares: n }); setWant(0); } }}>{n > 0 ? `Buy back ${one(q.part)} for ${usdShort(q.cost)}` : "Slide to buy back"}</button>
+        <p className="tiny muted">Shares you buy back disappear, so your part grows. A big order costs more per share. With the last one you leave the exchange.</p>
       </div>
     </Section>
   );

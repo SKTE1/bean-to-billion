@@ -1,7 +1,7 @@
 import { cents, mulRate, type Cents } from "./money";
 import { valuation } from "./ownership";
 import { hqCity } from "./office";
-import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
+import { buyBackOwn, buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
 import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
 import { answerCase, runCases } from "./cases";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
@@ -29,7 +29,7 @@ import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
 import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
-import { raiseCash, settleGroup, withGroupMoney } from "./groupCash";
+import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
 import { RESEARCH, startResearch, tickResearch } from "./research";
@@ -49,7 +49,7 @@ import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
   INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, quarterEnd, updateCreditLine, settleTaxes, repayCredit, repayLoan,
-  coverOverdraft, serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
+  serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
 } from "./finance";
 import {
   refPrice, reorderStock, requiredStaffHours, unitCosts, revalueInventory, simulateShopWeek, staffHours,
@@ -604,6 +604,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     }
     case "boardVote": { const err = voteMeeting(state, d.companyId, d.choices, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "goPublic": { const err = goPublic(state, d.float, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "buyBackOwn": { const err = buyBackOwn(state, d.shares, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyRest": { const err = buyRest(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "launchFund": { const err = launchFund(state, d.commit, d.settings, (t, tone, x) => news(t, tone, x), d.city); if (err) warn(err); return; }
     case "setInsurance": { const err = setPolicy(state, d.policy, d.on, d.deductible); if (err) warn(err); return; }
@@ -684,7 +685,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "setExecPolicy": {
       state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
       if (d.cfoBufferWeeks !== undefined) state.execPolicy.cfoBufferWeeks = Math.min(13, Math.max(1, Math.round(d.cfoBufferWeeks)));
-      if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
+      if (d.cfoRepay !== undefined) state.execPolicy.cfoRepay = d.cfoRepay;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
       return;
     }
@@ -727,8 +728,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (!state.proposals.includes(p)) return warn("That opportunity is gone: someone else took it. The proposal was removed.");
       if (p.kind === "found") return warn("Start the company from its page in the group menu.");
       const payer = p.payerId ?? state.mainCompanyId;
-      // Money comes from wherever it sits in the group: subsidiaries first, then the credit line.
-      const err = raiseCash(state, payer, Math.round(p.upfront * 1.02)) && raiseCash(state, payer, p.upfront);
+      // Money comes from wherever it sits in the group, never from the bank.
+      const err = raiseAbout(state, payer, p.upfront, Math.round(p.upfront * 0.02));
       if (err && (state.entities[payer]?.ledger.cash ?? 0) < p.upfront) return warn(err);
       let done = false;
       const kind = p.kind ?? "cafe";
@@ -810,7 +811,9 @@ export function applyInstant(prev: GameState, decisions: Decision[]): { state: G
       state.news.push({ week: state.week, text: t, tone, scope: "company", ...(story ? { story } : {}) });
     });
   }
-  return { state, warnings, news };
+  // The last word on money: nothing you do may cost more than the balance in the top bar.
+  const over = overspent(prev, state, decisions);
+  return over ? { state: prev, warnings: [over], news: [] } : { state, warnings, news };
 }
 
 // ───────────────────────── Week resolution ─────────────────────────
@@ -909,7 +912,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   payGrowthOfficer(state, company, weekPnl);
   payExecutives(state, company, weekPnl);
   runFeatures(state, { pnlFor, say: news });
-  settleGroup(state, (t) => news(t, "neutral")); // money of your own first, then the credit line
+  settleGroup(state, (t) => news(t, "neutral"));
   updateCreditLine(state);
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
@@ -942,20 +945,24 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
   settleGroup(state, (t) => news(t, "neutral"));
-  // Premiums, lawyers and taxes come after the bank's round: a few dollars short is no reason for a warning.
-  for (const e of Object.values(state.entities)) if (e.kind === "company") coverOverdraft(e);
   // Solvency
+  const short: Entity[] = [];
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     if (e.ledger.cash < 0) {
       e.weeksInsolvent += 1;
-      const left = INSOLVENCY_WEEKS - e.weeksInsolvent;
-      warnings.push(`Bank warning: ${e.name} is overdrawn by ${fmt(-e.ledger.cash)}. ${left > 0 ? `Get back above zero within ${left} week${left === 1 ? "" : "s"} or the bank closes your accounts.` : "The bank has closed your accounts."}`);
+      short.push(e);
     } else e.weeksInsolvent = 0;
     if (e.weeksInsolvent >= INSOLVENCY_WEEKS) {
       e.bankrupt = true;
       if (e.id === state.mainCompanyId) state.gameOver = { week: state.week, reason: `${e.name} went bankrupt.` };
     }
+  }
+
+  if (short.length) {
+    // One message, also when several companies are short: it is one group and one balance.
+    const left = INSOLVENCY_WEEKS - Math.max(...short.map((e) => e.weeksInsolvent)), names = short.map((e) => e.name), below = -short.reduce((a, e) => a + e.ledger.cash, 0);
+    warnings.push(`${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are together` : `${names[0]} is`} ${fmt(below)} below zero. ${left > 0 ? `Borrow at the bank or sell something within ${left} week${left === 1 ? "" : "s"}, or the bank closes your accounts.` : "The bank has closed your accounts."}`);
   }
 
   // The bank looks at this week's results.
@@ -1099,6 +1106,7 @@ function cashBridge(prev: GameState, companies: readonly Entity[], profit: Cents
     { label: "Buildings you build or buy", amount: -moved(builds, "fixed_assets") },
     { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") },
     { label: "Shares and startups", amount: -d("investments") - moved(companies.slice(1), "equity_capital") },
+    { label: "Your own shares", amount: companies[0]?.id === prev.mainCompanyId ? -moved(companies.slice(0, 1), "equity_capital") : 0 },
     { label: "Loans and credit line", amount: -d("loans", "credit_line") },
   ];
   const cash = d("cash");

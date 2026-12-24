@@ -18,8 +18,8 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
     title: "Chief Financial Officer", short: "CFO", icon: "💼",
     does: "Runs the company's money so you don't have to.",
     duties: [
-      "Pays back the credit line when there is more cash than you want to keep; borrows to keep cash only if you ask for it",
-      "Refinances loans when rates drop and pays loans off early with spare cash",
+      "Refinances loans when rates drop",
+      "Pays debt back early with spare cash, if you switch that on; never borrows by itself",
       "Watches the loan covenant and warns you early; holds back spending while it's at risk",
       "Answers money events (landlords, claims, deals) for you",
       "Keeps the finance team at the right size",

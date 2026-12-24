@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
-  DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageOptions, packagePrice, postMoney, proRataPrice, revenueWeek, roundBar, runwayWeeks,
+  DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
   score, stakeIn, startupSeats, startupStakes, startupValue, weekToDate, type MeterId, type Startup, type StartupSector,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -28,13 +28,16 @@ const need = (st: Startup) => roundBar(st.round?.stage ?? st.stage);
 const Steps = ({ stage }: { stage: number }) => <span className="pg-steps" role="img" aria-label={`Stage ${stage + 1} of ${STAGES.length}`}>{STAGES.map((s, i) => <i key={s} className={i < stage ? "done" : i === stage ? "now" : ""} />)}</span>;
 
 function InvestButtons({ st }: { st: Startup }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = groupMoney(game), keep = proRataPrice(game, st), options = packageOptions(st);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = groupMoney(game), keep = Math.min(proRataPrice(game, st), roundLeft(r)), options = packageOptions(st);
+  // The last package can be larger than what the round still sells: then you buy the rest.
+  const packs = options.map((p) => { const i = r.packages.indexOf(p), price = i < 0 ? packageNow(r, p) : packagePrice(r, p); return { p, price, taken: i >= 0, part: i < 0 ? price / postMoney(r) : r.parts?.[i] ?? p, rest: i < 0 && price < packagePrice(r, p) }; });
+  const poor = packs.some((x) => !x.taken && x.price > wallet), full = roundLeft(r) <= 0;
   return (
     <>
       <div className="pg-picks" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
-        {options.map((p) => { const price = packagePrice(r, p), taken = r.packages.includes(p); return (
-          <button key={p} className={taken ? "on" : ""} disabled={taken || price > wallet || r.youPaid + price > r.raise} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } })}>
-            <b>{taken ? <><Icon name="check" size={15} /> {pct1(p)} is yours</> : `Buy ${pct1(p)}`}</b><small>{usdShort(price)}</small></button>); })}
+        {packs.map(({ p, price, taken, part, rest }) => (
+          <button key={p} className={taken ? "on" : ""} disabled={taken || full || price > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } })}>
+            <b>{taken ? <><Icon name="check" size={15} /> {pct1(part)} is yours</> : full ? "Sold out" : `Buy ${rest ? "the last " : ""}${pct1(part)}`}</b><small>{taken ? usdShort(Math.round(part * postMoney(r))) : full ? "you have it all" : usdShort(price)}</small></button>))}
       </div>
       {keep > 0 && !r.proRata && <>
         <div className="pg-two">
@@ -42,7 +45,7 @@ function InvestButtons({ st }: { st: Startup }) {
           {canLead(game, st) && <button className="btn small ghost" disabled={keep * 2 > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "proRata", mult: 2 } })}>Lead with double<span className="btn-sub">{usdShort(keep * 2)}</span></button>}
         </div>
         <p className="tiny muted">New shares make your part smaller, unless you buy along.</p></>}
-      {wallet < packagePrice(r, Math.min(...options)) && <p className="small neg">You have only {usdShort(wallet)}.</p>}
+      {poor && !full && <p className="small neg">You have only {usdShort(Math.max(0, wallet))}.</p>}
     </>
   );
 }

@@ -4,7 +4,7 @@ import { groupMoney } from "@b2b/engine";
 import {
   BEAN_TIERS, CITIES, DECOR, DISTRICT_TEMPLATES, INSIDE, MACHINES, OUTSIDE, RESTAURANT_MIN_M2, SEGMENTS, chainStoresIn, defaultLook, forecastShop, insideStyle,
   maxSeats, openingCost, outsideStyle, passersPerDay, rivalCount, styleFit,
-  type BeanTier, type CafeLook, type DecorTier, type Decision, type Fitout, type Listing, type SegmentId, type StyleDef,
+  type BeanTier, type CafeLook, type DecorTier, type Fitout, type Listing, type SegmentId, type StyleDef,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { pct, shopNameFor, streetOf, usd0 } from "../lib/format";
@@ -13,7 +13,6 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { MachineGrid, StyleGrid } from "../components/StylePicker";
 import { Stage } from "../components/Stage";
 import { BuildShow } from "../components/BuildShow";
-import { coverShortfall } from "../lib/group";
 import { SightNote } from "../components/SightNote";
 import { Icon } from "../ui/Icon";
 
@@ -43,8 +42,6 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
 
   const cost = openingCost(listing, fit), cash = groupMoney(game), affordable = cash >= cost.grandTotal;
   const forecast = useMemo(() => (step === 0 || step === 4 ? forecastShop(game, listing, fit) : null), [game, listing, fit, step]);
-  // Money elsewhere in the group (restaurants, hotels, credit line) can cover the gap in one tap.
-  const cover = affordable ? null : coverShortfall(game, cost.grandTotal - cash);
   const passers = Math.round(passersPerDay(game, listing)), chains = chainStoresIn(game, d.id).reduce((a, x) => a + x.count, 0);
   const last = Object.values(game.shops).filter((x) => x.ownerId === company.id && x.status !== "closed").at(-1);
 
@@ -53,7 +50,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
     change({ step: 4, fit: { ...fit, look: { outside: pick(OUTSIDE), inside: pick(INSIDE) } } });
   };
   const same = () => { if (last) change({ step: 4, fit: { machine: last.machine, decor: last.decor, seats: Math.min(max, last.seats), beanTier: last.beanTier, look: last.look ?? defaultLook(game, last) } }); };
-  const sign = (first: Decision[] = []) => { if (act(...first, { type: "openShop", listingId: listing.id, name: shopNameFor(game.companyName, listing.address), fitout: fit })) onSigned(fit); };
+  const sign = () => { if (act({ type: "openShop", listingId: listing.id, name: shopNameFor(game.companyName, listing.address), fitout: fit })) onSigned(fit); };
 
   const price = (s: StyleDef) => Math.round(s.cost * ci) * 100;
   const hero = step === 0 ? undefined : step === 1 || step === 4
@@ -62,9 +59,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
   const title = [listing.address, "Outside", "Inside", "Coffee and seats", streetOf(listing.address)][step]!;
   const next = <button className="btn primary" onClick={() => go(step + 1)}>{["Design your café", "Next: inside", "Next: coffee and seats", "Next: check and sign"][step]}<span className="btn-sub">{step ? `So far ${usd0(cost.grandTotal)}, deposit included · you have ${usd0(cash)}` : `Rent ${usd0(listing.rentPerWeek)} a week`}</span></button>;
   const footer = step < 4 ? next : affordable ? (
-    <button className="btn primary" onClick={() => sign()}>Sign and build · {usd0(cost.grandTotal)}<span className="btn-sub">Opens in 2 weeks · {usd0(cash - cost.grandTotal)} cash left</span></button>
-  ) : cover ? (
-    <button className="btn primary" onClick={() => sign(cover.decisions)}>Sign and build · {usd0(cost.grandTotal)}<span className="btn-sub">You have {usd0(cash)}, the rest: {cover.label}</span></button>
+    <button className="btn primary" onClick={sign}>Sign and build · {usd0(cost.grandTotal)}<span className="btn-sub">Opens in 2 weeks · {usd0(cash - cost.grandTotal)} cash left</span></button>
   ) : (
     <button className="btn ghost" onClick={() => open({ kind: "bank" })}>{usd0(cost.grandTotal - cash)} short · go to the bank<span className="btn-sub">Take a loan, or choose something cheaper</span></button>
   );

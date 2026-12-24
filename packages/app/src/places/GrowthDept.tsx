@@ -63,7 +63,6 @@ const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, nam
 function Plan({ p }: { p: Proposal }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const kind = p.kind ?? "cafe", [icon, tone, name] = KIND[kind], found = kind === "found", { budget, short, loan } = planMoney(game, p), payer = game.entities[p.payerId ?? game.mainCompanyId], poor = !found && short > 0;
-  const fromCredit = payer && groupMoney(game) < p.upfront && !poor && !found;
   const listing = game.listings.find((x) => x.id === p.listingId);
   const gone = (kind === "cafe" || kind === "restaurant") && !listing
     || kind === "building" && !game.property?.listings.some((x) => x.id === p.buildingListingId)
@@ -101,8 +100,7 @@ function Plan({ p }: { p: Proposal }) {
               {listing && <KV k="For rent for" v={weeks(listing.weeksLeft)} />}
             </div>
           </>}
-          {poor && <p className="wr-warn"><Icon name="wallet" size={18} />The group can free up {usd0(budget)}. {loan ? `The bank can lend you the other ${usd0(short)}.` : `You need ${usd0(short)} more.`}</p>}
-          {fromCredit && <p>{usd0(p.upfront - groupMoney(game))} of this comes from your credit line.</p>}
+          {poor && <p className="wr-warn"><Icon name="wallet" size={18} />You have {usd0(budget)}. {loan ? `The bank can lend you the other ${usd0(short)}.` : `You need ${usd0(short)} more.`}</p>}
           {!found && loan ? <button className="btn primary" onClick={() => open({ kind: "bank" })}>Go to the bank</button> : !found && <button className="btn primary" disabled={poor} onClick={() => act({ type: "approveProposal", proposalId: p.id })}>Approve for {brief(p.upfront)}</button>}
           <div className="of-acts">{look && <button className={`mini grow ${found ? "dark" : ""}`} onClick={() => open(look)}><Icon name="map" size={17} />{found ? "Have a look" : "See the place"}</button>}<button className="mini grow" onClick={() => act({ type: "dismissProposal", proposalId: p.id })}>Not now</button></div>
         </>}

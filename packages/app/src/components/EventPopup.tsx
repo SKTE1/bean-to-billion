@@ -1,4 +1,5 @@
-import { CITIES } from "@b2b/engine";
+import { CITIES, groupMoney, openChoices } from "@b2b/engine";
+import { usd0 } from "../lib/format";
 import { useApp } from "../store";
 import { IconTile } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
@@ -37,7 +38,7 @@ export function EventPopup() {
   if (!e) { queueMicrotask(finish); return null; }
   const where = e.shopId ? game.shops[e.shopId]?.name.replace(`${game.companyName} · `, "") : e.city ? CITIES[e.city].name : "";
 
-  const { lead, rest } = splitLead(e.title);
+  const { lead, rest } = splitLead(e.title), can = openChoices(game, e);
   // Someone of the team is in the title: show their face.
   const person = e.shopId ? game.shops[e.shopId]?.staff.find((p) => e.title.includes(p.name.split(" ")[0]!)) : undefined;
 
@@ -57,14 +58,14 @@ export function EventPopup() {
           {order(e.id, e.choices.length).map((i) => {
             const c = e.choices[i]!;
             return (
-              <button key={i} className="choice big" onClick={() => act({ type: "resolveEvent", eventId: e.id, choice: i })}>
+              <button key={i} className="choice big" disabled={!can[i]} onClick={() => act({ type: "resolveEvent", eventId: e.id, choice: i })}>
                 <b>{c.label}</b>
                 {c.detail && <small>{c.detail}</small>}
               </button>
             );
           })}
         </div>
-        <p className="tiny muted">Costs are paid immediately.</p>
+        <p className="tiny muted">Costs are paid immediately{can.includes(false) ? `. You have only ${usd0(Math.max(0, groupMoney(game)))}` : ""}.</p>
       </div>
     </div>
   );
