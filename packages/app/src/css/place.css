@@ -18,5 +18,5 @@
 .place-title > div { min-width: 0; }
 .place-title h2 { font-size: 23px; line-height: 1.15; letter-spacing: -.02em; }
 .place-icon { width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
-.place-foot { position: relative; z-index: 2; flex: 0 0 auto; padding: 10px 16px calc(max(var(--sab), 10px) + 4px); border-top: 1px solid var(--line); background: var(--bg); }
+.place-foot { position: relative; z-index: 2; flex: 0 0 auto; padding: 10px 16px calc(max(var(--sab), 10px) + 4px); border-top: 1px solid var(--line); /* A breath of transparency: under a fully opaque footer Chromium leaves out a strip at the wrong end (the top) of the upside-down map canvas. */ background: color-mix(in srgb, var(--bg) 99%, transparent); }
 .place-foot .btn { width: 100%; }
