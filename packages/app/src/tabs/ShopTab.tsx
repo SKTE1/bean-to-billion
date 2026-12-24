@@ -1,3 +1,4 @@
+import { Step } from "../ui/Step";
 import { useState } from "react";
 import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, insideStyle, outsideStyle, refPrice, staffHours, type BeanTier, type Decision, type MachineTier, type MenuItemId } from "@b2b/engine";
 import { IsoShop } from "@b2b/art";
@@ -86,9 +87,9 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
                 <span>{MENU[id].label}</span>
               </label>
               <span className="tiny muted">({usd(ref)})</span>
-              <button className="step" disabled={!on || managed} onClick={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.max(Math.round(ref * 0.2), price - 10) })}>−</button>
+              <Step disabled={!on || managed} onStep={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.max(Math.round(ref * 0.2), price - 10) })}>−</Step>
               <span className="price">{usd(price)}</span>
-              <button className="step" disabled={!on || managed} onClick={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.min(ref * 4, price + 10) })}>+</button>
+              <Step disabled={!on || managed} onStep={() => queue({ type: "setPrice", shopId: shop.id, item: id, price: Math.min(ref * 4, price + 10) })}>+</Step>
             </div>
           );
         })}

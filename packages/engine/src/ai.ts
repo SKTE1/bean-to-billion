@@ -1,3 +1,4 @@
+import { groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -382,7 +383,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     if (d.status !== "building") continue;
     const x = d;
     const pay = Math.min(x.toPay ?? 0, Math.ceil((x.toPay ?? 0) / Math.max(1, d.weeksLeft)));
-    if (pay > 0) { if (e.ledger.cash < pay) continue; post(e, [["fixed_assets", pay], ["cash", -pay]]); x.toPay = (x.toPay ?? 0) - pay; }
+    if (pay > 0) { if (!groupCovers(s, e, pay)) continue; post(e, [["fixed_assets", pay], ["cash", -pay]]); x.toPay = (x.toPay ?? 0) - pay; }
     d.weeksLeft -= 1;
     if (d.weeksLeft <= 0) { d.status = "online"; delete x.toPay; say(`🖥️ Datacenter in ${CITIES[d.city].name} is online: ${d.gpus.toLocaleString("en-US")} GPUs.`, "good"); }
   }

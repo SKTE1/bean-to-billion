@@ -75,6 +75,12 @@ export function raiseCash(s: GameState, payerId: string, amount: Cents, credit =
   return payer.ledger.cash >= amount ? null : "Not enough cash in the group.";
 }
 
+/** A weekly bill of builders: the company pays, and the rest of the group helps when it falls short. False (and nothing moves) when the group has not got it. */
+export function groupCovers(s: GameState, e: Entity, amount: Cents): boolean {
+  if (e.ledger.cash >= amount) return true;
+  return groupMoney(s) >= amount && !raiseCash(s, e.id, amount, false);
+}
+
 /** Who pays for a decision whose price is worked out while it is carried out. */
 function buyerOf(s: GameState, d: Decision): string | undefined {
   switch (d.type) {

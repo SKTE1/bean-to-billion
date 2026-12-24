@@ -1,3 +1,4 @@
+import { groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -50,7 +51,7 @@ export interface Building {
   landCost: Cents;
   buildCost: Cents;
   /** Construction or renovation still to pay, and weeks to go. */
-  works: { kind: "build" | "renovate"; weeksLeft: number; toPay: Cents; perWeek: Cents; what: string } | null;
+  works: { kind: "build" | "renovate"; weeksLeft: number; toPay: Cents; perWeek: Cents; what: string; /** The group could not pay last week, so the builders wait. */ paused?: boolean } | null;
   completedWeek: number | null;
   depreciated: Cents;
   /** For premises: the café or restaurant inside. */
@@ -601,15 +602,16 @@ export function runProperties(s: GameState, rng: Rng, say: Say): { pnl: Pnl; int
       sale(s, e, b, pnl, rng, say);
       continue;
     }
-    // Works: pay this week's share; when the money runs out, the builders stop.
+    // Works: pay this week's share, with help from the group; when all money runs out, the builders stop.
     if (b.works) {
       const pay = Math.min(b.works.perWeek, b.works.toPay);
-      if (e.ledger.cash >= pay) {
+      if (groupCovers(s, e, pay)) {
+        b.works.paused = false;
         post(e, [["fixed_assets", pay], ["cash", -pay]]);
         b.works.toPay -= pay;
         b.works.weeksLeft -= 1;
         if (b.works.weeksLeft <= 0) finishWorks(s, b, say);
-      } else if (s.week % 4 === 0) say(`⛔ Works at ${b.name} have stopped: ${e.name} can't pay the builders.`, "bad");
+      } else if (!b.works.paused) { b.works.paused = true; say(`⛔ Works at ${b.name} have stopped: your companies can't pay the builders.`, "bad"); }
     }
     if (b.status === "building") continue;
     if (b.status === "premises") {

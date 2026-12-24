@@ -43,12 +43,14 @@ export function HotelsPlace() {
   const live = list.filter((h) => h.status === "open"), rooms = live.reduce((a, h) => a + h.rooms, 0), full = rooms ? live.reduce((a, h) => a + (week(h)?.occupancy ?? 0) * h.rooms, 0) / rooms : 0;
   const plots = game.landPlots.filter((p) => p.city === city).map((p) => ({ p, d: hotelDemand(game, p.districtId, 3) })).sort((a, b) => b.d.score - a.d.score);
   const go = (h: Hotel) => open({ kind: "hotel", hotelId: h.id }), land = list.find((h) => h.status === "land"), work = list.filter((h) => h.works).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], alone = live.find((h) => !h.gm), loss = live.find((h) => (week(h)?.profit ?? 0) < 0);
+  const stopped = list.find((h) => h.works?.paused);
   const alerts: (Alert | false)[] = [
     e.ledger.cash < 0 && { icon: "warning", tone: "neg", title: "The account is empty", sub: "Put money in, or the builders stop", go: () => setTab("money") },
     !!land && { icon: "land", tone: "gold", title: "Land without a hotel", sub: `${land.address}: design it now`, go: () => go(land) },
     !!loss && { icon: "trend_down", tone: "neg", title: `${loss.name} loses money`, sub: `${pct(week(loss)!.occupancy)} full last week`, go: () => go(loss) },
     !!alone && !game.executives?.chro && { icon: "suit", tone: "blue", title: `${alone.name} has no manager`, sub: "You set prices and staff yourself", go: () => go(alone) },
-    !!work && { icon: "crane", tone: "blue", title: `${work.name} is ready in ${plural(work.works!.weeksLeft, "week")}`, sub: work.status === "building" ? `${work.rooms} rooms, ${STARS[work.stars].label}` : work.works!.what, go: () => go(work) },
+    !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
+    !!work && work !== stopped && { icon: "crane", tone: "blue", title: `${work.name} is ready in ${plural(work.works!.weeksLeft, "week")}`, sub: work.status === "building" ? `${work.rooms} rooms, ${STARS[work.stars].label}` : work.works!.what, go: () => go(work) },
   ];
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(live.length, "hotel")} open, ${plural(rooms, "room")}`} icon="hotel">
@@ -163,10 +165,11 @@ export function HotelPlace({ hotelId }: { hotelId: string }) {
   return (
     <PlaceFrame title={h.name} subtitle={`${h.rooms} rooms · ${where}`} icon="hotel" onBack={back}>
       <Glance tone="violet" items={k ? [{ label: "Profit last week", value: usdShort(k.profit), tone: goodBad(k.profit), sub: `of ${usdShort(k.revenueNet)} sales` }, { label: "Rooms full", value: pct(k.occupancy), sub: `at ${usd0(k.adr)} a night` }, { label: "Reviews", value: h.rating.toFixed(1), sub: <Stars n={h.stars} size={12} /> }]
-        : [{ label: "Opens in", value: plural(h.works?.weeksLeft ?? 0, "week"), sub: "under construction" }, { label: "Still to pay", value: usdShort(h.works?.toPay ?? 0), sub: `${usdShort(h.works?.perWeek ?? 0)} a week` }]} />
+        : [{ label: "Opens in", value: plural(h.works?.weeksLeft ?? 0, "week"), sub: h.works?.paused ? "builders stopped" : "under construction" }, { label: "Still to pay", value: usdShort(h.works?.toPay ?? 0), sub: `${usdShort(h.works?.perWeek ?? 0)} a week` }]} />
       <Tabs value={tab} onPick={setTab} options={[["overview", "Overview"], ["run", "Run it"], ["building", "Building"]]} />
       {tab === "overview" && <section className="stack">
         <Alerts list={[
+          !!h.works?.paused && { icon: "warning", tone: "neg", title: "The builders have stopped", sub: `They go on as soon as your companies have ${usdShort(h.works.perWeek)} a week` },
           !h.gm && { icon: "suit", tone: "blue", title: "No manager yet", sub: h.status === "building" ? "Hire one now, to be ready on day one" : "They set staff and prices, and lift reviews", go: () => setTab("run") },
           h.status === "open" && lacks.length > 0 && { icon: "warning", tone: "gold", title: `Guests miss a ${FACILITIES[lacks[0]!].label.toLowerCase()}`, sub: "It pulls the reviews down", go: () => setTab("building") },
           h.status === "open" && !!h.works && { icon: "hammer", tone: "blue", title: h.works.what, sub: `Ready in ${plural(h.works.weeksLeft, "week")}${h.works.toPay ? `, ${usdShort(h.works.toPay)} still to pay` : ""}` },

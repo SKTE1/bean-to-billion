@@ -15,7 +15,7 @@ export type InboxLink =
   | { kind: "shop"; shopId: string }
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
-  | { kind: "lease"; listingId: string }
+  | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" };
 
@@ -59,6 +59,13 @@ export function inboxItems(s: GameState): InboxItem[] {
   for (const x of (s.executives?.gc ? [] : s.legal?.suits ?? []).filter((y) => y.status === "open")) {
     const left = x.answerBy - s.week;
     out.push({ id: `law:${x.id}`, priority: "urgent", icon: "⚖️", title: x.title, text: `${x.plaintiff} wants ${Math.round(x.claim / 100).toLocaleString("en-US")}. ${left <= 0 ? "Settle or fight this week." : `Settle or fight within ${left} week${left === 1 ? "" : "s"}.`}`, link: { kind: "law" } });
+  }
+  const sites = [
+    ...Object.values(s.buildings ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "building" as const, buildingId: x.id } })),
+    ...Object.values(s.hotels ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "hotel" as const, hotelId: x.id } })),
+  ];
+  for (const x of sites) {
+    if (x.works?.paused) out.push({ id: `works:${x.id}`, priority: "urgent", icon: "🚧", title: `Works at ${x.name} have stopped`, text: `The builders need $${Math.round(x.works.perWeek / 100).toLocaleString("en-US")} a week. They go on as soon as your companies have it.`, link: x.link });
   }
   for (const o of s.executives?.chro ? [] : s.poachOffers ?? []) {
     out.push({ id: `poach:${o.id}`, priority: "urgent", icon: "📨", title: `${o.chainName} wants ${o.managerName}`, text: `Match +${Math.round(o.raise * 100)}% pay or they leave (${o.weeksLeft} week${o.weeksLeft === 1 ? "" : "s"} to decide).`, link: { kind: "shop", shopId: o.shopId }, poachOfferId: o.id });

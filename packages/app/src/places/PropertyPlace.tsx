@@ -46,11 +46,13 @@ export function PropertyPlace() {
   const debt = e.loans.reduce((a, l) => a + l.balance, 0), room = Math.floor(mortgageRoom(game) / 100_000_00) * 100_000_00, borrow = Math.min(room, loan || Math.round(room / 200_000_00) * 100_000_00);
   const forSale = (game.property!.listings ?? []).filter((l) => l.city === city), plots = game.landPlots.filter((p) => p.city === city);
   const go = (b: Building) => open({ kind: "building", buildingId: b.id }), land = list.find((b) => b.status === "land"), work = list.filter((b) => b.works).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], empty = let_.filter((b) => b.occupancy < 0.75).sort((a, b) => a.occupancy - b.occupancy)[0];
+  const stopped = list.find((b) => b.works?.paused);
   const alerts: (Alert | false)[] = [
     e.ledger.cash < 0 && { icon: "warning", tone: "neg", title: "The account is empty", sub: "Put money in, or the builders stop", go: () => setTab("money") },
     !!land && { icon: "land", tone: "green", title: "Land without a building", sub: `${land.name}: design it now`, go: () => go(land) },
     !!empty && { icon: "door", tone: "gold", title: `${empty.name} is ${pct(1 - empty.occupancy)} empty`, sub: "Look at the rent", go: () => go(empty) },
-    !!work && { icon: "crane", tone: "blue", title: `${work.name} is ready in ${plural(work.works!.weeksLeft, "week")}`, sub: CITIES[work.city].name, go: () => go(work) },
+    !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
+    !!work && work !== stopped && { icon: "crane", tone: "blue", title: `${work.name} is ready in ${plural(work.works!.weeksLeft, "week")}`, sub: CITIES[work.city].name, go: () => go(work) },
   ];
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(list.length, "property", "properties")}, ${m2(space)} to let`} icon="building">
@@ -61,7 +63,7 @@ export function PropertyPlace() {
         <Alerts list={alerts} />
         {list.length ? <div className="card lines">{list.map((b) => { const h = week(b); return (
           <Item key={b.id} {...look(b)} title={<>{b.name}{b.forSale && <> <span className="badge gold">for sale</span></>}</>} onClick={() => go(b)}
-            sub={`${CITIES[b.city].name} · ${b.status === "land" ? `${m2(b.landM2)} of land` : b.status === "building" ? `ready in ${b.works?.weeksLeft} weeks` : b.status === "premises" ? "you are the tenant" : `${pct(b.occupancy)} let`}`}
+            sub={`${CITIES[b.city].name} · ${b.status === "land" ? `${m2(b.landM2)} of land` : b.status === "building" ? b.works?.paused ? "builders stopped" : `ready in ${b.works?.weeksLeft} weeks` : b.status === "premises" ? "you are the tenant" : `${pct(b.occupancy)} let`}`}
             right={usdShort(buildingValue(game, b))} note={h ? `${usdShort(h.noi)} a week` : undefined} noteTone={h ? goodBad(h.noi) : undefined} />); })}</div>
           : <><Empty icon="building" title="Nothing yet">Buy a plot to build on, or a building with tenants in it.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See what is for sale in {CITIES[city].name}</button></>}
         <OwnedSights />
@@ -176,8 +178,8 @@ export function BuildingPlace({ buildingId }: { buildingId: string }) {
     <PlaceFrame title={b.name} subtitle={`${m2(b.status === "land" ? b.landM2 : b.m2)} in ${where}`} icon={look(b).icon} onBack={back}>
       {b.status === "land" && <section className="stack"><SightNote spot={b} note="Part of the rent a building here can ask" /><Designer b={b} />{sell}</section>}
       {b.status === "building" && works && <>
-        <Glance tone="gold" items={[{ label: "Ready in", value: plural(works.weeksLeft, "week"), sub: "under construction" }, { label: "Still to pay", value: usdShort(works.toPay), sub: `${usdShort(works.perWeek)} a week` }]} />
-        <section className="stack">{drawing}<p className="tiny muted">If {propertyCo(game)?.name} cannot pay a week, the builders wait until it can. After that it takes some months to let.</p></section></>}
+        <Glance tone="gold" items={[{ label: "Ready in", value: plural(works.weeksLeft, "week"), sub: works.paused ? "builders stopped" : "under construction" }, { label: "Still to pay", value: usdShort(works.toPay), sub: `${usdShort(works.perWeek)} a week` }]} />
+        <section className="stack">{drawing}{works.paused && <Alerts list={[{ icon: "warning", tone: "neg", title: "The builders have stopped", sub: `They go on as soon as your companies have ${usdShort(works.perWeek)} a week` }]} />}<p className="tiny muted">Your whole group pays the builders each week. Once it is ready it takes some months to let.</p></section></>}
       {(b.status === "let" || b.status === "premises") && <>
         <Glance tone={kind ? KIND_LOOK[kind].tone : "gold"} items={[{ label: "Left last week", value: usdShort(h?.noi ?? 0), tone: goodBad(h?.noi ?? 0), sub: `of ${usdShort(h?.rent ?? 0)} rent` }, b.status === "let" ? { label: "Let", value: pct(b.occupancy), sub: kind ? plural(unitsOf(b), LAYOUTS[layoutOf(b)!].unit) : "shop unit" } : { label: "Tenant", value: "You", sub: b.tenant?.kind === "shop" ? "your café" : "your restaurant" }, { label: "Worth", value: usdShort(value), sub: <span className={goodBad(value - cost)}>{value >= cost ? "+" : "−"}{usdShort(Math.abs(value - cost))}</span> }]} />
         <section className="stack">
