@@ -1,4 +1,4 @@
-import { whoDoes, urgentCount, CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, hasDept, hqCity, officeIn, type CityId, type Shop } from "@b2b/engine";
+import { whoDoes, urgentCount, CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, hasDept, deptEffect, hqCity, officeIn, teamPower, type CityId, type Shop } from "@b2b/engine";
 import { useApp, type Department } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { DeskTab } from "../tabs/DeskTab";
@@ -57,14 +57,14 @@ export function OfficePlace({ dept }: { dept: Department }) {
       {show === "supply" && <SupplyDept />}
       {show === "owners" && <OwnersDept />}
       {show === "finance" && <FinanceTab />}
-      {show === "marketing" && <MarketingDept />}
+      {show === "marketing" && <MarketingDept city={city} />}
       {show === "hr" && <HrDept />}
       {show === "floors" && <FloorsDept city={city} highlight={current?.locked ? dept : undefined} />}
     </PlaceFrame>
   );
 }
 
-function MarketingDept() {
+function MarketingDept({ city }: { city: CityId }) {
   const game = useApp((s) => s.game)!;
   const pending = useApp((s) => s.pending);
   const queue = useApp((s) => s.queue);
@@ -78,7 +78,7 @@ function MarketingDept() {
     <section className="stack">
       <div className="card">
         <div className="row between"><strong>Marketing budget</strong><span>{usd0(total)}/wk</span></div>
-        <p className="tiny muted">Your marketing team makes every dollar work 25% harder. Your city brand (see Rivals) grows with marketing too.</p>
+        <p className="tiny muted">{deptEffect("marketing", teamPower(game, "marketing", city))}. Your city brand (see Rivals) grows with marketing too.</p>
       </div>
       {shops.length === 0 && <p className="small muted">Open a café first.</p>}
       {shops.map((s) => (
@@ -109,7 +109,7 @@ function HrDept() {
         <div className="row between small"><span className="muted">Employees</span><span>{staff.length}</span></div>
         <div className="row between small"><span className="muted">Average mood</span><span>{pct(avgMood)}</span></div>
         <div className="row between small"><span className="muted">Gross wages / week</span><span>{usd0(Math.round(wageBill))}</span></div>
-        <p className="tiny muted">Your HR team attracts more and better applicants and keeps people happier.</p>
+        <p className="tiny muted">Your HR team plans better rosters, attracts more and better applicants and keeps people happier.</p>
       </div>
       {shops.map((s) => (
         <div key={s.id} className="stack">

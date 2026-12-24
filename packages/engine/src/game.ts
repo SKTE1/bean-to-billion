@@ -9,6 +9,7 @@ import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty
 import { answerBid, tickBids } from "./bids";
 import { aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
+import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
 import { defaultLook, lookCost } from "./looks";
@@ -974,6 +975,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
   tickEconomy(state, rng.economy);
+  recordRates(state);
   tickModifiers(state);
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);

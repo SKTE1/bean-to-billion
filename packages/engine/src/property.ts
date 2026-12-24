@@ -4,6 +4,7 @@ import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
 import { economyDemand } from "./economy";
+import { ownBankCut } from "./banking";
 import { annuityWeeklyPayment, loanRate } from "./finance";
 import { monumentsValue, sightsRent } from "./monuments";
 import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, SegmentId, Story } from "./types";
@@ -564,7 +565,7 @@ export function takeMortgage(s: GameState, amount: Cents): string | null {
   if (amount > mortgageRoom(s)) return `The bank lends at most ${fmt(mortgageRoom(s))} more against your buildings (${Math.round(MAX_LTV * 100)}% of their value).`;
   const rate = mortgageRate(s);
   const weeks = MORTGAGE_YEARS * 52;
-  e.loans.push({ id: `loan${s.nextId++}`, principal: amount, balance: amount, annualRate: rate, weeklyPayment: annuityWeeklyPayment(amount, rate, weeks), weeksLeft: weeks, secured: true });
+  e.loans.push({ id: `loan${s.nextId++}`, principal: amount, balance: amount, annualRate: rate, weeklyPayment: annuityWeeklyPayment(amount, rate, weeks), weeksLeft: weeks, secured: true, ...(ownBankCut(s) ? { bankCut: ownBankCut(s) } : {}) });
   post(e, [["cash", amount], ["loans", -amount]]);
   return null;
 }
