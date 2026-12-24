@@ -6,8 +6,8 @@ const stakeOfAny = (g: GameState, id: string) => { const lc = g.exchange?.compan
 import { useApp } from "../store";
 import { Toggle } from "./ShopCards";
 import { MeterBars } from "./MeterBars";
-
-const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("");
+import { Icon, IconTile } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
 
 /** The board card on a company page: next meeting, open meeting, your seats and directors. */
 export function BoardCard({ companyId }: { companyId: string }) {
@@ -24,10 +24,10 @@ export function BoardCard({ companyId }: { companyId: string }) {
   const requested = b.requested ? agendaOptions(game, companyId).find((o) => o.kind === b.requested)?.title : null;
   return (
     <div className={`card ${m ? "highlight" : ""}`}>
-      <div className="row between"><strong>🏛️ Board of directors</strong><span className="tiny muted">You hold {seats} of {seatsOf(game, companyId)} seats</span></div>
+      <div className="line"><IconTile name="team" tone="violet" /><span className="grow"><b>Board of directors</b><small className="muted">You hold {seats} of {seatsOf(game, companyId)} seats</small></span></div>
       <div className="seats">
-        {Array.from({ length: seats }, (_, i) => <span key={`y${i}`} className="seat you" title="Your seat">You</span>)}
-        {dirs.map((d) => <span key={d.id} className="seat" title={`${d.name} · ${LEANING_TEXT[d.leaning]}`}>{initials(d.name)}</span>)}
+        {Array.from({ length: seats }, (_, i) => <Portrait key={`y${i}`} name={game.playerName || "You"} role="player" size={42} />)}
+        {dirs.map((d) => <Portrait key={d.id} name={d.name} role="director" size={42} />)}
       </div>
       {m ? (
         <>
@@ -37,12 +37,12 @@ export function BoardCard({ companyId }: { companyId: string }) {
       ) : (
         <p className="tiny muted">Next meeting in {weeksTo} week{weeksTo === 1 ? "" : "s"} (every {MEETING_EVERY} weeks). {isStartup ? "Its meters move with every decision." : "Dividends, prices, new cities, big hires and debt all go through the board."}</p>
       )}
-      {requested && <p className="tiny">📌 Your item for the next meeting: <b>{requested}</b></p>}
+      {requested && <p className="small"><Icon name="pushpin" size={16} /> Your item for the next meeting: <b>{requested}</b></p>}
       <div className="row">
         <button className="mini dark" onClick={() => setSheet({ kind: "agenda", companyId })}>Set the agenda</button>
       </div>
       <div className="row between small"><span>Let the board vote without me<br /><small className="muted">Your seats follow management.</small></span><Toggle on={b.autoVote} onChange={(on) => act({ type: "setBoardAutoVote", companyId, on })} /></div>
-      {dirs.length > 0 && dirs.map((d) => <div key={d.id} className="row between tiny"><span><b>{d.name}</b> <span className="muted">{d.note}</span></span><span className="muted">{LEANING_TEXT[d.leaning]}</span></div>)}
+      {dirs.map((d) => <div key={d.id} className="line"><Portrait name={d.name} role="director" size={36} /><span className="grow"><b>{d.name}</b><small className="muted">{d.note}{d.note ? " · " : ""}{LEANING_TEXT[d.leaning]}</small></span></div>)}
       {b.log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">W{(l.week % 52) + 1}: {l.text}</p>)}
     </div>
   );
@@ -53,22 +53,22 @@ function DecisionCard({ companyId, d, choice, onChoose, n, total }: { companyId:
   const t = tally(game, companyId, d, choice);
   const alone = ownPrivate(game, companyId);
   return (
-    <div className="card decision">
-      <div className="row between tiny muted"><span>Decision {n} of {total}{d.yours && !alone ? " · your item" : ""}</span><span>{alone ? "Your manager suggests" : "Management proposes"}: {d.options[d.pick]!.label}</span></div>
+    <div className="card decision calm">
+      <span className="kicker">Decision {n} of {total}{d.yours && !alone ? " · your item" : ""}</span>
       <strong>{d.question}</strong>
       <div className="facts">
         {d.facts.map((f) => <div key={f.label} className="fact"><small>{f.label}</small><b className={f.tone === "good" ? "pos" : f.tone === "bad" ? "neg" : f.tone === "warn" ? "warn" : ""}>{f.value}</b></div>)}
       </div>
       {d.options.map((o, i) => (
         <button key={o.label} className={`choice ${choice === i ? "on" : ""}`} onClick={() => onChoose(i)}>
-          <b>{o.label}</b><small>{o.hint}</small>
+          <b>{o.label}</b><small>{o.hint}</small>{i === d.pick && <small className="you-text">{alone ? "Your manager suggests this" : "Management proposes this"}</small>}
         </button>
       ))}
       {!alone && <><div className="votes">
-        <span className="vote yes" title="You">You ×{yourSeats(game, companyId)} 👍</span>
-        {t.votes.map((v) => <span key={v.director.id} className={`vote ${v.agrees ? "yes" : "no"}`} title={LEANING_TEXT[v.director.leaning]}>{initials(v.director.name)} {v.agrees ? "👍" : "👎"}</span>)}
+        <span className="vote yes"><Portrait name={game.playerName || "You"} role="player" size={40} /><i><Icon name="check" size={13} /></i>You ×{yourSeats(game, companyId)}</span>
+        {t.votes.map((v) => <span key={v.director.id} className={`vote ${v.agrees ? "yes" : "no"}`} title={LEANING_TEXT[v.director.leaning]}><Portrait name={v.director.name} role="director" size={40} /><i><Icon name={v.agrees ? "check" : "close"} size={v.agrees ? 13 : 11} /></i><span className="sr">{v.agrees ? "For: " : "Against: "}</span>{v.director.name.split(" ")[0]}</span>)}
       </div>
-      <p className={`tiny ${t.passed ? "pos" : "neg"}`}>{t.forSeats}–{t.againstSeats}: {t.passed ? "this passes" : `outvoted, "${d.options[d.pick]!.label}" happens instead`}</p></>}
+      <div className={`verdict ${t.passed ? "" : "no"}`}><Icon name={t.passed ? "done" : "warning"} size={20} /><span>{t.passed ? `${t.forSeats} for, ${t.againstSeats} against: this passes` : `${t.forSeats} for, ${t.againstSeats} against: outvoted, so it becomes "${d.options[d.pick]!.label}"`}</span></div></>}
     </div>
   );
 }
@@ -100,8 +100,8 @@ export function MeetingSheet({ companyId }: { companyId: string }) {
           <DecisionCard key={d.id} companyId={companyId} d={d} n={i + 1} total={m.decisions.length} choice={choices[i] ?? d.pick}
             onChoose={(c) => setChoices((xs) => xs.map((x, j) => (j === i ? c : x)))} />
         ))}
-        <button className="btn primary" onClick={() => vote(choices)}>{ownPrivate(game, companyId) ? "Decide" : "Cast my votes"}</button>
         {!ownPrivate(game, companyId) && <button className="btn ghost" onClick={() => vote(null)}>Let the board vote without me</button>}
+        <div className="sheet-foot"><button className="btn primary" onClick={() => vote(choices)}>{ownPrivate(game, companyId) ? "Decide" : "Cast my votes"}</button></div>
       </div>
     </div>
   );
@@ -121,13 +121,13 @@ export function AgendaSheet({ companyId }: { companyId: string }) {
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <SheetBar title={alone ? "Make a decision" : "Set the agenda"} subtitle={boardName(game, companyId)} onClose={close} />
         <p className="small">{alone ? "No board to ask: pick what you want to decide now. Each item once a quarter." : `You hold ${Math.round(stake * 1000) / 10}%. Add one item to the ${boardOf(game, companyId)?.meeting ? "open" : "next"} meeting. It joins management's list.`}</p>
-        <div className="row between tiny muted"><span>{alone ? "WHAT YOU CAN DECIDE" : "ITEMS THE BOARD COULD TAKE"}</span><span>{ready} of {opts.length}</span></div>
+        <div className="row between small muted"><span>{alone ? "What you can decide" : "Items the board could take"}</span><span>{ready} of {opts.length}</span></div>
         {opts.map((o) => (
           <button key={o.kind} disabled={!!o.blocked} className={`choice radio ${pick === o.kind ? "on" : ""}`} onClick={() => setPick(o.kind)}>
             <b>{o.title}</b><small>{o.reading}</small>
           </button>
         ))}
-        <button className="btn primary sticky-bottom" disabled={!pick} onClick={() => { if (pick && act({ type: "requestBoardItem", companyId, kind: pick as never })) { if (alone) useApp.getState().setSheet({ kind: "meeting", companyId }); else close(); } }}>{alone ? "Decide now" : "Add the item"}</button>
+        <div className="sheet-foot"><button className="btn primary" disabled={!pick} onClick={() => { if (pick && act({ type: "requestBoardItem", companyId, kind: pick as never })) { if (alone) useApp.getState().setSheet({ kind: "meeting", companyId }); else close(); } }}>{alone ? "Decide now" : "Add the item"}</button></div>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { yearTotals, type StatPoint } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
+import { IconTile } from "../ui/Icon";
 
 const SERIES: { id: keyof StatPoint; label: string; money: boolean }[] = [
   { id: "revenue", label: "Sales a week", money: true },
@@ -37,7 +38,7 @@ export function StatsSheet() {
           const ch = first ? now / first - 1 : 0;
           return (
             <div className="card" key={s.id}>
-              <div className="row between small"><span className="muted">{s.label}</span><span><b>{s.money ? usdShort(now) : now}</b> {first !== 0 && <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{Math.round(ch * 100)}%</small>}</span></div>
+              <div className="row between"><span className="small muted">{s.label}</span><span className="right"><b>{s.money ? usdShort(now) : now}</b> {first !== 0 && <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{Math.round(ch * 100)}%</small>}</span></div>
               <Sparkline values={vals} height={44} />
             </div>
           );
@@ -45,15 +46,15 @@ export function StatsSheet() {
 
         <h3>By year</h3>
         <div className="card">
-          <div className="row between tiny muted"><span>Year</span><span>Sales · Profit · Cafés · Net worth</span></div>
-          {years.map((y) => (
-            <div key={y.year} className="row between small"><span>Year {y.year + 1}{y.weeks < 52 ? <small className="muted"> ({y.weeks} wk)</small> : ""}</span><span>{usdShort(y.revenue)} · <span className={y.profit >= 0 ? "pos" : "neg"}>{usdShort(y.profit)}</span> · {y.cafes} · {usdShort(y.netWorth)}</span></div>
-          ))}
+          <table className="year-table">
+            <thead><tr><th>Year</th><th>Sales</th><th>Profit</th><th>Cafés</th><th>Net worth</th></tr></thead>
+            <tbody>{years.map((y) => <tr key={y.year}><td><b>{y.year + 1}</b>{y.weeks < 52 && <small className="muted"> {y.weeks} wk</small>}</td><td>{usdShort(y.revenue)}</td><td className={y.profit >= 0 ? "pos" : "neg"}>{usdShort(y.profit)}</td><td>{y.cafes}</td><td>{usdShort(y.netWorth)}</td></tr>)}</tbody>
+          </table>
         </div>
 
         <h3>Timeline</h3>
-        <div className="card">
-          {timeline.length ? timeline.slice(0, 60).map((m, i) => <div key={i} className="row small"><span className="muted" style={{ minWidth: 44 }}>W{m.week}</span><span>{m.icon} {m.text}</span></div>) : <p className="small muted">Your big moments show up here.</p>}
+        <div className="card timeline">
+          {timeline.length ? timeline.slice(0, 60).map((m, i) => <div key={i}><IconTile name={m.icon} size={34} /><span className="grow">{m.text}<small>Week {m.week}</small></span></div>) : <p className="small muted">Your big moments show up here.</p>}
         </div>
       </div>
     </div>

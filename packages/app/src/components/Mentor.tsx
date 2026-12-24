@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GameState } from "@b2b/engine";
 import { useApp, type Tab } from "../store";
+import { Portrait } from "../ui/Portrait";
 
 interface Tip { id: string; title: string; text: string; tab?: Tab; action?: string }
 
@@ -42,13 +43,9 @@ export function Mentor() {
   return (
     <div className="card mentor">
       <div className="row">
-        <span className="mentor-face" aria-hidden>👵🏽</span>
-        <div className="grow">
-          <div className="tiny muted">Rosa, your mentor</div>
-          <strong>{tip.title}</strong>
-        </div>
+        <Portrait name="Rosa" role="mentor" size={56} />
+        <div className="grow bubble"><small className="muted">Rosa, your mentor</small><b>{tip.title}</b><p className="small">{tip.text}</p></div>
       </div>
-      <p className="small">{tip.text}</p>
       <div className="row">
         {tip.tab && <button className="mini dark" onClick={() => setTab(tip.tab!)}>{tip.action ?? "Show me"}</button>}
         <button className="mini" onClick={dismiss}>Got it</button>

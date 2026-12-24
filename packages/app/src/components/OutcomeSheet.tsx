@@ -1,13 +1,15 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
+import { Icon } from "../ui/Icon";
+import { SheetBar } from "./SheetBar";
 
 export function Logo({ logo, size = 44 }: { logo?: { icon: string; color: string }; size?: number }) {
-  const l = logo ?? { icon: "📰", color: "#9aa0aa" };
-  return <span className="logo-tile" style={{ background: l.color, width: size, height: size, fontSize: size * 0.5 }}>{l.icon}</span>;
+  const l = logo ?? { icon: "news", color: "#7d7468" };
+  return <span className="logo-tile" style={{ background: l.color, width: size, height: size, fontSize: size * 0.5 }}><Icon name={l.icon} size={Math.round(size * 0.58)} /></span>;
 }
 
-const ARROW = { up: "▲ Good call", flat: "＝ Flat", down: "▼ Bad call" } as const;
+const CALL = { up: { tone: "good", icon: "up", text: "Good call" }, flat: { tone: "quiet", icon: "minus", text: "No change" }, down: { tone: "warn", icon: "down", text: "Bad call" } } as const;
 
 /** One page with every board decision of the vote: what was decided and what it did to the value. */
 export function OutcomeSheet({ items }: { items: BoardOutcome[] }) {
@@ -19,30 +21,30 @@ export function OutcomeSheet({ items }: { items: BoardOutcome[] }) {
   const before = items[0]!.valueBefore, after = items.at(-1)!.valueAfter;
   const first = items[0]!;
   const target = first.companyId.startsWith("su") ? { kind: "startup" as const, startupId: first.companyId } : first.companyId.startsWith("lc") ? { kind: "listed" as const, listedId: first.companyId } : null;
+  const done = () => setSheet(null);
   return (
-    <div className="outcome list">
-      <div className="outcome-top tiny">{companies.join(" · ")} board decides</div>
-      <div className="row outcome-summary">
-        <Logo logo={first.logo} size={56} />
-        <div className="left">
-          <h2 className="outcome-head small-head">{items.length} decision{items.length === 1 ? "" : "s"}</h2>
-          <p className="outcome-q">{ups} good call{ups === 1 ? "" : "s"} · {downs} bad · {items.length - ups - downs} flat{companies.length === 1 && before ? ` · value ${usdShort(before)} → ${usdShort(after)}` : ""}</p>
+    <div className="sheet-backdrop" onClick={done}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <SheetBar title="The board decided" subtitle={companies.join(" · ")} onClose={done} />
+        <div className="outcome-hero">
+          <Logo logo={first.logo} size={60} />
+          <div><h2>{items.length} decision{items.length === 1 ? "" : "s"}</h2>{companies.length === 1 && !!before && <p>Value {usdShort(before)}, now {usdShort(after)}</p>}</div>
         </div>
-      </div>
-      <div className="outcome-items">
+        <div className="tally"><div className="up"><b>{ups}</b><small>good</small></div><div><b>{items.length - ups - downs}</b><small>no change</small></div><div className="down"><b>{downs}</b><small>bad</small></div></div>
         {items.map((o, i) => (
-          <div key={i} className={`outcome-item ${o.direction}`} style={{ animationDelay: `${i * 0.06}s` }}>
-            <div className="row between"><span className={`outcome-chip ${o.direction}`}>{ARROW[o.direction]}</span>{o.outvoted && <span className="tiny warn-text">You were outvoted</span>}</div>
-            <p className="outcome-q">{o.question} <b>→ {o.choice}</b></p>
-            <h3 className="outcome-item-head">{o.headline}</h3>
-            <p className="outcome-body">{o.body}</p>
-            <p className="outcome-votes">{o.votes}</p>
+          <div key={i} className="card outcome-item">
+            <div className="row between"><span className={`badge ${CALL[o.direction].tone}`}><Icon name={CALL[o.direction].icon} size={12} />{CALL[o.direction].text}</span>{o.outvoted && <span className="tiny warn-text">You were outvoted</span>}</div>
+            <h3>{o.headline}</h3>
+            <p>{o.body}</p>
+            <div className="divider" />
+            <p className="muted">{o.question} <b className="you-text">{o.choice}</b></p>
+            <p className="tiny muted">{o.votes}</p>
           </div>
         ))}
-      </div>
-      <div className="outcome-foot">
-        {target && <button className="btn ghost dark" onClick={() => { setSheet(null); open(target); }}>Open {first.company}</button>}
-        <button className="btn blue grow" onClick={() => setSheet(null)}>Continue</button>
+        <div className="sheet-foot row">
+          {target && <button className="btn ghost" onClick={() => { done(); open(target); }}>Open {first.company}</button>}
+          <button className="btn primary" onClick={done}>Continue</button>
+        </div>
       </div>
     </div>
   );
