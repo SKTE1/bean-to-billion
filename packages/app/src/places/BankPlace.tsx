@@ -132,7 +132,7 @@ function Overview({ game, co, clRate }: { game: GameState; co: Entity; clRate: n
   const week = co.loans.reduce((a, l) => a + l.weeklyPayment, 0) + (cl ? (cl.drawn * clRate) / 52 + ((cl.limit - cl.drawn) * cl.commitmentFee) / 52 : 0);
   return (
     <div className="bank-over">
-      <div><small>You owe</small><b>{usdShort(debt)}</b><small>{debt === 0 ? "nothing" : !co.loans.length ? "on the credit line" : cl?.drawn ? "loans and line" : "in loans"}</small></div>
+      <div><small>You owe</small><b>{short(debt)}</b><small>{debt === 0 ? "nothing" : !co.loans.length ? "on the credit line" : cl?.drawn ? "loans and line" : "in loans"}</small></div>
       <div><small>You may borrow</small><b>{usdShort(borrowingCapacity(co))}</b><small>more</small></div>
       <div><small>It costs a week</small><b>{short(week)}</b><small>{interest > 0 ? `${short(interest)} interest` : "no interest"}</small></div>
       {others > 0 && <p className="tiny muted">Your other companies owe {usdShort(others)} in mortgages and loans of their own.</p>}
