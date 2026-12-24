@@ -101,8 +101,8 @@ Two years of doing nothing with a company worth $1.8B (123 cafés, 128 restauran
 
 | | Before | After |
 |---|---|---|
-| Profit in 2 years | $569M | $372M |
+| Profit in 2 years | $569M | $360M |
 | of which restaurants | $248M | $92M |
-| of which AI lab | $260M | $220M (a running game; $96M where the market calmed down from the start) |
+| of which AI lab | $260M | $207M (a running game; $96M where the market calmed down from the start) |
 
 Per year, without any skill: buildings yield 5–8%, monuments 5–6%, a bit of every share 3–14%, cheap shares up to 30% in a good stretch. Going public and buying back loses money every time.

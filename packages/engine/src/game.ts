@@ -359,7 +359,7 @@ export function migrateState(s: GameState): GameState {
   }
   if (s.schemaVersion === 35) {
     // The world's AI market no longer grows forever; a running lab keeps the market it has.
-    if (s.ai) s.aiMarketFrom = oldAiMarket(s.week);
+    if (s.ai) s.aiMarketFloor = oldAiMarket(s.week);
     s.schemaVersion = 36;
   }
   s.boardResults ??= [];

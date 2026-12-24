@@ -98,16 +98,13 @@ export const dealGpus = (a: AiState) => a.deals.filter((d) => d.status === "acti
 
 /**
  * API market across the world, per week: grows about 30% a year at first and slower as it gets big, to 12 times the start.
- * A game that already ran when the growth still went on forever (`aiMarketFrom`) cools down from where it stood.
+ * A game that already ran when the growth still went on forever keeps the market it had (`aiMarketFloor`) until this catches up.
  */
-const AI_BOOM = 500, AI_FROM = 26, AI_START: Cents = 9_000_000_00;
-const cooled = (week: number) => Math.exp(-Math.max(0, week - AI_FROM) / AI_BOOM);
-export function aiMarket(s: Pick<GameState, "week" | "aiMarketFrom">): Cents {
-  const from = s.aiMarketFrom ?? { week: AI_FROM, size: AI_START };
-  return Math.round(from.size * Math.pow(1.005, AI_BOOM * (cooled(from.week) - cooled(Math.max(s.week, from.week)))));
-}
-/** Where an older game with an AI lab stood, when the market still grew 0.5% every week. */
-export const oldAiMarket = (week: number) => ({ week: Math.max(AI_FROM, week), size: Math.round(AI_START * Math.pow(1.005, Math.max(0, week - AI_FROM))) });
+const AI_BOOM = 500, AI_START: Cents = 9_000_000_00;
+export const aiMarket = (s: Pick<GameState, "week" | "aiMarketFloor">): Cents =>
+  Math.max(s.aiMarketFloor ?? 0, Math.round(AI_START * Math.pow(1.005, AI_BOOM * (1 - Math.exp(-Math.max(0, s.week - 26) / AI_BOOM)))));
+/** The market of an older game, when it still grew 0.5% every week. */
+export const oldAiMarket = (week: number): Cents => Math.round(AI_START * Math.pow(1.005, Math.max(0, week - 26)));
 
 // ───────────────────────── Company ─────────────────────────
 

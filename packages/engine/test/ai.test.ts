@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -16,11 +16,13 @@ describe("AI lab", () => {
     expect(year(26)).toBeGreaterThan(0.25);
     expect(year(26 + 520)).toBeLessThan(0.12);
     expect(at(5000) / at(0)).toBeLessThan(13);
-    // A game with a lab from before keeps the market it had and cools down from there.
-    const old = { week: 526, aiMarketFrom: oldAiMarket(526) }, before = 9_000_000_00 * 1.005 ** 500;
-    expect(aiMarket(old) / before).toBeCloseTo(1, 5);
-    expect(aiMarket({ ...old, week: 578 }) / before).toBeGreaterThan(1.05);
-    expect(aiMarket({ ...old, week: 578 }) / before).toBeLessThan(1.12);
+    // A game with a lab from before keeps the market it had until the calmer growth catches up.
+    const s = newGame({ seed: 1, startCity: "paris", playerName: "T", companyName: "Bean" });
+    s.schemaVersion = 35; s.week = 426; s.ai = {} as never;
+    const floor = migrateState(s).aiMarketFloor!;
+    expect(floor).toBe(oldAiMarket(426));
+    expect(aiMarket({ week: 427, aiMarketFloor: floor })).toBe(floor);
+    expect(aiMarket({ week: 1500, aiMarketFloor: floor })).toBe(at(1500));
   });
 
   it("unlocks at a $150M company", () => {

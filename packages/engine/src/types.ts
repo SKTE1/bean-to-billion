@@ -707,8 +707,8 @@ export interface GameState {
   hotelGroup?: HotelState;
   hotels?: Record<string, Hotel>;
   ai?: AiState;
-  /** Only in games from before version 0.30.3 with an AI lab: the size of the world market it cools down from. */
-  aiMarketFrom?: { week: number; size: Cents };
+  /** Only in games from before version 0.30.3 with an AI lab: the world market it had, which stays. */
+  aiMarketFloor?: Cents;
   /** Open bids from outside buyers for your group companies: any number at once. */
   bids?: CompanyBid[];
   /** Group companies you sold. */
