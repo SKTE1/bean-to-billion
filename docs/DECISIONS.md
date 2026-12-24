@@ -323,3 +323,6 @@ Append-only. Each entry: date, decision, why.
 - **Full height on iPhone.** 0.26.1 stretched the app to `screen.height` with JavaScript; iOS cuts off everything below its own (too short) window, so buttons fell half off the screen. Now the page is `100vh` high in the installed app, which makes iOS enlarge the window itself, and everything `fixed` follows that window. If iOS does not enlarge it, an empty strip stays but every button is visible.
 - **Below the haze.** iOS 26 blurs the top 100 points or so of an installed app. `--sat` is 1.4 times the clock bar there, so the top buttons sit under it. Another status bar style would avoid the haze, but needs the icon to be installed again, which can wipe the saved game.
 - **Check.** `packages/app/tools/height.mjs` tests all edge buttons in a window that starts too short and then grows.
+
+## v0.26.3 — Your new café stays on the map
+- **Filters.** With "To rent & buy" on, a place you had just rented lost its sign, because it was no longer on offer. What is yours now shows with every filter, and the filter goes off when you get a new place.

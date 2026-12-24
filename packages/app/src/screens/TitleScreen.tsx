@@ -53,7 +53,7 @@ export function TitleScreen() {
         <button className={ok ? "btn" : "btn primary"} onClick={() => go("newGame")}>New game</button>
         <div className="title-foot">
           <button onClick={pick}><Icon name="download" size={19} />Load a backup</button>
-          <span>Version 0.26.2</span>
+          <span>Version 0.26.3</span>
         </div>
         {input}
       </div>
