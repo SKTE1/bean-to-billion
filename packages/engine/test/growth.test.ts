@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
-} from "../src";
+import { leastGain, HURDLE_WEEKS, ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -69,13 +67,19 @@ describe("growth officer across the group", () => {
     return s;
   };
 
-  it("proposes plans for different companies, and the group pays for them", () => {
+  it("only brings plans that pay back soon, however much money there is, and the group pays for them", () => {
     let s = rich();
     s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
     const kinds = new Set<string>();
+    let forSale = 0;
     for (let i = 0; i < 16; i++) {
       s = resolveWeek(s, []).state;
-      for (const p of s.proposals) kinds.add(p.kind ?? "cafe");
+      forSale += s.property!.listings.length;
+      for (const p of s.proposals) if (p.kind !== "found") {
+        kinds.add(p.kind ?? "cafe");
+        expect(p.upfront / p.estWeeklyProfit, p.title).toBeLessThanOrEqual(HURDLE_WEEKS[p.kind ?? "cafe"]);
+        if (p.kind !== "city") expect(p.estWeeklyProfit).toBeGreaterThanOrEqual(leastGain(valuation(s).equity) * 0.8);
+      }
       s.proposals = s.proposals.filter((p) => p.kind !== "found");
       const p = s.proposals.find((x) => x.upfront > s.entities[s.mainCompanyId]!.ledger.cash && x.kind === "cafe");
       if (p) {
@@ -86,7 +90,16 @@ describe("growth officer across the group", () => {
         s = r.state;
       }
     }
-    expect(kinds.has("building") && kinds.has("hotel") && kinds.has("cafe")).toBe(true);
+    // Buildings are for sale and the money is there, but at the usual prices they take ten years and more.
+    expect(forSale).toBeGreaterThan(0);
+    expect(kinds.has("cafe")).toBe(true);
+    expect(kinds.has("building") || kinds.has("hotel")).toBe(false);
+  });
+
+  it("clears plans of an older version that take far too long", () => {
+    const s = rich(), plan = (id: string, upfront: number, week: number) => ({ id, week: s.week, kind: "building" as const, listingId: "", city: s.startCity, fitout: { machine: 2 as const, decor: 1 as const, seats: 10, beanTier: "specialty" as const }, upfront, estWeeklyProfit: week, estVisitsPerDay: 0, estPaybackWeeks: 99, confidence: "high" as const, note: "" });
+    s.proposals = [plan("slow", 1_139_524_00, 2_000_00), plan("fast", 400_000_00, 4_000_00)];
+    expect(migrateState(structuredClone(s)).proposals.map((p) => p.id)).toEqual(["fast"]);
   });
 
   /** The same group, but with almost no money left. */

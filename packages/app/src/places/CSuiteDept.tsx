@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, execLocked, execPayroll, type ExecCandidate, type ExecRole } from "@b2b/engine";
+import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, execLevel, execLocked, execPayroll, valuation, type ExecCandidate, type ExecRole } from "@b2b/engine";
 import { useApp } from "../store";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { Icon } from "../ui/Icon";
@@ -55,11 +55,12 @@ function Boss({ role }: { role: ExecRole }) {
 
 /** Candidates side by side. */
 function Shortlist({ list, role }: { list: ExecCandidate[]; role: ExecRole }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = groupMoney(game);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = groupMoney(game), { least } = execLevel(valuation(game).equity);
   if (!list.length) return <div className="empty"><Icon name="search" size={34} /><b>The headhunter is still looking</b>A new shortlist comes every few weeks.</div>;
   return (
     <div className="wr-card of-short">
       <h4>{list.length > 1 ? "Who fits best?" : "One candidate"}</h4>
+      <p className="small muted">{least > 0.3 ? `Your company is known: only people of ${Math.round(least * 100)} and up come to the interview.` : "The more your company is worth, the better the people who want to work for you."}</p>
       <div className="of-compare" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
         {list.map((c) => (
           <div key={c.id}>

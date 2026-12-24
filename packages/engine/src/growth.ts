@@ -26,14 +26,16 @@ export interface GrowthTierDef {
   error: number;
   /** Chance a plan is badly misjudged (usually too rosy). Falls as the advisor gains experience. */
   miss: number;
+  /** How far a plan may really miss the bar for payback before this advisor sees it is a bad one. */
+  slack: number;
   scope: "hq" | "all";
   pitch: string;
 }
 
 export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
-  junior: { label: "Junior scout", wageMult: 2.5, odds: [0.68, 0.21, 0.08, 0.03], patience: 5, error: 0.15, miss: 0.3, scope: "all", pitch: "Cheap. Many quiet weeks, sometimes a few ideas at once, and about one in three is badly off. Double-check the numbers." },
-  senior: { label: "Senior expansion manager", wageMult: 5, odds: [0.54, 0.27, 0.13, 0.06], patience: 4, error: 0.08, miss: 0.12, scope: "all", pitch: "Looks at every company and city. One week nothing, another week two plans. Usually right; now and then a dud." },
-  partner: { label: "Chief Growth Officer", wageMult: 9, odds: [0.42, 0.29, 0.18, 0.11], patience: 3, error: 0.03, miss: 0.04, scope: "all", pitch: "Finds the most across the whole group: a quiet week, then one plan, then maybe three. Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
+  junior: { label: "Junior scout", wageMult: 2.5, odds: [0.68, 0.21, 0.08, 0.03], patience: 5, error: 0.15, miss: 0.3, slack: 3, scope: "all", pitch: "Cheap. Many quiet weeks, sometimes a few ideas at once, and about one in three is badly off. Double-check the numbers." },
+  senior: { label: "Senior expansion manager", wageMult: 5, odds: [0.54, 0.27, 0.13, 0.06], patience: 4, error: 0.08, miss: 0.12, slack: 1.6, scope: "all", pitch: "Looks at every company and city. One week nothing, another week two plans. Usually right; now and then a dud." },
+  partner: { label: "Chief Growth Officer", wageMult: 9, odds: [0.42, 0.29, 0.18, 0.11], patience: 3, error: 0.03, miss: 0.04, slack: 1.2, scope: "all", pitch: "Finds the most across the whole group: a quiet week, then one plan, then maybe three. Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
 };
 
 const NAMES = ["Camille Laurent", "Diego Ferreira", "Hannah Weiss", "Kofi Mensah", "Lucía Ortega", "Mika Tanaka", "Noah Brennan", "Sana Iqbal", "Theo Vasquez", "Zara Ahmed"];
@@ -107,8 +109,24 @@ export function dropTooBig(state: GameState, say: (t: string, tone: NewsItem["to
   });
 }
 
-/** Longest payback (weeks) the advisor will still pitch, per kind of plan. */
-const HURDLE_WEEKS: Record<ProposalKind, number> = { cafe: 130, city: 156, upgrade: 78, restaurant: 156, building: 1300, hotel: 1040, found: Infinity };
+/**
+ * Longest payback (weeks) the advisor will still pitch. Your money can go anywhere in the group, so this is nearly one bar for
+ * all; a building or hotel may take longer, because you can sell it again. At the usual prices they take ten years and more,
+ * so they only come by when one is really cheap.
+ */
+export const HURDLE_WEEKS: Record<ProposalKind, number> = { cafe: 78, city: 104, upgrade: 52, restaurant: 78, building: 260, hotel: 260, found: Infinity };
+/** A plan has to bring something the group notices: this share of its worth a week, and never asked to be more than the most. */
+const NOTICE = 1e-5, NOTICE_MOST = 2_500_00;
+export const leastGain = (equity: Cents): Cents => Math.min(NOTICE_MOST, Math.max(0, Math.round(equity * NOTICE)));
+/** What a plan leaves you after two years; land and stone keep most of their price. */
+const worthOf = (kind: ProposalKind, weekly: Cents, upfront: Cents) => weekly * 104 - upfront * (kind === "building" || kind === "hotel" ? 0.1 : 1);
+/** A kind of plan you saw lately counts for less, so the same thing does not come every time. */
+const AGAIN = 0.5, REMEMBERS = 6;
+
+/** Takes plans off the table that take far too long to earn their money back (older versions pitched buildings of twelve years). */
+export function dropWeak(state: GameState): void {
+  state.proposals = state.proposals.filter((p) => p.kind === "found" || (p.estWeeklyProfit > 0 && p.upfront / p.estWeeklyProfit <= HURDLE_WEEKS[p.kind ?? "cafe"] * LET_GO));
+}
 
 type Candidate = { score: number; p: Omit<Proposal, "id" | "week" | "confidence"> };
 
@@ -319,6 +337,7 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   const reach = growthReach(state), go = state.growthOfficer;
   dropTooBig(state, say);
   dropCrowded(state, say);
+  dropWeak(state);
   if (!go || state.week < go.nextProposalWeek) return;
   let want = Math.min(plansThisWeek(state, go), MAX_OPEN_PROPOSALS - state.proposals.length);
   if (want <= 0) { go.quiet = (go.quiet ?? 0) + 1; return; }
@@ -332,39 +351,36 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
     if (--want <= 0) return;
   }
   const miss = growthMissChance(state);
-  // Each kind of business is judged against its own hurdle: a building yields less than a café
-  // but carries far less risk.
+  const least = leastGain(valuation(state).equity);
   let good: Candidate[] = [], tooBig = false;
   for (const c of scout(state, go)) {
     if (c.upfront > reach) { tooBig = true; continue; }
     // An advisor can misjudge a street, but never forgets the places you already have there.
-    if (c.near && (c.trueWeekly <= 0 || c.upfront / c.trueWeekly > HURDLE_WEEKS[c.kind])) continue;
+    const real = c.trueWeekly > 0 ? c.upfront / c.trueWeekly : Infinity, bar = HURDLE_WEEKS[c.kind];
+    if (real > bar * (c.near ? 1 : def.slack)) continue;
     const bias = estimateBias(state, go.id, c.key, def.error, miss);
     const est = Math.round(c.trueWeekly + bias * c.scale);
-    if (est <= 0 || c.upfront <= 0) continue;
+    if (est <= 0 || c.upfront <= 0 || (est < least && c.kind !== "city")) continue;
     const payback = c.upfront / est;
-    if (payback > HURDLE_WEEKS[c.kind]) continue;
-    const score = (HURDLE_WEEKS[c.kind] / payback) * (c.kind === "city" ? 0.6 : 1)
-      + (go.tier === "partner" && c.kind === "cafe" && state.listings.find((l) => l.id === c.p.listingId)?.prime ? 0.2 : 0);
+    if (payback > bar) continue;
+    // Ranked by what it really brings, so that a plan does not win by the advisor's own mistake.
+    const score = worthOf(c.kind, c.trueWeekly, c.upfront);
     good.push({ score, p: { ...c.p, upfront: c.upfront, estWeeklyProfit: est, estVisitsPerDay: Math.round(c.p.estVisitsPerDay * Math.max(0.3, 1 + bias * 0.5)), estPaybackWeeks: Math.ceil(payback) + 2 } });
   }
   const kindOf = (p: Pick<Proposal, "kind">) => p.kind ?? "cafe";
   const streetOf = (p: Candidate["p"]) => state.listings.find((l) => l.id === p.listingId)?.districtId ?? null;
   let left = reach;
   for (; want > 0; want--) {
-    // Spread the plans over the group: the kind least seen lately (on the table or recently pitched) goes first.
+    // The plan that brings the most goes first; a kind you saw lately (on the table or recently pitched) counts for less.
     const recent = go.recent ?? [];
     const seen = (k: ProposalKind) => state.proposals.filter((p) => kindOf(p) === k).length + recent.filter((x) => x === k).length;
+    const rank = (c: Candidate) => (c.score > 0 ? c.score * AGAIN ** seen(kindOf(c.p)) : c.score);
     let best: Candidate | null = null;
-    for (const c of good) {
-      if (c.p.upfront > left) continue;
-      const a = seen(kindOf(c.p)), b = best ? seen(kindOf(best.p)) : Infinity;
-      if (a < b || (a === b && c.score > best!.score)) best = c;
-    }
+    for (const c of good) if (c.p.upfront <= left && (!best || rank(c) > rank(best))) best = c;
     if (!best) break;
     const p: Proposal = { ...best.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low" };
     state.proposals.push(p);
-    go.recent = [...recent, kindOf(p)].slice(-3);
+    go.recent = [...recent, kindOf(p)].slice(-REMEMBERS);
     go.quiet = 0;
     say(`🚀 ${go.name} proposes: ${p.title}. Est. ${fmt(p.estWeeklyProfit)}/week ${p.kind === "upgrade" ? "more" : "once established"}.`, "neutral");
     // The next plan of this week pays from what is left, and is somewhere else: two new cafés in one

@@ -8,7 +8,7 @@ import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
 import { planMoney } from "../lib/group";
 import { TidyCard } from "./office/TidyCard";
-import { brief, KV, Locked, Look, plural, Section, signedShort, Sure, weeks } from "./office/parts";
+import { brief, KV, Locked, Look, payback, plural, Section, signedShort, Sure, weeks } from "./office/parts";
 
 const TIERS: GrowthTier[] = ["junior", "senior", "partner"];
 const SHORT: Record<GrowthTier, string> = { junior: "Junior", senior: "Senior", partner: "Chief" };
@@ -23,12 +23,12 @@ export function GrowthDept() {
       {go ? (
         <div className="of-look t-green">
           <div className="of-look-top"><div><small>{GROWTH_TIERS[go.tier].label}</small><b className="of-big of-name">{go.name}</b></div><Portrait name={go.name} role="executive" size={74} /></div>
-          <p>{plans.length >= MAX_OPEN_PROPOSALS ? "The table is full. New plans come when you clear some." : go.tooBig ? "Everything on offer was too big for your money. The search goes on." : "Looks around every week. Some weeks bring nothing, some two or three plans at once."}</p>
+          <p>{plans.length >= MAX_OPEN_PROPOSALS ? "The table is full. New plans come when you clear some." : go.tooBig ? "Everything on offer was too big for your money. The search goes on." : "Only brings plans that earn their money back soon, most within a year. Some weeks that is nothing."}</p>
           <div className="of-facts">
             <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier))}</b><small>a week</small></div>
           </div>
         </div>
-      ) : <Look tone="green" icon="compass" label="Your growth advisor" value="Nobody yet" note="An advisor looks for new cafés, better machines and rooms for the ones you have, cities, restaurants, buildings and hotels, and brings you the best plan with its costs and earnings." />}
+      ) : <Look tone="green" icon="compass" label="Your growth advisor" value="Nobody yet" note="An advisor looks for new cafés, better machines and rooms for the ones you have, cities and restaurants, and brings you only the plans that pay off fast." />}
 
       <TidyCard />
       {go && <Section title="Plans on the table" note={plans.length ? plural(plans.length, "plan") : undefined} i={1}>
@@ -81,7 +81,7 @@ function Plan({ p }: { p: Proposal }) {
     }
   })();
   const first = p.upgrades?.[0] && game.shops[p.upgrades[0].shopId];
-  const bits = p.note.split(" · "), back = p.estPaybackWeeks ? p.estPaybackWeeks > 104 ? `${(p.estPaybackWeeks / 52).toFixed(1)} years` : plural(Math.max(1, Math.round(p.estPaybackWeeks / 4.3)), "month") : "never";
+  const bits = p.note.split(" · ");
   return (
     <article className={`of-plan ${gone ? "gone" : ""}`}>
       <div className="of-plan-view"><Art name={kind === "cafe" ? "cafe-out-classic" : first ? `cafe-in-${first.look?.inside ?? "classic"}` : `city-${p.city}`} /><span className="badge">{CITIES[p.city].flag} {CITIES[p.city].name}</span></div>
@@ -94,7 +94,7 @@ function Plan({ p }: { p: Proposal }) {
             {p.upgrades && <div className="of-ups">{p.upgrades.map((u) => { const x = game.shops[u.shopId]; return x && <button key={u.shopId} className="wr-row" onClick={() => open({ kind: "shop", shopId: x.id })}>
               <span className="wr-mid"><b>{x.address}</b><small>{changesOf(x, u).join(", ").replace(/^an? /, "").replace(/, an? /g, ", ").replace(/^./, (c) => c.toUpperCase())}</small></span><b>{brief(u.cost)}</b><Icon name="next" size={16} className="chev" /></button>; })}</div>}
             <div>
-              <KV k="Paid back in" v={back} />
+              <KV k="Paid back in" v={payback(p.estPaybackWeeks)} />
               {p.estVisitsPerDay > 0 && <KV k={kind === "restaurant" ? "Meals a day" : "Guests a day"} v={p.estVisitsPerDay} />}
               {(kind === "cafe" || kind === "city") && <KV k="Fit-out" v={`${MACHINES[p.fitout.machine].label}, ${p.fitout.seats} seats`} />}
               {(kind === "cafe" || kind === "city") && <KV k="Style" v={DECOR[p.fitout.decor].label} />}

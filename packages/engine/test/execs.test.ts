@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, execLocked, groupMoney, resolveWeek, runCoo, safeCash, type Executive, type ExecRole, type GameState } from "../src";
+import { ACCOUNTS, migrateState, execLevel, EXEC_ROLES, SEVERANCE_WEEKS, applyInstant, execLocked, groupMoney, resolveWeek, runCoo, safeCash, type Executive, type ExecRole, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -115,5 +115,33 @@ describe("C-suite", () => {
     let t = s;
     for (let i = 0; i < 60; i++) t = resolveWeek(t, []).state;
     expect(t.news.some((n) => /\((CFO|COO|CMO|CHRO)\) chose/.test(n.text))).toBe(true);
+  });
+});
+
+describe("the headhunter", () => {
+  it("finds better people the more the company is worth", () => {
+    const at = (usd: number) => execLevel(usd * 100);
+    expect(at(0)).toEqual(at(1_000_000));
+    expect(at(1_000_000).least).toBe(0.3);
+    expect(at(100_000_000).least).toBeGreaterThan(0.6);
+    expect(at(500_000_000).least).toBe(0.85);
+    expect(at(1_000_000_000).usual).toBeGreaterThan(0.9);
+  });
+
+  it("clears a shortlist that is far under your level, also in a saved game, and never shows one person twice", () => {
+    const s = chainWithHq();
+    const weak = (id: string, skill: number) => ({ id, role: "coo" as const, name: id, skill, salaryWeek: 100_000, bio: "", weeksLeft: 7 });
+    s.execCandidates = [weak("A", 0.48), weak("B", 0.7), weak("C", 0.88)];
+    const co = s.entities[s.mainCompanyId]!;
+    co.ledger.cash += 900_000_000_00; co.ledger.equity_capital -= 900_000_000_00;
+    const after = migrateState(structuredClone(s));
+    for (const role of EXEC_ROLES) {
+      const list = after.execCandidates.filter((c) => c.role === role);
+      expect(list).toHaveLength(3);
+      for (const c of list) expect(c.skill).toBeGreaterThanOrEqual(0.85);
+      expect(new Set(list.map((c) => c.bio)).size).toBe(3);
+    }
+    expect(after.execCandidates.some((c) => c.id === "C")).toBe(true);
+    expect(new Set(after.execCandidates.map((c) => c.name)).size).toBe(15);
   });
 });

@@ -534,10 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
-## v0.33.0 — The startup hub, made again
+## v0.33.0 — The startup hub made again, better plans, better executives
 
 - **Every branch has its own colour and drawing** (`places/hub/scenes.tsx`), on the card, in the lists and on the startup's own page. Before, all cards were the same cream with a small pink icon. White text on every colour is at least 4.5:1 (tested).
 - **Buying is a real button**: "Buy 5% / $67.5K" in the main colour. What you already took is a short note ("5% bought") instead of a greyed button that looked like the ones you could still press. Too expensive now: a quiet button that says how much you are short.
 - **The tab "Buy shares" only shows what you can still buy** as cards; startups where you took everything move to one short list below. The sentence of warnings became one word (Good odds, Close call, Long shot) next to the score.
 - **"Yours" starts with the meetings that need your vote**, each with a Vote button; those are not repeated in the list below. The list can be ordered by next meeting, worth or result.
 - On a startup's page the buy buttons stay at the bottom of the screen, and "back" returns to the same tab and line in the hub.
+- **The growth advisor only brings plans that pay back soon.** Buildings were allowed 25 years and hotels 20, and the kind of plan seen least lately always went first, so a mall of $3.8M for $6K a week landed on the desk. Now a café or restaurant has to pay back in a year and a half, an upgrade in a year, a new city in two, a building or hotel in five (`HURDLE_WEEKS`). At the usual prices no building or hotel does (the best take eight to ten years), so those only come by when one is really cheap; buying them yourself stays as it was.
+- The plan that brings the most in two years goes first, ranked by its real numbers, so a plan does not win by the advisor's own mistake. A kind counts for half each time it was in the last six plans. A plan must also bring something the group notices: 0.001% of its worth a week, at most $2.5K (`leastGain`).
+- Better advisors see through a bad plan: how far the real payback may miss the bar is `slack` (junior 3×, senior 1.6×, Chief 1.2×).
+- Measured by saying yes to everything for 32 weeks in three saved games: weekly profit $642K instead of $610K, $4.5M instead of $2.6M, $436K instead of $360K, for $8M, $12M and $10M instead of $69M, $54M and $18M. Improving buildings you own was tried as a new kind of plan and left out: after upkeep and missed rent it takes five years or more.
+- The desk card shows "Paid back in" instead of how sure the advisor is. Old plans that miss the new bar leave when a game is opened.
+- **The headhunter looks at what the company is worth** (`execLevel`). Everyone got people around 60, with one café or a billion. Now it runs from 30 and up at $1M to 85 and up from $500M, on a log scale. A shortlist far under your level is cleared and filled again, also when an old game is opened. Pay still follows skill only. Three people on one list never share a name or a story.
