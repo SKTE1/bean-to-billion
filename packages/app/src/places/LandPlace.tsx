@@ -72,6 +72,6 @@ export function LandListPlace() {
 function BuyLand({ plotId, price }: { plotId: string; price: number }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), e = propertyCo(game), total = price + Math.round(price * TRANSFER_TAX), short = total - groupMoney(game), go = () => open({ kind: "property" });
   if (!e) return <button className="btn ghost" onClick={go}>Buy and build<span className="btn-sub">Start a property company first</span></button>;
-  if (short > 0) return <button className="btn ghost" onClick={go}>You are {usdShort(short)} short<span className="btn-sub">Put money in first</span></button>;
+  if (short > 0) return <button className="btn ghost" onClick={go}>You are {usdShort(short)} short<span className="btn-sub">Borrow at the bank first</span></button>;
   return <button className="btn primary" onClick={() => { const id = `bld${game.nextId}`; if (act({ type: "buyLand", plotId })) open({ kind: "building", buildingId: id }); }}>Buy the land for {usdShort(total)}<span className="btn-sub">With {Math.round(TRANSFER_TAX * 100)}% transfer tax, paid by {e.name}</span></button>;
 }

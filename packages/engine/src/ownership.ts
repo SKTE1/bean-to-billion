@@ -61,6 +61,7 @@ export const MIN_CONTROL = 0.51;
 const openCafes = (s: GameState) => Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === s.mainCompanyId).length;
 
 export function investorsLocked(s: GameState): string | null {
+  if (s.ownListing) return "You are on the exchange: whoever wants shares buys them there.";
   const co = s.entities[s.mainCompanyId]!;
   if (openCafes(s) < 3) return "Investors start calling once you run 3 cafés.";
   if ((co.credit?.weekly.length ?? 0) < 26) return "Investors want to see half a year of results first.";
@@ -70,7 +71,7 @@ export function investorsLocked(s: GameState): string | null {
 /** Every couple of months, an investor or two makes an offer (while you keep control). */
 export function tickInvestors(s: GameState, say: Say): void {
   const o = s.ownership;
-  o.offers = o.offers.filter((x) => (x.weeksLeft -= 1) > 0);
+  o.offers = s.ownListing ? [] : o.offers.filter((x) => (x.weeksLeft -= 1) > 0);
   if (investorsLocked(s) || s.week < o.nextOfferWeek || o.offers.length >= 2) return;
   const rng = Rng.fromSeed(s.seed, `inv:${s.week}`);
   o.nextOfferWeek = s.week + rng.int(8, 14);
@@ -100,6 +101,7 @@ export function acceptInvestment(s: GameState, offerId: string, say: Say): strin
   const o = s.ownership;
   const offer = o.offers.find((x) => x.id === offerId);
   if (!offer) return "That offer has expired.";
+  if (s.ownListing) return investorsLocked(s);
   const co = s.entities[s.mainCompanyId]!;
   const newShares = Math.round((co.sharesOutstanding * offer.stake) / (1 - offer.stake));
   if ((co.shareholders[s.holdingId] ?? 0) / (co.sharesOutstanding + newShares) < MIN_CONTROL - 1e-9) return "You would lose control of the company.";

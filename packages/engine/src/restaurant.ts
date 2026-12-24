@@ -1,3 +1,4 @@
+import { START_NEED, groupMoney, managersPay, mayManagersSpend } from "./groupCash";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
 import { emptyLedger, expense, post } from "./ledger";
@@ -9,7 +10,6 @@ import { crowdMix } from "./monuments";
 import { economyDemand } from "./economy";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
-import { cashBuffer } from "./execDuties";
 import type { Account, CityId, Entity, GameState, Listing, NewsItem, SegmentId, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -84,8 +84,6 @@ export interface DiningState {
   chefsWeek: number;
   /** Restaurant managers looking for work, per city (same refresh as chefs). */
   gms?: Partial<Record<CityId, GeneralManager[]>>;
-  /** Send profit above the reserve to the parent at each quarter end (default on). */
-  upstream?: boolean;
 }
 
 // ───────────────────────── Data ─────────────────────────
@@ -165,8 +163,8 @@ export function foundDining(s: GameState, name: string, capital: Cents, coValue:
   const why = diningBlocked(s, coValue);
   if (why) return why;
   const co = s.entities[s.mainCompanyId]!;
-  if (capital < 100_000_00) return "Put in at least $100,000.";
-  if (co.ledger.cash < capital) return `Your company has ${fmt(co.ledger.cash)} in cash.`;
+  if (groupMoney(s) < START_NEED.dining) return `You need ${fmt(START_NEED.dining)} on your balance to start; you have ${fmt(groupMoney(s))}.`;
+  if (co.ledger.cash < capital) return `You have ${fmt(co.ledger.cash)}.`;
   const id = "dining";
   const e = makeEntity(id, name.trim() || `${co.name.replace(/[.\s]+$/, "")} Dining`, s.mainCompanyId);
   s.entities[id] = e;
@@ -174,8 +172,8 @@ export function foundDining(s: GameState, name: string, capital: Cents, coValue:
   post(e, [["cash", capital], ["equity_capital", -capital]]);
   s.dining = { companyId: id, founded: s.week, chefs: {}, chefsWeek: -99 };
   s.restaurants ??= {};
-  say(`🍽️ ${e.name} is founded with ${fmt(capital)} from ${co.name.replace(/\.$/, "")}.`, "good", {
-    headline: `${co.name} starts a restaurant group`, body: `${e.name} gets ${fmt(capital)} to open its first restaurants.`, company: e.name,
+  say(`🍽️ ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", {
+    headline: `${co.name} starts a restaurant group`, body: `${e.name} looks for its first restaurant.`, company: e.name,
     logo: { icon: "🍽️", color: "#b5533c" }, tag: "Dining", badge: "you", section: "coffee", importance: 88, kind: "other",
   });
   return null;
@@ -246,7 +244,7 @@ export function openRestaurant(s: GameState, x: RestaurantSetup, say: Say): stri
   const max = maxRestaurantSeats(l.sizeM2, x.concept);
   if (x.seats < 10 || x.seats > max) return `Seats must be between 10 and ${max}.`;
   const cost = restaurantCost(l, x.concept, x.kitchen, x.decor);
-  if (d.ledger.cash < cost.grandTotal) return `${d.name} needs ${fmt(cost.grandTotal)}; it has ${fmt(d.ledger.cash)}. Add money from your coffee company first.`;
+  if (d.ledger.cash < cost.grandTotal) return `${d.name} needs ${fmt(cost.grandTotal)}; you have ${fmt(d.ledger.cash)}.`;
   post(d, [["fixed_assets", cost.total], ["deposits", cost.deposit], ["cash", -cost.grandTotal]]);
   const id = `rst${s.nextId++}`;
   const base: Omit<Restaurant, "cooks" | "waiters"> = {
@@ -701,8 +699,8 @@ export const diningReserve = (s: GameState): Cents => Math.max(100_000_00, dinin
  * Your C-suite runs the restaurants too, just as they run the cafés:
  *  - CHRO hires a manager for every restaurant (and before a new one opens) and a head chef where there is none;
  *  - CMO sets prices on quality and stars, and spreads a marketing budget;
- *  - COO puts in a bigger kitchen where guests are turned away;
- *  - CFO tops up the restaurant company's cash from the coffee company when it runs low.
+ *  - COO puts in a bigger kitchen where guests are turned away.
+ * They look at the balance of the whole group (see mayManagersSpend).
  */
 export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): void {
   const ex = s.executives ?? {};
@@ -727,7 +725,7 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
       // A restaurant with a manager: the manager picks the chef (see gmKeepsChef).
       if (r.gm) continue;
       const weak = !r.chef || r.chef.skill < 0.4;
-      if (weak && e.ledger.cash > diningWeeklyCosts(s) * 4) {
+      if (weak && mayManagersSpend(s, 0)) {
         const want = r.concept === "fine" ? 0.65 : 0.45;
         const pick = findChef(s, r, Math.max(want, (r.chef?.skill ?? 0) + 0.15, r.chefLeftSkill ?? 0), r.chefLeftSkill !== undefined, "chrochef");
         if (pick) {
@@ -767,34 +765,24 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
       const tier = (r.kitchen + 1) as Tier;
       const ci = CITIES[r.city].constructionIndex;
       const cost = cents((KITCHENS[tier].dollars - KITCHENS[r.kitchen].dollars) * ci);
-      if (e.ledger.cash < cost + diningWeeklyCosts(s) * 4) continue;
+      if (!managersPay(s, e, cost)) continue;
       post(e, [["fixed_assets", cost], ["cash", -cost]]);
       r.capex += cost;
       r.kitchen = tier;
       say(`⚙️ ${coo.name} (COO) put a ${KITCHENS[tier].label.toLowerCase()} into ${r.name} (${fmt(cost)}): guests were being turned away.`, "good");
     }
   }
-  const cfo = ex.cfo;
-  if (cfo) {
-    const floor = diningWeeklyCosts(s) * 4;
-    const co = s.entities[s.mainCompanyId]!;
-    if (e.ledger.cash < floor) {
-      const need = Math.ceil((floor * 2 - e.ledger.cash) / 10_000_00) * 10_000_00;
-      if (co.ledger.cash > need + cashBuffer(s) && !fundDining(s, need)) say(`💼 ${cfo.name} (CFO) moved ${fmt(need)} into ${e.name} to keep the restaurants paid.`, "neutral");
-    }
-  }
 }
 
 /** Quarter end: profit above the reserve goes up to the coffee company as a dividend. */
-export function diningUpstream(s: GameState, say: Say): Cents {
+export function diningUpstream(s: GameState): Cents {
   const d = diningCo(s);
-  if (!d || s.dining!.upstream === false || d.bankrupt) return 0;
+  if (!d || d.bankrupt) return 0;
   const profit = Math.max(0, -d.ledger.retained_earnings);
   const x = Math.floor(Math.min(profit, d.ledger.cash - diningReserve(s)) / 1000_00) * 1000_00;
   if (x <= 0) return 0;
   const co = s.entities[s.mainCompanyId]!;
   post(d, [["retained_earnings", x], ["cash", -x]]);
   post(co, [["cash", x], ["retained_earnings", -x]]); // intra-group dividend: already taxed in the subsidiary
-  say(`🍽️ ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
   return x;
 }

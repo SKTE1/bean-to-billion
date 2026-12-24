@@ -1,10 +1,11 @@
 import { mulRate, type Cents } from "./money";
-import type { Decision, Entity, GameState } from "./types";
+import type { Decision, Entity, GameState, GroupSector } from "./types";
 import { REFINANCE_FEE } from "./finance";
-import { fundDining } from "./restaurant";
-import { fundProperty, securedDebt } from "./property";
-import { fundHotels } from "./hotel";
-import { fundAi } from "./ai";
+import { weeklyFixedCosts } from "./execDuties";
+import { diningWeeklyCosts, fundDining } from "./restaurant";
+import { fundProperty, propertyWeeklyCosts, securedDebt } from "./property";
+import { fundHotels, hotelWeeklyCosts } from "./hotel";
+import { aiWeeklyCosts, fundAi } from "./ai";
 import { buyoutPrice } from "./ownership";
 import { launchQuote } from "./funds";
 import { buyBackQuote, buyRestQuote } from "./ipo";
@@ -15,6 +16,9 @@ import { buyBackQuote, buyRestQuote } from "./ipo";
  * Never more than that: no purchase borrows by itself. Who wants to spend more takes a loan or draws credit at the bank first.
  * Pages must use `groupMoney`, never the cash of one company, to say what is affordable.
  */
+/** What must be on the balance to start a company. It stays yours: the new company pays from the same balance. */
+export const START_NEED: Record<GroupSector, Cents> = { dining: 250_000_00, property: 1_000_000_00, hotels: 5_000_000_00, ai: 20_000_000_00 };
+
 type Sub = { id: string; fund: (s: GameState, amount: Cents) => string | null };
 
 const subs = (s: GameState): Sub[] => [
@@ -86,6 +90,15 @@ export function groupCovers(s: GameState, e: Entity, amount: Cents): boolean {
   return !raiseCash(s, e.id, amount);
 }
 
+/** What the whole group spends in a normal week: rent, wages, works and loans of every company. */
+export const groupWeeklyCosts = (s: GameState): Cents => weeklyFixedCosts(s) + diningWeeklyCosts(s) + propertyWeeklyCosts(s) + hotelWeeklyCosts(s) + (s.ai ? aiWeeklyCosts(s) : 0);
+
+/** Your people spend by themselves only while this many weeks of costs of the whole group stay on the balance. */
+export const mayManagersSpend = (s: GameState, amount: Cents, weeks = 4): boolean => groupMoney(s) >= amount + groupWeeklyCosts(s) * weeks;
+
+/** The same for a real bill: true when they may, and then the money is with the company that pays. */
+export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): boolean => mayManagersSpend(s, amount, weeks) && !raiseCash(s, e.id, amount);
+
 /** Who pays for a decision whose price is worked out while it is carried out. */
 function buyerOf(s: GameState, d: Decision): string | undefined {
   switch (d.type) {
@@ -103,7 +116,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
 function priceOf(s: GameState, d: Decision): [payer: string, amount: Cents] | null {
   const main = s.entities[s.mainCompanyId]!;
   switch (d.type) {
-    case "foundDining": case "foundProperty": case "foundHotels": case "foundAi": return [main.id, d.capital];
+    case "foundDining": case "foundProperty": case "foundHotels": case "foundAi": return [main.id, d.capital ?? 0];
     case "tradeShares": return d.trade.side === "buy" ? [main.id, d.trade.amount] : null;
     case "repayLoan": return [main.id, Math.min(d.amount, main.loans.find((l) => l.id === d.loanId)?.balance ?? 0)];
     case "refinanceLoan": return [main.id, mulRate(main.loans.find((l) => l.id === d.loanId)?.balance ?? 0, REFINANCE_FEE)];
@@ -137,13 +150,12 @@ export function withGroupMoney(s: GameState, d: Decision, run: () => void): void
   if (buyer.ledger.cash < 0) moveIn(s, buyer, 0);
 }
 
-/** Week end: a company below zero is topped up by the others, so nobody goes under while the group has money. */
-export function settleGroup(s: GameState, say: (text: string) => void): void {
+/** A company below zero is topped up by the others, so nobody goes under while the group has money. Quietly: it is one balance. */
+export function settleGroup(s: GameState): void {
   for (const e of pursesOf(s)) {
     if (e.ledger.cash >= 0) continue;
     const before = e.ledger.cash, others = pursesOf(s).reduce((a, x) => a + (x === e ? 0 : spare(x)), 0), help = Math.min(others, -before);
     if (help <= 0) continue;
     moveIn(s, e, before + help);
-    if (e.ledger.cash > before) say(`${e.name} was short, so your other companies paid $${Math.round((e.ledger.cash - before) / 100).toLocaleString("en-US")} of its bills.`);
   }
 }

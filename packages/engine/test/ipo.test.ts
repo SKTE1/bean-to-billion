@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, buyBackQuote, buyRestQuote, groupMoney, maxBuyBack, publicShares, ipoBlocked, ipoQuote, marketCap, netWorthParts, post, resolveWeek, valuation, yourSeats, type GameState, type ListedCo,
+  ACCOUNTS, applyInstant, buyBackQuote, buyRestQuote, groupMoney, investorsLocked, maxBuyBack, migrateState, publicShares, ipoBlocked, ipoQuote, marketCap, netWorthParts, post, resolveWeek, valuation, yourSeats, type GameState, type ListedCo,
 } from "../src";
 import { play } from "./helpers";
 
@@ -64,6 +64,32 @@ describe("buying your own shares back", () => {
   const listed = () => applyInstant(ready(), [{ type: "goPublic", float: 0.25 }]).state;
   const main = (s: GameState) => s.entities[s.mainCompanyId]!;
   const mine = (s: GameState) => main(s).shareholders[s.holdingId]! / main(s).sharesOutstanding;
+
+  it("on the exchange nobody makes a private offer any more; back in private hands they return", () => {
+    let s = ready();
+    const o = { id: "o1", kind: "angel" as const, name: "Ann", amount: 500_000_00, stake: 0.05, preMoney: 9_500_000_00, boardSeat: false, targetGrowthQ: 0, weeksLeft: 4 };
+    s.ownership.offers = [o];
+    s = applyInstant(s, [{ type: "goPublic", float: 0.25 }]).state;
+    expect(s.ownership.offers).toEqual([]);
+    for (let w = 0; w < 8; w++) { s.ownership.nextOfferWeek = 0; s = resolveWeek(s, []).state; expect(s.ownership.offers).toEqual([]); }
+    // An offer left over from an older version is refused too.
+    s.ownership.offers = [o];
+    const no = applyInstant(s, [{ type: "acceptInvestment", offerId: "o1" }]);
+    expect(no.warnings[0]).toMatch(/exchange/);
+    expect(migrateState(structuredClone(s)).ownership.offers).toEqual([]);
+    s.ownership.offers = [];
+    fund(s, 50_000_000);
+    s = applyInstant(s, [{ type: "buyBackOwn", shares: publicShares(s) }]).state;
+    expect(investorsLocked(s)).toBeNull();
+  });
+
+  it("the board can talk about a loan, but management never proposes one", () => {
+    let t = listed();
+    for (let w = 0; w < 30 && !t.boards[t.mainCompanyId]!.meeting?.decisions.some((d) => d.kind === "raise_money"); w++) { t.boards[t.mainCompanyId]!.requested = "raise_money"; t = resolveWeek(t, []).state; }
+    const d = t.boards[t.mainCompanyId]!.meeting!.decisions.find((x) => x.kind === "raise_money")!;
+    expect(d.options).toHaveLength(2);
+    expect(d.options[d.pick]!.label).toBe("Not now");
+  });
 
   it("cancels them: your part grows, the money is gone, the books balance", () => {
     let s = listed();

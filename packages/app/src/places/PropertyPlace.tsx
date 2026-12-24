@@ -1,8 +1,9 @@
+import { START_NEED } from "@b2b/engine";
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
   CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
-  potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyReserve, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
+  potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
   type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -16,7 +17,7 @@ import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { ForecastCard } from "./HotelPlace";
 import { BuildingDrawing } from "./drawing";
-import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, PurseCard, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
+import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
 
 const KIND_IDS = Object.keys(KINDS) as BuildingKind[], TIER_IDS = [1, 2, 3, 4] as BuildingTier[];
 export const KIND_LOOK: Record<BuildingKind, { icon: string; tone: Tone }> = { residential: { icon: "homes", tone: "rose" }, office: { icon: "building", tone: "teal" }, mall: { icon: "mall", tone: "gold" } };
@@ -36,10 +37,10 @@ export function PropertyPlace() {
     const value = valuation(game).equity;
     return (
       <PlaceFrame title="Property" subtitle="Land and buildings" icon="building"><SoldNote kind="property" />
-        <StartCompany icon="building" tone="teal" headline="Buy land, build on it, and live from the rent" why={propertyBlocked(game, value)} capital={[1_000_000_00, 5_000_000_00, 10_000_000_00, 25_000_000_00]} suffix="Properties"
+        <StartCompany icon="building" tone="teal" headline="Buy land, build on it, and live from the rent" why={propertyBlocked(game, value)} need={START_NEED.property} suffix="Properties"
           promises={[["crane", "Homes, offices, malls", "You design them; the district decides what fits"], ["key", "Own your cafés' buildings", "The rent stays in the family"], ["bank", "The bank pays along", "Up to 60% of a let building as a mortgage"]]}
           needs={[{ label: "Worth of your company", have: value, want: PROPERTY_MIN_VALUE, show: usdShort }]}
-          hint="A plot costs $0.5M to $10M, a building a few million more." onStart={(name, capital) => act({ type: "foundProperty", name, capital })} />
+          hint="A plot costs $0.5M to $10M, a building a few million more." onStart={(name) => act({ type: "foundProperty", name })} />
       </PlaceFrame>
     );
   }
@@ -50,7 +51,6 @@ export function PropertyPlace() {
   const go = (b: Building) => open({ kind: "building", buildingId: b.id }), land = list.find((b) => b.status === "land"), busy = list.filter((b) => b.works && b.status === "let" && !b.works.paused).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft), next = list.filter((b) => b.works && b.status === "building" && !b.works.paused).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], empty = let_.filter((b) => b.occupancy < 0.75 && !b.works).sort((a, b) => a.occupancy - b.occupancy)[0];
   const stopped = list.find((b) => b.works?.paused);
   const alerts: (Alert | false)[] = [
-    e.ledger.cash < 0 && { icon: "warning", tone: "neg", title: "The account is empty", sub: "Put money in, or the builders stop", go: () => setTab("money") },
     !!land && { icon: "land", tone: "green", title: "Land without a building", sub: `${land.name}: design it now`, go: () => go(land) },
     !!empty && { icon: "door", tone: "gold", title: `${empty.name} is ${pct(1 - empty.occupancy)} empty`, sub: "Look at the rent", go: () => go(empty) },
     !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
@@ -61,7 +61,7 @@ export function PropertyPlace() {
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(list.length, "property", "properties")}, ${m2(space)} to let`} icon="building">
       <Glance tone="teal" items={[{ label: "Worth", value: usdShort(propertyValue(game)), sub: debt ? `after ${usdShort(debt)} debt` : "no debt" }, { label: "Rent last week", value: usdShort(rent), sub: <><span className={goodBad(noi)}>{usdShort(noi)}</span> after costs</> }, { label: "Let", value: let_.length ? pct(full) : "–", sub: "of your space" }]} />
-      <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", list.length], ["buy", "For sale", forSale.length + plots.length], ["money", "Money", usdShort(e.ledger.cash)]]} />
+      <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", list.length], ["buy", "For sale", forSale.length + plots.length], ["money", "Mortgage", debt ? usdShort(debt) : "none"]]} />
       {tab === "mine" && <section className="stack">
         <BidsCard kind="property" />
         <Alerts list={alerts} />
@@ -79,7 +79,6 @@ export function PropertyPlace() {
         {plots.length ? <div className="card lines">{plots.map((p) => <Item key={p.id} icon="land" tone="green" title={p.address} sub={`${game.districts[p.districtId]?.name} · ${m2(p.sizeM2)}`} right={usdShort(p.price)} note={`${p.weeksLeft} wk left`} onClick={() => open({ kind: "plot", plotId: p.id })} />)}</div> : <p className="small muted">No plots right now.</p>}
       </section>}
       {tab === "money" && <section className="stack">
-        <PurseCard cash={e.ledger.cash} reserve={propertyReserve(game)} upstream={game.property!.upstream !== false} onUpstream={(on) => act({ type: "propertyUpstream", on })} onMove={(amount) => act({ type: "fundProperty", amount })} />
         <div className="card"><Head icon="bank" tone="blue">Mortgage</Head>
           <p className="small muted">A loan on your let buildings: up to 60% of their value, over 20 years, at {(mortgageRate(game) * 100).toFixed(1)}%. It does not count for your company's own bank limits.</p>
           {debt > 0 && <Facts rows={[["You owe", usd0(debt)], ["At", `${(e.loans[0]!.annualRate * 100).toFixed(1)}% a year`]]} />}

@@ -1,11 +1,10 @@
-import { groupCovers } from "./groupCash";
+import { START_NEED, groupMoney, groupCovers, mayManagersSpend } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
-import { cashBuffer } from "./execDuties";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -28,7 +27,6 @@ export interface AiKpis { week: number; apiRevenue: Cents; dealRevenue: Cents; l
 export interface AiState {
   companyId: string;
   founded: number;
-  upstream?: boolean;
   gpusRented: number;
   trainShare: number; // share of GPUs on training while a run is going
   apiPrice: number; // 0.5..2, relative to the market price
@@ -113,8 +111,8 @@ export function foundAi(s: GameState, name: string, capital: Cents, coValue: Cen
   const why = aiBlocked(s, coValue);
   if (why) return why;
   const co = s.entities[s.mainCompanyId]!;
-  if (capital < 20_000_000_00) return "Put in at least $20M: GPUs and researchers are expensive.";
-  if (co.ledger.cash < capital) return `Your company has ${fmt(co.ledger.cash)} in cash.`;
+  if (groupMoney(s) < START_NEED.ai) return `You need ${fmt(START_NEED.ai)} on your balance to start; you have ${fmt(groupMoney(s))}.`;
+  if (co.ledger.cash < capital) return `You have ${fmt(co.ledger.cash)}.`;
   const id = "ailab";
   const e = makeEntity(id, name.trim() || `${co.name.replace(/[.\s]+$/, "")} AI`, s.mainCompanyId);
   s.entities[id] = e;
@@ -125,8 +123,8 @@ export function foundAi(s: GameState, name: string, capital: Cents, coValue: Cen
     researchers: [], candidates: [], candWeek: -99, scientist: null, researchPoints: 0, models: [], training: null, datacenters: [],
     rivals: RIVALS.map((r) => ({ ...r, score: Math.round((r.score + Math.max(0, s.week - 26) * 0.05) * 10) / 10 })), deals: [], history: [],
   };
-  say(`🤖 ${e.name} is founded with ${fmt(capital)} from ${co.name.replace(/\.$/, "")}.`, "good", {
-    headline: `${co.name} launches an AI lab`, body: `${e.name} gets ${fmt(capital)} for GPUs and researchers. The big labs have a head start.`, company: e.name,
+  say(`🤖 ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", {
+    headline: `${co.name} launches an AI lab`, body: `${e.name} looks for researchers and computers. The big labs have a head start.`, company: e.name,
     logo: { icon: "🤖", color: "#5b3fb0" }, tag: "AI", badge: "you", section: "coffee", importance: 92, kind: "other",
   });
   return null;
@@ -338,7 +336,7 @@ function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   if (!a.training) {
     const gpus = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare);
     const size = [...RUN_IDS].reverse().find((r) => gpus > 0 && RUNS[r].gpuWeeks / gpus <= 26 && expectedScore(a, r) > best + 1);
-    if (size && e.ledger.cash > aiWeeklyCosts(s) * 10) {
+    if (size && mayManagersSpend(s, aiWeeklyCosts(s) * 6)) {
       startTraining(s, size, () => {});
       say(`🧪 ${sc.name} (Chief Scientist) started a ${RUNS[size].label.toLowerCase()} training run.`, "neutral");
     }
@@ -371,13 +369,6 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     r.score = Math.round((r.score + 0.025 + (rng.chance(0.012) ? rng.range(1.5, 3.5) : 0)) * 10) / 10;
   }
   runScientist(s, a, e, say);
-  // CFO keeps the lab paid.
-  const cfo = s.executives?.cfo;
-  if (cfo && e.ledger.cash < aiWeeklyCosts(s) * 4) {
-    const co = s.entities[s.mainCompanyId]!;
-    const need = Math.ceil((aiWeeklyCosts(s) * 8 - e.ledger.cash) / 100_000_00) * 100_000_00;
-    if (need > 0 && co.ledger.cash > need + cashBuffer(s) && !fundAi(s, need)) say(`💼 ${cfo.name} (CFO) moved ${fmt(need)} into ${e.name}.`, "neutral");
-  }
   // Datacenters under construction.
   for (const d of a.datacenters) {
     if (d.status !== "building") continue;
@@ -458,15 +449,14 @@ export function aiValue(s: GameState): Cents {
 }
 
 /** Quarter end: profit above the reserve goes up as a dividend. */
-export function aiUpstream(s: GameState, say: Say): Cents {
+export function aiUpstream(s: GameState): Cents {
   const d = aiCo(s);
-  if (!d || s.ai!.upstream === false || d.bankrupt) return 0;
+  if (!d || d.bankrupt) return 0;
   const profit = Math.max(0, -d.ledger.retained_earnings);
   const x = Math.floor(Math.min(profit, d.ledger.cash - aiReserve(s)) / 1000_00) * 1000_00;
   if (x <= 0) return 0;
   const co = s.entities[s.mainCompanyId]!;
   post(d, [["retained_earnings", x], ["cash", -x]]);
   post(co, [["cash", x], ["retained_earnings", -x]]); // intra-group dividend: already taxed in the subsidiary
-  say(`🤖 ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
   return x;
 }

@@ -358,6 +358,8 @@ export function migrateState(s: GameState): GameState {
     s.schemaVersion = 35;
   }
   s.boardResults ??= [];
+  // On the exchange nobody buys a part privately any more: offers of an older version lapse.
+  if (s.ownListing && s.ownership) s.ownership.offers = [];
   ensureFeatures(s);
   updateCreditLine(s);
   dropTooBig(s);
@@ -608,15 +610,14 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "buyRest": { const err = buyRest(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "launchFund": { const err = launchFund(state, d.commit, d.settings, (t, tone, x) => news(t, tone, x), d.city); if (err) warn(err); return; }
     case "setInsurance": { const err = setPolicy(state, d.policy, d.on, d.deductible); if (err) warn(err); return; }
-    case "foundDining": { const err = foundDining(state, d.name, d.capital, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "dining", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "foundDining": { const err = foundDining(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "dining", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundDining": { const err = fundDining(state, d.amount); if (err) warn(err); return; }
     case "openRestaurant": { const err = openRestaurant(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "closeRestaurant": { const err = closeRestaurant(state, d.restaurantId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setRestaurant": { const err = setRestaurant(state, d.restaurantId, d.patch); if (err) warn(err); return; }
     case "hireChef": { const err = hireChef(state, d.restaurantId, d.chefId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "hireGm": { const err = hireGm(state, d.restaurantId, d.candidateId); if (err) warn(err); return; }
-    case "diningUpstream": { if (state.dining) state.dining.upstream = d.on; return; }
-    case "foundProperty": { const err = foundProperty(state, d.name, d.capital, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "property", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "foundProperty": { const err = foundProperty(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "property", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundProperty": { const err = fundProperty(state, d.amount); if (err) warn(err); return; }
     case "buyLand": { const err = buyLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "develop": { const err = develop(state, d.buildingId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
@@ -627,18 +628,15 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
-    case "propertyUpstream": { if (state.property) state.property.upstream = d.on; return; }
-    case "foundHotels": { const err = foundHotels(state, d.name, d.capital, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "hotels", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "foundHotels": { const err = foundHotels(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "hotels", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundHotels": { const err = fundHotels(state, d.amount); if (err) warn(err); return; }
     case "buyHotelLand": { const err = buyHotelLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buildHotel": { const err = buildHotel(state, d.hotelId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setHotel": { const err = setHotel(state, d.hotelId, d.patch); if (err) warn(err); return; }
     case "hireHotelGm": { const err = hireHotelGm(state, d.hotelId, d.candidateId); if (err) warn(err); return; }
     case "addFacility": { const err = addFacility(state, d.hotelId, d.facility, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
-    case "hotelsUpstream": { if (state.hotelGroup) state.hotelGroup.upstream = d.on; return; }
-    case "foundAi": { const err = foundAi(state, d.name, d.capital, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "ai", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "foundAi": { const err = foundAi(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "ai", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundAi": { const err = fundAi(state, d.amount); if (err) warn(err); return; }
-    case "aiUpstream": { if (state.ai) state.ai.upstream = d.on; return; }
     case "setAi": { const err = setAi(state, d.patch); if (err) warn(err); return; }
     case "hireResearcher": { const err = hireResearcher(state, d.candidateId, d.scientist); if (err) warn(err); return; }
     case "fireResearcher": { const err = fireResearcher(state, d.researcherId); if (err) warn(err); return; }
@@ -913,15 +911,17 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   payGrowthOfficer(state, company, weekPnl);
   payExecutives(state, company, weekPnl);
   runFeatures(state, { pnlFor, say: news });
-  settleGroup(state, (t) => news(t, "neutral"));
+  settleGroup(state);
   updateCreditLine(state);
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
     serviceLoans(e, pnlFor(e));
     serviceCreditLine(state, e, pnlFor(e));
-    chargeOverdraft(e, pnlFor(e));
   }
+  // Loan payments can empty one company while the others have money: no overdraft interest for that.
+  settleGroup(state);
+  for (const e of Object.values(state.entities)) if (e.kind === "company") chargeOverdraft(e, pnlFor(e));
   runRoastery(state, company, weekPnl);
   runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
   tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
@@ -942,10 +942,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }
   }
-  if (endOfQuarter) { diningUpstream(state, (t, tone) => news(t, tone)); propertyUpstream(state, (t, tone) => news(t, tone)); hotelsUpstream(state, (t, tone) => news(t, tone)); aiUpstream(state, (t, tone) => news(t, tone)); }
+  if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
-  settleGroup(state, (t) => news(t, "neutral"));
+  settleGroup(state);
   // Solvency
   const short: Entity[] = [];
   for (const e of Object.values(state.entities)) {

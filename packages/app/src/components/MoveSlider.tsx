@@ -26,21 +26,3 @@ export function MoveSlider({ left, right, value, onChange, leftLabel, rightLabel
     </div>
   );
 }
-
-/** Slider plus one button: left takes money back / pays back, right puts in / borrows. */
-export function MoveMoney({ left, right, leftLabel, rightLabel, leftVerb, rightVerb, after, onGo, fmt }: {
-  left: number; right: number; leftLabel: string; rightLabel: string; leftVerb: string; rightVerb: string;
-  after?: (v: number) => import("react").ReactNode; onGo: (v: number) => void; fmt: (v: number) => string;
-}) {
-  const [raw, setRaw] = useState(0);
-  const v = Math.max(-left, Math.min(right, raw));
-  return (
-    <div className="stack" style={{ gap: 8 }}>
-      <MoveSlider left={left} right={right} value={v} onChange={setRaw} leftLabel={leftLabel} rightLabel={rightLabel} name={`${leftVerb} or ${rightVerb.toLowerCase()}`} />
-      {after?.(v)}
-      <button className="btn primary" disabled={v === 0} onClick={() => { onGo(v); setRaw(0); }}>
-        {v > 0 ? `${rightVerb} ${fmt(v)}` : v < 0 ? `${leftVerb} ${fmt(-v)}` : `Slide: left ${leftVerb.toLowerCase()}, right ${rightVerb.toLowerCase()}`}
-      </button>
-    </div>
-  );
-}
