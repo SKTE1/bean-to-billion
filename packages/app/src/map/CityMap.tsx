@@ -23,6 +23,7 @@ export function CityMap({ game, city, place, covered, onOpen }: { game: GameStat
   const stage = useRef<Stage | null>(null);
   const [filter, setFilter] = useState(savedFilter);
   const [whole, setWhole] = useState(false), [broken, setBroken] = useState(false);
+  const choose = (f: Filter) => { localStorage.setItem(KEY, f); setFilter(f); };
   const theme = useTheme();
   const spot = useMemo(() => spotOf(game, place, city), [game, place, city]);
   // A page about somewhere else takes the map there for as long as it is open.
@@ -55,13 +56,13 @@ export function CityMap({ game, city, place, covered, onOpen }: { game: GameStat
   const known = useRef<{ game: string; own: Map<string, CityId> } | null>(null);
   useLayoutEffect(() => {
     const own = ownPlaces(game), id = `${game.seed}/${game.holdingId}`;
-    if (known.current?.game === id) for (const [key, c] of own) if (!known.current.own.has(key)) stage.current?.celebrate(key, c);
+    // Whoever was looking for something to rent or buy has found it: the map shows everything again.
+    if (known.current?.game === id) for (const [key, c] of own) if (!known.current.own.has(key)) { stage.current?.celebrate(key, c); choose("all"); }
     known.current = { game: id, own };
   }, [game]);
   useLayoutEffect(() => { stage.current?.show(wish); }, [shown, spot?.key, scene, names, filter, theme, wish.awake]);
   useEffect(() => preparePlans([...new Set([city, ...game.cities])], () => stage.current?.busy() ?? false), [city, game.cities]);
 
-  const choose = (f: Filter) => { localStorage.setItem(KEY, f); setFilter(f); };
   if (broken) return <div className="citymap" style={tint(shown)}>{!place && <PlaceList city={shown} pins={scene.pins} onOpen={onOpen} />}</div>;
   return (
     <div className={`citymap ${place ? "peek" : ""}`} ref={box} style={tint(shown)}>

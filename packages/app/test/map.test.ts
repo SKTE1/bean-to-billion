@@ -44,8 +44,16 @@ describe("markers", () => {
     expect(at([mark("r", "rival", 0, 0), mark("m", "mine", 4, 0)], 1.2).shown.map((s) => s.key)).toEqual(["m"]);
   });
   it("follow the filter", () => {
-    expect(at(crowd(), 1, "sights").shown.every((s) => Number(s.key.slice(1)) % 7 === 6)).toBe(true);
+    const marks = crowd().filter((m) => m.pin.kind !== "mine"), kind = (key: string) => marks.find((m) => m.pin.key === key)!.pin.kind;
+    expect(at(marks, 1, "sights").shown.every((s) => kind(s.key) === "sight")).toBe(true);
     expect(inFilter(mark("x", "sight", 0, 0, { own: true }).pin, "mine")).toBe(true);
+  });
+  it("keep your own places in sight with every filter", () => {
+    const marks = [mark("cafe", "mine", 0, 0), mark("mybank", "site", 300, 0, { own: true }), mark("bank", "site", -300, 0), mark("shop", "rent", 0, 300)];
+    for (const f of ["offers", "rivals", "sights"] as const) {
+      const keys = at(marks, 1.4, f).shown.map((s) => s.key);
+      expect(keys).toContain("cafe"); expect(keys).toContain("mybank"); expect(keys).not.toContain("bank");
+    }
   });
   it("do not flicker at the border of two steps", () => {
     const z = zoomOf(1), s = stepOf(z * 1.001);

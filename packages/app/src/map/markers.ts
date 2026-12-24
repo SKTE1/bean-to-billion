@@ -24,6 +24,9 @@ export function inFilter(p: MapPin, f: Filter): boolean {
   return f === "sights" ? p.kind === "sight" : FAMILY[p.kind] === f;
 }
 
+/** What a filter leaves on the map: its own kind, and always what is yours. */
+export const showsWith = (p: MapPin, f: Filter): boolean => inFilter(p, f) || inFilter(p, "mine");
+
 export interface Mark { pin: MapPin; x: number; y: number }
 
 /** dot = small and without an icon, plate = icon, full = icon with text next to it. */
@@ -92,7 +95,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
   const z = zoomOf(step), lens = filter === "all" ? 1 : 0.62, small = z < 0.8;
   const mine = marks.reduce((a, m) => a + (m.pin.kind === "mine" ? 1 : 0), 0);
   const from = (p: MapPin, i: 0 | 1 | 2) => FROM[p.kind][i] * lens * (p.kind === "mine" && mine <= 4 ? 0.62 : 1);
-  const all = marks.filter((m) => inFilter(m.pin, filter) && z >= from(m.pin, 0) - 1e-6)
+  const all = marks.filter((m) => showsWith(m.pin, filter) && z >= from(m.pin, 0) - 1e-6)
     .sort((a, b) => rankOf(b.pin) - rankOf(a.pin) || b.y - a.y || (a.pin.key < b.pin.key ? -1 : 1));
 
   // Neighbours of one family join while the map is far out…
