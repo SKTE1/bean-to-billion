@@ -19,6 +19,10 @@ describe.each(CITIES)("city plan of %s", (city) => {
       expect(own.filter((l) => l.size === "l").length, `${d}: big plots`).toBeGreaterThanOrEqual(8);
     }
   });
+  it("has no bridge that ends in the water", () => {
+    const short = p.bridges.flatMap((b) => [b.a, b.b].filter(([x, z]) => p.shore(x, z) < -0.05 && Math.abs(uv(x, z)[0]) < p.w / 2 && Math.abs(uv(x, z)[1]) < p.h / 2).map(([x, z]) => `${b.name ?? b.style} ends at ${x.toFixed(1)}, ${z.toFixed(1)}: ${p.shore(x, z).toFixed(2)}`));
+    expect(short).toEqual([]);
+  });
   it("has all ten company and institution sites, on the map and apart", () => {
     for (const s of SITES) {
       const l = p.sites[s]!;
