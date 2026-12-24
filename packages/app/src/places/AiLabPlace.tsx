@@ -33,7 +33,7 @@ export function AiLabPlace() {
         <StartCompany icon="ai" tone="violet" headline="Build a model that can take on the big labs" why={aiBlocked(game, value)} need={START_NEED.ai} suffix="AI"
           promises={[["microscope", "Bright people", "Researchers who make every model better"], ["server", "Huge computers", "Rent them, or build your own datacenter"], ["money", "Paid by the world", "Customers, big contracts, and help for your own cafés"]]}
           needs={[{ label: "Worth of your company", have: value, want: AI_MIN_VALUE, show: usdShort }]}
-          hint={`1,000 rented chips cost about ${usdShort(GPU_RENT_WEEK * 1000 * 52)} a year, a top researcher $1M to $3M.`} onStart={(name) => act({ type: "foundAi", name })} />
+          hint={`1,000 rented chips cost about ${usdShort(GPU_RENT_WEEK * 1000)} a week, a top researcher $20K to $60K.`} onStart={(name) => act({ type: "foundAi", name })} />
       </PlaceFrame>
     );
   }

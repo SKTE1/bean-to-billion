@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll, type ExecCandidate, type ExecRole } from "@b2b/engine";
+import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, execLocked, execPayroll, type ExecCandidate, type ExecRole } from "@b2b/engine";
 import { useApp } from "../store";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { Icon } from "../ui/Icon";
@@ -44,8 +44,7 @@ function Boss({ role }: { role: ExecRole }) {
       <div className="wr-row"><Portrait name={e.name} role={role} size={68} /><span className="wr-mid"><b>{e.name}</b><small>{e.bio}</small></span></div>
       <div className="of-skill"><span>Skill</span><Bar v={e.skill} /><b>{Math.round(e.skill * 100)}</b></div>
       {role === "cmo" && <Setting name="Marketing budget" note="part of all sales"><Stepper value={Math.round((game.cmoBudgetPct ?? 0.04) * 100)} step={1} min={0} max={15} format={(v) => `${v}%`} onChange={(v) => act({ type: "setCmoBudget", pct: v / 100 })} /></Setting>}
-      {role === "cfo" && <Setting name="Cash to keep" note={`${usd0(cashBuffer(game))}, in weeks of costs`}><Stepper value={game.execPolicy?.cfoBufferWeeks ?? 4} step={1} min={1} max={13} format={(v) => `${v} wk`} onChange={(v) => act({ type: "setExecPolicy", cfoBufferWeeks: v })} /></Setting>}
-      {role === "cfo" && <Setting name="Pay debt back early" note={game.execPolicy?.cfoRepay ? "with the cash above that" : "off: you decide at the bank"}><Toggle on={!!game.execPolicy?.cfoRepay} onChange={(v) => act({ type: "setExecPolicy", cfoRepay: v })} /></Setting>}
+      {role === "cfo" && <Setting name="Pay debt back early" note={game.execPolicy?.cfoRepay ? "and keeps 4 weeks of costs for your bills" : "off: you decide at the bank"}><Toggle on={!!game.execPolicy?.cfoRepay} onChange={(v) => act({ type: "setExecPolicy", cfoRepay: v })} /></Setting>}
       {role === "cfo" && <Setting name="Take credit when short" note={game.execPolicy?.cfoBorrow ? "only for bills, never for a purchase" : "off: you borrow at the bank yourself"}><Toggle on={!!game.execPolicy?.cfoBorrow} onChange={(v) => act({ type: "setExecPolicy", cfoBorrow: v })} /></Setting>}
       {role === "coo" && <Setting name="Machines, each quarter" note={`${usd0(game.execPolicy?.cooSpent ?? 0)} used so far`}><Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => brief(v)} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} /></Setting>}
       <KV k="Salary" v={`${usd0(e.salaryWeek)} a week`} />

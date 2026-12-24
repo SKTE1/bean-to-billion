@@ -4,7 +4,7 @@ import {
   type BeanOutlook, type BeanTier, type FarmOffer, type FarmPromise, type FarmTrait, type GameState, type Origin, type PackId, type Plantation,
 } from "@b2b/engine";
 import { useApp } from "../../store";
-import { usd0, usdShort } from "../../lib/format";
+import { usd0, usdShort, weekly } from "../../lib/format";
 import { Icon } from "../../ui/Icon";
 import { Bag } from "./ShelfCards";
 import { KV, Section, plural, weeks } from "./parts";
@@ -85,7 +85,7 @@ function ForSale({ game, now }: { game: GameState; now: number }) {
           <button className="wr-row" aria-expanded={open === x.id} onClick={() => setOpen(open === x.id ? null : x.id)}>
             <span className="wr-flag">{o.flag}</span>
             <span className="wr-mid"><b>{x.name}</b><small><i className={`fa-dot k-${PACK[o.tier]}`} />{o.label}, {usdShort(x.price)}</small></span>
-            <span className="right"><b className={p.gain > 0 ? (fits ? "pos" : "") : "neg"}>{p.gain > 0 ? "+" : "−"}{usdShort(Math.abs(p.gain))}</b><small>{fits || !game.supply.roastery ? "a year" : need[o.tier] > 0 ? "you have enough" : "you don't use these"}</small></span><Icon name={open === x.id ? "minus" : "plus"} size={18} className="chev" />
+            <span className="right"><b className={p.gain > 0 ? (fits ? "pos" : "") : "neg"}>{p.gain > 0 ? "+" : "−"}{usdShort(Math.abs(weekly(p.gain)))}</b><small>{fits || !game.supply.roastery ? "a week" : need[o.tier] > 0 ? "you have enough" : "you don't use these"}</small></span><Icon name={open === x.id ? "minus" : "plus"} size={18} className="chev" />
           </button>
           {open === x.id && <Offer game={game} x={x} p={p} now={now} />}
         </div>

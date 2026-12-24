@@ -6,7 +6,7 @@ import {
 } from "@b2b/engine";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Sparkline } from "../components/Sparkline";
-import { usd0, usdShort as compact } from "../lib/format";
+import { usd0, usdShort as compact, weekly } from "../lib/format";
 import { useApp, type Place } from "../store";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 
@@ -115,19 +115,19 @@ function Around({ game, m }: { game: GameState; m: MonumentDef }) {
 
 const Row = ({ label, value, tone = "" }: { label: string; value: string; tone?: string }) => <div className="row between small"><span className="muted">{label}</span><span className={tone}>{value}</span></div>;
 
-/** Where the money of a year comes from and goes to. */
-function YearSums({ game, m }: { game: GameState; m: MonumentDef }) {
+/** Where the money of an average week comes from and goes to. */
+function WeekSums({ game, m }: { game: GameState; m: MonumentDef }) {
   const f = monumentForecast(game, m.id);
   return (
     <div className="mon-sums">
-      <Row label={`Tickets, $${ticketPrice(m, concessionOf(game, m.id)?.ticket ?? "normal")} each`} value={usdShort(f.tickets)} />
-      <Row label="Museum shop and events" value={usdShort(f.shop + f.events)} />
-      {f.cafe > 0 && <Row label="Your café" value={usdShort(f.cafe)} />}
-      <Row label="The city's part of the tickets" value={`−${usdShort(f.city)}`} />
-      <Row label="Staff" value={`−${usdShort(f.staff)}`} />
-      <Row label="Upkeep and goods" value={`−${usdShort(f.upkeep + f.goods)}`} />
-      <div className="row between total"><b>Result a year</b><b className={f.result >= 0 ? "pos" : "neg"}>{usdShort(f.result)}</b></div>
-      <p className="tiny muted">In the economy of today. The price is written off over the years, {usdShort(f.writeOff)} a year, and only what is left after that is taxed.</p>
+      <Row label={`Tickets, $${ticketPrice(m, concessionOf(game, m.id)?.ticket ?? "normal")} each`} value={usdShort(weekly(f.tickets))} />
+      <Row label="Museum shop and events" value={usdShort(weekly(f.shop + f.events))} />
+      {f.cafe > 0 && <Row label="Your café" value={usdShort(weekly(f.cafe))} />}
+      <Row label="The city's part of the tickets" value={`−${usdShort(weekly(f.city))}`} />
+      <Row label="Staff" value={`−${usdShort(weekly(f.staff))}`} />
+      <Row label="Upkeep and goods" value={`−${usdShort(weekly(f.upkeep + f.goods))}`} />
+      <div className="row between total"><b>Result a week</b><b className={f.result >= 0 ? "pos" : "neg"}>{usdShort(weekly(f.result))}</b></div>
+      <p className="tiny muted">In the economy of today. The price is written off over the years, {usdShort(weekly(f.writeOff))} a week, and only what is left after that is taxed.</p>
     </div>
   );
 }
@@ -141,15 +141,15 @@ function Offer({ game, m }: { game: GameState; m: MonumentDef }) {
         <p className="small muted">The city stays the owner. You sell the tickets, pay the people who work there, and keep what is left.</p>
         <div className="facts mon-facts">
           <div className="fact"><small>Price</small><b>{usdShort(monumentPrice(m.id))}</b></div>
-          <div className="fact"><small>Result a year</small><b className="pos">{usdShort(f.result)}</b></div>
+          <div className="fact"><small>Result a week</small><b className="pos">{usdShort(weekly(f.result))}</b></div>
           <div className="fact"><small>Of the price</small><b>{(f.yieldPct * 100).toFixed(1)}%</b></div>
         </div>
-        <YearSums game={game} m={m} />
+        <WeekSums game={game} m={m} />
       </div>
       <div className="card lines">
         <div className="line"><IconTile name="ticket" tone="gold" size={38} /><span className="grow"><b>You set the ticket price</b><small className="muted">Friendly brings a crowd, high brings money</small></span></div>
-        <div className="line"><IconTile name="cup" size={38} /><span className="grow"><b>Your café on the ground floor</b><small className="muted">{usdShort(monumentCafePrice(m.id))} to open, {signed(more({ ticket: "normal", cafe: true }))} a year</small></span></div>
-        <div className="line"><IconTile name="hammer" tone="violet" size={38} /><span className="grow"><b>A restoration</b><small className="muted">{usdShort(restorePrice(m.id))}, then 15% more visitors and {signed(more({ ticket: "normal", restored: true }))} a year</small></span></div>
+        <div className="line"><IconTile name="cup" size={38} /><span className="grow"><b>Your café on the ground floor</b><small className="muted">{usdShort(monumentCafePrice(m.id))} to open, {signed(weekly(more({ ticket: "normal", cafe: true })))} a week</small></span></div>
+        <div className="line"><IconTile name="hammer" tone="violet" size={38} /><span className="grow"><b>A restoration</b><small className="muted">{usdShort(restorePrice(m.id))}, then 15% more visitors and {signed(weekly(more({ ticket: "normal", restored: true })))} a week</small></span></div>
         <div className="line"><IconTile name="heart" tone="rose" size={38} /><span className="grow"><b>Your name on a famous place</b><small className="muted">{(brandBonus(m) * 100).toFixed(0)}% more guests for all your cafés in {CITIES[m.city].name}</small></span></div>
       </div>
     </>
@@ -183,7 +183,7 @@ function BuyFoot({ id }: { id: LandmarkId }) {
 
 function Yours({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession }) {
   const act = useApp((s) => s.act);
-  const last = o.history.at(-1), f = monumentForecast(game, m.id), year = o.history.slice(-52).reduce((a, x) => a + x.result, 0);
+  const last = o.history.at(-1), f = monumentForecast(game, m.id), past = o.history.slice(-52), mean = past.length ? Math.round(past.reduce((a, x) => a + x.result, 0) / past.length) : 0;
   const plan = { ticket: o.ticket, cafe: o.cafe, restored: o.restored }, more = (p: Partial<typeof plan>) => monumentForecast(game, m.id, { ...plan, ...p }).result - f.result;
   const can = groupMoney(game), cafe = monumentCafePrice(m.id), fix = restorePrice(m.id);
   return (
@@ -194,22 +194,22 @@ function Yours({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession 
           : <p className="small muted">The keys are yours. The first result comes after this week.</p>}
         {o.history.length > 2 && <Sparkline values={o.history.slice(-52).map((x) => x.result)} />}
         <div className="facts mon-facts">
-          <div className="fact"><small>{o.history.length >= 52 ? "Last 52 weeks" : `Last ${o.history.length} weeks`}</small><b>{usdShort(year)}</b></div>
-          <div className="fact"><small>Expected a year</small><b>{usdShort(f.result)}</b></div>
+          <div className="fact"><small>So far, a week</small><b>{usdShort(mean)}</b></div>
+          <div className="fact"><small>Average week</small><b>{usdShort(weekly(f.result))}</b></div>
           <div className="fact"><small>Value on the books</small><b>{usdShort(concessionValue(o))}</b></div>
         </div>
       </div>
       <div className="card">
-        <div className="row between"><strong>Ticket price</strong><span className="small muted">result a year</span></div>
+        <div className="row between"><strong>Ticket price</strong><span className="small muted">result a week</span></div>
         <div className="seg">
-          {LEVELS.map((t) => <button key={t} className={o.ticket === t ? "on" : ""} aria-pressed={o.ticket === t} onClick={() => { if (o.ticket !== t) act({ type: "setMonument", id: m.id, ticket: t }); }}>{TICKETS[t].label} ${ticketPrice(m, t)}<small>{usdShort(monumentForecast(game, m.id, { ...plan, ticket: t }).result)}</small></button>)}
+          {LEVELS.map((t) => <button key={t} className={o.ticket === t ? "on" : ""} aria-pressed={o.ticket === t} onClick={() => { if (o.ticket !== t) act({ type: "setMonument", id: m.id, ticket: t }); }}>{TICKETS[t].label} ${ticketPrice(m, t)}<small>{usdShort(weekly(monumentForecast(game, m.id, { ...plan, ticket: t }).result))}</small></button>)}
         </div>
         <p className="tiny muted">{TICKETS[o.ticket].text}</p>
       </div>
       <div className="card lines">
-        <div className="line"><IconTile name="cup" size={38} /><span className="grow"><b>Your café on the ground floor</b><small className="muted">{o.cafe ? `Open, sells ${usdShort(f.cafe)} a year` : `${signed(more({ cafe: true }))} a year`}</small></span>
+        <div className="line"><IconTile name="cup" size={38} /><span className="grow"><b>Your café on the ground floor</b><small className="muted">{o.cafe ? `Open, sells ${usdShort(weekly(f.cafe))} a week` : `${signed(weekly(more({ cafe: true })))} a week`}</small></span>
           {o.cafe ? <span className="badge good"><Icon name="check" size={13} />Open</span> : <button className="mini dark" disabled={can < cafe} onClick={() => act({ type: "monumentCafe", id: m.id })}>Open · {usdShort(cafe)}</button>}</div>
-        <div className="line"><IconTile name="hammer" tone="violet" size={38} /><span className="grow"><b>Restoration</b><small className="muted">{o.restored ? "Done: 15% more people come to see it" : o.works ? `${o.works} weeks to go, 30% fewer visitors` : `${RESTORE_WEEKS} weeks with fewer visitors, then ${signed(more({ restored: true }))} a year`}</small></span>
+        <div className="line"><IconTile name="hammer" tone="violet" size={38} /><span className="grow"><b>Restoration</b><small className="muted">{o.restored ? "Done: 15% more people come to see it" : o.works ? `${o.works} weeks to go, 30% fewer visitors` : `${RESTORE_WEEKS} weeks with fewer visitors, then ${signed(weekly(more({ restored: true })))} a week`}</small></span>
           {o.restored ? <span className="badge good"><Icon name="check" size={13} />Like new</span> : o.works ? <span className="badge">Works</span> : <button className="mini dark" disabled={can < fix} onClick={() => act({ type: "restoreMonument", id: m.id })}>Start · {usdShort(fix)}</button>}</div>
         <div className="line"><IconTile name="heart" tone="rose" size={38} /><span className="grow"><b>Good name in {CITIES[m.city].name}</b><small className="muted">{(brandBonus(m) * 100).toFixed(0)}% more guests for all your cafés here</small></span></div>
       </div>
@@ -221,7 +221,7 @@ function Papers({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession
   const act = useApp((s) => s.act), loan = monumentLoan(game, m.id), [sure, setSure] = useState(false);
   return (
     <>
-      <div className="card"><strong>A year in money</strong><YearSums game={game} m={m} /></div>
+      <div className="card"><strong>An average week in money</strong><WeekSums game={game} m={m} /></div>
       <div className="card">
         <strong>The concession</strong>
         <Row label="Paid so far, with works" value={usdShort(o.cost - (loan?.balance ?? 0))} />

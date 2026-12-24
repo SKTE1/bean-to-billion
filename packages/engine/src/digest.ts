@@ -6,7 +6,8 @@ import { liveCases, myCases } from "./cases";
 import { ratingOf } from "./credit";
 import { staffGap } from "./duties";
 import { CENTRAL_BANK, RATE_AREA, countryOf } from "./economy";
-import { cashBuffer, covenantAtRisk } from "./execDuties";
+import { covenantAtRisk } from "./execDuties";
+import { SAFE_WEEKS, groupMoney, groupWeeklyCosts } from "./groupCash";
 import { EXEC_INFO, EXEC_ROLES } from "./execs";
 import { comingUp } from "./marketNews";
 import { LISTED_SECTORS, yourShares, type ListedCo } from "./exchange";
@@ -440,9 +441,9 @@ function execWeek(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
       const saved = Math.round(cost(was) - cost(co));
       brought = saved; broughtLabel = "less interest a week";
       const pts = (g: GameState, x: Entity): Point[] => {
-        const buf = cashBuffer(g), weeks = buf > 0 ? x.ledger.cash / (buf / Math.max(1, g.execPolicy?.cfoBufferWeeks ?? 4)) : 99, rating = ratingOf(x), bad = x.credit?.covenant.status;
+        const money = groupMoney(g), weeks = money / Math.max(1, groupWeeklyCosts(g)), rating = ratingOf(x), bad = x.credit?.covenant.status;
         return [
-          ...(x.ledger.cash < 0 ? [[-2, "let the account go below zero"] as Point] : x.ledger.cash < buf ? [[-0.75, `only ${Math.max(1, Math.round(weeks))} weeks of costs in cash`] as Point] : [[0.75, weeks > 52 ? "enough cash for more than a year of costs" : `cash for ${Math.round(weeks)} weeks of costs`] as Point]),
+          ...(money < 0 ? [[-2, "let the account go below zero"] as Point] : weeks < SAFE_WEEKS ? [[-0.75, `only ${Math.max(1, Math.round(weeks))} weeks of costs in cash`] as Point] : [[0.75, weeks > 52 ? "enough cash for more than a year of costs" : `cash for ${Math.round(weeks)} weeks of costs`] as Point]),
           ...(bad && bad !== "ok" ? [[-1.25, "broke the agreement with the bank"] as Point] : covenantAtRisk(x) ? [[-0.5, "debt is close to the limit"] as Point] : []),
           ...(/^A/.test(rating) ? [[0.5, `the bank rates you ${rating}`] as Point] : /^(CCC|D)$/.test(rating) ? [[-0.75, `the bank rates you only ${rating}`] as Point] : []),
         ];

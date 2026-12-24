@@ -1,6 +1,6 @@
 import { OWNER_COVENANT, OWN_BANK_STEPS, ownBank } from "@b2b/engine";
 import { useApp } from "../store";
-import { usd0, usdShort } from "../lib/format";
+import { usd0, usdShort, weekly } from "../lib/format";
 import { IconTile } from "../ui/Icon";
 
 const pc = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -27,7 +27,7 @@ export function OwnBank() {
         <div className="kv">
           <span>You owe in total</span><b>{usd0(o.debt)}</b>
           <span>Audits</span><b>{usd0(o.step.audit)} a week</b>
-          <span>{o.on ? "This brings you" : "It would bring you"}</span><b className={good ? "pos" : "neg"}>{good ? "+" : "−"}{usd0(Math.abs(o.yearNow))} a year</b>
+          <span>{o.on ? "This brings you" : "It would bring you"}</span><b className={good ? "pos" : "neg"}>{good ? "+" : "−"}{usd0(Math.abs(weekly(o.yearNow)))} a week</b>
           {o.on && o.costs > 0 && <><span>Saved so far, minus audits</span><b className={o.saved >= o.costs ? "pos" : "neg"}>{o.saved >= o.costs ? "+" : "−"}{usd0(Math.abs(o.saved - o.costs))}</b></>}
         </div>
       )}

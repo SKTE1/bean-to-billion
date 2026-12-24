@@ -8,8 +8,7 @@ import { BEAN_TIERS } from "./data/menu";
 import { leverageRatio } from "./credit";
 import { takeLoan } from "./finance";
 import { EXEC_INFO, SIGNING_WEEKS, execLocked, execSalary } from "./execs";
-import { cashBuffer, weeklyFixedCosts } from "./execDuties";
-import { groupMoney, groupWeeklyCosts, raiseCash } from "./groupCash";
+import { groupMoney, groupWeeklyCosts, raiseCash, safeCash } from "./groupCash";
 import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } from "./research";
 import { buildRoastery, roasteryBuildCost } from "./roastery";
 import { MIN_CONTROL, debtOf, distributable, payDividend, stakeOf, valuation } from "./ownership";
@@ -142,8 +141,8 @@ const lastWeekRevenue = (co: Entity) => co.credit?.weekly.at(-1)?.revenue ?? 0;
 const quarterProfit = (co: Entity) => (co.credit?.weekly ?? []).slice(-13).reduce((a, x) => a + (x.profit ?? 0), 0);
 /** How many weeks the balance of the whole group lasts. */
 export const cashWeeks = (s: GameState): number => Math.max(0, Math.round(groupMoney(s) / Math.max(1, groupWeeklyCosts(s))));
-/** What is on the balance above the buffer the CFO keeps, with the same number of weeks for every company of the group. */
-const spareCash = (s: GameState, times = 1) => groupMoney(s) - Math.round((cashBuffer(s) / Math.max(1, weeklyFixedCosts(s))) * groupWeeklyCosts(s) * times);
+/** What is on the balance above a few weeks of costs of the whole group. */
+const spareCash = (s: GameState, times = 1) => groupMoney(s) - Math.round(safeCash(s) * times);
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const lastKpi = (sh: Shop) => sh.history.at(-1);
 const util = (s: GameState) => avg(ownOpen(s).map((x) => lastKpi(x)?.utilization ?? 0));
@@ -180,7 +179,7 @@ const DEFS: Record<DecisionKind, Def> = {
       const co = s.entities[s.mainCompanyId]!;
       if (quarterProfit(co) <= 0) return "No profit last quarter.";
       if (distributable(co) <= 0) return "No profits to pay out yet.";
-      if (spareCash(s) <= 0) return "Cash is below the CFO buffer.";
+      if (spareCash(s) <= 0) return "You need your cash for the bills.";
       return null;
     },
     reading: (s) => `Profit last quarter: ${fmt(quarterProfit(s.entities[s.mainCompanyId]!))}.`,

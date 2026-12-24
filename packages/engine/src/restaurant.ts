@@ -204,7 +204,7 @@ export function fundDining(s: GameState, amount: Cents): string | null {
     // Money back first returns capital; anything above is a dividend.
     post(d, [["equity_capital", fromCapital], ["retained_earnings", back - fromCapital], ["cash", -back]]);
     const atCost = Math.min(fromCapital, Math.max(0, co.ledger.investments));
-    post(co, [["cash", back], ["investments", -atCost], ["other_income", -(back - atCost)]]);
+    post(co, [["cash", back], ["investments", -atCost], ["retained_earnings", -(back - atCost)]]); // profit from your own company: already taxed there
   }
   return null;
 }
