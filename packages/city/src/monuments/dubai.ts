@@ -24,12 +24,12 @@ export function datePalm(b: MeshBuilder, x: number, z: number, s: number, seed =
 /** Super-tall tower with three wings around a core that step back one after the other, ending in a needle. */
 const needleTower: ModelFn = (b) => {
   // Round garden with pools between the three wings.
-  b.paint("#f2e2c2", "paving").cyl(0, 0, 0, 4.05, 0.05, { seg: 44 }); b.paint(LAWN, "grass").cyl(0, 0.05, 0, 3.75, 0.012, { seg: 40 }); b.paint("#f2e2c2", "paving").cyl(0, 0.055, 0, 2.95, 0.02, { seg: 40 });
-  const H = 10.2, STEPS = 24, y = (s: number) => (s <= 0 ? 0.06 : 0.5 + (H - 0.5) * (s / STEPS) ** 0.94);
+  b.paint("#f2e2c2", "paving").cyl(0, 0, 0, 3.95, 0.05, { seg: 44 }); b.paint(LAWN, "grass").cyl(0, 0.05, 0, 3.75, 0.012, { seg: 40 }); b.paint("#f2e2c2", "paving").cyl(0, 0.055, 0, 2.95, 0.02, { seg: 40 });
+  const H = 10.7, STEPS = 24, y = (s: number) => (s <= 0 ? 0.06 : 0.5 + (H - 0.5) * (s / STEPS) ** 0.94);
   for (let k = 0; k < 3; k++) {
     b.push().turn(Math.PI / 4 + (k * TAU) / 3);
     for (let i = 0; i < 8; i++) {
-      const s = i * 3 + k, y0 = i ? y(s - 2) : 0.06, y1 = y(s + 1), t = s / STEPS, L = 2.35 * (1 - t) ** 0.78 + 0.42, W = 0.44 - 0.17 * t;
+      const s = i * 3 + k, y0 = i ? y(s - 2) : 0.06, y1 = y(s + 1), t = s / STEPS, L = 2.05 * (1 - t) ** 0.82 + 0.4, W = 0.4 - 0.15 * t;
       const nose = (q: number): P2[] => [[-W - q, 0], [W + q, 0], ...[0, 0.25, 0.5, 0.75, 1].map((a): P2 => [Math.cos(a * Math.PI) * (W + q), L - W + Math.sin(a * Math.PI) * (W + q)])];
       b.paint(mix("#d7e6ec", "#f4f6f2", t), "dubai_needle").prism(nose(0), y0, y1, { floors: Math.max(1, Math.round((y1 - y0) / 0.2)), bay: 0.26, foot: 0 });
       // A shining rim on every terrace and a bright seam up the nose.
@@ -38,14 +38,14 @@ const needleTower: ModelFn = (b) => {
       if (i % 2 === 1) b.paint("#4a7288", "plain").glow(0).prism(nose(0.01), y0 + (y1 - y0) * 0.45, y0 + (y1 - y0) * 0.45 + 0.09, { foot: 0, open: true });
     }
     // Entrance under a glass canopy, a path, palms and a long pool.
-    const L = 2.86; b.paint(WARM, "plain").glow(1).box(0, 0.07, L - 0.02, 0.5, 0.26, 0.08, { foot: 0 }); b.paint("#cfeaf0", "glass").glow(0.5).box(0, 0.36, L + 0.2, 1.05, 0.04, 0.62, { foot: 0 }); for (const q of [-1, 1]) b.paint(SILVER, "plain").box(q * 0.46, 0.07, L + 0.44, 0.03, 0.3, 0.03, { foot: 0 });
+    const L = 2.5; b.paint(WARM, "plain").glow(1).box(0, 0.07, L - 0.02, 0.5, 0.26, 0.08, { foot: 0 }); b.paint("#cfeaf0", "glass").glow(0.5).box(0, 0.36, L + 0.2, 1.05, 0.04, 0.62, { foot: 0 }); for (const q of [-1, 1]) b.paint(SILVER, "plain").box(q * 0.46, 0.07, L + 0.44, 0.03, 0.3, 0.03, { foot: 0 });
     b.paint("#f2e2c2", "paving").box(0, 0.05, 3.5, 0.9, 0.026, 1, { foot: 0 });
     b.turn(Math.PI / 3); b.paint(WHITE, "plain").box(0, 0.06, 1.75, 0.66, 0.07, 1.8, { foot: 0 }); b.paint(POOL, "plain").glow(0.6).box(0, 0.13, 1.75, 0.54, 0.008, 1.68, { foot: 0 }); for (let i = 0; i < 4; i++) b.paint("#f3fcfc", "plain").glow(0.8).cyl(0, 0.13, 1.15 + i * 0.4, 0.028, 0.34, { r2: 0.004, seg: 5, cap: false });
     b.paint("#e8f0ee", "dubai_fins").box(0, 0.06, 0.62, 0.9, 0.42, 0.5, { floors: 1, bay: 0.2, foot: 0 }); b.pop();
   }
   for (let i = 0; i < 30; i++) { const a = (i / 30) * TAU, m = ((a - Math.PI / 4 + TAU * 2) % (TAU / 3)) / (TAU / 3); if (m < 0.06 || m > 0.94) continue; if (i % 5 === 0) b.paint(WARM, "plain").glow(1).box(Math.sin(a) * 3.35, 0.06, Math.cos(a) * 3.35, 0.05, 0.3, 0.05, { foot: 0 }); else datePalm(b, Math.sin(a) * 3.35, Math.cos(a) * 3.35, 0.72, (i * 0.37) % 1, 0.06); }
   // The core rises above the wings and turns into the needle.
-  let at = 0.06; for (const [r, top, n] of [[0.6, H + 0.15, 44], [0.42, 10.95, 3], [0.31, 11.6, 3], [0.215, 12.2, 2]] as const) {
+  let at = 0.06; for (const [r, top, n] of [[0.54, H + 0.15, 44], [0.4, 11.4, 3], [0.3, 12, 3], [0.2, 12.5, 2]] as const) {
     b.paint("#f0f5f4", "dubai_needle").glow(0).cyl(0, at, 0, r, top - at, { seg: 12, floors: n, bays: 12, cap: false }); b.paint(SILVER, "plain").glow(0.9).cyl(0, top - 0.03, 0, r * 1.05, 0.06, { seg: 12 }); at = top; }
   b.paint(WHITE, "plain").glow(0.7).cyl(0, at, 0, 0.12, 0.7, { r2: 0.07, seg: 8 }).cyl(0, at + 0.7, 0, 0.055, 1.1, { r2: 0.008, seg: 6 }); b.paint("#ff6b57", "plain").glow(1).ball(0, at + 1.8, 0, 0.045, 6, 4);
 };

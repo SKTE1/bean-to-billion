@@ -13,7 +13,7 @@ const g = (x: number, z: number): Vec => uv(x, z);
 
 /** The wide road. */
 const ROAD = 5.5, ROAD_W = 3.2;
-const COAST: Vec[] = smooth([[-112, 31], [-84, 30], [-66, 28], [-54, 26.4], [-44, 25.6], [-34, 24.6], [-24, 23], [-14, 22.2], [-3, 20.6], [8, 19.4], [19, 18.8], [29, 20], [37, 23], [48, 25], [62, 25.2], [76, 26], [94, 27.4], [114, 29]], false, 5);
+const COAST: Vec[] = smooth([[-112, 30], [-84, 28.6], [-66, 26.6], [-54, 25.4], [-44, 25.2], [-32, 25], [-22, 25], [-14, 24.6], [-8.6, 22], [-3.6, 18.4], [4, 17.4], [15.8, 17.3], [26, 17.6], [32.4, 20.4], [37, 26], [44, 28.2], [54, 28.6], [66, 28.4], [80, 28.6], [94, 29], [114, 30]], false, 5);
 const coastAt = (x: number): number => { for (let i = 1; i < COAST.length; i++) { const a = COAST[i - 1]!, b = COAST[i]!; if (x <= b[0]) return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); } return 27; };
 /** Strip of the coast between two places, from `inland` units behind the water line into the sea. */
 const strip = (x0: number, x1: number, inland: number): Vec[] => {
@@ -32,15 +32,15 @@ const onFrond = (side: number, k: number, t: number, o: number): Vec => {
 function palmOutline(): Vec[] {
   const w = 0.82, right: Vec[] = [[PALM.x + PALM.half + 0.2, PALM.from]];
   FROND.forEach((f, k) => {
-    for (const q of [0.4, 0.33 * f.len, 0.66 * f.len, f.len - w]) right.push(onFrond(1, k, q, -w));
-    for (const q of [-0.9, -0.3, 0.3, 0.9]) right.push(onFrond(1, k, f.len - w + Math.cos(q) * w, Math.sin(q) * w));
-    for (const q of [f.len - w, 0.66 * f.len, 0.33 * f.len, 0.4]) right.push(onFrond(1, k, q, w));
+    for (const q of [0.4, 0.5 * f.len, f.len - w]) right.push(onFrond(1, k, q, -w));
+    for (const q of [-0.75, 0, 0.75]) right.push(onFrond(1, k, f.len - w + Math.cos(q) * w, Math.sin(q) * w));
+    for (const q of [f.len - w, 0.5 * f.len, 0.4]) right.push(onFrond(1, k, q, w));
   });
   right.push([PALM.x + 1.3, PALM.top], [PALM.x + 0.6, PALM.top + 0.8]);
   return [...right, ...right.map(([x, z]): Vec => [2 * PALM.x - x, z]).reverse()].map(([x, z]) => g(x, z));
 }
 const crescent = (a0: number, a1: number): Vec[] => {
-  const n = 14, at = (r: number, i: number): Vec => { const t = i / n, a = a0 + (a1 - a0) * t, e = r > PALM.r ? -1 : 1, k = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 0.25; return g(PALM.x + Math.cos(a) * (PALM.r + (r - PALM.r) * Math.max(0.35, k)), PALM.mid + Math.sin(a) * (PALM.r + (r - PALM.r) * Math.max(0.35, k)) + e * 0); };
+  const n = 9, at = (r: number, i: number): Vec => { const t = i / n, a = a0 + (a1 - a0) * t, e = r > PALM.r ? -1 : 1, k = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 0.25; return g(PALM.x + Math.cos(a) * (PALM.r + (r - PALM.r) * Math.max(0.35, k)), PALM.mid + Math.sin(a) * (PALM.r + (r - PALM.r) * Math.max(0.35, k)) + e * 0); };
   return [...Array.from({ length: n + 1 }, (_, i) => at(PALM.r + 1, i)), ...Array.from({ length: n + 1 }, (_, i) => at(PALM.r - 1, n - i))];
 };
 const CRESCENTS: [number, number][] = [[-0.42, 0.72], [0.86, Math.PI - 0.86], [Math.PI - 0.72, Math.PI + 0.42]];
@@ -48,7 +48,7 @@ const CRESCENTS: [number, number][] = [[-0.42, 0.72], [0.86, Math.PI - 0.86], [M
 /** A handful of private sand islands further out. */
 const ISLES: [number, number, number, number][] = [[20, 47, 1.5, 1.1], [24.4, 50.4, 1.8, 1.2], [18.6, 52, 1.3, 1.6], [28.6, 46.8, 1.2, 1.4], [24, 55.8, 1.7, 1.1], [30, 53.4, 1.4, 1.4], [33.4, 49.4, 1.5, 1], [29.6, 58.6, 1.5, 1.2]];
 
-const SAIL: Vec = [18.8, 26.2], WHEEL: Vec = [55, 32.4], NEEDLE: Vec = [-7.4, -8.8], LAKE: Vec = [-5.2, -2], FRAME: Vec = [27, -20];
+const SAIL: Vec = [15.8, 24.2], WHEEL: Vec = [55, 35.4], NEEDLE: Vec = [-8, -9.3], LAKE: Vec = [-4.6, -1.3], FRAME: Vec = [27, -20];
 
 const at = (d: PlanDraft, kind: PropKind, x: number, z: number, rot = 0, s = 1) => put(d, kind, x, z, rot, s);
 function clear(d: PlanDraft, x: number, z: number, r: number): void {
@@ -65,16 +65,33 @@ function instead(d: PlanDraft, kind: PropKind, x: number, z: number, min = 2.4, 
 
 /** Tall and slender on the far side of the road, mostly low on the near side so that the road can be seen. */
 function wideRoad(d: PlanDraft): void {
+  const fresh: Lot[] = [], gone = new Set<Lot>();
+  const tower = (x: number, z: number, w: number, dd: number, floors: number, prime: number) => {
+    if (d.shore(x - w / 2, z + dd / 2) < 0.7 || d.shore(x + w / 2, z + dd / 2) < 0.7) return;
+    fresh.push({ id: `r${fresh.length}`, x, z, w, d: dd, face: 0, district: "business", form: "tower", floors: Math.round(floors), size: Math.min(w, dd) >= 2.2 ? "l" : "m", seed: hash2(Math.round(x * 31), Math.round(z * 37)), prime, corner: false, play: true });
+  };
+  for (const b of d.blocks) {
+    const front = Math.abs(b.z + b.d / 2 - (ROAD - ROAD_W / 2)) < 0.1, near = Math.abs(b.z - b.d / 2 - (ROAD + ROAD_W / 2)) < 0.1, quay = b.x > 39 && b.x < 66;
+    if (b.x < -28 || b.x > 82 || b.pattern === "park" || !(front || (near && quay))) continue;
+    for (const l of d.lots) if (Math.abs(l.x - b.x) < b.w / 2 && Math.abs(l.z - b.z) < b.d / 2) gone.add(l);
+    const n = Math.max(2, Math.round((b.w - 0.6) / 2.75)), step = (b.w - 0.5) / n, k = quay ? 0.9 : 0.35 + 0.65 * Math.max(0, 1 - Math.abs(b.x - 14) / 40), w = Math.min(2.45, step - 0.35);
+    for (let i = 0; i < n; i++) {
+      const x = b.x + (i - (n - 1) / 2) * step, q = hash2(Math.round(x * 7), 5), r = hash2(Math.round(x * 7), 9);
+      if (near) { tower(x, ROAD + ROAD_W / 2 + 0.7 + 1.2, w, 2.3, 11 + q * 13, 0.6); continue; }
+      tower(x, b.z + b.d / 2 - 0.4 - 1.12, w, 2.24, 8 + k * (6 + q * 15), 0.5 + q * 0.4); tower(x, b.z - b.d / 2 + 0.4 + 1.12, w, 2.24, 5 + k * (3 + r * 11), 0.4);
+    }
+  }
+  keepOnly(d.lots, (l) => !gone.has(l)); d.lots.push(...fresh);
   for (const l of d.lots) {
-    const far = l.z < ROAD && l.z > ROAD - 8, near = l.z > ROAD && l.z < ROAD + 6.4;
-    if (l.x < -30 || l.x > 78 || !(far || near)) continue;
-    if (near && l.z - l.d / 2 < ROAD + 2.3) { const cut = ROAD + 2.3 - (l.z - l.d / 2); l.z += cut / 2; l.d -= cut; }
-    const marina = l.x > 39 && l.x < 68, peak = Math.max(0, 1 - Math.abs(l.x - 10) / 34), k = marina ? 0.85 : 0.35 + 0.65 * peak, big = Math.min(l.w, l.d) >= 1.7;
-    if (far && big) { l.form = "tower"; l.floors = Math.round(9 + k * (6 + l.seed * 14) * (l.z > ROAD - 5 ? 1 : 0.75)); }
-    else if (near && big && marina) { l.form = "tower"; l.floors = Math.round(12 + l.seed * 12); }
-    else if (near && big && l.seed > 0.72 && Math.abs(l.x - 4) > 9) { l.form = "tower"; l.floors = Math.round(8 + l.seed * 8); }
-    else if (near && l.form === "tower") { l.form = "block"; l.floors = 2 + Math.round(l.seed * 2); }
+    if (l.id[0] === "r") continue;
+    const u = uv(l.x, l.z)[0], big = Math.min(l.w, l.d) >= 1.7, near = l.z > ROAD && l.z < ROAD + 6.4;
+    if (near && l.x > -30 && l.x < 82) {
+      if (l.z - l.d / 2 < ROAD + 2.3) { const cut = ROAD + 2.3 - (l.z - l.d / 2); l.z += cut / 2; l.d -= cut; }
+      if (big && l.seed > 0.62 && Math.abs(u) > 10) { l.form = "tower"; l.floors = Math.round(8 + l.seed * 9); } else if (l.form === "tower") { l.form = "block"; l.floors = 2 + Math.round(l.seed * 2); }
+    } else if (big && l.z < -1 && l.z > -21 && l.x > -30 && l.x < 40 && l.district !== "residential" && l.district !== "old_town" && l.seed > 0.4 && l.play) { l.form = "tower"; l.floors = Math.round(7 + l.seed * 11); }
     if (l.form === "tower") for (const a of ["w", "d"] as const) if (l[a] > 2.75) l[a] = 2.3 + l.seed * 0.45;
+    // Big plain halls do not belong next to the sights.
+    if (l.form === "hall" && Math.abs(u) < 15) { l.form = "block"; l.floors = 2 + Math.round(l.seed * 2); }
   }
   // The elevated railway along the near side, its pillars never on a crossing street.
   const zs = ROAD + ROAD_W / 2 + 0.17;
@@ -108,9 +125,9 @@ function palmIsland(d: PlanDraft): void {
 
 /** Parasols, loungers and palms on the beaches. */
 function beaches(d: PlanDraft): void {
-  for (const [x0, x1] of [[-2, 14], [23.6, 35.4], [41, 63], [72, 88]] as const) for (let x = x0 + 1; x < x1 - 1; x += 0.92) {
-    const c = coastAt(x); for (const o of [0.85, 1.6]) { const q = hash2(Math.round(x * 31), Math.round(o * 77)); if (q < 0.6 && d.shore(x, c - o) > 0.4) at(d, q < 0.42 ? "umbrella" : "x_lounger", x + q * 0.4, c - o, 0.2); }
-    if (Math.round(x * 100) % 3 === 0) at(d, "palm", x, c - 2.35, 0, 1.05);
+  for (const [x0, x1] of [[-2, 32], [41, 63], [72, 88]] as const) for (let x = x0 + 1; x < x1 - 1; x += 0.92) {
+    const c = coastAt(x); for (const o of [0.85, 1.6, 2.3]) { const q = hash2(Math.round(x * 31), Math.round(o * 77)); if (q < 0.6 && d.shore(x, c - o) > 0.4) at(d, q < 0.42 ? "umbrella" : "x_lounger", x + q * 0.4, c - o, 0.2); }
+    if (Math.round(x * 100) % 3 === 0) at(d, "palm", x, c - 2.7, 0, 1.05);
   }
 }
 
@@ -121,17 +138,32 @@ function boats(d: PlanDraft): void {
   for (const [x, z] of [[-42.4, 16], [-40.6, 12.4], [-35.4, 0.8], [-31, -7.2], [-30.4, -16]] as const) if (free(x, z, 0.5)) at(d, "x_abra", x, z, 0.4 + x);
   // Yachts in the marina, bow to the quay.
   for (let x = 41; x < 64; x += 1.05) for (const [z, r] of [[12.75, Math.PI], [15.3, 0]] as const) if (hash2(Math.round(x * 9), Math.round(z)) < 0.8 && free(x, z, 0.35)) at(d, "x_yacht", x, z, r, 0.8 + hash2(Math.round(x * 5), 3) * 0.45);
-  for (const [x, z, s] of [[4, 27, 1.5], [10, 33, 1.1], [27, 27, 1.5], [38, 32, 1.3], [44, 41, 1.6], [12, 42, 1.2], [36, 40, 1.1], [64, 34, 1.4], [-34, 33, 1.3], [-50, 34, 1.2]] as const) if (free(x, z, 0.8)) at(d, "x_yacht", x, z, 0.8 + x * 0.7, s);
+  for (const [x, z, s] of [[2, 24, 1.5], [10, 33, 1.1], [27, 27, 1.5], [38, 32, 1.3], [44, 41, 1.6], [12, 42, 1.2], [36, 40, 1.1], [64, 34, 1.4], [-34, 33, 1.3], [-50, 34, 1.2]] as const) if (free(x, z, 0.8)) at(d, "x_yacht", x, z, 0.8 + x * 0.7, s);
   for (const [x, z] of [[8, 25], [13, 30], [25.6, 31], [33, 34], [6, 38], [42, 34], [-1, 27], [50, 44], [70, 36]] as const) if (free(x, z, 0.8)) at(d, "sailboat", x, z, x, 1.15);
   for (const [x, z] of [[-60, 36], [-40, 62], [38, 62]] as const) if (free(x, z, 1)) at(d, "x_dhow", x, z, 1.2 + x, 1.25);
 }
 
+/** Palm alleys, round lawns and a waterfront bazaar around the lake. */
+function downtown(d: PlanDraft): void {
+  const a = d.areas.find((q) => q.name === "Downtown"); if (!a) return;
+  const b = polyBox(a.poly), ok = (x: number, z: number) => d.shore(x, z) > 0.9 && Math.hypot(x - NEEDLE[0], z - NEEDLE[1]) > 4.4;
+  for (const o of [0.6, 1.75]) for (let t = 0; t < 1; t += 1.35 / (b.x1 - b.x0 + b.z1 - b.z0)) for (const s of [0, 1]) {
+    const L = (b.x1 - b.x0 + b.z1 - b.z0) * t, w = b.x1 - b.x0, x = L < w ? b.x0 + Math.max(o, Math.min(w - o, L)) : s ? b.x0 + o : b.x1 - o, z = L < w ? (s ? b.z0 + o : b.z1 - o) : b.z0 + Math.max(o, Math.min(b.z1 - b.z0 - o, L - w));
+    if (ok(x, z) && !d.props.some((p) => Math.hypot(p.x - x, p.z - z) < 0.8)) at(d, Math.round(t * 60 + o) % 6 === 2 ? "lamp" : "palm", x, z, 0, 0.95);
+  }
+  const beds: [number, number, number][] = [[b.x0 + 3.1, b.z1 - 2.9, 1], [b.x1 - 2.9, b.z0 + 3.2, 1.15], [b.x0 + 2.8, -2.4, 0.75], [b.x1 - 2.6, b.z0 + 7.2, 0.8]];
+  for (const [x, z, s] of beds) { keepOnly(d.props, (p) => Math.hypot(p.x - x, p.z - z) > 1.6 * s); at(d, "x_bed", x, z, 0, s); }
+  clear(d, b.x1 - 2.4, b.z1 - 2.6, 1.7); at(d, "x_souk", b.x1 - 2.4, b.z1 - 2.6, 0, 0.95);
+  const [lu, lv] = uv(...LAKE); for (let i = 0; i < 26; i++) { const q = (i / 26) * Math.PI * 2, [x, z] = toXZ([lu + Math.cos(q) * 6.5, lv + Math.sin(q) * 4.35]); if (ok(x, z) && inside(x, z, a.poly) && !d.props.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === "x_bed" ? 1.7 * p.s : 0.5)) && !d.props.some((p) => p.kind === "x_souk" && Math.hypot(p.x - x, p.z - z) < 1.9)) at(d, i % 3 ? (i % 3 === 1 ? "lamp" : "umbrella") : "palm", x, z, 0, 0.9); }
+}
+
 function sights(d: PlanDraft): void {
-  const [lx, lz] = LAKE; at(d, "x_fountain", lx, lz, Math.PI / 4);
+  downtown(d);
+  const [lx, lz] = LAKE; at(d, "x_fountain", lx, lz, Math.PI / 4, 1.12);
   // Flagship towers and the silver ring on its green hill.
-  instead(d, "x_ring", 5.6, 2.2, 2.3, 3, Math.PI / 4);
-  instead(d, "x_twins", 20, 2, 2.2); instead(d, "x_twist", 44, 9.4, 2.2); instead(d, "x_ball", 31, 2, 2.2); instead(d, "x_ball", -20, 2, 2.2); instead(d, "x_twist", 11.6, -4, 2.2); instead(d, "x_twins", 56, 2, 2.2);
-  instead(d, "x_mosque", 8.6, 11.4, 2.3); instead(d, "x_mosque", -53, 4, 2.3); instead(d, "x_mosque", 74, -10, 2.3); instead(d, "x_mosque", -20, -30, 2.3); instead(d, "x_mosque", 40, -30, 2.3);
+  instead(d, "x_ring", 4.4, 2.4, 2.3, 3, Math.PI / 4);
+  instead(d, "x_twins", 20, 2, 2.2); instead(d, "x_twist", 44, 9.4, 2.2); instead(d, "x_ball", 31, 2, 2.2); instead(d, "x_ball", -20, 2, 2.2); instead(d, "x_twist", 11.6, -4, 2.2); instead(d, "x_twins", 56, 2, 2.2); instead(d, "x_twist", -20, -4, 2.2); instead(d, "x_ball", 50, 9.4, 2.2); instead(d, "x_twins", -9, -18, 2.2);
+  instead(d, "x_mosque", 5, 10.4, 2.3); instead(d, "x_mosque", -53, 4, 2.3); instead(d, "x_mosque", 74, -10, 2.3); instead(d, "x_mosque", -20, -30, 2.3); instead(d, "x_mosque", 40, -30, 2.3);
   // The souk: shaded lanes by the creek.
   for (const [x, z] of [[-49.6, 14], [-49.6, 10], [-41, -14]] as const) instead(d, "x_souk", x, z, 1.9);
   at(d, "x_wheel", WHEEL[0], WHEEL[1], Math.PI / 4);
@@ -143,10 +175,10 @@ function sights(d: PlanDraft): void {
 function desert(d: PlanDraft): void {
   const area = d.areas.find((a) => a.name === "Desert"); if (!area) return;
   const b = polyBox(area.poly), dunes: [number, number, number][] = [];
-  const camp: Vec = [26, -61], camels: Vec[] = Array.from({ length: 7 }, (_, i) => [47 + i * 0.95, -55.4 - Math.sin(i * 0.6) * 0.5]);
-  for (let x = Math.max(b.x0, -40); x < 96; x += 3.6) for (let z = b.z1; z > -84; z -= 3.2) {
-    const q = hash2(Math.round(x * 3), Math.round(z * 5)), px = x + q * 2.4, pz = z + ((q * 7) % 1) * 1.8, [u, v] = uv(px, pz), s = 1 + ((q * 13) % 1) * 1.1;
-    if (Math.abs(u) > 64 || v < -76 || q > 0.8 || !inside(px, pz, area.poly) || !inside(px + 2.2, pz + 1.7, area.poly) || !inside(px - 2.2, pz + 1.7, area.poly)) continue;
+  const camp: Vec = [3, -58], camels: Vec[] = Array.from({ length: 7 }, (_, i) => [-26 + i * 0.95, -63.4 - Math.sin(i * 0.6) * 0.5]);
+  for (let x = Math.max(b.x0, -40); x < 96; x += 5) for (let z = b.z1 - 1.5; z > -98; z -= 4.4) {
+    const q = hash2(Math.round(x * 3), Math.round(z * 5)), px = x + q * 2.4, pz = z + ((q * 7) % 1) * 1.8, [u, v] = uv(px, pz), s = 1.3 + ((q * 13) % 1) * 1.1;
+    if (Math.abs(u) > 64 || v < -76 || q > 0.84 || !inside(px, pz, area.poly) || !inside(px + 2.2, pz + 1.7, area.poly) || !inside(px - 2.2, pz + 1.7, area.poly)) continue;
     if (Math.hypot(px - camp[0], pz - camp[1]) < 4.4 || camels.some((c) => Math.hypot(px - c[0], pz - c[1]) < 2.7)) continue;
     dunes.push([px, pz, s]);
   }
@@ -160,9 +192,9 @@ function finish(d: PlanDraft): void {
   // Palms and dry shade trees instead of leafy ones; gardens on sand.
   for (const p of d.props) if (p.kind === "tree" || p.kind === "tree2") { p.kind = p.seed < 0.74 ? "palm" : p.seed < 0.88 ? "tree" : "bush"; if (p.kind === "palm") p.s = Math.max(0.75, p.s); }
   for (const k of d.blocks) if ((k.ground === "lawn" && k.pattern !== "campus") || (k.pattern === "plots" && k.district !== "business" && k.district !== "shopping")) k.ground = "sand";
-  for (const l of d.lots) {
-    if (l.form === "villa" && l.seed < 0.5) { const x = l.x + (l.face ? 0 : l.w / 2 + 0.42), z = l.z + (l.face ? l.d / 2 + 0.42 : 0); if (d.shore(x, z) > 1 && !d.lots.some((o) => Math.abs(o.x - x) < o.w / 2 + 0.24 && Math.abs(o.z - z) < o.d / 2 + 0.24)) { keepOnly(d.props, (p) => Math.abs(p.x - x) + Math.abs(p.z - z) > 0.55); at(d, "pool", x, z, l.face ? 0 : Math.PI / 2, 0.6); } }
-  }
+  const pools: [number, number, number][] = [];
+  for (const l of d.lots) if (l.form === "villa" && l.seed < 0.5) { const x = l.x + (l.face ? 0 : l.w / 2 + 0.42), z = l.z + (l.face ? l.d / 2 + 0.42 : 0); if (d.shore(x, z) > 1 && !d.lots.some((o) => Math.abs(o.x - x) < o.w / 2 + 0.24 && Math.abs(o.z - z) < o.d / 2 + 0.24)) pools.push([x, z, l.face ? 0 : Math.PI / 2]); }
+  keepOnly(d.props, (p) => !pools.some(([x, z]) => Math.abs(p.x - x) + Math.abs(p.z - z) < 0.55)); for (const [x, z, rot] of pools) at(d, "pool", x, z, rot, 0.6);
   sights(d); palmIsland(d); beaches(d); boats(d); desert(d);
   fillGaps(d, { green: ["palm", "bush", "palm", "tree"], paved: ["palm", "palm", "bench", "bush"], chance: 0.42 });
 }
@@ -171,7 +203,7 @@ export const dubai: CitySpec = {
   city: "dubai",
   seed: 7105,
   w: 120, h: 144,
-  start: [-0.6, 1.6],
+  start: [-0.4, 1.4],
   grid: { x: [5.4, 6.8], z: [4.9, 5.9], street: 0.95, avenueEvery: 5, avenue: ROAD_W, crossEvery: 6, offset: [PALM.x, ROAD] },
   water: [
     { kind: "sea", poly: [...COAST.map(([x, z]) => g(x, z)), g(114, 150), g(-112, 150)], smooth: false },
@@ -182,7 +214,7 @@ export const dubai: CitySpec = {
   islands: [
     { poly: palmOutline(), ground: "sand", smooth: false },
     ...CRESCENTS.map(([a, b]) => ({ poly: crescent(a, b), ground: "sand" as const, smooth: false })),
-    ...ISLES.map(([x, z, rx, ry]) => ({ poly: ellipse(g(x, z), rx, ry, 0.6), ground: "sand" as const, smooth: false })),
+    ...ISLES.map(([x, z, rx, ry]) => ({ poly: ellipse(g(x, z), rx, ry, 0.6).filter((_, i) => i % 2 === 0), ground: "sand" as const, smooth: false })),
     { poly: ellipse(g(...SAIL), 3.7, 3.7), ground: "paving", smooth: false },
     { poly: ellipse(g(...WHEEL), 3.2, 3), ground: "paving", smooth: false },
   ],
@@ -205,25 +237,25 @@ export const dubai: CitySpec = {
     { district: "residential", at: g(84, 16), r: 1, floors: [1, 2], mix: { garden: 8, plaza: 0.3 } },
   ],
   parks: [
-    { poly: [g(-14, -14), g(0, -14), g(0, 5.5), g(-14, 5.5)], smooth: false, fit: true, ground: "plaza", trees: 13, species: ["palm", "palm", "bush"], name: "Downtown", pond: { at: g(...LAKE), rx: 4.7, ry: 3, turn: 0 } },
-    { poly: [g(19, -27), g(35, -27), g(35, -13), g(19, -13)], smooth: false, fit: true, trees: 44, species: ["palm", "palm", "tree", "bush", "flowers"], name: "Frame park", paths: [[g(20.4, -25), g(24, -21), g(27, -17.4), g(30, -14.4)], [g(33, -26), g(30.4, -22), g(27, -17.4), g(21, -14.6)]] },
-    { poly: [g(-62, -60), g(-30, -56), g(0, -52), g(24, -55), g(50, -49), g(72, -45), g(130, -40), g(130, -140), g(-62, -140)], smooth: false, fit: true, ground: "sand", trees: 3, species: ["bush", "palm", "bush"], name: "Desert" },
-    { poly: [g(-29, -44), g(-42, -44), g(-42, -29), g(-26, -29), g(-26, -40)], smooth: false, fit: true, trees: 26, species: ["palm", "bush", "bush"], name: "Lagoon" },
-    { poly: [g(-70, -14), g(-58, -14), g(-58, -26), g(-70, -26)], smooth: false, fit: true, trees: 40, species: ["palm", "tree", "bush"], name: "Oasis" },
+    { poly: [g(-14, -14), g(0, -14), g(0, 5.5), g(-14, 5.5)], smooth: false, fit: true, ground: "plaza", trees: 13, species: ["palm", "palm", "bush"], name: "Downtown", pond: { at: g(...LAKE), rx: 5.5, ry: 3.3, turn: 0 } },
+    { poly: [g(19, -27), g(35, -27), g(35, -13), g(19, -13)], smooth: false, fit: true, trees: 76, species: ["palm", "palm", "tree", "bush", "flowers"], name: "Frame park", paths: [[g(20.4, -25), g(24, -21), g(27, -17.4), g(30, -14.4)], [g(33, -26), g(30.4, -22), g(27, -17.4), g(21, -14.6)]] },
+    { poly: [g(-52, -60), g(-30, -56), g(0, -52), g(24, -53), g(26, -49), g(54, -46), g(54, -140), g(-52, -140)], smooth: false, fit: true, ground: "sand", trees: 3, species: ["bush", "palm", "bush"], name: "Desert" },
+    { poly: [g(-29, -44), g(-42, -44), g(-42, -29), g(-26, -29), g(-26, -40)], smooth: false, fit: true, trees: 70, species: ["palm", "bush", "tree", "bush"], name: "Lagoon" },
+    { poly: [g(-70, -14), g(-58, -14), g(-58, -26), g(-70, -26)], smooth: false, fit: true, trees: 84, species: ["palm", "palm", "tree", "bush"], name: "Oasis", pond: { at: g(-64, -20), rx: 2.6, ry: 1.6 } },
   ],
   areas: [
-    ...([[-4, 14.6], [23, 36], [40, 64.6], [71, 89]] as const).map(([a, b]) => ({ poly: strip(a, b, 2.7), ground: "sand" as const, lift: 0.07, name: "Beach" })),
+    ...([[-3.4, 33], [40, 64.6], [71, 90]] as const).map(([a, b]) => ({ poly: strip(a, b, 3.4), ground: "sand" as const, lift: 0.07, name: "Beach" })),
   ],
   boulevards: [
     { pts: [g(PALM.x, 17), g(PALM.x, PALM.top - 0.8)], width: 1.2, smooth: false },
-    ...([[-4, 15.4], [22, 36], [40, 64.6], [71, 90]] as const).map(([a, b]) => ({ pts: Array.from({ length: 13 }, (_, i) => { const x = a + ((b - a) * i) / 12; return g(x, coastAt(x) - 3.2); }), width: 0.8, kind: "promenade" as const, smooth: false })),
+    ...([[-3, 32], [40, 64.6], [71, 90]] as const).map(([a, b]) => ({ pts: Array.from({ length: 13 }, (_, i) => { const x = a + ((b - a) * i) / 12; return g(x, coastAt(x) - 3.7); }), width: 0.8, kind: "promenade" as const, smooth: false })),
   ],
   bridges: [
     { a: g(-41.6, ROAD), b: g(-33.4, ROAD), width: ROAD_W, style: "flat", name: "Creek bridge" },
     { a: g(-36.4, -11.6), b: g(-28, -11.6), width: 1.2, style: "flat", snap: true },
     { a: g(-46.4, 17.4), b: g(-37.6, 17.4), width: 1.1, style: "stone", snap: true },
-    { a: g(SAIL[0], 18), b: g(SAIL[0], 23.6), width: 1.3, style: "flat", name: "Causeway" },
-    { a: g(WHEEL[0], 24), b: g(WHEEL[0], 30.4), width: 1.1, style: "flat" },
+    { a: g(SAIL[0], 16.4), b: g(SAIL[0], 21.6), width: 1.3, style: "flat", name: "Causeway" },
+    { a: g(WHEEL[0], 27.4), b: g(WHEEL[0], 33.4), width: 1.1, style: "flat" },
     { a: g(48, 11), b: g(48, 17), width: 1.1, style: "arch", snap: true }, { a: g(60, 11), b: g(60, 17), width: 1.1, style: "arch", snap: true },
   ],
   landmarks: [

@@ -34,7 +34,7 @@ function hull(b: MeshBuilder, len: number, wid: number, h: number, side: string,
 function dune(b: MeshBuilder, s: number, seed: number): void {
   const n = 9, m = 8, at = (i: number, j: number): V3 => {
     const x = (i / n) * 2 - 1, z = (j / m) * 2 - 1, bend = 0.28 * Math.cos(x * 1.7 + seed), r = Math.min(1, x * x + z * z), k = z - bend + 0.18, side = k > 0 ? Math.exp(-k * 3.4) : Math.exp(k * 1.7);
-    return [x * 2.2 * s, Math.max(-0.03, 0.8 * s * side * (1 - r) ** 0.9 - 0.02), z * 1.75 * s];
+    return [x * 2.2 * s, Math.max(-0.03, 0.62 * s * side * (1 - r) ** 0.9 - 0.02), z * 1.75 * s];
   };
   b.paint("#f3d59b", "sand").surface(Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => at(i, m - j))), 4 * s, 3 * s);
 }
@@ -90,6 +90,8 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: Prop) => void>> = {
   x_station: (b) => { b.paint(WHITE, "shopfront").box(0, 0, 0.14, 1.5, 0.42, 0.42, { floors: 1, bay: 0.4, foot: 0 }); const L = 1.25, rows = curve(8, (t) => [0, 0.72 + Math.sin(t * Math.PI) * 0.62, Math.cos(t * Math.PI) * 0.42]); b.paint("#e3b04d", "metal").glow(0.45).surface(Array.from({ length: 9 }, (_, i) => { const x = (i / 8) * 2 - 1, k = Math.sqrt(1 - x * x * 0.72); return rows.map(([, y, z]) => [x * L, 0.72 + (y - 0.72) * k, z * (0.6 + 0.4 * k)] as V3); }).reverse(), 6, 6); b.paint(WARM, "plain").glow(1).box(0, 0.74, 0.32, 1.9, 0.14, 0.05, { foot: 0 }); },
   x_metro: (b) => { for (const x of [-1.02, 0, 1.02]) { b.paint("#f3f6f5", "plain").box(x, 0.98, 0, 0.98, 0.2, 0.22, { foot: 0 }); b.paint("#2f5566", "plain").glow(0.9).box(x, 1.05, 0, 0.9, 0.07, 0.226, { foot: 0 }); b.paint("#38b2bd", "plain").box(x, 1, 0, 0.985, 0.025, 0.228, { foot: 0 }); } },
   x_median: (b, { seed }) => { b.paint("#f1e5c9", "plain").box(0, -0.07, 0, 1.52, 0.09, 0.34, { foot: 0, top: { color: LAWN, layer: "grass" } }); datePalm(b, 0, 0, 0.78, seed, 0.02); b.detail("near").paint(seed > 0.5 ? "#e86f8c" : "#f5c74f", "leaf").box(0.5, 0.02, 0, 0.44, 0.05, 0.16, { foot: 0 }).detail("auto"); },
+  /** Round garden bed: lawn, a ring of flowers, three palms (2.8 units across). */
+  x_bed: (b, { s }) => { b.scale(s); b.paint("#f7ecd2", "plain").cyl(0, 0, 0, 1.4, 0.07, { seg: 26 }); b.paint(LAWN, "grass").cyl(0, 0.07, 0, 1.3, 0.012, { seg: 26 }); ring(1.12, 16).forEach(([x, z], i) => b.paint(["#e86f8c", "#f5c74f", "#fdf3dc"][i % 3]!, "leaf").cyl(x, 0.08, z, 0.1, 0.07, { r2: 0.05, seg: 6 })); for (const [x, z] of ring(0.52, 3, 0.4)) datePalm(b, x, z, 1.15, 0.5 + x * 0.5, 0.08); b.paint(WARM, "plain").glow(1).cyl(0, 0.08, 0, 0.09, 0.16, { seg: 8 }); },
   // ── Desert ──
   x_dune: (b, { s, seed }) => dune(b, s, seed * 3),
   x_camel: (b, { s, seed }) => {
@@ -157,7 +159,7 @@ export const dubai: CityStyle = {
   towers: { layers: ["dubai_fins", "dubai_fins", "dubai_balcony", "glass", "dubai_needle"], walls: ["#f4f6f0", "#e3eeee", "#fbf3df", "#d3e6ea", "#f1ddb0"], crowns: [WHITE, "#e3eeee", GOLD] },
   trim: WHITE,
   accents: ["#38b2bd", "#e6a944", "#d9674a", "#f3e6c8", "#2f8f98"],
-  ground: { asphalt: "#918c86", paving: "#efdcb6", plaza: "#f2e2c2", cobble: "#e2c594", lawn: "#b4cc7c", grass: "#a9c873", forest: "#92b468", sand: "#f3d9a3", dirt: "#dcb986", dock: "#d9c096", quay: "#e9cd9a", line: "#fdf6e6" },
+  ground: { asphalt: "#9a948b", paving: "#efdcb6", plaza: "#f2e2c2", cobble: "#e2c594", lawn: "#bccd86", grass: "#a9c873", forest: "#92b468", sand: "#f3d9a3", dirt: "#dcb986", dock: "#d9c096", quay: "#e9cd9a", line: "#fdf6e6" },
   leaves: { tree: ["#64874f", "#b2cb76"], tree2: ["#64874f", "#b2cb76"], cypress: ["#4f7a4f", "#86a95c"], palm: ["#4f8a4b", "#a6cb67"], pine: ["#4f7a4f", "#86a95c"], bush: ["#6f9450", "#b0cb70"] },
   water: { deep: "#0d86ab", shallow: "#5cdcd3" },
   sun: "#fff0d2",
