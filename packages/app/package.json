@@ -8,7 +8,7 @@
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "icons": "pwa-assets-generator"
+    "icons": "node ../city/tools/icon.mjs"
   },
   "dependencies": {
     "@b2b/art": "^0.0.1",

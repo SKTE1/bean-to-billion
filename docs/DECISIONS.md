@@ -347,3 +347,9 @@ Append-only. Each entry: date, decision, why.
 - **The bug.** Buying a building takes the first 20% from the whole group and moves only what is missing, so the property company often starts with an empty account. After that it had to pay the builders alone, could not, and the works stood still while the group had plenty of cash. Hotels and datacenters had the same fault.
 - **Now** the group helps with the weekly bill (`groupCovers`), without touching the credit line. Works only stop when all companies together cannot pay, and then the building, the overview and your desk say so.
 - **Hold − or + to keep going.** One tap is still one step; holding repeats it, faster and faster (`ui/Step.tsx`). It works for every − and + in the game: seats, opening hours, prices, budgets, staff. `packages/app/tools/hold.mjs` checks it with simulated touches.
+
+## v0.26.7 — A new app icon
+
+- **A cup with a town growing out of it**, each house higher than the last: from one café to the billion. It is drawn by the game's own 3D engine (`packages/city/tools/icon.mjs`), so it has the same colours, roofs and light as the map.
+- The files have new names, because an iPhone may keep an old picture for a name it knows. An icon that is already on a home screen never changes by itself; it has to be added again.
+- **A loaded backup is saved at once.** Before, it was only kept after your first action, so closing the app right after loading lost it.
