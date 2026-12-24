@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, cashBuffer, execLocked, resolveWeek, runCoo, type Executive, type ExecRole, type GameState } from "../src";
+import { ACCOUNTS, SEVERANCE_WEEKS, applyInstant, cashBuffer, execLocked, groupMoney, resolveWeek, runCoo, type Executive, type ExecRole, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -47,6 +47,26 @@ describe("C-suite", () => {
     expect(on.entities.co1!.creditLine!.drawn).toBeLessThan(off.creditLine!.drawn / 2);
     expect(on.entities.co1!.ledger.cash).toBeGreaterThan(cashBuffer(on));
     expect(sum(on)).toBe(0);
+  });
+
+  it("CFO takes credit for bills you can't pay, only when you ask and never for a purchase", () => {
+    const s = structuredClone(play(20).state) as GameState, co = s.entities.co1!;
+    s.executives.cfo = exec("cfo");
+    co.ledger.fixed_assets += co.ledger.cash + 5_000_00; co.ledger.cash = -5_000_00;
+    co.creditLine = { limit: 2_000_000_00, drawn: 0, annualRate: 0.08 };
+    const off = resolveWeek(s, []).state;
+    expect([off.entities.co1!.creditLine!.drawn, groupMoney(off) < 0]).toEqual([0, true]);
+    const asked = applyInstant(s, [{ type: "setExecPolicy", cfoBorrow: true }]).state, r = resolveWeek(asked, []), on = r.state;
+    expect(on.entities.co1!.creditLine!.drawn).toBeGreaterThan(0);
+    expect(groupMoney(on)).toBeGreaterThanOrEqual(0);
+    expect(on.entities.co1!.weeksInsolvent).toBe(0);
+    expect(r.report.news.some((n) => n.text.includes("from the credit line"))).toBe(true);
+    expect(sum(on)).toBe(0);
+    // What you can spend stays the balance.
+    expect(applyInstant(asked, [{ type: "hireExecutive", role: "coo", candidateId: "x" } as never]).state.entities.co1!.creditLine!.drawn).toBe(0);
+    // A full line is not stretched.
+    asked.entities.co1!.creditLine!.limit = 1_000_00;
+    expect(resolveWeek(asked, []).state.entities.co1!.creditLine!.drawn).toBeLessThanOrEqual(resolveWeek(asked, []).state.entities.co1!.creditLine!.limit + 1_000_00);
   });
 
   it("COO upgrades the machine where queues are too long", () => {

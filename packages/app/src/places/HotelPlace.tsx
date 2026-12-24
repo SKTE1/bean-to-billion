@@ -8,7 +8,7 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
-import { BidsCard, SoldNote } from "../components/BidsCard";
+import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { pct, usd0 } from "../lib/format";
@@ -57,7 +57,7 @@ export function HotelsPlace() {
       <Glance tone="violet" items={[{ label: "Worth", value: usdShort(hotelsValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.rev)} sales` }, { label: "Rooms full", value: live.length ? pct(full) : "–", sub: "last week" }]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["land", "Buy land", plural(plots.length, "plot")], ["money", "Who runs it", crewCount(game.executives, ["cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
-        <BidsCard kind="hotels" />
+        <SaleCard kind="hotels" />
         <Alerts list={alerts} />
         {list.length ? <div className="card lines">{list.map((h) => { const k = week(h); return (
           <Item key={h.id} icon={h.status === "land" ? "land" : h.status === "building" ? "crane" : "hotel"} tone={h.status === "open" ? "violet" : "gold"} title={<>{h.name} {h.status !== "land" && <Stars n={h.stars} />}</>}

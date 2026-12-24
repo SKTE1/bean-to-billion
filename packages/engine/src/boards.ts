@@ -902,6 +902,9 @@ export function requestItem(s: GameState, companyId: string, kind: string): stri
   return null;
 }
 
+/** Does an open meeting wait for your vote? Selling a whole company is always yours to decide, also when other meetings go on without you. */
+export const waitsForYou = (b: CompanyBoard): boolean => !!b.meeting && (!b.autoVote || b.meeting.decisions.some((d) => d.kind === "buyout"));
+
 /** Weekly: open meetings when due, let late ones decide without you. */
 export function allBoards(s: GameState): CompanyBoard[] {
   return [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active").map((x) => x.board), ...Object.values(s.exchange?.companies ?? {}).map((x) => x.board)];
@@ -923,7 +926,7 @@ export function runBoards(s: GameState, say: Say): void {
     const absent = (!!st || !!lcb) && yourSeats(s, board.companyId) === 0;
     if (board.meeting) {
       board.meeting.weeksLeft -= 1;
-      if (absent || board.autoVote || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
+      if (absent || !waitsForYou(board) || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
       continue;
     }
     if (ownPrivate(s, board.companyId)) continue;

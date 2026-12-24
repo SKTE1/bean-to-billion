@@ -13,14 +13,14 @@ import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "
 import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyState } from "./property";
 import type { FacilityId, Hotel, HotelDesign, HotelPatch, HotelState } from "./hotel";
 import type { AiPatch, AiState, RunSize } from "./ai";
-import type { CompanyBid, SoldCompany } from "./bids";
+import type { CompanyBid, GroupKind, SoldCompany } from "./bids";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 37;
+export const SCHEMA_VERSION = 38;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -313,7 +313,8 @@ export interface Investor {
 }
 
 export type ResearchId = "barista_academy" | "loyalty_app" | "roasting" | "direct_trade" | "bottled_cold_brew";
-export type Origin = "colombia" | "ethiopia" | "vietnam" | "brazil";
+export type Origin = "vietnam" | "brazil" | "india" | "colombia" | "guatemala" | "peru" | "ethiopia" | "rwanda" | "panama";
+export type FarmTrait = "river" | "drying" | "machines" | "young" | "hurry";
 
 export interface Plantation {
   id: string;
@@ -323,7 +324,13 @@ export interface Plantation {
   price: Cents;
   lastHarvestKg: number;
   lastHarvestWeek: number | null;
+  name?: string;
+  trait?: FarmTrait;
+  /** A farm from before every country had its own bean: until this week you get back what you paid. */
+  fullPriceUntil?: number;
 }
+/** A farm for sale. */
+export interface FarmOffer { id: string; origin: Origin; name: string; hectares: number; trait: FarmTrait | null; price: Cents; until: number }
 
 /** A member of the C-suite. Their skill scales company-wide effects. */
 export interface Executive {
@@ -671,7 +678,7 @@ export interface GameState {
   /** Share of revenue the CMO spends on marketing. */
   cmoBudgetPct: number;
   /** Your instructions to the C-suite. */
-  execPolicy: { cfoBufferWeeks: number; /** The CFO pays credit and loans back early with cash above that. Off unless you ask: it is your balance. */ cfoRepay?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
+  execPolicy: { cfoBufferWeeks: number; /** The CFO pays credit and loans back early with cash above that. Off unless you ask: it is your balance. */ cfoRepay?: boolean; /** The CFO draws credit when the balance falls below zero. Off unless you ask. */ cfoBorrow?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
   ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; dividendsPaid: Cents };
   /** Board per company with outside shareholders (your own company always has one). */
@@ -711,6 +718,8 @@ export interface GameState {
   aiMarketFloor?: Cents;
   /** Open bids from outside buyers for your group companies: any number at once. */
   bids?: CompanyBid[];
+  /** Group companies you put up for sale, and since which week. */
+  onSale?: Partial<Record<GroupKind, number>>;
   /** Group companies you sold. */
   sold?: SoldCompany[];
   buildings?: Record<string, Building>;
@@ -726,7 +735,7 @@ export interface GameState {
   /** A milestone to celebrate, and the highest one you had. */
   party?: { mark: Cents; week: number };
   topMark?: Cents;
-  supply: { shelves?: import("./shelves").Shelves; roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
+  supply: { shelves?: import("./shelves").Shelves; roastery: Roastery | null; farms: Plantation[]; forSale: FarmOffer[]; /** The list of farms has been opened once. */ farmsOpen?: boolean; greenIndex: number; /** Green beans of your own farms that wait for the roastery, in kilos. */ green: Record<BeanTier, number>; coverage: number; /** The part of each kind you roast that comes from your own farms, 0..1. */ ownShare: Record<BeanTier, number> };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
   applicants: Applicant[];
   managerCandidates: ManagerCandidate[];
@@ -857,6 +866,7 @@ export type Decision =
   | { type: "buildDatacenter"; city: CityId; gpus: number }
   | { type: "answerDeal"; dealId: string; accept: boolean }
   | { type: "answerBid"; bidId: string; accept: boolean }
+  | { type: "offerCompany"; kind: GroupKind; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   /** Someone did you wrong: what do you do about it? */
   | { type: "answerCase"; caseId: string; how: CaseAnswer }
@@ -868,9 +878,9 @@ export type Decision =
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }
   | { type: "upgradeRoastery"; track: RoastTrack }
-  | { type: "buyPlantation"; origin: Origin }
+  | { type: "buyPlantation"; offerId: string }
   | { type: "sellPlantation"; farmId: string }
-  | { type: "setExecPolicy"; cfoBufferWeeks?: number; cfoRepay?: boolean; cooBudgetQuarter?: Cents };
+  | { type: "setExecPolicy"; cfoBufferWeeks?: number; cfoRepay?: boolean; cfoBorrow?: boolean; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
   label: string;

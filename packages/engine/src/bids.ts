@@ -48,47 +48,66 @@ export function groupCoValue(s: GameState, k: GroupKind): Cents {
 }
 export const bidsFor = (s: GameState, k: GroupKind) => (s.bids ?? []).filter((b) => b.kind === k).sort((a, b) => b.price - a.price);
 
-/** How keen buyers are, per buyer per week. */
-function appetite(s: GameState, k: GroupKind): number {
-  if (k === "ai") {
-    const m = bestModel(s);
-    const top = Math.max(0, ...(s.ai?.rivals ?? []).map((r) => r.score));
-    if (!m) return 0;
-    return 0.002 + Math.max(0, 0.012 - Math.max(0, top - m.score) * 0.0015);
-  }
-  return 0.003;
+/** Buyers want to see a full year of a company, and look from this value. */
+const SEE_WEEKS = 52, FROM_VALUE = 5_000_000_00;
+/** Did you put this company up for sale? Only then somebody makes an offer. */
+export const onSale = (s: GameState, k: GroupKind): boolean => s.onSale?.[k] !== undefined && !!groupCompanyId(s, k);
+/** Why no offer can come yet, for a company that is up for sale. */
+export function saleWaits(s: GameState, k: GroupKind): { weeks: number } | { value: Cents } | null {
+  const age = s.week - founded(s, k);
+  return age < SEE_WEEKS ? { weeks: SEE_WEEKS - age } : groupCoValue(s, k) < FROM_VALUE ? { value: FROM_VALUE } : null;
+}
+/** Up for sale, or not any more: then open offers are off the table too. */
+export function setOnSale(s: GameState, k: GroupKind, on: boolean): string | null {
+  if (!groupCompanyId(s, k)) return "You don't have that company.";
+  const next = { ...s.onSale };
+  if (on) next[k] = next[k] ?? s.week;
+  else { delete next[k]; s.bids = (s.bids ?? []).filter((b) => b.kind !== k); }
+  s.onSale = next;
+  return null;
 }
 
+/** Chance that some buyer calls in a week. A lab without a good model gets fewer calls. */
+function appetite(s: GameState, k: GroupKind): number {
+  if (k !== "ai") return 0.3;
+  const m = bestModel(s), top = Math.max(0, ...(s.ai?.rivals ?? []).map((r) => r.score));
+  return m ? 0.15 + Math.max(0, 0.25 - Math.max(0, top - m.score) * 0.03) : 0.08;
+}
+/** What a first offer is, as part of the value, and where a bidding war ends. You came to them, so it is around what the company is worth. */
+const OFFER: Record<"ai" | "other", { from: number; to: number; most: number }> = { ai: { from: 0.95, to: 1.3, most: 1.5 }, other: { from: 0.9, to: 1.12, most: 1.25 } };
+
 /**
- * Every buyer decides on its own whether to bid: there is no cap on how many
- * bid at once. A bid that comes in while others are open tops the best one.
+ * Only for a company you put up for sale. Every buyer decides on its own whether to bid: there is no cap on how
+ * many bid at once. A bid that comes in while others are open tops the best one.
  */
 export function tickBids(s: GameState, rng: Rng, say: Say): void {
   s.bids = (s.bids ?? []).filter((b) => b.expires >= s.week && groupCompanyId(s, b.kind));
   for (const k of GROUP_KINDS) {
     const id = groupCompanyId(s, k);
     const e = id ? s.entities[id] : undefined;
-    if (!e || e.bankrupt || s.week - founded(s, k) < 52) continue;
+    if (!e || e.bankrupt || !onSale(s, k) || saleWaits(s, k)) continue;
     const value = groupCoValue(s, k);
-    if (value < 5_000_000_00) continue;
-    const p = appetite(s, k);
+    const p = appetite(s, k) / BUYERS[k].length;
     for (const buyer of BUYERS[k]) {
       if (s.bids.some((b) => b.kind === k && b.buyer === buyer.name)) continue;
       if (!rng.chance(p)) continue;
-      const best = bidsFor(s, k)[0]?.price ?? 0;
-      const [lo, hi] = k === "ai" ? [1.25, 1.7] : [1.05, 1.4];
-      const raw = Math.max(value * rng.range(lo, hi), best * rng.range(1.03, 1.12));
+      const best = bidsFor(s, k)[0]?.price ?? 0, o = OFFER[k === "ai" ? "ai" : "other"];
+      const raw = Math.max(value * rng.range(o.from, o.to), Math.min(best * rng.range(1.03, 1.12), value * o.most));
       const price = Math.round(raw / 100_000_00) * 100_000_00;
+      if (best && price <= best) continue;
       s.bids.push({ id: `bid${s.nextId++}`, kind: k, buyer: buyer.name, icon: buyer.icon, price, week: s.week, expires: s.week + 4 });
       const n = bidsFor(s, k).length;
       say(`💰 ${buyer.name} offers ${fmt(price)} for ${e.name}${n > 1 ? ` (${n} bids now)` : ""}.`, "good", {
         headline: n > 1 ? `Bidding war for ${e.name}` : `${buyer.name} bids for ${e.name}`,
-        body: `${fmt(price)} for your ${LABEL[k]}, ${Math.round((price / Math.max(1, value) - 1) * 100)}% over what it's worth. ${n > 1 ? `${n} buyers are now bidding.` : "Four weeks to answer."}`,
+        body: `${fmt(price)} for your ${LABEL[k]}, ${over(price, value)}. ${n > 1 ? `${n} buyers are now bidding.` : "Four weeks to answer."}`,
         company: e.name, logo: { icon: "💰", color: "#5b3fb0" }, tag: "Bid", badge: "you", section: "coffee", importance: 90 + Math.min(6, n), kind: "sale",
       });
     }
   }
 }
+
+/** "8% over what it's worth". */
+export const over = (price: Cents, value: Cents): string => { const p = Math.round((price / Math.max(1, value) - 1) * 100); return p === 0 ? "just what it's worth" : `${Math.abs(p)}% ${p > 0 ? "over" : "under"} what it's worth`; };
 
 /** What you put into the company and get back untaxed. */
 const paidIn = (co: Entity, e: Entity): Cents => Math.min(Math.max(0, co.ledger.investments), Math.max(0, -e.ledger.equity_capital));
@@ -124,6 +143,7 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
   }
   if (bid.kind === "hotels") { s.hotelGroup = undefined; s.hotels = {}; }
   s.bids = s.bids!.filter((b) => b.kind !== bid.kind);
+  if (s.onSale) delete s.onSale[bid.kind];
   s.sold = [...(s.sold ?? []), { kind: bid.kind, name: e.name, buyer: bid.buyer, price: bid.price, week: s.week }];
   say(`💰 ${e.name} is sold to ${bid.buyer} for ${fmt(bid.price)}.${tax ? ` After ${fmt(tax)} of tax you keep ${fmt(bid.price - tax)}.` : ""}`, "good", {
     headline: `${bid.buyer} buys ${e.name}`, body: `${co.name} receives ${fmt(bid.price)} for its ${LABEL[bid.kind]}${tax ? ` and pays ${fmt(tax)} of tax on the profit` : ""}.`, company: co.name,

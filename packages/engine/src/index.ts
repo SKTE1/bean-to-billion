@@ -34,6 +34,7 @@ export * from "./startups";
 export * from "./exchange";
 export * from "./marketNews";
 export * from "./supply";
+export * from "./farms";
 export * from "./roastery";
 export * from "./data/rivals";
 export * from "./ipo";

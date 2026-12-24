@@ -10,6 +10,8 @@ import { covenantAtRisk } from "./execDuties";
 import { covenantLimit, leverageRatio } from "./credit";
 import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
+import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
+import { waitsForYou } from "./boards";
 import { groupMoney, pursesOf } from "./groupCash";
 import type { GameState } from "./types";
 
@@ -22,6 +24,7 @@ export type InboxLink =
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" }
+  | { kind: GroupKind }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
 
 export interface InboxItem {
@@ -75,6 +78,13 @@ export function inboxItems(s: GameState): InboxItem[] {
   const calls = s.franchise?.auto ? 0 : s.franchise?.applicants.length ?? 0;
   if (calls) out.push({ id: "partners", priority: "opportunity", icon: "🤝", title: calls === 1 ? "Someone wants to open a café with your name" : `${calls} people want to open cafés with your name`, text: "Look at who they are and say yes or no.", link: { kind: "office", dept: "franchise" } });
   for (const [city, x] of Object.entries(s.supply?.shelves ?? {})) if (x && x.short >= 2) out.push({ id: `shelf:${city}`, priority: "urgent", icon: "🛒", title: `Half-empty shelves at ${SUPERMARKETS[city as keyof typeof SUPERMARKETS].name}`, text: `They stop with your coffee after ${SHELF_PATIENCE - x.short} more week${SHELF_PATIENCE - x.short === 1 ? "" : "s"}. Make the roastery bigger, or stop somewhere.`, link: { kind: "office", dept: "supply" } });
+  // Someone wants to buy one of your companies: the page of that company has the buttons.
+  for (const k of GROUP_KINDS) {
+    const bids = bidsFor(s, k), e = s.entities[groupCompanyId(s, k) ?? ""], left = Math.max(0, Math.min(...bids.map((b) => b.expires)) - s.week);
+    if (bids.length && e) out.push({ id: `bid:${k}`, priority: "urgent", icon: "💰", title: `${bids.length > 1 ? `${bids.length} buyers want` : `${bids[0]!.buyer} wants`} ${e.name}`, text: `The ${bids.length > 1 ? "best offer" : "offer"} is ${(bids[0]!.price / 1e8).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 1 })}M. Sell or say no ${left < 1 ? "this week" : `within ${left} week${left === 1 ? "" : "s"}`}.`, link: { kind: k } });
+  }
+  // Every country got its own bean: tell the people who already had farms.
+  if ((s.supply?.farms ?? []).some((f) => (f.fullPriceUntil ?? 0) - s.week > 20)) out.push({ id: "beans", priority: "opportunity", icon: "🌱", title: "Every country now grows its own bean", text: "Your farms only help with the kind they grow. For now you can sell them for what you paid.", link: { kind: "office", dept: "supply" } });
   // What is possible now and was not before.
   if (!s.franchise && s.shops && !franchiseBlocked(s)) out.push({ id: "franchise", priority: "info", icon: "🤝", title: "Your name is worth money", text: "Others can open cafés under your name and pay you every week.", link: { kind: "office", dept: "franchise" } });
   if (!Object.keys(s.supply?.shelves ?? {}).length && s.cities.some((c) => !shelfBlocked(s, c))) out.push({ id: "shelves", priority: "info", icon: "🛒", title: "Supermarkets can sell your coffee", text: "Your roastery is ready for it.", link: { kind: "office", dept: "supply" } });
@@ -142,7 +152,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
 
   // ── Info ──
-  for (const b of [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active" && (x.shareholders[s.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).map((x) => x.board)]) if (b.meeting && !b.autoVote) out.push({ id: `board:${b.meeting.id}`, priority: "urgent", icon: "🏛️", title: `${b.meeting.title}: ${b.meeting.decisions.length} to vote on`, text: `${b.meeting.decisions.map((d) => d.question).join(" · ")} Votes without you in ${b.meeting.weeksLeft} week${b.meeting.weeksLeft === 1 ? "" : "s"}.`, link: s.startups?.[b.companyId] ? { kind: "startup", startupId: b.companyId } : { kind: "office", dept: "owners" } });
+  for (const b of [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active" && (x.shareholders[s.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).map((x) => x.board)]) if (b.meeting && waitsForYou(b)) out.push({ id: `board:${b.meeting.id}`, priority: "urgent", icon: "🏛️", title: `${b.meeting.title}: ${b.meeting.decisions.length} to vote on`, text: `${b.meeting.decisions.map((d) => d.question).join(" · ")} Votes without you in ${b.meeting.weeksLeft} week${b.meeting.weeksLeft === 1 ? "" : "s"}.`, link: s.startups?.[b.companyId] ? { kind: "startup", startupId: b.companyId } : { kind: "office", dept: "owners" } });
   for (const o of s.ownership?.offers ?? []) out.push({ id: `offer:${o.id}`, priority: "opportunity", icon: "💼", title: `${o.name} wants to invest`, text: `${Math.round(o.amount / 100).toLocaleString("en-US")} USD for ${Math.round(o.stake * 100)}% · ${o.boardSeat ? "board seat" : "no board seat"} · ${o.weeksLeft} wk left`, link: { kind: "office", dept: "owners" } });
   for (const id of RESEARCH_IDS) if (s.research?.done[id] === last) out.push({ id: `rnd:${id}`, priority: "info", icon: "🧪", title: `Research done: ${RESEARCH[id].label}`, text: RESEARCH[id].what, link: { kind: "office", dept: "rnd" } });
   const rated = co.credit?.history.at(-1);

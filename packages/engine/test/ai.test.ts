@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -61,16 +61,25 @@ describe("AI lab", () => {
     const crammed = structuredClone(s); crammed.ai!.gpusRented = 60_000;
     expect(aiValue(crammed)).toBeLessThan(aiValue(s));
     expect(sum(s)).toBe(0);
-    // Any number of buyers can bid at once; bids keep coming while you hold out.
+    // Nobody calls before you put it up for sale, and then any number of buyers can bid at once.
+    for (let i = 0; i < 30; i++) s = resolveWeek(s, []).state;
+    expect(s.bids ?? []).toEqual([]);
+    s = applyInstant(s, [{ type: "offerCompany", kind: "ai", on: true }]).state;
+    expect(saleWaits(s, "ai")).toBeNull();
     let open = 0;
     for (let i = 0; i < 300 && open < 2; i++) { s = resolveWeek(s, []).state; open = Math.max(open, bidsFor(s, "ai").length); }
     expect(open).toBeGreaterThanOrEqual(2);
+    // Take it off the market and the offers are gone.
+    const off = applyInstant(s, [{ type: "offerCompany", kind: "ai", on: false }]).state;
+    expect([bidsFor(off, "ai").length, onSale(off, "ai")]).toEqual([0, false]);
     const bid = bidsFor(s, "ai")[0]!;
+    expect(bid.price).toBeLessThan(groupCoValue(s, "ai") * 1.8);
     const cash = s.entities[s.mainCompanyId]!.ledger.cash, keeps = bidLeaves(s, bid);
     s = applyInstant(s, [{ type: "answerBid", bidId: bid.id, accept: true }]).state;
     expect(bidsFor(s, "ai").length).toBe(0);
     expect(s.sold?.at(-1)?.buyer).toBe(bid.buyer);
     expect(s.ai).toBeUndefined();
+    expect(s.onSale?.ai).toBeUndefined();
     expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(cash + bid.price - keeps.tax); // the tax is paid on the spot, not as a surprise next week
     expect(keeps.tax).toBeGreaterThan(0);
     expect(keeps.left).toBe(bid.price - keeps.tax - keeps.cash);

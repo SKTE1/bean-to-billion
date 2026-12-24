@@ -128,3 +128,20 @@ Fees, four years, the company with 82 cafés, measured before the size of the ch
 | 5%, after two years 10% | 81 | $3.7M | $8.9M |
 
 All ten supermarkets need a roastery of about 18,000 kg a week next to 80 cafés, and then bring about $43K a week. The fees for all ten are about $830K together.
+
+## Coffee farms (v0.32.0, 2026-12-24)
+
+A company with 82 cafés, a coffee factory and ten supermarkets, $40M extra to spend, three years (`f_shot`, seed 11). Profit in the third year:
+
+| Buys | Farms | Spent | Own beans (blend / specialty / single) | Profit |
+| --- | --- | --- | --- | --- |
+| nothing | 0 | $0 | 0 / 0 / 0% | $18.1M |
+| only Vietnam | 9 | $5.1M | 75 / 0 / 0% | $17.7M |
+| every blend farm | 78 | $46.0M | 100 / 0 / 0% | $16.2M |
+| what pays back within 4.5 years | 29 | $20.6M | 100 / 100 / 100% | $21.2M |
+
+Every country pays back in about three years in normal weather when you roast all of it, and in more than nine when you sell it at the farm. Before this version a farm in Vietnam paid back in one year whatever you roasted.
+
+## Offers for a company you put up for sale (v0.32.0)
+
+400 tries of a year per company (`away3`): the first offer comes after 3 weeks (9 at the slow end) for hotels, properties and restaurants, and is about 103% of the value. For a lab it takes 5 weeks (16) and is about 113%. Waiting a whole year brings the best offer to 125% and 133%.

@@ -8,7 +8,7 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
-import { BidsCard, SoldNote } from "../components/BidsCard";
+import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { SightNote } from "../components/SightNote";
@@ -63,7 +63,7 @@ export function PropertyPlace() {
       <Glance tone="teal" items={[{ label: "Worth", value: usdShort(propertyValue(game)), sub: debt ? `after ${usdShort(debt)} debt` : "no debt" }, { label: "Rent last week", value: usdShort(rent), sub: <><span className={goodBad(noi)}>{usdShort(noi)}</span> after costs</> }, { label: "Let", value: let_.length ? pct(full) : "–", sub: "of your space" }]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", list.length], ["buy", "For sale", forSale.length + plots.length], ["money", "Mortgage", debt ? usdShort(debt) : "none"]]} />
       {tab === "mine" && <section className="stack">
-        <BidsCard kind="property" />
+        <SaleCard kind="property" />
         <Alerts list={alerts} />
         {list.length ? <div className="card lines">{list.map((b) => { const h = week(b); return (
           <Item key={b.id} {...look(b)} title={<>{b.name}{b.forSale && <> <span className="badge gold">for sale</span></>}</>} onClick={() => go(b)}

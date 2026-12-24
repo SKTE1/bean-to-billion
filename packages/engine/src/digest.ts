@@ -1,7 +1,7 @@
 import type { Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { SEGMENT_IDS } from "./data/segments";
-import { ownPrivate, yourSeats } from "./boards";
+import { ownPrivate, waitsForYou, yourSeats } from "./boards";
 import { liveCases, myCases } from "./cases";
 import { ratingOf } from "./credit";
 import { staffGap } from "./duties";
@@ -34,7 +34,7 @@ export interface WeekDigest {
 export type DigestLink =
   | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
-  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" }
+  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
 
 export type Mood = "great" | "good" | "steady" | "down" | "loss";
@@ -298,7 +298,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     const name = st?.name ?? lc?.name ?? e?.name;
     if (!name) continue;
     const link: DigestLink = st ? { kind: "startup", startupId: st.id } : lc ? { kind: "listed", listedId: lc.id } : { kind: "office", dept: "owners" };
-    if (b.meeting) add(done(b.meeting.weeksLeft), "vote", `Vote for ${name}`, `${cap(n(b.meeting.decisions.length, "decision"))} on the table. After this week it goes without you.`, { needsYou: !b.autoVote, link });
+    if (b.meeting) add(done(b.meeting.weeksLeft), "vote", `Vote for ${name}`, `${cap(n(b.meeting.decisions.length, "decision"))} on the table. After this week it goes without you.`, { needsYou: waitsForYou(b), link });
     else if (!ownPrivate(s, b.companyId)) add(b.nextMeetingWeek, "vote", `Board meeting of ${name}`, b.autoVote ? "Management votes for you." : "Your vote counts.", { link });
   }
   // Your shares: their results, and stories that end soon.
@@ -310,7 +310,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (f.phase !== "closed") add(f.closeBy, "fund", `${f.name} closes`, "Everything left is sold and paid out.", { link: { kind: "funds" } });
   }
   for (const o of s.ownership?.offers ?? []) add(done(o.weeksLeft), "handshake", `Offer of ${o.name} runs out`, `For ${pct(o.stake)} of ${co.name}.`, { amount: o.amount, needsYou: true, link: { kind: "office", dept: "owners" } });
-  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: "office", dept: "owners" } });
+  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: b.kind } });
 
   // People, law and contracts.
   for (const o of s.poachOffers ?? []) add(done(o.weeksLeft), "mail", `${o.chainName} wants ${o.managerName}`, s.executives?.chro ? "Your people officer answers this." : `Match ${Math.round(o.raise * 100)}% more pay, or they leave.`, { needsYou: !s.executives?.chro, link: { kind: "shop", shopId: o.shopId } });

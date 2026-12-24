@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, RESEARCH, ROAST_LOSS, farmOutlook, nextHarvestWeek, applyInstant, ROAST_SIZE, ROAST_TRACKS, bestRoastUpgrade, farmPrice, migrateState, resolveWeek, roastTop, roastUpgrade, roasteryBuildCost, roasteryFixedWeek, roasteryWeek, unitCosts, type GameState,
+  ACCOUNTS, RESEARCH, ROAST_LOSS, ORIGINS, ORIGIN_IDS, farmOutlook, farmPromise, tickFarmMarket, applyInstant, ROAST_SIZE, ROAST_TRACKS, bestRoastUpgrade, migrateState, resolveWeek, roastTop, roastUpgrade, roasteryBuildCost, roasteryFixedWeek, roasteryWeek, unitCosts, type GameState, type Origin, type Plantation,
 } from "../src";
 import { play } from "./helpers";
 
@@ -109,40 +109,85 @@ describe("roastery", () => {
   });
 });
 
-describe("plantations", () => {
-  it("cost money weekly and bring in a harvest once a year", () => {
-    let s = done(hq(), "roasting", "direct_trade");
-    expect(applyInstant(hq(), [{ type: "buyPlantation", origin: "brazil" }]).warnings[0]).toMatch(/direct trade/);
-    s = applyInstant(s, [{ type: "buyPlantation", origin: "brazil" }]).state;
-    expect(s.supply.farms).toHaveLength(1);
-    expect(s.entities.co1!.ledger.fixed_assets).toBeGreaterThanOrEqual(farmPrice("brazil"));
-    for (let i = 0; i < 80 && !s.supply.farms[0]!.lastHarvestWeek; i++) s = resolveWeek(s, []).state;
-    expect(s.supply.farms[0]!.lastHarvestKg).toBeGreaterThan(20_000);
-    expect(s.news.some((n) => n.text.includes("harvest"))).toBe(true);
+describe("coffee farms", () => {
+  const farmer = (n = 4) => { const s = done(hq(n), "roasting", "direct_trade"); s.supply.farmsOpen = undefined; tickFarmMarket(s); return s; };
+  const land = (origin: Origin, hectares = 40, boughtWeek = 0): Plantation => ({ id: `f_${origin}_${hectares}`, origin, hectares, boughtWeek, price: 100_000_00, lastHarvestKg: 0, lastHarvestWeek: null });
+
+  it("are bought from a list that changes, not made to order", () => {
+    let s = farmer();
+    expect(applyInstant(hq(), [{ type: "buyPlantation", offerId: "x" }]).warnings[0]).toMatch(/direct trade/);
+    expect(s.supply.forSale).toHaveLength(5);
+    expect(new Set(s.supply.forSale.map((x) => ORIGINS[x.origin].tier)).size).toBe(3);
+    const first = s.supply.forSale[0]!;
+    s = applyInstant(s, [{ type: "buyPlantation", offerId: first.id }]).state;
+    expect(s.supply.farms[0]).toMatchObject({ origin: first.origin, name: first.name, hectares: first.hectares });
+    expect(s.supply.forSale).toHaveLength(4);
+    expect(applyInstant(s, [{ type: "buyPlantation", offerId: first.id }]).warnings[0]).toMatch(/no longer for sale/);
+    expect(sum(s)).toBe(0);
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) { s.week++; tickFarmMarket(s); expect(s.supply.forSale.length).toBeLessThanOrEqual(5); expect(s.supply.forSale.every((x) => x.until > s.week)).toBe(true); s.supply.forSale.forEach((x) => seen.add(x.id)); }
+    expect(seen.size).toBeGreaterThan(12);
+    expect(seen.size).toBeLessThan(40);
+  });
+
+  it("cost money weekly and bring in a harvest once a year, in the week that was promised", () => {
+    let s = farmer();
+    s.supply.farms = [land("brazil"), land("vietnam"), land("vietnam", 20)];
+    for (let n = 0; n < 3; n++) {
+      const next = farmOutlook(s).next!;
+      while (s.week <= next.week) { expect(s.supply.farms.some((f) => f.lastHarvestWeek === next.week)).toBe(false); s = resolveWeek(s, []).state; }
+      expect([...new Set(s.supply.farms.filter((f) => f.lastHarvestWeek === next.week).map((f) => f.origin))]).toEqual(next.origins);
+      expect(s.news.some((x) => x.week === next.week && x.text.includes("harvest"))).toBe(true);
+    }
+    // One country has one kind of weather, for all its farms.
+    const [, a, b] = s.supply.farms;
+    expect(a!.lastHarvestKg / 40).toBeCloseTo(b!.lastHarvestKg / 20, -1);
     expect(sum(s)).toBe(0);
   });
 
-  it("tells beforehand when the next harvest comes, and it comes that week", () => {
-    let s = done(hq(), "roasting", "direct_trade");
-    s = applyInstant(s, [{ type: "buyPlantation", origin: "brazil" }, { type: "buyPlantation", origin: "vietnam" }]).state;
-    for (let n = 0; n < 3; n++) {
-      const next = farmOutlook(s).next!;
-      expect(next.week).toBe(Math.min(...s.supply.farms.map((f) => nextHarvestWeek(f, s.week))));
-      while (s.week <= next.week) { expect(s.supply.farms.some((f) => f.lastHarvestWeek === next.week)).toBe(false); s = resolveWeek(s, []).state; }
-      expect(s.supply.farms.filter((f) => f.lastHarvestWeek === next.week).map((f) => f.origin)).toEqual(next.origins);
+  it("only help with the kind of bean they grow", () => {
+    const s = applyInstant(farmer(), [{ type: "buildRoastery", city: "lisbon" }]).state, none = roasteryWeek(s, s.supply.roastery!);
+    expect(none.use.specialty).toBeCloseTo(none.cafesKg + none.soldKg, 6);
+    s.supply.green.commodity = 1e6;
+    expect(roasteryWeek(s, s.supply.roastery!).net).toBe(none.net);
+    s.supply.green.specialty = 1e6;
+    expect(roasteryWeek(s, s.supply.roastery!).net).toBeGreaterThan(none.net);
+    const vietnam = farmPromise(s, { origin: "vietnam", hectares: 10, price: 1 }), colombia = farmPromise(s, { origin: "colombia", hectares: 10, price: 1 });
+    expect(vietnam.useKg).toBe(0);
+    expect(colombia.useKg).toBeGreaterThan(5_000);
+  });
+
+  it("can't fill a whole year from one country, but can from two", () => {
+    const s = applyInstant(farmer(), [{ type: "buildRoastery", city: "lisbon" }]).state, year = () => farmOutlook(s).kinds.find((k) => k.tier === "specialty")!;
+    s.supply.farms = [land("colombia", 900)];
+    expect(year().share).toBeCloseTo(39 / 52, 2);
+    expect(year().months.filter((m) => m < 0.01).length).toBeGreaterThanOrEqual(2);
+    s.supply.farms = [land("colombia", 900), land("peru", 900)];
+    expect(year().share).toBeCloseTo(1, 6);
+  });
+
+  it("are a fair buy everywhere, and only for beans you roast", () => {
+    const s = applyInstant(farmer(), [{ type: "buildRoastery", city: "lisbon" }]).state, lots = { commodity: 1e8, specialty: 1e8, single_origin: 1e8 }, nothing = { commodity: 0, specialty: 0, single_origin: 0 };
+    for (const o of ORIGIN_IDS) {
+      const x = { origin: o, hectares: 10, price: ORIGINS[o].pricePerHa * 10 * 100 };
+      expect(farmPromise(s, x, lots).payback!, o).toBeGreaterThan(2);
+      expect(farmPromise(s, x, lots).payback!, o).toBeLessThan(4.5);
+      expect(farmPromise(s, x, nothing).payback ?? 99, o).toBeGreaterThan(9);
     }
   });
 
-  it("compares what the farms bring with what the roastery uses", () => {
-    let s = done(hq(4), "roasting", "direct_trade");
-    s = applyInstant(s, [{ type: "buildRoastery", city: s.startCity }, { type: "buyPlantation", origin: "ethiopia" }]).state;
-    const w = roasteryWeek(s, s.supply.roastery!), week = (w.bottlesKg + w.cafesKg + w.soldKg) * ROAST_LOSS;
-    s.supply.greenKg = week * 5.5;
-    const o = farmOutlook(s);
-    expect(o).toMatchObject({ growKg: 16_500, stockWeeks: 5 });
-    expect(o.needKg).toBeCloseTo(week * 52, 3);
-    expect(o.share).toBeCloseTo(Math.min(1, 16_500 / (week * 52)), 6);
-    s.supply.farms = [];
-    expect(farmOutlook(s).next).toBeNull();
+  it("sorts the beans of an older game by what it roasts, and lets old farms go for their price", () => {
+    const s = applyInstant(farmer(), [{ type: "buildRoastery", city: "lisbon" }]).state, old = structuredClone(s) as unknown as { schemaVersion: number; supply: Record<string, unknown> };
+    old.schemaVersion = 37;
+    for (const k of ["green", "ownShare", "forSale", "farmsOpen"]) delete old.supply[k];
+    Object.assign(old.supply, { greenKg: 9_000, ownGreenShare: 1, farms: [land("vietnam", 30)] });
+    const up = migrateState(old as unknown as GameState), cash = up.entities.co1!.ledger.cash;
+    expect(up.supply.green.commodity + up.supply.green.specialty + up.supply.green.single_origin).toBeCloseTo(9_000, -1);
+    expect(up.supply.green.specialty).toBeGreaterThan(8_000);
+    expect(up.supply.forSale).toHaveLength(5);
+    expect("greenKg" in up.supply).toBe(false);
+    const sold = applyInstant(up, [{ type: "sellPlantation", farmId: "f_vietnam_30" }]).state;
+    expect(sold.entities.co1!.ledger.cash - cash).toBe(100_000_00);
+    expect(sum(resolveWeek(up, []).state)).toBe(sum(up));
   });
 });

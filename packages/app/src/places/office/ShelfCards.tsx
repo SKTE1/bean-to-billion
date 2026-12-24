@@ -8,7 +8,7 @@ import { Bar, Locked, Section, brief, signed, weeks } from "./parts";
 
 const BAG: Record<PackId, string> = { house: "var(--accent)", fine: "var(--teal)", farm: "var(--violet)" };
 /** A bag of your coffee in its own colour. */
-const Bag = ({ pack, size = 40 }: { pack: PackId; size?: number }) => (
+export const Bag = ({ pack, size = 40 }: { pack: PackId; size?: number }) => (
   <svg className="sh-bag" viewBox="0 0 32 40" width={size * 0.8} height={size} aria-hidden><path d="M6 6h20l2 30q0 2-2 2H6q-2 0-2-2z" fill={BAG[pack]} /><path d="M6 6l2-4h16l2 4z" fill={`color-mix(in srgb, ${BAG[pack]} 70%, #000)`} /><rect x={8} y={14} width={16} height={15} rx={3} fill="#fffaf0" /><path d="M16 17c3.400 0 4.500 2.400 4.500 4.700S19 26.300 16 26.300s-4.500-2.300-4.500-4.600S12.600 17 16 17z" fill="#8a5a3c" /><path d="M17.500 17.500c-3 2.500.5 5-2 8.500" fill="none" stroke="#fffaf0" strokeWidth={1.200} /></svg>
 );
 
