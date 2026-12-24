@@ -1,0 +1,1830 @@
+# apply on d82af896cdf5f026439c04e84351b2a94bf27329
+diff --git a/packages/app/src/css/hud.css b/packages/app/src/css/hud.css
+index 5d27435..dcbb18f 100644
+--- a/packages/app/src/css/hud.css
++++ b/packages/app/src/css/hud.css
+@@ -1,33 +1,46 @@
+-/* What floats on the map: cash, week button, city button, settings. */
+-.weekbtn { border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-text); font: inherit; padding: 8px 14px; min-height: 48px; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+-.weekbtn:active { transform: scale(0.97); }
+-.weekbtn:disabled { opacity: .5; }
+-.weekbtn .wk { font-size: 18px; font-weight: 800; }
+-.weekbtn .wk small { font-size: 12px; font-weight: 600; opacity: .7; }
+-.weekbtn .go { font-size: 11px; font-weight: 600; opacity: .75; text-transform: uppercase; letter-spacing: .05em; }
+-.weekbtn.over { background: var(--neg); justify-content: center; font-weight: 700; }
+-.game { position: fixed; inset: 0; overflow: hidden; background: #86cfe6; }
+-.hud-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--sat) + 8px) 12px 0; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; }
+-.hud-top > * { pointer-events: auto; }
+-.hud-pill { background: rgba(255,255,255,.96); border: 0; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.14); color: var(--text); font: inherit; }
+-.cashpill { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 14px; min-height: 48px; }
+-.cashpill b { font-size: 21px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+-.hud-top .weekbtn { box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+-.hud-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px calc(max(var(--sab), 10px) + 6px); display: flex; gap: 10px; align-items: center; z-index: 10; }
+-.hud-round { position: relative; width: 54px; height: 54px; flex: 0 0 54px; border-radius: 50%; border: 0; background: #111113; color: #fff; font-size: 22px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+-.citypill { flex: 1; min-height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 27px; background: #111113; color: #fff; }
+-.citypill .flag { font-size: 22px; } .citypill b { font-size: 17px; } .citypill .muted { color: #a1a1aa; margin-left: auto; }
+-.dot-badge { position: absolute; top: -3px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 800; font-style: normal; display: grid; place-items: center; border: 2px solid #fff; }
+-.citypill { border: 0; font: inherit; text-align: left; }
+-.hud-bottom .citypill { flex: 1; }
+-:root[data-theme="dark"] .hud-pill { background: rgba(24,24,27,.95); color: var(--text); }
+-:root[data-theme="dark"] .hud-round, :root[data-theme="dark"] .citypill { background: #f4f4f5; color: #111113; }
+-:root[data-theme="dark"] .citypill .muted { color: #6e6e76; }
+-:root[data-theme="dark"] .weekbtn { background: #f4f4f5; color: #111113; }
+-:root[data-theme="dark"] .game { background: #1d4f63; }
+-.cashpill.bump { animation: bump .45s ease-out; }
+-.weekbtn.busy { animation: busyPulse .6s ease-in-out infinite; }
+-.hud-left { display: flex; gap: 8px; align-items: flex-start; }
+-.avatar-btn { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 3px solid #fff; background: linear-gradient(135deg, #e0a526, #d1453b); color: #fff; font: inherit; font-weight: 800; font-size: 20px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+-.hud-top { padding-top: calc(var(--sat) + 2px); }
+-.hud-bottom { padding-bottom: calc(max(var(--sab), 8px) + 2px); }
++/* What floats on the map: you and your money, the week button, the city button, settings. */
++.game { position: fixed; inset: 0; overflow: hidden; background: var(--sky); --float: color-mix(in srgb, var(--surface) 72%, var(--bg)); --float-shadow: 0 1px 2px rgba(70, 46, 22, .14), 0 6px 20px rgba(70, 46, 22, .2); }
++:root[data-theme="dark"] .game { --float-shadow: 0 0 0 1px rgba(255, 236, 208, .07), 0 8px 24px rgba(3, 6, 18, .5); }
++.hud-top, .hud-bottom { position: absolute; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
++.hud-top > *, .hud-bottom > * { pointer-events: auto; touch-action: manipulation; }
++.hud-top { top: 0; padding: calc(var(--sat) + 8px) 12px 0; align-items: flex-start; animation: hudDown .3s ease-out both; }
++.hud-bottom { bottom: 0; padding: 0 12px calc(max(var(--sab), 8px) + 4px); align-items: center; gap: 10px; animation: hudIn .3s ease-out both; }
++/* The clock and battery of the iPhone lie on the map: a little shade keeps them readable. */
++.hud-top::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); background: linear-gradient(rgba(44, 28, 14, .34), transparent); z-index: -1; }
++@keyframes hudIn { from { opacity: 0; transform: translateY(14px); } }
++@keyframes hudDown { from { opacity: 0; transform: translateY(-14px); } }
++
++.purse { min-width: 0; height: 54px; padding: 4px; display: flex; align-items: center; border-radius: 27px; background: var(--float); box-shadow: var(--float-shadow); }
++.purse button { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: left; transition: transform .1s ease, opacity .1s ease; } .purse button:active { transform: scale(.96); opacity: .85; }
++.purse-face { position: relative; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; }
++.purse .purse-cash { min-width: 0; height: 46px; padding: 0 15px 0 9px; display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }
++.purse-cash small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 550; color: var(--muted); }
++.purse-cash span { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
++.purse-cash b { font-size: 20px; font-weight: 780; letter-spacing: -.02em; animation: bump .45s ease-out; }
++.purse-cash em { font-size: 12px; font-style: normal; font-weight: 700; }
++
++.weekbtn { position: relative; flex: 0 0 auto; height: 54px; padding: 0 9px 0 16px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 27px; font: inherit; text-align: left; color: var(--accent-text);
++  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 18px color-mix(in srgb, var(--accent) 42%, transparent), 0 2px 5px rgba(44, 28, 14, .22); }
++.weekbtn > span { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
++.weekbtn b { font-size: 15.5px; font-weight: 750; letter-spacing: -.01em; } .weekbtn small { font-size: 12px; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; }
++.weekbtn .go { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-text); color: var(--accent); padding-left: 1px; }
++.weekbtn .dot-badge { background: var(--butter); color: #3a2707; }
++.weekbtn.busy .go { background: none; border: 3px solid color-mix(in srgb, var(--accent-text) 35%, transparent); border-top-color: var(--accent-text); animation: turn .9s linear infinite; } .weekbtn.busy .go svg { display: none; }
++.weekbtn.over { background: var(--neg); padding-right: 18px; }
++@keyframes turn { to { transform: rotate(1turn); } }
++.dot-badge { position: absolute; top: -4px; right: -3px; min-width: 21px; height: 21px; padding: 0 5px; display: grid; place-items: center; border-radius: 11px; border: 2px solid var(--float, var(--surface)); background: #cf352d; color: #fffaf2; font-size: 11px; font-weight: 800; font-style: normal; font-variant-numeric: tabular-nums; }
++
++.citypill, .hud-round { height: 54px; border: 0; background: var(--float); color: var(--text); box-shadow: var(--float-shadow); font: inherit; }
++.citypill { flex: 1; min-width: 0; padding: 0 16px 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 27px; text-align: left; }
++.citypill .flag { font-size: 25px; line-height: 1; } .citypill b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 750; letter-spacing: -.01em; }
++.citypill small { font-size: 13px; color: var(--muted); white-space: nowrap; } .citypill .ico { color: var(--muted); margin-left: -4px; }
++.hud-round { width: 54px; flex: 0 0 54px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
++
++/* A page that closes slides down while the map moves back underneath. */
++.place.leaving { pointer-events: none; animation: none; background: none; }
++.place.leaving .place-scroll { overflow: visible; transform: translateY(var(--scrolled)); }
++.place.leaving .place-paper, .place.leaving .place-foot { animation: paperDown .27s cubic-bezier(.45, 0, .85, .55) both; }
++.place.leaving .place-bar, .place.leaving .place-view { animation: gone .16s ease-out both; }
++.place.leaving .place-body .card { animation: none; }
++@keyframes paperDown { to { transform: translateY(100vh); } }
++@keyframes gone { to { opacity: 0; } }
+diff --git a/packages/app/src/css/map.css b/packages/app/src/css/map.css
+index d962f45..262f722 100644
+--- a/packages/app/src/css/map.css
++++ b/packages/app/src/css/map.css
+@@ -1,13 +1,123 @@
+-/* Styles of the city map, its markers and labels. */
+-.citymap { isolation: isolate; position: absolute; inset: 0; overflow: hidden; touch-action: none; background: var(--sky); -webkit-user-select: none; user-select: none; }
+-.citymap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+-.pins { position: absolute; inset: 0; pointer-events: none; }
++/* The city map: its surface, the markers on the roofs, the curtain while a city loads, the small tools. */
++.citymap { isolation: isolate; position: absolute; inset: 0; overflow: hidden; background: var(--land); }
++.map-surface { position: absolute; inset: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
++.map-surface * { touch-action: none; }
++.map-surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
++@media (hover: hover) { .map-surface { cursor: grab; } .map-surface:active { cursor: grabbing; } }
++
++/* ── Markers. The layer moves with the map; `--z` is the zoom, `--x`/`--y` the spot at zoom 1. ── */
++.marks { position: absolute; left: 0; top: 0; width: 0; height: 0; --z: 1; will-change: transform; }
++.mk, .mk-town, .mk-party { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate3d(calc(var(--x, 0px) * var(--z)), calc(var(--y, 0px) * var(--z)), 0); }
++.mk[hidden], .mk-town[hidden] { display: none; }
++.mk { --size: 34px; --r: 17px; --p: var(--accent); --i: #fffaf2; --ring: #fffaf2; --ink: #2c211a; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); will-change: transform; }
++.mk-body { position: absolute; left: calc(var(--size) / -2); bottom: calc(8px + var(--lift, 0px)); height: var(--size); min-width: var(--size); display: flex; align-items: center; border-radius: var(--r);
++  background: var(--ring); box-shadow: 0 1px 2px rgba(44, 28, 14, .28), 0 5px 12px rgba(44, 28, 14, .26); transform-origin: calc(var(--size) / 2) calc(100% + 8px); transition: transform .14s ease, opacity .14s ease; animation: mkIn .24s cubic-bezier(.3, 1.5, .5, 1) backwards; }
++.mk-plate { position: relative; flex: 0 0 auto; width: calc(var(--size) - 5px); height: calc(var(--size) - 5px); margin: 2.5px; display: grid; place-items: center; border-radius: calc(var(--r) - 2.5px);
++  background: linear-gradient(180deg, color-mix(in srgb, var(--p) 86%, #fff), var(--p) 70%); color: var(--i); font-size: 11px; font-weight: 800; line-height: 1; }
++.mk-text { display: none; min-width: 0; max-width: 167px; padding: 0 11px 0 5px; line-height: 1.16; white-space: nowrap; }
++.mk-text b { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; }
++.mk-text small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 600; opacity: .72; font-variant-numeric: tabular-nums; }
++.mk-text small.up { color: #1d7f57; opacity: 1; } .mk-text small.down { color: #c23b33; opacity: 1; }
++.mk[data-form="full"] .mk-text { display: block; }
++.mk[data-side="left"] .mk-body { left: auto; right: calc(var(--size) / -2); flex-direction: row-reverse; transform-origin: calc(100% - var(--size) / 2) calc(100% + 8px); }
++.mk[data-side="left"] .mk-text { padding: 0 5px 0 11px; text-align: right; }
++/* The point on the roof, or a pole when the marker looks over its neighbour. */
++.mk-point { position: absolute; left: -6px; bottom: 0; width: 12px; height: 9px; background: var(--ring); clip-path: polygon(0 0, 100% 0, 58% 88%, 50% 100%, 42% 88%); }
++.mk[data-lift] .mk-point { left: -1.5px; width: 3px; height: calc(9px + var(--lift)); clip-path: none; border-radius: 2px; box-shadow: 0 0 2px rgba(44, 28, 14, .5); }
++.mk::before { content: ""; position: absolute; left: -9px; bottom: -4px; width: 18px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(30, 18, 8, .42), transparent); }
++
++/* Yours: a shop sign in the colour of the company. */
++.k-mine { --size: 38px; --r: 12px; --i: var(--accent-text); }
++/* On offer, in cool colours: rent green, land teal, houses blue; the best spots in gold. */
++.k-rent { --p: var(--green); } .k-land { --p: var(--teal); } .k-buy { --p: var(--blue); }
++.mk.prime { --p: var(--butter); --i: #4a3208; }
++/* The institutions stay in the background; your own companies wear your colour. */
++.k-site { --r: 11px; --p: #f1e6d3; --i: #4b3a2d; }
++.k-site.own { --p: color-mix(in srgb, var(--accent) 22%, #fff6e8); --i: #9c3a26; }
++/* Sights: the shape of an arch. */
++.k-sight { --p: var(--violet); }
++.k-sight:not([data-form="full"]) { --r: 17px 17px 9px 9px; }
++.k-sight:not([data-form="full"]) .mk-plate, .k-sight:not([data-form="full"]) .mk-body { border-radius: 17px 17px 9px 9px; }
++.k-sight:not([data-form="full"]) .mk-plate { border-radius: 14.5px 14.5px 7px 7px; }
++.k-rival { --size: 20px; --r: 10px; }
++.k-rival .mk-plate { font-size: 10px; } .k-rival .mk-point { left: -4px; width: 8px; height: 9px; }
++.k-rival .mk-text { padding-left: 3px; }
++
++.mk[data-small]:not(.k-rival) { --size: 28px; } .mk[data-small] .mk-plate .ico { transform: scale(.8); }
++.mk[data-small] .mk-text small { display: none; } .mk[data-small] .mk-text b { font-size: 11.5px; }
++.mk[data-form="dot"] { --size: 15px; --r: 7.5px; }
++.mk[data-form="dot"] .mk-body { bottom: -7.5px; transform-origin: center; } .mk[data-form="dot"] .mk-plate > *, .mk[data-form="dot"] .mk-point, .mk[data-form="dot"]::before { display: none; }
++.mk[data-form="dot"] .mk-plate { font-size: 0; }
++/* Several places of one kind: the sign of the first with their number, and the edge of a second sign behind it. */
++.mk[data-group] .mk-body { left: 0; right: auto; bottom: 0; translate: -50% 50%; flex-direction: row; transform-origin: center; box-shadow: 0 -4px 0 -1.5px color-mix(in srgb, var(--p) 55%, var(--ring)), 0 1px 2px rgba(44, 28, 14, .28), 0 5px 12px rgba(44, 28, 14, .28); }
++.mk[data-group] .mk-text { display: block; padding: 0 9px 0 3px; } .mk[data-group] .mk-text b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
++.mk[data-group] .mk-point, .mk[data-group]::before { display: none; }
++
++/* Small signs on a marker: earns or loses, weeks to go, needs you. */
++.mk-trend { position: absolute; right: -7px; bottom: -6px; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--ring); background: #1d7f57; }
++.mk-trend::after { content: ""; position: absolute; inset: 2.6px 2.2px 3px; background: #fffaf2; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
++.mk-trend.down { background: #c8372e; } .mk-trend.down::after { inset: 3px 2.2px 2.6px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
++.mk-weeks { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 0 5px; border-radius: 8px; border: 2px solid var(--ring); background: var(--butter); color: #3a2707; font: 800 10px/12px inherit; font-style: normal; font-size: 10px; line-height: 12px; white-space: nowrap; }
++.mk[data-form="full"] .mk-trend, .mk[data-form="full"] .mk-weeks { display: none; }
++.mk-plate:has(.mk-weeks) { background: repeating-linear-gradient(135deg, var(--p) 0 5px, color-mix(in srgb, var(--p) 78%, #fff) 5px 10px); }
++.mk-badge { position: absolute; top: -8px; right: -8px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; border: 2px solid var(--ring); background: #cf352d; color: #fffaf2; font-style: normal; font-size: 11px; font-weight: 800; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums; }
++.mk[data-form="dot"] .mk-badge { display: none; }
++
++.mk[data-off] .mk-body { opacity: 0; transform: scale(.6); } .mk[data-off] .mk-point, .mk[data-off]::before { opacity: 0; }
++.mk[data-down] .mk-body { transform: scale(.9); filter: brightness(.94); }
++.mk:focus-visible { outline: none; } .mk:focus-visible .mk-body { outline: 3px solid var(--blue); outline-offset: 2px; }
+ /* A page is open: only the town itself shows above it. */
+-.citymap.peek .pins { visibility: hidden; }
+-.pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; font: inherit; pointer-events: auto; --pin: #fffaf2; --pin-ink: #2c211a; }
+-.pin-head { position: absolute; left: -17px; bottom: 7px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50% 50% 50% 50%; background: var(--pin); color: var(--pin-ink); border: 2px solid #fffaf2; box-shadow: 0 3px 8px rgba(40, 26, 14, .3); }
+-.pin-head::after { content: ""; position: absolute; bottom: -8px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid #fffaf2; border-bottom: 0; }
+-.pin.t-mine { --pin: #bf4f38; --pin-ink: #fffaf2; } .pin.t-gold { --pin: #f2c14e; } .pin.t-offer { --pin: #dff0e0; } .pin.t-sight { --pin: #e8e2f6; }
+-.pin.t-rival .pin-head { width: 22px; height: 22px; left: -11px; color: #fff; font-size: 11px; font-weight: 800; }
+-.pin-label { position: absolute; top: 3px; left: 0; transform: translateX(-50%); white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: rgba(255, 250, 242, .94); color: #2c211a; font-size: 11px; font-weight: 700; box-shadow: 0 1px 4px rgba(40, 26, 14, .2); }
+-.pin-badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d63d35; color: #fff; border: 2px solid #fffaf2; font: 800 10px/14px inherit; font-style: normal; }
++.marks > .mk, .marks > .mk-town { transition: opacity .18s ease; }
++.citymap.peek .marks > .mk, .citymap.peek .marks > .mk-town { opacity: 0; pointer-events: none; }
++@keyframes mkIn { from { opacity: 0; transform: scale(.5); } }
++
++/* Names of the districts, when far out. */
++.mk-town { display: grid; place-items: center; z-index: 1; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; color: #fff8ec; text-shadow: 0 0 2px rgba(52, 32, 16, .9), 0 0 6px rgba(52, 32, 16, .75), 0 1px 10px rgba(52, 32, 16, .6); pointer-events: none; }
++.mk-town[data-off] { opacity: 0; }
++
++/* By night the signs are lit. */
++:root[data-theme="dark"] .mk { --ring: #1a2136; --ink: #f5eee3; --i: #16203a; }
++:root[data-theme="dark"] .mk-body { box-shadow: 0 0 0 1px rgba(255, 236, 208, .14), 0 3px 10px rgba(3, 6, 18, .6), 0 0 16px color-mix(in srgb, var(--p) 45%, transparent); }
++:root[data-theme="dark"] .k-mine { --i: var(--accent-text); }
++:root[data-theme="dark"] .k-site { --p: #313b59; --i: #f5e6cf; } :root[data-theme="dark"] .k-site .mk-body { box-shadow: 0 0 0 1px rgba(255, 236, 208, .16), 0 3px 10px rgba(3, 6, 18, .6); }
++:root[data-theme="dark"] .k-site.own { --p: color-mix(in srgb, var(--accent) 30%, #313b59); --i: #ffd9ad; }
++:root[data-theme="dark"] .k-rival { --i: #fffaf2; }
++:root[data-theme="dark"] .mk-text small.up { color: #5fd0a0; } :root[data-theme="dark"] .mk-text small.down { color: #ff8a7d; }
++:root[data-theme="dark"] .mk-town { color: #ffe9c9; text-shadow: 0 0 3px rgba(6, 10, 26, .95), 0 0 9px rgba(6, 10, 26, .85); }
++
++/* ── A new place: two rings and a handful of beans. ── */
++.mk-party { z-index: 400; pointer-events: none; }
++.mk-party .ring { position: absolute; left: -30px; top: -17px; width: 60px; height: 34px; border-radius: 50%; border: 3px solid var(--butter); opacity: 0; animation: ring 1.25s cubic-bezier(.2, .7, .3, 1) 2; }
++.mk-party .ring.late { animation-delay: .3s; }
++.mk-party .bean { position: absolute; left: -4px; top: -22px; width: 8px; height: 11px; border-radius: 50%; background: var(--butter); opacity: 0; animation: bean 1.3s cubic-bezier(.15, .75, .35, 1); }
++.mk-party .c1 { background: var(--accent); } .mk-party .c2 { background: #7a4b2c; } .mk-party .c3 { background: #fff3dc; }
++.mk[data-new] { z-index: 401 !important; } .mk[data-new] .mk-body { animation: drop .7s cubic-bezier(.3, 1.6, .5, 1) backwards; }
++@keyframes ring { from { opacity: .95; transform: scale(.35); } to { opacity: 0; transform: scale(2.3); } }
++@keyframes bean { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 26px)) rotate(calc(var(--r) + 200deg)); } }
++@keyframes drop { 0% { opacity: 0; transform: translateY(-46px) scale(.8); } 55% { opacity: 1; transform: translateY(3px) scale(1.04, .94); } }
++
++/* ── The curtain: the colours of the city until the city itself is there. ── */
++.map-veil { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 8vh; background: linear-gradient(168deg, var(--water) 0%, var(--land) 62%); opacity: 0; pointer-events: none; transition: opacity .42s ease; }
++.map-veil[data-on] { opacity: 1; transition-duration: .12s; }
++.map-veil b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; color: rgba(60, 40, 22, .5); }
++.map-veil[data-on] b { animation: nameIn .5s .18s ease-out backwards; }
++.citymap.peek .map-veil { place-items: start center; padding-top: calc(var(--band) / 2 - 20px); } .citymap.peek .map-veil b { font-size: 24px; }
++@keyframes nameIn { from { opacity: 0; transform: translateY(8px); } }
++:root[data-theme="dark"] .map-veil { background: linear-gradient(168deg, color-mix(in srgb, var(--water) 20%, #10172c), color-mix(in srgb, var(--land) 16%, #171d33) 62%); }
++:root[data-theme="dark"] .map-veil b { color: rgba(255, 233, 201, .5); }
++
++/* ── Small tools above the settings button. ── */
++.map-tools { position: absolute; right: 12px; bottom: calc(max(var(--sab), 8px) + 70px); z-index: 9; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; animation: hudIn .3s ease-out both; }
++.map-buttons { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
++.map-tool, .map-lens { height: 46px; border: 0; border-radius: 23px; background: var(--float); color: var(--text); box-shadow: var(--float-shadow); font: inherit; }
++.map-tool { width: 46px; padding: 0; display: grid; place-items: center; transition: transform .1s ease; } .map-tool:active { transform: scale(.93); }
++.map-lens { display: flex; align-items: stretch; background: var(--accent); color: var(--accent-text); }
++.map-lens button { border: 0; background: none; color: inherit; font: inherit; font-size: 14px; display: flex; align-items: center; gap: 7px; min-width: 44px; justify-content: center; padding: 0 12px 0 4px; } .map-lens button:first-child { padding: 0 4px 0 14px; }
++.map-filter { width: 208px; padding: 6px; border-radius: 20px; background: var(--float); box-shadow: var(--float-shadow); transform-origin: 100% 100%; animation: menuIn .2s cubic-bezier(.2, .9, .3, 1.1) both; }
++.map-filter button { width: 100%; min-height: 46px; padding: 0 12px 0 7px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; }
++.map-filter button b { flex: 1; font-size: 15px; font-weight: 650; } .map-filter button small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
++.map-filter button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); } .map-filter button:active { background: var(--surface-2); }
++.swatch-pin { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); color: var(--text); }
++.swatch-pin.f-mine { background: var(--accent); color: var(--accent-text); } .swatch-pin.f-offers { background: var(--green); color: var(--surface); border-radius: 50%; }
++.swatch-pin.f-sights { background: var(--violet); color: var(--surface); border-radius: 15px 15px 8px 8px; }
++@keyframes menuIn { from { opacity: 0; transform: scale(.85) translateY(10px); } }
+diff --git a/packages/app/src/map/CityMap.tsx b/packages/app/src/map/CityMap.tsx
+index ba97390..41c9d98 100644
+--- a/packages/app/src/map/CityMap.tsx
++++ b/packages/app/src/map/CityMap.tsx
+@@ -1,91 +1,88 @@
+-import { useEffect, useMemo, useRef } from "react";
+-import { CityRenderer, mapGestures } from "@b2b/city";
+-import type { CityId, GameState } from "@b2b/engine";
+-import { lotById, planFor } from "@b2b/plan";
++import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
++import { CITIES, type CityId, type GameState } from "@b2b/engine";
+ import type { Place } from "../store";
+ import { useTheme } from "../lib/settings";
+ import { Icon } from "../ui/Icon";
+-import { mapScene, spotOf, type At } from "./scene";
++import { MapTools } from "./MapTools";
++import { inFilter, type Filter } from "./markers";
++import { loadCityPart, preparePlans } from "./plans";
++import { mapScene, ownPlaces, spotOf, type MapPin } from "./scene";
++import { Stage, type Wish } from "./stage";
++import { tint } from "./tint";
+ 
+-/** Height of the strip of map that stays visible above a page. */
+-export const bandHeight = (screen: number) => Math.round(Math.min(250, Math.max(170, screen * 0.29)));
++const KEY = "b2b.map.filter";
++const savedFilter = (): Filter => { const f = localStorage.getItem(KEY); return f === "mine" || f === "offers" || f === "rivals" || f === "sights" ? f : "all"; };
+ 
+-/** The living map of one city: 3D town underneath, tappable markers on top. An open page shows its own spot in the strip above it. */
++/**
++ * The living map of one city: the 3D town, the markers on its roofs and the tools at its edge. An open page shows its own
++ * spot in the strip above it. Everything that moves is done by `Stage`; React only renders when the game changes.
++ */
+ export function CityMap({ game, city, place, covered, onOpen }: { game: GameState; city: CityId; place: Place | null; /** Something hides the map: stop drawing. */ covered: boolean; onOpen: (p: Place) => void }) {
+-  const host = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), layer = useRef<HTMLDivElement>(null);
+-  const map = useRef<CityRenderer | null>(null);
++  const box = useRef<HTMLDivElement>(null), surface = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
++  const stage = useRef<Stage | null>(null);
++  const [filter, setFilter] = useState(savedFilter);
++  const theme = useTheme();
+   const spot = useMemo(() => spotOf(game, place, city), [game, place, city]);
+   // A page about somewhere else takes the map there for as long as it is open.
+   const shown = spot?.city ?? city;
+   const scene = useMemo(() => mapScene(game, shown), [game, shown]);
+-  const latest = useRef({ scene, onOpen, shown }); latest.current = { scene, onOpen, shown };
+-  const now = useRef<CityId | null>(null), home = useRef<{ city: CityId; u: number; v: number; zoom: number } | null>(null);
+-  const theme = useTheme();
+-
+-  const spotAt = (at: At, key: string, c: CityId) => {
+-    const plan = planFor(c), r = map.current;
+-    if ("landmark" in at) { const id = at.landmark, l = plan.landmarks.find((x) => x.id === id); return l ? { x: l.x, z: l.z, size: Math.max(l.w, l.d), top: r?.topOf(id) ?? 3 } : null; }
+-    const l = "site" in at ? plan.sites[at.site] : lotById(c, at.lot);
+-    return l ? { x: l.x, z: l.z, size: Math.max(l.w, l.d), top: r?.topOf("site" in at ? at.site : key) ?? 1.4 } : null;
+-  };
+-  const pins = () => {
+-    const r = map.current, el = layer.current;
+-    if (!r || !el) return;
+-    const { scene: sc, shown: c } = latest.current, by = new Map(sc.pins.map((p) => [p.key, p]));
+-    for (const n of el.children as unknown as Iterable<HTMLElement>) {
+-      const p = by.get(n.dataset.key!), s = p && spotAt(p.at, p.key, c);
+-      if (!s) { n.style.display = "none"; continue; }
+-      const [x, y] = r.view.toScreen(s.x, s.top + 0.1, s.z), off = x < -60 || y < -60 || x > r.view.width + 60 || y > r.view.height + 60;
+-      n.style.display = off ? "none" : "";
+-      if (!off) { n.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; n.style.zIndex = String(Math.round(y)); }
+-    }
+-  };
++  const names = useMemo(() => Object.fromEntries(Object.values(game.districts).filter((d) => d.city === shown).map((d) => [d.kind, d.name])), [game.districts, shown]);
++  const wish: Wish = { city: shown, spot, objects: scene.objects, pins: scene.pins, names, filter, theme, awake: !covered && !(place && !spot) };
++  const latest = useRef({ wish, onOpen }); latest.current = { wish, onOpen };
+ 
+   useEffect(() => {
+-    const el = host.current!, r = (map.current = new CityRenderer(canvas.current!, { theme, motion: !matchMedia("(prefers-reduced-motion: reduce)").matches }));
+-    r.onView = r.onBuilt = pins;
+-    const fit = () => { r.resize(el.clientWidth, el.clientHeight); document.documentElement.style.setProperty("--band", `${bandHeight(el.clientHeight)}px`); };
+-    const ro = new ResizeObserver(fit); ro.observe(el); fit();
+-    const off = mapGestures(el, r, (x, y) => {
+-      const hit = r.pick(x, y), p = hit && latest.current.scene.pins.find((q) => (hit.kind === "landmark" ? q.key === `sight:${hit.id}` : q.key === hit.id));
+-      if (p) latest.current.onOpen(p.place);
++    let dead = false;
++    const el = box.current!, fit = () => stage.current?.resize(el.clientWidth, el.clientHeight), ro = new ResizeObserver(fit);
++    void loadCityPart().then((part) => {
++      if (dead) return;
++      stage.current = new Stage(part, surface.current!, canvas.current!, marks.current!, matchMedia("(prefers-reduced-motion: reduce)").matches, {
++        tap: (hit) => { if ("pin" in hit) latest.current.onOpen(hit.pin.place); },
++        far: () => {},
++        veil: (on) => veil.current?.toggleAttribute("data-on", on),
++      });
++      // Dev only: lets a test script move the camera.
++      if (import.meta.env.DEV) (window as unknown as { __map: Stage }).__map = stage.current;
++      fit(); ro.observe(el);
++      stage.current.show(latest.current.wish);
+     });
+-    r.start();
+-    return () => { ro.disconnect(); off(); r.dispose(); map.current = null; now.current = null; };
++    return () => { dead = true; ro.disconnect(); stage.current?.dispose(); stage.current = null; };
+   }, []);
+ 
+-  useEffect(() => {
+-    const r = map.current;
+-    if (!r) return;
+-    const moved = now.current !== shown, back = home.current;
+-    if (spot && !back && now.current) home.current = { city: now.current, u: r.view.u, v: r.view.v, zoom: r.view.zoom };
+-    r.setBand(spot ? bandHeight(host.current!.clientHeight) : null);
+-    if (moved) { now.current = shown; void r.setCity(planFor(shown), back && !spot && back.city === shown ? back : undefined); r.setObjects(latest.current.scene.objects); }
+-    if (spot) {
+-      const s = spotAt(spot.at, spot.key, shown);
+-      if (s) void r.focus(s, moved ? 0 : 700);
+-    } else {
+-      home.current = null;
+-      if (back && !moved && back.city === shown) void r.flyBack(back);
+-    }
+-    pins();
+-  }, [shown, spot?.key]);
+-  useEffect(() => { map.current?.setObjects(scene.objects); pins(); }, [scene]);
+-  useEffect(() => { map.current?.setTheme(theme); }, [theme]);
+-  useEffect(() => { if (covered || (place && !spot)) map.current?.pause(); else map.current?.start(); }, [covered, place, spot]);
++  // New places of yours get a small celebration as soon as the map can be seen.
++  const known = useRef<{ game: string; own: Map<string, CityId> } | null>(null);
++  useLayoutEffect(() => {
++    const own = ownPlaces(game), id = `${game.seed}/${game.holdingId}`;
++    if (known.current?.game === id) for (const [key, c] of own) if (!known.current.own.has(key)) stage.current?.celebrate(key, c);
++    known.current = { game: id, own };
++  }, [game]);
++  useLayoutEffect(() => { stage.current?.show(wish); }, [shown, spot?.key, scene, names, filter, theme, wish.awake]);
++  useEffect(() => preparePlans([...new Set([city, ...game.cities])], () => stage.current?.busy() ?? false), [city, game.cities]);
+ 
++  const choose = (f: Filter) => { localStorage.setItem(KEY, f); setFilter(f); };
+   return (
+-    <div className={`citymap ${place ? "peek" : ""}`} ref={host}>
+-      <canvas ref={canvas} />
+-      <div className="pins" ref={layer}>
+-        {scene.pins.map((p) => (
+-          <button key={p.key} data-key={p.key} className={`pin t-${p.tone}`} style={p.color ? { ["--pin" as string]: p.color } : undefined}
+-            onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(p.place)} aria-label={p.label ?? p.icon}>
+-            <span className="pin-head">{p.letter ?? <Icon name={p.icon} size={18} />}{p.badge ? <i className="pin-badge">{p.badge}</i> : null}</span>
+-            {p.label && <span className="pin-label">{p.label}</span>}
+-          </button>
+-        ))}
++    <div className={`citymap ${place ? "peek" : ""}`} ref={box} style={tint(shown)}>
++      <div className="map-surface" ref={surface}>
++        <canvas ref={canvas} aria-label={`Map of ${CITIES[shown].name}`} />
++        <div className="marks" ref={marks}>{scene.pins.map((p) => <Marker key={p.key} pin={p} onOpen={onOpen} />)}</div>
+       </div>
++      <div className="map-veil" data-on="" ref={veil} aria-hidden><b>{CITIES[shown].name}</b></div>
++      {!place && <MapTools filter={filter} onFilter={choose} count={(f) => scene.pins.reduce((a, p) => a + (inFilter(p, f) ? 1 : 0), 0)} />}
+     </div>
+   );
+ }
++
++/** One marker. `MarkerLayer` decides where it is and how much of it shows; taps come from the map, a keyboard clicks. */
++const Marker = memo(function Marker({ pin, onOpen }: { pin: MapPin; onOpen: (p: Place) => void }) {
++  return (
++    <button type="button" hidden data-key={pin.key} className={`mk k-${pin.kind}${pin.own ? " own" : ""}${pin.prime ? " prime" : ""}`} style={pin.color ? ({ "--p": pin.color } as CSSProperties) : undefined}
++      onClick={() => onOpen(pin.place)} aria-label={[pin.name, pin.note, pin.badge ? "needs you" : ""].filter(Boolean).join(", ")}>
++      <span className="mk-body">
++        <span className="mk-plate">{pin.letter ?? <Icon name={pin.icon} size={21} />}</span>
++        <span className="mk-text"><b>{pin.name}</b>{pin.note && <small className={pin.trend ?? ""}>{pin.note}</small>}</span>
++        {pin.weeks ? <i className="mk-weeks">{pin.weeks}w</i> : pin.trend ? <i className={`mk-trend ${pin.trend}`} /> : null}
++        {pin.badge ? <i className="mk-badge">{pin.badge}</i> : null}
++      </span>
++      <i className="mk-point" />
++    </button>
++  );
++});
+diff --git a/packages/app/src/map/MapTools.tsx b/packages/app/src/map/MapTools.tsx
+new file mode 100644
+index 0000000..24801f7
+--- /dev/null
++++ b/packages/app/src/map/MapTools.tsx
+@@ -0,0 +1,34 @@
++import { useEffect, useRef, useState } from "react";
++import { Icon } from "../ui/Icon";
++import { FILTERS, type Filter } from "./markers";
++
++/** Small buttons at the edge of the map: what to show, and the whole city. */
++export function MapTools({ filter, onFilter, count }: { filter: Filter; onFilter: (f: Filter) => void; count: (f: Filter) => number }) {
++  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
++  const now = FILTERS.find((f) => f.id === filter)!;
++  // A touch anywhere else closes the list.
++  useEffect(() => {
++    if (!open) return;
++    const off = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
++    window.addEventListener("pointerdown", off, true);
++    return () => window.removeEventListener("pointerdown", off, true);
++  }, [open]);
++  return (
++    <div className="map-tools" ref={box}>
++      {open && (
++        <div className="map-filter" role="menu" aria-label="Show on the map">
++          {FILTERS.map((f) => (
++            <button key={f.id} role="menuitemradio" aria-checked={f.id === filter} onClick={() => { onFilter(f.id); setOpen(false); }}>
++              <span className={`swatch-pin f-${f.id}`}><Icon name={f.icon} size={17} /></span><b>{f.label}</b><small>{f.id === "all" ? "" : count(f.id)}</small>
++            </button>
++          ))}
++        </div>
++      )}
++      <div className="map-buttons">
++        {filter === "all" || open
++          ? <button className="map-tool" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Choose what the map shows"><Icon name={open ? "close" : "filter"} size={20} /></button>
++          : <span className="map-lens"><button onClick={() => setOpen(true)} aria-label={`The map shows: ${now.label}. Change`}><Icon name={now.icon} size={18} /><b>{now.label}</b></button><button onClick={() => onFilter("all")} aria-label="Show everything again"><Icon name="close" size={14} /></button></span>}
++      </div>
++    </div>
++  );
++}
+diff --git a/packages/app/src/map/flight.ts b/packages/app/src/map/flight.ts
+new file mode 100644
+index 0000000..afc4e1e
+--- /dev/null
++++ b/packages/app/src/map/flight.ts
+@@ -0,0 +1,50 @@
++/**
++ * The way the camera takes when a page opens or closes. The map keeps filling the whole screen during the flight while the
++ * page slides over it; `h` is the height of the screen, `band` the height of the strip that stays visible. Pure.
++ * A view is the ground point in the middle of the screen (screen axes u, v) and a zoom, like the camera of the city.
++ */
++export interface View { u: number; v: number; zoom: number }
++/** The camera's constants: pixels per unit at zoom 1, and how much depth and height shrink on the screen. */
++export interface Lens { px: number; sin: number; cos: number }
++/** Something on the ground: middle (screen axes), size of its footprint and height. */
++export interface Thing { u: number; v: number; size: number; top: number }
++
++/** Height of the strip of map that stays visible above a page. */
++export const bandHeight = (screen: number) => Math.round(Math.min(250, Math.max(170, screen * 0.29)));
++
++const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
++
++/**
++ * The view that shows a thing in the strip as large as fits, below the buttons and above the edge of the paper.
++ * The result is for the whole screen: the strip is its upper part.
++ */
++export function stripView(t: Thing, l: Lens, w: number, h: number, band: number, pad: readonly [number, number] = [58, 34]): View {
++  const need = t.top * l.cos + t.size * 1.25 * l.sin, room = band - pad[0] - pad[1];
++  const zoom = clamp(Math.min(room / (need * l.px), (w - 60) / (t.size * Math.SQRT2 * l.px)), 0.8, 2.1), k = l.px * zoom;
++  // The middle of the thing goes to the middle of the free part. Something taller than the strip shows its lower part and its sign.
++  const y = need * k > room ? band - pad[1] - (t.size * 0.62 * l.sin) * k : pad[0] + room / 2 + (t.top / 2) * l.cos * k;
++  return { u: t.u, v: t.v - (y - h / 2) / k / l.sin, zoom };
++}
++
++/** The same picture seen by a camera whose screen is `to` high instead of `from` (both start at the top). */
++export const reframe = (a: View, from: number, to: number, l: Lens): View => ({ ...a, v: a.v - (from - to) / 2 / (l.px * a.zoom) / l.sin });
++
++/**
++ * A point between two views, `t` = 0..1. The ground under the target keeps a straight and even way over the screen,
++ * also while the zoom changes.
++ */
++export function between(a: View, b: View, t: number): View {
++  const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, zoom = a.zoom * Math.pow(b.zoom / a.zoom, e);
++  // Where on the screen (in units of zoom 1) the target lies now, and at the end: 0.
++  const gu = (b.u - a.u) * a.zoom * (1 - e), gv = (b.v - a.v) * a.zoom * (1 - e);
++  return { u: b.u - gu / zoom, v: b.v - gv / zoom, zoom };
++}
++
++/** Milliseconds for a flight: short hops are quick, a flight over the whole city takes a little longer. */
++export const flightTime = (a: View, b: View) => Math.round(clamp(300 + Math.hypot(a.u - b.u, a.v - b.v) * 7 + Math.abs(Math.log2(b.zoom / a.zoom)) * 90, 360, 900));
++
++/** The nearest view that does not look over the edge of the map (`halfU`, `halfV` = half its size). */
++export function within(a: View, l: Lens, w: number, h: number, halfU: number, halfV: number): View {
++  const k = l.px * a.zoom, mu = Math.max(0, halfU - w / 2 / k), mv = Math.max(0, halfV - h / 2 / k / l.sin);
++  return { zoom: a.zoom, u: clamp(a.u, -mu, mu), v: clamp(a.v, -mv, mv) };
++}
+diff --git a/packages/app/src/map/layer.ts b/packages/app/src/map/layer.ts
+new file mode 100644
+index 0000000..cefac06
+--- /dev/null
++++ b/packages/app/src/map/layer.ts
+@@ -0,0 +1,180 @@
++import { arrange, familyOf, openGroup, stepOf, type Arranged, type District, type Filter, type Mark, type Shown } from "./markers";
++import type { MapPin } from "./scene";
++
++/** What the layer needs to know about the camera. */
++export interface Eye { zoom: number; width: number; height: number; toScreen(x: number, y: number, z: number): [number, number] }
++/** What a tap found. */
++export type Hit = { pin: MapPin } | { group: Mark[] };
++
++interface Item { el: HTMLElement; s: Shown; seen: boolean }
++
++/** Markers this far outside the screen are taken out of the page (pixels). */
++const MARGIN = 70;
++const LEAVE_MS = 170;
++
++/**
++ * Keeps the markers on their roofs. React draws them once; from then on this class decides which ones show and where.
++ * While the map moves only the layer itself is shifted and one variable (the zoom) is updated.
++ */
++export class MarkerLayer {
++  private marks = new Map<string, Mark>();
++  private order: Mark[] = [];
++  private districts: District[] = [];
++  private cache = new Map<string, Arranged>();
++  private items = new Map<string, Item>();
++  private groups = new Map<string, HTMLElement>();
++  private towns: HTMLElement[] = [];
++  private filter: Filter = "all";
++  private step: number | undefined;
++  private zoom = 0;
++  private asleep = false;
++  private pressed: HTMLElement | null = null;
++  private timer: ReturnType<typeof setTimeout> | undefined;
++  private font: string | null = null;
++  private pen = document.createElement("canvas").getContext("2d");
++  private widths = new Map<string, number>();
++
++  constructor(private host: HTMLElement, private onGroup: (g: Mark[]) => void) {}
++
++  /** New places, or places that moved up because their building grew. */
++  sync(marks: Mark[], districts: District[], filter: Filter): void {
++    this.marks = new Map(marks.map((m) => [m.pin.key, m]));
++    this.order = marks; this.districts = districts; this.filter = filter;
++    this.cache.clear();
++    for (const g of this.groups.values()) g.remove();
++    this.groups.clear();
++    this.step = undefined;
++  }
++
++  /** A page covers the map: leave the markers alone until it closes. */
++  sleep(on: boolean): void { this.asleep = on; if (!on) this.step = undefined; }
++
++  /** The camera moved. */
++  view(v: Eye): void {
++    const [x, y] = v.toScreen(0, 0, 0), st = this.host.style;
++    if (v.zoom !== this.zoom) { this.zoom = v.zoom; st.setProperty("--z", v.zoom.toFixed(4)); }
++    st.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
++    if (this.asleep) return;
++    const step = stepOf(v.zoom, this.step);
++    if (step !== this.step) { this.step = step; this.apply(this.at(step)); }
++    for (const i of this.items.values()) {
++      const px = x + i.s.x * v.zoom, py = y + i.s.y * v.zoom, b = i.s.box;
++      const seen = px + b[2] > -MARGIN && px + b[0] < v.width + MARGIN && py + b[3] > -MARGIN && py + b[1] < v.height + MARGIN;
++      if (seen !== i.seen) { i.seen = seen; i.el.hidden = !seen; }
++    }
++  }
++
++  /** The marker under a finger. Every marker can be hit in an area of at least 44 × 44 px; of two the nearer one counts. */
++  hit(x: number, y: number, v: Eye): Hit | null {
++    const [ox, oy] = v.toScreen(0, 0, 0);
++    let best: Item | null = null, near = Infinity;
++    for (const i of this.items.values()) {
++      if (!i.seen) continue;
++      const px = x - ox - i.s.x * v.zoom, py = y - oy - i.s.y * v.zoom, [x0, y0, x1, y1] = i.s.box;
++      const wx = Math.max(0, (44 - (x1 - x0)) / 2), wy = Math.max(0, (44 - (y1 - y0)) / 2);
++      if (px < x0 - wx || px > x1 + wx || py < y0 - wy || py > y1 + wy) continue;
++      const d = Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(y0 - py, 0, py - y1)) * 100 + Math.hypot(px - (x0 + x1) / 2, py - (y0 + y1) / 2);
++      if (d < near) { near = d; best = i; }
++    }
++    if (!best) return null;
++    return best.s.group ? { group: best.s.group.map((k) => this.marks.get(k)!) } : { pin: this.marks.get(best.s.key)!.pin };
++  }
++
++  press(at: { x: number; y: number } | null, v: Eye): void {
++    this.pressed?.removeAttribute("data-down");
++    const h = at && this.hit(at.x, at.y, v), key = h && ("pin" in h ? h.pin.key : `g:${h.group[0]!.pin.key}`);
++    this.pressed = key ? this.items.get(key)?.el ?? null : null;
++    this.pressed?.setAttribute("data-down", "");
++  }
++
++  /** Where a tapped group wants the camera (pixels at zoom 1). */
++  static open(g: Mark[], v: Eye): { x: number; y: number; zoom: number } { return openGroup(g, v.zoom, v.width, v.height); }
++
++  /** Rings and a handful of beans around a new place, for a moment. */
++  celebrate(key: string, still: boolean): void {
++    const m = this.marks.get(key);
++    if (!m) return;
++    const p = document.createElement("span");
++    p.className = "mk-party"; p.setAttribute("aria-hidden", "true");
++    p.style.setProperty("--x", `${m.x.toFixed(1)}px`); p.style.setProperty("--y", `${m.y.toFixed(1)}px`);
++    p.innerHTML = "<i class=\"ring\"></i><i class=\"ring late\"></i>" + Array.from({ length: still ? 0 : 14 }, (_, i) => {
++      const a = (i / 14) * Math.PI * 2 + (i % 3) * 0.2, far = 44 + ((i * 37) % 40);
++      return `<i class="bean c${i % 4}" style="--dx:${(Math.cos(a) * far).toFixed(0)}px;--dy:${(Math.sin(a) * far * 0.7 - 34).toFixed(0)}px;--r:${(i * 83) % 360}deg;animation-delay:${(i % 4) * 40}ms"></i>`;
++    }).join("");
++    this.host.append(p);
++    const el = this.node(key);
++    el?.setAttribute("data-new", "");
++    setTimeout(() => { p.remove(); el?.removeAttribute("data-new"); }, 3200);
++  }
++
++  dispose(): void { clearTimeout(this.timer); for (const g of this.groups.values()) g.remove(); for (const t of this.towns) t.remove(); }
++
++  private node(key: string): HTMLElement | null { return this.host.querySelector<HTMLElement>(`[data-key="${key}"]`); }
++  private at(step: number): Arranged {
++    let a = this.cache.get(`${step}`);
++    if (!a) this.cache.set(`${step}`, (a = arrange(this.order, step, this.filter, (p) => this.measure(p), this.districts)));
++    return a;
++  }
++  /** Width of the text next to an icon, without asking the page (that would cost a layout). */
++  private measure(p: MapPin): number {
++    const id = `${p.name}|${p.note ?? ""}`;
++    let w = this.widths.get(id);
++    if (w === undefined) {
++      this.font ??= getComputedStyle(document.body).fontFamily;
++      const size = (text: string, font: string) => { if (!this.pen) return text.length * 6.6; this.pen.font = `${font} ${this.font}`; return this.pen.measureText(text).width; };
++      w = Math.min(150, Math.ceil(Math.max(size(p.name, "700 12.5px"), p.note ? size(p.note, "600 11px") : 0))) + 21;
++      this.widths.set(id, w);
++    }
++    return w;
++  }
++
++  /** Show exactly these markers; what goes fades out, what comes pops up. */
++  private apply({ shown, districts }: Arranged): void {
++    const old = this.items, zs = [...shown].sort((a, b) => a.y - b.y);
++    this.items = new Map();
++    zs.forEach((s, i) => {
++      const id = s.group ? `g:${s.key}` : s.key, el = s.group ? this.groupNode(s) : this.node(s.key);
++      if (!el) return;
++      const st = el.style;
++      st.setProperty("--x", `${s.x.toFixed(1)}px`); st.setProperty("--y", `${s.y.toFixed(1)}px`); st.setProperty("--lift", `${s.lift}px`); st.zIndex = String(i + 2);
++      el.dataset.form = s.form; el.dataset.side = s.side; el.toggleAttribute("data-small", s.small); el.toggleAttribute("data-lift", s.lift > 0);
++      el.removeAttribute("data-off");
++      const was = old.get(id);
++      this.items.set(id, { el, s, seen: was?.el === el ? was.seen : !el.hidden });
++      old.delete(id);
++    });
++    for (const i of old.values()) i.el.setAttribute("data-off", "");
++    clearTimeout(this.timer);
++    this.timer = setTimeout(() => { for (const el of this.host.querySelectorAll<HTMLElement>("[data-off]")) el.hidden = true; }, LEAVE_MS);
++
++    districts.forEach((d, i) => {
++      const t = (this.towns[i] ??= this.host.appendChild(Object.assign(document.createElement("span"), { className: "mk-town" })));
++      t.textContent = d.name; t.style.setProperty("--x", `${d.x.toFixed(1)}px`); t.style.setProperty("--y", `${d.y.toFixed(1)}px`);
++    });
++    this.towns.forEach((t, i) => t.toggleAttribute("data-off", i >= districts.length));
++    this.towns.forEach((t, i) => { if (i < districts.length) t.hidden = false; });
++  }
++
++  /** A group looks like its most important member with a number next to it. */
++  private groupNode(s: Shown): HTMLElement | null {
++    let el = this.groups.get(s.key);
++    const members = s.group!.map((k) => this.marks.get(k)!);
++    if (!el) {
++      const leader = this.node(s.key);
++      if (!leader) return null;
++      el = leader.cloneNode(true) as HTMLElement;
++      el.dataset.key = `g:${s.key}`; el.dataset.group = ""; el.hidden = true; el.removeAttribute("data-off"); el.removeAttribute("data-new");
++      for (const x of el.querySelectorAll(".mk-trend, .mk-weeks, .mk-badge")) x.remove();
++      this.host.append(el);
++      this.groups.set(s.key, el);
++    }
++    el.querySelector(".mk-text")!.innerHTML = `<b>${members.length}</b>`;
++    el.setAttribute("aria-label", `${members.length} ${{ mine: "of your places", offers: "places on offer", rivals: "rival cafés", site: "sites", sight: "sights" }[familyOf(members[0]!.pin)]}, tap to zoom in`);
++    const needs = members.reduce((a, m) => a + (m.pin.badge ?? 0), 0);
++    let badge = el.querySelector(".mk-badge");
++    if (needs && !badge) { badge = document.createElement("i"); badge.className = "mk-badge"; el.querySelector(".mk-body")!.append(badge); }
++    if (badge) { if (needs) badge.textContent = String(needs); else badge.remove(); }
++    el.onclick = () => this.onGroup(members);
++    return el;
++  }
++}
+diff --git a/packages/app/src/map/markers.ts b/packages/app/src/map/markers.ts
+new file mode 100644
+index 0000000..76a2a54
+--- /dev/null
++++ b/packages/app/src/map/markers.ts
+@@ -0,0 +1,183 @@
++import { uv, type CityPlan, type PlanDistrict } from "@b2b/plan";
++import type { IconName } from "../ui/Icon";
++import type { MapPin, PinKind } from "./scene";
++
++/**
++ * Which markers show at which zoom, how much they say, and which ones join in a group. Pure: the result depends on the
++ * zoom and the filter only, never on where the map is, so nothing has to be worked out while the map moves.
++ * All positions are pixels at zoom 1, measured from the middle of the world; multiply by the zoom.
++ */
++export type Filter = "all" | "mine" | "offers" | "rivals" | "sights";
++export const FILTERS: readonly { id: Filter; label: string; icon: IconName }[] = [
++  { id: "all", label: "Everything", icon: "pin" }, { id: "mine", label: "Yours", icon: "cup" }, { id: "offers", label: "To rent & buy", icon: "key" },
++  { id: "rivals", label: "Rivals", icon: "swords" }, { id: "sights", label: "Sights", icon: "monument" },
++];
++
++/** Markers of one family can join in a group; institutions and sights always stand for themselves. */
++export type Family = "mine" | "offers" | "rivals" | "site" | "sight";
++const FAMILY: Record<PinKind, Family> = { mine: "mine", rent: "offers", buy: "offers", land: "offers", rival: "rivals", site: "site", sight: "sight" };
++export const familyOf = (p: MapPin): Family => FAMILY[p.kind];
++
++export function inFilter(p: MapPin, f: Filter): boolean {
++  if (f === "all") return true;
++  if (f === "mine") return p.kind === "mine" || !!p.own;
++  return f === "sights" ? p.kind === "sight" : FAMILY[p.kind] === f;
++}
++
++export interface Mark { pin: MapPin; x: number; y: number }
++
++/** dot = small and without an icon, plate = icon, full = icon with text next to it. */
++export type Form = "dot" | "plate" | "full";
++export interface Shown {
++  /** Key of the pin; a group carries the key of its most important member. */
++  key: string;
++  x: number; y: number;
++  form: Form;
++  small: boolean;
++  /** Side of the text. */
++  side: "right" | "left";
++  /** A longer pole, so that the marker looks over its neighbour. */
++  lift: number;
++  /** What it covers, in pixels around its point. */
++  box: readonly [x0: number, y0: number, x1: number, y1: number];
++  /** All members, when this is a group. */
++  group?: string[];
++}
++
++// ───────────────────────── Zoom steps ─────────────────────────
++
++/** The zoom is cut into steps of about 16%; within a step the markers stay as they are. */
++const STEP = 0.22;
++export const zoomOf = (step: number) => Math.pow(2, step * STEP);
++/** Step of a zoom. Stays at `now` until the zoom has clearly left it, so that a trembling finger does not make markers flicker. */
++export function stepOf(zoom: number, now?: number): number {
++  if (now !== undefined && zoom > zoomOf(now) * 0.985 && zoom < zoomOf(now + 1) * 1.015) return now;
++  return Math.floor(Math.log2(zoom) / STEP + 1e-6);
++}
++
++// ───────────────────────── Sizes ─────────────────────────
++
++/** Height of the point below the plate. */
++export const POINT = 8;
++/** Poles a marker can stand on when it has no room lower down. */
++const LIFTS = [0, 15, 30, 45];
++const plateOf = (k: PinKind, small: boolean) => (k === "rival" ? 20 : small ? 28 : k === "mine" ? 38 : 34);
++/** Width of a plate with a number next to it. */
++export const groupWidth = (plate: number, n: number) => plate + 9 + String(n).length * 8.5;
++
++/** From which zoom a kind shows at all, with its icon, and with its text. Choosing it in the filter brings it forward. */
++const FROM: Record<PinKind, readonly [number, number, number]> = {
++  mine: [0, 0, 1.3], site: [0, 0.58, 0.84], sight: [0, 0, 0.58], rent: [0, 0.8, 1.3], buy: [0, 0.8, 1.3], land: [0, 0.8, 1.3], rival: [0.7, 0.8, 1.9],
++};
++/** Places of one family closer than this (pixels) become one group: few markers when far out. */
++const reach = (z: number) => (z < 0.58 ? 62 : z < 0.8 ? 44 : 0);
++/** Below this zoom the names of the districts show. */
++export const DISTRICT_ZOOM = 0.8;
++
++export const rankOf = (p: MapPin): number =>
++  (p.badge ? 45 : 0) + (p.own ? 25 : 0) + ({ mine: 100, sight: 82, site: 70, rent: p.prime ? 60 : 50, buy: 48, land: 44, rival: 10 })[p.kind];
++
++interface Box { x0: number; y0: number; x1: number; y1: number; of: Shown | null }
++const GAP = 4;
++const meet = (a: Box, b: Box) => a.x0 < b.x1 + GAP && b.x0 < a.x1 + GAP && a.y0 < b.y1 + GAP && b.y0 < a.y1 + GAP;
++
++export interface District { name: string; x: number; y: number }
++export interface Arranged { shown: Shown[]; districts: District[] }
++
++/** Work out one zoom step. `measure` tells how wide the text of a marker is. */
++export function arrange(marks: readonly Mark[], step: number, filter: Filter, measure: (p: MapPin) => number, districts: readonly District[] = []): Arranged {
++  const z = zoomOf(step), lens = filter === "all" ? 1 : 0.62, small = z < 0.8;
++  const mine = marks.reduce((a, m) => a + (m.pin.kind === "mine" ? 1 : 0), 0);
++  const from = (p: MapPin, i: 0 | 1 | 2) => FROM[p.kind][i] * lens * (p.kind === "mine" && mine <= 4 ? 0.62 : 1);
++  const all = marks.filter((m) => inFilter(m.pin, filter) && z >= from(m.pin, 0) - 1e-6)
++    .sort((a, b) => rankOf(b.pin) - rankOf(a.pin) || b.y - a.y || (a.pin.key < b.pin.key ? -1 : 1));
++
++  // Neighbours of one family join while the map is far out…
++  let teams: Mark[][] = [];
++  for (const m of all) {
++    const f = familyOf(m.pin), r = reach(z);
++    const near = r && f !== "site" && f !== "sight" ? teams.find((t) => familyOf(t[0]!.pin) === f && Math.hypot(t[0]!.x - m.x, t[0]!.y - m.y) * z < r) : undefined;
++    if (near) near.push(m); else teams.push([m]);
++  }
++  // …and closer in only when there is no room for one of them. Then start again with the new group.
++  for (let round = 0; ; round++) {
++    const got = place(teams, round < 60);
++    if ("shown" in got) return got;
++    teams = teams.filter((t) => t !== got.from).map((t) => (t === got.into ? [...t, ...got.from] : t));
++  }
++
++  function place(list: readonly Mark[][], join: boolean): Arranged | { from: Mark[]; into: Mark[] } {
++    const boxes: Box[] = [], shown: Shown[] = [], tall: { s: Shown; m: Mark; box: Box }[] = [];
++    const free = (b: Box) => !boxes.some((o) => o.of !== b.of && meet(o, b));
++    // The most important first; whole groups before single places of the same kind.
++    for (const t of [...list].sort((a, b) => rankOf(b[0]!.pin) + Math.min(9, b.length) - rankOf(a[0]!.pin) - Math.min(9, a.length))) {
++      const m = t[0]!, k = m.pin.kind, plate = plateOf(k, small), n = t.length;
++      const x = t.reduce((a, q) => a + q.x, 0) / n, y = t.reduce((a, q) => a + q.y, 0) / n;
++      const form: Form = n > 1 || z >= from(m.pin, 1) - 1e-6 ? "plate" : "dot";
++      const s: Shown = { key: m.pin.key, x, y, form, small, side: "right", lift: 0, box: [0, 0, 0, 0], ...(n > 1 ? { group: t.map((q) => q.pin.key) } : {}) };
++      const w = form === "dot" ? 15 : n > 1 ? groupWidth(plate, n) : plate, h = form === "dot" ? 15 : plate, up = form === "dot" || n > 1 ? -h / 2 : POINT;
++      const box = (lift: number): Box => ({ x0: x * z - w / 2, x1: x * z + w / 2, y1: y * z - up - lift, y0: y * z - up - lift - h, of: s });
++      const lift = (form === "plate" && n === 1 && k !== "rival" ? LIFTS : [0]).find((l) => free(box(l)));
++      if (lift === undefined) {
++        const f = familyOf(m.pin);
++        if (join && f !== "site" && f !== "sight") {
++          const into = list.filter((o) => o !== t && familyOf(o[0]!.pin) === f && shown.some((q) => q.key === o[0]!.pin.key))
++            .map((o) => ({ o, d: Math.hypot(o[0]!.x - m.x, o[0]!.y - m.y) * z })).sort((a, b) => a.d - b.d)[0];
++          if (into && into.d < 84) return { from: t, into: into.o };
++        }
++        continue; // the important one wins
++      }
++      s.lift = lift;
++      const b = box(lift);
++      boxes.push(b); shown.push(s);
++      if (form === "plate" && n === 1 && z >= from(m.pin, 2) - 1e-6) tall.push({ s, m, box: b });
++    }
++    // Names of the districts look for a quiet spot near their middle.
++    const names: District[] = [];
++    if (z < DISTRICT_ZOOM) for (const d of districts) {
++      const w = d.name.length * 9.4 + 8;
++      const spot = [[0, 0], [0, -26], [0, 26], [-34, -14], [34, 14], [0, -52], [0, 52], [-56, 0], [56, 0], [0, -78], [0, 78]].map(([dx, dy]): Box => ({ x0: d.x * z + dx! - w / 2, x1: d.x * z + dx! + w / 2, y0: d.y * z + dy! - 9, y1: d.y * z + dy! + 9, of: null })).find(free);
++      if (!spot) continue;
++      boxes.push(spot); names.push({ name: d.name, x: (spot.x0 + spot.x1) / 2 / z, y: (spot.y0 + spot.y1) / 2 / z });
++    }
++    // Then the texts, wherever they fit next to their icon.
++    for (const { s, m, box: b } of tall) {
++      const w = measure(m.pin);
++      for (const side of ["right", "left"] as const) {
++        const t: Box = side === "right" ? { ...b, x1: b.x1 + w } : { ...b, x0: b.x0 - w };
++        if (!free(t)) continue;
++        s.form = "full"; s.side = side; boxes[boxes.indexOf(b)] = t;
++        break;
++      }
++    }
++    for (const b of boxes) if (b.of) b.of.box = [b.x0 - b.of.x * z, b.y0 - b.of.y * z, b.x1 - b.of.x * z, b.y1 - b.of.y * z];
++    return { shown, districts: names };
++  }
++}
++
++/** Where to fly when a group is tapped: its middle, and a zoom at which its members stand apart. */
++export function openGroup(members: readonly Mark[], zoom: number, w: number, h: number): { x: number; y: number; zoom: number } {
++  const xs = members.map((m) => m.x), ys = members.map((m) => m.y);
++  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
++  const fit = Math.min((w - 110) / Math.max(1, x1 - x0), (h - 330) / Math.max(1, y1 - y0));
++  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(2.6, Math.max(zoom * 1.35, Math.min(fit, 1.7))) };
++}
++
++/** Middle of every quarter: where most of its houses stand together. A district with two far parts gets two names. */
++export function districtSpots(plan: CityPlan): { kind: PlanDistrict; x: number; z: number }[] {
++  const out: { kind: PlanDistrict; x: number; z: number }[] = [];
++  for (const kind of ["old_town", "business", "university", "residential", "shopping"] as const) {
++    let lots = plan.lots.filter((l) => l.district === kind && inMap(plan, l.x, l.z));
++    const total = lots.length;
++    for (let i = 0; i < 2 && lots.length > Math.max(12, total * 0.25); i++) {
++      let best = lots[0]!, most = -1;
++      for (let k = 0; k < lots.length; k += 3) { const a = lots[k]!, n = lots.reduce((s, b) => s + (Math.hypot(a.x - b.x, a.z - b.z) < 9 ? 1 : 0), 0); if (n > most) { most = n; best = a; } }
++      const near = lots.filter((b) => Math.hypot(best.x - b.x, best.z - b.z) < 9);
++      const x = near.reduce((a, b) => a + b.x, 0) / near.length, z = near.reduce((a, b) => a + b.z, 0) / near.length;
++      out.push({ kind, x, z });
++      lots = lots.filter((b) => Math.hypot(x - b.x, z - b.z) > 30);
++    }
++  }
++  return out;
++}
++const inMap = (p: CityPlan, x: number, z: number) => { const [u, v] = uv(x, z); return Math.abs(u) < p.w / 2 - 4 && Math.abs(v) < p.h / 2 - 5; };
+diff --git a/packages/app/src/map/plans.ts b/packages/app/src/map/plans.ts
+new file mode 100644
+index 0000000..901c74b
+--- /dev/null
++++ b/packages/app/src/map/plans.ts
+@@ -0,0 +1,30 @@
++import type { CityId } from "@b2b/engine";
++import { planFor } from "@b2b/plan";
++
++/** The 3D part is a big file: it comes after the first screen, and everybody shares the same copy. */
++let part: Promise<typeof import("@b2b/city")> | null = null;
++export const loadCityPart = () => (part ??= import("@b2b/city").catch((e: unknown) => { part = null; throw e; }));
++
++/** Run something when the browser has nothing better to do (Safari on iPhone has no requestIdleCallback). */
++export const whenIdle = (f: () => void, wait = 250): (() => void) => {
++  if ("requestIdleCallback" in window) { const id = window.requestIdleCallback(f, { timeout: 4000 }); return () => window.cancelIdleCallback(id); }
++  const id = setTimeout(f, wait);
++  return () => clearTimeout(id);
++};
++
++const ready = new Set<CityId>();
++/**
++ * Work out the plans of these cities one by one in quiet moments, because the next week needs all of them.
++ * Waits while `busy` (a finger on the map). Returns a function that stops it.
++ */
++export function preparePlans(cities: readonly CityId[], busy: () => boolean): () => void {
++  let stop = () => {};
++  const next = () => {
++    const c = cities.find((x) => !ready.has(x));
++    if (!c) return;
++    if (!busy()) { planFor(c); ready.add(c); }
++    stop = whenIdle(next);
++  };
++  stop = whenIdle(next, 600);
++  return () => stop();
++}
+diff --git a/packages/app/src/map/scene.ts b/packages/app/src/map/scene.ts
+index fb2db9e..e763ae9 100644
+--- a/packages/app/src/map/scene.ts
++++ b/packages/app/src/map/scene.ts
+@@ -1,83 +1,131 @@
+ import type { MapObject } from "@b2b/city";
+-import { MONUMENTS, chainDef, monumentsIn, urgentCount, type CityId, type GameState } from "@b2b/engine";
++import { KINDS, MONUMENTS, chainDef, monumentsIn, urgentCount, type Cents, type CityId, type GameState } from "@b2b/engine";
+ import type { LandmarkId, SiteId } from "@b2b/plan";
++import { streetOf } from "../lib/format";
+ import type { Place } from "../store";
+ import type { IconName } from "../ui/Icon";
++import { money, signed } from "./text";
+ 
+ /** A spot on the map: a lot, a company site or a monument. */
+ export type At = { lot: string } | { site: SiteId } | { landmark: LandmarkId };
+ 
++/** What a marker stands for: yours, on offer (to rent, to buy, land), a company site, a monument, a rival. */
++export type PinKind = "mine" | "rent" | "buy" | "land" | "site" | "sight" | "rival";
++
+ /** A marker above a spot. */
+ export interface MapPin {
+   key: string;
+   at: At;
++  kind: PinKind;
+   icon: IconName;
+-  /** mine = yours, open = for you to use, offer = to rent or buy, gold = a prime offer, sight = monument, rival. */
+-  tone: "mine" | "open" | "offer" | "gold" | "sight" | "rival";
++  /** A company site or monument that belongs to you. */
++  own?: boolean;
++  /** One of the best spots in town. */
++  prime?: boolean;
++  /** First line next to the icon. */
++  name: string;
++  /** Second line: result, size, what happens here. */
++  note?: string;
++  /** Last week's result. */
++  trend?: "up" | "down";
++  /** Weeks until it opens or is finished. */
++  weeks?: number;
++  /** Number of things that need you. */
++  badge?: number;
++  /** Rivals: the colour and first letter of the chain. */
+   color?: string;
+   letter?: string;
+-  badge?: number;
+-  label?: string;
+   place: Place;
+ }
+ 
++const weeksText = (n: number, what: string) => (n <= 1 ? `${what} next week` : `${what} in ${n} weeks`);
++const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
++/** Three weeks in the red: this place needs you. */
++const bleeding = (h: readonly { profit: Cents }[]) => h.length >= 3 && h.slice(-3).every((k) => k.profit < 0);
++
+ /** Everything of the game that shows on the map of one city. Pure. */
+ export function mapScene(game: GameState, city: CityId): { objects: MapObject[]; pins: MapPin[] } {
+   const objects: MapObject[] = [], pins: MapPin[] = [];
+-  const put = (o: Omit<MapObject, "lot"> & { lot?: string }, pin?: Omit<MapPin, "key" | "at">) => {
++  const put = (o: Omit<MapObject, "lot"> & { lot?: string }, pin: Omit<MapPin, "key" | "at">) => {
+     if (!o.lot) return;
+     objects.push({ ...o, lot: o.lot });
+-    if (pin) pins.push({ key: o.id, at: { lot: o.lot }, ...pin });
++    pins.push({ key: o.id, at: { lot: o.lot }, ...pin });
+   };
++  const result = (profit: Cents | undefined) => (profit === undefined ? { note: "first week" } : { note: `${signed(profit)} last week`, trend: profit < 0 ? ("down" as const) : ("up" as const) });
++  // Many cafés carry the same name: the street tells them apart.
++  const twins = new Map<string, number>();
++  for (const s of Object.values(game.shops)) twins.set(s.name, (twins.get(s.name) ?? 0) + 1);
++  const short = (x: { name: string; address: string }) => (x.name.includes(" · ") ? x.name.split(" · ").at(-1)! : (twins.get(x.name) ?? 0) > 1 ? streetOf(x.address) : x.name);
++
+   for (const s of Object.values(game.shops)) if (s.city === city && s.status !== "closed") {
+-    const k = s.history.at(-1);
+-    const issues = (k && k.stockoutRate > 0.05 ? 1 : 0) + (k && k.utilization > 0.95 ? 1 : 0) + (s.staff.some((b) => b.morale < 0.4) ? 1 : 0);
+-    put({ id: s.id, lot: s.lot, model: "cafe", look: s.look?.outside, progress: s.status === "open" ? undefined : Math.max(0.15, 1 - s.weeksUntilOpen / 3) },
+-      { icon: "cup", tone: "mine", badge: issues || undefined, label: s.status === "open" ? undefined : "soon", place: { kind: "shop", shopId: s.id } });
++    const k = s.history.at(-1), open = s.status === "open", weeks = Math.max(1, s.weeksUntilOpen);
++    const issues = (k && k.stockoutRate > 0.05 ? 1 : 0) + (k && k.utilization > 0.95 ? 1 : 0) + (s.staff.some((b) => b.morale < 0.4) ? 1 : 0) + (bleeding(s.history) ? 1 : 0);
++    put({ id: s.id, lot: s.lot, model: "cafe", look: s.look?.outside, progress: open ? undefined : Math.max(0.15, 1 - s.weeksUntilOpen / 3) },
++      { kind: "mine", icon: "cup", name: short(s), badge: issues || undefined, place: { kind: "shop", shopId: s.id }, ...(open ? result(k?.profit) : { weeks, note: weeksText(weeks, "opens") }) });
+   }
+   for (const r of Object.values(game.restaurants ?? {})) if (r.city === city && r.status !== "closed") {
+-    const k = r.history.at(-1);
+-    put({ id: r.id, lot: r.lot, model: "restaurant", look: r.concept }, { icon: "restaurant", tone: "mine", badge: k && k.profit < 0 ? 1 : undefined, label: r.status === "open" ? undefined : "soon", place: { kind: "restaurant", restaurantId: r.id } });
++    const open = r.status === "open", weeks = Math.max(1, r.weeksUntilOpen);
++    put({ id: r.id, lot: r.lot, model: "restaurant", look: r.concept },
++      { kind: "mine", icon: "restaurant", name: short(r), badge: (open && !r.chef ? 1 : 0) + (bleeding(r.history) ? 1 : 0) || undefined, place: { kind: "restaurant", restaurantId: r.id }, ...(open ? result(r.history.at(-1)?.profit) : { weeks, note: weeksText(weeks, "opens") }) });
+   }
+   for (const b of Object.values(game.buildings ?? {})) if (b.city === city && b.status !== "sold" && b.status !== "premises") {
+-    const wip = b.status === "building";
+-    put({ id: b.id, lot: b.lot, model: b.status === "land" ? "land" : "building", look: b.kind, floors: b.floors, progress: wip ? 1 - (b.works?.weeksLeft ?? 0) / Math.max(1, (b.works?.weeksLeft ?? 0) + 12) : undefined },
+-      { icon: b.status === "land" || wip ? "crane" : b.kind === "office" ? "building" : b.kind === "mall" ? "mall" : "homes", tone: "mine", label: wip ? "building" : b.forSale ? "for sale" : undefined, place: { kind: "building", buildingId: b.id } });
++    const wip = b.status === "building", land = b.status === "land", weeks = b.works?.weeksLeft ?? 0;
++    put({ id: b.id, lot: b.lot, model: land ? "land" : "building", look: b.kind, floors: b.floors, progress: wip ? 1 - weeks / Math.max(1, weeks + 12) : undefined },
++      { kind: "mine", icon: land || wip ? "crane" : b.kind === "office" ? "building" : b.kind === "mall" ? "mall" : "homes", name: b.name, badge: b.status === "let" && b.occupancy < 0.5 ? 1 : undefined, place: { kind: "building", buildingId: b.id },
++        ...(wip ? { weeks: Math.max(1, weeks), note: weeksText(weeks, "ready") } : land ? { note: "your plot" } : b.forSale ? { note: "for sale" } : result(b.history.at(-1)?.noi)) });
+   }
+   for (const h of Object.values(game.hotels ?? {})) if (h.city === city && h.status !== "closed") {
+-    const k = h.history.at(-1);
+-    put({ id: h.id, lot: h.lot, model: h.status === "land" ? "land" : "hotel", look: `${h.stars}`, floors: h.floors, progress: h.status === "building" ? 0.5 : undefined },
+-      { icon: h.status === "open" ? "hotel" : "crane", tone: "mine", badge: k && k.profit < 0 ? 1 : undefined, label: h.status === "building" ? "building" : h.status === "land" ? "design" : undefined, place: { kind: "hotel", hotelId: h.id } });
++    const wip = h.status === "building", weeks = h.works?.weeksLeft ?? 0;
++    put({ id: h.id, lot: h.lot, model: h.status === "land" ? "land" : "hotel", look: `${h.stars}`, floors: h.floors, progress: wip ? 0.5 : undefined },
++      { kind: "mine", icon: h.status === "open" ? "hotel" : "crane", name: short(h), badge: bleeding(h.history) ? 1 : undefined, place: { kind: "hotel", hotelId: h.id },
++        ...(wip ? { weeks: Math.max(1, weeks), note: weeksText(weeks, "opens") } : h.status === "land" ? { note: "ready to design" } : result(h.history.at(-1)?.profit)) });
+   }
+-  for (const l of game.property?.listings ?? []) if (l.city === city) put({ id: l.id, lot: l.lot, model: "for_sale", look: l.kind, floors: l.floors }, { icon: "tag", tone: "offer", place: { kind: "buildingListing", listingId: l.id } });
+-  for (const l of game.listings) if (l.city === city) put({ id: l.id, lot: l.lot, model: "to_let" }, { icon: "key", tone: l.prime ? "gold" : "offer", place: { kind: "lease", listingId: l.id } });
+-  for (const p of game.landPlots) if (p.city === city) put({ id: p.id, lot: p.lot, model: "land" }, { icon: "land", tone: "offer", place: { kind: "plot", plotId: p.id } });
++  for (const l of game.property?.listings ?? []) if (l.city === city) put({ id: l.id, lot: l.lot, model: "for_sale", look: l.kind, floors: l.floors },
++    { kind: "buy", icon: "tag", name: money(l.price), note: `${KINDS[l.kind].label}, ${many(l.floors, "floor")}`, place: { kind: "buildingListing", listingId: l.id } });
++  for (const l of game.listings) if (l.city === city) put({ id: l.id, lot: l.lot, model: "to_let" },
++    { kind: "rent", icon: "key", prime: l.prime || undefined, name: `${money(l.rentPerWeek)} a week`, note: `${l.sizeM2} m²${l.prime ? ", prime spot" : " to rent"}`, place: { kind: "lease", listingId: l.id } });
++  for (const p of game.landPlots) if (p.city === city) put({ id: p.id, lot: p.lot, model: "land" },
++    { kind: "land", icon: "land", name: money(p.price), note: `${p.sizeM2.toLocaleString("en-US")} m² of land`, place: { kind: "plot", plotId: p.id } });
+   for (const c of Object.values(game.rivalChains ?? {})) if (c.status === "active") for (const st of c.stores) if (st.city === city) {
+     const color = chainDef(c.id)?.color ?? "#777";
+-    put({ id: st.id, lot: st.lot, model: "rival", accent: color }, { icon: "cup", tone: "rival", color, letter: c.name[0]!, place: { kind: "office", dept: "market" } });
++    put({ id: st.id, lot: st.lot, model: "rival", accent: color }, { kind: "rival", icon: "cup", color, letter: c.name[0]!, name: c.name, note: `${Math.round(st.visitsPerDay)} guests a day`, place: { kind: "office", dept: "market" } });
+   }
+ 
+-  const site = (id: SiteId, pin: Omit<MapPin, "key" | "at">) => pins.push({ key: `site:${id}`, at: { site: id }, ...pin });
++  const site = (id: SiteId, pin: Omit<MapPin, "key" | "at" | "kind">) => pins.push({ key: `site:${id}`, at: { site: id }, kind: "site", ...pin });
+   const hq = game.hqCity ?? game.startCity;
+   const seat = (companyId?: string) => (companyId ? game.entities[companyId]?.hqCity ?? city : hq) === city;
+   const bids = (kind: string) => (game.bids ?? []).filter((b) => b.kind === kind).length;
+   const rented = (game.offices?.[city]?.floors.length ?? 0) > 0;
+-  site("office", { icon: "building", tone: rented ? "mine" : "open", badge: game.pendingEvents.length + urgentCount(game) + (game.proposals?.length ?? 0) || undefined, label: rented ? (city === hq ? "Head office" : "Regional office") : "Offices to let", place: { kind: "office", dept: rented || city === hq ? "desk" : "floors" } });
+-  site("bank", { icon: "bank", tone: "open", label: "Bank", place: { kind: "bank" } });
+-  site("exchange", { icon: "exchange", tone: "open", label: "Exchange", place: { kind: "exchange" } });
+-  site("hub", { icon: "hub", tone: "open", label: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length || undefined, place: { kind: "hub" } });
+-  if (!game.fundHouse || game.fundHouse.city === city) site("fund", { icon: "fund", tone: game.fundHouse ? "mine" : "open", label: game.fundHouse ? "Fund house" : "Fund offices", place: { kind: "funds" } });
+-  if (seat(game.dining?.companyId)) site("dining", { icon: "dining", tone: game.dining ? "mine" : "open", badge: bids("dining") || undefined, label: game.dining ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
+-  if (seat(game.property?.companyId)) site("property", { icon: "property", tone: game.property ? "mine" : "open", badge: bids("property") || undefined, label: game.property ? "Properties" : "Property", place: { kind: "property" } });
+-  if (seat(game.hotelGroup?.companyId)) site("hotels", { icon: "hotel", tone: game.hotelGroup ? "mine" : "open", badge: bids("hotels") || undefined, label: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
+-  if (seat(game.ai?.companyId)) site("ai", { icon: "ai", tone: game.ai ? "mine" : "open", badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length : 0) + bids("ai") || undefined, label: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
+-  if (city === hq) site("law", { icon: "law", tone: "open", badge: (game.legal?.suits ?? []).filter((s) => s.status === "open").length || undefined, label: "Law & insurance", place: { kind: "law" } });
+-  for (const m of monumentsIn(city)) pins.push({ key: `sight:${m.id}`, at: { landmark: m.id }, icon: "monument", tone: "sight", label: m.name, place: { kind: "monument", id: m.id } });
++  site("office", { icon: "building", own: rented || undefined, badge: game.pendingEvents.length + urgentCount(game) + (game.proposals?.length ?? 0) || undefined, name: rented ? (city === hq ? "Head office" : "Regional office") : "Offices to let", place: { kind: "office", dept: rented || city === hq ? "desk" : "floors" } });
++  site("bank", { icon: "bank", name: "Bank", place: { kind: "bank" } });
++  site("exchange", { icon: "exchange", name: "Exchange", place: { kind: "exchange" } });
++  site("hub", { icon: "hub", name: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length || undefined, place: { kind: "hub" } });
++  if (!game.fundHouse || game.fundHouse.city === city) site("fund", { icon: "fund", own: !!game.fundHouse || undefined, name: game.fundHouse ? "Fund house" : "Fund offices", place: { kind: "funds" } });
++  if (seat(game.dining?.companyId)) site("dining", { icon: "dining", own: !!game.dining || undefined, badge: bids("dining") || undefined, name: game.dining ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
++  if (seat(game.property?.companyId)) site("property", { icon: "property", own: !!game.property || undefined, badge: bids("property") || undefined, name: game.property ? "Properties" : "Property", place: { kind: "property" } });
++  if (seat(game.hotelGroup?.companyId)) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
++  if (seat(game.ai?.companyId)) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
++  if (city === hq) site("law", { icon: "law", badge: (game.legal?.suits ?? []).filter((s) => s.status === "open").length || undefined, name: "Law & insurance", place: { kind: "law" } });
++  for (const m of monumentsIn(city)) pins.push({ key: `sight:${m.id}`, at: { landmark: m.id }, kind: "sight", icon: "monument", own: !!game.monuments?.owned[m.id] || undefined, name: m.name, place: { kind: "monument", id: m.id } });
+   return { objects, pins };
+ }
+ 
++/** Everything you own that has a spot of its own: marker key → city. New ones are celebrated on the map. */
++export function ownPlaces(game: GameState): Map<string, CityId> {
++  const out = new Map<string, CityId>();
++  for (const s of Object.values(game.shops)) if (s.status !== "closed") out.set(s.id, s.city);
++  for (const r of Object.values(game.restaurants ?? {})) if (r.status !== "closed") out.set(r.id, r.city);
++  for (const b of Object.values(game.buildings ?? {})) if (b.status !== "sold" && b.status !== "premises") out.set(b.id, b.city);
++  for (const h of Object.values(game.hotels ?? {})) if (h.status !== "closed") out.set(h.id, h.city);
++  for (const id of Object.keys(game.monuments?.owned ?? {}) as LandmarkId[]) out.set(`sight:${id}`, MONUMENTS[id].city);
++  return out;
++}
++
++/** A place a page is about, and the city it is in. */
++export interface Spot { key: string; city: CityId; at: At }
++
+ /** Where on the map a page belongs: the map shows that spot above the page. Null = the page has no spot. */
+-export function spotOf(game: GameState, place: Place | null, viewCity: CityId): { key: string; city: CityId; at: At } | null {
++export function spotOf(game: GameState, place: Place | null, viewCity: CityId): Spot | null {
+   if (!place) return null;
+   const lot = (id: string, p?: { city: CityId; lot?: string }) => (p?.lot ? { key: id, city: p.city, at: { lot: p.lot } } : null);
+   const site = (s: SiteId, companyId?: string) => ({ key: `site:${s}`, city: (companyId ? game.entities[companyId]?.hqCity : undefined) ?? viewCity, at: { site: s } });
+diff --git a/packages/app/src/map/stage.ts b/packages/app/src/map/stage.ts
+new file mode 100644
+index 0000000..8549f0f
+--- /dev/null
++++ b/packages/app/src/map/stage.ts
+@@ -0,0 +1,251 @@
++import type { CityRenderer, Gestures, MapObject, Theme } from "@b2b/city";
++import type { CityId } from "@b2b/engine";
++import { lotById, planFor, uv } from "@b2b/plan";
++import { bandHeight, between, flightTime, reframe, stripView, within, type Lens, type Thing, type View } from "./flight";
++import { MarkerLayer, type Hit } from "./layer";
++import { districtSpots, type Filter, type Mark } from "./markers";
++import type { At, MapPin, Spot } from "./scene";
++
++type CityPart = typeof import("@b2b/city");
++
++/** What the map should show right now. */
++export interface Wish {
++  city: CityId;
++  /** The place an open page is about: the map shows it in the strip above the page. */
++  spot: Spot | null;
++  objects: MapObject[];
++  pins: MapPin[];
++  /** Names of the districts by kind. */
++  names: Record<string, string>;
++  filter: Filter;
++  theme: Theme;
++  /** False while something hides the map completely: stop drawing. */
++  awake: boolean;
++}
++
++export interface StageEvents {
++  tap(hit: Hit): void;
++  /** Pinched further out than the map goes. */
++  far(): void;
++  /** Another city is being built (true) or can be seen (false). */
++  veil(on: boolean, city: CityId): void;
++}
++
++/** Guess for the height of something that is not built yet. */
++const TOP = 1.4;
++
++/** The living map without React: the renderer, the camera's flights, the markers and the fingers. */
++export class Stage {
++  private r: CityRenderer;
++  private layer: MarkerLayer;
++  private hands: Gestures;
++  private lens: Lens;
++  private wish: Wish | null = null;
++  private city: CityId | null = null;
++  /** Where the player was before a page moved the map. */
++  private home: { city: CityId; at: View } | null = null;
++  /** The last view of every city, so that switching back and forth does not lose your place. */
++  private last = new Map<CityId, View>();
++  private job = 0;
++  private flying = false;
++  private size: [number, number] = [390, 844];
++  private grown = 0;
++  private party: { key: string; city: CityId } | null = null;
++  /** True while a new city is prepared behind the curtain. */
++  private curtain = false;
++  private wait: ReturnType<typeof setTimeout> | undefined;
++  private lifting: ReturnType<typeof setTimeout> | undefined;
++  private quarters = new Map<CityId, ReturnType<typeof districtSpots>>();
++
++  constructor(part: CityPart, private surface: HTMLElement, canvas: HTMLCanvasElement, markers: HTMLElement, private still: boolean, private on: StageEvents) {
++    this.lens = { px: part.PX, sin: part.SIN, cos: part.COS };
++    this.r = new part.CityRenderer(canvas, { theme: "light", motion: !still });
++    this.layer = new MarkerLayer(markers, (g) => this.open(g));
++    this.r.onView = (v) => this.layer.view(v);
++    this.r.onBuilt = () => {
++      this.grown ||= requestAnimationFrame(() => { this.grown = 0; this.place(); });
++      if (this.curtain) this.lifting ??= setTimeout(() => this.lift(), 90);
++    };
++    this.hands = part.mapGestures(surface, { view: this.r.view, moved: () => this.r.moved(), halt: () => this.halt() }, {
++      still, far: () => on.far(),
++      press: (at) => this.layer.press(at, this.r.view),
++      tap: (x, y) => {
++        const hit = this.layer.hit(x, y, this.r.view) ?? this.building(x, y);
++        if (!hit) return false;
++        if ("group" in hit) this.open(hit.group); else on.tap(hit);
++        return true;
++      },
++    });
++  }
++
++  busy(): boolean { return this.hands.busy() || this.flying; }
++
++  /** Bring the map to what the app wants to see. */
++  show(w: Wish): void {
++    const old = this.wish, moved = this.city !== w.city, r = this.r;
++    this.wish = w;
++    if (old?.theme !== w.theme) r.setTheme(w.theme);
++    if (w.spot && !this.home && this.city) this.home = { city: this.city, at: this.now() };
++    if (moved) this.enter(w);
++    else {
++      if (old?.objects !== w.objects) r.setObjects(w.objects);
++      if (old?.pins !== w.pins || old.filter !== w.filter || old.names !== w.names) this.place();
++      if (old?.spot?.key !== w.spot?.key && !this.curtain) {
++        if (w.spot) this.toStrip(w.spot); else this.back();
++      }
++    }
++    if (w.awake) r.start(); else r.pause();
++    this.cheer();
++  }
++
++  resize(w: number, h: number): void {
++    this.size = [w, h];
++    document.documentElement.style.setProperty("--band", `${bandHeight(h)}px`);
++    this.halt();
++    this.r.setBand(null); this.r.resize(w, h);
++    const spot = this.wish?.spot;
++    if (spot && this.city) { this.jump(this.strip(spot)); this.settleBand(); }
++  }
++
++  /** Fly to a point (screen axes on the ground). */
++  goTo(to: View, ms?: number): Promise<void> { return this.fly(this.inside(to), ms); }
++  /** Where the camera is now, for the overview. */
++  now(): View { const v = this.r.view; return { u: v.u, v: v.v, zoom: v.zoom }; }
++  get screen(): [number, number] { return this.size; }
++
++  /** A new place of yours: show it off as soon as the map can be seen. */
++  celebrate(key: string, city: CityId): void { this.party = { key, city }; this.cheer(); }
++
++  dispose(): void { this.job++; clearTimeout(this.wait); clearTimeout(this.lifting); cancelAnimationFrame(this.grown); this.hands.off(); this.layer.dispose(); this.r.dispose(); }
++
++  // ── Cities ──
++  private enter(w: Wish): void {
++    const r = this.r;
++    if (this.city && !this.home) this.last.set(this.city, this.now());
++    this.halt();
++    this.city = w.city; this.curtain = true;
++    this.on.veil(true, w.city);
++    clearTimeout(this.wait); clearTimeout(this.lifting); this.lifting = undefined;
++    r.view.slack = 0; r.setBand(null);
++    const back = !w.spot && this.home?.city === w.city ? this.home.at : this.last.get(w.city);
++    if (!w.spot) this.home = null;
++    // Let the browser draw the curtain before the heavy work starts.
++    this.wait = setTimeout(() => {
++      const plan = planFor(w.city), now = this.wish!;
++      r.view.setBounds(plan.w, plan.h);
++      if (now.spot) r.view.slack = 1e3;
++      void r.setCity(plan, now.spot ? this.strip(now.spot) : back).then(() => { if (this.city === w.city) this.lift(); });
++      r.setObjects(now.objects);
++      this.place();
++    }, 30);
++  }
++  /** The part of the city on screen stands: show it. The rest grows while the curtain fades. */
++  private lift(): void {
++    if (!this.curtain) return;
++    this.curtain = false; this.lifting = undefined;
++    this.place();
++    const spot = this.wish!.spot;
++    if (spot) { this.jump(this.strip(spot)); this.settleBand(); }
++    this.on.veil(false, this.city!);
++    this.cheer();
++  }
++
++  /** Put the markers on their roofs. */
++  private place(): void {
++    const w = this.wish;
++    if (!w || !this.city) return;
++    const { px, sin, cos } = this.lens, plan = planFor(this.city);
++    const flat = (x: number, y: number, z: number): [number, number] => { const [u, v] = uv(x, z); return [u * px, (v * sin - y * cos) * px]; };
++    const marks = w.pins.flatMap((pin): Mark[] => {
++      const t = this.thing(pin.at, pin.key);
++      if (!t) return [];
++      const [x, y] = [t.u * px, (t.v * sin - (t.top + 0.08) * cos) * px];
++      return [{ pin, x, y }];
++    });
++    let q = this.quarters.get(this.city);
++    if (!q) this.quarters.set(this.city, (q = districtSpots(plan)));
++    const districts = q.map((d) => { const [x, y] = flat(d.x, 1, d.z); return { name: w.names[d.kind] ?? "", x, y }; });
++    this.layer.sync(marks, districts, w.filter);
++    this.layer.sleep(!!w.spot);
++    this.layer.view(this.r.view);
++  }
++
++  /** Middle, footprint and height of a spot. */
++  private thing(at: At, key: string): Thing | null {
++    const plan = planFor(this.city!);
++    if ("landmark" in at) { const l = plan.landmarks.find((x) => x.id === at.landmark); if (!l) return null; const [u, v] = uv(l.x, l.z); return { u, v, size: Math.max(l.w, l.d), top: this.r.topOf(l.id) ?? 4 }; }
++    const l = "site" in at ? plan.sites[at.site] : lotById(this.city!, at.lot);
++    if (!l) return null;
++    const [u, v] = uv(l.x, l.z);
++    return { u, v, size: Math.max(l.w, l.d), top: this.r.topOf("site" in at ? at.site : key) ?? TOP };
++  }
++
++  /** A tap on a building instead of its marker. */
++  private building(x: number, y: number): Hit | null {
++    const hit = this.r.pick(x, y), key = hit && (hit.kind === "landmark" ? `sight:${hit.id}` : hit.id), pin = key && this.wish?.pins.find((p) => p.key === key);
++    return pin ? { pin } : null;
++  }
++  private open(g: Mark[]): void {
++    const to = MarkerLayer.open(g, this.r.view), { px, sin } = this.lens;
++    void this.goTo({ u: to.x / px, v: to.y / px / sin, zoom: to.zoom });
++  }
++
++  // ── Flights ──
++  private strip(s: Spot): View {
++    const [w, h] = this.size, band = bandHeight(h), t = this.thing(s.at, s.key), v = this.r.view;
++    if (!t) return this.now();
++    const a = stripView(t, this.lens, w, h, band);
++    // Stay on the map, judged by the strip: the rest is under the paper.
++    return reframe(within(reframe(a, h, band, this.lens), this.lens, w, band, v.halfU, v.halfV), band, h, this.lens);
++  }
++  private inside(a: View): View { const [w, h] = this.size, v = this.r.view; return within({ ...a, zoom: Math.max(v.fitZoom, Math.min(v.maxZoom, a.zoom)) }, this.lens, w, h, v.halfU, v.halfV); }
++  private jump(to: View): void { const v = this.r.view; v.slack = 1e3; v.moveTo(to.u, to.v, to.zoom); this.r.moved(); }
++  /** From now on draw the strip only; the picture in it stays where it is. */
++  private settleBand(): void { this.r.setBand(bandHeight(this.size[1])); this.r.view.slack = 0; this.r.moved(); }
++
++  private halt(): void { if (this.flying) { this.job++; this.flying = false; this.r.view.slack = 0; } }
++  private fly(to: View, ms = flightTime(this.now(), to)): Promise<void> {
++    const from = this.now(), v = this.r.view, t0 = performance.now(), job = ++this.job;
++    this.flying = true; v.slack = 1e3;
++    return new Promise((done) => {
++      const step = () => {
++        if (job !== this.job) return;
++        const t = this.still || ms <= 0 ? 1 : Math.min(1, (performance.now() - t0) / ms), c = between(from, to, t);
++        v.moveTo(c.u, c.v, c.zoom); this.r.moved();
++        if (t < 1) { requestAnimationFrame(step); return; }
++        this.flying = false; v.slack = 0;
++        done();
++      };
++      step();
++    });
++  }
++  /** A page opens: its place glides up into the strip while the paper slides over the rest. */
++  private toStrip(s: Spot): void {
++    this.layer.sleep(true);
++    this.r.view.slack = 1e3; this.r.setBand(null);
++    void this.fly(this.strip(s), Math.min(620, flightTime(this.now(), this.strip(s)))).then(() => { this.r.view.slack = 1e3; this.settleBand(); this.cheer(); });
++  }
++  /** The page is gone: back to where the player was. */
++  private back(): void {
++    const home = this.home;
++    this.home = null;
++    this.r.view.slack = 1e3; this.r.setBand(null);
++    this.layer.sleep(false);
++    if (this.party?.city === this.city) return this.cheer(); // straight on to the new place
++    if (!home) { this.r.view.slack = 0; this.r.moved(); return; }
++    const to = this.inside(home.at);
++    void this.fly(to, Math.min(520, flightTime(this.now(), to))).then(() => this.cheer());
++  }
++
++  /** The new place gets its moment when the map is free: no page over it, nothing moving. */
++  private cheer(): void {
++    const p = this.party, w = this.wish;
++    if (!p || !w?.awake || this.city !== p.city || this.flying || this.curtain) return;
++    const pin = w.pins.find((x) => x.key === p.key), t = pin && this.thing(pin.at, pin.key);
++    if (!t) return;
++    if (w.spot) { if (w.spot.key === p.key) { this.party = null; this.layer.celebrate(p.key, this.still); } return; }
++    this.party = null;
++    const zoom = Math.max(1.35, Math.min(1.8, this.now().zoom));
++    void this.fly(this.inside({ u: t.u, v: t.v - (t.top * this.lens.cos * 0.6) / this.lens.sin, zoom }), 900).then(() => this.layer.celebrate(p.key, this.still));
++  }
++}
+diff --git a/packages/app/src/map/text.ts b/packages/app/src/map/text.ts
+new file mode 100644
+index 0000000..fe79bec
+--- /dev/null
++++ b/packages/app/src/map/text.ts
+@@ -0,0 +1,25 @@
++import type { Cents, GameState, WeekReport } from "@b2b/engine";
++
++/** Short enough for a marker: "$195", "$1.9K", "$48K", "$2.4M". */
++export function money(c: Cents): string {
++  const d = Math.abs(c) / 100, sign = c < 0 ? "−" : "";
++  for (const [div, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) if (d >= div * 0.9995) {
++    const v = d / div;
++    return `${sign}$${v < 9.95 ? v.toFixed(1).replace(/\.0$/, "") : Math.round(v)}${unit}`;
++  }
++  return `${sign}$${Math.round(d)}`;
++}
++
++/** The same with a plus for good weeks. */
++export const signed = (c: Cents) => (c > 0 ? `+${money(c)}` : money(c));
++
++/** Cash of the coffee company and all companies it owns, and how much it changed last week (null = no week played yet). */
++export function groupCash(game: GameState, report: WeekReport | null): { cash: Cents; change: Cents | null; group: boolean } {
++  const all = [game.mainCompanyId, game.dining?.companyId, game.property?.companyId, game.hotelGroup?.companyId, game.ai?.companyId].flatMap((id) => (id && game.entities[id] ? [game.entities[id]] : []));
++  const cash = all.reduce((a, e) => a + e.ledger.cash, 0), group = all.length > 1;
++  // The report of the week just played knows it exactly. After loading a save the results of that week have to do.
++  const r = report?.group ?? report;
++  if (r) return { cash, group, change: r.cashEnd - r.cashStart };
++  const results = all.flatMap((e) => e.credit?.weekly.at(-1)?.profit ?? []);
++  return { cash, group, change: results.length ? results.reduce((a, x) => a + x, 0) : null };
++}
+diff --git a/packages/app/src/map/tint.ts b/packages/app/src/map/tint.ts
+new file mode 100644
+index 0000000..10a01c5
+--- /dev/null
++++ b/packages/app/src/map/tint.ts
+@@ -0,0 +1,9 @@
++import type { CSSProperties } from "react";
++import type { CityId } from "@b2b/engine";
++
++/** Two soft colours of every city, its ground and its water or sky: what you see until the city itself is there. */
++const TINT: Record<CityId, readonly [string, string]> = {
++  lisbon: ["#f0dcbc", "#8fcbd2"], madrid: ["#eed5b0", "#c3d19e"], brussels: ["#e6d8c3", "#b3c6a2"], osaka: ["#ecdfcd", "#edb9bd"], dubai: ["#f2e1bd", "#8ed3d2"],
++  paris: ["#ece3cf", "#b2c6d3"], sydney: ["#ebe0c6", "#7fc5d8"], london: ["#e0d1be", "#abbdb0"], los_angeles: ["#f3dbb8", "#98ced6"], new_york: ["#e2d4c2", "#9cb9c8"],
++};
++export const tint = (c: CityId) => ({ "--land": TINT[c][0], "--water": TINT[c][1] }) as CSSProperties;
+diff --git a/packages/app/src/screens/GameShell.tsx b/packages/app/src/screens/GameShell.tsx
+index be75ae2..3ad8d11 100644
+--- a/packages/app/src/screens/GameShell.tsx
++++ b/packages/app/src/screens/GameShell.tsx
+@@ -1,4 +1,4 @@
+-import { useState , useEffect } from "react";
++import { Component, createRef, useEffect, useState, type ReactNode } from "react";
+ import { HotelPlace, HotelsPlace } from "../places/HotelPlace";
+ import { AiLabPlace } from "../places/AiLabPlace";
+ import { BuildingListingPlace, BuildingPlace, PropertyPlace } from "../places/PropertyPlace";
+@@ -22,6 +22,10 @@ import { OutcomeSheet } from "../components/OutcomeSheet";
+ import { ExchangePlace, ListedPlace } from "../places/ExchangePlace";
+ import { SkipConfirm } from "../components/SkipConfirm";
+ import { usdShort } from "../lib/format";
++import { useTheme } from "../lib/settings";
++import { groupCash, signed } from "../map/text";
++import { Icon } from "../ui/Icon";
++import { Portrait } from "../ui/Portrait";
+ import { ShopPlace } from "../places/ShopPlace";
+ import { OfficePlace } from "../places/OfficePlace";
+ import { BankPlace } from "../places/BankPlace";
+@@ -35,12 +39,12 @@ import { hasDept } from "@b2b/engine";
+ export function GameShell() {
+   const game = useApp((s) => s.game)!;
+   const place = useApp((s) => s.place);
+-  // Tint the iPhone status bar / home-bar area like the screen behind it: sky blue on the map, page colour elsewhere.
++  const theme = useTheme();
++  // Tint the iPhone status bar / home-bar area like the screen behind it: sky on the map, page colour elsewhere.
+   useEffect(() => {
+-    const m = document.querySelector('meta[name="theme-color"]');
+-    const page = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#fbf6ee";
+-    m?.setAttribute("content", place ? page : "#86cfe6");
+-  }, [place]);
++    const color = getComputedStyle(document.documentElement).getPropertyValue(place ? "--bg" : "--sky").trim();
++    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color || "#cfe8f0");
++  }, [place, theme]);
+   const open = useApp((s) => s.open);
+   const showReport = useApp((s) => s.showWeekReport);
+   const showEvents = useApp((s) => s.showEvents);
+@@ -48,15 +52,16 @@ export function GameShell() {
+   const citySheet = useApp((s) => s.citySheet);
+   const sheet = useApp((s) => s.sheet);
+   const viewCity = useApp((s) => s.viewCity) ?? game.startCity;
++  const covered = showReport || showEvents;
+ 
+   return (
+     <div className="game">
+-      <CityMap game={game} city={viewCity} place={place} covered={showReport || showEvents} onOpen={open} />
++      <CityMap game={game} city={viewCity} place={place} covered={covered} onOpen={open} />
+       {!place && <TopBar />}
+       {!place && <BottomBar />}
+       {menuOpen && <SettingsSheet />}
+       {citySheet && <CitySheet />}
+-      {place && <PlaceView place={place} />}
++      <PageSlide open={!!place} still={covered}>{place && <PlaceView place={place} />}</PageSlide>
+       {sheet?.kind === "networth" && <NetWorthSheet />}
+       {sheet?.kind === "stats" && <StatsSheet />}
+       {sheet?.kind === "meeting" && <MeetingSheet key={sheet.companyId} companyId={sheet.companyId} />}
+@@ -69,6 +74,28 @@ export function GameShell() {
+   );
+ }
+ 
++/**
++ * Lets a closing page slide away while the map moves back underneath. React has already let go of the page by then, so a
++ * picture of it (a copy of its elements) does the last movement.
++ */
++class PageSlide extends Component<{ open: boolean; still: boolean; children: ReactNode }> {
++  private box = createRef<HTMLDivElement>();
++  override getSnapshotBeforeUpdate(prev: { open: boolean }): HTMLElement | null {
++    const page = this.box.current?.firstElementChild as HTMLElement | null | undefined;
++    if (!prev.open || this.props.open || this.props.still || !page || page.getElementsByTagName("*").length > 2500 || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
++    const copy = page.cloneNode(true) as HTMLElement, at = page.querySelector(".place-scroll")?.scrollTop ?? 0;
++    copy.classList.add("leaving"); copy.setAttribute("aria-hidden", "true"); copy.inert = true;
++    copy.style.setProperty("--scrolled", `${-at}px`);
++    return copy;
++  }
++  override componentDidUpdate(_p: unknown, _s: unknown, copy: HTMLElement | null): void {
++    if (!copy) return;
++    this.box.current?.parentElement?.append(copy);
++    setTimeout(() => copy.remove(), 300);
++  }
++  override render() { return <div ref={this.box}>{this.props.children}</div>; }
++}
++
+ function PlaceView({ place }: { place: Place }) {
+   switch (place.kind) {
+     case "shop": return <ShopPlace shopId={place.shopId} />;
+@@ -100,40 +127,42 @@ function PlaceView({ place }: { place: Place }) {
+ 
+ function TopBar() {
+   const game = useApp((s) => s.game)!;
+-  const busy = useApp((s) => s.busy);
++  const report = useApp((s) => s.lastReport);
+   const pending = useApp((s) => s.pending.length);
+   const nextWeek = useApp((s) => s.nextWeek);
+   const open = useApp((s) => s.open);
+   const go = useApp((s) => s.go);
+   const setSheet = useApp((s) => s.setSheet);
+-  const meetings = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
+   const [ask, setAsk] = useState(false);
+-  const play = () => (localStorage.getItem("b2b.skipConfirm") === "off" ? nextWeek() : setAsk(true));
+-  const company = game.entities[game.mainCompanyId]!;
+-  const weekOfYear = (game.week % 52) + 1;
+-  const year = START_YEAR + Math.floor(game.week / 52);
++  const [busy, setBusy] = useState(false);
++  const meetings = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
++  const waiting = game.pendingEvents.length + meetings;
++  const { cash, change, group } = groupCash(game, report);
++  // The week is worked out in one go: first let the button show that it is busy.
++  const run = () => { setBusy(true); requestAnimationFrame(() => setTimeout(() => void nextWeek().finally(() => setBusy(false)))); };
++  const play = () => (localStorage.getItem("b2b.skipConfirm") === "off" ? run() : setAsk(true));
+   return (
+     <header className="hud-top">
+-      <div className="hud-left">
+-      <button className="avatar-btn" onClick={() => setSheet({ kind: "networth" })} aria-label="Net worth">
+-        {(game.playerName || "?").trim().slice(0, 1).toUpperCase()}
+-        {meetings > 0 && <i className="dot-badge">{meetings}</i>}
+-      </button>
+-      <button key={game.week} className="hud-pill cashpill bump" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
+-        {(() => { const subs = [game.dining?.companyId, game.property?.companyId, game.hotelGroup?.companyId, game.ai?.companyId].map((id) => (id ? game.entities[id] : undefined)).filter(Boolean); const d = subs.length > 0; const cash = company.ledger.cash + subs.reduce((a, x) => a + x!.ledger.cash, 0); return <>
+-          <span className="tiny muted">{game.companyName}{d ? " group" : ""}</span>
+-          <b className={cash < 0 ? "neg" : ""}>{usdShort(cash)}</b></>; })()}
+-      </button>
++      <div className="purse">
++        <button className="purse-face" onClick={() => setSheet({ kind: "networth" })} aria-label={`${game.playerName}: your net worth`}>
++          <Portrait name={game.playerName || "You"} size={46} role="player" />
++          {meetings > 0 && <i className="dot-badge">{meetings}</i>}
++        </button>
++        <button className="purse-cash" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
++          <small>{game.companyName}{group ? " group" : ""}</small>
++          <span><b className={cash < 0 ? "neg" : ""} key={game.week}>{usdShort(cash)}</b>{change !== null && <em className={change < 0 ? "neg" : "pos"} aria-label={`${signed(change)} last week`}>{signed(change)}</em>}</span>
++        </button>
+       </div>
+       {game.gameOver ? (
+-        <button className="weekbtn over" onClick={() => go("title")}>Game over</button>
++        <button className="weekbtn over" onClick={() => go("title")}><span><b>Game over</b><small>Back to the title</small></span></button>
+       ) : (
+-        <button className={`weekbtn ${busy ? "busy" : ""}`} disabled={busy} onClick={play} aria-label="Play this week">
+-          <span className="wk">W{weekOfYear} <small>{year}</small></span>
+-          <span className="go">{pending > 0 ? `${pending} queued` : "play"} ›</span>
++        <button className={`weekbtn ${busy ? "busy" : ""}`} disabled={busy} onClick={play} aria-label={`Play week ${(game.week % 52) + 1}${waiting ? `, ${waiting} decisions wait` : ""}`}>
++          <span><b>{busy ? "One moment" : "Next week"}</b><small>{pending > 0 ? `${pending} queued` : `W${(game.week % 52) + 1} · ${START_YEAR + Math.floor(game.week / 52)}`}</small></span>
++          <i className="go" aria-hidden><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4.8v14.4a1.2 1.2 0 0 0 1.8 1l12-7.2a1.2 1.2 0 0 0 0-2l-12-7.2A1.2 1.2 0 0 0 7 4.8z" fill="currentColor" /></svg></i>
++          {waiting > 0 && !busy && <i className="dot-badge">{waiting}</i>}
+         </button>
+       )}
+-      {ask && <SkipConfirm onClose={() => setAsk(false)} onSkip={() => { setAsk(false); nextWeek(); }} />}
++      {ask && <SkipConfirm onClose={() => setAsk(false)} onSkip={() => { setAsk(false); run(); }} />}
+     </header>
+   );
+ }
+@@ -145,12 +174,13 @@ function BottomBar() {
+   const city = CITIES[useApp((s) => s.viewCity) ?? game.startCity];
+   return (
+     <nav className="hud-bottom">
+-      <button className="hud-pill citypill" onClick={() => setCitySheet(true)}>
++      <button className="citypill" onClick={() => setCitySheet(true)} aria-label={`${city.name}. Your cities`}>
+         <span className="flag">{city.flag}</span>
+         <b>{city.name}</b>
+-        <span className="tiny muted">{game.cities.length} {game.cities.length === 1 ? "city" : "cities"} ▾</span>
++        <small>{game.cities.length === 1 ? "1 city" : `${game.cities.length} cities`}</small>
++        <Icon name="more" size={16} />
+       </button>
+-      <button className="hud-round" onClick={() => setMenu(true)} aria-label="Settings">⚙︎</button>
++      <button className="hud-round" onClick={() => setMenu(true)} aria-label="Settings"><Icon name="gear" size={24} /></button>
+     </nav>
+   );
+ }
+diff --git a/packages/city/src/camera.ts b/packages/city/src/camera.ts
+index 34c02fb..250ad83 100644
+--- a/packages/city/src/camera.ts
++++ b/packages/city/src/camera.ts
+@@ -20,6 +20,8 @@ export class IsoCamera {
+   width = 390; height = 844;
+   /** Allowed ground rectangle (half sizes) and zoom range. */
+   halfU = 50; halfV = 60; minZoom = 0.42; maxZoom = 2.6;
++  /** Extra room beyond the map edge (units): for the soft edge under a finger and while a page slides over the map. */
++  slack = 0;
+ 
+   get scale(): number { return PX * this.zoom; }
+   setSize(w: number, h: number): void { this.width = w; this.height = h; this.apply(); }
+@@ -33,10 +35,12 @@ export class IsoCamera {
+     const dx = sx - this.width / 2, dy = sy - this.height / 2;
+     this.moveTo(this.u + dx / a - dx / b, this.v + (dy / a - dy / b) / SIN, z);
+   }
++  /** How far the middle of the view may go from the middle of the map at this zoom, without slack. */
++  get reach(): [number, number] { return [Math.max(0, this.halfU - this.width / 2 / this.scale), Math.max(0, this.halfV - this.height / 2 / this.scale / SIN)]; }
+   private apply(): void {
+     this.zoom = Math.max(this.fitZoom, Math.min(this.maxZoom, this.zoom));
+     const hw = this.width / 2 / this.scale, hh = this.height / 2 / this.scale;
+-    const mu = Math.max(0, this.halfU - hw), mv = Math.max(0, this.halfV - hh / SIN);
++    const mu = this.reach[0] + this.slack, mv = this.reach[1] + this.slack;
+     this.u = Math.max(-mu, Math.min(mu, this.u)); this.v = Math.max(-mv, Math.min(mv, this.v));
+     const [x, z] = xz(this.u, this.v), c = this.cam;
+     c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh;
+diff --git a/packages/city/src/gestures.ts b/packages/city/src/gestures.ts
+index 27c502c..9cc327d 100644
+--- a/packages/city/src/gestures.ts
++++ b/packages/city/src/gestures.ts
+@@ -1,59 +1,207 @@
+-import type { IsoCamera } from "./camera";
++import { SIN, type IsoCamera } from "./camera";
+ 
+-export interface GestureTarget { view: IsoCamera; moved(): void; halt?(): void }
++export interface GestureTarget { view: IsoCamera; moved(): void; /** The player takes over: stop flying. */ halt?(): void }
++
++export interface GestureEvents {
++  /** A short touch without movement. Return true when it opened something; otherwise a second one zooms in. */
++  tap(x: number, y: number): boolean;
++  /** A finger went down here; null = lifted, or it became a drag. */
++  press?(at: { x: number; y: number } | null): void;
++  /** Two fingers keep closing although the map cannot get any smaller. */
++  far?(): void;
++  /** No glide and no animated zoom (the player asked for less movement). */
++  still?: boolean;
++}
++
++export interface Gestures { /** Remove all listeners. */ off(): void; /** A finger is down or the map still glides. */ busy(): boolean }
++
++interface P { x: number; y: number }
++/** A finger may tremble this much and it is still a tap (pixels); a mouse is steadier. */
++const SLOP = { touch: 9, mouse: 4 };
++const TAP_MS = 650, DOUBLE_MS = 320, DOUBLE_PX = 36;
++/** How much speed is left after a millisecond of gliding, and beyond the edge of the map. */
++const GLIDE = 0.9968, BRAKE = 0.982;
+ 
+ /**
+- * Finger and mouse control for the map: drag with a little glide, pinch or wheel to zoom,
+- * and a tap that is only a tap when the finger did not move. Returns a function that removes it again.
++ * Finger, mouse and trackpad control for the map: drag with a natural glide, a soft edge, pinch around the fingers,
++ * double tap (or tap and pull) to zoom, wheel. A tap is only a tap when the finger did not move and nothing was moving.
+  */
+-export function mapGestures(el: HTMLElement, t: GestureTarget, onTap: (x: number, y: number) => void): () => void {
+-  const pts = new Map<number, { x: number; y: number }>();
+-  let vx = 0, vy = 0, last = 0, glide = 0, travel = 0, downAt = 0, multi = false;
+-  const at = (e: PointerEvent | WheelEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+-  const stop = () => { cancelAnimationFrame(glide); glide = 0; t.halt?.(); };
++export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents): Gestures {
++  const v = t.view, pts = new Map<number, P>();
++  /** Where the camera would be without a soft edge. */
++  const free = { u: 0, v: 0, zoom: 1 };
++  let trail: (P & { t: number })[] = [], start: P & { t: number } = { x: 0, y: 0, t: 0 };
++  let drag = false, multi = false, caught = false, tight = 1, raf = 0;
++  let lastTap: (P & { t: number }) | null = null, pull = false, lastPad = -1e9, wheelTo = 0, wheelAt: P = { x: 0, y: 0 };
++  const now = () => performance.now();
++  const at = (e: PointerEvent | WheelEvent): P => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
++
++  // ── Moving the camera ──
++  const grab = () => { free.u = v.u; free.v = v.v; free.zoom = v.zoom; };
++  /** Beyond the edge the map follows less and less. */
++  const soft = (x: number, m: number) => { const over = Math.abs(x) - m, room = (v.width * 0.3) / v.scale; return over <= 0 ? x : Math.sign(x) * (m + room * (1 - 1 / (1 + (over * 0.6) / room))); };
++  const show = () => { v.slack = 1e3; v.moveTo(v.u, v.v, free.zoom); const [mu, mv] = v.reach; v.moveTo(soft(free.u, mu), soft(free.v, mv), free.zoom); t.moved(); };
++  const outside = () => { const [mu, mv] = v.reach; return Math.abs(free.u) > mu + 1e-3 || Math.abs(free.v) > mv + 1e-3; };
++  const pan = (dx: number, dy: number) => { free.u -= dx / v.scale; free.v -= dy / (v.scale * SIN); };
++  const zoom = (f: number, x: number, y: number) => {
++    const z = Math.max(v.fitZoom, Math.min(v.maxZoom, free.zoom * f)), a = v.scale, b = (a / v.zoom) * z, dx = x - v.width / 2, dy = y - v.height / 2;
++    free.u += dx / a - dx / b; free.v += (dy / a - dy / b) / SIN; free.zoom = z;
++  };
++  const rest = () => { cancelAnimationFrame(raf); raf = 0; };
++  /** Run `f` every frame with the milliseconds since the last one, until it returns false. */
++  const run = (f: (dt: number) => boolean) => {
++    rest();
++    let then = now();
++    const step = () => { const n = now(), dt = Math.min(64, n - then); then = n; raf = 0; if (f(dt)) raf = requestAnimationFrame(step); };
++    raf = requestAnimationFrame(step);
++  };
++  /** Back inside the map, gently. */
++  const settle = () => {
++    if (!outside()) { v.slack = 0; return; }
++    const from = { u: v.u, v: v.v }, t0 = now();
++    run(() => {
++      const [mu, mv] = v.reach, k = on.still ? 1 : Math.min(1, (now() - t0) / 340), e = 1 - Math.pow(1 - k, 3);
++      free.u = from.u + (Math.max(-mu, Math.min(mu, from.u)) - from.u) * e; free.v = from.v + (Math.max(-mv, Math.min(mv, from.v)) - from.v) * e;
++      v.moveTo(free.u, free.v, free.zoom); t.moved();
++      if (k >= 1) v.slack = 0;
++      return k < 1;
++    });
++  };
++  const zoomBy = (f: number, x: number, y: number, ms = 280) => {
++    t.halt?.(); grab();
++    const t0 = now(), total = Math.log(f);
++    let done = 0;
++    run(() => {
++      const k = on.still ? 1 : Math.min(1, (now() - t0) / ms), e = 1 - Math.pow(1 - k, 3);
++      zoom(Math.exp(total * (e - done)), x, y); done = e; show();
++      if (k >= 1) settle();
++      return k < 1;
++    });
++  };
++  const glide = (vx: number, vy: number, vz: number, c: P) => run((dt) => {
++    pan(vx * dt, vy * dt);
++    if (vz) { zoom(Math.exp(vz * dt), c.x, c.y); vz *= Math.pow(0.988, dt); if (Math.abs(vz) < 1e-4) vz = 0; }
++    show();
++    const f = Math.pow(outside() ? BRAKE : GLIDE, dt); vx *= f; vy *= f;
++    if (Math.hypot(vx, vy) > 0.02 || vz) return true;
++    settle();
++    return false;
++  });
++
++  // ── Fingers ──
++  const two = (): [P, P] => { const [a, b] = [...pts.values()]; return [a!, b!]; };
++  let spread = 1, middle: P = { x: 0, y: 0 }, pinch: { t: number; z: number }[] = [];
++  const measure = () => { const [a, b] = two(); spread = Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+   const down = (e: PointerEvent) => {
+-    stop(); pts.set(e.pointerId, at(e));
+-    if (pts.size === 1) { travel = 0; vx = vy = 0; downAt = last = performance.now(); multi = false; } else multi = true;
+-    el.setPointerCapture?.(e.pointerId);
++    if (e.pointerType === "mouse" && e.button !== 0) return;
++    const p = at(e), n = now();
++    if (!pts.size) {
++      caught = raf !== 0; rest(); t.halt?.(); grab();
++      drag = multi = false; tight = 1; start = { ...p, t: n }; trail = [start];
++      // A second touch right after a tap that hit nothing: zoom in, or pull to zoom with one finger.
++      pull = !!lastTap && n - lastTap.t < DOUBLE_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < DOUBLE_PX;
++      if (!caught && !pull) on.press?.(p);
++    }
++    pts.set(e.pointerId, p);
++    if (pts.size === 2) { if (!multi) start = { ...start, t: n }; multi = true; pull = false; on.press?.(null); measure(); pinch = [{ t: n, z: free.zoom }]; }
++    try { el.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
+   };
+   const move = (e: PointerEvent) => {
+     const p = pts.get(e.pointerId);
+     if (!p) return;
+-    const q = at(e), now = performance.now(), dt = Math.max(1, now - last);
++    const q = at(e), n = now();
+     if (pts.size === 1) {
+-      const dx = q.x - p.x, dy = q.y - p.y;
+-      travel += Math.hypot(dx, dy);
+-      if (travel > 6 || multi) { t.view.panBy(dx, dy); t.moved(); }
+-      vx = vx * 0.6 + (dx / dt) * 0.4; vy = vy * 0.6 + (dy / dt) * 0.4; last = now;
+-    } else {
+-      const [a, b] = [...pts.entries()].slice(0, 2) as [[number, { x: number; y: number }], [number, { x: number; y: number }]];
+-      const other = a[0] === e.pointerId ? b[1] : a[1];
+-      const d0 = Math.hypot(p.x - other.x, p.y - other.y), d1 = Math.hypot(q.x - other.x, q.y - other.y);
+-      const mx = (q.x + other.x) / 2, my = (q.y + other.y) / 2;
+-      t.view.panBy((q.x - p.x) / 2, (q.y - p.y) / 2);
+-      if (d0 > 8) t.view.zoomAt(d1 / d0, mx, my);
+-      t.moved();
++      const slop = e.pointerType === "mouse" ? SLOP.mouse : SLOP.touch;
++      const way = Math.hypot(q.x - start.x, q.y - start.y);
++      if (!drag && !multi && way <= slop) return;
++      // The first bit only told that this is a drag: start from there, without a jump.
++      const k = drag || multi ? 1 : (way - slop) / way;
++      if (!drag) { drag = true; on.press?.(null); }
++      if (pull) zoom(Math.exp((q.y - p.y) * k * 0.008), start.x, start.y); else pan((q.x - p.x) * k, (q.y - p.y) * k);
++      pts.set(e.pointerId, q); trail.push({ ...q, t: n }); show();
++      return;
+     }
+     pts.set(e.pointerId, q);
++    if (pts.size > 2 && ![...pts.keys()].slice(0, 2).includes(e.pointerId)) return;
++    const s0 = spread, m0 = middle;
++    measure();
++    if (!drag && Math.abs(spread - s0) < 1.5 && Math.hypot(middle.x - m0.x, middle.y - m0.y) < 1.5 && n - start.t < 120) { spread = s0; middle = m0; return; }
++    drag = true;
++    const z0 = free.zoom, f = spread / s0;
++    pan(middle.x - m0.x, middle.y - m0.y); zoom(f, middle.x, middle.y);
++    tight = free.zoom <= v.fitZoom * 1.001 && f < 1 ? tight * (f / (free.zoom / z0)) : Math.min(1, tight * f);
++    pinch.push({ t: n, z: free.zoom }); show();
+   };
+   const up = (e: PointerEvent) => {
+     const p = pts.get(e.pointerId);
+     if (!p) return;
+     pts.delete(e.pointerId);
++    const n = now(), ok = e.type === "pointerup";
++    if (pts.size) {
++      // One finger stays: it goes on as a drag from where it is.
++      if (pts.size === 1) { const q = two()[0]; trail = [{ ...q, t: n }]; } else measure();
++      return;
++    }
++    on.press?.(null);
++    if (multi) {
++      if (ok && !drag && n - start.t < 300) return zoomBy(1 / 1.9, middle.x, middle.y); // a tap with two fingers
++      if (ok && tight < 0.72 && on.far) { settle(); on.far(); return; }
++      const past = pinch.filter((x) => n - x.t < 90), a = past[0], b = past.at(-1), vz = a && b && b.t - a.t > 12 ? Math.log(b.z / a.z) / (b.t - a.t) : 0;
++      if (ok && !on.still && Math.abs(vz) > 6e-4) return glide(0, 0, Math.max(-0.004, Math.min(0.004, vz)), middle);
++      return settle();
++    }
++    if (!drag) {
++      if (!ok || n - start.t > TAP_MS || caught) return settle();
++      if (pull) { lastTap = null; return zoomBy(1.9, p.x, p.y); }
++      lastTap = on.tap(start.x, start.y) ? null : { ...start, t: n };
++      return;
++    }
++    if (pull) { lastTap = null; pull = false; return settle(); }
++    // Speed of the last moments; a finger that rests before it lifts does not throw the map.
++    trail.push({ ...p, t: n });
++    const near = trail.filter((x) => n - x.t < 100), a = near[0]!, ms = n - a.t, before = trail.at(-2);
++    const vx = ms > 8 ? (p.x - a.x) / ms : 0, vy = ms > 8 ? (p.y - a.y) / ms : 0;
++    if (!ok || on.still || !before || n - before.t > 60 || Math.hypot(vx, vy) < 0.08) return settle();
++    const max = Math.min(1, 4 / Math.hypot(vx, vy));
++    glide(vx * max, vy * max, 0, p);
++  };
++  /** The page lost the fingers (another app, a call): forget them. */
++  const lost = () => { if (!pts.size) return; pts.clear(); on.press?.(null); settle(); };
++
++  const wheel = (e: WheelEvent) => {
++    e.preventDefault();
+     if (pts.size) return;
+-    if (e.type === "pointerup" && !multi && travel <= 6 && performance.now() - downAt < 600) return onTap(p.x, p.y);
+-    if (multi || performance.now() - last > 60 || Math.hypot(vx, vy) < 0.05) return;
+-    let then = performance.now();
+-    const step = () => {
+-      const now = performance.now(), dt = now - then; then = now;
+-      t.view.panBy(vx * dt, vy * dt); t.moved();
+-      const f = Math.pow(0.9955, dt); vx *= f; vy *= f;
+-      glide = Math.hypot(vx, vy) > 0.02 ? requestAnimationFrame(step) : 0;
+-    };
+-    glide = requestAnimationFrame(step);
+-  };
+-  const wheel = (e: WheelEvent) => { e.preventDefault(); stop(); const p = at(e); t.view.zoomAt(Math.exp(-e.deltaY * 0.0016), p.x, p.y); t.moved(); };
+-  const on: [string, (e: never) => void, AddEventListenerOptions?][] = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["wheel", wheel, { passive: false }]];
+-  for (const [n, f, o] of on) el.addEventListener(n, f as EventListener, o);
+-  return () => { stop(); for (const [n, f] of on) el.removeEventListener(n, f as EventListener); };
++    const p = at(e), n = now(), unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? v.height : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
++    // Pinching on a trackpad arrives as a wheel with ctrl held.
++    if (e.ctrlKey) { rest(); t.halt?.(); grab(); zoom(Math.exp(-dy * 0.01), p.x, p.y); show(); return settle(); }
++    // Two fingers on a trackpad come in small steps and move the map; a mouse wheel turns in big ones and zooms.
++    if (e.deltaMode === 0 && (dx !== 0 || Math.abs(dy) < 40 || n - lastPad < 350)) {
++      lastPad = n; rest(); t.halt?.(); grab(); pan(-dx, -dy);
++      const [mu, mv] = v.reach; free.u = Math.max(-mu, Math.min(mu, free.u)); free.v = Math.max(-mv, Math.min(mv, free.v));
++      show(); v.slack = 0;
++      return;
++    }
++    if (raf === 0) wheelTo = 0;
++    wheelTo = Math.max(-1.4, Math.min(1.4, wheelTo - dy * 0.0022)); wheelAt = p;
++    if (on.still) { t.halt?.(); grab(); zoom(Math.exp(wheelTo), p.x, p.y); wheelTo = 0; show(); return settle(); }
++    if (raf) return;
++    t.halt?.(); grab();
++    run((dt) => { const part = wheelTo * (1 - Math.pow(0.984, dt)); wheelTo -= part; zoom(Math.exp(part), wheelAt.x, wheelAt.y); show(); if (Math.abs(wheelTo) > 0.004) return true; wheelTo = 0; settle(); return false; });
++  };
++  /** Safari would zoom the page, select text or show its magnifier. */
++  const no = (e: Event) => { if (e.cancelable) e.preventDefault(); };
++  const list: [string, (e: never) => void, AddEventListenerOptions?][] = [
++    ["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["wheel", wheel, { passive: false }],
++    ["touchstart", no, { passive: false }], ["gesturestart", no, { passive: false }], ["gesturechange", no, { passive: false }], ["contextmenu", no], ["selectstart", no], ["dragstart", no],
++  ];
++  for (const [n, f, o] of list) el.addEventListener(n, f as EventListener, o);
++  window.addEventListener("blur", lost); document.addEventListener("visibilitychange", lost);
++  return {
++    busy: () => pts.size > 0 || raf !== 0,
++    off: () => {
++      rest(); v.slack = 0;
++      for (const [n, f] of list) el.removeEventListener(n, f as EventListener);
++      window.removeEventListener("blur", lost); document.removeEventListener("visibilitychange", lost);
++    },
++  };
+ }
+diff --git a/packages/city/src/index.ts b/packages/city/src/index.ts
+index 135a705..abbba19 100644
+--- a/packages/city/src/index.ts
++++ b/packages/city/src/index.ts
+@@ -1,6 +1,6 @@
+ export { CityRenderer, type MapObject, type Picked, type RendererOptions, type Theme } from "./renderer";
+-export { IsoCamera, PX, UNITS_PER_SCREEN } from "./camera";
+-export { mapGestures } from "./gestures";
++export { COS, IsoCamera, PX, SIN, UNITS_PER_SCREEN } from "./camera";
++export { mapGestures, type GestureEvents, type Gestures } from "./gestures";
+ export { MeshBuilder } from "./mesh";
+ export { MODELS, type ModelCtx, type ModelFn, type ModelId } from "./models";
+ export { STYLES, type CityStyle } from "./styles";

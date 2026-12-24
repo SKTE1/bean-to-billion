@@ -2,7 +2,9 @@ import { Mesh, PCFShadowMap, PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer
 import { uv, xz, type CityPlan, type LandmarkId, type Lot } from "@b2b/plan";
 import { filler, CURB } from "./buildings";
 import { COS, IsoCamera, PX, SIN } from "./camera";
-import { bridgeMesh, groundChunk, shoreMesh, WATER_Y, type GroundTile } from "./ground";
+import { bridgeMesh } from "./bridges";
+import { groundChunk, WATER_Y, type GroundTile } from "./ground";
+import { shoreChunk } from "./shore";
 import { groundMap } from "./groundmap";
 import { Lights, type Theme } from "./lights";
 import { cityMaterial, makeUniforms, waterMaterial, type CityUniforms } from "./material";
@@ -11,6 +13,7 @@ import { drawModel, type ModelId } from "./models";
 import { monument } from "./monuments";
 import { prop } from "./props";
 import { STYLES } from "./styles";
+import { Traffic, type Window } from "./traffic";
 
 export type { Theme } from "./lights";
 
@@ -33,6 +36,8 @@ export interface Picked { kind: "object" | "landmark"; id: string }
 interface Chunk { tile: GroundTile; ground?: Mesh; city?: Mesh; dirty: boolean; lots: Lot[]; plan: CityPlan }
 
 const TILE_U = 20, TILE_V = 26;
+/** Zoomed out further than this, small parts are hidden; closer than the second, everything shows. */
+const FAR_ZOOM = 0.66, CLOSE_ZOOM = 1.15;
 
 export interface RendererOptions {
   theme?: Theme;
@@ -55,6 +60,9 @@ export class CityRenderer {
   private readonly sea: Mesh;
   private chunks: Chunk[] = [];
   private extra: Mesh[] = [];
+  private traffic: Traffic | null = null;
+  private moment = 0;
+  private readonly window: Window = { u: 0, v: 0, hu: 0, hv: 0 };
   private objects = new Map<string, MapObject>();
   private byLot = new Map<string, MapObject>();
   private plan: CityPlan | null = null;
@@ -85,6 +93,8 @@ export class CityRenderer {
     this.mat = cityMaterial(this.u); this.cut = cityMaterial(this.u, { cut: true });
     this.sea = new Mesh(new PlaneGeometry(1, 1), waterMaterial(this.u)); this.sea.position.y = WATER_Y; this.sea.receiveShadow = true; this.sea.visible = false;
     this.scene.add(this.sea);
+    // The phone may take the graphics memory away; three.js rebuilds it, we only have to draw again.
+    canvas.addEventListener("webglcontextrestored", this.revive);
   }
 
   resize(w: number, h: number, dpr = Math.min(window.devicePixelRatio || 1, this.o.maxDpr ?? 2)): void {
@@ -103,7 +113,7 @@ export class CityRenderer {
     v.setSize(v.width, h); v.moveTo(v.u, at - dv); this.moved();
   }
 
-  setTheme(t: Theme): void { this.theme = t; if (this.plan) this.lights.apply(t, STYLES[this.plan.city], this.u); this.shadowAt[0] = 1e9; this.dirty = true; }
+  setTheme(t: Theme): void { this.theme = t; if (this.plan) this.look(); this.shadowAt[0] = 1e9; this.dirty = true; }
 
   /** Load a city. Pieces near the camera appear first; resolves when everything is built. */
   async setCity(plan: CityPlan, at?: { u: number; v: number; zoom?: number }): Promise<void> {
@@ -111,7 +121,7 @@ export class CityRenderer {
     this.clear();
     this.plan = plan;
     const st = STYLES[plan.city];
-    this.lights.apply(this.theme, st, this.u);
+    this.look(); this.u.uHalf.value.set(plan.w / 2, plan.h / 2);
     const gm = groundMap(plan);
     this.u.uGround.value.dispose(); this.u.uGround.value = gm.texture; this.u.uGroundRect.value.copy(gm.rect);
     this.sea.visible = plan.hasWater;
@@ -124,8 +134,8 @@ export class CityRenderer {
       const tile = { u0: -plan.w / 2 - 3 + i * lw, v0: -plan.h / 2 - 3 + j * lh, u1: -plan.w / 2 - 3 + (i + 1) * lw, v1: -plan.h / 2 - 3 + (j + 1) * lh };
       this.chunks.push({ tile, dirty: true, plan, lots: plan.lots.filter((l) => this.inTile(tile, l.x, l.z)) });
     }
-    const b = new MeshBuilder(); shoreMesh(b, plan, st); bridgeMesh(b, plan, st); this.addExtra(b);
-    const m = new MeshBuilder();
+    const b = new MeshBuilder(); b.cull = true; for (const g of plan.bridges) bridgeMesh(b, plan, st, g); this.addExtra(b);
+    const m = new MeshBuilder(); m.cull = true; m.fine = 0.5;
     for (const l of plan.landmarks) { m.push().move(l.x, 0.1, l.z).turn(l.rot); m.seed = 90; m.top = 0; monument(l.id)(m, { w: l.w, d: l.d, seed: 0.5, style: st }); this.tops.set(l.id, m.top); m.pop(); m.seed = 0; }
     this.addExtra(m);
     this.moved();
@@ -136,21 +146,41 @@ export class CityRenderer {
       if (c.dirty) this.build(c);
       if (performance.now() - t0 > 14) { this.dirty = true; await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
     }
+    if (job !== this.building) return;
+    this.traffic = new Traffic(plan, st, this.mat, this.scene);
     this.shadowAt[0] = 1e9; this.dirty = true;
+  }
+
+  private look(): void {
+    if (!this.plan) return;
+    this.lights.apply(this.theme, STYLES[this.plan.city], this.u);
+    this.gl.setClearColor(this.u.uHaze.value, this.o.transparent ? 0 : 1);
+  }
+  /**
+   * A mesh that draws only the parts that are large enough to see at this zoom. The parts lie behind each other:
+   * [shadow only, far, main, near, close, end], see `MeshBuilder.geometry`.
+   */
+  private layered(b: MeshBuilder, mat: MeshLambertMaterial): Mesh {
+    const m = new Mesh(b.geometry(), mat), g = m.geometry, p = g.userData.parts as number[], view = this.view;
+    const range = (from: number, to: number) => { g.drawRange.start = from; g.drawRange.count = to - from; };
+    m.onBeforeRender = () => { const z = view.zoom; range(p[z < FAR_ZOOM ? 1 : 2]!, p[z < FAR_ZOOM ? 3 : z < CLOSE_ZOOM ? 4 : 5]!); };
+    m.onBeforeShadow = () => range(p[0]!, p[3]!);
+    return m;
   }
 
   private inTile(t: GroundTile, x: number, z: number): boolean { const [u, v] = uv(x, z); return u >= t.u0 && u < t.u1 && v >= t.v0 && v < t.v1; }
   private far(t: GroundTile): number { return Math.hypot((t.u0 + t.u1) / 2 - this.view.u, ((t.v0 + t.v1) / 2 - this.view.v) * 0.7); }
-  private addExtra(b: MeshBuilder): void { if (!b.vertices) return; const m = new Mesh(b.geometry(), this.mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); this.extra.push(m); }
+  private addExtra(b: MeshBuilder): void { if (!b.vertices) return; const m = this.layered(b, this.mat); m.castShadow = m.receiveShadow = true; this.scene.add(m); this.extra.push(m); }
 
   /** (Re)build one piece of the map: ground, buildings, trees and the game's objects on it. */
   private build(c: Chunk): void {
     const st = STYLES[c.plan.city];
     if (!c.ground) {
-      const g = new MeshBuilder(); groundChunk(g, c.plan, st, c.tile);
-      c.ground = new Mesh(g.geometry(), this.cut); c.ground.receiveShadow = true; this.scene.add(c.ground);
+      const g = new MeshBuilder(); g.cull = true; groundChunk(g, c.plan, st, c.tile);
+      c.ground = this.layered(g, this.cut); c.ground.receiveShadow = true; this.scene.add(c.ground);
     }
-    const b = new MeshBuilder();
+    const b = new MeshBuilder(); b.cull = true;
+    shoreChunk(b, c.plan, st, c.tile);
     for (const l of c.lots) {
       const o = this.byLot.get(l.id);
       if (o || l.site) {
@@ -168,7 +198,7 @@ export class CityRenderer {
       prop(b, p, st, wet ? WATER_Y + 0.02 : 0.07);
     }
     if (c.city) { this.scene.remove(c.city); c.city.geometry.dispose(); }
-    c.city = new Mesh(b.geometry(), this.mat); c.city.castShadow = c.city.receiveShadow = true;
+    c.city = this.layered(b, this.mat); c.city.castShadow = c.city.receiveShadow = true;
     this.scene.add(c.city);
     c.dirty = false; this.dirty = true;
     this.onBuilt?.();
@@ -247,7 +277,10 @@ export class CityRenderer {
 
   render(time = 0): void {
     this.u.uTime.value = time;
-    const v = this.view, hu = v.width / 2 / v.scale, hv = v.height / 2 / v.scale / SIN;
+    const v = this.view, w = this.window, hu = (w.hu = v.width / 2 / v.scale), hv = (w.hv = v.height / 2 / v.scale / SIN);
+    w.u = v.u; w.v = v.v;
+    this.traffic?.step(this.motion ? Math.max(0, Math.min(0.1, time - this.moment)) : 0, this.motion ? time : 0, w, v.zoom > 0.72);
+    this.moment = time;
     const [su, sv, sz] = this.shadowAt;
     if (Math.abs(v.u - su) > hu * 0.22 || Math.abs(v.v - sv) > hv * 0.16 || Math.abs(Math.log(v.zoom / (sz || 1))) > 0.16) {
       const [x, z] = xz(v.u, v.v);
@@ -265,8 +298,9 @@ export class CityRenderer {
   private clear(): void {
     const drop = (m?: Mesh) => { if (m) { this.scene.remove(m); (m.geometry as BufferGeometry).dispose(); } };
     for (const c of this.chunks) { drop(c.ground); drop(c.city); }
-    this.extra.forEach(drop);
+    this.extra.forEach(drop); this.traffic?.dispose(); this.traffic = null;
     this.chunks = []; this.extra = []; this.byLot = new Map(); this.objects = new Map(); this.tops = new Map();
   }
-  dispose(): void { this.building++; this.pause(); this.clear(); this.gl.dispose(); }
+  private revive = (): void => { this.look(); this.shadowAt[0] = 1e9; this.dirty = true; if (this.paused) this.render(this.moment); };
+  dispose(): void { this.canvas.removeEventListener("webglcontextrestored", this.revive); this.building++; this.pause(); this.clear(); this.gl.dispose(); }
 }

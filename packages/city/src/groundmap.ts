@@ -1,9 +1,10 @@
 import { DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector4 } from "three";
 import { uv, xz, type CityPlan } from "@b2b/plan";
 import { SHORE_RANGE } from "./material";
+import { deckOf } from "./bridges";
+import { MAP_MARGIN, shoreGrid } from "./shore";
 
-/** Beyond the map edge the ground map still has data. */
-export const MAP_MARGIN = 7;
+export { MAP_MARGIN } from "./shore";
 
 /** One value per spot on the map: contact shadow, lamp light and distance to the shore. */
 export function groundMap(plan: CityPlan, density = 8): { texture: DataTexture; rect: Vector4 } {
@@ -31,16 +32,22 @@ export function groundMap(plan: CityPlan, density = 8): { texture: DataTexture; 
     }
   };
   blur(occ, Math.round(density * 0.34));
-  for (const p of plan.props) if (p.kind === "lamp") {
-    const [cu, cv] = uv(p.x, p.z), R = 1.9;
+  const shine = (x0: number, z0: number, R: number, power: number) => {
+    const [cu, cv] = uv(x0, z0);
     for (let y = Math.max(0, Math.floor(py(cv - R))); y <= Math.min(H - 1, py(cv + R)); y++) for (let x = Math.max(0, Math.floor(px(cu - R))); x <= Math.min(W - 1, px(cu + R)); x++) {
       const d = Math.hypot(u0 + (x + 0.5) / density - cu, v0 + (y + 0.5) / density - cv) / R;
-      if (d < 1) lamp[y * W + x] = Math.min(1, lamp[y * W + x]! + (1 - d) ** 2 * 0.85);
+      if (d < 1) lamp[y * W + x] = Math.min(1, lamp[y * W + x]! + (1 - d) ** 2 * power);
     }
+  };
+  for (const p of plan.props) if (p.kind === "lamp") shine(p.x, p.z, 2.1, 0.8); else if (p.kind === "fountain" || p.kind === "kiosk") shine(p.x, p.z, 1.6, 0.6);
+  // Shop windows and front doors light the pavement.
+  for (const l of plan.lots) if (l.form !== "empty" && l.form !== "villa") {
+    const f = l.face, r = (f % 2 ? l.w : l.d) / 2 + 0.15, busy = l.district === "shopping" || l.district === "old_town";
+    shine(l.x + (f === 1 ? r : f === 3 ? -r : 0), l.z + (f === 0 ? r : f === 2 ? -r : 0), busy ? 1.25 : 1, busy ? 0.42 : 0.24);
   }
-  // Shore distance on a coarse grid, filled in between.
-  const step = 5, gw = Math.ceil(W / step) + 2, gh = Math.ceil(H / step) + 2, sd = new Float32Array(gw * gh);
-  if (plan.hasWater) for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const [wx, wz] = xz(u0 + (x * step) / density, v0 + (y * step) / density); sd[y * gw + x] = plan.shore(wx, wz); }
+  for (const l of plan.landmarks) shine(l.x, l.z, Math.min(5, Math.max(l.w, l.d) * 0.95), l.w * l.d > 90 || plan.shore(l.x, l.z) < 0 ? 0.15 : 0.5);
+  for (const g of plan.bridges) { const d = deckOf(plan, g); for (const t of d.lamps) shine(g.a[0] + ((g.b[0] - g.a[0]) * t) / d.len, g.a[1] + ((g.b[1] - g.a[1]) * t) / d.len, 2, 0.6); }
+  const sg = shoreGrid(plan), sd = sg.d, gw = sg.nu, step = sg.step * density;
   const data = new Uint8Array(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
@@ -48,7 +55,7 @@ export function groundMap(plan: CityPlan, density = 8): { texture: DataTexture; 
     data[i * 4 + 1] = 255 * lamp[i]!;
     let s = SHORE_RANGE;
     if (plan.hasWater) {
-      const fx = (x + 0.5) / step, fy = (y + 0.5) / step, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, k = iy * gw + ix;
+      const fx = (x + 0.5) / step, fy = (y + 0.5) / step, ix = Math.min(gw - 2, Math.floor(fx)), iy = Math.min(sg.nv - 2, Math.floor(fy)), tx = fx - ix, ty = fy - iy, k = iy * gw + ix;
       s = (sd[k]! * (1 - tx) + sd[k + 1]! * tx) * (1 - ty) + (sd[k + gw]! * (1 - tx) + sd[k + gw + 1]! * tx) * ty;
     }
     data[i * 4 + 2] = 255 * Math.max(0, Math.min(1, s / (2 * SHORE_RANGE) + 0.5));
