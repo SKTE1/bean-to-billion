@@ -3,7 +3,7 @@ import { fundSellAll } from "./funds";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { MIN_CONTROL, valuation } from "./ownership";
-import { FEE, LISTED_SECTORS, fairPrice, yourShares, type ListedCo } from "./exchange";
+import { FEE, LISTED_SECTORS, fairPrice, impactOf, yourShares, type ListedCo } from "./exchange";
 import type { GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -93,6 +93,58 @@ export function goPublic(s: GameState, float: number, say: Say): string | null {
 }
 
 export const ownMarketCap = (s: GameState): Cents => (s.ownListing ? s.ownListing.price * s.entities[s.mainCompanyId]!.sharesOutstanding : 0);
+
+// ───────────────────────── Buying your own shares back ─────────────────────────
+
+/** Shares of your company that trade on the exchange: these you can buy back. */
+export const publicShares = (s: GameState): number => (s.ownListing ? s.entities[s.mainCompanyId]!.shareholders.public ?? 0 : 0);
+
+/** What a number of your own shares costs now. A big order moves the price, as with any other company. */
+export function buyBackQuote(s: GameState, shares: number) {
+  const co = s.entities[s.mainCompanyId]!, price = s.ownListing?.price ?? 0, n = Math.max(0, Math.min(Math.floor(shares), publicShares(s)));
+  const move = impactOf(n / co.sharesOutstanding) / 2, avg = price * (1 + FEE + move);
+  // Bought shares are cancelled, so every share that is left is a bigger part of the company.
+  return { shares: n, avg, cost: Math.round(n * avg), part: n / co.sharesOutstanding, priceAfter: Math.round(price * (1 + move)), yoursAfter: (co.shareholders[s.holdingId] ?? 0) / Math.max(1, co.sharesOutstanding - n) };
+}
+
+/** The most of your own shares this money buys back. */
+export function maxBuyBack(s: GameState, money: Cents): number {
+  const L = s.ownListing, max = publicShares(s);
+  if (!L || money <= 0 || max <= 0) return 0;
+  // cost(n) = price·n·(1 + fee) + price·impact(n)/2·n, solved for n.
+  const a = (L.price * impactOf(1)) / 2 / s.entities[s.mainCompanyId]!.sharesOutstanding, b = L.price * (1 + FEE);
+  let n = Math.min(max, Math.floor((-b + Math.sqrt(b * b + 4 * a * money)) / (2 * a)));
+  while (n > 0 && buyBackQuote(s, n).cost > money) n--;
+  return n;
+}
+
+/** Your company buys its own shares on the exchange and cancels them. With the last one it is private again. */
+export function buyBackOwn(s: GameState, shares: number, say: Say): string | null {
+  const L = s.ownListing, co = s.entities[s.mainCompanyId]!;
+  if (!L) return "Your company is not on the exchange.";
+  if (publicShares(s) <= 0) return "Nobody else has shares to sell.";
+  const q = buyBackQuote(s, shares);
+  if (q.shares <= 0) return "Pick how many shares to buy back.";
+  if (co.ledger.cash < q.cost) return `That costs ${fmt(q.cost)}; you have ${fmt(co.ledger.cash)}.`;
+  post(co, [["equity_capital", q.cost], ["cash", -q.cost]]);
+  co.sharesOutstanding -= q.shares;
+  co.shareholders.public = publicShares(s) - q.shares;
+  L.price = Math.max(1, q.priceAfter);
+  if (co.shareholders.public > 0) {
+    say(`🧾 Bought back ${pct(q.part)} of ${co.name} for ${fmt(q.cost)}. You now own ${pct(q.yoursAfter)}.`, "good");
+    return null;
+  }
+  delete co.shareholders.public;
+  delete s.ownListing;
+  // No other owners on the exchange, so no board either: you decide alone again.
+  const board = s.boards?.[s.mainCompanyId];
+  if (board) { board.meeting = null; board.requested = null; }
+  say(`🔔 ${co.name} bought its last shares back for ${fmt(q.cost)} and leaves the exchange.`, "good", {
+    headline: `${co.name} leaves the exchange`, body: `The company bought its last ${pct(q.part)} back for ${fmt(q.cost)}. It is private again: no board, you decide alone.`,
+    company: co.name, logo: { icon: "🔔", color: "#c8873a" }, tag: L.ticker, badge: "you", kind: "market", section: "markets", importance: 60,
+  });
+  return null;
+}
 
 /** Weekly: your share price follows what the company is worth, results and the market mood. */
 export function runOwnListing(s: GameState, say: Say): void {

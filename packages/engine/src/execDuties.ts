@@ -62,13 +62,9 @@ export function runCfo(s: GameState, co: Entity, say: Say): void {
   const did: string[] = [];
   const breach = co.credit?.covenant.status === "breach";
 
-  // Below zero the bank covers it by itself (`serviceCreditLine`). Borrowing earlier, just to have cash
-  // in the account, costs interest and looks like money to spend: only when you ask for it.
-  const cl = co.creditLine;
-  if (cl && policy(s).cfoBorrow && co.ledger.cash < buffer && cl.drawn < cl.limit) {
-    const before = cl.drawn;
-    if (!drawCredit(co, buffer - co.ledger.cash)) did.push(`drew ${fmt(cl.drawn - before)} on the credit line`);
-  } else if (cl && cl.drawn > 0 && co.ledger.cash > buffer * 1.5) {
+  // The CFO never borrows, and pays back early only when you ask: money you borrowed to buy something must still be there next week.
+  const cl = co.creditLine, repay = !!policy(s).cfoRepay;
+  if (repay && cl && cl.drawn > 0 && co.ledger.cash > buffer * 1.5) {
     const before = cl.drawn;
     if (!repayCredit(co, Math.min(cl.drawn, co.ledger.cash - Math.round(buffer * 1.2)))) did.push(`repaid ${fmt(before - cl.drawn)} on the credit line`);
   }
@@ -84,7 +80,7 @@ export function runCfo(s: GameState, co: Entity, say: Say): void {
     }
   }
   const atRisk = covenantAtRisk(co);
-  if (!atRisk && co.ledger.cash > buffer * 3 && co.loans.length && !(cl && cl.drawn > 0)) {
+  if (repay && !atRisk && co.ledger.cash > buffer * 3 && co.loans.length && !(cl && cl.drawn > 0)) {
     const loan = [...co.loans].sort((a, b) => b.annualRate - a.annualRate)[0]!;
     const pay = Math.min(loan.balance, co.ledger.cash - buffer * 2);
     if (pay > 0 && !repayLoan(co, loan.id, pay)) did.push(`paid ${fmt(pay)} off a ${(loan.annualRate * 100).toFixed(1)}% loan early`);

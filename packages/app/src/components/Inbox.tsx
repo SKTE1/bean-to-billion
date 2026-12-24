@@ -1,4 +1,4 @@
-import { INBOX_LIMIT, inboxItems, proposalBudget, type InboxItem } from "@b2b/engine";
+import { INBOX_LIMIT, groupMoney, inboxItems, type InboxItem } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { usd0 } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
@@ -43,7 +43,7 @@ export function Inbox() {
             )}
             {proposal && proposal.kind !== "found" && (
               <div className="row">
-                <button className="mini dark" disabled={proposalBudget(game, proposal) < proposal.upfront} onClick={() => act({ type: "approveProposal", proposalId: proposal.id })}>Approve · {usd0(proposal.upfront)}</button>
+                <button className="mini dark" disabled={groupMoney(game) < proposal.upfront} onClick={() => act({ type: "approveProposal", proposalId: proposal.id })}>Approve · {usd0(proposal.upfront)}</button>
                 <button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: proposal.id })}>Not now</button>
               </div>
             )}

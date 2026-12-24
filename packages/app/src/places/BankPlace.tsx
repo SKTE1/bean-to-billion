@@ -7,6 +7,7 @@ import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
 import { MoveSlider } from "../components/MoveSlider";
 import { PlaceFrame } from "../components/PlaceFrame";
+import { purse } from "../lib/group";
 import { usd0, usdShort } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
@@ -34,7 +35,7 @@ export function BankPlace() {
   );
   const worth = valuation(game).equity, owe = groupDebt(game);
   return (
-    <PlaceFrame title="City Bank" subtitle={`${usdShort(groupMoney(game))} to spend`} icon="bank">
+    <PlaceFrame title="City Bank" subtitle={purse(game)} icon="bank">
       <div className="bank-over">
         <div><small>Your group is worth</small><b>{short(worth)}</b></div>
         <div><small>It owes</small><b>{short(owe)}</b></div>
@@ -110,7 +111,7 @@ function Credit({ game, co }: { game: GameState; co: Entity }) {
         <div className="kv"><span>Used after this</span><b>{short(after)}</b><span>Interest</span><b>{short((after * rate) / 52)} a week</b></div>
         <button className="btn primary" disabled={v === 0} onClick={() => { act(v > 0 ? { type: "drawCredit", amount: v } : { type: "repayCredit", amount: -v }); setRaw(0); }}>{v > 0 ? `Draw ${short(v)}` : v < 0 ? `Pay back ${short(-v)}` : "Move the slider"}</button>
       </div>
-      <p className="tiny muted">{pc(rate)} a year on what you use, nothing on the rest. The limit follows the value of your group every week. If your cash drops below zero, the credit steps in by itself.</p>
+      <p className="tiny muted">{pc(rate)} a year on what you use, nothing on the rest. The limit follows the value of your group every week. Nothing is drawn by itself: only you can borrow.</p>
     </section>
   );
 }

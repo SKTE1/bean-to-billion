@@ -1,8 +1,9 @@
 import { useState, type CSSProperties } from "react";
 import { groupMoney } from "@b2b/engine";
+import { purse } from "../lib/group";
 import {
   LISTED_SECTORS, LISTED_SEAT_FROM, NO_SEAT_CAP, dividendYield, listedSeats, listedStakes, marketCap, maxBuyShares, peRatio, quoteBuy, quoteSell,
-  comingUp, marketMood, range52, weekChange, weekToDate, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, type Headline, type ListedCo, type ListedSector, type Upcoming,
+  comingUp, marketMood, range52, weekChange, weekToDate, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, publicShares, type Headline, type ListedCo, type ListedSector, type Upcoming,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { BoardCard } from "../components/BoardSheets";
@@ -96,7 +97,7 @@ export function ExchangePlace() {
   const mood = marketMood(ex), fresh = ex.headlines.filter((h) => h.week === game.week - 1).length, shown = sector !== "all" || full ? list : list.slice(0, 8);
   const sectors = (Object.keys(LISTED_SECTORS) as ListedSector[]).map((k) => { const cs = all.filter((c) => c.sector === k); return { k, n: cs.length, ch: cs.reduce((a, c) => a + weekChange(c), 0) / Math.max(1, cs.length) }; });
   return (
-    <PlaceFrame title="Stock exchange" subtitle={`${usdShort(groupMoney(game))} to invest`} icon="exchange">
+    <PlaceFrame title="Stock exchange" subtitle={purse(game, "to invest")} icon="exchange">
       <Tabs value={tab} onPick={setTab} options={[["market", "Market", plural(all.length, "company", "companies")], ["news", "News", fresh ? `${fresh} this week` : "quiet"], ["mine", "Your shares", stakes.length ? usdShort(value) : "none yet"]]} />
       {tab === "news" ? <NewsTab /> : tab === "market" ? <section className="stack">
         <div className="card">
@@ -106,7 +107,7 @@ export function ExchangePlace() {
           <p className="small muted">{mood.note} Shares cost {avgPe.toFixed(0)}× a year's profit.</p>
         </div>
         <div className="pg-movers"><div><h4><Icon name="up" size={15} className="pos" /> Up most</h4><div>{up.slice(0, 3).map((c) => <Mover key={c.id} c={c} />)}</div></div><div><h4><Icon name="down" size={15} className="neg" /> Down most</h4><div>{up.slice(-3).reverse().map((c) => <Mover key={c.id} c={c} />)}</div></div></div>
-        <div className="card lines"><Item icon="bell" tone="gold" title={own ? `${co.name} is listed` : `Take ${co.name} public`} sub={own ? "Your own shares, owners and board" : "Sell a part of your own company here"} right={own ? price$(own.price) : undefined} onClick={() => open({ kind: "office", dept: "owners" })} /></div>
+        <div className="card lines"><Item icon="bell" tone="gold" title={own ? `${co.name} is listed` : `Take ${co.name} public`} sub={own ? (publicShares(game) > 0 ? `Buy your own shares back: ${share(publicShares(game) / co.sharesOutstanding)} is for sale` : "Owners and board") : "Sell a part of your own company here"} right={own ? price$(own.price) : undefined} onClick={() => open({ kind: "office", dept: "owners" })} /></div>
         <div className="ex-sectors">{sectors.map(({ k, n, ch }) => (
           <button key={k} className={`${Math.abs(ch) < 0.004 ? "" : ch > 0 ? "up" : "down"} ${sector === k ? "on" : ""}`} aria-pressed={sector === k} style={{ "--k": Math.min(1, Math.abs(ch) / 0.07) } as CSSProperties} onClick={() => setSector(sector === k ? "all" : k)}>
             <Icon name={LISTED_SECTORS[k].icon} size={22} /><b>{LISTED_SECTORS[k].label}</b><small>{n ? pct(ch) : "–"}</small>
@@ -116,9 +117,10 @@ export function ExchangePlace() {
         <div className="card lines">{shown.map((c) => <Row key={c.id} c={c} />)}{sector === "all" && list.length > 8 && <button className="ex-more" onClick={() => setFull(!full)}>{full ? "Show fewer" : `All ${list.length} companies`}</button>}</div>
         <p className="tiny muted">You can own up to {Math.round(NO_SEAT_CAP * 100)}% of a company without a board seat. From {Math.round(LISTED_SEAT_FROM * 100)}% you get one at the next meeting, and may buy on, up to control at 50%.</p>
       </section> : <section className="stack">
+        {own && <div className="card lines"><Item icon="cup" tone="gold" title={co.name} sub={`Your own company, you have ${share((co.shareholders[game.holdingId] ?? 0) / co.sharesOutstanding)}. Buy shares back here`} right={usdShort(own.price * (co.shareholders[game.holdingId] ?? 0))} onClick={() => open({ kind: "office", dept: "owners" })} /></div>}
         {stakes.length ? <><Glance tone="teal" items={[{ label: "Worth", value: usdShort(value), sub: plural(stakes.length, "company", "companies") }, { label: "Result", value: signed(gain), tone: goodBad(gain), sub: "against what you paid" }, { label: "Dividends", value: usdShort(divs), sub: "received so far" }]} />
           <div className="card lines">{[...stakes].sort((a, b) => b.value - a.value).map(({ c }) => <Row key={c.id} c={c} mine />)}</div></>
-          : <><Empty icon="exchange" title="No shares yet">A share is a small part of a company: you get part of its profit, and it can be worth more later.</Empty><button className="btn primary" onClick={() => setTab("market")}>Look at the market</button></>}
+          : <><Empty icon="exchange" title={own ? "No shares of other companies" : "No shares yet"}>A share is a small part of a company: you get part of its profit, and it can be worth more later.</Empty><button className="btn primary" onClick={() => setTab("market")}>Look at the market</button></>}
       </section>}
     </PlaceFrame>
   );
@@ -144,7 +146,7 @@ function Trade({ c }: { c: ListedCo }) {
   const steps = ([["Sell all", -sellAll, sellAll > 0], ["Sell half", -Math.round(sellAll / 2), sellAll > 0], ["Buy half", Math.round(buyRoom / 2), buyRoom > 0], ["Buy max", buyRoom, buyRoom > 0]] as const);
   return (
     <div className="card">
-      <Head icon="handshake" tone="teal" end={<small className="muted">{usdShort(wallet)} to spend</small>}>Buy or sell</Head>
+      <Head icon="handshake" tone="teal" end={<small className="muted">{purse(game)}</small>}>Buy or sell</Head>
       <MoveSlider left={sellAll} right={buyRoom} value={val} onChange={setV} leftLabel={mine > 0 ? `Sell all: ${usdShort(sellAll)}` : "Nothing to sell"} rightLabel={buyRoom > 0 ? `Buy up to ${usdShort(buyRoom)}` : "Can't buy more"} />
       <div className="amount-quick">{steps.map(([t, x, ok]) => <button key={t} disabled={!ok} className={ok && val === x ? "on" : ""} onClick={() => setV(x)}>{t}</button>)}</div>
       <StakeBar now={mine / c.shares} after={after / c.shares} />

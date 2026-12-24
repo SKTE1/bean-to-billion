@@ -33,34 +33,20 @@ describe("C-suite", () => {
     expect(sum(resolveWeek(s, []).state)).toBe(0);
   });
 
-  it("CFO does not borrow to have cash in the account, unless you ask; below zero the bank still covers it", () => {
-    const s = structuredClone(play(20).state) as GameState, co = s.entities.co1!, before = co.creditLine?.drawn ?? 0;
+  it("CFO never borrows, and leaves what you borrowed alone unless you ask to pay it back", () => {
+    const s = structuredClone(play(20).state) as GameState, co = s.entities.co1!;
     s.executives.cfo = exec("cfo");
     co.ledger.fixed_assets += co.ledger.cash - 3_000_00; co.ledger.cash = 3_000_00;
     expect(cashBuffer(s)).toBeGreaterThan(3_000_00);
-    const off = resolveWeek(s, []).state.entities.co1!, on = resolveWeek(applyInstant(s, [{ type: "setExecPolicy", cfoBorrow: true }]).state, []).state.entities.co1!;
-    expect(on.creditLine!.drawn).toBeGreaterThan(before);
-    expect(off.creditLine?.drawn ?? 0).toBeLessThan(on.creditLine!.drawn);
-    const short = structuredClone(s);
-    short.entities.co1!.ledger.fixed_assets += 20_000_00; short.entities.co1!.ledger.cash -= 20_000_00;
-    const saved = resolveWeek(short, []).state.entities.co1!;
-    expect(saved.creditLine!.drawn).toBeGreaterThan(0);
-    expect(saved.ledger.cash).toBeGreaterThanOrEqual(0);
-  });
-
-  it("CFO keeps a cash buffer with the credit line when asked, and repays it later", () => {
-    const s = applyInstant(structuredClone(play(20).state) as GameState, [{ type: "setExecPolicy", cfoBorrow: true }]).state;
-    s.executives.cfo = exec("cfo");
-    const co = s.entities.co1!;
-    co.ledger.fixed_assets += co.ledger.cash - 10_000; co.ledger.cash = 10_000; // nearly broke
-    let t = resolveWeek(s, []).state;
-    expect(t.entities.co1!.creditLine?.drawn ?? 0).toBeGreaterThan(0);
-    expect(t.entities.co1!.ledger.cash).toBeGreaterThan(0);
-    t.entities.co1!.ledger.cash += 100_000_000; t.entities.co1!.ledger.equity_capital -= 100_000_000;
-    t = resolveWeek(t, []).state;
-    expect(t.entities.co1!.creditLine!.drawn).toBe(0);
-    expect(t.entities.co1!.ledger.cash).toBeGreaterThan(cashBuffer(t));
-    expect(sum(t)).toBe(0);
+    expect(resolveWeek(s, []).state.entities.co1!.creditLine?.drawn ?? 0).toBe(co.creditLine?.drawn ?? 0);
+    // You draw a lot to buy something next week: it is still there.
+    co.creditLine = { limit: 2_000_000_00, drawn: 0, annualRate: 0.08 };
+    const rich = applyInstant(s, [{ type: "drawCredit", amount: 1_000_000_00 }]).state, off = resolveWeek(rich, []).state.entities.co1!;
+    expect(off.creditLine!.drawn).toBe(1_000_000_00);
+    const on = resolveWeek(applyInstant(rich, [{ type: "setExecPolicy", cfoRepay: true }]).state, []).state;
+    expect(on.entities.co1!.creditLine!.drawn).toBeLessThan(off.creditLine!.drawn / 2);
+    expect(on.entities.co1!.ledger.cash).toBeGreaterThan(cashBuffer(on));
+    expect(sum(on)).toBe(0);
   });
 
   it("COO upgrades the machine where queues are too long", () => {

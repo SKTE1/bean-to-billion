@@ -164,6 +164,7 @@ const CASH_TEXT: Record<string, [came: string, went: string]> = {
   "Buildings you build or buy": ["Buildings sold", "Spent on buildings"],
   "Machines, fit-outs, deposits": ["Machines and deposits", "Spent on new places and machines"],
   "Shares and startups": ["Money back from shares and startups", "Put into shares and startups"],
+  "Your own shares": ["Money for new shares of your company", "Own shares bought back"],
   "Loans and credit line": ["Borrowed from the bank", "Debt paid back to the bank"],
 };
 /** Without this, cash can drop by millions in a week with a profit, and nobody says why. */

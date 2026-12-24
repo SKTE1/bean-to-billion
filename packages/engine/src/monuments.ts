@@ -7,7 +7,7 @@ import { CITIES } from "./data/cities";
 import { chainDef } from "./rivals";
 import { economyDemand } from "./economy";
 import { annuityWeeklyPayment } from "./finance";
-import { raiseCash } from "./groupCash";
+import { raiseAbout } from "./groupCash";
 import { lotOf } from "./lots";
 import { valuation } from "./ownership";
 import { mortgageRate, propertyCo } from "./property";
@@ -327,7 +327,7 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
     const why = monumentBlocked(s, d.id);
     if (why) return why;
     const price = monumentPrice(d.id), now = firstPayment(d.id, !!d.parts);
-    const short = raiseCash(s, e!.id, now + inHand(d.id));
+    const short = raiseAbout(s, e!.id, now, inHand(d.id));
     if (short) return short;
     let loan: string | undefined;
     if (d.parts) {
@@ -354,7 +354,7 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
       return null;
     case "monumentCafe": {
       if (o.cafe) return "Your café is already open here.";
-      const cost = monumentCafePrice(d.id), short = raiseCash(s, e.id, cost + inHand(d.id));
+      const cost = monumentCafePrice(d.id), short = raiseAbout(s, e.id, cost, inHand(d.id));
       if (short) return short;
       post(e, [["fixed_assets", cost], ["cash", -cost]]);
       o.cost += cost; o.cafe = true;
@@ -364,7 +364,7 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
     case "restoreMonument": {
       if (o.works) return "The restoration is already going on.";
       if (o.restored) return "It has been restored: it looks like new.";
-      const cost = restorePrice(d.id), short = raiseCash(s, e.id, cost + inHand(d.id));
+      const cost = restorePrice(d.id), short = raiseAbout(s, e.id, cost, inHand(d.id));
       if (short) return short;
       post(e, [["fixed_assets", cost], ["cash", -cost]]);
       o.cost += cost; o.works = RESTORE_WEEKS;
@@ -374,7 +374,7 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
     case "payMonument": {
       const l = monumentLoan(s, d.id);
       if (!l) return "Nothing left to pay.";
-      const short = raiseCash(s, e.id, l.balance + inHand(d.id));
+      const short = raiseAbout(s, e.id, l.balance, inHand(d.id));
       if (short) return short;
       payOff(e, l);
       delete o.loan;

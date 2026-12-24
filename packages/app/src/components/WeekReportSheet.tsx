@@ -1,4 +1,4 @@
-import { START_YEAR } from "@b2b/engine";
+import { START_YEAR, groupMoney } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import { SheetBar } from "./SheetBar";
@@ -14,7 +14,7 @@ import { Stood } from "./report/Stood";
 export function WeekReportSheet() {
   const report = useApp((s) => s.lastReport);
   const game = useApp((s) => s.game)!;
-  const close = useApp((s) => s.closeWeekReport);
+  const close = useApp((s) => s.closeWeekReport), open = useApp((s) => s.open);
   if (!report) return null;
   const d = report.digest;
   // The exchange only matters to someone who can join in: shares of your own, or a small chain.
@@ -24,6 +24,7 @@ export function WeekReportSheet() {
       <div className="sheet report wr" role="dialog" aria-modal="true" aria-label="Week report" onClick={(e) => e.stopPropagation()}>
         <SheetBar title="Your week" subtitle={`Week ${(report.week % 52) + 1}, ${START_YEAR + Math.floor(report.week / 52)}`} onClose={close} />
         {report.warnings.map((w, i) => <div key={i} className="wr-warn"><Icon name="warning" size={20} /><span>{w}</span></div>)}
+        {groupMoney(game) < 0 && !game.gameOver && <button className="btn" onClick={() => { close(); open({ kind: "bank" }); }}>Go to the bank</button>}
         <Hero game={game} report={report} />
         <Paper game={game} report={report} />
         <Stood game={game} report={report} i={2} />

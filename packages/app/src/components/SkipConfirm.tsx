@@ -1,4 +1,6 @@
 import { createPortal } from "react-dom";
+import { groupMoney } from "@b2b/engine";
+import { usd0 } from "../lib/format";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
@@ -11,7 +13,9 @@ export function SkipConfirm({ onClose, onSkip }: { onClose: () => void; onSkip: 
   const listed = Object.values(game.exchange?.companies ?? {}).filter((x) => x.board.meeting && x.seated && (x.holders[game.holdingId] ?? 0) > 0).length;
   const meetings = own + startups + listed;
   const events = game.pendingEvents?.length ?? 0;
+  const money = groupMoney(game);
   const waiting = [
+    money < 0 ? `You are ${usd0(-money)} below zero. Borrow at the bank or sell something: nobody does it for you.` : null,
     meetings ? `${meetings} board meeting${meetings === 1 ? "" : "s"} wait${meetings === 1 ? "s" : ""} for your vote.` : null,
     events ? `${events} decision${events === 1 ? "" : "s"} still open: the default is taken.` : null,
   ].filter(Boolean) as string[];

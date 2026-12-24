@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, applyInstant, groupMoney, groupSpendable, newGame, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
+import { ACCOUNTS, applyInstant, borrowingCapacity, groupMoney, newGame, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
+import { EVENTS } from "../src/data/events";
 import { fit } from "./helpers";
 
 const main = (s: GameState) => s.entities[s.mainCompanyId]!;
@@ -24,7 +25,6 @@ describe("one purse for the group", () => {
     expect(groupMoney(s)).toBe(59_000_00);
     main(s).creditLine = { limit: 50_000_00, drawn: 0 } as NonNullable<Entity["creditLine"]>;
     expect(groupMoney(s)).toBe(59_000_00);
-    expect(groupSpendable(s, s.mainCompanyId)).toBe(109_000_00);
   });
 
   it("opens a café with money that sits in another company, and moves only what is missing", () => {
@@ -53,6 +53,51 @@ describe("one purse for the group", () => {
     const start = groupMoney(s), r = buy(s, { type: "investStartup", startupId: st.id, how: { kind: "package", pct: packageOptions(st)[0]! } });
     expect(r.warnings).toEqual([]);
     expect(groupMoney(r.state)).toBe(start - packagePrice(st.round!, packageOptions(st)[0]!));
+  });
+
+  it("never borrows by itself: not for a plan, not for a purchase, not for the bills", () => {
+    const s = group(3_000_00, 4_000_00), l = s.listings[0]!, f = fit(l), price = openingCost(l, f).grandTotal;
+    main(s).creditLine = { limit: 900_000_00, drawn: 0, annualRate: 0.08 };
+    s.growthOfficer = { id: "go", name: "G", tier: "senior", hiredWeek: 0, nextProposalWeek: 99 } as never;
+    s.proposals = [{ id: "p", kind: "cafe", week: s.week, listingId: l.id, city: l.city, address: l.address, fitout: f, upfront: price, estWeeklyProfit: 1, estPaybackWeeks: 1, estVisitsPerDay: 1, confidence: 1, note: "" } as never];
+    const plan = applyInstant(s, [{ type: "approveProposal", proposalId: "p" }]);
+    expect(plan.warnings[0]).toMatch(/You have only \$7,000/);
+    expect(Object.keys(plan.state.shops)).toHaveLength(0);
+    expect([main(plan.state).creditLine!.drawn, groupMoney(plan.state)]).toEqual([0, 7_000_00]);
+    // The bills of a week do go below zero: you see it, and borrow yourself.
+    add(main(s), -40_000_00);
+    const r = resolveWeek(s, []);
+    expect(groupMoney(r.state)).toBeLessThan(0);
+    expect(main(r.state).creditLine!.drawn).toBe(0);
+    expect(main(r.state).loans).toHaveLength(0);
+    expect(r.report.warnings.some((w) => w.includes("below zero") && w.includes("Borrow at the bank"))).toBe(true);
+    expect(borrowingCapacity(r.state)).toBeGreaterThanOrEqual(0);
+    main(r.state).creditLine!.limit = 900_000_00;
+    const fixed = applyInstant(r.state, [{ type: "drawCredit", amount: 60_000_00 }]);
+    expect(groupMoney(fixed.state)).toBe(groupMoney(r.state) + 60_000_00);
+    expect(resolveWeek(fixed.state, []).state.entities.dining!.weeksInsolvent).toBe(0);
+  });
+
+  it("refuses whatever would cost more than the balance, and changes nothing", () => {
+    const s = group(1_000_00, 500_00), suit = { id: "x", kind: "injury", title: "A fall", plaintiff: "P", city: "lisbon", text: "", claim: 90_000_00, merit: 0.5, filed: 0, answerBy: 9, status: "open", fees: 0, paid: 0, insured: 0 };
+    s.legal = { ...(s.legal ?? { counsel: "none", policies: {}, cases: [] }), suits: [suit] } as never;
+    const r = applyInstant(s, [{ type: "answerSuit", suitId: "x", how: "settle" }]);
+    expect(r.warnings[0]).toMatch(/You have only \$1,500/);
+    expect(r.state.legal!.suits[0]!.status).toBe("open");
+    expect(groupMoney(r.state)).toBe(1_500_00);
+  });
+
+  it("offers only the answers to an event you can pay, but always one", () => {
+    const price = (c: { effects: (typeof EVENTS)[number]["effects"] }) => -(c.effects ?? []).reduce((a, e) => a + (e.type === "cash" ? Math.min(0, e.dollars) : 0), 0);
+    const s = group(50_00, 0), def = EVENTS.find((e) => e.choices && Math.max(...e.choices.map(price)) > 500 && Math.min(...e.choices.map(price)) < 100)!, costs = def.choices!.map(price), cheap = costs.indexOf(Math.min(...costs)), dear = costs.indexOf(Math.max(...costs));
+    expect(costs[dear]).toBeGreaterThan(costs[cheap]!);
+    s.pendingEvents = [{ id: "e", defId: def.id, week: 0, title: "T", text: "", city: "lisbon", choices: def.choices!.map((c) => ({ label: c.label, detail: "" })), defaultChoice: dear }];
+    const open = openChoices(s, s.pendingEvents[0]!);
+    expect([open[cheap], open[dear]]).toEqual([true, false]);
+    expect(applyInstant(s, [{ type: "resolveEvent", eventId: "e", choice: dear }]).state.pendingEvents).toHaveLength(1);
+    expect(applyInstant(s, [{ type: "resolveEvent", eventId: "e", choice: cheap }]).state.pendingEvents).toHaveLength(0);
+    add(main(s), 90_000_00);
+    expect(openChoices(s, s.pendingEvents[0]!).every(Boolean)).toBe(true);
   });
 
   it("pays the bills of a company that runs dry, so it does not go under", () => {

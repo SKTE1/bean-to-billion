@@ -41,12 +41,14 @@ describe("credit line", () => {
     expect(sum(s)).toBe(0);
   });
 
-  it("covers negative cash automatically", () => {
+  it("is never used by itself: below zero is below zero", () => {
     let s = fresh();
     s.entities.co1!.ledger.cash -= 6_100_000; // simulate a big bill
     s.entities.co1!.ledger.fees += 6_100_000;
     s = resolveWeek(s, []).state;
-    expect(s.entities.co1!.creditLine!.drawn).toBeGreaterThan(0);
+    expect(s.entities.co1!.creditLine!.drawn).toBe(0);
+    expect(s.entities.co1!.ledger.cash).toBeLessThan(0);
+    expect(s.entities.co1!.weeksInsolvent).toBe(1);
     expect(sum(s)).toBe(0);
   });
 

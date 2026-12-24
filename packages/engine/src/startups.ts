@@ -24,6 +24,8 @@ export interface Round {
   /** What you bought in this round (cents) and which packages. */
   youPaid: Cents;
   packages: number[];
+  /** The part of the company each of those packages really was: the last one can be smaller, when the round is almost full. */
+  parts?: number[];
   proRata: number;
   /** Your shares when the round opened (what "keep my share" protects). */
   youBefore?: number;
@@ -235,6 +237,10 @@ export const roundBar = (stage: number) => 48 + stage * 5;
 export const postMoney = (r: Round) => r.preMoney + r.raise;
 /** Price of a package of `pct` of the company after the round. */
 export const packagePrice = (r: Round, pct: number): Cents => Math.round(postMoney(r) * pct);
+/** What is still for sale in this round. */
+export const roundLeft = (r: Round): Cents => Math.max(0, r.raise - r.youPaid);
+/** What you pay for a package now: when less than that is left, you buy the rest of the round. */
+export const packageNow = (r: Round, pct: number): Cents => Math.min(packagePrice(r, pct), roundLeft(r));
 /** Cost to keep your current stake through this round (×2 if you lead). */
 export function proRataPrice(s: GameState, st: Startup, mult = 1): Cents {
   const r = st.round;
@@ -259,14 +265,15 @@ export function investInStartup(s: GameState, startupId: string, how: InvestKind
   if (how.kind === "package") {
     if (!packageOptions(st).includes(how.pct)) return `Pick a ${packageOptions(st).map(pctTxt).join(", ")} package.`;
     if (r.packages.includes(how.pct)) return "You already took that package.";
-    price = packagePrice(r, how.pct);
+    price = packageNow(r, how.pct);
   } else {
     if (r.proRata) return "You already kept your share in this round.";
     if (how.mult === 2 && !canLead(s, st)) return "Only a lead investor (10%+) can take double.";
     price = proRataPrice(s, st, how.mult);
     if (price <= 0) return "You have no stake to keep yet.";
+    price = Math.min(price, roundLeft(r));
   }
-  if (r.youPaid + price > r.raise) return "The round isn't that big.";
+  if (price <= 0) return "This round is full: you bought all of it.";
   if (holding.ledger.cash < price) return `Your company needs ${fmt(price)} in cash; it has ${fmt(holding.ledger.cash)}.`;
   // New shares at the round price.
   const pricePerShare = r.preMoney / r.sharesBefore;
@@ -275,7 +282,7 @@ export function investInStartup(s: GameState, startupId: string, how: InvestKind
   st.sharesOutstanding += shares;
   st.cash += price;
   r.youPaid += price;
-  if (how.kind === "package") r.packages.push(how.pct); else r.proRata = how.mult;
+  if (how.kind === "package") { r.parts = [...(r.parts ?? r.packages), price / postMoney(r)]; r.packages.push(how.pct); } else r.proRata = how.mult;
   if (r.stage === 0) st.early = true;
   st.yourCost += price;
   s.hub.invested += price;

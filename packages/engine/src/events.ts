@@ -7,6 +7,7 @@ import { expense, post } from "./ledger";
 import { monthOf } from "./calendar";
 import { managerChoice } from "./managers";
 import { claimEventCost, claimInterruption } from "./legal";
+import { groupMoney } from "./groupCash";
 import type {
   Account, CityId, DistrictState, EventTarget, GameState, ModKind, NewsItem, PendingEvent, Shop,
 } from "./types";
@@ -74,6 +75,19 @@ function fill(text: string, c: EventContext): string {
 }
 
 export const priceLevel = (city: CityId) => CITIES[city].cappuccinoPrice / 3.5;
+
+/** What a choice costs right away. */
+const priceOf = (effects: Effect[], city: CityId): Cents => effects.reduce((a, e) => a + (e.type === "cash" && e.dollars < 0 ? cents(-e.dollars * priceLevel(city)) : 0), 0);
+/** Which choices there is money for. When there is none for any of them, the cheapest stays open: something has to be decided. */
+export function openChoices(s: GameState, p: Pick<PendingEvent, "defId" | "city">): boolean[] {
+  const city = p.city ?? s.startCity, costs = (eventDef(p.defId)?.choices ?? []).map((c) => priceOf(c.effects, city)), can = Math.max(groupMoney(s), Math.min(...costs));
+  return costs.map((c) => c <= can);
+}
+/** The wanted choice, or the first one there is money for. */
+const payable = (s: GameState, def: EventDef, city: CityId, want: number): number => {
+  const open = openChoices(s, { defId: def.id, city });
+  return open[want] ? want : open.indexOf(true);
+};
 
 export function effectSummary(effects: Effect[], city: CityId): string {
   const parts: string[] = [];
@@ -192,7 +206,7 @@ function fire(state: GameState, def: EventDef, target: EventTarget, rng: Rng, ne
   const exec = def.choices?.length ? eventHandler(state, def.id) : undefined;
   if (def.choices?.length && exec) {
     // A C-suite member answers events in their field.
-    const choice = def.choices[execChoice(exec, def.choices.length, def.defaultChoice ?? def.choices.length - 1)]!;
+    const choice = def.choices[payable(state, def, c.city, execChoice(exec, def.choices.length, def.defaultChoice ?? def.choices.length - 1))]!;
     news(`${fill(def.title, c)} — ${exec.name} (${exec.role.toUpperCase()}) chose "${choice.label}".`, def.tone, "company");
     applyEffects(state, choice.effects, { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c), def.id);
     return;
@@ -200,7 +214,7 @@ function fire(state: GameState, def: EventDef, target: EventTarget, rng: Rng, ne
   const managed = def.scope === "shop" && c.shop?.manager;
   if (def.choices?.length && managed) {
     // The store manager handles small shop decisions so the CEO isn't bothered.
-    const idx = managerChoice(c.shop!, def.choices.length, def.defaultChoice ?? def.choices.length - 1);
+    const idx = payable(state, def, c.city, managerChoice(c.shop!, def.choices.length, def.defaultChoice ?? def.choices.length - 1));
     const choice = def.choices[idx]!;
     news(`${fill(def.title, c)} — ${c.shop!.manager!.name} chose "${choice.label}".`, def.tone, "company");
     applyEffects(state, choice.effects, { ...target, city: c.city }, rng, (t, tone) => news(t, tone, "company"), fill(def.title, c), def.id);
@@ -228,6 +242,7 @@ export function resolveEventNow(state: GameState, eventId: string, choice: numbe
   const def = eventDef(p.defId);
   const ch = def?.choices?.[choice];
   if (!def || !ch) return "Unknown choice.";
+  if (!openChoices(state, p)[choice]) return "You don't have the money for that. Borrow at the bank first, or choose something else.";
   const rng = Rng.fromSeed(state.seed, `event:${eventId}`);
   applyEffects(state, ch.effects, p, rng, (t, tone) => news(t, tone, "company"), p.title, p.defId);
   state.pendingEvents = state.pendingEvents.filter((e) => e !== p);
@@ -239,7 +254,7 @@ export function resolvePendingEvents(state: GameState, answers: Map<string, numb
     const def = eventDef(p.defId);
     if (!def?.choices) continue;
     const answered = answers.get(p.id);
-    const idx = answered !== undefined && def.choices[answered] ? answered : p.defaultChoice;
+    const idx = payable(state, def, p.city ?? state.startCity, answered !== undefined && def.choices[answered] ? answered : p.defaultChoice);
     const choice = def.choices[idx]!;
     if (answered === undefined) news(`No answer on "${p.title}" — went with "${choice.label}".`, "neutral", "company");
     applyEffects(state, choice.effects, p, rng, (t, tone) => news(t, tone, "company"), p.title, p.defId);

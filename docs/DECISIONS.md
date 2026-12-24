@@ -415,3 +415,19 @@ Append-only. Each entry: date, decision, why.
 **Renovations**
 - The list of properties only said "ready in 8 weeks" for one building, and nothing for the others. Now every building or hotel with works on says so in its own row, with the weeks to go. The card on top tells a renovation from a new building.
 - A building that is being renovated no longer asks you to look at the rent because it is partly empty: the builders are the reason.
+
+## v0.30.0 — You spend what you have
+
+- **The balance in the top bar is what you can spend, no more and no less.** A plan of the advisor and a monument counted what was left on the credit line as money, so a group could spend millions it did not have. The lease page added credit in one tap. All of that is gone: `raiseCash` only moves money between your own companies.
+- **Nothing is ever borrowed by itself.** An account below zero was covered by the credit line without a word. Now it stays below zero, in red, with the overdraft interest that already existed and ten weeks to solve it. The week report, your desk and the question before the next week say so and lead to the bank. The option to let the CFO borrow is gone too.
+- **What you borrow stays.** The CFO used the cash above the buffer to pay back credit and loans, so money drawn for a purchase next week could be gone by then. Paying back early is now a switch, off unless you turn it on.
+- **One last check for everything.** `overspent` looks at every decision after it ran: when the group ends below zero because of it, the decision does not happen. Letting people go or closing something is always allowed, because that is how you get out of trouble. Answers to an event you cannot pay are greyed out, but one always stays open.
+- A monument asked for 2% on top of the price to keep in hand. It still moves that along when it is there, but no longer refuses you for it.
+
+**Startups**
+- A round sells 18 to 28% of a company and offers two packages, together up to 25%. When the second did not fit any more, its button went grey without a word. Now you buy what is left ("Buy the last 14.1%"), and a full round says so.
+
+**Your own shares**
+- A listed company could not buy its shares back. Owners now has "Buy shares back" under your share price, reachable from the exchange too. Your company pays, the shares are cancelled, so your part grows; a big order costs more per share, as with any other company. With the last one the company leaves the exchange and the board goes.
+- Shares your team holds are not for sale on the exchange and now have their own name in the ring.
+- Several companies below zero give one warning with one amount, because it is one group with one balance.

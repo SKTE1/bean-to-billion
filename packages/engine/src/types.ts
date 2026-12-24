@@ -671,7 +671,7 @@ export interface GameState {
   /** Share of revenue the CMO spends on marketing. */
   cmoBudgetPct: number;
   /** Your instructions to the C-suite. */
-  execPolicy: { cfoBufferWeeks: number; /** The CFO borrows on the credit line to keep that much cash. */ cfoBorrow?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
+  execPolicy: { cfoBufferWeeks: number; /** The CFO pays credit and loans back early with cash above that. Off unless you ask: it is your balance. */ cfoRepay?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
   ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; dividendsPaid: Cents };
   /** Board per company with outside shareholders (your own company always has one). */
@@ -805,6 +805,8 @@ export type Decision =
   | { type: "requestBoardItem"; companyId: string; kind: string }
   | { type: "goPublic"; float: number }
   | { type: "buyRest"; companyId: string }
+  /** Buy shares of your own listed company back; they are cancelled. */
+  | { type: "buyBackOwn"; shares: number }
   | { type: "mergeCompany"; companyId: string }
   | { type: "launchFund"; commit: number; settings: FundSettings; city?: CityId }
   | { type: "fundSettings"; fundId: string; settings: Partial<FundSettings> }
@@ -861,7 +863,7 @@ export type Decision =
   | { type: "upgradeRoastery"; track: RoastTrack }
   | { type: "buyPlantation"; origin: Origin }
   | { type: "sellPlantation"; farmId: string }
-  | { type: "setExecPolicy"; cfoBufferWeeks?: number; cfoBorrow?: boolean; cooBudgetQuarter?: Cents };
+  | { type: "setExecPolicy"; cfoBufferWeeks?: number; cfoRepay?: boolean; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
   label: string;

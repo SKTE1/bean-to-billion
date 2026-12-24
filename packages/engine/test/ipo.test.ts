@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, buyRestQuote, ipoBlocked, ipoQuote, marketCap, netWorthParts, post, resolveWeek, valuation, yourSeats, type GameState, type ListedCo,
+  ACCOUNTS, applyInstant, buyBackQuote, buyRestQuote, groupMoney, maxBuyBack, publicShares, ipoBlocked, ipoQuote, marketCap, netWorthParts, post, resolveWeek, valuation, yourSeats, type GameState, type ListedCo,
 } from "../src";
 import { play } from "./helpers";
 
@@ -57,6 +57,52 @@ describe("listing your company", () => {
     expect(s.ownListing!.history.length).toBeGreaterThan(5);
     expect(netWorthParts(s).find((p) => p.kind === "company")!.value).toBeGreaterThan(0);
     void valuation;
+  });
+});
+
+describe("buying your own shares back", () => {
+  const listed = () => applyInstant(ready(), [{ type: "goPublic", float: 0.25 }]).state;
+  const main = (s: GameState) => s.entities[s.mainCompanyId]!;
+  const mine = (s: GameState) => main(s).shareholders[s.holdingId]! / main(s).sharesOutstanding;
+
+  it("cancels them: your part grows, the money is gone, the books balance", () => {
+    let s = listed();
+    const q = buyBackQuote(s, Math.floor(publicShares(s) / 2)), cash = main(s).ledger.cash, was = mine(s), count = main(s).sharesOutstanding, price = s.ownListing!.price;
+    s = applyInstant(s, [{ type: "buyBackOwn", shares: q.shares }]).state;
+    expect(cash - main(s).ledger.cash).toBe(q.cost);
+    expect(count - main(s).sharesOutstanding).toBe(q.shares);
+    expect(mine(s)).toBeCloseTo(q.yoursAfter, 10);
+    expect(mine(s)).toBeGreaterThan(was + 0.08);
+    expect(s.ownListing!.price).toBeGreaterThan(price);
+    expect(sum(s)).toBe(0);
+    s = resolveWeek(s, []).state;
+    expect(sum(s)).toBe(0);
+  });
+
+  it("never sells you more than your balance pays for", () => {
+    let s = listed();
+    post(main(s), [["cash", 1_000_000_00 - main(s).ledger.cash], ["equity_capital", main(s).ledger.cash - 1_000_000_00]]);
+    const max = maxBuyBack(s, groupMoney(s));
+    expect(max).toBeGreaterThan(0);
+    expect(max).toBeLessThan(publicShares(s));
+    expect(buyBackQuote(s, max).cost).toBeLessThanOrEqual(groupMoney(s));
+    expect(buyBackQuote(s, max + 1).cost).toBeGreaterThan(groupMoney(s));
+    const no = applyInstant(s, [{ type: "buyBackOwn", shares: publicShares(s) }]);
+    expect(no.warnings[0]).toMatch(/you have|only/i);
+    expect(main(no.state).ledger.cash).toBe(main(s).ledger.cash);
+    s = applyInstant(s, [{ type: "buyBackOwn", shares: max }]).state;
+    expect(main(s).ledger.cash).toBeGreaterThanOrEqual(0);
+  });
+
+  it("with the last share the company is private again, and can list again later", () => {
+    let s = listed();
+    s = applyInstant(s, [{ type: "buyBackOwn", shares: publicShares(s) }]).state;
+    expect(s.ownListing).toBeUndefined();
+    expect(mine(s)).toBe(1);
+    expect(yourSeats(s, s.mainCompanyId)).toBe(5);
+    expect(ipoBlocked(s)).toBeNull();
+    for (let w = 0; w < 3; w++) s = resolveWeek(s, []).state;
+    expect(sum(s)).toBe(0);
   });
 });
 
