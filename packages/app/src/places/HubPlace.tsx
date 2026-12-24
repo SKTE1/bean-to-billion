@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { groupMoney, waitsForYou } from "@b2b/engine";
 import {
   DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, packagesLeft, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
@@ -12,7 +12,8 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { usd0 } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
-import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Ring, Tabs, goodBad, plural, signed, usdShort } from "./parts";
+import { HUE, StartupScene } from "./hub/scenes";
+import { Alerts, Bar, Empty, Facts, Glance, Head, Ring, Seg, Tabs, goodBad, plural, signed, usdShort } from "./parts";
 
 const pct1 = (x: number) => `${+(x * 100).toFixed(1)}%`;
 const SECTOR: Record<StartupSector, { icon: string; tone: Tone }> = {
@@ -21,81 +22,128 @@ const SECTOR: Record<StartupSector, { icon: string; tone: Tone }> = {
 };
 /** The five marks, named as in the board's papers. */
 const MARKS: [MeterId, string][] = [["team", "Team"], ["product", "Product"], ["market", "Market"], ["traction", "Traction"], ["runway", "Runway"]];
-const runway = (st: Startup) => (netBurn(st) <= 0 ? "makes a profit" : `money for ${plural(runwayWeeks(st), "week")}`);
 const closes = (w: number) => (w ? `in ${plural(w, "week")}` : "this week");
 const need = (st: Startup) => roundBar(st.round?.stage ?? st.stage);
 
-/** How far a startup is: seed to growth, as steps. */
-const Steps = ({ stage }: { stage: number }) => <span className="pg-steps" role="img" aria-label={`Stage ${stage + 1} of ${STAGES.length}`}>{STAGES.map((s, i) => <i key={s} className={i < stage ? "done" : i === stage ? "now" : ""} />)}</span>;
+/** Will the round fill? Investors come at the score they want, and half of them a little below it. */
+const chance = (sc: number, want: number): [word: string, tone: string] => (sc >= want ? ["Good odds", "pos"] : sc >= want - 5 ? ["Close call", "warn-text"] : ["Long shot", "neg"]);
 
-function InvestButtons({ st }: { st: Startup }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = groupMoney(game), keep = Math.min(proRataPrice(game, st), roundLeft(r)), options = packageOptions(st);
-  // The last package can be larger than what the round still sells: then you buy the rest.
-  const packs = options.map((p) => { const i = r.packages.indexOf(p), price = i < 0 ? packageNow(r, p) : packagePrice(r, p); return { p, price, taken: i >= 0, part: i < 0 ? price / postMoney(r) : r.parts?.[i] ?? p, rest: i < 0 && price < packagePrice(r, p) }; });
-  const poor = packs.some((x) => !x.taken && x.price > wallet), full = roundLeft(r) <= 0;
-  return (
-    <>
-      <div className="pg-picks" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
-        {packs.map(({ p, price, taken, part, rest }) => (
-          <button key={p} className={taken ? "on" : ""} disabled={taken || full || price > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } })}>
-            <b>{taken ? <><Icon name="check" size={15} /> {pct1(part)} is yours</> : full ? "Sold out" : `Buy ${rest ? "the last " : ""}${pct1(part)}`}</b><small>{taken ? usdShort(Math.round(part * postMoney(r))) : full ? "you have it all" : usdShort(price)}</small></button>))}
-      </div>
-      {keep > 0 && !r.proRata && <>
-        <div className="pg-two">
-          <button className="btn small ghost" disabled={keep > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "proRata", mult: 1 } })}>Keep my part<span className="btn-sub">{usdShort(keep)}</span></button>
-          {canLead(game, st) && <button className="btn small ghost" disabled={keep * 2 > wallet} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "proRata", mult: 2 } })}>Lead with double<span className="btn-sub">{usdShort(keep * 2)}</span></button>}
-        </div>
-        <p className="tiny muted">New shares make your part smaller, unless you buy along.</p></>}
-      {poor && !full && <p className="small neg">You have only {usdShort(Math.max(0, wallet))}.</p>}
-    </>
-  );
+const RING: Record<string, string> = { pos: "var(--pos)", "warn-text": "var(--caramel)", neg: "var(--neg)" };
+
+/** The coloured top of a startup: name, what it does and the drawing of its branch. */
+function Banner({ st, go }: { st: Startup; go?: () => void }) {
+  const game = useApp((s) => s.game)!, mine = stakeIn(st, game.holdingId);
+  const inside = <>
+    <span className="hub-name"><small>{SECTORS[st.sector].label} · {STAGES[Math.min(st.stage, STAGES.length - 1)]}</small><b>{st.name}{go && <Icon name="next" size={17} />}</b><span>{st.pitch}</span>{mine > 0 && st.status === "active" && <i className="hub-tag">You own {pct1(mine)}</i>}</span>
+    <StartupScene sector={st.sector} />
+  </>;
+  return go ? <button className="hub-top" onClick={go}>{inside}</button> : <div className="hub-top">{inside}</div>;
 }
 
-function RoundCard({ st }: { st: Startup }) {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), r = st.round!, sc = Math.round(score(st)), want = need(st), mine = stakeIn(st, game.holdingId), weeks = Math.max(0, r.closesWeek - game.week);
+/** What you can buy now, as big buttons; what you already took is only a note. */
+function BuyButtons({ st }: { st: Startup }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = Math.max(0, groupMoney(game));
+  const open = packagesLeft(st), bought = r.packages.map((p, i) => r.parts?.[i] ?? p);
   return (
-    <div className="card pg-startup">
-      <button className="plain line" onClick={() => open({ kind: "startup", startupId: st.id })}>
-        <IconTile name={SECTOR[st.sector].icon} tone={SECTOR[st.sector].tone} size={48} />
-        <span className="grow"><b>{st.name}</b><small className="muted">{STAGES[r.stage]} · {SECTORS[st.sector].label}</small><Steps stage={r.stage} /></span>
-        <Ring value={sc} tone={sc >= want ? "var(--pos)" : "var(--caramel)"} label={`Score ${sc}, needs ${want}`} /><Icon name="next" size={16} className="chev" />
-      </button>
-      <div className="pg-quote"><Portrait name={st.founder} role="founder" size={38} /><p>{st.pitch}<small>{st.founder}</small></p></div>
-      <div className="facts pg-three"><div className="fact"><small>Worth</small><b>{usdShort(r.preMoney)}</b></div><div className="fact"><small>Asks for</small><b>{usdShort(r.raise)}</b></div><div className="fact"><small>Closes</small><b className={weeks <= 1 ? "warn-text" : ""}>{closes(weeks)}</b></div></div>
-      <p className="small"><Icon name={sc >= want ? "check" : "warning"} size={15} className={sc >= want ? "pos" : "warn-text"} /> {sc >= want ? `Scores ${sc}: investors want in at ${want}` : `Scores ${sc}, investors want ${want}: this round may fail`} · {st.risk === "moonshot" ? "all or nothing" : "steady"} · {runway(st)}{mine > 0 && <> · <b className="you-text">you own {pct1(mine)}</b></>}</p>
-      <InvestButtons st={st} />
+    <div className="hub-buys">
+      {bought.length > 0 && <p className="hub-got"><Icon name="check" size={16} />{pct1(bought.reduce((a, x) => a + x, 0))} bought{!open.length && ", nothing left to buy"}</p>}
+      {open.map((p) => {
+        // The last package can be larger than what the round still sells: then you buy the rest.
+        const price = packageNow(r, p), rest = price < packagePrice(r, p), short = price - wallet;
+        return (
+          <button key={p} className="btn primary" disabled={short > 0} onClick={() => act({ type: "investStartup", startupId: st.id, how: { kind: "package", pct: p } })}>
+            Buy {rest ? "the last " : ""}{pct1(price / postMoney(r))}<span className="btn-sub">{short > 0 ? <>{usdShort(price)} · <span className="neg">{usdShort(short)} short</span></> : usdShort(price)}</span></button>
+        );
+      })}
     </div>
   );
 }
 
+/** For a startup you are already in: buy along, so the new shares do not make your part smaller. */
+function KeepPart({ st }: { st: Startup }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = groupMoney(game), keep = Math.min(proRataPrice(game, st), roundLeft(r));
+  if (keep <= 0 || r.proRata) return null;
+  const buy = (mult: 1 | 2) => act({ type: "investStartup", startupId: st.id, how: { kind: "proRata", mult } });
+  return (
+    <div className="hub-keep">
+      <p className="tiny muted">New shares shrink your part, unless you buy along.</p>
+      <div className="pg-two">
+        <button className="btn small ghost" disabled={keep > wallet} onClick={() => buy(1)}>Keep my part<span className="btn-sub">{usdShort(keep)}</span></button>
+        {canLead(game, st) && <button className="btn small ghost" disabled={keep * 2 > wallet} onClick={() => buy(2)}>Lead with double<span className="btn-sub">{usdShort(keep * 2)}</span></button>}
+      </div>
+    </div>
+  );
+}
+
+/** A startup that still sells shares. */
+function RoundCard({ st, go }: { st: Startup; go: () => void }) {
+  const game = useApp((s) => s.game)!, r = st.round!, sc = Math.round(score(st)), want = need(st), weeks = Math.max(0, r.closesWeek - game.week), [word, tone] = chance(sc, want);
+  return (
+    <article className="hub-card" id={`hub-${st.id}`} style={{ "--c": HUE[st.sector] } as CSSProperties}>
+      <Banner st={st} go={go} />
+      <div className="hub-facts">
+        <span className="hub-score"><Ring value={sc} size={40} tone={RING[tone]} label={`Score ${sc}, investors want ${want}`} /><span><b className={tone}>{word}</b><small>needs {want}</small></span></span>
+        <span><b>{usdShort(r.preMoney)}</b><small>worth</small></span>
+        <span><b className={weeks <= 1 ? "warn-text" : ""}>{weeks ? plural(weeks, "week") : "This week"}</b><small>{weeks ? "to decide" : "last chance"}</small></span>
+      </div>
+      <BuyButtons st={st} /><KeepPart st={st} />
+    </article>
+  );
+}
+
+/** One line in a list, with the colour of its branch. */
+function Row({ st, sub, right, note, noteTone = "muted", todo, go }: { st: Startup; sub: ReactNode; right?: ReactNode; note?: ReactNode; noteTone?: string; /** Something only you can do here: a button instead of the value. */ todo?: string; go: () => void }) {
+  return (
+    <button className="plain line hub-row" id={`hub-${st.id}`} style={{ "--c": HUE[st.sector] } as CSSProperties} onClick={go}>
+      <span className="hub-dot" aria-hidden><Icon name={SECTOR[st.sector].icon} size={23} /></span>
+      <span className="grow"><b>{st.name}</b><small className="muted">{sub}</small></span>
+      {todo ? <span className="hub-todo">{todo}</span> : <><span className="right"><b>{right}</b><small className={noteTone}>{note}</small></span><Icon name="next" size={16} className="chev" /></>}
+    </button>
+  );
+}
+
+type Tab = "rounds" | "yours";
+type Order = "board" | "worth" | "result";
+/** Where you were in the hub when you opened a startup: "back" brings you to the same tab and the same line. */
+let cameFrom: { tab: Tab; order: Order; id: string } | null = null, goingBack = false;
+
 const END = { bust: "Shut down", sold: "Sold", listed: "On the exchange" } as Record<string, string>;
 export function HubPlace() {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), act = useApp((s) => s.act), stakes = startupStakes(game), [tab, setTab] = useState<"rounds" | "yours">("rounds");
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), act = useApp((s) => s.act), stakes = startupStakes(game);
   const wallet = groupMoney(game), demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week), demo = demoIn ? `Next pitch day in ${plural(demoIn, "week")}` : "Pitch day is this week";
-  const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round)
-    // Shares still for sale first, then the rounds that close soonest.
-    .sort((a, b) => Number(packagesLeft(b).length > 0) - Number(packagesLeft(a).length > 0) || a.round!.closesWeek - b.round!.closesWeek), left = rounds.filter((x) => packagesLeft(x).length > 0).length;
+  const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round).sort((a, b) => a.round!.closesWeek - b.round!.closesWeek);
+  const sale = rounds.filter((x) => packagesLeft(x).length > 0), full = rounds.filter((x) => !packagesLeft(x).length);
   const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => waitsForYou(x.st.board)), held = live.reduce((a, x) => a + x.value, 0);
+  const [back] = useState(() => (goingBack ? cameFrom : null)), [tab, setTab] = useState<Tab>(back?.tab ?? (sale.length || !live.length ? "rounds" : "yours")), [order, setOrder] = useState<Order>(back?.order ?? "board");
+  useEffect(() => { goingBack = false; if (back) document.getElementById(`hub-${back.id}`)?.scrollIntoView({ block: "center" }); }, [back]);
   const poor = live.filter(({ st }) => netBurn(st) > 0 && runwayWeeks(st) < 12).sort((a, b) => runwayWeeks(a.st) - runwayWeeks(b.st))[0];
   // Soonest board meeting first; those without a seat last.
   const meetIn = (st: Startup) => (startupSeats(game, st) === 0 ? 1e5 : 0) + (st.board.meeting && startupSeats(game, st) > 0 ? -1 : st.board.nextMeetingWeek - game.week);
+  const sorted = live.filter((x) => !waiting.includes(x)).sort((a, b) => (order === "worth" ? b.value - a.value : order === "result" ? b.value - b.st.yourCost - (a.value - a.st.yourCost) : meetIn(a.st) - meetIn(b.st)));
   const auto = !!game.hub?.autoVote, nowOpen = seated.filter((x) => x.st.board.meeting && !waitsForYou(x.st.board)).length, own = seated.filter((x) => !x.st.board.autoVote).map((x) => x.st.name);
-  const go = (st: Startup) => open({ kind: "startup", startupId: st.id });
+  const go = (st: Startup) => { cameFrom = { tab, order, id: st.id }; open({ kind: "startup", startupId: st.id }); };
+  const meeting = (st: Startup) => { const w = Math.max(0, st.board.nextMeetingWeek - game.week); return !startupSeats(game, st) ? "no seat" : st.board.meeting ? "board this week" : w ? `board in ${plural(w, "week")}` : "board this week"; };
   return (
     <PlaceFrame title="Startup hub" subtitle={`${usdShort(wallet)} to invest · ${demo.toLowerCase()}`} icon="hub">
-      {stakes.length > 0 && <Glance tone="violet" items={[{ label: "Your startups", value: usdShort(held), sub: `${live.length} running` }, { label: "Put in", value: usdShort(game.hub?.invested ?? 0), sub: "so far" }, { label: "Paid out", value: usdShort(game.hub?.returned ?? 0), sub: "when sold or listed" }]} />}
-      <Tabs value={tab} onPick={setTab} options={[["rounds", "Looking for money", left ? `${left} with shares left` : rounds.length], ["yours", "Yours", waiting.length ? `${plural(waiting.length, "meeting")}` : live.length]]} />
+      <Tabs value={tab} onPick={setTab} options={[["rounds", "Buy shares", sale.length ? `${plural(sale.length, "startup")} for sale` : "nothing now"], ["yours", "Yours", waiting.length ? `${live.length} · ${plural(waiting.length, "meeting")}` : plural(live.length, "startup")]]} />
       {tab === "rounds" ? <section className="stack">
         {!stakes.length && <p className="small muted">Buy a part of a young company. When it is sold or goes to the exchange, your part pays out; until then the money is locked, and some never make it.</p>}
-        {rounds.map((st) => <RoundCard key={st.id} st={st} />)}
-        {!rounds.length && <Empty icon="calendar" title={demo}>Founders pitch here every {DEMO_EVERY} weeks.</Empty>}
-        <p className="tiny muted">The ring is the score out of 100. A round only fills when investors like the score, and a better score makes the startup worth more.</p>
+        {sale.map((st) => <RoundCard key={st.id} st={st} go={() => go(st)} />)}
+        {!sale.length && <Empty icon="calendar" title={demo}>{full.length ? "You bought all there was. " : ""}Founders pitch here every {DEMO_EVERY} weeks.</Empty>}
+        {full.length > 0 && <><h3>Bought, round still open</h3><div className="card lines">{full.map((st) => { const w = Math.max(0, st.round!.closesWeek - game.week), [word, tone] = chance(Math.round(score(st)), need(st)); return (
+          <Row key={st.id} st={st} go={() => go(st)} sub={<>{STAGES[st.stage]} · closes {closes(w)}</>} right={pct1(stakeIn(st, game.holdingId))} note={word} noteTone={tone} />); })}</div></>}
+        {sale.length > 0 && <p className="tiny muted">The ring is the score out of 100. A round only fills when investors like the score, and a better score makes the startup worth more.</p>}
       </section> : <section className="stack">
-        <Alerts list={[...waiting.slice(0, 3).map(({ st }) => ({ icon: "vote", tone: "gold" as Tone, title: `${st.name}: the board waits for you`, sub: "Read and vote", go: () => go(st) })), !!poor && { icon: "hourglass", tone: "neg" as Tone, title: `${poor.st.name} is running out of money`, sub: `Money for ${plural(runwayWeeks(poor.st), "week")}`, go: () => go(poor.st) }]} />
+        {stakes.length > 0 && <Glance tone="violet" items={[{ label: "Worth now", value: usdShort(held), sub: plural(live.length, "startup") }, { label: "Put in", value: usdShort(game.hub?.invested ?? 0), sub: "so far" }, { label: "Paid out", value: usdShort(game.hub?.returned ?? 0), sub: "sold or listed" }]} />}
+        {waiting.length > 0 && <><h3>Your vote is needed</h3><div className="card lines">{waiting.map(({ st }) => <Row key={st.id} st={st} go={() => go(st)} sub={`${pct1(stakeIn(st, game.holdingId))} · board meeting`} todo="Vote" />)}</div></>}
+        <Alerts list={[!!poor && { icon: "hourglass", tone: "neg", title: `${poor.st.name} is running out of money`, sub: `Money for ${plural(runwayWeeks(poor.st), "week")}`, go: () => go(poor.st) }]} />
         {live.length > 0 && <div className="card lines"><div className="set-row"><IconTile name="vote" tone="violet" /><span className="grow"><b>Meetings go on without me</b><small>{!auto ? "Your seats then follow management, at all your startups." : own.length ? `Management decides, but you still vote at ${own.join(" and ")}.` : nowOpen ? `Management decides. ${nowOpen === 1 ? "The open meeting goes" : `The ${nowOpen} open meetings go`} ahead this week. You still vote on a sale.` : "Management decides. Only when someone wants to buy a whole startup, you still vote."}</small></span><Toggle on={auto} onChange={(on) => act({ type: "setStartupsAutoVote", on })} /></div></div>}
-        {live.length > 0 && <div className="card lines">{[...live].sort((a, b) => meetIn(a.st) - meetIn(b.st)).map(({ st, value }) => { const gain = value - st.yourCost, seats = startupSeats(game, st), w = Math.max(0, st.board.nextMeetingWeek - game.week); return (
-          <Item key={st.id} {...SECTOR[st.sector]} title={st.name} sub={<>{STAGES[st.stage]} · {pct1(stakeIn(st, game.holdingId))}<br />{seats ? (st.board.meeting ? (waitsForYou(st.board) ? "meeting now" : "board this week") : w ? `board in ${plural(w, "week")}` : "board this week") : "no seat"}</>} right={usdShort(value)} note={signed(gain)} noteTone={goodBad(gain)} onClick={() => go(st)} />); })}</div>}
-        {over.length > 0 && <><h3>How the others ended</h3><div className="card lines">{over.map(({ st }) => { const got = st.exit?.yours ?? 0; return <Item key={st.id} icon={st.status === "bust" ? "heartbreak" : st.status === "sold" ? "handshake" : "bell"} tone={st.status === "bust" ? "muted" : "gold"} title={st.name} sub={END[st.status]} right={usdShort(got)} note={signed(got - st.yourCost)} noteTone={goodBad(got - st.yourCost)} onClick={() => go(st)} />; })}</div></>}
+        {sorted.length > 0 && <>
+          {waiting.length > 0 && <h3>Your other startups</h3>}
+          {sorted.length > 2 && <Seg label="Show first" value={order} onPick={setOrder} options={[["board", "Next meeting"], ["worth", "Most worth"], ["result", "Best result"]]} />}
+          <div className="card lines">{sorted.map(({ st, value }) => { const gain = value - st.yourCost; return (
+            <Row key={st.id} st={st} go={() => go(st)} sub={<>{pct1(stakeIn(st, game.holdingId))} · {STAGES[Math.min(st.stage, STAGES.length - 1)]}<br />{meeting(st)}</>} right={usdShort(value)} note={signed(gain)} noteTone={goodBad(gain)} />); })}</div></>}
+        {over.length > 0 && <><h3>How the others ended</h3><div className="card lines">{over.map(({ st }) => { const got = st.exit?.yours ?? 0; return <Row key={st.id} st={st} go={() => go(st)} sub={END[st.status]} right={usdShort(got)} note={signed(got - st.yourCost)} noteTone={goodBad(got - st.yourCost)} />; })}</div></>}
         {!stakes.length && <Empty icon="hub" title="No startups yet">Buy 10% or more of one and you also get a seat on its board.</Empty>}
       </section>}
     </PlaceFrame>
@@ -118,22 +166,23 @@ function Radar({ st }: { st: Startup }) {
 }
 
 export function StartupPlace({ startupId }: { startupId: string }) {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), st = game.startups?.[startupId], back = () => open({ kind: "hub" });
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), st = game.startups?.[startupId], back = () => { goingBack = true; open({ kind: "hub" }); };
   if (!st) return <PlaceFrame title="Startup" onBack={back}><Empty icon="hub" title="Not here any more">This startup found its money somewhere else.</Empty></PlaceFrame>;
   const S = SECTOR[st.sector], k = stakeIn(st, game.holdingId), value = startupValue(st), seats = startupSeats(game, st), sc = Math.round(score(st)), want = need(st), active = st.status === "active", mine = Math.round(value * k), since = st.lastRoundPost ? value / st.lastRoundPost - 1 : null;
   const holders = Object.entries(st.shareholders).sort((a, b) => b[1] - a[1]).slice(0, 6), COLORS = ["var(--gold)", "var(--blue)", "var(--violet)", "var(--teal)", "var(--green)", "var(--rose)"];
   const holderName = (h: string) => (h === game.holdingId ? "You" : h === "founder" ? st.founder : h === "angels" ? "First investors" : h === "team" ? "The team" : h.startsWith("round") ? `${STAGES[Number(h.slice(5))]} investors` : game.funds?.[h]?.name ?? h);
   return (
-    <PlaceFrame title={st.name} subtitle={`${SECTORS[st.sector].label} · ${STAGES[Math.min(st.stage, STAGES.length - 1)]}`} icon={S.icon} onBack={back}>
+    <PlaceFrame title={st.name} subtitle={`${SECTORS[st.sector].label} · ${STAGES[Math.min(st.stage, STAGES.length - 1)]}`} icon={S.icon} onBack={back} footer={active && packagesLeft(st).length > 0 ? <BuyButtons st={st} /> : undefined}>
+      <div className="hub-card alone" style={{ "--c": HUE[st.sector] } as CSSProperties}><Banner st={st} />
+        <div className="pg-quote"><Portrait name={st.founder} role="founder" size={46} /><p>{st.founder}<small>Founder · {st.risk === "moonshot" ? "goes for all or nothing" : "builds it up step by step"}</small></p></div></div>
       {active && <Glance tone={S.tone} items={k > 0 ? [{ label: "Your part", value: pct1(k), sub: seats ? `${seats} of 5 seats` : "no seat yet" }, { label: "Worth", value: usdShort(mine), sub: `paid ${usdShort(st.yourCost)}` }, { label: "Result", value: signed(mine - st.yourCost), tone: goodBad(mine - st.yourCost), sub: "locked for now" }]
         : [{ label: "Worth", value: usdShort(value), sub: since === null ? "first round" : `${since >= 0 ? "+" : "−"}${Math.abs(Math.round(since * 100))}% since last round` }, { label: "Sales a week", value: usdShort(revenueWeek(st)) }, { label: "Score", value: sc, sub: `needs ${want}` }]} />}
       <section className="stack">
-        {!active && <div className="card lines"><Item icon={st.status === "bust" ? "heartbreak" : st.status === "sold" ? "handshake" : "bell"} tone={st.status === "bust" ? "neg" : "gold"} title={END[st.status]} sub={st.exit ? `For ${usdShort(st.exit.value)} in all; you paid ${usdShort(st.yourCost)}` : `You paid ${usdShort(st.yourCost)}`} right={usd0(st.exit?.yours ?? 0)} note="for you" /></div>}
-        <div className="card pg-startup"><div className="pg-quote"><Portrait name={st.founder} role="founder" size={46} /><p>{st.pitch}<small>{st.founder}, founder</small></p></div></div>
+        {!active && <div className="card lines"><div className="line"><IconTile name={st.status === "bust" ? "heartbreak" : st.status === "sold" ? "handshake" : "bell"} tone={st.status === "bust" ? "neg" : "gold"} /><span className="grow"><b>{END[st.status]}</b><small className="muted">{st.exit ? `For ${usdShort(st.exit.value)} in all; you paid ${usdShort(st.yourCost)}` : `You paid ${usdShort(st.yourCost)}`}</small></span><span className="right"><b>{usd0(st.exit?.yours ?? 0)}</b><small className="muted">for you</small></span></div></div>}
         {st.round && active && <div className="card highlight">
           <Head icon="money" tone="gold" end={<small className="muted">closes {closes(Math.max(0, st.round.closesWeek - game.week))}</small>}>{STAGES[st.round.stage]} round</Head>
-          <Facts rows={[["They ask for", usdShort(st.round.raise)], ["Worth with that money", usdShort(postMoney(st.round))]]} />
-          <InvestButtons st={st} /></div>}
+          <Facts rows={[["They ask for", usdShort(st.round.raise)], ["Worth with that money", usdShort(postMoney(st.round))], ["Will it fill?", chance(sc, want)[0], chance(sc, want)[1]]]} />
+          {!packagesLeft(st).length && <BuyButtons st={st} />}<KeepPart st={st} /></div>}
         {active && seats > 0 && <BoardCard companyId={st.id} />}
         <div className="card">
           <Head icon="chart" tone="violet" end={<Ring value={sc} tone={sc >= want ? "var(--pos)" : "var(--caramel)"} />}>How it is doing</Head>

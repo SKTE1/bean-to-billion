@@ -18,6 +18,7 @@ import "./css/bank.css";
 import "./css/teams.css";
 import "./css/office.css";
 import "./css/pages.css";
+import "./css/hub.css";
 import "./lib/settings";
 
 

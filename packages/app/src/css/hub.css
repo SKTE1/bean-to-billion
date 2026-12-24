@@ -1,0 +1,17 @@
+/* Startup hub: every startup in the colour of its branch, and what you can buy as real buttons. */
+.hub-card { border-radius: 20px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; scroll-margin: 90px; }
+.hub-card.alone { margin-bottom: 14px; } .hub-card.alone .pg-quote { padding: 12px 14px 13px; } .hub-card.alone .pg-quote p { padding: 2px 0; background: none; font-weight: 700; } .hub-card.alone .pg-quote small { font-weight: 400; }
+.hub-top { position: relative; display: flex; align-items: stretch; width: 100%; min-height: 104px; padding: 0; border: 0; overflow: hidden; text-align: left; font: inherit; color: #fff; background: linear-gradient(115deg, var(--c), color-mix(in srgb, var(--c) 80%, #fff) 150%); }
+[data-theme="dark"] .hub-top { background: linear-gradient(115deg, color-mix(in srgb, var(--c) 88%, #0b0f1c), var(--c) 140%); }
+.hub-name { position: relative; z-index: 1; flex: 1; min-width: 0; padding: 12px 0 13px 16px; display: flex; flex-direction: column; } .hub-name small { font-size: 12.5px; opacity: .92; } .hub-name b { display: flex; align-items: center; gap: 3px; font: 800 21px/1.2 var(--round); letter-spacing: -.02em; } .hub-name > span { margin-top: 4px; font-size: 14px; line-height: 1.32; }
+.hub-scene { flex: 0 0 136px; width: 136px; align-self: center; height: 96px; overflow: visible; margin-right: 4px; }
+.hub-tag { align-self: flex-start; margin-top: 7px; padding: 3px 9px; font-style: normal; border-radius: 10px; background: #fff6e6; color: #33251d; font: 750 12px/1.35 var(--round); font-variant-numeric: tabular-nums; }
+.hub-facts { display: grid; grid-template-columns: 1.55fr 1fr 1fr; align-items: center; padding: 11px 14px 10px; font-variant-numeric: tabular-nums; } .hub-facts > span { min-width: 0; } .hub-facts > span + span { padding-left: 12px; border-left: 1px solid var(--line); }
+.hub-facts b { display: block; font: 750 14.5px/1.25 var(--round); } .hub-facts small { display: block; font-size: 12.5px; line-height: 1.3; color: var(--muted); } .hub-score { display: flex; align-items: center; gap: 9px; } .hub-score > span:last-child { min-width: 0; }
+.hub-buys { display: flex; flex-wrap: wrap; gap: 9px; } .hub-card .hub-buys { padding: 0 14px 14px; } .hub-buys .btn { flex: 1 1 0; width: auto; min-width: 128px; min-height: 58px; padding: 8px 8px; font-size: 17px; }
+.hub-got { display: flex; align-items: center; gap: 5px; margin: 0; padding: 0 4px; font: 700 14px/1.3 var(--round); color: var(--pos); font-variant-numeric: tabular-nums; }
+.hub-keep { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 7px; } .card .hub-keep { padding: 0; }
+.hub-row { scroll-margin: 90px; } .hub-dot { flex: 0 0 auto; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: var(--c); color: #fff; --ico-soft: rgba(255, 255, 255, .34); }
+.hub-todo { flex: none; padding: 9px 17px; border-radius: 13px; background: var(--accent); color: var(--accent-text); font: 750 15px/1.2 var(--round); }
+/* Too expensive now: still a button you can read, but quiet. */
+.hub-buys .btn:disabled { opacity: 1; padding-inline: 3px; background: var(--surface-2); color: var(--muted); } .hub-buys .btn:disabled .btn-sub { opacity: 1; }

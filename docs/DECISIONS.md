@@ -533,3 +533,11 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - It calls whether the group has the money now or not (the player's choice): you may still want to borrow or sell something for it.
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
+
+## v0.33.0 — The startup hub, made again
+
+- **Every branch has its own colour and drawing** (`places/hub/scenes.tsx`), on the card, in the lists and on the startup's own page. Before, all cards were the same cream with a small pink icon. White text on every colour is at least 4.5:1 (tested).
+- **Buying is a real button**: "Buy 5% / $67.5K" in the main colour. What you already took is a short note ("5% bought") instead of a greyed button that looked like the ones you could still press. Too expensive now: a quiet button that says how much you are short.
+- **The tab "Buy shares" only shows what you can still buy** as cards; startups where you took everything move to one short list below. The sentence of warnings became one word (Good odds, Close call, Long shot) next to the score.
+- **"Yours" starts with the meetings that need your vote**, each with a Vote button; those are not repeated in the list below. The list can be ordered by next meeting, worth or result.
+- On a startup's page the buy buttons stay at the bottom of the screen, and "back" returns to the same tab and line in the hub.
