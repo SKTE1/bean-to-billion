@@ -29,7 +29,7 @@ export const lisbon = {
     for (const y0 of [16, 80]) t.shape((c) => {
       const y = (x: number) => y0 + Math.sin((x / T) * Math.PI * 2) * 15;
       c.moveTo(-4, y(-4)); for (let x = -4; x <= T + 4; x += 4) c.lineTo(x, y(x)); for (let x = T + 4; x >= -4; x -= 4) c.lineTo(x, y(x) + 27); c.closePath();
-    }, "#565560");
+    }, "#6d6a73");
   },
   /** Iron lattice with pointed arches (the lift). */
   lisbon_iron: (t) => {

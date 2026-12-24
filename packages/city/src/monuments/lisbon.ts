@@ -5,6 +5,8 @@ import { arcade, balustrade, battlements, figure, flag, smallHouse } from "../st
 import { clockFace } from "./shapes";
 
 const YELLOW = "#f3c55c", WHITE = "#fbf3e2", LIME = "#f6ecd8", OLD = "#e6cda0", TILE = "#d4683f", PASTEL = ["#fbf4e6", "#f6d9a2", "#f3c0ab", "#a9cbe2", "#fbf4e6", "#f5d3c4", "#cfe0c4"];
+/** Jacaranda in bloom. */
+export const LILAC: [string, string] = ["#9079c2", "#d2bfee"];
 const GREEN: [string, string] = ["#4c8a4c", "#95c56c"];
 
 /** Umbrella pine: a bare leaning trunk under a flat dark crown. */
@@ -27,7 +29,7 @@ export function yellowWing(b: MeshBuilder, x: number, z: number, L: number, D: n
   const a = 0.7, H = 1.72, n = Math.round(L / 0.5);
   b.push().move(x, 0, z).turn(turn);
   b.paint(YELLOW, "lisbon_pombal").glow(0.16).box(0, a, 0, L, H - a, D, { floors: 2, bay: 0.5, open: true, foot: 0 });
-  b.paint(YELLOW, "plain").box(0, 0, -0.15, L, a, D - 0.3, { open: true });
+  b.paint(WHITE, "stone").box(0, 0, -0.15, L, a, D - 0.3, { open: true });
   arcade(b, -L / 2, L / 2, 0, D / 2, a, n, WHITE, { depth: 0.28, glow: 0.75, back: "#d9a766", seg: 6 });
   b.paint(WHITE, "plain").glow(0.12); for (const s of [-1, 1]) b.box(s * (L / 2 - 0.05), 0, D / 2 - 0.15, 0.1, a, 0.3, { foot: 0 });
   b.box(0, a - 0.02, 0, L + 0.05, 0.05, D + 0.06, { foot: 0 }).box(0, H - 0.02, 0, L + 0.12, 0.09, D + 0.12, { foot: 0 });
@@ -40,22 +42,22 @@ export function yellowWing(b: MeshBuilder, x: number, z: number, L: number, D: n
 const triumphArch: ModelFn = (b, c) => {
   const W = 2.9, D = 1.75, H = 2.75, F = D / 2, side = (c.w - W) / 2;
   for (const s of [-1, 1]) yellowWing(b, s * (W / 2 + side / 2), 0, side, 1.6);
-  b.paint(LIME, "stone").glow(0.26).archway(0, 0, 0, W, H, D, 1.24, 1.3, 12);
-  b.paint(LIME, "plain").glow(0.34);
+  b.paint(LIME, "stone").glow(0.14).archway(0, 0, 0, W, H, D, 1.24, 1.3, 12);
+  b.paint(LIME, "plain").glow(0.22);
   for (const s of [-1, 1]) {
     for (const x of [0.86, 1.24]) { b.box(s * x, 0, F + 0.16, 0.3, 0.46, 0.3, { foot: 0.1 }).cyl(s * x, 0.46, F + 0.16, 0.105, 1.6, { r2: 0.09, seg: 9, cap: false }).box(s * x, 2.02, F + 0.16, 0.28, 0.1, 0.28, { foot: 0 }); }
     figure(b, s * 1.05, 2.24, F + 0.18, 0.5, LIME, { glow: 0.42 });
   }
   // Mouldings, keystone, lamps in the passage.
-  for (const [y, h, o] of [[2.12, 0.12, 0.42], [2.68, 0.12, 0.3], [1.27, 0.07, 0.08]] as const) if (y > 2) b.paint(WHITE, "plain").glow(0.34).box(0, y, 0.06, W + o * 0.6, h, D + o, { foot: 0 });
+  for (const [y, h, o] of [[2.12, 0.12, 0.42], [2.68, 0.12, 0.3], [1.27, 0.07, 0.08]] as const) if (y > 2) b.paint(WHITE, "plain").glow(0.22).box(0, y, 0.06, W + o * 0.6, h, D + o, { foot: 0 });
   const ring = Array.from({ length: 13 }, (_, i): V3 => { const a = (i / 12) * Math.PI; return [Math.cos(a) * 0.68, 1.3 + Math.sin(a) * 0.68, F + 0.02]; });
   b.paint(WHITE, "plain").glow(0.4).tube(ring, 0.055, 5).box(0, 1.9, F + 0.05, 0.24, 0.3, 0.16, { taper: 1.2, foot: 0 });
   b.paint("#ffdf9e", "plain").glow(1).box(0, 1.55, 0, 0.12, 0.16, 0.12, { foot: 0 });
   // Attic with the clock and garlands, and the group on top.
-  b.paint(LIME, "stone").glow(0.3).box(0, 2.8, -0.05, 2.3, 0.62, 1.2, { foot: 0 }); b.paint(WHITE, "plain").glow(0.36).box(0, 3.4, -0.05, 2.46, 0.09, 1.36, { foot: 0 });
+  b.paint(LIME, "stone").glow(0.16).box(0, 2.8, -0.05, 2.3, 0.62, 1.2, { foot: 0 }); b.paint(WHITE, "plain").glow(0.24).box(0, 3.4, -0.05, 2.46, 0.09, 1.36, { foot: 0 });
   clockFace(b, 0, 3.1, 0.55, 0.21);
-  for (const s of [-1, 1]) { b.paint(WHITE, "plain").glow(0.36).box(s * 0.72, 2.92, 0.56, 0.56, 0.34, 0.05, { foot: 0 }); b.paint("#e3b94f", "plain").glow(0.4).ball(s * 0.72, 3.09, 0.6, 0.09, 7, 5); for (const z of [0.45, -0.5]) b.paint(WHITE, "plain").glow(0.36).lathe(s * 1.36, 2.8, z, [[0.1, 0], [0.13, 0.12], [0.05, 0.3], [0.09, 0.42], [0.001, 0.56]], 7); }
-  b.paint(LIME, "stone").glow(0.36).box(0, 3.49, -0.05, 1.1, 0.2, 0.66, { taper: 0.86, foot: 0 });
+  for (const s of [-1, 1]) { b.paint(WHITE, "plain").glow(0.24).box(s * 0.72, 2.92, 0.56, 0.56, 0.34, 0.05, { foot: 0 }); b.paint("#e3b94f", "plain").glow(0.4).ball(s * 0.72, 3.09, 0.6, 0.09, 7, 5); for (const z of [0.45, -0.5]) b.paint(WHITE, "plain").glow(0.24).lathe(s * 1.36, 2.8, z, [[0.1, 0], [0.13, 0.12], [0.05, 0.3], [0.09, 0.42], [0.001, 0.56]], 7); }
+  b.paint(LIME, "stone").glow(0.24).box(0, 3.49, -0.05, 1.1, 0.2, 0.66, { taper: 0.86, foot: 0 });
   figure(b, 0, 3.68, -0.05, 1.12, WHITE, { arms: "wide", seg: 9, glow: 0.46 });
   for (const s of [-1, 1]) { figure(b, s * 0.52, 3.49, 0.02, 0.62, WHITE, { seg: 7, glow: 0.42 }); b.paint("#e3b94f", "plain").glow(0.6).push().move(s * 0.58, 4.48, -0.05).tilt(Math.PI / 2).cyl(0, -0.015, 0, 0.13, 0.03, { seg: 12 }).pop(); }
   // A yellow tram has just come through: rails in the stone.
@@ -64,14 +66,14 @@ const triumphArch: ModelFn = (b, c) => {
 
 /** White tower in the river: a bastion like a ship's bow, watch turrets with ribbed domes, a balcony of lace. */
 const belemTower: ModelFn = (b) => {
-  const C = "#f8efdc", S = "#efe1c4", g = 0.24;
+  const C = "#f8efdc", S = "#efe1c4", g = 0.14;
   const pepper = (x: number, y: number, z: number, r: number, h: number) => {
     b.paint(C, "plain").glow(g).lathe(x, y - r * 1.2, z, [[0.02, 0], [r, r * 1.2]], 8); b.paint(C, "win_arch").glow(g).cyl(x, y, z, r, h, { seg: 8, floors: 1, bays: 6, cap: false });
     b.paint(C, "plain").glow(g + 0.1).cyl(x, y + h - 0.02, z, r * 1.18, 0.05, { seg: 8 }).lathe(x, y + h + 0.03, z, [[r * 1.08, 0], [r * 1.05, r * 0.6], [r * 0.6, r * 1.25], [0.02, r * 1.55]], 8); b.paint("#e3b94f", "plain").glow(0.5).ball(x, y + h + r * 1.65, z, 0.035, 5, 4);
   };
   // Rocks and steps where the tide runs, a footbridge to the quay.
   for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 1 + (i % 3) * 0.1; b.paint(i % 2 ? "#cdbf9f" : "#dccfb2", "stone").box(Math.cos(a) * 1.5 * r, -0.4, 0.3 + Math.sin(a) * 1.75 * r, 0.42, 0.2 + (i % 4) * 0.03, 0.36, { taper: 0.6, foot: 0.3 }); }
-  b.paint(S, "stone").box(0.2, -0.4, -2.2, 0.62, 0.42, 1, { top: { color: "#ead9b8", layer: "paving" } }); balustrade(b, [[0.52, 0.02, -2.68], [0.52, 0.02, -1.8]], 0.14, C);
+  b.paint(S, "stone").box(0.2, -0.4, -2.17, 0.62, 0.42, 1, { top: { color: "#ead9b8", layer: "paving" } }); balustrade(b, [[0.5, 0.02, -2.5], [0.5, 0.02, -1.8]], 0.14, C);
   // Bastion.
   const base = (k: number): P2[] => [[-1.35 * k, -1.5 * k], [1.35 * k, -1.5 * k], [1.45 * k, 0.6 * k], [0.75 * k, 1.95 * k], [-0.75 * k, 1.95 * k], [-1.45 * k, 0.6 * k]];
   b.paint(darken(S, 0.08), "stone").prism(base(1.1), -0.5, -0.02, { foot: 0.35 }); b.paint(S, "stone").glow(0.16).prism(base(1), -0.05, 0.86, { foot: 0.12, top: { color: "#ecdcbd", layer: "paving" } });
@@ -96,7 +98,7 @@ const belemTower: ModelFn = (b) => {
   flag(b, 0, 3.8, z, 0.95, ["#d8433a", "#3f8a4e"], 0.5, true);
 };
 
-const RX = 4.75, RZ = 5.15, STEP: P2[] = [[1, 0], [0.9, 0.42], [0.74, 0.95], [0.6, 1.62], [0.56, 1.86]];
+const RX = 4.75, RZ = 5.15, STEP: P2[] = [[1, 0], [0.9, 0.55], [0.76, 1.25], [0.62, 2.15], [0.57, 2.45]];
 const wob = (a: number) => 1 + 0.035 * Math.sin(3 * a + 1) + 0.025 * Math.sin(5 * a);
 /** A point on the castle hill: angle and share of the radius. */
 const hill = (a: number, k: number): V3 => {
@@ -119,13 +121,13 @@ const castleHill: ModelFn = (b) => {
   const rowOf = (share: number, from: number, to: number, count: number, fl: number) => {
     for (let i = 0; i < count; i++) {
       const a = from + ((to - from) * (i + 0.5)) / count, p = hill(a, share), t = Math.atan2(Math.cos(a) / RX, Math.sin(a) / RZ), w = 0.62 + ((k * 7) % 5) * 0.05, wall = PASTEL[(k * 3 + 1) % 7]!;
-      if (way.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.46)) { const s = 0.62 + (k % 3) * 0.1; if (!way.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.24)) crown(b, p[0], p[1] - 0.05, p[2], s, k % 2 ? ["#8a63c0", "#c3a4ea"] : GREEN); k++; continue; }
+      if (way.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.4)) { const s = 0.62 + (k % 3) * 0.1; if (!way.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.24)) crown(b, p[0], p[1] - 0.05, p[2], s, k % 4 === 1 ? LILAC : GREEN); k++; continue; }
       smallHouse(b, p[0], p[1] + 0.06, p[2], w, 0.62, fl + (k % 3 === 0 ? 1 : 0), wall, [TILE, "#dc7c50", "#c75d39"][k % 3]!, { turn: t, layer: (["win_shutter", "win_classic", "lisbon_azulejo", "win_balcony"] as const)[k % 4]!, deep: 0.5, axis: "x" });
       k++;
     }
   };
-  rowOf(0.9, -1.25, 3.7, 17, 1); rowOf(0.755, -1.1, 3.5, 13, 1);
-  for (let i = 0; i < 24; i++) { const a = -1.5 + i * 0.235, p = hill(a, i % 2 ? 0.65 : 0.68); if (!way.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.34)) { if (i % 3 === 1) crown(b, p[0], p[1], p[2], 0.62, i % 2 ? GREEN : ["#8a63c0", "#c3a4ea"]); else umbrellaPine(b, p[0], p[1], p[2], 0.72, (i * 0.37) % 1); } }
+  rowOf(0.915, -1.3, 3.9, 27, 2); rowOf(0.81, -1.2, 3.7, 22, 2); rowOf(0.7, -0.9, 3.3, 14, 1);
+  for (let i = 0; i < 24; i++) { const a = -1.5 + i * 0.235, p = hill(a, i % 2 ? 0.6 : 0.63); if (!way.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 0.34)) { if (i % 3 === 1) crown(b, p[0], p[1], p[2], 0.62, i % 2 ? GREEN : LILAC); else umbrellaPine(b, p[0], p[1], p[2], 0.72, (i * 0.37) % 1); } }
   // The castle: an outer wall that follows the hilltop, a high inner keep.
   const Y = top[1], g = 0.3, pts: P2[] = [[-2.15, -1.8], [-0.3, -2.25], [1.7, -1.9], [2.2, -0.3], [2.05, 1.5], [0.55, 2.2], [-1.2, 2.1], [-2.25, 0.7]];
   const wall = (p: P2, q: P2, h: number, t: number, y = Y - 0.2) => {

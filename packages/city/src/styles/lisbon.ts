@@ -51,7 +51,7 @@ export const lisbon: CityStyle = {
   },
   props: lisbonThings,
   vehicles: [
-    { kind: "tram", color: "#f4c02c", weight: 2.2 }, { kind: "bus", color: "#f0b429", weight: 1 }, { kind: "taxi", color: "#ece0c4", weight: 1.6 }, { kind: "van", color: "#f7f0e2", weight: 1 },
+    { kind: "tram", color: "#f4c02c", weight: 4.2 }, { kind: "bus", color: "#f0b429", weight: 1 }, { kind: "taxi", color: "#ece0c4", weight: 1.6 }, { kind: "van", color: "#f7f0e2", weight: 1 },
     { kind: "car", color: "#f7f0e2", weight: 2 }, { kind: "car", color: "#5f93b8", weight: 1.4 }, { kind: "car", color: "#d2604a", weight: 1.1 }, { kind: "car", color: "#7f8a90", weight: 1.4 }, { kind: "car", color: "#7fae9a", weight: 0.8 },
   ],
 };

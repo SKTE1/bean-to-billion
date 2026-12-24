@@ -1,12 +1,12 @@
 import type { Prop, PropKind } from "@b2b/plan";
 import { darken, lighten, type MeshBuilder, type P2, type V3 } from "../mesh";
-import { crown, umbrellaPine, yellowWing } from "../monuments/lisbon";
+import { LILAC, crown, umbrellaPine, yellowWing } from "../monuments/lisbon";
 import { disc, hull } from "../monuments/shapes";
 import { arcade, balustrade, battlements, columns, cupola, figure, flag, rider, smallHouse, spire, steps } from "../stonework";
 
 type Draw = (b: MeshBuilder, p: Prop) => void;
 const WHITE = "#fbf3e2", LIME = "#f4e8d0", STONE = "#e6d6b6", TILE = "#d4683f", STEEL = "#f4f4ee", BRONZE = "#5f8f7c", GOLD = "#e3b94f", RED = "#d9503c";
-const LILAC: [string, string] = ["#8a63c0", "#c9abef"], LEAF: [string, string] = ["#4c8a4c", "#95c56c"], HEDGE: [string, string] = ["#4f8d4a", "#83b55c"];
+const LEAF: [string, string] = ["#4c8a4c", "#95c56c"], HEDGE: [string, string] = ["#4f8d4a", "#83b55c"];
 const TAU = Math.PI * 2;
 const lampAt = (b: MeshBuilder, x: number, z: number, y = 0) => { b.paint("#39424b", "plain").box(x, y, z, 0.03, 0.6, 0.03, { foot: 0 }).paint("#ffe2a0", "plain").glow(1).box(x, y + 0.58, z, 0.09, 0.12, 0.09, { taper: 1.3, foot: 0 }); };
 const box = (b: MeshBuilder, x: number, z: number, w: number, d: number, h = 0.17) => { b.paint(HEDGE[0], "leaf").box(x, 0, z, w, h, d, { foot: 0.1, top: { color: HEDGE[1], layer: "leaf" } }); };
@@ -28,7 +28,6 @@ const praca: Draw = (b) => {
   for (let i = 0; i < 3; i++) b.paint(i % 2 ? LIME : WHITE, "stone").cyl(0, 0, 0.5, 1.25 - i * 0.18, 0.07 * (i + 1), { seg: 20 });
   b.push().move(0, 0.2, 0.5).turn(Math.PI / 5); b.paint(WHITE, "stone").glow(0.34).box(0, 0, 0, 0.78, 0.2, 1.24, { foot: 0 }).box(0, 0.2, 0, 0.58, 0.78, 1, { taper: 0.92, foot: 0 }).box(0, 0.98, 0, 0.68, 0.08, 1.12, { foot: 0 });
   for (const s of [-1, 1]) figure(b, s * 0.45, 0.2, 0.3, 0.5, WHITE, { glow: 0.36 }); rider(b, 0, 1.06, 0, 1.25, BRONZE, 0.22); b.pop();
-  for (const x of [-4.1, 4.1]) for (const z of [-2.4, 0.5, 3.4]) lampAt(b, x, z);
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * 4.62 + (s < 0 ? 0.25 : -0.1), z = -2.7 + i * 1.25; b.paint(i % 2 ? "#fbf6ea" : "#f0b93a", "plain").glow(0.12).cyl(x, 0.36, z, 0.27, 0.12, { r2: 0.02, seg: 8, cap: false }); b.paint("#8a6a4c", "plain").box(x, 0, z, 0.025, 0.4, 0.025, { foot: 0 }).cyl(x + 0.12, 0, z + 0.14, 0.07, 0.14, { seg: 6 }); }
 };
 /** Two old columns where the marble steps go down into the river. */
@@ -39,7 +38,7 @@ const quayColumns: Draw = (b) => {
 /** Square with black and white waves, a column in the middle and two fountains. */
 const rossio: Draw = (b) => {
   const e: P2[] = [[-3.15, -2.4], [-2.8, -2.7], [2.8, -2.7], [3.15, -2.4], [3.15, 2.4], [2.8, 2.7], [-2.8, 2.7], [-3.15, 2.4]];
-  b.paint("#ffffff", "lisbon_waves").flat(e, 0.022, 1.05);
+  b.paint("#ffffff", "lisbon_waves").flat(e, 0.022, 1.3);
   b.paint(WHITE, "stone").glow(0.2).cyl(0, 0, 0, 0.8, 0.1, { seg: 16 }).cyl(0, 0.1, 0, 0.6, 0.1, { seg: 16 }).box(0, 0.2, 0, 0.56, 0.5, 0.56, { foot: 0 }); b.paint(WHITE, "stripes").glow(0.34).cyl(0, 0.7, 0, 0.17, 1.9, { r2: 0.14, seg: 10, cap: false }); b.paint(WHITE, "plain").glow(0.4).box(0, 2.58, 0, 0.46, 0.12, 0.46, { taper: 1.15, foot: 0 }); figure(b, 0, 2.7, 0, 0.62, BRONZE, { glow: 0.3, seg: 8 });
   for (const s of [-1, 1]) { const x = s * 1.95; b.paint(LIME, "stone").cyl(x, 0, 0, 0.72, 0.18, { seg: 18, capColor: "#7fc6dc" }); b.paint(BRONZE, "plain").glow(0.15).lathe(x, 0.12, 0, [[0.16, 0], [0.07, 0.18], [0.36, 0.34], [0.33, 0.38], [0.06, 0.4], [0.05, 0.6], [0.2, 0.68], [0.001, 0.86]], 12); b.paint("#e8f7f9", "plain").glow(0.25); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; b.tube([[x + Math.cos(a) * 0.2, 0.8, Math.sin(a) * 0.2], [x + Math.cos(a) * 0.42, 0.74, Math.sin(a) * 0.42], [x + Math.cos(a) * 0.56, 0.18, Math.sin(a) * 0.56]], 0.018, 3); } }
 };
@@ -52,7 +51,9 @@ const lift: Draw = (b) => {
   const h = 0.62; balustrade(b, [[-h, H + 0.1, h], [h, H + 0.1, h], [h, H + 0.1, -h]], 0.17, c); flag(b, 0, H + 0.74, 0, 0.5, ["#fbf6ea", "#3a6fb0"], 0.3);
   b.paint(darken(c, 0.1), "plain").box(0, H - 0.05, -2.1, 0.46, 0.1, 3.2, { foot: 0, top: { color: "#c9b08a", layer: "wood" } }); balustrade(b, [[0.22, H + 0.05, -0.5], [0.22, H + 0.05, -3.7]], 0.17, c);
   for (const z of [-1.3, -2.4]) b.paint(c, "plain").beam([0, H, z + 0.5], [0, H - 0.5, z], 0.05).beam([0, H, z - 0.5], [0, H - 0.5, z], 0.05); b.paint(c, "lisbon_iron").box(0, 0, -1.85, 0.3, H, 0.22, { floors: 5, bay: 0.3, foot: 0 });
-  smallHouse(b, 0, 0, -3.75, 0.9, 0.8, 9, "#f3c0ab", TILE, { layer: "win_balcony" });
+  // It lands on the wall of an old convent with open pointed arches.
+  b.paint("#ecdab6", "stone").glow(0.22).box(0, 0, -4.05, 1.25, H + 0.04, 1.1, { taper: 0.94, top: { color: "#f3e4c4", layer: "cobble" } }); for (const y of [0.35, 1.45]) { arcade(b, -0.52, 0.52, y, -3.46, 0.85, 2, "#f4e8d0", { depth: 0.08, back: "#7d6248", glow: 0.7, pointed: true }); b.push().move(0.63, 0, -4.05).turn(Math.PI / 2); arcade(b, -0.45, 0.45, y, 0.02, 0.85, 2, "#f4e8d0", { depth: 0.08, back: "#7d6248", glow: 0.7, pointed: true }); b.pop(); }
+  balustrade(b, [[0.58, H + 0.05, -3.55], [0.58, H + 0.05, -4.5]], 0.17, WHITE); umbrellaPine(b, -0.25, H, -4.2, 0.8, 0.4);
 };
 const kiosk: Draw = (b, p) => {
   const c = p.seed > 0.5 ? "#c8453a" : "#2f7f68"; b.push().scale(1.05);
@@ -74,7 +75,7 @@ const hedges: Draw = (b) => {
 };
 /** Old cathedral: two square towers with battlements, a deep door and a rose window. */
 const church: Draw = (b) => {
-  const c = "#ecd9b4", g = 0.24; b.push().move(0.1, 0, -0.35);
+  const c = "#ecd9b4", g = 0.24; b.push().move(0.1, 0, -0.45).scale(1.22);
   b.paint(c, "stone").glow(g).box(0, 0, -0.5, 1.9, 1.5, 3.4, { open: true }); b.paint(TILE, "tiles").gable(0, 1.5, -0.5, 1.9, 3.4, 0.5, { axis: "z", wall: c }); b.paint(c, "win_arch").glow(g).box(0, 0.4, -0.5, 1.94, 0.6, 3.1, { floors: 1, bay: 0.6, foot: 0 });
   b.paint(c, "stone").glow(g).box(0, 0, -0.9, 3.3, 1.25, 1.1, { open: true }); b.paint(TILE, "tiles").gable(0, 1.25, -0.9, 3.3, 1.1, 0.4, { axis: "x", wall: c }); cupola(b, 0, 1.75, -0.9, 0.52, { wall: c, roof: TILE, roofLayer: "tiles", drum: 0.45, glow: g });
   for (const s of [-1, 1]) { b.paint(c, "stone").glow(g).box(s * 0.98, 0, 1.45, 0.84, 2.5, 0.84, { foot: 0.12 }); b.paint("#54443a", "plain").glow(0.7); for (const y of [1.2, 1.95]) b.box(s * 0.98 - 0.12, y, 1.875, 0.12, 0.3, 0.02, { foot: 0 }).box(s * 0.98 + 0.12, y, 1.875, 0.12, 0.3, 0.02, { foot: 0 }).box(s * 0.98 + 0.425, y, 1.45, 0.02, 0.3, 0.14, { foot: 0 }); for (const [p, q] of [[[-0.4, 0.4], [0.4, 0.4]], [[0.4, 0.4], [0.4, -0.4]], [[-0.4, -0.4], [-0.4, 0.4]], [[0.4, -0.4], [-0.4, -0.4]]] as const) battlements(b, [s * 0.98 + p[0], 2.5, 1.45 + p[1]], [s * 0.98 + q[0], 2.5, 1.45 + q[1]], lighten(c, 0.2), { size: 0.13, h: 0.15 }); b.paint(TILE, "tiles").hip(s * 0.98, 2.5, 1.45, 0.62, 0.62, 0.34, { over: 0 }); }
@@ -92,7 +93,7 @@ const pantheon: Draw = (b) => {
 };
 /** Basilica with two bell towers and a dome of rosy stone. */
 const basilica: Draw = (b) => {
-  const c = "#fbf4e6", g = 0.3; b.push().move(0, 0, -0.3); b.paint(c, "win_classic").glow(0.14).box(0, 0, -0.6, 2.3, 1.4, 2.8, { floors: 2, bay: 0.5, open: true }); b.paint(TILE, "tiles").hip(0, 1.4, -0.6, 2.3, 2.8, 0.45); cupola(b, 0, 1.45, -0.7, 0.72, { wall: c, roof: "#f3ddd0", drum: 0.6, rise: 0.85, glow: g, lantern: 0.24, ribs: 6 });
+  const c = "#fbf4e6", g = 0.3; b.push().move(0, 0, -0.35).scale(1.2); b.paint(c, "win_classic").glow(0.14).box(0, 0, -0.6, 2.3, 1.4, 2.8, { floors: 2, bay: 0.5, open: true }); b.paint(TILE, "tiles").hip(0, 1.4, -0.6, 2.3, 2.8, 0.45); cupola(b, 0, 1.45, -0.7, 0.72, { wall: c, roof: "#f3ddd0", drum: 0.6, rise: 0.85, glow: g, lantern: 0.24, ribs: 6 });
   b.paint(c, "stone").glow(g).box(0, 0, 0.95, 1.5, 1.7, 0.4, {}); columns(b, -0.6, 0.6, 4, 0.05, 1.22, 0.07, 1.3, WHITE, { glow: 0.4 }); b.paint(WHITE, "plain").glow(0.36).box(0, 1.36, 1.2, 1.6, 0.12, 0.3, { foot: 0 }).gable(0, 1.7, 0.95, 1.5, 0.4, 0.42, { axis: "z", over: 0.03, wall: WHITE }); b.paint("#7a4c30", "plain").glow(0.6).box(0, 0, 1.17, 0.38, 0.72, 0.03, { foot: 0 });
   for (const s of [-1, 1]) { b.paint(c, "stone").glow(g).box(s * 1.1, 0, 0.9, 0.66, 1.75, 0.66); b.paint(WHITE, "plain").glow(0.36).box(s * 1.1, 1.75, 0.9, 0.76, 0.07, 0.76, { foot: 0 }); b.paint(c, "win_arch").glow(g).box(s * 1.1, 1.82, 0.9, 0.52, 0.56, 0.52, { floors: 1, bay: 0.52, foot: 0 }); b.paint(WHITE, "plain").glow(0.32).box(s * 1.1, 2.38, 0.9, 0.62, 0.06, 0.62, { foot: 0 }).lathe(s * 1.1, 2.44, 0.9, [[0.27, 0], [0.24, 0.16], [0.09, 0.32], [0.07, 0.44], [0.001, 0.7]], 8); }
   steps(b, 0, 0, 1.5, 2.6, 3, 0.05, 0.13, LIME, { sides: true }); b.pop(); for (const x of [-2.3, 2.3]) crown(b, x, 0, 1.6, 0.9, LILAC);
@@ -172,7 +173,7 @@ const cottage: Draw = (b, p) => { smallHouse(b, 0, 0, 0, 1.05, 0.85, 1 + (p.seed
 
 /** What only stands in Lisbon. All pines here are umbrella pines. */
 export const lisbonThings: Partial<Record<PropKind, Draw>> = {
-  pine: (b, p) => umbrellaPine(b, 0, 0, 0, 1.12 * p.s, p.seed), x_jacaranda: (b, p) => crown(b, 0, 0, 0, 1.05 * p.s, LILAC),
+  pine: (b, p) => umbrellaPine(b, 0, 0, 0, 1.12 * p.s, p.seed), x_jacaranda: (b, p) => crown(b, 0, 0, 0, 1.3 * p.s, LILAC),
   x_praca: praca, x_columns: quayColumns, x_rossio: rossio, x_lift: lift, x_kiosk: kiosk, x_obelisk: obelisk, x_pombal: pombal, x_hedges: hedges, x_church: church, x_pantheon: pantheon, x_basilica: basilica, x_bandstand: bandstand, x_viewpoint: viewpoint, x_funicular: funicular, x_aqueduct: aqueduct,
   x_monastery: monastery, x_voyages: voyages, x_pontoon: pontoon, x_lighthouse: lighthouse, x_pier: pier, x_ferry: ferry, x_ocean: ocean, x_mast: mast, x_cable: cable, x_sails: sails, x_station: station, x_bullring: bullring, x_stadium: stadium, x_christ: christ, x_cottage: cottage,
 };

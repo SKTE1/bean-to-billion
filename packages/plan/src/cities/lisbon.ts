@@ -21,9 +21,13 @@ const FAR: Vec[] = smooth([[66, 69], [30, 68], [4, 67.5], [-13, 65.5], [-25, 62]
 
 /** The castle hill, and the oval street around it that touches the straight streets on three sides. */
 const HILL: Vec = [11.75, 0];
-const AROUND: Vec[] = ellipse(HILL, 6.25, 7.6, 0, 40);
+const AROUND: Vec[] = ellipse(HILL, 6.25, 7.6, 0, 32);
 /** Tram street that winds up through the old quarter. */
-const WINDING: Vec[] = smooth([[28, 14.6], [28.7, 12.4], [31.3, 10.4], [32.6, 7.6], [31.2, 4.6], [28.8, 2.6], [28, -0.2]], false, 5);
+const WINDING: Vec[] = smooth([[28, 14.6], [28.7, 12.4], [31.3, 10.4], [32.6, 7.6], [31.2, 4.6], [28.8, 2.6], [28, -0.2]], false, 3);
+
+/** Curved avenues of the later town: one climbs on from the roundabout, one swings from the old quarter to the forest. */
+const CLIMB: Vec[] = smooth([[-28.2, 8.4], [-25.4, 0], [-19, -7.7], [-13, -14.5], [-11.2, -23], [-13, -34], [-14.4, -46], [-13.4, -64]], false, 3);
+const SWING: Vec[] = smooth([[28, -7.7], [27.9, -14], [25.4, -19.5], [18, -25.5], [8, -30], [-2, -33.4], [-13, -34], [-25, -33], [-36, -28], [-44.5, -18.5], [-49.6, -7.7]], false, 3);
 
 /** Blocks of the avenue between the wave square and the roundabout. */
 const AVENUE: [number, number][] = [[-1.85, 5.06], [-9.5, -3.55], [-17.27, -10.45], [-25.66, -18.22]];
@@ -54,11 +58,20 @@ function finish(d: PlanDraft): void {
   // The castle hill has a round foot with a street around it; its ground follows that street.
   area(ellipse(HILL, 5.3, 6.6), "grass", 0.112);
   refit(d, { trees: ["tree", "tree2", "bush"], ground: (b) => (b.district === "old_town" ? "plaza" : "lawn") });
-  lanes(d, (b) => b.pattern !== "plots" && ALFAMA.some(([x, z]) => Math.abs(b.x - x) < 1.5 && Math.abs(b.z - z) < 1.5), [2, 4]);
+  lanes(d, (b) => (b.pattern !== "plots" || b.z > 10) && ALFAMA.some(([x, z]) => Math.abs(b.x - x) < 1.5 && Math.abs(b.z - z) < 1.5), [2, 4]);
+  const free = (x: number, z: number) => !d.lots.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.22 && Math.abs(l.z - z) < l.d / 2 + 0.22) && !d.roads.some((r) => r.kind !== "path" && lineDist(x, z, r.pts) < r.width / 2 + 0.22);
   // Houses make room for the winding tram street; trees and lamps line it.
   for (let i = d.lots.length - 1; i >= 0; i--) { const l = d.lots[i]!, q = lineDist(l.x, l.z, WINDING); if (q < 1.15 && q < 0.72 + Math.min(l.w, l.d) / 2) d.lots.splice(i, 1); }
-  for (const s of [-1, 1]) along(WINDING, s * 0.95, 1.5, (x, z, _dir, k) => { if (!d.lots.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.2 && Math.abs(l.z - z) < l.d / 2 + 0.2)) put(k % 2 ? "x_jacaranda" : "lamp", x, z, 0, 0.8); });
+  for (const s of [-1, 1]) along(WINDING, s * 0.95, 1.5, (x, z, _dir, k) => { if (free(x, z)) put(k % 2 ? "x_jacaranda" : "lamp", x, z, 0, 0.8); });
 
+  // No large plain halls around the first view; shops under tile roofs instead.
+  for (const l of d.lots) if (l.form === "hall" && Math.hypot(l.x - 14, l.z - 10) < 28) { l.form = "block"; l.floors = 3 + (l.seed > 0.5 ? 1 : 0); }
+  // Warm pools of light on the squares, at the foot of the hill and along the curved avenues.
+  for (const x of [23.4, 31.7]) for (const z of [18.8, 21.7, 24.6]) put("lamp", x, z);
+  for (const x of [26.2, 28.95]) put("lamp", x, 18);
+  for (const x of [6.6, 9.5, 12.4]) for (const z of [8.5, 13.7]) if (x !== 12.4 || z > 9) put("lamp", x, z);
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; put(i % 2 ? "lamp" : "tree2", HILL[0] + Math.cos(a) * 5.12, HILL[1] + Math.sin(a) * 6.25, 0, 0.8); }
+  for (const l of [CLIMB, SWING]) for (const s of [-1, 1]) along(l, s * 1.12, 2.1, (x, z, _dir, k) => { if (k % 3 && free(x, z)) put(k % 3 === 1 ? "tree" : "x_jacaranda", x, z, 0, 0.78); });
   // River square: arcades and the king on his horse belong to the square, the arch is the monument.
   put("x_praca", 27.57, 21.2); put("x_columns", 27.57, 26.3);
   put("x_rossio", 9.52, 11.1); put("x_lift", 12.2, 9);
@@ -76,8 +89,8 @@ function finish(d: PlanDraft): void {
   // Town quay: lawn, trees, kiosks and the ferry pier.
   row("tree", [2.6, 22.1], [19.4, 22.1], 1.55, 0.82); row("lamp", [2, 25.6], [20, 25.6], 3.1);
   for (const [i, x] of [4, 8.6, 13.2, 17.4].entries()) { put(i % 2 ? "x_kiosk" : "umbrella", x, 25.1); put("umbrella", x + 0.8, 25.2); put("bench", x + 2, 25.7, Math.PI); }
-  put("x_pier", 11, 26.3); put("x_ferry", 11.4, 28.9, Math.PI / 2); put("x_ferry", 5, 47.5, 2.3);
-  for (const [x, z] of [[5, 23.4], [8, 23.6], [16, 23.3], [18.6, 23.7]] as const) put("bush", x, z, 0, 0.9);
+  put("x_pier", 11, 26.3); put("x_ferry", 11.4, 28.9, Math.PI / 2); put("x_ferry", 5, 47.5, 2.3); put("x_ferry", ...toXZ([0.5, 39.5]), 2.1);
+  for (let i = 0; i < 9; i++) { put(i % 2 ? "flowers" : "bush", 2.6 + i * 2, 23.5, 0, 1.1); if (i % 3 === 1) put("bench", 3.4 + i * 2, 23.2); }
   // Right bank: trees, cruise ship, container quay.
   row("tree", [35.75, 25.4], [35.75, 1], 1.7, 0.84); row("lamp", [37.2, 25], [37.2, -11], 3.2);
   put("ship", 40.1, 9.5, 0, 1.75); put("ship", 39.6, -4.6, Math.PI, 1.15);
@@ -96,7 +109,7 @@ function finish(d: PlanDraft): void {
   for (const [i, [u, v]] of ([[-31, 60.6], [-29, 62], [-27.2, 62.8], [-29.6, 63.8], [-25, 64], [-22.6, 64.6], [-33, 62.6], [-8, 67.8], [-5.6, 68.6], [14, 69.2], [16.4, 69]] as const).entries()) put("x_cottage", ...toXZ([u, v]), i % 2 ? Math.PI / 2 : 0, 1);
   put("x_pier", ...toXZ([-20, 63.7]), Math.PI * 0.75);
   // Jacarandas bloom between the green trees of the streets.
-  for (const p of d.props) if ((p.kind === "tree" || p.kind === "tree2") && p.seed < 0.16) { p.kind = "x_jacaranda"; p.s *= 0.95; }
+  for (const p of d.props) if ((p.kind === "tree" || p.kind === "tree2") && p.seed < 0.11) { p.kind = "x_jacaranda"; p.s *= 0.95; }
 }
 
 export const lisbon: CitySpec = {
@@ -121,15 +134,15 @@ export const lisbon: CitySpec = {
     { poly: rectUV(-72, 15.08, -50.09, 20.6), smooth: false, trees: 20, species: ["tree", "cypress", "bush"] },
     { poly: rectUV(-17.27, 21.55, -10.45, 26.8), smooth: false, trees: 46, species: ["tree", "palm", "tree2"], pond: { at: at(-12.6, 24.9), rx: 1.3, ry: 0.85 } },
     { poly: rectUV(-25.66, -28.45, -18.22, -15.76), smooth: false, trees: 40, species: ["tree", "tree2"], pond: { at: at(-21.9, -22), rx: 1.8, ry: 3 }, paths: [[at(-25, -28), at(-24.6, -22), at(-25, -16.2)], [at(-19, -28), at(-19.2, -22), at(-18.9, -16.2)]] },
-    { poly: [...FAR, [-66, 76], [66, 76]], smooth: false, ground: "forest", trees: 30, species: ["pine", "tree", "bush"] },
+    { poly: [...FAR, [-66, 76], [66, 76]], smooth: false, ground: "forest", trees: 110, species: ["pine", "tree", "pine", "bush"], paths: [[[-3, 69.2], [-14, 67.6], [-26, 64.6], [-36, 60.2], [-41, 57.4]]] },
   ],
   areas: [
     { poly: rectUV(20.81, 15.08, 34.34, 26.3), ground: "plaza", lift: 0.075, name: "River square" },
     { poly: rectUV(6.01, 8.06, 13.04, 14.13), ground: "plaza", lift: 0.075, name: "Wave square" },
-    { poly: rectUV(-48.4, 6.5, -34.4, 14.9), ground: "lawn", lift: 0.1 },
+    { poly: rectUV(-48.4, 6.5, -34.4, 14.9), ground: "grass", lift: 0.1 },
     // Town quay and promenades: open ground, so that the water stays in sight.
-    { poly: rectUV(0.95, 21.55, 19.86, 24.4), ground: "grass", lift: 0.075 }, { poly: rectUV(0.95, 24.4, 19.86, 26.3), ground: "plaza", lift: 0.07 },
-    { poly: rectUV(35.29, -11, 37.8, 26.3), ground: "plaza", lift: 0.07 }, { poly: rectUV(35.29, -14.81, 46.4, -12.3), ground: "plaza", lift: 0.07 }, { poly: rectUV(43.7, -60, 46.4, -14.81), ground: "grass", lift: 0.07 },
+    { poly: rectUV(0.95, 21.55, 19.86, 24.4), ground: "lawn", lift: 0.075 }, { poly: rectUV(0.95, 24.4, 19.86, 26.3), ground: "plaza", lift: 0.07 },
+    { poly: rectUV(35.29, -11, 37.8, 26.3), ground: "plaza", lift: 0.07 }, { poly: rectUV(35.29, -14.81, 46.4, -12.3), ground: "plaza", lift: 0.07 }, { poly: rectUV(43.7, -60, 46.4, -14.81), ground: "lawn", lift: 0.07 },
     { poly: rectUV(-1.85, 21.55, 0.8, 38.9), ground: "plaza", lift: 0.07 }, { poly: rectUV(-14.6, 36.06, -3.8, 38.9), ground: "plaza", lift: 0.07 },
     { poly: rectUV(-17.27, 36.06, -14.6, 52), ground: "plaza", lift: 0.07 }, { poly: rectUV(-46, 49.18, -14.6, 52), ground: "plaza", lift: 0.07 },
     { poly: rectUV(-32.13, 42.19, -18.22, 48.23), ground: "lawn", lift: 0.08 },
@@ -142,10 +155,11 @@ export const lisbon: CitySpec = {
   ],
   boulevards: [{ pts: [at(5.06, 11.1), at(-26.6, 11.1)], width: 1.9, smooth: false },
     { pts: [...AROUND, AROUND[0]!].map(([x, z]) => at(x, z)), width: 1.05, smooth: false }, { pts: WINDING.map(([x, z]) => at(x, z)), width: 1, kind: "tram", smooth: false },
+    ...[CLIMB, SWING].map((l) => ({ pts: l.map(([x, z]) => at(x, z)), width: 1.7, smooth: false })),
   ],
   landmarks: [
     { id: "triumph_arch", at: at(27.57, 16.35), rot: 0, w: 13.2, d: 2.3, ground: "plaza", margin: 0.1 },
-    { id: "castle_hill", at: at(...HILL), rot: 0, w: 8.8, d: 9.6, ground: "grass", margin: 0 },
+    { id: "castle_hill", at: at(...HILL), rot: 0, w: 9, d: 9.6, ground: "grass", margin: 0 },
     { id: "belem_tower", at: at(-20.6, 54.7), rot: 0, w: 3.4, d: 4.2, onWater: true, margin: 0.4 },
   ],
   bridges: [{ a: at(-2.7, 37.4), b: at(-2.7, 71.2), width: 1.7, style: "suspension", name: "Red bridge" }],
