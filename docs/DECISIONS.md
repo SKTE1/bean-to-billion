@@ -341,3 +341,8 @@ Append-only. Each entry: date, decision, why.
 - **The advisor looks at cash only.** v0.26.4 let a plan cost up to 35% of what the group is worth when the credit line and a loan could cover it. A group worth $49M with $1.7M in cash was still told to buy a building of $8.5M. A plan now costs at most the cash of the group; one that costs more than 1.2 times that is taken back, also ideas for a new company, and at once when a saved game is opened.
 - **Fixed buildings stay clear of the top buttons.** On an iPhone with a Dynamic Island those buttons end at about 148 points, so the part of the city that holds the fixed buildings starts lower.
 - **Your companies sit with your head office.** The buildings of the restaurant group, properties, hotels, the AI lab, the fund house and law stand in the city of the head office and move along with it. Before, a company stayed on the map of the city where it was founded. On paper it is still registered there, so its taxes do not change.
+
+## v0.26.6 — Builders are paid by the whole group
+
+- **The bug.** Buying a building takes the first 20% from the whole group and moves only what is missing, so the property company often starts with an empty account. After that it had to pay the builders alone, could not, and the works stood still while the group had plenty of cash. Hotels and datacenters had the same fault.
+- **Now** the group helps with the weekly bill (`groupCovers`), without touching the credit line. Works only stop when all companies together cannot pay, and then the building, the overview and your desk say so.

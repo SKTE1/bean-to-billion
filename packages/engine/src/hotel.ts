@@ -1,3 +1,4 @@
+import { groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -50,7 +51,7 @@ export interface Hotel {
   rooms: number;
   suitePct: number;
   facilities: FacilityId[];
-  works?: { weeksLeft: number; toPay: Cents; perWeek: Cents; what: string; facility?: FacilityId };
+  works?: { weeksLeft: number; toPay: Cents; perWeek: Cents; what: string; facility?: FacilityId; /** The group could not pay last week, so the builders wait. */ paused?: boolean };
   buildCost: Cents;
   depreciated: Cents;
   priceLevel: number;
@@ -571,7 +572,8 @@ export function runHotels(s: GameState, rng: Rng, say: Say): Pnl {
       const w = h.works;
       if (w.perWeek > 0) {
         const pay = Math.min(w.perWeek, w.toPay);
-        if (e.ledger.cash < pay) { say(`⏸️ Building at ${h.address} paused: ${e.name} can't pay the builders.`, "bad"); continue; }
+        if (!groupCovers(s, e, pay)) { if (!w.paused) say(`⛔ Works at ${h.name} have stopped: your companies can't pay the builders.`, "bad"); w.paused = true; continue; }
+        w.paused = false;
         post(e, [["fixed_assets", pay], ["cash", -pay]]);
         w.toPay -= pay;
       }
