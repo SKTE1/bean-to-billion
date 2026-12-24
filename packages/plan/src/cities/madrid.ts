@@ -126,7 +126,7 @@ export const madrid: CitySpec = {
       paths: [[at(-50, -14.7), at(-49.5, -4.4)], [at(-49.5, 3.4), at(-49.5, 5.7)], [at(-43.3, -9), at(-49.5, -8), at(-55.5, -7.6), at(-62.5, -6.5)]], extras: [{ kind: "x_temple", at: at(-49.5, -0.5) }] },
     // Woods beyond the river, riverside park further down.
     { fit: true, poly: [[-60, -71], [-46, -71], [-44, -56], [-50, -38], [-55, -18], [-56, 4], [-60, 5]], trees: 85, species: ["pine", "tree", "tree2", "tree2"], ground: "forest", name: "Woods" },
-    { fit: true, poly: [[-43, 16], [-36, 26], [-32, 38], [-35, 50], [-46, 54], [-48, 36], [-51, 22]], trees: 62, species: ["tree2", "tree", "pine"], name: "River park", paths: [[at(-15, 43.3), at(-9, 45.5), at(-2.5, 49), at(3.5, 54.6), at(8.7, 59)]] },
+    { fit: true, poly: [[-43, 16], [-36, 26], [-32, 38], [-35, 50], [-46, 54], [-48, 36], [-51, 22]], trees: 62, species: ["tree2", "tree", "pine"], name: "River park", paths: [[at(-15, 43.3), at(-9, 45.5), at(-2.5, 49), at(3.5, 54.6), at(8.7, 59)], [at(-5.6, 50.35), at(-1.2, 50.35)], [at(-16.4, 50.35), at(-20.6, 50.35)]] },
     { fit: true, poly: [[-2, 74], [0, 60], [12, 58], [16, 74]], trees: 80, species: ["tree", "tree2", "pine"], paths: [[[-4, 67.6], [7, 63], [17, 70]]] },
     { fit: true, poly: [[40, -34], [58, -36], [58, -14], [44, -16]], trees: 78, species: ["tree", "tree2", "pine"], paths: [[[40, -26.4], [48, -24], [58, -27]]], pond: { at: [50, -20], rx: 3.4, ry: 2 } },
   ],
@@ -148,7 +148,7 @@ export const madrid: CitySpec = {
     { pts: round(GATE, 4.4), width: 1.9, smooth: false },
     { pts: round(SOUTH, 3.2), width: 1.7, smooth: false },
   ],
-  bridges: ([[-41.5, -46], [-50.8, -4], [-46, 20], [-41.6, 47]] as const).map(([u, v], i) => { const [x, z] = xz(u, v); return { a: at(x - 4.2, z), b: at(x + (i === 2 ? 5.2 : 4.2), z), width: 1.5, style: i % 2 ? "stone" as const : "arch" as const, snap: true }; }),
+  bridges: ([[-41.5, -46], [-50.8, -4], [-46, 20], [-41.6, 47]] as const).map(([u, v], i) => { const [x, z] = xz(u, v); return { a: at(x + (i === 2 ? 1.8 : -4.2), z), b: at(x + (i === 2 ? 12.9 : 4.2), z), width: i === 2 ? 1 : 1.5, style: i % 2 ? "stone" as const : "arch" as const, snap: true }; }),
   landmarks: [
     { id: "royal_palace", at: at(PALACE[0], PALACE[1]), rot: 0, w: 13, d: 13, ground: "grass", margin: 0 },
     { id: "alcala_gate", at: at(GATE[0], GATE[1]), rot: Math.PI / 4, w: 5.1, d: 4.4, ground: "lawn", margin: 0 },
