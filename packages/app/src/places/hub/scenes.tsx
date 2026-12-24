@@ -6,10 +6,10 @@ export const HUE: Record<StartupSector, string> = {
   food: "#5f7424", fintech: "#2b689f", health: "#b0395a", climate: "#23784f", ai: "#6650a8", logistics: "#8a5c12", consumer: "#b9541a", proptech: "#146f6e",
 };
 
-const C = { paper: "#fff6e6", sun: "#f5c652", red: "#e0644a", ink: "#33251d", leaf: "#8fbf5a", dark: "rgba(0,0,0,.2)", mist: "rgba(255,255,255,.28)" };
-const Floor = ({ w = 48 }: { w?: number }) => <ellipse cx="70" cy="90" rx={w} ry="5" fill={C.dark} />;
+export const C = { paper: "#fff6e6", sun: "#f5c652", red: "#e0644a", ink: "#33251d", leaf: "#8fbf5a", dark: "rgba(0,0,0,.2)", mist: "rgba(255,255,255,.28)" };
+export const Floor = ({ w = 48 }: { w?: number }) => <ellipse cx="70" cy="90" rx={w} ry="5" fill={C.dark} />;
 
-const SCENES: Record<StartupSector, ReactNode> = {
+export const SCENES: Record<StartupSector, ReactNode> = {
   food: <>
     <Floor w={38} />
     <g><ellipse cx="50" cy="41" rx="17" ry="9" transform="rotate(-38 50 41)" fill={C.leaf} /><ellipse cx="74" cy="32" rx="19" ry="9" transform="rotate(-72 74 32)" fill="#b7d977" /><ellipse cx="96" cy="42" rx="17" ry="9" transform="rotate(32 96 42)" fill={C.leaf} /></g>

@@ -611,8 +611,10 @@ export interface Story {
   section: StorySection;
   /** 0..100: what tops the paper. */
   importance: number;
-  /** What the news did to the share price (0.05 = up 5%). */
+  /** What the news did to the share price, or to the value of a company that is not listed (0.05 = up 5%). */
   move?: number;
+  /** The story of how the week went for all shares: the branch that did best and the one that did worst. */
+  sides?: { best: { label: string; change: number }; worst: { label: string; change: number } };
   /** About all shares together, not one company. */
   market?: boolean;
   startupId?: string;
