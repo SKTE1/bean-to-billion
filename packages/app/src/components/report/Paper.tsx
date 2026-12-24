@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { CITIES, START_YEAR, type CityId, type GameState, type Story, type StorySection, type WeekReport } from "@b2b/engine";
-import { usd0, usdShort } from "../../lib/format";
+import { usd0 } from "../../lib/format";
+import { useTheme } from "../../lib/settings";
 import { Art } from "../../ui/Art";
 import { Logo } from "../OutcomeSheet";
-import { useGoTo } from "./parts";
+import { brief, useGoTo } from "./parts";
 
 const SECTIONS: { id: "top" | StorySection; label: string }[] = [{ id: "top", label: "Front page" }, { id: "coffee", label: "Coffee" }, { id: "markets", label: "Markets" }, { id: "startups", label: "Startups" }, { id: "world", label: "World" }];
 const PRINTED = new Set(["vote", "sale", "market"]);
@@ -29,7 +30,7 @@ function aboutYou(game: GameState, report: WeekReport): Story | null {
 }
 
 export function Paper({ game, report }: { game: GameState; report: WeekReport }) {
-  const go = useGoTo(), [section, setSection] = useState<"top" | StorySection>("top");
+  const go = useGoTo(), night = useTheme() === "dark", [section, setSection] = useState<"top" | StorySection>("top");
   const stories = useMemo(() => printed(report), [report]);
   const own = useMemo(() => aboutYou(game, report), [game, report]);
   const big = !!stories[0] && (!!stories[0].badge || stories[0].importance >= 45);
@@ -47,7 +48,7 @@ export function Paper({ game, report }: { game: GameState; report: WeekReport })
         <span className="tdr-kick">{!first && <Logo logo={s.logo} size={24} />}{s.badge ? <em>{BADGE[s.badge]}</em> : null}{s.tag ?? (first && s.badge ? "" : SECTIONS.find((x) => x.id === s.section)?.label)}</span>
         <b>{s.headline}</b>
         {first && section === "top" && <span className="tdr-photo"><Art name={`city-${city}`} alt={CITIES[city].name} /><i>{local ? local.text : `${CITIES[city].name} this week.`}</i></span>}
-        {s.chip && <span className="tdr-chip">{s.chip.label} <strong>{usdShort(s.chip.amount)}</strong></span>}
+        {s.chip && <span className="tdr-chip">{s.chip.label} <strong>{brief(s.chip.amount)}</strong></span>}
         {s.body && <span className="tdr-body">{s.body}</span>}
       </Tag>
     );
@@ -57,7 +58,7 @@ export function Paper({ game, report }: { game: GameState; report: WeekReport })
       <header>
         <svg className="tdr-mark" viewBox="0 0 120 26" aria-hidden><path d="M2 14h38M80 14h38M8 17.5h26M86 17.5h26" /><ellipse cx="60" cy="14" rx="8" ry="10.5" transform="rotate(28 60 14)" /><path className="cut" d="M64.5 5.2c-6 4.5-2 11.5-9 17.5" /></svg>
         <h3>The Daily Roast</h3>
-        <div><span>Week {(report.week % 52) + 1}, {START_YEAR + Math.floor(report.week / 52)}</span><span>Freshly pressed</span><span>No. {report.week + 1}</span></div>
+        <div><span>Week {(report.week % 52) + 1}, {START_YEAR + Math.floor(report.week / 52)}</span><span>{night ? "Night edition" : "Morning edition"}</span><span>No. {report.week + 1}</span></div>
       </header>
       {tabs.length > 1 && <nav>{tabs.map((t) => <button key={t.id} className={section === t.id ? "on" : ""} aria-pressed={section === t.id} onClick={() => setSection(t.id)}>{t.label}</button>)}</nav>}
       {lead ? article(lead, 0, true) : <div className="tdr-lead"><b>A quiet week in town</b><span className="tdr-photo"><Art name={`city-${city}`} alt={CITIES[city].name} /><i>{CITIES[city].name} this week.</i></span><span className="tdr-body">No votes, no sales, no shocks on the market.</span></div>}

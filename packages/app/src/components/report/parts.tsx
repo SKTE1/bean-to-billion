@@ -3,10 +3,13 @@ import { useApp, type Place } from "../../store";
 import { usd0, usdShort } from "../../lib/format";
 import { Icon } from "../../ui/Icon";
 
-export const signed = (v: number) => `${v < 0 ? "−" : "+"}${usd0(Math.abs(v))}`;
-export const signedShort = (v: number) => `${v < 0 ? "−" : "+"}${usdShort(Math.abs(v))}`;
-export const minus = (v: number) => `${v < 0 ? "−" : ""}${usdShort(Math.abs(v))}`;
-export const tone = (v: number) => (v < 0 ? "neg" : "pos");
+const sign = (v: number) => (Math.abs(v) < 50 ? "" : v < 0 ? "−" : "+");
+export const signed = (v: number) => `${sign(v)}${usd0(Math.abs(v))}`;
+/** Short for thousands and more, whole dollars below that. */
+export const brief = (v: number) => (Math.abs(v) < 100_000 ? usd0(v) : usdShort(v));
+export const signedShort = (v: number) => `${sign(v)}${brief(Math.abs(v))}`;
+export const minus = (v: number) => `${v < 0 ? "−" : ""}${brief(Math.abs(v))}`;
+export const tone = (v: number) => (v < 0 ? "neg" : v > 0 ? "pos" : "muted");
 export const change = (x: number) => `${x < 0 ? "−" : "+"}${Math.abs(x * 100).toFixed(1)}%`;
 
 /** Closes the report and opens a page of the game. */

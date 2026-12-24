@@ -199,7 +199,7 @@ function marketOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
     const res = c.results.at(-1);
     if (res?.week === week) {
       const x = res.expected > 0 ? res.eps / res.expected - 1 : 0;
-      return Math.abs(x) <= 0.02 ? "Quarterly profit as expected" : `Quarterly profit ${pct(x)} ${x > 0 ? "above" : "below"} the forecast`;
+      return Math.abs(x) <= 0.02 ? "Quarterly profit as expected" : `${Math.sign(x) === Math.sign(d) ? "Quarterly" : `${d > 0 ? "Rose" : "Fell"} in spite of a`} profit ${pct(x)} ${x > 0 ? "above" : "below"} the forecast`;
     }
     const vote = r.news.find((k) => k.story?.listedId === c.id && k.story.kind === "vote")?.story;
     if (vote) return vote.headline;
@@ -237,7 +237,7 @@ function agendaOf(s: GameState): AgendaItem[] {
   const companies = Object.values(s.entities).filter((e) => e.kind === "company" && !e.bankrupt);
 
   // Openings and works.
-  for (const x of Object.values(s.shops)) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "cafe", `${short(s, x.name)} opens`, `A new café in ${CITIES[x.city].name}, on ${street(x.address)}.`, { link: { kind: "shop", shopId: x.id } });
+  for (const x of Object.values(s.shops)) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "cup", `${short(s, x.name)} opens`, `A new café in ${CITIES[x.city].name}, on ${street(x.address)}.`, { link: { kind: "shop", shopId: x.id } });
   for (const x of Object.values(s.restaurants ?? {})) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "dining", `${x.name} opens`, `A new restaurant in ${CITIES[x.city].name}.${x.chef ? "" : " It has no head chef yet."}`, { needsYou: !x.chef && !x.gm && !s.executives?.chro, link: { kind: "restaurant", restaurantId: x.id } });
   for (const x of Object.values(s.hotels ?? {})) if (x.works) add(done(x.works.weeksLeft), "hotel", x.status === "building" ? `${x.name} opens` : `${x.name}: ${x.works.what.toLowerCase()} ready`, `Building work in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "hotel", hotelId: x.id } });
   for (const x of Object.values(s.buildings ?? {})) {
@@ -278,8 +278,8 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (b.meeting) add(done(b.meeting.weeksLeft), "vote", `Vote for ${name}`, `${cap(n(b.meeting.decisions.length, "decision"))} on the table. After this week it goes without you.`, { needsYou: !b.autoVote, link });
     else if (!ownPrivate(s, b.companyId)) add(b.nextMeetingWeek, "vote", `Board meeting of ${name}`, b.autoVote ? "Management votes for you." : "Your vote counts.", { link });
   }
-  for (const c of Object.values(s.exchange?.companies ?? {})) if (yourShares(s, c) > 0) add(inQuarter(c.reportsAt), "trend", `${c.name} reports its results`, `The market expects ${usd(c.expectedEps * c.shares)} of profit.`, { link: { kind: "listed", listedId: c.id } });
-  if (s.ownListing) add(inQuarter(s.ownListing.reportsAt), "trend", "You report your quarter", `The market expects a profit of ${usd(s.ownListing.expectedQ)}.`, { link: { kind: "office", dept: "owners" } });
+  for (const c of Object.values(s.exchange?.companies ?? {})) if (yourShares(s, c) > 0) add(inQuarter(c.reportsAt), "chart", `${c.name} reports its results`, `The market expects ${usd(c.expectedEps * c.shares)} of profit.`, { link: { kind: "listed", listedId: c.id } });
+  if (s.ownListing) add(inQuarter(s.ownListing.reportsAt), "chart", "You report your quarter", `The market expects a profit of ${usd(s.ownListing.expectedQ)}.`, { link: { kind: "office", dept: "owners" } });
   for (const x of Object.values(s.startups ?? {})) if (x.status === "active" && x.round && (x.shareholders[s.mainCompanyId] ?? x.shareholders[s.holdingId] ?? 0) > 0) add(x.round.closesWeek, "bulb", `${x.name} closes its round`, `Last chance to put in more at a value of ${usd(x.round.preMoney)}.`, { link: { kind: "startup", startupId: x.id } });
   for (const f of Object.values(s.funds ?? {})) {
     if (f.phase === "investing") add(f.investUntil, "fund", `${f.name} stops buying`, "From then on it sells its stakes and pays its investors.", { link: { kind: "funds" } });
@@ -299,7 +299,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
   }
   const go = s.growthOfficer;
-  if (go && (s.proposals ?? []).length < 3) add(Math.max(w, go.nextProposalWeek), "launch", `${go.name} brings a new plan`, "A place to grow, worked out for you.", { link: { kind: "office", dept: "growth" } });
+  if (go && (s.proposals ?? []).length < 3) add(Math.max(w, go.nextProposalWeek), "bulb", `${go.name} brings a new plan`, "A place to grow, worked out for you.", { link: { kind: "office", dept: "growth" } });
   return out.sort((a, b) => a.week - b.week || Number(!!b.needsYou) - Number(!!a.needsYou) || Math.abs(b.amount ?? 0) - Math.abs(a.amount ?? 0));
 }
 
@@ -488,13 +488,13 @@ function execWeek(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
 
 // ───────────────────────── Places ─────────────────────────
 
-/** A name you can tell apart: many cafés have the same one, then the street helps, and after that the district. */
+/** A name you can tell apart: many cafés have the same one, then the street helps, then the district, then the number. */
 function labeller(s: GameState): (x: { name: string; address: string; districtId: string }) => string {
   const names = new Map<string, number>(), streets = new Map<string, number>(), up = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
-  for (const x of Object.values(s.shops)) if (x.status !== "closed") { up(names, x.name); up(streets, street(x.address)); }
+  for (const x of Object.values(s.shops)) if (x.status !== "closed") { up(names, x.name); up(streets, street(x.address)); up(streets, `${street(x.address)}|${x.districtId}`); }
   return (x) => {
     const st = street(x.address), d = s.districts[x.districtId]?.name;
-    return (names.get(x.name) ?? 0) <= 1 ? short(s, x.name) : (streets.get(st) ?? 0) > 1 && d ? `${st}, ${d}` : st;
+    return (names.get(x.name) ?? 0) <= 1 ? short(s, x.name) : (streets.get(`${st}|${x.districtId}`) ?? 0) > 1 ? x.address : (streets.get(st) ?? 0) > 1 && d ? `${st}, ${d}` : st;
   };
 }
 

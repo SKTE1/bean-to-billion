@@ -9,7 +9,7 @@ import { Fold, Section, signedShort, tone, useGoTo } from "./parts";
 interface Item { icon: string; tone: Tone; title: string; text: string; amount?: number; to?: Place }
 /** Everyday things that are in the full list only. */
 const EVERYDAY = /hired|raised \d|quit |matched |added |dropped |proposes|sick|Quarter closed|tightened/;
-const ICON = { cafe: "cafe", restaurant: "dining", hotel: "hotel", building: "building", monument: "monument" } as const;
+const ICON = { cafe: "cup", restaurant: "dining", hotel: "hotel", building: "building", monument: "monument" } as const;
 const clean = (game: GameState, t: string) => t.replaceAll(`${game.companyName} · `, "");
 
 /** The few things of this week you would tell a friend. */
@@ -22,11 +22,11 @@ function highlights(game: GameState, report: WeekReport): Item[] {
     if (places.length > 2) { used.add(last.id); out.push({ icon: last.profit < 0 ? "trend_down" : ICON[last.kind], tone: last.profit < 0 ? "neg" : "muted", title: `${last.name} earned least`, text: `${last.why}.`, amount: last.profit, to: last.link }); }
   }
   const rec = places.filter((p) => p.record && !used.has(p.id));
-  if (rec.length) out.push({ icon: "trophy", tone: "green", title: rec.length === 1 ? `Best week ever for ${rec[0]!.name}` : `${rec.length} places had their best week ever`, text: rec.length === 1 ? `${rec[0]!.why}.` : `${rec.slice(0, 2).map((p) => p.name).join(", ")}${rec.length > 2 ? ` and ${rec.length - 2} more` : ""}.`, ...(rec.length === 1 ? { amount: rec[0]!.profit } : {}), to: rec[0]!.link });
+  if (rec.length) out.push({ icon: "trophy", tone: "green", title: rec.length === 1 ? `Best week ever for ${rec[0]!.name}` : `${rec.length} places had their best week ever`, text: rec.length === 1 ? `${rec[0]!.why}.` : `${rec.slice(0, 2).map((p) => p.name).join(" · ")}${rec.length > 2 ? ` and ${rec.length - 2} more` : ""}.`, ...(rec.length === 1 ? { amount: rec[0]!.profit } : {}), to: rec[0]!.link });
   const big = report.news.filter((n) => n.scope !== "world" && !n.story && n.tone !== "neutral" && !EVERYDAY.test(n.text)).sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
   for (const n of big.slice(0, Math.max(2, 5 - out.length))) {
     const { lead, rest } = splitLead(clean(game, n.text)), cut = rest.search(/[.!:] |, chose| — /), shop = report.shops.find((x) => n.text.includes(x.name) && report.shops.filter((y) => y.name === x.name).length === 1);
-    const split = cut > 0 && cut < 70;
+    const split = cut > 0 && cut < 95;
     out.push({ icon: lead ?? (n.tone === "good" ? "smile" : "info"), tone: n.tone === "good" ? "green" : "neg", title: split ? rest.slice(0, cut) : rest, text: split ? rest.slice(cut).replace(/^[^\p{L}\d]+/u, "").replace(/^./u, (c) => c.toUpperCase()) : "", ...(shop ? { to: { kind: "shop", shopId: shop.shopId } } : {}) });
   }
   return out.slice(0, 6);

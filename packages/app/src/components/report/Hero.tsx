@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { GameState, WeekDigest, WeekReport } from "@b2b/engine";
-import { usd0, usdShort } from "../../lib/format";
+import { usd0 } from "../../lib/format";
 import { Icon } from "../../ui/Icon";
 import { CountUp } from "../CountUp";
-import { Fold, WeekBars, minus, signed, signedShort, tone } from "./parts";
+import { brief, Fold, WeekBars, minus, signed, signedShort, tone } from "./parts";
 
-const MOOD = { great: ["trophy", "Your best week ever"], good: ["sun", "A good week"], steady: ["cafe", "A steady week"], down: ["cloud", "A slower week"], loss: ["rain", "A week in the red"] } as const;
+const MOOD = { great: ["trophy", "Your best week ever"], good: ["sun", "A good week"], steady: ["cup", "A steady week"], down: ["cloud", "A slower week"], loss: ["rain", "A week in the red"] } as const;
 
 /** One sentence that says how it went, and one that helps. */
 export function feeling(game: GameState, report: WeekReport, d?: WeekDigest): { icon: string; mood: string; title: string; text: string } {
@@ -36,11 +36,12 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
       <div className="wr-result">
         <small>{profit < 0 ? "Loss this week" : "Profit this week"}</small>
         <b className={profit < 0 ? "neg" : ""}><CountUp value={profit} format={minus} duration={550} /></b>
-        {swing !== null && <span className={`wr-swing ${tone(swing)}`}><Icon name={swing < 0 ? "down" : "up"} size={13} />{usdShort(Math.abs(swing))} {swing < 0 ? "less" : "more"} than last week</span>}
+        {swing !== null && Math.abs(swing) < 100 && <span className="wr-swing even">Same as last week</span>}
+        {swing !== null && Math.abs(swing) >= 100 && <span className={`wr-swing ${tone(swing)}`}><Icon name={swing < 0 ? "down" : "up"} size={13} />{brief(Math.abs(swing))} {swing < 0 ? "less" : "more"} than last week</span>}
       </div>
       {d && <WeekBars points={d.result.trend} />}
       <div className="wr-facts">
-        <div><small>Sales</small><b><CountUp value={revenue} format={usdShort} duration={550} /></b></div>
+        <div><small>Sales</small><b><CountUp value={revenue} format={brief} duration={550} /></b></div>
         <div><small>Cash{g ? " of the group" : ""}</small><b className={cash < 0 ? "neg" : ""}><CountUp value={cash} format={minus} duration={550} /></b></div>
         <div><small>Cash change</small><b className={tone(moved)}><CountUp value={moved} format={signedShort} duration={550} /></b></div>
       </div>
