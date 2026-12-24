@@ -9,8 +9,8 @@ export const FLOOR_M2 = 150;
 export const DEPARTMENT_IDS: Department[] = ["finance", "marketing", "hr"];
 export const DEPARTMENTS: Record<Department, { label: string; icon: string; perk: string; scope: "company" | "city"; wageMult: number }> = {
   finance: { label: "Finance", icon: "📊", perk: "Full books, cheaper loans and a bigger credit line. One team works for the whole company.", scope: "company", wageMult: 2.4 },
-  marketing: { label: "Marketing", icon: "📣", perk: "Marketing budgets of the cafés in this city work harder.", scope: "city", wageMult: 2.2 },
-  hr: { label: "HR", icon: "👥", perk: "More and better applicants in this city, happier staff in its cafés.", scope: "city", wageMult: 2.0 },
+  marketing: { label: "Marketing", icon: "📣", perk: "More guests in the cafés of this city, and their budgets work harder.", scope: "city", wageMult: 2.2 },
+  hr: { label: "HR", icon: "👥", perk: "Better rosters save wages in this city. More and better applicants, happier staff.", scope: "city", wageMult: 2.0 },
 };
 
 /** The city your head office is in (or where you started, before you rent one). */

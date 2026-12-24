@@ -10,7 +10,7 @@ import {
 import { expense, post } from "./ledger";
 import { marketGrowth, monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
-import { teamPower } from "./teams";
+import { MARKETING_GUESTS, ROSTER_SAVING, teamPower } from "./teams";
 import { runDailyStock } from "./duties";
 import { beanCostPerG } from "./supply";
 import { rivalWeight } from "./rivals";
@@ -175,6 +175,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const passers = passersPerDay(state, shop);
   const culture = 0.7 + 0.4 * city.coffeeCulture;
 
+  const known = 1 + MARKETING_GUESTS * teamPower(state, "marketing", shop.city);
   const weekdayVisits: Record<SegmentId, number> = { students: 0, office: 0, tourists: 0, snobs: 0, families: 0 };
   const weekendVisits: Record<SegmentId, number> = { ...weekdayVisits };
   for (const s of SEGMENT_IDS) {
@@ -183,7 +184,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
-    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
+    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * known * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;
   }
@@ -303,7 +304,8 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   // ── Operating costs ──
   let wageBill = 0;
   for (const b of shop.staff) wageBill += b.hoursPerWeek * b.hourlyWage;
-  const wages = mulRate(Math.round(wageBill), 1 + city.employerPayrollTax);
+  // An HR team plans better rosters: less overtime and fewer temps.
+  const wages = mulRate(Math.round(wageBill * (1 - ROSTER_SAVING * teamPower(state, "hr", shop.city))), 1 + city.employerPayrollTax);
   expense(entity, "wages", wages, pnl);
   expense(entity, "rent", shop.rentPerWeek, pnl);
   expense(entity, "utilities", cents((UTILITIES_BASE_WEEK + UTILITIES_PER_M2_WEEK * shop.sizeM2) * city.constructionIndex * modProduct(state, shop, "utilityCost")), pnl);

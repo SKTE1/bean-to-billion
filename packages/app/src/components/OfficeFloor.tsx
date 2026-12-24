@@ -32,7 +32,7 @@ function Things({ dept, tone }: { dept: Department; tone: string }) {
 
 /** A floor of the office in cross-section, with everybody who works there; `team` missing means it is for rent. */
 export function OfficeFloor({ dept, team }: { dept: Department; team?: { size: number; away: number } }) {
-  const id = useId(), tone = TONE[dept], n = team?.size ?? 0, gap = Math.min(30, 176 / Math.max(1, n - 1)), start = 135;
+  const id = useId(), tone = TONE[dept], n = team?.size ?? 0, gap = Math.min(42, 164 / Math.max(1, n - 1)), start = 214 - (gap * (n - 1)) / 2;
   return (
     <svg className={`office-floor ${team ? "" : "vacant"}`} viewBox="0 0 340 78" aria-hidden>
       <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--of-sky)" /><stop offset="1" stopColor="var(--of-sky2)" /></linearGradient></defs>

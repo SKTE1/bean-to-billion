@@ -59,7 +59,7 @@ export function FloorsDept({ city, highlight }: { city: CityId; highlight?: Depa
       </div>
       <div className="card">
         <div className="row between"><strong>{here ? here.address : `No office in ${CITIES[city].name} yet`}</strong>{here && <span className={`badge ${hq === city ? "gold" : "quiet"}`}>{hq === city ? "Head office" : "Regional office"}</span>}</div>
-        {here ? <div className="kv"><span>Rent and teams</span><b>{usd0(total)} a week</b></div> : <p className="small muted">Tap a floor to rent it. Your first office becomes the head office.</p>}
+        {here ? <div className="kv"><span>Rent and teams</span><b>{usd0(total)} a week</b></div> : <p className="small muted">Tap a floor to rent it.{mine.length === 0 && " Your first office becomes the head office."}</p>}
         <p className="tiny muted">Marketing and HR help the cafés of their own city. One finance team works for the whole company.</p>
         {here && hq !== city && <button className="btn small" onClick={() => act({ type: "moveHq", city })}>Make this the head office</button>}
       </div>
@@ -79,7 +79,7 @@ function TeamPanel({ game, dept, city, team, onClose }: { game: GameState; dept:
         <div className="amount-now"><b>{people(size)}</b><small>{need > 1 || load > 0 ? `${people(need)} can do the work of ${load} ${dept === "finance" ? (load === 1 ? "business" : "businesses") : load === 1 ? "café" : "cafés"}` : `one can look after ${TEAM_LOAD[dept]} cafés`}</small></div>
         <button className="step" aria-label="One person more" disabled={size >= TEAM_MAX} onClick={() => setSize(size + 1)}>+</button>
       </div>
-      <div className="seg small" role="group" aria-label="Pay">{TEAM_PAY.map((p) => <button key={p.pay} className={p.pay === pay ? "on" : ""} aria-pressed={p.pay === pay} onClick={() => setPay(p.pay)}>{p.label}<small>{p.pay === 1 ? "normal" : `${p.pay > 1 ? "+" : "−"}${Math.round(Math.abs(p.pay - 1) * 100)}%`}</small></button>)}</div>
+      <div className="seg small" role="group" aria-label="Pay">{TEAM_PAY.map((p) => <button key={p.pay} className={p.pay === pay ? "on" : ""} aria-pressed={p.pay === pay} onClick={() => setPay(p.pay)}>{p.pay < 1 ? "Below" : p.label}<small>{p.pay === 1 ? "normal" : `${p.pay > 1 ? "+" : "−"}${Math.round(Math.abs(p.pay - 1) * 100)}%`}</small></button>)}</div>
       <div className="team-power"><span className="row between small"><span>Power{changed && " after some weeks"}</span><b>{Math.round((changed ? plan.power : now) * 100)}%</b></span>
         <span className="team-bar"><i style={{ width: `${(Math.min(1.8, changed ? plan.power : now) / 1.8) * 100}%` }} />{changed && <u style={{ left: `${(Math.min(1.8, now) / 1.8) * 100}%` }} />}</span>
         <small>{deptEffect(dept, changed ? plan.power : now)}</small></div>
@@ -89,7 +89,7 @@ function TeamPanel({ game, dept, city, team, onClose }: { game: GameState; dept:
         <div className="fact"><small>Mood</small><b><Icon name={face} size={20} /></b><small>{mood}</small></div>
       </div>
       {pay < 1 && <p className="tiny neg">Below market: skill drops, and people leave sooner.</p>}
-      {changed ? <button className="btn primary" onClick={() => act({ type: "setTeam", dept, city, size, pay })}>{size > team.size ? `Hire ${people(size - team.size)}` : size < team.size ? `Let ${people(team.size - size)} go` : "Change the pay"}<span className="btn-sub">{plan.severance > 0 ? `${usd0(plan.severance)} once, two weeks of pay` : "from this week"}</span></button>
+      {changed ? <button className="btn primary" onClick={() => act({ type: "setTeam", dept, city, size, pay })}>{size > team.size ? `Hire ${people(size - team.size)}` : size < team.size ? `Let ${people(team.size - size)} go` : "Change the pay"}<span className="btn-sub">{plan.severance > 0 ? `${usd0(plan.severance)} once, two weeks of pay` : "new salaries count from this week"}</span></button>
         : leave ? <div className="row"><button className="btn small grow" onClick={() => setLeave(false)}>Keep it</button><button className="btn small danger grow" onClick={() => { act({ type: "closeOfficeFloor", dept, city }); onClose(); }}>Give it up</button></div>
           : <button className="btn small ghost" onClick={() => setLeave(true)}>Give up this floor</button>}
       {leave && !changed && <p className="tiny muted">The team leaves and its help ends. You get {usd0(floorDeposit(game, city))} of deposit back.</p>}

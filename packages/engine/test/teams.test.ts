@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, applyInstant, creditLineMax, departmentStaffCost, ensureTeams, loanRate, newGame, resolveWeek, teamAt, teamCost, teamNeed, teamNote, teamPlan, teamPower, type GameState,
 } from "../src";
+import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const office = () => applyInstant(newGame({ seed: 5, startCity: "lisbon", playerName: "T", companyName: "T" }), (["finance", "marketing", "hr"] as const).map((dept) => ({ type: "rentOfficeFloor", dept, city: "lisbon" }) as const)).state;
@@ -49,5 +50,15 @@ describe("office teams", () => {
     for (const f of s.offices.lisbon!.floors) delete f.team;
     ensureTeams(s);
     for (const d of ["finance", "marketing", "hr"] as const) { expect(teamAt(s, d, "lisbon")!.size).toBe(teamNeed(s, d, "lisbon")); expect(teamPower(s, d, "lisbon")).toBeGreaterThanOrEqual(1); expect(teamPower(s, d, "lisbon")).toBeLessThan(1.12); }
+  });
+
+  it("marketing and HR teams show up in the profit of the cafés in their city", () => {
+    const { state } = play(40), profit = (s: GameState) => resolveWeek(s, []).report.shops.reduce((a, x) => a + x.kpis.profit, 0), base = profit(structuredClone(state));
+    for (const dept of ["marketing", "hr"] as const) {
+      const s = structuredClone(state);
+      s.offices.lisbon = { city: "lisbon", address: "1 Test", rentPerFloorWeek: 80_000, floors: [{ dept, since: 0 }] };
+      ensureTeams(s);
+      expect(profit(s)).toBeGreaterThan(base);
+    }
   });
 });

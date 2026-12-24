@@ -33,6 +33,8 @@ export const TEAM_PAY = [
 export const TEAM_LOAD: Record<Department, number> = { finance: 15, marketing: 8, hr: 8 };
 /** The lead earns a specialist's salary; everybody else this part of it. */
 const HELPER = 0.35;
+/** At power 1: more guests in the cafés of the city (marketing), lower wage costs there (HR). */
+export const MARKETING_GUESTS = 0.07, ROSTER_SAVING = 0.09;
 /** Weeks of pay for everybody you let go. */
 export const TEAM_SEVERANCE_WEEKS = 2;
 
@@ -93,8 +95,8 @@ export function teamPlan(s: GameState, dept: Department, city: CityId, size: num
 /** What a department with this power does for you, in words. */
 export function deptEffect(dept: Department, power: number): string {
   if (dept === "finance") return `−${(0.5 * power).toFixed(2)}% on new loans, $${Math.round(10 * power)}k more credit line`;
-  if (dept === "marketing") return `Café marketing in this city works ${Math.round(25 * power)}% harder`;
-  return `${Math.round(3 * power)} more applicants a week, staff mood +${(4 * power).toFixed(0)}%`;
+  if (dept === "marketing") return `${(MARKETING_GUESTS * 100 * power).toFixed(1)}% more guests here, budgets work ${Math.round(25 * power)}% harder`;
+  return `Wages here −${(ROSTER_SAVING * 100 * power).toFixed(1)}%, mood +${(4 * power).toFixed(0)}%, ${Math.round(3 * power)} more applicants`;
 }
 
 /** One line about this week, always true for the numbers of this week. */
