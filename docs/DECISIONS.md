@@ -366,6 +366,21 @@ Append-only. Each entry: date, decision, why.
 - **Prime spots leave the desk** and the news once you have twenty cafés and restaurants together. They stay on the map and in the list of places to rent.
 - **The CFO no longer borrows to have cash in the account.** With less than four weeks of costs in cash, the CFO drew on the credit line every week. It cost interest and had no use, because the bank covers an account below zero by itself. Worse, the advisor saw the borrowed money as cash and planned with it. It is now a switch, "Borrow to keep it", which is off. Costs that come after the bank's round of the week are covered by the credit line too, so a few dollars short no longer gives a bank warning.
 
-## v0.27.1 — The newspaper comes first
+## v0.28.0 — A roastery you can see working
+
+**Newspaper**
 
 - In the week report the newspaper stands right under your result, above "What stood out". Its news moves the shares, so you want to see it before you buy or sell.
+
+**Court cases**
+- An offer in a case you started has two real buttons: take it, or say no and go on. Going on used to be plain text that looked like a button.
+
+**Roastery** (`engine/src/roastery.ts`, page Supply)
+- The player felt it did little, and that was right: it roasted 400 kg a week for ever, and with bottled cold brew all of it went into bottles, so a chain of 80 cafés got none of its own beans.
+- It grows in three ways. Size: 400, 1,000, 2,500, 5,000, 10,000 kg a week. Taste: better coffee in every café that gets your beans, so more guests. Sacks: more buyers and a better price for what is left.
+- One function, `roasteryWeek`, works out a week for any set of levels. The real week and every promise on the page come from it, so they always agree. Compared with real games: a bigger drum said +$19,041 a week and gave +$19,257. The guests that come for better taste are an estimate, on the careful side.
+- The page says what it brought last week, how much of your money is back, where the beans go, and what each part brings. After an upgrade it shows the week before next to the week now.
+- "Best step" is the one that pays for itself soonest, within three years. A step that costs more than it brings says so, and why.
+- Selling what is left is no longer a switch: it only sells when that makes money.
+- Beans go to cold brew first, then your cafés, then sacks: from the most to the least money per kilo.
+- Old saves: the roastery gets the size its cold brew already used, so nobody loses sales.

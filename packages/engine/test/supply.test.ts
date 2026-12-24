@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, RESEARCH, applyInstant, farmPrice, resolveWeek, roasteryBuildCost, roasteryFixedWeek, unitCosts, type GameState,
+  ACCOUNTS, RESEARCH, applyInstant, ROAST_SIZE, ROAST_TRACKS, bestRoastUpgrade, farmPrice, migrateState, resolveWeek, roastTop, roastUpgrade, roasteryBuildCost, roasteryFixedWeek, roasteryWeek, unitCosts, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -41,18 +41,71 @@ describe("roastery", () => {
     s = resolveWeek(s, []).state;
     expect(s.supply.coverage).toBeGreaterThan(0.5);
     expect(unitCosts(s.shops[shop.id]!, s).beanPerG).toBeLessThan(before * 0.75);
-    expect(s.supply.roastery!.savings).toBeGreaterThan(0);
+    expect(s.supply.roastery!.last!.beans).toBeGreaterThan(0);
     expect(sum(s)).toBe(0);
   });
 
-  it("with wholesale of spare capacity it earns more than it costs at 8 cafés", () => {
+  it("earns more than it costs at 8 cafés", () => {
     const base = done(hq(8), "roasting");
-    let a = applyInstant(base, [{ type: "buildRoastery", city: base.startCity }, { type: "setRoasterySurplus", on: true }]).state;
+    let a = applyInstant(base, [{ type: "buildRoastery", city: base.startCity }]).state;
     let b = base;
-    for (let i = 0; i < 6; i++) { a = resolveWeek(a, []).state; b = resolveWeek(b, []).state; }
-    const gain = a.entities.co1!.ledger.cash + roasteryBuildCost(base.startCity) - b.entities.co1!.ledger.cash;
+    const ahead = () => a.entities.co1!.ledger.cash + roasteryBuildCost(base.startCity) - b.entities.co1!.ledger.cash;
+    let begin = 0, before = 0;
+    for (let i = 0; i < 14; i++) {
+      a = resolveWeek(a, []).state; b = resolveWeek(b, []).state;
+      if (i === 3) { begin = ahead(); before = a.supply.roastery!.earned; } // the shelves are full of your own beans by now
+    }
+    const gain = ahead() - begin;
     expect(gain).toBeGreaterThan(0);
     expect(roasteryFixedWeek(base.startCity)).toBeGreaterThan(0);
+    // What the page says it brought is what really came in, give or take a bit.
+    const said = a.supply.roastery!.earned - before;
+    expect(said).toBeGreaterThan(gain * 0.7);
+    expect(said).toBeLessThan(gain * 1.3);
+  });
+
+  it("grows in size, taste and sales, and every step is paid for", () => {
+    let s = done(hq(8), "roasting");
+    expect(applyInstant(s, [{ type: "upgradeRoastery", track: "size" }]).warnings[0]).toMatch(/Build a roastery/);
+    s = applyInstant(s, [{ type: "buildRoastery", city: s.startCity }]).state;
+    s.entities.co1!.ledger.cash += 500_000_000; s.entities.co1!.ledger.equity_capital -= 500_000_000;
+    for (const track of ROAST_TRACKS) {
+      const u = roastUpgrade(s, track)!, cash = s.entities.co1!.ledger.cash;
+      s = applyInstant(s, [{ type: "upgradeRoastery", track }]).state;
+      expect(s.supply.roastery![track]).toBe(1);
+      expect(cash - s.entities.co1!.ledger.cash).toBe(u.cost);
+      expect(s.supply.roastery!.step).toMatchObject({ week: s.week });
+      for (let i = 1; i < roastTop(track); i++) s = applyInstant(s, [{ type: "upgradeRoastery", track }]).state;
+      expect(s.supply.roastery![track]).toBe(roastTop(track));
+      expect(applyInstant(s, [{ type: "upgradeRoastery", track }]).warnings[0]).toMatch(/as good as it gets/);
+    }
+    expect(sum(s)).toBe(0);
+  });
+
+  it("never hands out more than it roasts, and advises bigger only when it is full", () => {
+    const build = (n: number) => { const s = done(hq(n), "roasting"); return applyInstant(s, [{ type: "buildRoastery", city: s.startCity }]).state; };
+    const small = build(3), big = build(60);
+    for (const s of [small, big]) {
+      const w = roasteryWeek(s, s.supply.roastery!);
+      expect(w.bottlesKg + w.cafesKg + w.soldKg).toBeLessThanOrEqual(w.canKg + 0.001);
+      expect(w.net).toBe(w.beans + w.taste + w.sold + w.bottles - w.run);
+    }
+    expect(roastUpgrade(small, "size")!.payback).toBeNull();
+    const full = roasteryWeek(big, big.supply.roastery!);
+    expect(full.cafesKg).toBeLessThan(full.needKg);
+    expect(roastUpgrade(big, "size")!.gain).toBeGreaterThan(0);
+    expect(bestRoastUpgrade(big)).not.toBeNull();
+  });
+
+  it("an old roastery keeps its cold brew and gets room to grow", () => {
+    const s = done(hq(8), "roasting", "bottled_cold_brew") as GameState;
+    for (const c of s.cities) s.brand[c] = 0.9;
+    (s.supply as { roastery: unknown }).roastery = { city: s.startCity, builtWeek: 1, capacityKg: 400, sellSurplus: false, roastedKg: 300, wholesaleKg: 0, savings: 0 };
+    s.schemaVersion = 32 as GameState["schemaVersion"];
+    const up = migrateState(s), r = up.supply.roastery!;
+    expect(ROAST_SIZE[r.size]!.kg).toBeGreaterThanOrEqual(roasteryWeek(up, r).bottlesKg);
+    expect(r).toMatchObject({ taste: 0, sales: 0, history: [], earned: 0 });
+    expect(sum(resolveWeek(up, []).state)).toBe(0);
   });
 });
 

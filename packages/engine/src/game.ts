@@ -37,7 +37,8 @@ import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvest
 import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups } from "./startups";
 import { newExchange, runExchange, tradeShares } from "./exchange";
-import { FARM_HA, ORIGINS, buildRoastery, buyPlantation, newSupply, planRoastery, runFarms, runRoastery, sellPlantation, tickGreenMarket } from "./supply";
+import { buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
+import { FARM_HA, ORIGINS, buyPlantation, newSupply, runFarms, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
@@ -348,6 +349,7 @@ export function migrateState(s: GameState): GameState {
   }
   // From here on every feature fills in its own part.
   if (s.schemaVersion === 31) s.schemaVersion = 32;
+  if (s.schemaVersion === 32) { growOldRoastery(s); s.schemaVersion = 33; }
   s.boardResults ??= [];
   ensureFeatures(s);
   updateCreditLine(s);
@@ -659,7 +661,12 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       news(`🔥 Your roastery in ${CITIES[d.city].name} is roasting. Your cafés now get your own beans.`, "good");
       return;
     }
-    case "setRoasterySurplus": { if (state.supply.roastery) state.supply.roastery.sellSurplus = d.on; return; }
+    case "upgradeRoastery": {
+      const err = upgradeRoastery(state, company, d.track);
+      if (err) return warn(err);
+      news(`🔥 Your roastery now has: ${roastLevel(d.track, state.supply.roastery![d.track]).name.toLowerCase()}.`, "good");
+      return;
+    }
     case "buyPlantation": {
       const err = buyPlantation(state, company, d.origin);
       if (err) return warn(err);

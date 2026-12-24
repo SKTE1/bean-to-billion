@@ -30,6 +30,7 @@ export * from "./boards";
 export * from "./startups";
 export * from "./exchange";
 export * from "./supply";
+export * from "./roastery";
 export * from "./data/rivals";
 export * from "./ipo";
 export * from "./funds";

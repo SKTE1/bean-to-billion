@@ -12,7 +12,7 @@ import { marketGrowth, monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
 import { MARKETING_GUESTS, ROSTER_SAVING, teamPower } from "./teams";
 import { runDailyStock } from "./duties";
-import { beanCostPerG } from "./supply";
+import { beanCostPerG, ownRoastQuality } from "./roastery";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
 import { crowdMix, sightsFactor } from "./monuments";
@@ -91,7 +91,7 @@ export interface ShopQualities {
 export function shopQualities(shop: Shop, state?: Pick<GameState, "modifiers">): ShopQualities {
   const city = CITIES[shop.city];
   const staffSkill = crewSkill(shop, true);
-  const quality = clamp01(0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * machineQuality(shop.machine, staffSkill) + 0.3 * staffSkill + modSum(state, shop, "quality"));
+  const quality = clamp01(0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * machineQuality(shop.machine, staffSkill) + 0.3 * staffSkill + modSum(state, shop, "quality") + ownRoastQuality(state));
   const last = shop.history[shop.history.length - 1];
   const util = last?.utilization ?? 0.6;
   const speed = clamp01(1.15 - Math.max(0, util - 0.5) * 1.1);
@@ -128,6 +128,22 @@ export function segmentUtility(shop: Shop, q: ShopQualities, d: DistrictState, s
     0.7 * (shop.rating - 3.9) * reviewWeight
   );
   return 1.4 * Math.tanh(raw / 2.2);
+}
+
+/** What a bit more coffee quality brings this café in a week: more people choose it over the others in the street. */
+export function tasteLift(state: GameState, shop: Shop, bonus: number): Cents {
+  const last = shop.history.at(-1), d = state.districts[shop.districtId];
+  if (!last || !d) return 0;
+  const now = shopQualities(shop, state), plain = now.quality - ownRoastQuality(state);
+  const near = Object.values(state.shops).filter((o) => o.id !== shop.id && o.districtId === shop.districtId && o.status === "open").length;
+  const mix = DISTRICT_TEMPLATES[d.kind].segmentMix;
+  const guests = (quality: number) => SEGMENT_IDS.reduce((a, s) => {
+    const eu = Math.exp(segmentUtility(shop, { ...now, quality }, d, s));
+    return a + mix[s] * SEGMENTS[s].occasionRate * (eu / (eu + rivalWeight(state, d, s) + near));
+  }, 0);
+  const without = guests(plain), more = without > 0 ? 1 - without / guests(plain + bonus) : 0;
+  // Careful on purpose (measured in real games): not every extra guest gets a seat, and they use beans and milk too.
+  return Math.round(last.revenueNet * more * 0.52 * (last.utilization > 1 ? 0.3 : 1));
 }
 
 const PEAK_HOURS = 3;

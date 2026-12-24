@@ -76,7 +76,7 @@ export const proofFee = (x: MyCase): Cents => Math.max(cents(500 * level(x.city)
 /** Proof lifts your chance by this much, at least and at most. */
 export const PROOF_GAIN: readonly [number, number] = [0.05, 0.18];
 
-export type CaseAnswer = "drop" | "letter" | "proof" | "sue" | "accept" | "stop";
+export type CaseAnswer = "drop" | "letter" | "proof" | "sue" | "accept" | "refuse" | "stop";
 
 /** Share of the sales that goes to each kind of purchase, roughly. */
 const COST_SHARE: Record<Extract<Turn, { t: "cost" }>["kind"], number> = { beanCost: 0.06, milkCost: 0.06, cupCost: 0.03, foodCost: 0.08, utilityCost: 0.03 };
@@ -98,7 +98,7 @@ const worth = (s: GameState, x: MyCase, turns: Turn[]) => turns.reduce((a, e) =>
 export function adviseCase(s: GameState, x: MyCase): CaseAnswer {
   const p = winChance(s, x), def = caseDef(x.def);
   const court = p * (x.award + worth(s, x, def.win)) - (1 - p) * (lossCost(x) - worth(s, x, def.lose)) - caseFee(s, x) * x.courtWeeks + worth(s, x, def.start);
-  if (x.status === "court") return x.offer !== undefined && x.offer >= p * x.award - (1 - p) * lossCost(x) ? "accept" : "sue";
+  if (x.status === "court") return x.offer !== undefined && x.offer >= p * x.award - (1 - p) * lossCost(x) ? "accept" : "refuse";
   const shy = x.who === "guest" || x.who === "staff" ? 0.45 : 0.25;
   if (court > x.award * shy) return "sue";
   if (!x.letterSent) return "letter";
@@ -186,6 +186,13 @@ export function answerCase(s: GameState, caseId: string, how: CaseAnswer, say: S
     x.status = "settled"; x.offer = undefined;
     receive(s, x, sum);
     say(`⚖️ ${x.against} pays you ${fmt(sum)}, and you stop the case.`, "good");
+    return null;
+  }
+  if (how === "refuse") {
+    if (x.status !== "court" || x.offer === undefined) return "There is no offer.";
+    x.twist = `You said no to ${fmt(x.offer)}. Now the judge decides.`;
+    x.offer = undefined;
+    say(`⚖️ You said no to ${x.against}. The case goes on.`, "neutral");
     return null;
   }
   if (how === "stop") {

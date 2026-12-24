@@ -6,6 +6,7 @@ import type { Exchange, ListedBump, ListedCo, TradeKind } from "./exchange";
 import type { OwnListing } from "./ipo";
 import type { Fund, FundSettings } from "./funds";
 import type { CaseAnswer } from "./cases";
+import type { RoastTrack, Roastery } from "./roastery";
 import type { Counsel, Deductible, InsuranceState, LegalState, PolicyId } from "./legal";
 import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
@@ -19,7 +20,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 32;
+export const SCHEMA_VERSION = 33;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -309,18 +310,6 @@ export interface Investor {
 
 export type ResearchId = "barista_academy" | "loyalty_app" | "roasting" | "direct_trade" | "bottled_cold_brew";
 export type Origin = "colombia" | "ethiopia" | "vietnam" | "brazil";
-
-export interface Roastery {
-  city: CityId;
-  builtWeek: number;
-  capacityKg: number;
-  /** Sell spare capacity wholesale to other cafés and restaurants. */
-  sellSurplus: boolean;
-  roastedKg: number;
-  wholesaleKg: number;
-  /** Last week's saving on your cafés' beans vs buying them. */
-  savings: Cents;
-}
 
 export interface Plantation {
   id: string;
@@ -861,7 +850,7 @@ export type Decision =
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }
-  | { type: "setRoasterySurplus"; on: boolean }
+  | { type: "upgradeRoastery"; track: RoastTrack }
   | { type: "buyPlantation"; origin: Origin }
   | { type: "sellPlantation"; farmId: string }
   | { type: "setExecPolicy"; cfoBufferWeeks?: number; cfoBorrow?: boolean; cooBudgetQuarter?: Cents };

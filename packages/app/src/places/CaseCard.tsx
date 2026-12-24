@@ -12,7 +12,7 @@ export const TARGET: Record<CaseTarget, { icon: string; tone: Tone }> = {
   press: { icon: "news", tone: "violet" }, landlord: { icon: "key", tone: "teal" }, city: { icon: "hall", tone: "blue" }, money: { icon: "bank", tone: "gold" }, partner: { icon: "handshake", tone: "teal" },
 };
 const ADVICE: Record<CaseAnswer, string> = {
-  sue: "I would take this one to court.", letter: "Start with a letter. It is cheap and quiet.", proof: "We need more proof before we go to court.", drop: "Let this one go. It costs more than it brings.", accept: "Take the money.", stop: "Stop while you can.",
+  sue: "I would take this one to court.", letter: "Start with a letter. It is cheap and quiet.", proof: "We need more proof before we go to court.", drop: "Let this one go. It costs more than it brings.", accept: "Take the money.", refuse: "Say no. We can get more.", stop: "Stop while you can.",
 };
 
 /** One line of what a case changes: green helps you, red hurts. */
@@ -27,7 +27,7 @@ function Advice({ x }: { x: MyCase }) {
   const game = useApp((s) => s.game)!, gc = game.executives?.gc, firm = legal(game).counsel !== "none", said = adviseCase(game, x);
   if (!gc && !firm) return <p className="tiny muted">{x.status === "new" ? "No answer means you let it go. With a lawyer you get advice, and a better chance." : "With a lawyer you get advice, and a better chance."}</p>;
   const name = gc?.name ?? "Your law firm";
-  return <div className="pg-quote"><Portrait name={name} role="lawyer" size={38} /><p>{x.status === "court" && said === "sue" ? "Say no. We can get more." : ADVICE[said]}<small>{name}{x.status === "new" && !x.letterSent ? " sends a letter if you don't decide" : ""}</small></p></div>;
+  return <div className="pg-quote"><Portrait name={name} role="lawyer" size={38} /><p>{ADVICE[said]}<small>{name}{x.status === "new" && !x.letterSent ? " sends a letter if you don't decide" : ""}</small></p></div>;
 }
 
 export function CaseCard({ x }: { x: MyCase }) {
@@ -63,7 +63,7 @@ export function CaseCard({ x }: { x: MyCase }) {
         {x.offer !== undefined && <>
           <div className="pg-duel">
             <button onClick={go("accept")}><Icon name="handshake" size={26} /><b>Take their offer</b><strong className="pos">{usdShort(x.offer)}</strong><small>now, and it is over</small></button>
-            <div className="cs-on"><Icon name="gavel" size={26} /><b>Or go on</b><strong>{p}% for {usdShort(x.award)}</strong><small>just wait for the judge</small></div>
+            <button onClick={go("refuse")}><Icon name="gavel" size={26} /><b>Say no, go on</b><strong>{p}% for {usdShort(x.award)}</strong><small>the judge decides</small></button>
           </div>
           <Advice x={x} />
         </>}
