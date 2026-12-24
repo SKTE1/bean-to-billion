@@ -1,9 +1,16 @@
 import type { LandmarkId } from "@b2b/plan";
 import type { ModelFn } from "../models/types";
 import { type MeshBuilder, type P2, type V3 } from "../mesh";
-import { clockFace, curve, flag, gothicGate, spire, turret } from "./shapes";
+import { clockFace, curve, gothicGate, spire, turret } from "./shapes";
 
 const HONEY = "#e6c78e", PALE = "#f4dfb2", LEAD = "#6f7f8c", GOLD = "#e8b74e", LAMP = "#ffe2a0";
+
+/** The flag of the kingdom: a red cross with white edges on blue. */
+export function jack(b: MeshBuilder, x: number, y: number, z: number, h: number, w: number): void {
+  b.paint("#efe9dc", "plain").box(x, y, z, 0.03, h, 0.03, { foot: 0 }); const fh = w * 0.62, y0 = y + h - fh;
+  const bar = (u0: number, v0: number, u1: number, v1: number, e: number, c: string) => { const p = (u: number, v: number, s: number): V3 => [x + u * w, y0 + v * fh - u * 0.04, z + u * 0.08 + s * e]; b.paint(c, "plain").glow(0.12).sway(0.4).quad(p(u0, v0, 1), p(u1, v0, 1), p(u1, v1, 1), p(u0, v1, 1)).quad(p(u1, v0, -1), p(u0, v0, -1), p(u0, v1, -1), p(u1, v1, -1)); };
+  bar(0, 0, 1, 1, 0.002, "#2c4f8f"); bar(0, 0.32, 1, 0.68, 0.006, "#fbf4e8"); bar(0.38, 0, 0.62, 1, 0.006, "#fbf4e8"); bar(0, 0.41, 1, 0.59, 0.01, "#c8372f"); bar(0.44, 0, 0.56, 1, 0.01, "#c8372f");
+}
 
 /** Row of small pinnacles along x. */
 function pins(b: MeshBuilder, x0: number, x1: number, y: number, z: number, step: number, h = 0.3): void {
@@ -23,40 +30,40 @@ const clockTower: ModelFn = (b, c) => {
   lawn(b, c.w, c.d, c.style.ground.lawn, c.style.ground.paving);
   const wing = (x: number, w: number, d: number, n: number, z = 0) => {
     const h = 0.42 * n;
-    b.paint(HONEY, "london_gothic").glow(0.1).box(x, 0, z, w, h, d, { floors: n, bay: 0.5, foot: 0.08 });
-    b.paint(PALE, "plain").glow(0.22).box(x, h, z, w + 0.06, 0.07, d + 0.06, { foot: 0 });
+    b.paint(HONEY, "london_gothic").glow(0.34).box(x, 0, z, w, h, d, { floors: n, bay: 0.5, foot: 0.08 });
+    b.paint(PALE, "plain").glow(0.46).box(x, h, z, w + 0.06, 0.07, d + 0.06, { foot: 0 });
     b.paint(LEAD, "slate").gable(x, h + 0.07, z, w - 0.12, d - 0.14, 0.42, { axis: "x", over: 0, wall: HONEY });
-    b.paint(PALE, "plain").glow(0.25); pins(b, x - w / 2 + 0.06, x + w / 2 - 0.06, h + 0.05, z + d / 2, 0.5); pins(b, x - w / 2 + 0.06, x + w / 2 - 0.06, h + 0.05, z - d / 2, 0.8);
+    b.paint(PALE, "plain").glow(0.49); pins(b, x - w / 2 + 0.06, x + w / 2 - 0.06, h + 0.05, z + d / 2, 0.5); pins(b, x - w / 2 + 0.06, x + w / 2 - 0.06, h + 0.05, z - d / 2, 0.8);
   };
   // River terrace with lamps.
   b.paint("#e9dcc0", "paving").box(-0.55, 0, 1.12, 9, 0.1, 0.62); b.paint(PALE, "plain").box(-0.55, 0.1, 1.4, 9, 0.1, 0.05, { foot: 0 });
   for (let i = 0; i < 9; i++) { const x = -4.7 + i * 1.04; b.paint("#3a4350", "plain").box(x, 0.2, 1.4, 0.03, 0.22, 0.03, { foot: 0 }); b.paint(LAMP, "plain").glow(1).box(x, 0.42, 1.4, 0.075, 0.085, 0.075, { foot: 0 }); }
   wing(-0.5, 7.4, 1.2, 3, 0.15); wing(-0.5, 5.4, 0.9, 3, -0.95);
   for (const x of [-2.9, -0.5, 1.9]) { // pavilions that step forward
-    b.paint(HONEY, "london_gothic").glow(0.12).box(x, 0, 0.3, 0.96, 1.68, 1.3, { floors: 4, bay: 0.48 }); b.paint(PALE, "plain").glow(0.25).box(x, 1.68, 0.3, 1.02, 0.07, 1.36, { foot: 0 });
+    b.paint(HONEY, "london_gothic").glow(0.36).box(x, 0, 0.3, 0.96, 1.68, 1.3, { floors: 4, bay: 0.48 }); b.paint(PALE, "plain").glow(0.49).box(x, 1.68, 0.3, 1.02, 0.07, 1.36, { foot: 0 });
     b.paint(LEAD, "slate").hip(x, 1.75, 0.3, 0.9, 1.2, 0.62, { over: 0 }); for (const q of [-0.48, 0.48]) turret(b, x + q, 0.95, 0, 1.9, 0.09, HONEY, LEAD, 0.4);
   }
   // Slim lantern in the middle.
-  b.push().move(-0.5, 0, -0.55); b.paint(HONEY, "london_gothic").glow(0.2).cyl(0, 1.3, 0, 0.42, 1.3, { seg: 8, floors: 2, bays: 8 }); for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; b.paint(PALE, "plain").glow(0.3).box(Math.cos(a) * 0.4, 2.5, Math.sin(a) * 0.4, 0.07, 0.42, 0.07, { taper: 0.1, foot: 0 }); }
+  b.push().move(-0.5, 0, -0.55); b.paint(HONEY, "london_gothic").glow(0.44).cyl(0, 1.3, 0, 0.42, 1.3, { seg: 8, floors: 2, bays: 8 }); for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; b.paint(PALE, "plain").glow(0.54).box(Math.cos(a) * 0.4, 2.5, Math.sin(a) * 0.4, 0.07, 0.42, 0.07, { taper: 0.1, foot: 0 }); }
   b.paint(LEAD, "slate").cyl(0, 2.6, 0, 0.36, 1.35, { r2: 0.01, seg: 8, cap: false }); b.paint(GOLD, "plain").glow(0.5).box(0, 3.9, 0, 0.035, 0.24, 0.035, { foot: 0 }); b.pop();
   // Great square tower at the far end, with the flag.
-  b.push().move(-4.72, 0, 0); b.paint(HONEY, "london_gothic").glow(0.14).box(0, 0, 0, 1.44, 4.1, 1.44, { floors: 6, bay: 0.72, foot: 0.06 });
+  b.push().move(-4.72, 0, 0); b.paint(HONEY, "london_gothic").glow(0.38).box(0, 0, 0, 1.44, 4.1, 1.44, { floors: 6, bay: 0.72, foot: 0.06 });
   b.paint("#5a4a3c", "plain").box(-0.725, 0, 0, 0.012, 0.75, 0.55, { foot: 0 }); b.paint(LAMP, "plain").glow(0.8).box(0, 0, 0.722, 0.5, 0.72, 0.012, { foot: 0 });
-  for (const y of [1.36, 2.72, 4.06]) b.paint(PALE, "plain").glow(0.25).box(0, y, 0, 1.52, 0.09, 1.52, { foot: 0 });
+  for (const y of [1.36, 2.72, 4.06]) b.paint(PALE, "plain").glow(0.49).box(0, y, 0, 1.52, 0.09, 1.52, { foot: 0 });
   for (const x of [-0.72, 0.72]) for (const z of [-0.72, 0.72]) turret(b, x, z, 0, 4.5, 0.17, HONEY, LEAD, 0.55, "stone", GOLD);
-  b.paint(PALE, "plain").glow(0.25); pins(b, -0.5, 0.5, 4.12, 0.7, 0.33, 0.26); b.paint(LEAD, "slate").hip(0, 4.13, 0, 1.1, 1.1, 0.4, { over: 0 }); flag(b, 0, 4.4, 0, 1.3, 0.62, ["#c8372f", "#fbf4e8", "#2c4f8f"]); b.pop();
+  b.paint(PALE, "plain").glow(0.49); pins(b, -0.5, 0.5, 4.12, 0.7, 0.33, 0.26); b.paint(LEAD, "slate").hip(0, 4.13, 0, 1.1, 1.1, 0.4, { over: 0 }); jack(b, 0, 4.4, 0, 1.3, 0.62); b.pop();
   // The clock tower.
   b.push().move(4.55, 0, 0.1);
-  b.paint(PALE, "stone").glow(0.1).box(0, 0, 0, 1.5, 0.2, 1.5).box(0, 0.2, 0, 1.36, 0.16, 1.36);
-  b.paint(HONEY, "london_gothic").glow(0.16).box(0, 0.36, 0, 1.12, 4.7, 1.12, { floors: 8, bay: 0.56, foot: 0.05 });
-  for (const x of [-0.56, 0.56]) for (const z of [-0.56, 0.56]) b.paint(PALE, "plain").glow(0.2).box(x, 0.3, z, 0.17, 5, 0.17, { foot: 0 });
-  for (const y of [1.5, 2.7, 3.9]) b.paint(PALE, "plain").glow(0.22).box(0, y, 0, 1.24, 0.07, 1.24, { foot: 0 });
-  b.paint(PALE, "plain").glow(0.3).box(0, 5, 0, 1.42, 0.12, 1.42, { foot: 0 }); b.paint(HONEY, "stone").glow(0.25).box(0, 5.12, 0, 1.36, 1.28, 1.36, { foot: 0 });
+  b.paint(PALE, "stone").glow(0.34).box(0, 0, 0, 1.5, 0.2, 1.5).box(0, 0.2, 0, 1.36, 0.16, 1.36);
+  b.paint(HONEY, "london_gothic").glow(0.4).box(0, 0.36, 0, 1.12, 4.7, 1.12, { floors: 8, bay: 0.56, foot: 0.05 });
+  for (const x of [-0.56, 0.56]) for (const z of [-0.56, 0.56]) b.paint(PALE, "plain").glow(0.44).box(x, 0.3, z, 0.17, 5, 0.17, { foot: 0 });
+  for (const y of [1.5, 2.7, 3.9]) b.paint(PALE, "plain").glow(0.46).box(0, y, 0, 1.24, 0.07, 1.24, { foot: 0 });
+  b.paint(PALE, "plain").glow(0.54).box(0, 5, 0, 1.42, 0.12, 1.42, { foot: 0 }); b.paint(HONEY, "stone").glow(0.49).box(0, 5.12, 0, 1.36, 1.28, 1.36, { foot: 0 });
   for (let k = 0; k < 4; k++) { b.push().turn((k * Math.PI) / 2); b.paint(GOLD, "plain").glow(0.4).box(0, 5.17, 0.685, 1.12, 1.16, 0.02, { foot: 0 }); b.paint("#f0e2bd", "plain").glow(0.35).box(0, 5.2, 0.69, 1.05, 1.1, 0.025, { foot: 0 }); clockFace(b, 0, 5.75, 0.7, 0.46, GOLD, "#26406b"); b.pop(); }
-  for (const x of [-0.68, 0.68]) for (const z of [-0.68, 0.68]) { b.paint(PALE, "plain").glow(0.25).box(x, 5, z, 0.16, 1.6, 0.16, { foot: 0 }); spire(b, x, 6.6, z, 0.17, 0.42, LEAD, "plain", GOLD); }
-  b.paint(PALE, "plain").glow(0.35).box(0, 6.4, 0, 1.52, 0.1, 1.52, { foot: 0 });
+  for (const x of [-0.68, 0.68]) for (const z of [-0.68, 0.68]) { b.paint(PALE, "plain").glow(0.49).box(x, 5, z, 0.16, 1.6, 0.16, { foot: 0 }); spire(b, x, 6.6, z, 0.17, 0.42, LEAD, "plain", GOLD); }
+  b.paint(PALE, "plain").glow(0.59).box(0, 6.4, 0, 1.52, 0.1, 1.52, { foot: 0 });
   // Belfry with light behind its arches, then the steep roof in two steps.
-  b.paint("#ffd98c", "plain").glow(1).box(0, 6.5, 0, 0.98, 0.52, 0.98, { foot: 0 }); b.paint(PALE, "plain").glow(0.35); for (let i = 0; i < 6; i++) { const q = -0.53 + i * 0.212; b.box(q, 6.5, 0.53, 0.07, 0.52, 0.07, { foot: 0 }).box(q, 6.5, -0.53, 0.07, 0.52, 0.07, { foot: 0 }).box(0.53, 6.5, q, 0.07, 0.52, 0.07, { foot: 0 }).box(-0.53, 6.5, q, 0.07, 0.52, 0.07, { foot: 0 }); }
+  b.paint("#ffd98c", "plain").glow(1).box(0, 6.5, 0, 0.98, 0.52, 0.98, { foot: 0 }); b.paint(PALE, "plain").glow(0.59); for (let i = 0; i < 6; i++) { const q = -0.53 + i * 0.212; b.box(q, 6.5, 0.53, 0.07, 0.52, 0.07, { foot: 0 }).box(q, 6.5, -0.53, 0.07, 0.52, 0.07, { foot: 0 }).box(0.53, 6.5, q, 0.07, 0.52, 0.07, { foot: 0 }).box(-0.53, 6.5, q, 0.07, 0.52, 0.07, { foot: 0 }); }
   b.box(0, 7, 0, 1.24, 0.08, 1.24, { foot: 0 }); b.paint(LEAD, "slate").glow(0.12).box(0, 7.08, 0, 1.14, 0.72, 1.14, { taper: 0.56, foot: 0 });
   for (let k = 0; k < 4; k++) { b.push().turn((k * Math.PI) / 2); for (const x of [-0.26, 0.04, 0.34]) { b.paint(GOLD, "plain").glow(0.6).box(x - 0.04, 7.2, 0.5, 0.13, 0.2, 0.1, { foot: 0 }); } b.pop(); }
   b.paint(LAMP, "plain").glow(1).box(0, 7.8, 0, 0.5, 0.26, 0.5, { foot: 0 }); b.paint(GOLD, "plain").glow(0.5); for (const x of [-0.27, 0.27]) for (const z of [-0.27, 0.27]) b.box(x, 7.78, z, 0.07, 0.32, 0.07, { foot: 0 }); b.box(0, 8.06, 0, 0.68, 0.06, 0.68, { foot: 0 });
@@ -77,22 +84,22 @@ const towerBridge: ModelFn = (b) => {
     b.paint("#cdbfa5", "stone").prism(pier(0.06), -0.6, 0.02); b.paint(GREY, "stone").prism(pier(0), 0.02, 0.3, { foot: 0 });
     b.paint(LAMP, "plain").glow(1); for (const z of [-1.7, 1.7]) b.box(0, 0.3, z, 0.1, 0.12, 0.1, { foot: 0 });
     // Tower: the road runs through a wide arch.
-    b.turn(Math.PI / 2); b.push().move(0, 0.25, 0).paint(GREY, "stone").glow(0.12); gothicGate(b, 2.6, 1.85, 1.24, [0], 1.72, 0.85, 1.55); b.pop();
-    b.paint(MILK, "plain").glow(0.22).box(0, 2.08, 0, 2.7, 0.09, 1.34, { foot: 0 });
-    b.paint("#e3d5b4", "london_gothic").glow(0.16).box(0, 2.17, 0, 2.3, 2.2, 1.14, { floors: 4, bay: 0.58, foot: 0.04 });
-    for (const y of [3.2, 4.33]) b.paint(MILK, "plain").glow(0.25).box(0, y, 0, 2.4, 0.09, 1.24, { foot: 0 });
-    for (const q of [-1, 1]) b.push().move(0, 4.42, q * 0.52).paint(GREY, "stone").glow(0.2).box(0, 0, 0, 0.8, 0.42, 0.14, { foot: 0 }).paint(LAMP, "plain").glow(1).box(0, 0.08, q * 0.072, 0.26, 0.3, 0.01, { foot: 0 }).paint(MILK, "plain").glow(0.2).gable(0, 0.42, 0, 0.8, 0.14, 0.42, { axis: "z", over: 0, wall: MILK }).pop();
+    b.turn(Math.PI / 2); b.push().move(0, 0.25, 0).paint(GREY, "stone").glow(0.36); gothicGate(b, 2.6, 1.85, 1.24, [0], 1.72, 0.85, 1.55); b.pop();
+    b.paint(MILK, "plain").glow(0.46).box(0, 2.08, 0, 2.7, 0.09, 1.34, { foot: 0 });
+    b.paint("#e3d5b4", "london_gothic").glow(0.4).box(0, 2.17, 0, 2.3, 2.2, 1.14, { floors: 4, bay: 0.58, foot: 0.04 });
+    for (const y of [3.2, 4.33]) b.paint(MILK, "plain").glow(0.49).box(0, y, 0, 2.4, 0.09, 1.24, { foot: 0 });
+    for (const q of [-1, 1]) b.push().move(0, 4.42, q * 0.52).paint(GREY, "stone").glow(0.44).box(0, 0, 0, 0.8, 0.42, 0.14, { foot: 0 }).paint(LAMP, "plain").glow(1).box(0, 0.08, q * 0.072, 0.26, 0.3, 0.01, { foot: 0 }).paint(MILK, "plain").glow(0.44).gable(0, 0.42, 0, 0.8, 0.14, 0.42, { axis: "z", over: 0, wall: MILK }).pop();
     b.paint(ROOF, "slate").glow(0.08).hip(0, 4.42, 0, 2, 0.96, 1.45, { over: 0, ridge: 0.45 }); b.paint(GOLD, "plain").glow(0.6); for (const x of [-0.27, 0, 0.27]) b.box(x, 5.84, 0, 0.035, x ? 0.26 : 0.46, 0.035, { foot: 0 });
     for (const x of [-1.16, 1.16]) for (const z of [-0.56, 0.56]) { turret(b, x, z, 0.2, 4.75, 0.2, "#ead9b6", ROOF, 0.95, "stone", GOLD); b.paint(LAMP, "plain").glow(0.9).box(x, 4.4, z + 0.19, 0.06, 0.2, 0.02, { foot: 0 }).box(x + 0.19, 4.4, z, 0.02, 0.2, 0.06, { foot: 0 }); }
     b.pop();
     // Small gate towers on the banks.
-    b.push().move(s * E, 0, 0).turn(Math.PI / 2); b.push().move(0, 0.05, 0).paint(GREY, "stone").glow(0.12); gothicGate(b, 2.36, 1.72, 0.62, [0], 1.64, 0.9, 1.45); b.pop();
-    b.paint(MILK, "plain").glow(0.22).box(0, 1.77, 0, 2.46, 0.08, 0.72, { foot: 0 }); b.paint(ROOF, "slate").hip(0, 1.85, 0, 2.1, 0.56, 0.5, { over: 0 }); for (const x of [-1.1, 1.1]) turret(b, x, 0, 0, 2.02, 0.19, "#ead9b6", ROOF, 0.5, "stone", GOLD); b.pop();
+    b.push().move(s * E, 0, 0).turn(Math.PI / 2); b.push().move(0, 0.05, 0).paint(GREY, "stone").glow(0.36); gothicGate(b, 2.36, 1.72, 0.62, [0], 1.64, 0.9, 1.45); b.pop();
+    b.paint(MILK, "plain").glow(0.46).box(0, 1.77, 0, 2.46, 0.08, 0.72, { foot: 0 }); b.paint(ROOF, "slate").hip(0, 1.85, 0, 2.1, 0.56, 0.5, { over: 0 }); for (const x of [-1.1, 1.1]) turret(b, x, 0, 0, 2.02, 0.19, "#ead9b6", ROOF, 0.5, "stone", GOLD); b.pop();
   }
   // Two walkways high above the water, with a cross lattice and a row of lamps.
   for (const z of [-0.62, 0.62]) {
     const w = 2 * A - 1.1;
-    b.paint(SKY, "plain").glow(0.3).box(0, 3.34, z, w, 0.1, 0.34, { foot: 0 }); b.paint(MILK, "plain").glow(0.35).box(0, 3.8, z, w, 0.09, 0.38, { foot: 0 }); b.paint("#bfe0ee", "plain").glow(0.8).box(0, 3.44, z, w, 0.36, 0.2, { foot: 0 });
+    b.paint(SKY, "plain").glow(0.3).box(0, 3.34, z, w, 0.1, 0.34, { foot: 0 }); b.paint(MILK, "plain").glow(0.59).box(0, 3.8, z, w, 0.09, 0.38, { foot: 0 }); b.paint("#bfe0ee", "plain").glow(0.8).box(0, 3.44, z, w, 0.36, 0.2, { foot: 0 });
     b.paint(SKY, "plain").glow(0.3); for (let i = 0; i < 10; i++) { const x0 = -w / 2 + (w * i) / 10, x1 = x0 + w / 10; b.beam([x0, 3.44, z + 0.16], [x1, 3.8, z + 0.16], 0.035).beam([x0, 3.8, z + 0.16], [x1, 3.44, z + 0.16], 0.035); }
   }
   // Chains: deep blue-white bands that hang from the towers to the gates.
@@ -100,11 +107,11 @@ const towerBridge: ModelFn = (b) => {
   for (const s of [-1, 1]) for (const z of [-0.98, 0.98]) {
     const N = 11, X = (i: number) => A + 0.5 + ((E - A - 0.7) * i) / N, thick = (i: number) => 0.1 + 0.3 * Math.sin((Math.PI * i) / N);
     b.paint(SKY, "plain").glow(0.4).tube(curve(N, (t) => { const x = A + 0.5 + (E - A - 0.7) * t; return [s * x, lo(x), z] as V3; }), 0.055, 5);
-    b.paint(MILK, "plain").glow(0.4).tube(curve(N, (t) => { const i = t * N, x = X(i); return [s * x, lo(x) + thick(i), z] as V3; }), 0.045, 5);
-    for (let i = 0; i < N; i++) { b.paint(SKY, "plain").glow(0.3).beam([s * X(i), lo(X(i)) + (i % 2 ? thick(i) : 0), z], [s * X(i + 1), lo(X(i + 1)) + (i % 2 ? 0 : thick(i + 1)), z], 0.035); if (i) b.paint(MILK, "plain").glow(0.2).beam([s * X(i), lo(X(i)), z], [s * X(i), Y, z], 0.024); if (i % 2) b.paint(LAMP, "plain").glow(1).box(s * X(i), lo(X(i)) + thick(i) + 0.03, z, 0.05, 0.05, 0.05, { foot: 0 }); }
+    b.paint(MILK, "plain").glow(0.6).tube(curve(N, (t) => { const i = t * N, x = X(i); return [s * x, lo(x) + thick(i), z] as V3; }), 0.045, 5);
+    for (let i = 0; i < N; i++) { b.paint(SKY, "plain").glow(0.3).beam([s * X(i), lo(X(i)) + (i % 2 ? thick(i) : 0), z], [s * X(i + 1), lo(X(i + 1)) + (i % 2 ? 0 : thick(i + 1)), z], 0.035); if (i) b.paint(MILK, "plain").glow(0.44).beam([s * X(i), lo(X(i)), z], [s * X(i), Y, z], 0.024); if (i % 2) b.paint(LAMP, "plain").glow(1).box(s * X(i), lo(X(i)) + thick(i) + 0.03, z, 0.05, 0.05, 0.05, { foot: 0 }); }
   }
   // Blue railings and the seam where the road opens.
-  for (const z of [-0.93, 0.93]) { b.paint(SKY, "plain").glow(0.2); for (const [x0, x1] of [[-A + 0.65, A - 0.65], [A + 0.65, E - 0.35], [-E + 0.35, -A - 0.65]] as const) { b.box((x0 + x1) / 2, Y - 0.16, z, x1 - x0, 0.2, 0.06, { foot: 0 }); b.paint(MILK, "plain").glow(0.25).box((x0 + x1) / 2, Y + 0.17, z, x1 - x0, 0.04, 0.07, { foot: 0 }); b.paint(SKY, "plain").glow(0.2); for (let x = x0 + 0.1; x < x1; x += 0.3) b.box(x, Y + 0.04, z, 0.035, 0.14, 0.04, { foot: 0 }); } }
+  for (const z of [-0.93, 0.93]) { b.paint(SKY, "plain").glow(0.2); for (const [x0, x1] of [[-A + 0.65, A - 0.65], [A + 0.65, E - 0.35], [-E + 0.35, -A - 0.65]] as const) { b.box((x0 + x1) / 2, Y - 0.16, z, x1 - x0, 0.2, 0.06, { foot: 0 }); b.paint(MILK, "plain").glow(0.49).box((x0 + x1) / 2, Y + 0.17, z, x1 - x0, 0.04, 0.07, { foot: 0 }); b.paint(SKY, "plain").glow(0.2); for (let x = x0 + 0.1; x < x1; x += 0.3) b.box(x, Y + 0.04, z, 0.035, 0.14, 0.04, { foot: 0 }); } }
   // Curved ribs under the opening half.
   for (const z of [-0.86, 0.86]) for (const s of [-1, 1]) b.paint(SKY, "plain").glow(0.25).tube(curve(8, (t) => [s * (A - 0.8) * (1 - t), 0.02 + 0.26 * Math.sin((t * Math.PI) / 2), z] as V3), 0.05, 5);
 };

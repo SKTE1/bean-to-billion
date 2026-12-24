@@ -1,7 +1,8 @@
 import type { PropKind } from "@b2b/plan";
 import { lighten, mix, type MeshBuilder, type P2, type V3 } from "../mesh";
 import { hullShape } from "../props";
-import { clockFace, curve, flag, octo } from "../monuments/shapes";
+import { jack } from "../monuments/london";
+import { clockFace, curve, octo } from "../monuments/shapes";
 import type { CityStyle } from "./types";
 
 /** London: yellow and red brick with white frames, slate roofs full of chimneys, cream stucco, deep green parks, a silver river. */
@@ -15,13 +16,13 @@ const oval = (w: number, d: number, n = 24): P2[] => ring(1, n).map(([x, z]) => 
 /** Soft crown of leaves in few triangles: this is the greenest city of all. */
 function crown(b: MeshBuilder, x: number, y: number, z: number, r: number, c = LEAVES): void {
   const at = (a: number): P2 => [Math.cos(a) * r, Math.sin(a) * r * 0.86];
-  b.paint(mix(c[0], c[1], 0.12), "leaf").sway(0.8).lathe(x, y, z, [at(-1.2), at(-0.1)], 7); b.paint(mix(c[0], c[1], 0.52), "leaf").sway(0.8).lathe(x, y, z, [at(-0.1), at(0.8)], 7);
-  b.paint(c[1], "leaf").sway(0.8).cyl(x, y + Math.sin(0.8) * r * 0.86, z, Math.cos(0.8) * r, r * 0.24, { r2: 0.004, seg: 7, cap: false });
+  b.paint(mix(c[0], c[1], 0.12), "leaf").sway(0.8).lathe(x, y, z, [at(-1.2), at(-0.1)], 6); b.paint(mix(c[0], c[1], 0.52), "leaf").sway(0.8).lathe(x, y, z, [at(-0.1), at(0.8)], 6);
+  b.paint(c[1], "leaf").sway(0.8).cyl(x, y + Math.sin(0.8) * r * 0.86, z, Math.cos(0.8) * r, r * 0.24, { r2: 0.004, seg: 6, cap: false });
 }
 /** Chimney stack with a row of clay pots, its long side along z. */
 function stack(b: MeshBuilder, x: number, y: number, z: number, len: number, h: number, color: string): void {
   b.paint(color, "brick").box(x, y, z, 0.13, h, len, { foot: 0, skip: "bl" }); b.paint(lighten(color, 0.25), "plain").box(x, y + h, z, 0.17, 0.035, len + 0.04, { foot: 0, skip: "bl" });
-  b.paint(POT, "plain"); const n = Math.max(2, Math.round(len / 0.13)); for (let i = 0; i < n; i++) b.box(x, y + h + 0.03, z - len / 2 + ((i + 0.5) * len) / n, 0.06, 0.1, 0.06, { taper: 0.8, foot: 0, skip: "bl" });
+  b.paint(POT, "plain"); const n = Math.max(2, Math.min(3, Math.round(len / 0.16))); for (let i = 0; i < n; i++) b.box(x, y + h + 0.03, z - len / 2 + ((i + 0.5) * len) / n, 0.06, 0.1, 0.06, { taper: 0.8, foot: 0, skip: "bl" });
 }
 /** Portico facing +z: columns, beam and pediment. */
 function portico(b: MeshBuilder, x: number, z: number, w: number, h: number, n: number, y = 0): void {
@@ -30,7 +31,7 @@ function portico(b: MeshBuilder, x: number, z: number, w: number, h: number, n: 
 }
 /** Dome on a ring of columns with a lantern on top. */
 function drum(b: MeshBuilder, y: number, r: number, color: string, s = 1): void {
-  b.paint(STONE, "stone").glow(0.12).cyl(0, y, 0, r * 1.06, 0.3 * s, { seg: 20 }); b.paint("#d8c49c", "plain").glow(0.55).cyl(0, y + 0.3 * s, 0, r * 0.84, 0.72 * s, { seg: 16, cap: false });
+  b.paint(STONE, "stone").glow(0.32).cyl(0, y, 0, r * 1.06, 0.3 * s, { seg: 20 }); b.paint("#d8c49c", "plain").glow(0.55).cyl(0, y + 0.3 * s, 0, r * 0.84, 0.72 * s, { seg: 16, cap: false });
   b.paint(WHITE, "plain").glow(0.25); for (const [x, z] of ring(r * 0.98, 16)) b.cyl(x, y + 0.3 * s, z, 0.055 * s, 0.72 * s, { seg: 5, cap: false }); b.cyl(0, y + 1.02 * s, 0, r * 1.1, 0.1 * s, { seg: 20 }).cyl(0, y + 1.12 * s, 0, r * 0.93, 0.2 * s, { seg: 20 });
   b.paint(color, "metal").glow(0.22).lathe(0, y + 1.32 * s, 0, curve(7, (t) => [Math.cos(t * 1.42) * r * 0.92, Math.sin(t * 1.42) * r * 1.08, 0]).map((p) => [p[0], p[1]] as P2), 20, 16);
   const t = y + 1.32 * s + r * 1.05; b.paint(WHITE, "plain").glow(0.5).cyl(0, t, 0, r * 0.2, 0.42 * s, { seg: 8 }); b.paint(LAMP, "plain").glow(1).cyl(0, t + 0.08 * s, 0, r * 0.215, 0.2 * s, { seg: 8, cap: false });
@@ -45,7 +46,7 @@ const podium = (b: MeshBuilder, w: number, d: number) => { b.paint(STEEL, "londo
 const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: number }) => void>> = {
   tree: (b, { s, seed }) => {
     const h = 0.64 * s; b.paint("#8a7a62", "plain").cyl(0, 0, 0, 0.045 * s, h * 0.7, { seg: 4, cap: false });
-    crown(b, 0, h, 0, 0.39 * s); if (seed > 0.5) crown(b, 0.18 * s, h - 0.12 * s, 0.14 * s, 0.25 * s);
+    crown(b, 0, h, 0, 0.39 * s); if (seed > 0.62) crown(b, 0.18 * s, h - 0.12 * s, 0.14 * s, 0.25 * s);
   },
   tree2: (b, { s }) => { b.paint("#8a7a62", "plain").cyl(0, 0, 0, 0.05 * s, 0.4 * s, { seg: 4, cap: false }); crown(b, 0, 0.62 * s, 0, 0.35 * s, ["#5a8a3e", "#a9c860"]); crown(b, -0.03 * s, 0.94 * s, 0.02, 0.25 * s, ["#6c9a48", "#b6d06a"]); },
   // ── Towers in odd shapes: the City, the point across the river, the docks (3 × 3 units each) ──
@@ -75,10 +76,10 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: num
   },
   /** Splinters of glass that do not quite meet at the top. */
   x_shard: (b, p) => {
-    b.scale(p.s); podium(b, 2.9, 2.9); const H = 11.5, B = 1.28, T = 0.17;
+    b.scale(p.s); podium(b, 2.6, 2.6); const H = 12.4, B = 1.12, T = 0.06;
     for (let k = 0; k < 4; k++) { b.push().turn((k * Math.PI) / 2); const h = H - [0, 0.7, 0.35, 1][k]!, e = B + (T - B) * (h / H);
       b.paint(k % 2 ? "#b9dbe8" : "#d9edf3", "glass").quad([-B * 0.93, 0.42, B], [B * 0.93, 0.42, B], [e * 0.72, h, e], [-e * 0.8, h, e], [0, 0, 5, 36]); b.paint("#eaf6f9", "plain").glow(0.4).beam([B * 0.93, 0.42, B], [e * 0.72, h, e], 0.045, 0.03); b.pop(); }
-    b.paint("#7fb0c4", "glass_dark").box(0, 0.42, 0, 2 * B * 0.94, H - 1.9, 2 * B * 0.94, { floors: 30, bay: 0.5, taper: 0.27, foot: 0 }); b.paint("#fff1cc", "plain").glow(1).box(0, H - 1.9, 0, 0.42, 1.1, 0.42, { taper: 0.5, foot: 0 }); b.paint("#ff5b45", "plain").glow(1).box(0, H - 0.75, 0, 0.07, 0.07, 0.07, { foot: 0 });
+    b.paint("#7fb0c4", "glass_dark").box(0, 0.42, 0, 2 * B * 0.94, H - 2.4, 2 * B * 0.94, { floors: 32, bay: 0.5, taper: 0.22, foot: 0 }); b.paint("#fff1cc", "plain").glow(1).box(0, H - 2, 0, 0.34, 1.1, 0.34, { taper: 0.4, foot: 0 }); b.paint("#ff5b45", "plain").glow(1).box(0, H - 0.75, 0, 0.07, 0.07, 0.07, { foot: 0 });
   },
   /** Steel building that wears its pipes, stairs and lifts outside. */
   x_lift: (b, p) => {
@@ -93,25 +94,25 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: num
   },
   x_slab: (b, p) => {
     b.scale(p.s); podium(b, 2.7, 2.7); const n = 17 + Math.floor(p.seed * 8), h = n * 0.29; b.paint(p.seed > 0.5 ? "#d9ecf2" : "#b3cfd8", p.seed > 0.5 ? "glass" : "glass_dark").box(0, 0.42, 0, 2.05, h, 1.75, { floors: n, bay: 0.45, foot: 0, top: { color: "#c7cbc9", layer: "gravel" } });
-    b.paint(WHITE, "plain").glow(0.55); for (const s of [-1, 1]) b.box(s * 1.04, 0.42, 0, 0.1, h + 0.3, 1.8, { foot: 0 }); b.paint(["#5fa8d3", "#e2574a", "#58b08a"][Math.floor(p.seed * 3)]!, "plain").glow(1).box(0, 0.42 + h - 0.36, 0.89, 1.3, 0.26, 0.04, { foot: 0 });
+    b.paint(STEEL, "plain").glow(0.5); for (const x of [-1.03, 1.03]) for (const z of [-0.88, 0, 0.88]) b.box(x, 0.42, z, 0.09, h + 0.3, 0.09, { foot: 0 }); b.box(0, 0.42 + h + 0.24, 0, 2.15, 0.08, 1.85, { foot: 0 }); b.paint(["#5fa8d3", "#e2574a", "#58b08a"][Math.floor(p.seed * 3)]!, "plain").glow(1).box(0, 0.42 + h - 0.36, 0.89, 1.3, 0.26, 0.04, { foot: 0 });
   },
   // ── Sights ──
   /** The great cathedral: two west towers, cross-shaped nave, dome above everything. Its front looks along +x. */
   x_cathedral: (b) => {
     b.turn(Math.PI / 2); b.paint("#d9cfba", "paving").box(0, 0, 0.1, 3.9, 0.08, 6.4);
-    b.paint(STONE, "london_stucco").glow(0.08).box(0, 0.08, -0.1, 1.7, 1.5, 5.3, { floors: 3, bay: 0.55 }).box(0, 0.08, -0.45, 3.5, 1.5, 1.5, { floors: 3, bay: 0.55 });
+    b.paint(STONE, "london_stucco").glow(0.28).box(0, 0.08, -0.1, 1.7, 1.5, 5.3, { floors: 3, bay: 0.55 }).box(0, 0.08, -0.45, 3.5, 1.5, 1.5, { floors: 3, bay: 0.55 });
     b.paint(WHITE, "plain").glow(0.2).box(0, 1.58, -0.1, 1.8, 0.09, 5.4, { foot: 0 }).box(0, 1.58, -0.45, 3.6, 0.09, 1.6, { foot: 0 }); b.paint(LEAD, "metal").gable(0, 1.67, -0.1, 1.5, 5.1, 0.42, { axis: "z", over: 0, wall: STONE }).gable(0, 1.67, -0.45, 3.3, 1.3, 0.38, { axis: "x", over: 0, wall: STONE });
     b.push().move(0, 0, -0.45); drum(b, 1.7, 1.02, "#9fb3bd", 1.05); b.pop();
-    for (const s of [-1, 1]) { b.push().move(s * 0.98, 0, 2.55); b.paint(STONE, "london_stucco").glow(0.1).box(0, 0.08, 0, 0.72, 1.9, 0.72, { floors: 3, bay: 0.6 }); b.paint(WHITE, "plain").glow(0.25).box(0, 1.98, 0, 0.82, 0.08, 0.82, { foot: 0 }).cyl(0, 2.06, 0, 0.28, 0.62, { seg: 8 }); for (const [x, z] of ring(0.33, 8, 0.4)) b.cyl(x, 2.06, z, 0.035, 0.55, { seg: 5, cap: false }); b.paint(LAMP, "plain").glow(0.9).cyl(0, 2.2, 0, 0.29, 0.3, { seg: 8, cap: false }); b.paint(LEAD, "metal").dome(0, 2.68, 0, 0.3, 0.42, 10, 4); b.paint(GOLD, "plain").glow(0.8).ball(0, 3.16, 0, 0.06, 6, 4); b.pop(); }
+    for (const s of [-1, 1]) { b.push().move(s * 0.98, 0, 2.55); b.paint(STONE, "london_stucco").glow(0.3).box(0, 0.08, 0, 0.72, 1.9, 0.72, { floors: 3, bay: 0.6 }); b.paint(WHITE, "plain").glow(0.25).box(0, 1.98, 0, 0.82, 0.08, 0.82, { foot: 0 }).cyl(0, 2.06, 0, 0.28, 0.62, { seg: 8 }); for (const [x, z] of ring(0.33, 8, 0.4)) b.cyl(x, 2.06, z, 0.035, 0.55, { seg: 5, cap: false }); b.paint(LAMP, "plain").glow(0.9).cyl(0, 2.2, 0, 0.29, 0.3, { seg: 8, cap: false }); b.paint(LEAD, "metal").dome(0, 2.68, 0, 0.3, 0.42, 10, 4); b.paint(GOLD, "plain").glow(0.8).ball(0, 3.16, 0, 0.06, 6, 4); b.pop(); }
     portico(b, 0, 2.86, 1.2, 0.8, 6, 0.08); portico(b, 0, 2.72, 1.05, 0.5, 6, 1.1); b.paint(WHITE, "plain"); for (let i = 0; i < 3; i++) b.box(0, 0, 3.14 + i * 0.08, 2 - i * 0.1, 0.12 - i * 0.035, 0.1, { foot: 0 });
   },
   /** Old white keep with four caps inside a ring of walls. */
   x_castle: (b) => {
-    const W = "#e3d8c2"; b.paint(W, "stone").glow(0.12).box(0, 0, 0, 1.7, 1.7, 1.6, { foot: 0.1 }); b.paint("#5c6a78", "plain").glow(0.8); for (let i = 0; i < 3; i++) for (const y of [0.55, 1.1]) b.box(-0.5 + i * 0.5, y, 0.805, 0.11, 0.26, 0.012, { foot: 0 }).box(0.855, y, -0.45 + i * 0.45, 0.012, 0.26, 0.11, { foot: 0 });
+    const W = "#e3d8c2"; b.paint(W, "stone").glow(0.32).box(0, 0, 0, 1.7, 1.7, 1.6, { foot: 0.1 }); b.paint("#5c6a78", "plain").glow(0.8); for (let i = 0; i < 3; i++) for (const y of [0.55, 1.1]) b.box(-0.5 + i * 0.5, y, 0.805, 0.11, 0.26, 0.012, { foot: 0 }).box(0.855, y, -0.45 + i * 0.45, 0.012, 0.26, 0.11, { foot: 0 });
     const teeth = (x0: number, z0: number, x1: number, z1: number, y: number, s: number) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / s); for (let i = 0; i <= n; i++) b.box(x0 + ((x1 - x0) * i) / n, y, z0 + ((z1 - z0) * i) / n, 0.11, 0.1, 0.11, { foot: 0 }); };
     b.paint(W, "plain").glow(0.12); teeth(-0.8, 0.75, 0.8, 0.75, 1.7, 0.24); teeth(0.8, 0.75, 0.8, -0.75, 1.7, 0.24);
-    for (const x of [-0.85, 0.85]) for (const z of [-0.8, 0.8]) { b.paint(W, "stone").glow(0.14).cyl(x, 0, z, 0.23, 2.15, { seg: 9 }); b.paint("#7d93a0", "metal").glow(0.15).lathe(x, 2.15, z, [[0.25, 0], [0.24, 0.12], [0.12, 0.27], [0.02, 0.36]], 9); b.paint(GOLD, "plain").glow(0.6).box(x, 2.48, z, 0.03, 0.24, 0.03, { foot: 0 }); }
-    flag(b, 0, 1.7, 0, 1, 0.5, [RED, "#fbf4e8", "#2c4f8f"]);
+    for (const x of [-0.85, 0.85]) for (const z of [-0.8, 0.8]) { b.paint(W, "stone").glow(0.34).cyl(x, 0, z, 0.23, 2.15, { seg: 9 }); b.paint("#7d93a0", "metal").glow(0.15).lathe(x, 2.15, z, [[0.25, 0], [0.24, 0.12], [0.12, 0.27], [0.02, 0.36]], 9); b.paint(GOLD, "plain").glow(0.6).box(x, 2.48, z, 0.03, 0.24, 0.03, { foot: 0 }); }
+    jack(b, 0, 1.7, 0, 1, 0.5);
     // Curtain wall with round towers, gate towards the river.
     const w = 2.3; for (const s of [-1, 1]) { b.paint("#cfc2a8", "stone").glow(0.06).box(0, 0, s * w, 2 * w, 0.62, 0.16).box(s * w, 0, 0, 0.16, 0.62, 2 * w); b.paint("#cfc2a8", "plain"); teeth(-w, s * w, w, s * w, 0.62, 0.34); teeth(s * w, -w, s * w, w, 0.62, 0.34); }
     for (const [x, z] of [[-w, w], [w, w], [w, -w], [-w, -w], [0.45, w], [-0.45, w]] as const) { b.paint("#d6caaf", "stone").glow(0.1).cyl(x, 0, z, 0.32, 0.95, { seg: 9 }); b.paint("#d6caaf", "plain"); for (const [p, q] of ring(0.27, 6)) b.box(x + p, 0.95, z + q, 0.1, 0.1, 0.1, { foot: 0 }); }
@@ -119,9 +120,9 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: num
   },
   /** Royal palace: long pale front, gilded gates, and the white memorial on a round basin. */
   x_palace: (b) => {
-    b.push().move(0, 0, -1.3); b.paint("#f1e6cc", "london_stucco").glow(0.08).box(0, 0, 0, 5, 1.32, 1.3, { floors: 3, bay: 0.4 }); b.paint(WHITE, "plain").glow(0.22).box(0, 1.32, 0, 5.1, 0.12, 1.4, { foot: 0, top: { color: "#b7bcbd", layer: "metal" } });
-    b.paint("#f1e6cc", "london_stucco").glow(0.1); for (const x of [-2.15, 0, 2.15]) b.box(x, 0, 0.62, 0.95, 1.4, 0.22, { floors: 3, bay: 0.48 }); b.pop(); for (const x of [-2.15, 0, 2.15]) portico(b, x, -0.52, 0.86, 0.72, 4, 0.5);
-    flag(b, 0, 0.14, -1.4, 2.4, 0.6, [RED, "#fbf4e8", "#2c4f8f"]); b.paint(LAMP, "plain").glow(1); for (const x of [-2.15, 0, 2.15]) b.box(x, 0.05, -0.55, 0.24, 0.36, 0.012, { foot: 0 });
+    b.push().move(0, 0, -1.3); b.paint("#f1e6cc", "london_stucco").glow(0.28).box(0, 0, 0, 5, 1.32, 1.3, { floors: 3, bay: 0.4 }); b.paint(WHITE, "plain").glow(0.22).box(0, 1.32, 0, 5.1, 0.12, 1.4, { foot: 0, top: { color: "#b7bcbd", layer: "metal" } });
+    b.paint("#f1e6cc", "london_stucco").glow(0.3); for (const x of [-2.15, 0, 2.15]) b.box(x, 0, 0.62, 0.95, 1.4, 0.22, { floors: 3, bay: 0.48 }); b.pop(); for (const x of [-2.15, 0, 2.15]) portico(b, x, -0.52, 0.86, 0.72, 4, 0.5);
+    jack(b, 0, 0.14, -1.4, 2.4, 0.6); b.paint(LAMP, "plain").glow(1); for (const x of [-2.15, 0, 2.15]) b.box(x, 0.05, -0.55, 0.24, 0.36, 0.012, { foot: 0 });
     // Railings in a wide arc.
     const rail = curve(26, (t) => { const a = Math.PI * t; return [Math.cos(a) * 2.45, 0.24, -0.3 + Math.sin(a) * 1.05]; }); b.paint(DARK, "plain").tube(rail, 0.018, 4).tube(rail.map(([x, , z]) => [x, 0.06, z] as V3), 0.018, 4); for (const [i, [x, , z]] of rail.entries()) { b.paint(i % 4 ? DARK : WHITE, "plain").box(x, 0, z, i % 4 ? 0.02 : 0.1, 0.3, i % 4 ? 0.02 : 0.1, { foot: 0 }); if (i % 4 === 0) b.paint(GOLD, "plain").glow(0.8).box(x, 0.3, z, 0.07, 0.07, 0.07, { foot: 0 }); }
     b.push().move(0, 0, 1.85); b.paint(WHITE, "stone").cyl(0, 0, 0, 0.92, 0.12, { seg: 22, capColor: "#8fc3cf" }); b.paint(WHITE, "stone").glow(0.2).cyl(0, 0.1, 0, 0.5, 0.14, { seg: 16 }).box(0, 0.24, 0, 0.42, 0.75, 0.42, { taper: 0.7 }); b.paint(GOLD, "plain").glow(0.7).lathe(0, 0.99, 0, [[0.1, 0], [0.07, 0.2], [0.06, 0.34], [0.001, 0.44]], 7).box(0.12, 1.2, 0, 0.26, 0.05, 0.03, { foot: 0 });
@@ -176,9 +177,9 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: num
   },
   /** The admiral on his column between four lions. */
   x_column: (b) => {
-    b.paint("#d8ccb6", "stone").cyl(0, 0, 0, 0.95, 0.07, { seg: 24 }).box(0, 0.07, 0, 1, 0.1, 1).box(0, 0.17, 0, 0.6, 0.5, 0.6, { taper: 0.92 }); b.paint(STONE, "stone").glow(0.2).cyl(0, 0.67, 0, 0.17, 2.9, { r2: 0.14, seg: 10 }); b.paint("#a98a55", "plain").glow(0.3).box(0, 3.55, 0, 0.42, 0.14, 0.42, { foot: 0 });
+    b.paint("#d8ccb6", "stone").cyl(0, 0, 0, 0.95, 0.07, { seg: 24 }).box(0, 0.07, 0, 1, 0.1, 1).box(0, 0.17, 0, 0.6, 0.5, 0.6, { taper: 0.92 }); b.paint(STONE, "stone").glow(0.4).cyl(0, 0.67, 0, 0.17, 2.9, { r2: 0.14, seg: 10 }); b.paint("#a98a55", "plain").glow(0.3).box(0, 3.55, 0, 0.42, 0.14, 0.42, { foot: 0 });
     b.paint(STONE, "plain").glow(0.4).lathe(0, 3.69, 0, [[0.1, 0], [0.12, 0.16], [0.07, 0.34], [0.09, 0.42], [0.05, 0.52], [0.001, 0.6]], 7).box(0, 4.2, 0, 0.24, 0.05, 0.08, { foot: 0 });
-    for (let k = 0; k < 4; k++) { b.push().turn(Math.PI / 4 + (k * Math.PI) / 2).move(0, 0, 0.92); b.paint("#d8ccb6", "stone").box(0, 0, 0, 0.3, 0.2, 0.56); b.paint("#4c4a48", "plain").box(0, 0.2, -0.02, 0.17, 0.14, 0.42, { foot: 0 }).box(0, 0.3, 0.14, 0.15, 0.16, 0.14, { foot: 0 }).box(0, 0.2, 0.24, 0.19, 0.06, 0.14, { foot: 0 }); b.pop(); }
+    for (let k = 0; k < 4; k++) { b.push().turn(Math.PI / 4 + (k * Math.PI) / 2).move(0, 0, 0.92); b.paint("#d8ccb6", "stone").box(0, 0, 0, 0.3, 0.2, 0.56); b.paint("#7a6c58", "plain").box(0, 0.2, -0.02, 0.17, 0.14, 0.42, { foot: 0 }).box(0, 0.3, 0.14, 0.15, 0.16, 0.14, { foot: 0 }).box(0, 0.2, 0.24, 0.19, 0.06, 0.14, { foot: 0 }); b.pop(); }
   },
   /** Bent corner of the shopping street, full of moving lights. No words, only colour. */
   x_lights: (b, p) => {
@@ -190,7 +191,7 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: num
   x_terrace: (b, p) => {
     const w = 1.56, d = 1.1, h = 1.56, c = p.seed > 0.5 ? "#f2e7cf" : "#eedfc2";
     for (const s of [0, 1]) { b.push().turn(s * Math.PI); b.paint(["#2f5f52", "#7c2f35", "#33415f", "#4a3a5c"][Math.floor(p.seed * 39) % 4]!, "london_pub").box(0, 0, 0, w, 0.42, d, { floors: 1, bay: 0.52, skip: "rlb", open: true }); b.paint(c, "london_stucco").box(0, 0.42, 0, w, h - 0.42, d, { floors: 4, bay: 0.39, skip: "rlb", foot: 0, open: true }); b.pop(); }
-    b.paint(c, "stucco").box(0, 0, 0, w, h, d, { skip: "fb", open: true }); b.paint(WHITE, "plain").glow(0.12).box(0, h, 0, w, 0.09, d + 0.12, { foot: 0 }).box(0, 0.4, 0, w, 0.05, d + 0.08, { foot: 0 });
+    b.paint(c, "london_stucco").box(0, 0, 0, w, h, d, { floors: 5, bay: 0.37, skip: "fb", open: true }); b.paint(WHITE, "plain").glow(0.12).box(0, h, 0, w, 0.09, d + 0.12, { foot: 0 }).box(0, 0.4, 0, w, 0.05, d + 0.08, { foot: 0 });
     b.paint(SLATE, "slate").box(0, h + 0.09, 0, w, 0.36, d, { taper: 1, foot: 0, open: true, skip: "fb" }).quad([-w / 2, h + 0.09, d / 2], [w / 2, h + 0.09, d / 2], [w / 2, h + 0.45, d / 4], [-w / 2, h + 0.45, d / 4], [0, 0, w, 0.45]).quad([w / 2, h + 0.09, -d / 2], [-w / 2, h + 0.09, -d / 2], [-w / 2, h + 0.45, -d / 4], [w / 2, h + 0.45, -d / 4], [0, 0, w, 0.45]).box(0, h + 0.44, 0, w, 0.02, d / 2, { foot: 0 });
     b.paint(WHITE, "plain"); for (const x of [-0.42, 0, 0.42]) b.box(x, h + 0.12, d / 2 - 0.12, 0.2, 0.24, 0.16, { foot: 0 }).box(x, h + 0.12, -d / 2 + 0.12, 0.2, 0.24, 0.16, { foot: 0 }); stack(b, -w / 2 + 0.1, h + 0.4, 0, 0.5, 0.3, STOCK);
   },
@@ -209,7 +210,7 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: { s: number; seed: num
   },
   x_warship: (b) => {
     b.move(0, -0.28, 0); hullShape(b, 4.6, 0.72, 0.36, "#9fb0ba", "#5d7080"); b.paint("#b9c6cc", "bands").box(0, 0.36, 0.2, 0.42, 0.36, 1.2, { floors: 2, bay: 0.25 }).box(0, 0.72, 0.3, 0.32, 0.2, 0.5, { floors: 1, bay: 0.2 }); b.paint("#8fa1ab", "plain"); for (const z of [0, -0.62]) b.cyl(0, 0.6, z, 0.11, 0.52, { seg: 8, capColor: DARK });
-    for (const [z, s] of [[1.25, 1], [0.95, 1], [-1.35, -1]] as const) { b.paint("#a9b8c0", "plain").box(0, 0.36 + (z === 0.95 ? 0.12 : 0), z, 0.3, 0.15, 0.28, { taper: 0.85, foot: 0 }); for (const x of [-0.07, 0.07]) b.beam([x, 0.46 + (z === 0.95 ? 0.12 : 0), z], [x, 0.52 + (z === 0.95 ? 0.12 : 0), z + s * 0.42], 0.035); } b.paint("#8fa1ab", "plain").box(0, 0.9, 0.2, 0.04, 0.95, 0.04, { foot: 0 }).box(0, 1.45, 0.2, 0.36, 0.03, 0.03, { foot: 0 }); flag(b, 0, 0.36, -2.05, 0.5, 0.3, [RED, "#fbf4e8", "#2c4f8f"]);
+    for (const [z, s] of [[1.25, 1], [0.95, 1], [-1.35, -1]] as const) { b.paint("#a9b8c0", "plain").box(0, 0.36 + (z === 0.95 ? 0.12 : 0), z, 0.3, 0.15, 0.28, { taper: 0.85, foot: 0 }); for (const x of [-0.07, 0.07]) b.beam([x, 0.46 + (z === 0.95 ? 0.12 : 0), z], [x, 0.52 + (z === 0.95 ? 0.12 : 0), z + s * 0.42], 0.035); } b.paint("#8fa1ab", "plain").box(0, 0.9, 0.2, 0.04, 0.95, 0.04, { foot: 0 }).box(0, 1.45, 0.2, 0.36, 0.03, 0.03, { foot: 0 }); jack(b, 0, 0.36, -2.05, 0.5, 0.3);
   },
   x_clipper: (b) => { b.move(0, -0.28, 0); hullShape(b, 1.9, 0.5, 0.17, "#f4f2ea", "#2f5d9a"); b.paint("#cfe4ec", "bands").box(0, 0.17, -0.1, 0.42, 0.2, 1.25, { floors: 1, bay: 0.2 }); b.paint("#2f5d9a", "plain").box(0, 0.37, -0.1, 0.45, 0.03, 1.3, { foot: 0 }); b.paint(WHITE, "plain").box(0, 0.4, 0.2, 0.26, 0.1, 0.3, { foot: 0 }); },
   /** Slim steel footbridge with low side cables that spread like wings. It crosses along z. */
