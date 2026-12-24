@@ -74,7 +74,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
         {step === 0 && <>
           <div className="spot-facts">
             <div className="wide"><Icon name="walk" size={26} /><span><b>{passers.toLocaleString("en-US")}</b><small>people walk past every day</small></span></div>
-            <div><b>{usd0(Math.round((listing.rentPerWeek * 52) / 12))}</b><small>rent a month</small></div>
+            <div><b>{usd0(listing.rentPerWeek)}</b><small>rent a week</small></div>
             <div><b>{rivalCount(game, d.id)}</b><small>{chains ? `rivals, ${chains} from chains` : "rival cafés nearby"}</small></div>
             <div><b>{listing.sizeM2} m²</b><small>room for {max} seats</small></div>
             <div><b>{pct(listing.visibility)}</b><small>easy to see</small></div>

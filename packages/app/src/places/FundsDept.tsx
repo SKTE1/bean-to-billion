@@ -1,3 +1,4 @@
+import { weekly } from "../lib/format";
 import { useState, type ReactNode } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
@@ -41,7 +42,7 @@ function LaunchCard() {
   return (
     <div className="card">
       <Head icon="fund" tone="blue">Raise {n ? "your next fund" : "your first fund"}</Head>
-      <Glance tone="blue" items={[{ label: "The fund", value: usdShort(q.size), sub: `${usdShort(q.fromOthers)} from others` }, { label: "You put in", value: usdShort(q.yourCommit), sub: `of ${usdShort(cash)}` }, { label: "You earn", value: usdShort(q.feePerYear), tone: "pos", sub: "a year in fees" }]} />
+      <Glance tone="blue" items={[{ label: "The fund", value: usdShort(q.size), sub: `${usdShort(q.fromOthers)} from others` }, { label: "You put in", value: usdShort(q.yourCommit), sub: `of ${usdShort(cash)}` }, { label: "You earn", value: usdShort(weekly(q.feePerYear)), tone: "pos", sub: "a week in fees" }]} />
       <Seg value={commit} onPick={setCommit} label="Your own part" options={FUND_COMMITS.map((c) => [c, `${Math.round(c * 100)}%`])} />
       <Plan s={settings} set={(p) => setSettings({ ...settings, ...p })} />
       <button className="btn primary" onClick={() => { if (confirm(`Raise a ${usdShort(q.size)} fund? Your company puts in ${usdShort(q.yourCommit)}.`)) act({ type: "launchFund", commit, settings, city }); }}>Raise {usdShort(q.size)}<span className="btn-sub">{usdShort(q.yourCommit)} of it from you</span></button>

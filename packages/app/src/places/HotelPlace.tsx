@@ -11,7 +11,7 @@ import { AmountPicker } from "../components/AmountPicker";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
-import { pct, usd0 } from "../lib/format";
+import { pct, usd0, weekly } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { BuildingDrawing } from "./drawing";
@@ -100,13 +100,13 @@ export function ForecastCard({ profit, yieldPct, good, low, payback, curve, rows
     <div className="card">
       <Head icon="chart" tone="green">What it brings</Head>
       <div className="facts">
-        <div className="fact"><small>Profit a year</small><b className={goodBad(profit)}>{usdShort(profit)}</b></div>
+        <div className="fact"><small>Profit a week</small><b className={goodBad(profit)}>{usdShort(profit)}</b></div>
         <div className="fact"><small>Yield on all you pay</small><b className={yieldPct >= good ? "pos" : yieldPct < low ? "neg" : "warn"}>{perCent(yieldPct)}</b></div>
         <div className="fact"><small>Earned back in</small><b>{Number.isFinite(payback) ? `${payback.toFixed(0)} years` : "never"}</b></div>
       </div>
       <small className="muted">Your cash in this project over 12 years{even > 0 ? `; back above zero after ${Math.round((even + 1) / 4)}` : ""}</small>
       <LineChart height={120} from={0} series={[{ name: "Cash", color: "var(--teal)", points: curve.map((c, i) => [(i + 1) / 4, c] as const) }]} format={usdShort} label={(x) => `year ${Math.max(0, Math.round(x))}`} />
-      <details><summary>The sums for one year</summary><Facts rows={rows} /><p className="tiny muted">{note}</p></details>
+      <details><summary>The sums for one week</summary><Facts rows={rows} /><p className="tiny muted">{note}</p></details>
     </div>
   );
 }
@@ -120,7 +120,7 @@ function Designer({ h }: { h: Hotel }) {
   const first = Math.round(f.total * 0.2), missing = STARS[stars].expects.filter((x) => !facilities.includes(x)), index = CITIES[h.city].constructionIndex;
   return (
     <section className="stack">
-      <div className="pg-sticky"><BuildingDrawing kind="hotel" floors={floors} level={stars - 1} extras={facilities} stars={stars}><span>{f.rooms} rooms</span><span>{usdShort(f.total)}</span><span className={goodBad(f.profitYear)}>{usdShort(f.profitYear)} a year</span></BuildingDrawing></div>
+      <div className="pg-sticky"><BuildingDrawing kind="hotel" floors={floors} level={stars - 1} extras={facilities} stars={stars}><span>{f.rooms} rooms</span><span>{usdShort(f.total)}</span><span className={goodBad(f.profitYear)}>{usdShort(weekly(f.profitYear))} a week</span></BuildingDrawing></div>
       <h3>Stars</h3>
       <Picks value={stars} onPick={setStars} options={STAR_IDS.map((st) => ({ id: st, label: STARS[st].label.replace(/^.★ /, ""), sub: <><Stars n={st} size={11} /><br />{usd0(baseAdr({ ...h, stars: st }, game))} a night{st === best ? <><br /><b className="pos">best here</b></> : null}</> }))} />
       <p className="small muted">{STARS[stars].text}</p>
@@ -137,8 +137,8 @@ function Designer({ h }: { h: Hotel }) {
         <DemandBar label="Demand" d={f.demand} /><p className="tiny muted">{sentence(f.demand.why)}</p>
         <div className="sharebar"><i style={{ width: pct(f.demand.leisure), background: "var(--rose)" }} /><i style={{ width: pct(f.demand.business), background: "var(--blue)" }} /></div>
         <div className="share-legend small"><span><i style={{ background: "var(--rose)" }} />Visitors {pct(f.demand.leisure)}: pool, bar, spa</span><span><i style={{ background: "var(--blue)" }} />Business {pct(f.demand.business)}: gym, meetings</span></div></div>
-      <ForecastCard profit={f.profitYear} yieldPct={f.yieldPct} good={0.065} low={0.04} payback={f.paybackYears} curve={f.curve} note="A normal year at today's demand, without loans. The first year is quieter."
-        rows={[[`Rooms, ${pct(f.occupancy)} full at ${usd0(f.adr)}`, usd0(f.roomRevenueYear)], ["Restaurant, bar, spa", usd0(f.extraYear)], [`About ${f.staff} staff, upkeep, fees`, usd0(-f.costsYear)], ["Wear of the building", usd0(-f.depreciationYear)], ["Tax", usd0(-f.taxYear)], [<b key="p">Profit</b>, usd0(f.profitYear), goodBad(f.profitYear)]]} />
+      <ForecastCard profit={weekly(f.profitYear)} yieldPct={f.yieldPct} good={0.065} low={0.04} payback={f.paybackYears} curve={f.curve} note="An average week at today's demand, without loans. The first year is quieter."
+        rows={[[`Rooms, ${pct(f.occupancy)} full at ${usd0(f.adr)}`, usd0(weekly(f.roomRevenueYear))], ["Restaurant, bar, spa", usd0(weekly(f.extraYear))], [`About ${f.staff} staff, upkeep, fees`, usd0(-weekly(f.costsYear))], ["Wear of the building", usd0(-weekly(f.depreciationYear))], ["Tax", usd0(-weekly(f.taxYear))], [<b key="p">Profit</b>, usd0(weekly(f.profitYear)), goodBad(f.profitYear)]]} />
       <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.facilities > 0 && ["Facilities", usdShort(f.facilities)], [<b key="t">To build</b>, usd0(f.total)], ["Takes", `about ${f.weeks} weeks`], ["The land did cost", usdShort(h.landCost)]]} />
         <label className="field">Name<input value={name} onChange={(ev) => setName(ev.target.value)} maxLength={40} /></label></div>
       {f.rooms < 10 && <div className="bank-warn"><Icon name="warning" size={18} /><span>Too small for a hotel: add floors.</span></div>}

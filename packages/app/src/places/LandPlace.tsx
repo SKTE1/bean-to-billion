@@ -4,7 +4,7 @@ import { CITIES, KINDS, LAYOUTS, LAYOUTS_FOR, TRANSFER_TAX, demandFor, designFor
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { SightNote } from "../components/SightNote";
-import { usd0 } from "../lib/format";
+import { usd0, weekly } from "../lib/format";
 import { Icon, type Tone } from "../ui/Icon";
 import { BuyHotelLand, hotelIdeas } from "./HotelPlace";
 import { DemandCard, KIND_LOOK } from "./PropertyPlace";
@@ -42,9 +42,9 @@ function Ideas({ plot }: { plot: LandPlot }) {
   ).sort((a, b) => b.y - a.y);
   return (
     <div className="card">
-      <Head icon="bulb" tone="gold">What it could earn a year</Head>
-      <div className="lines pg-in">{ideas.map((x, i) => <Item key={x.name} icon={x.icon} tone={x.tone} title={<>{x.name}{i === 0 && x.profit > 0 && <> <span className="badge good">Best</span></>}</>} sub={x.sub} right={<span className={goodBad(x.profit)}>{usdShort(x.profit)}</span>} note={`${(x.y * 100).toFixed(1)}% yield`} />)}</div>
-      <p className="tiny muted">Yield is the profit as a part of all you pay. {hotel ? "Simple designs of 7 floors" : "Simple designs of 6 floors, malls 2"}; you draw your own after buying.</p>
+      <Head icon="bulb" tone="gold">What it could earn a week</Head>
+      <div className="lines pg-in">{ideas.map((x, i) => <Item key={x.name} icon={x.icon} tone={x.tone} title={<>{x.name}{i === 0 && x.profit > 0 && <> <span className="badge good">Best</span></>}</>} sub={x.sub} right={<span className={goodBad(x.profit)}>{usdShort(weekly(x.profit))}</span>} note={`${(x.y * 100).toFixed(1)}% yield`} />)}</div>
+      <p className="tiny muted">Yield is the profit of a year as a part of all you pay. {hotel ? "Simple designs of 7 floors" : "Simple designs of 6 floors, malls 2"}; you draw your own after buying.</p>
     </div>
   );
 }

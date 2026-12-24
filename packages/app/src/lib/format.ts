@@ -1,6 +1,8 @@
 import { formatUSD, type Cents } from "@b2b/engine";
 
 export const usd = (c: Cents) => formatUSD(c);
+/** The game counts in weeks: an amount for a whole year, as the player sees it. */
+export const weekly = (year: Cents): Cents => Math.round(year / 52);
 export const usdShort = (c: Cents) => formatUSD(c, { compact: true });
 export const usd0 = (c: Cents) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
