@@ -128,6 +128,10 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
 
   // ── Opportunities ──
+  if (s.tidy) {
+    const n = s.tidy.list.length;
+    out.push({ id: "tidy", priority: "opportunity", icon: "🧹", title: n === 1 ? "One place you had better close" : `${n} places you had better close`, text: `They stand too close to your others and take their guests. ${n === 1 ? "Closing it" : "Closing them"} brings $${Math.round(s.tidy.list.reduce((a, x) => a + x.takes - x.own, 0) / 100).toLocaleString("en-US")} a week.`, link: { kind: "office", dept: "growth" } });
+  }
   for (const p of s.proposals ?? []) {
     out.push({ id: `prop:${p.id}`, priority: "opportunity", icon: "🚀", title: p.title ?? "Expansion proposal", text: p.note, link: { kind: "office", dept: "growth" }, proposalId: p.id });
   }

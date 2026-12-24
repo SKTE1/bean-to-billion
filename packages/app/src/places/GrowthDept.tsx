@@ -7,6 +7,7 @@ import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
 import { planMoney } from "../lib/group";
+import { TidyCard } from "./office/TidyCard";
 import { brief, KV, Locked, Look, plural, Section, signedShort, Sure, weeks } from "./office/parts";
 
 const TIERS: GrowthTier[] = ["junior", "senior", "partner"];
@@ -29,6 +30,7 @@ export function GrowthDept() {
         </div>
       ) : <Look tone="green" icon="compass" label="Your growth advisor" value="Nobody yet" note="An advisor looks for new cafés, better machines and rooms for the ones you have, cities, restaurants, buildings and hotels, and brings you the best plan with its costs and earnings." />}
 
+      <TidyCard />
       {go && <Section title="Plans on the table" note={plans.length ? plural(plans.length, "plan") : undefined} i={1}>
         {plans.map((p) => <Plan key={p.id} p={p} />)}
         {plans.length === 0 && <div className="wr-card"><div className="empty"><Icon name="map" size={36} /><b>Out scouting</b>{go.name.split(" ")[0]} walks the streets of your cities. A plan lands here and on your desk.</div></div>}

@@ -145,3 +145,14 @@ Every country pays back in about three years in normal weather when you roast al
 ## Offers for a company you put up for sale (v0.32.0)
 
 400 tries of a year per company (`away3`): the first offer comes after 3 weeks (9 at the slow end) for hotels, properties and restaurants, and is about 103% of the value. For a lab it takes 5 weeks (16) and is about 113%. Waiting a whole year brings the best offer to 125% and 133%.
+
+## Following the clean-up (v0.32.2, 2026-12-24)
+
+Measured on a test game with 129 restaurants (30 bistros in one district) and 123 cafés, 40 weeks later, average of the last 26 weeks:
+
+| | restaurants | they earn a week | cafés earn a week |
+|---|---|---|---|
+| keep all | 129 | $925K | $461K |
+| follow the advice (66 restaurants, 5 cafés closed) | 63 | $1,284K | $485K |
+
+`ordinaryProfit` against what the restaurants really earned: within 12% each time. After a year of saying yes to every café and restaurant plan of the new advisor (three test games, 48 places opened) `tooMany` finds nothing to close.

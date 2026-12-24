@@ -145,7 +145,10 @@ const DINNER_RATE = 0.045;
 const RIVALS = 8;
 /** Your own restaurants in the same district fish in the same pond: one of the same kind counts fully, another kind for half. */
 export const ownNearby = (s: GameState, r: Pick<Restaurant, "id" | "districtId" | "concept">): number =>
-  Object.values(s.restaurants ?? {}).reduce((a, x) => a + (x.id !== r.id && x.districtId === r.districtId && x.status === "open" ? (x.concept === r.concept ? 1 : 0.5) : 0), 0);
+  nearIn(Object.values(s.restaurants ?? {}).filter((x) => x.status === "open" && x.districtId === r.districtId), r);
+/** The same count for any list of restaurants of one district. */
+export const nearIn = (street: Pick<Restaurant, "id" | "concept">[], r: Pick<Restaurant, "id" | "concept">): number =>
+  street.reduce((a, x) => a + (x.id === r.id ? 0 : x.concept === r.concept ? 1 : 0.5), 0);
 const HOURS = { lunch: 4, dinner: 5, prep: 3 };
 const STAFF_WEEK_HOURS = 40;
 const DEPRECIATION_WEEKS = 520;
@@ -221,11 +224,34 @@ export function restaurantCost(l: Pick<Listing, "city" | "sizeM2" | "rentPerWeek
   return { fitout, kitchen: kit, deposit, total: fitout + kit, grandTotal: fitout + kit + deposit };
 }
 
+/** The four seasons, to look past a busy or a quiet one. */
+const SEASONS = [0, 13, 26, 39];
+/** No luck, good or bad. */
+const CALM = { normal: (mean = 0) => mean } as Rng;
+
+/**
+ * What a restaurant of yours earns in an ordinary week with `near` of your own around it: over the four
+ * seasons, staffed to the advice, and known in its area if it is still new. Nothing in the game changes.
+ */
+export function ordinaryProfit(s: GameState, r: Restaurant, near: number): Cents {
+  const young = r.history.length < 52, who = r.chef ?? { id: "c", name: "", skill: 0.55, style: r.cuisine, salaryWeek: chefSalary(r.city, 0.55), fame: 0 };
+  let sum = 0;
+  for (const w of SEASONS) {
+    const at = { ...s, week: s.week + w }, x: Restaurant = { ...r, chef: { ...who }, ...(young ? { awareness: Math.max(0.7, r.awareness) } : {}), ...(r.reviewCount > 10 ? {} : { rating: 4.1, reviewCount: 60 }) };
+    const need = recommendedStaff(x, expectedCovers(x, at, near));
+    x.cooks = need.cooks; x.waiters = need.waiters;
+    sum += simulateRestaurantWeek(at, x, { ledger: emptyLedger(), quarterPnl: {} } as unknown as Entity, CALM, {}, near).profit;
+  }
+  return Math.round(sum / SEASONS.length);
+}
+
 /**
  * What a restaurant would earn a week once established (known to 70% of the area, a decent
  * head chef, staffed to the advice), for planning. Runs one quiet week on a scratch copy.
+ * Your own places nearby count too, also the ones still being built, and `takes` is what those
+ * places would earn less because of the new one.
  */
-export function restaurantEstimate(s: GameState, l: Listing, x: Omit<RestaurantSetup, "listingId" | "name">): { weeklyProfit: Cents; covers: number; upfront: Cents } {
+export function restaurantEstimate(s: GameState, l: Listing, x: Omit<RestaurantSetup, "listingId" | "name">): { weeklyProfit: Cents; covers: number; upfront: Cents; takes: Cents } {
   const cost = restaurantCost(l, x.concept, x.kitchen, x.decor);
   const r: Restaurant = {
     id: "estimate", ownerId: "estimate", name: "", city: l.city, districtId: l.districtId, lot: l.lot, address: l.address, sizeM2: l.sizeM2, visibility: l.visibility,
@@ -234,11 +260,13 @@ export function restaurantEstimate(s: GameState, l: Listing, x: Omit<RestaurantS
     chef: { id: "c", name: "", skill: 0.55, style: x.cuisine, salaryWeek: chefSalary(l.city, 0.55), fame: 0 }, gm: null, cooks: 1, waiters: 1,
     marketingPerWeek: 0, capex: cost.total, depreciated: 0, awareness: 0.7, rating: 4.1, reviewCount: 60, guideStars: 0, history: [],
   };
-  const need = recommendedStaff(r, expectedCovers(r, s));
+  const street = Object.values(s.restaurants ?? {}).filter((y) => y.districtId === l.districtId && y.status !== "closed"), near = nearIn(street, r);
+  const need = recommendedStaff(r, expectedCovers(r, s, near));
   r.cooks = need.cooks; r.waiters = need.waiters;
   const scratch = { ledger: emptyLedger(), quarterPnl: {} } as unknown as Entity;
-  const k = simulateRestaurantWeek(s, r, scratch, Rng.fromSeed(s.seed, `rest-est:${l.id}`), {});
-  return { weeklyProfit: k.profit, covers: Math.round(k.covers / 7), upfront: cost.grandTotal };
+  const k = simulateRestaurantWeek(s, r, scratch, Rng.fromSeed(s.seed, `rest-est:${l.id}`), {}, near);
+  const takes = street.reduce((a, y) => a + Math.max(0, ordinaryProfit(s, y, nearIn(street, y)) - ordinaryProfit(s, y, nearIn([...street, r], y))), 0);
+  return { weeklyProfit: k.profit, covers: Math.round(k.covers / 7), upfront: cost.grandTotal, takes };
 }
 
 export interface RestaurantSetup { listingId: string; name: string; concept: Concept; cuisine: Cuisine; kitchen: Tier; decor: Tier; seats: number }
@@ -399,7 +427,7 @@ export function serviceCapacity(r: Restaurant, service: "lunch" | "dinner"): num
 }
 
 /** Diners per day who would come at full awareness (no noise). */
-function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinner"): number {
+function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinner", near = ownNearby(s, r)): number {
   const city = CITIES[r.city];
   const d = s.districts[r.districtId]!;
   const tmpl = DISTRICT_TEMPLATES[d.kind];
@@ -409,7 +437,7 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
   const fit = CUISINES[r.cuisine].fit[r.city] ?? 1;
   const passers = passersPerDay(s, r), mix = crowdMix(s, r, tmpl.segmentMix);
   const wealth = r.concept === "fine" ? 0.4 + city.purchasingPower : r.concept === "brasserie" ? 0.7 + 0.4 * city.purchasingPower : 1;
-  const rivals = RIVALS + ownNearby(s, r) * OWN_PULL;
+  const rivals = RIVALS + near * OWN_PULL;
   let total = 0;
   for (const seg of SEGMENT_IDS) {
     const occ = passers * mix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
@@ -422,12 +450,12 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
 }
 
 /** Covers a week at full awareness and capacity, for planning. */
-export function expectedCovers(r: Restaurant, s?: GameState): { lunch: number; dinner: number } {
+export function expectedCovers(r: Restaurant, s?: GameState, near?: number): { lunch: number; dinner: number } {
   if (!s) {
     const c = CONCEPTS[r.concept];
     return { lunch: r.lunch ? r.seats * c.turnsLunch * 0.7 : 0, dinner: r.dinner ? r.seats * c.turnsDinner * 0.75 : 0 };
   }
-  return { lunch: r.lunch ? demandPerService(s, r, "lunch") * Math.max(0.3, r.awareness) : 0, dinner: r.dinner ? demandPerService(s, r, "dinner") * Math.max(0.3, r.awareness) : 0 };
+  return { lunch: r.lunch ? demandPerService(s, r, "lunch", near) * Math.max(0.3, r.awareness) : 0, dinner: r.dinner ? demandPerService(s, r, "dinner", near) * Math.max(0.3, r.awareness) : 0 };
 }
 
 /** The staff that serves the busiest service without queues. */
@@ -451,14 +479,14 @@ export function weeklyStaffCost(r: Restaurant): Cents {
   return mulRate(Math.round((r.cooks * w * 1.3 + r.waiters * w * 1.05) * fine), 1 + city.employerPayrollTax) + (r.chef?.salaryWeek ?? 0) + (r.gm?.salaryWeek ?? 0);
 }
 
-export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, rng: Rng, pnl: Pnl): RestaurantKpis {
+export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, rng: Rng, pnl: Pnl, near?: number): RestaurantKpis {
   const city = CITIES[r.city];
   const c = CONCEPTS[r.concept];
   const noise = Math.max(0.8, rng.normal(1, 0.06));
   let covers = 0, lost = 0, gross = 0, cap = 0, demandAll = 0;
   for (const sv of ["lunch", "dinner"] as const) {
     if (!r[sv]) continue;
-    const want = demandPerService(s, r, sv) * r.awareness * noise;
+    const want = demandPerService(s, r, sv, near) * r.awareness * noise;
     const can = serviceCapacity(r, sv);
     const served = Math.min(want, can);
     covers += served * r.daysOpen;

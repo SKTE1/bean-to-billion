@@ -18,6 +18,7 @@ export * from "./rivals";
 export * from "./economy";
 export * from "./credit";
 export * from "./growth";
+export * from "./tidy";
 export * from "./talent";
 export * from "./goals";
 export * from "./franchise";

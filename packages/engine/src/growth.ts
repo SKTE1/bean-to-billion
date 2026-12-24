@@ -112,19 +112,49 @@ const HURDLE_WEEKS: Record<ProposalKind, number> = { cafe: 130, city: 156, upgra
 
 type Candidate = { score: number; p: Omit<Proposal, "id" | "week" | "confidence"> };
 
+/** Cafés and restaurants of yours in a district, also the ones still being built. */
+const oursThere = (state: GameState, kind: "cafe" | "restaurant", districtId: string): number =>
+  Object.values(kind === "cafe" ? state.shops : state.restaurants ?? {}).filter((x) => x.districtId === districtId && x.status !== "closed").length;
+
+/** What a plan for a café or restaurant brings the whole group: its own profit, minus what your places nearby lose by it. */
+function netOf(state: GameState, p: Pick<Proposal, "kind" | "listingId" | "fitout" | "restaurant">): { weekly: Cents; upfront: Cents; near: number } | null {
+  const l = state.listings.find((x) => x.id === p.listingId);
+  if (!l) return null;
+  if (p.kind === "restaurant") {
+    const e = p.restaurant && restaurantEstimate(state, l, p.restaurant);
+    return e ? { weekly: e.weeklyProfit - e.takes, upfront: e.upfront, near: oursThere(state, "restaurant", l.districtId) } : null;
+  }
+  const f = forecastShop(state, l, p.fitout, 52);
+  return { weekly: f.steadyProfit, upfront: f.upfront, near: oursThere(state, "cafe", l.districtId) };
+}
+
+/** Takes back a café or restaurant that would now stand too close to others of yours, for example because you opened one there yourself. */
+function dropCrowded(state: GameState, say: (t: string, tone: NewsItem["tone"]) => void): void {
+  state.proposals = state.proposals.filter((p) => {
+    const kind = p.kind ?? "cafe";
+    if (kind !== "cafe" && kind !== "restaurant") return true;
+    const n = netOf(state, p);
+    if (!n || n.near === 0 || n.weekly > 0 && n.upfront / n.weekly <= HURDLE_WEEKS[kind] * LET_GO) return true;
+    if (state.growthOfficer) say(`${state.growthOfficer.name} takes back a plan: you have enough ${kind === "cafe" ? "cafés" : "restaurants"} around ${p.title?.split(" · ")[1] ?? "there"} already.`, "neutral");
+    return false;
+  });
+}
+
 /** Opportunities the advisor can see this week, across the group, with their real numbers. */
-function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: string; trueWeekly: Cents; upfront: Cents; scale: Cents; p: Omit<Proposal, "id" | "week" | "confidence" | "estWeeklyProfit" | "estPaybackWeeks" | "upfront"> }[] {
+function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: string; trueWeekly: Cents; upfront: Cents; scale: Cents; /** Places of yours of the same kind in that district. */ near?: number; p: Omit<Proposal, "id" | "week" | "confidence" | "estWeeklyProfit" | "estPaybackWeeks" | "upfront"> }[] {
   const out: ReturnType<typeof scout> = [];
   const taken = new Set(state.proposals.flatMap((p) => [p.listingId, p.plotId, p.buildingListingId, p.kind === "city" ? `city:${p.city}` : "", p.sector ? `found:${p.sector}` : "", ...(p.upgrades ?? []).map((u) => u.shopId)]).filter(Boolean) as string[]);
   const cafeScale = (city: CityId) => cents(300 * (CITIES[city].cappuccinoPrice / 4));
   const main = state.mainCompanyId;
+  // One plan at a time for a district: two of a kind there would take each other's guests.
+  const planned = new Set(state.proposals.map((p) => `${p.kind ?? "cafe"}:${state.listings.find((l) => l.id === p.listingId)?.districtId}`));
   // Cafés in your cities.
   for (const l of state.listings) {
-    if (!state.cities.includes(l.city) || taken.has(l.id) || l.weeksLeft < 1) continue;
+    if (!state.cities.includes(l.city) || taken.has(l.id) || l.weeksLeft < 1 || planned.has(`cafe:${l.districtId}`)) continue;
     const fitout = proposalFitout(state, l, go.tier);
     const f = forecastShop(state, l, fitout, 52);
     const d = state.districts[l.districtId];
-    out.push({ kind: "cafe", key: l.id, trueWeekly: f.steadyProfit, upfront: f.upfront, scale: Math.max(Math.abs(f.steadyProfit), cafeScale(l.city)),
+    out.push({ kind: "cafe", key: l.id, near: oursThere(state, "cafe", l.districtId), trueWeekly: f.steadyProfit, upfront: f.upfront, scale: Math.max(Math.abs(f.steadyProfit), cafeScale(l.city)),
       p: { kind: "cafe", listingId: l.id, city: l.city, fitout, payerId: main, title: `Café · ${l.address}`, estVisitsPerDay: f.steadyVisitsPerDay,
         note: `${l.address}, ${d?.name ?? ""} · ${l.sizeM2} m²${l.prime ? " · prime corner" : ""}` } });
   }
@@ -157,12 +187,12 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
   const dining = diningCo(state);
   if (dining) {
     for (const l of state.listings) {
-      if (!state.cities.includes(l.city) || taken.has(l.id) || l.sizeM2 < RESTAURANT_MIN_M2 || l.weeksLeft < 1) continue;
+      if (!state.cities.includes(l.city) || taken.has(l.id) || l.sizeM2 < RESTAURANT_MIN_M2 || l.weeksLeft < 1 || planned.has(`restaurant:${l.districtId}`)) continue;
       for (const concept of ["bistro", "brasserie"] as Concept[]) {
         const seats = Math.round(maxRestaurantSeats(l.sizeM2, concept) * 0.9);
         const setup = { concept, cuisine: "local" as Cuisine, kitchen: 2 as const, decor: 2 as const, seats };
-        const e = restaurantEstimate(state, l, setup);
-        out.push({ kind: "restaurant", key: `${l.id}:${concept}`, trueWeekly: e.weeklyProfit, upfront: e.upfront, scale: Math.max(Math.abs(e.weeklyProfit), cafeScale(l.city) * 3),
+        const e = restaurantEstimate(state, l, setup), net = e.weeklyProfit - e.takes;
+        out.push({ kind: "restaurant", key: `${l.id}:${concept}`, near: oursThere(state, "restaurant", l.districtId), trueWeekly: net, upfront: e.upfront, scale: Math.max(Math.abs(net), cafeScale(l.city) * 3),
           p: { kind: "restaurant", listingId: l.id, city: l.city, fitout: proposalFitout(state, l, go.tier), payerId: dining.id, restaurant: setup, estVisitsPerDay: e.covers,
             title: `${CONCEPTS[concept].label} · ${l.address}`, note: `${CONCEPTS[concept].label}, ${seats} seats at ${l.address}, ${state.districts[l.districtId]?.name ?? ""} · ${l.sizeM2} m²` } });
       }
@@ -288,6 +318,7 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   pruneProposals(state);
   const reach = growthReach(state), go = state.growthOfficer;
   dropTooBig(state, say);
+  dropCrowded(state, say);
   if (!go || state.week < go.nextProposalWeek) return;
   let want = Math.min(plansThisWeek(state, go), MAX_OPEN_PROPOSALS - state.proposals.length);
   if (want <= 0) { go.quiet = (go.quiet ?? 0) + 1; return; }
@@ -306,6 +337,8 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   let good: Candidate[] = [], tooBig = false;
   for (const c of scout(state, go)) {
     if (c.upfront > reach) { tooBig = true; continue; }
+    // An advisor can misjudge a street, but never forgets the places you already have there.
+    if (c.near && (c.trueWeekly <= 0 || c.upfront / c.trueWeekly > HURDLE_WEEKS[c.kind])) continue;
     const bias = estimateBias(state, go.id, c.key, def.error, miss);
     const est = Math.round(c.trueWeekly + bias * c.scale);
     if (est <= 0 || c.upfront <= 0) continue;
