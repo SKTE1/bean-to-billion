@@ -124,12 +124,12 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: Prop) => void>> = {
   x_ring: (b) => {
     b.paint(SLAB, "paving").cyl(0, 0, 0, 2, 0.05, { seg: 28 }); b.paint("#8fbf62", "grass").lathe(0, 0.05, 0, [[1.8, 0], [1.6, 0.26], [1.05, 0.52], [0.5, 0.6], [0.004, 0.61]], 22); b.push().move(0, 1.72, 0);
     const n = 30, m = 12, A = 1.02, B = 1.28, at = (i: number, j: number, o = 0): V3 => { const a = (i / n) * TAU, q = (j / m) * TAU, thick = 0.3 + 0.09 * Math.cos(a - 0.9), wide = 0.52, r = Math.cos(q) * (thick + o); return [Math.sin(a) * (A * 0.86 + r), Math.cos(a) * (B * 0.9 + r), Math.sin(q) * (wide + o)]; };
-    b.paint("#dfe7ea", "plain").glow(0.12).surface(Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => at(i, j))).reverse(), 1, 1); b.paint("#2f5a6b", "plain").glow(1);
+    b.paint("#dfe7ea", "plain").glow(0.12).surface(Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => at(i, j))).reverse(), 1, 1); b.paint("#cfe3e8", "glass_dark").glow(0.35);
     for (let k = 0; k < 40; k++) { const i = (k * 7.3) % n, j = 1.5 + ((k * 2.7) % 3), len = 0.7 + ((k * 13) % 5) * 0.24, slant = ((k * 5) % 3) - 1; b.tube(curve(3, (t) => at(i + t * len, j + Math.sin(t * Math.PI) * 0.4 + slant * t * 0.4, 0.006)), 0.032, 3); } b.pop();
     for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; datePalm(b, Math.cos(a) * 1.78, Math.sin(a) * 1.78, 0.62, (i * 0.37) % 1); }
   },
   /** Pair of slim triangular towers with cut tops. */
-  x_twins: (b, { s }) => { b.scale(s); podium(b, 2.6, 2.6); for (const [x, z, h] of [[-0.58, -0.42, 7.2], [0.62, 0.35, 5.9]] as const) { const W = 0.52, o: P2[] = [[x - W, z - W], [x + W, z - W], [x + W, z + W * 0.5], [x + W * 0.5, z + W], [x - W, z + W]]; b.paint("#e9f1f0", "dubai_fins").prism(o, 0.47, h, { floors: Math.round(h / 0.28), bay: 0.34, foot: 0, open: true }); b.paint("#e6eeee", "metal").glow(0.2).cyl(x, h, z, W * 1.36, 1.3, { r2: 0.02, seg: 4 }); b.paint(WHITE, "plain").glow(0.8).box(x, h - 0.02, z, W * 2.04, 0.05, W * 2.04, { foot: 0 }).cyl(x, h + 1.2, z, 0.03, 0.9, { r2: 0.005, seg: 5 }); } },
+  x_twins: (b, { s }) => { b.scale(s); podium(b, 2.6, 2.6); for (const [x, z, h] of [[-0.58, -0.42, 7.2], [0.62, 0.35, 5.9]] as const) { const W = 0.52, o: P2[] = [[x - W, z - W], [x + W, z - W], [x + W, z + W], [x - W, z + W]]; b.paint("#e9f1f0", "dubai_fins").prism(o, 0.47, h, { floors: Math.round(h / 0.28), bay: 0.34, foot: 0, open: true }); b.paint("#dbe9ea", "metal").glow(0.25).hip(x, h + 0.02, z, W * 2, W * 2, 1.35, { over: 0 }); b.paint(WHITE, "plain").glow(0.8).box(x, h - 0.02, z, W * 2.04, 0.05, W * 2.04, { foot: 0 }).cyl(x, h + 1.2, z, 0.03, 0.9, { r2: 0.005, seg: 5 }); } },
   /** White tower that turns a quarter on its way up. */
   x_twist: (b, { s }) => {
     b.scale(s); podium(b, 2.5, 2.5); const H = 8, n = 14, o = (t: number): P2[] => { const a = (t * Math.PI) / 2, c = Math.cos(a), q = Math.sin(a), r = 0.86 - 0.1 * t; return ([[-1, -1], [-0.33, -1.06], [0.33, -1.06], [1, -1], [1.06, -0.33], [1.06, 0.33], [1, 1], [0.33, 1.06], [-0.33, 1.06], [-1, 1], [-1.06, 0.33], [-1.06, -0.33]] as P2[]).map(([x, z]) => [(x * c - z * q) * r, (x * q + z * c) * r] as P2); };
@@ -156,7 +156,7 @@ export const dubai: CityStyle = {
   roofs: ["#e2bd86", "#d9ad74", "#e9c998", "#d9a06a"],
   roofLayer: "tiles",
   flats: ["#f0e2c4", "#ead7b0", "#f5ead2", "#e4cfa6"],
-  towers: { layers: ["dubai_fins", "dubai_fins", "dubai_balcony", "glass", "dubai_needle"], walls: ["#f4f6f0", "#e3eeee", "#fbf3df", "#d3e6ea", "#f1ddb0"], crowns: [WHITE, "#e3eeee", GOLD] },
+  towers: { layers: ["dubai_fins", "dubai_fins", "dubai_balcony", "glass", "dubai_needle"], walls: ["#f4f6f0", "#e3eeee", "#fbf3df", "#d3e6ea", "#f1ddb0"], crowns: [WHITE, "#e3eeee", WHITE, "#ecd9a8"] },
   trim: WHITE,
   accents: ["#38b2bd", "#e6a944", "#d9674a", "#f3e6c8", "#2f8f98"],
   ground: { asphalt: "#9a948b", paving: "#efdcb6", plaza: "#f2e2c2", cobble: "#e2c594", lawn: "#bccd86", grass: "#a9c873", forest: "#92b468", sand: "#f3d9a3", dirt: "#dcb986", dock: "#d9c096", quay: "#e9cd9a", line: "#fdf6e6" },

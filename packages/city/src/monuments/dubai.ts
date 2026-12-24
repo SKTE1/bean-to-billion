@@ -33,7 +33,7 @@ const needleTower: ModelFn = (b) => {
       const nose = (q: number): P2[] => [[-W - q, 0], [W + q, 0], ...[0, 0.25, 0.5, 0.75, 1].map((a): P2 => [Math.cos(a * Math.PI) * (W + q), L - W + Math.sin(a * Math.PI) * (W + q)])];
       b.paint(mix("#d7e6ec", "#f4f6f2", t), "dubai_needle").prism(nose(0), y0, y1, { floors: Math.max(1, Math.round((y1 - y0) / 0.2)), bay: 0.26, foot: 0 });
       // A shining rim on every terrace and a bright seam up the nose.
-      b.paint(SILVER, "plain").glow(0.75).prism(nose(0.018), y1 - 0.035, y1 + 0.035, { foot: 0, top: { color: "#d8cbb0", layer: "paving" } });
+      b.paint(SILVER, "plain").glow(0.42).prism(nose(0.014), y1 - 0.03, y1 + 0.03, { foot: 0, top: { color: "#d8cbb0", layer: "paving" } });
       b.paint(WHITE, "plain").glow(0.55).box(0, y0, L + 0.012, 0.05, y1 - y0, 0.03, { foot: 0 }); for (const q of [-1, 1]) b.paint(SILVER, "plain").glow(0.12).box(q * (W + 0.008), y0, L - W, 0.03, y1 - y0, 0.05, { foot: 0 });
       if (i % 2 === 1) b.paint("#4a7288", "plain").glow(0).prism(nose(0.01), y0 + (y1 - y0) * 0.45, y0 + (y1 - y0) * 0.45 + 0.09, { foot: 0, open: true });
     }
@@ -66,7 +66,7 @@ const sailHotel: ModelFn = (b) => {
   b.paint("#f7f4ea", "dubai_balcony").surface(ts.map((t) => ss.map((s) => wall(t, s))), 9, 26); b.surface(ts.map((t) => [...ss].reverse().map((s) => { const p = wall(t, s); return [p[0], p[1], -p[2]] as V3; })), 9, 26);
   // The sail itself: white cloth stretched over the open side, softly lit in the evening from below.
   const cloth = (t: number, q: number): V3 => { const d = deep(t), a = (q - 0.5) * 2; return [X + reach(t) + 0.34 * (1 - a * a) * (0.35 + 0.65 * (reach(t) / 3.2)), Y + t * H, -a * d]; };
-  b.paint("#fffaf0", "plain").glow(0.55).surface(ts.map((t) => [0, 0.2, 0.4, 0.6, 0.8, 1].map((q) => cloth(t, q))), 1, 1, ts.map((t) => mix("#ffe9c4", "#fdfcf6", Math.min(1, t * 1.6))));
+  b.paint("#fffaf0", "plain").glow(0.32).surface(ts.map((t) => [0, 0.2, 0.4, 0.6, 0.8, 1].map((q) => cloth(t, q))), 1, 1, ts.map((t) => mix("#ffe9c4", "#fdfcf6", Math.min(1, t * 1.6))));
   b.paint("#d9e4e4", "plain").glow(0.3); for (let i = 1; i < 7; i++) { const t = i / 7; b.tube([0, 0.2, 0.4, 0.6, 0.8, 1].map((q) => { const p = cloth(t, q); return [p[0] + 0.015, p[1], p[2]] as V3; }), 0.022, 4); }
   // Bowed steel along both edges and big crosses over the rooms.
   for (const s of [1, -1]) {
@@ -85,7 +85,7 @@ const goldenFrame: ModelFn = (b) => {
   b.paint("#f2e2c2", "paving").prism(oval(3.6, 2.45, 44), 0, 0.05); b.paint(LAWN, "grass").prism(oval(3.35, 2.2, 40), 0.05, 0.06); b.paint("#f2e2c2", "paving").prism(oval(2.9, 1.8, 40), 0.055, 0.075);
   const X = 2, W = 0.72, D = 0.74, H = 8.4;
   b.paint(SAND, "arcade").glow(0.2).box(0, 0.07, 0, 2 * X + W + 0.5, 0.5, 1.15, { floors: 1, bay: 0.4, foot: 0, top: { color: "#e9d3a3", layer: "paving" } }); b.paint(GOLD, "plain").glow(0.5).box(0, 0.57, 0, 2 * X + W + 0.58, 0.06, 1.22, { foot: 0, top: { color: "#e9d3a3", layer: "paving" } });
-  b.paint(GOLD, "dubai_gold");
+  b.paint(GOLD, "dubai_gold").glow(0.42);
   for (const s of [-1, 1]) b.box(s * X, 0.6, 0, W, H - 0.6, D, { foot: 0, floors: 13, bay: 0.36, open: true }); b.box(0, H, 0, 2 * X + W, 0.92, D, { foot: 0, floors: 2, bay: 0.46, open: true });
   b.paint("#f0cf84", "plain").glow(0.3).box(0, H + 0.92, 0, 2 * X + W + 0.06, 0.07, D + 0.06, { foot: 0 });
   // Glass on the inner edges, the lit walkway in the bridge, and light along the frame.

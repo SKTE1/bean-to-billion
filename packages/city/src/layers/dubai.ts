@@ -29,9 +29,9 @@ export const dubai = {
   },
   /** Gold cladding: rings that touch each other, some of them open to the light behind. */
   dubai_gold: (t) => {
-    t.solid(0, 0, T, T, t.down(0, T, "#e9bd5c", "#d29c3c"), { gloss: 0.55, glow: 0.22 });
+    t.solid(0, 0, T, T, t.down(0, T, "#e9bd5c", "#d29c3c"), { gloss: 0.55, glow: 0 });
     for (const [x, y, r] of [[32, 32, 30], [96, 96, 30], [96, 32, 18], [32, 96, 18], [64, 64, 12], [0, 64, 10], [128, 64, 10], [64, 0, 10], [64, 128, 10]] as const) {
-      t.shape((c) => { c.arc(x, y, r, 0, Math.PI * 2); c.arc(x, y, r - 5, 0, Math.PI * 2, true); }, "#fae29a", { glow: 0.55, gloss: 0.6 }); t.shape((c) => { c.arc(x, y, r * 0.45, 0, Math.PI * 2); }, "#a8742c", { glow: 0.7, gloss: 0.3 });
+      t.shape((c) => { c.arc(x, y, r, 0, Math.PI * 2); c.arc(x, y, r - 5, 0, Math.PI * 2, true); }, "#fae29a", { glow: 0, gloss: 0.6 }); t.shape((c) => { c.arc(x, y, r * 0.45, 0, Math.PI * 2); }, "#a8742c", { glow: 0, gloss: 0.3 });
     }
   },
   /** The needle: silver glass with polished steel ribs. */

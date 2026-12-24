@@ -1,6 +1,6 @@
 import { ellipse, hash2, inside, polyBox, smooth, toXZ, uv } from "../geom";
 import type { CitySpec, Lot, PlanDraft, PropKind, Vec } from "../types";
-import { fillGaps, keepOnly, put } from "./quayside";
+import { cutStreet, fillGaps, keepOnly, put } from "./quayside";
 
 /*
  * Dubai seen from the desert's opposite side: from the sea. The coast runs from the upper left to the lower right with the
@@ -48,7 +48,7 @@ const CRESCENTS: [number, number][] = [[-0.42, 0.72], [0.86, Math.PI - 0.86], [M
 /** A handful of private sand islands further out. */
 const ISLES: [number, number, number, number][] = [[20, 47, 1.5, 1.1], [24.4, 50.4, 1.8, 1.2], [18.6, 52, 1.3, 1.6], [28.6, 46.8, 1.2, 1.4], [24, 55.8, 1.7, 1.1], [30, 53.4, 1.4, 1.4], [33.4, 49.4, 1.5, 1], [29.6, 58.6, 1.5, 1.2]];
 
-const SAIL: Vec = [15.8, 24.2], WHEEL: Vec = [55, 35.4], NEEDLE: Vec = [-8, -9.3], LAKE: Vec = [-4.6, -1.3], FRAME: Vec = [27, -20];
+const SAIL: Vec = [15.8, 24.2], WHEEL: Vec = [53, 35.4], NEEDLE: Vec = [-8, -9.3], LAKE: Vec = [-4.6, -1.3], FRAME: Vec = [27, -20];
 
 const at = (d: PlanDraft, kind: PropKind, x: number, z: number, rot = 0, s = 1) => put(d, kind, x, z, rot, s);
 function clear(d: PlanDraft, x: number, z: number, r: number): void {
@@ -81,6 +81,11 @@ function wideRoad(d: PlanDraft): void {
       tower(x, b.z + b.d / 2 - 0.4 - 1.12, w, 2.24, 8 + k * (6 + q * 15), 0.5 + q * 0.4); tower(x, b.z - b.d / 2 + 0.4 + 1.12, w, 2.24, 5 + k * (3 + r * 11), 0.4);
     }
   }
+  // Hotels at the end of the marina island; its last street ends there.
+  cutStreet(d, "x", 61.2, 13, 30); cutStreet(d, "z", 18.9, 57, 68);
+  tower(57.6, 21.9, 2.4, 2.4, 9, 0.5); tower(60.7, 21.5, 2.45, 2.4, 13, 0.5); tower(63.6, 20.8, 2.3, 2.3, 10, 0.5);
+  for (const l of d.lots) if (l.x > 55.4 && l.x < 67 && l.z > 16 && l.z < 27) gone.add(l);
+  for (const [x, z, s] of [[59, 18.3, 0.8], [62.4, 18.2, 0.8]] as const) at(d, "x_bed", x, z, 0, s);
   keepOnly(d.lots, (l) => !gone.has(l)); d.lots.push(...fresh);
   for (const l of d.lots) {
     if (l.id[0] === "r") continue;
@@ -126,6 +131,7 @@ function palmIsland(d: PlanDraft): void {
 /** Parasols, loungers and palms on the beaches. */
 function beaches(d: PlanDraft): void {
   for (const [x0, x1] of [[-2, 32], [41, 63], [72, 88]] as const) for (let x = x0 + 1; x < x1 - 1; x += 0.92) {
+    if (Math.abs(x + 0.15 - SAIL[0]) < 1.15 || Math.abs(x + 0.15 - WHEEL[0]) < 1.05) continue;
     const c = coastAt(x); for (const o of [0.85, 1.6, 2.3]) { const q = hash2(Math.round(x * 31), Math.round(o * 77)); if (q < 0.6 && d.shore(x, c - o) > 0.4) at(d, q < 0.42 ? "umbrella" : "x_lounger", x + q * 0.4, c - o, 0.2); }
     if (Math.round(x * 100) % 3 === 0) at(d, "palm", x, c - 2.7, 0, 1.05);
   }
@@ -134,7 +140,16 @@ function beaches(d: PlanDraft): void {
 function boats(d: PlanDraft): void {
   const free = (x: number, z: number, m: number) => { const s = d.shore(x, z); return s < -m; };
   // Dhows moored along the creek, small ferries in the middle.
-  for (const [x, z, r] of [[-45.6, 22, 0.2], [-45.1, 19.6, 0.2], [-44.5, 17.2, 0.25], [-41.6, 11.2, 0.35], [-38.8, 1.2, 0.6], [-37.2, -1, 0.7], [-39.8, 21.4, 3.3], [-39.4, 18.6, 3.3], [-34.2, -9.6, 0.3], [-34, -12.4, 0.1]] as const) if (free(x, z, 0.3)) at(d, "x_dhow", x, z, r, 0.85);
+  const bends: Vec[] = [[-34, -26], [-31.4, -16], [-32, -5], [-37.4, 5.5], [-42, 15], [-43, 24]];
+  for (let z = -23, i = 0; z < 24; z += 1.95, i++) {
+    if (Math.abs(z - ROAD) < 3 || d.bridges.some((b) => Math.abs(b.a[1] - z) < 1.7 && b.a[0] < -25)) continue;
+    const k = Math.max(1, bends.findIndex((q) => q[1] > z)), [ax, az] = bends[k - 1]!, [bx, bz] = bends[k]!, mid = ax + ((bx - ax) * (z - az)) / (bz - az), rot = Math.atan2(bx - ax, bz - az);
+    for (const s of [-1, 1]) {
+      let x = mid; while (d.shore(x, z) < 0 && Math.abs(x - mid) < 5) x += s * 0.1;
+      const q = hash2(i * 5 + 1, s + 3); if (q < 0.72) at(d, "x_dhow", x - s * 0.55, z, s > 0 ? rot : rot + Math.PI, 0.82);
+      const px = x + s * 1; if (d.shore(px, z) > 0.75 && !d.lots.some((l) => Math.abs(l.x - px) < l.w / 2 + 0.3 && Math.abs(l.z - z) < l.d / 2 + 0.3)) at(d, i % 3 === 2 ? "lamp" : "palm", px, z, 0, 0.9);
+    }
+  }
   for (const [x, z] of [[-42.4, 16], [-40.6, 12.4], [-35.4, 0.8], [-31, -7.2], [-30.4, -16]] as const) if (free(x, z, 0.5)) at(d, "x_abra", x, z, 0.4 + x);
   // Yachts in the marina, bow to the quay.
   for (let x = 41; x < 64; x += 1.05) for (const [z, r] of [[12.75, Math.PI], [15.3, 0]] as const) if (hash2(Math.round(x * 9), Math.round(z)) < 0.8 && free(x, z, 0.35)) at(d, "x_yacht", x, z, r, 0.8 + hash2(Math.round(x * 5), 3) * 0.45);
@@ -224,7 +239,7 @@ export const dubai: CitySpec = {
     { district: "business", at: g(54, 1), r: 1.2, floors: [5, 10], mix: { towers: 9, perimeter: 2, plaza: 0.6, plots: 0.8 } },
     { district: "business", at: g(-22, -1), r: 0.62, floors: [4, 8], mix: { towers: 9, perimeter: 2, plaza: 0.6 } },
     { district: "shopping", at: g(8, 14), r: 0.75, floors: [2, 4], mix: { perimeter: 6, plaza: 0.9, plots: 1.6 } },
-    { district: "shopping", at: g(-2, -22), r: 1.05, floors: [2, 5], mix: { perimeter: 5, mall: 0.8, plaza: 0.8, plots: 1.4 } },
+    { district: "shopping", at: g(-2, -23), r: 1.22, floors: [2, 5], mix: { perimeter: 5, mall: 0.8, plaza: 0.8, plots: 1.4 } },
     { district: "shopping", at: g(52, 21), r: 0.5, floors: [2, 4], mix: { perimeter: 5, plaza: 0.7 } },
     { district: "residential", at: g(29, 15), r: 0.62, floors: [1, 2], mix: { garden: 9 } },
     { district: "old_town", at: g(-54, 12), r: 1.15, floors: [1, 3], mix: { perimeter: 9, plaza: 0.6, plots: 0.5 } },
@@ -238,15 +253,16 @@ export const dubai: CitySpec = {
   ],
   parks: [
     { poly: [g(-14, -14), g(0, -14), g(0, 5.5), g(-14, 5.5)], smooth: false, fit: true, ground: "plaza", trees: 13, species: ["palm", "palm", "bush"], name: "Downtown", pond: { at: g(...LAKE), rx: 5.5, ry: 3.3, turn: 0 } },
-    { poly: [g(19, -27), g(35, -27), g(35, -13), g(19, -13)], smooth: false, fit: true, trees: 76, species: ["palm", "palm", "tree", "bush", "flowers"], name: "Frame park", paths: [[g(20.4, -25), g(24, -21), g(27, -17.4), g(30, -14.4)], [g(33, -26), g(30.4, -22), g(27, -17.4), g(21, -14.6)]] },
+    { poly: [g(19, -27), g(35, -27), g(35, -13), g(19, -13)], smooth: false, fit: true, trees: 76, species: ["palm", "palm", "tree", "bush", "flowers"], name: "Frame park", paths: [[g(16.4, -16.4), g(21, -17.4), g(28.8, -17.6), g(31.6, -14.4)]] },
     { poly: [g(-52, -60), g(-30, -56), g(0, -52), g(24, -53), g(26, -49), g(54, -46), g(54, -140), g(-52, -140)], smooth: false, fit: true, ground: "sand", trees: 3, species: ["bush", "palm", "bush"], name: "Desert" },
     { poly: [g(-29, -44), g(-42, -44), g(-42, -29), g(-26, -29), g(-26, -40)], smooth: false, fit: true, trees: 70, species: ["palm", "bush", "tree", "bush"], name: "Lagoon" },
     { poly: [g(-70, -14), g(-58, -14), g(-58, -26), g(-70, -26)], smooth: false, fit: true, trees: 84, species: ["palm", "palm", "tree", "bush"], name: "Oasis", pond: { at: g(-64, -20), rx: 2.6, ry: 1.6 } },
   ],
   areas: [
-    ...([[-3.4, 33], [40, 64.6], [71, 90]] as const).map(([a, b]) => ({ poly: strip(a, b, 3.4), ground: "sand" as const, lift: 0.07, name: "Beach" })),
+    ...([[-3.4, 33], [40, 64.6], [71, 90]] as const).map(([a, b]) => ({ poly: strip(a, b, 3.4), ground: "sand" as const, lift: 0.074, name: "Beach" })),
   ],
   boulevards: [
+    { pts: [g(SAIL[0], 13.2), g(SAIL[0], 16.8)], width: 1.2, smooth: false }, { pts: [g(WHEEL[0], 24.4), g(WHEEL[0], 27.8)], width: 0.95, smooth: false },
     { pts: [g(PALM.x, 17), g(PALM.x, PALM.top - 0.8)], width: 1.2, smooth: false },
     ...([[-3, 32], [40, 64.6], [71, 90]] as const).map(([a, b]) => ({ pts: Array.from({ length: 13 }, (_, i) => { const x = a + ((b - a) * i) / 12; return g(x, coastAt(x) - 3.7); }), width: 0.8, kind: "promenade" as const, smooth: false })),
   ],
@@ -256,7 +272,7 @@ export const dubai: CitySpec = {
     { a: g(-46.4, 17.4), b: g(-37.6, 17.4), width: 1.1, style: "stone", snap: true },
     { a: g(SAIL[0], 16.4), b: g(SAIL[0], 21.6), width: 1.3, style: "flat", name: "Causeway" },
     { a: g(WHEEL[0], 27.4), b: g(WHEEL[0], 33.4), width: 1.1, style: "flat" },
-    { a: g(48, 11), b: g(48, 17), width: 1.1, style: "arch", snap: true }, { a: g(60, 11), b: g(60, 17), width: 1.1, style: "arch", snap: true },
+    { a: g(48, 11), b: g(48, 17), width: 1.1, style: "arch", snap: true }, { a: g(53, 11), b: g(53, 17), width: 1.1, style: "arch", snap: true },
   ],
   landmarks: [
     { id: "needle_tower", at: g(...NEEDLE), w: 7.4, d: 7.4, onWater: true, margin: 0 },

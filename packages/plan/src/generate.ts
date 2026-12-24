@@ -105,11 +105,16 @@ export function generate(spec: CitySpec): CityPlan {
       shapes.push((x, z) => edge.signed(x, z));
     }
   }
-  const islands = (spec.islands ?? []).map((i) => { const poly = outline(i.poly, i.smooth ?? true); return { ...i, poly, edge: new Outline(poly, true) }; });
+  const islands = (spec.islands ?? []).map((i) => { const poly = outline(i.poly, i.smooth ?? true); return { ...i, poly, box: polyBox(poly), edge: new Outline(poly, true) }; });
   const exactShore = (x: number, z: number): number => {
     let d = Infinity;
     for (const f of shapes) d = Math.min(d, f(x, z));
-    for (const i of islands) d = Math.max(d, -i.edge.signed(x, z));
+    for (const i of islands) {
+      // An island further away than the water is wide here cannot change the answer.
+      const b = i.box, bx = Math.max(b.x0 - x, x - b.x1, 0), bz = Math.max(b.z0 - z, z - b.z1, 0);
+      if (bx + bz > 0 && -Math.hypot(bx, bz) <= d) continue;
+      d = Math.max(d, -i.edge.signed(x, z));
+    }
     return d === Infinity ? 99 : d;
   };
   // Far from the water a rough distance will do: it cannot change faster than you walk.
