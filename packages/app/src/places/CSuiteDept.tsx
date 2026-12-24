@@ -29,8 +29,8 @@ export function CSuiteDept() {
 
       <Section title={info.title} note={boss ? `since week ${boss.hiredWeek + 1}` : undefined} i={1}>
         {boss && <Boss role={role} />}
-        <div className="wr-card of-duties"><h4>{boss ? "Off your desk" : info.does}</h4>{info.duties.map((d) => <p key={d}><Icon name="check" size={16} />{d}</p>)}</div>
         {!boss && !locked && <Shortlist list={game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill)} role={role} />}
+        <div className="wr-card of-duties"><h4>{boss ? "Off your desk" : info.does}</h4>{info.duties.map((d) => <p key={d}><Icon name="check" size={16} />{d}</p>)}</div>
       </Section>
     </section>
   );
