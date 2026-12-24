@@ -16,6 +16,11 @@ export const lisbon = {
   lisbon_lozenge: (t) => front(t, (q, x, y) => { q.tint(x, y, Q, Q, 0.98); q.shape((c) => { c.moveTo(x + Q / 2, y + 2); c.lineTo(x + Q - 2, y + Q / 2); c.lineTo(x + Q / 2, y + Q - 2); c.lineTo(x + 2, y + Q / 2); c.closePath(); }, "#fbf6ea"); q.tint(x + Q / 2 - 2.5, y + Q / 2 - 2.5, 5, 5, 0.92); }, "#fbf6ea"),
   /** Blue flowers on a light wall. */
   lisbon_azulejo: (t) => front(t, (q, x, y) => { q.tint(x, y, Q, Q, 1); q.shape((c) => { for (const [a, b] of [[0, 0], [Q, 0], [Q, Q], [0, Q]] as const) { c.moveTo(x + a, y + b); c.arc(x + a, y + b, Q * 0.36, 0, Math.PI * 2); } }, "#3f79b8"); q.shape((c) => { c.moveTo(x + Q / 2, y + 5); c.lineTo(x + Q - 5, y + Q / 2); c.lineTo(x + Q / 2, y + Q - 5); c.lineTo(x + 5, y + Q / 2); c.closePath(); }, "#7fb0dc"); }, "#fbf6ea"),
+  /** Wall panel of painted blue tiles in a yellow and white frame. */
+  lisbon_tiles: (t) => {
+    t.solid(0, 0, T, T, "#f3ead6"); t.solid(6, 10, T - 12, T - 22, "#fbf8ee"); t.solid(6, 10, T - 12, 5, "#e8b84a"); t.solid(6, T - 17, T - 12, 5, "#e8b84a");
+    for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { const x = 18 + i * 18.4, y = 28 + k * 19; t.shape((c) => { c.moveTo(x, y - 8); c.lineTo(x + 8, y); c.lineTo(x, y + 8); c.lineTo(x - 8, y); c.closePath(); }, "#2f6db2"); t.shape((c) => { c.arc(x, y, 3, 0, Math.PI * 2); }, "#fbf8ee"); }
+  },
   /** Yellow river-square front: tall window between white pilasters. */
   lisbon_pombal: (t) => { t.tint(0, 0, T, T, 1); t.solid(0, 0, 9, T, "#fbf2df"); t.solid(119, 0, 9, T, "#fbf2df"); t.solid(36, 14, 56, 8, "#fbf2df"); t.window(40, 22, 48, 88, { cols: 2, rows: 3, frame: "#f7f0e0" }); t.solid(0, 122, T, 6, "#fbf2df"); },
   /** Black and white waves of small paving stones. */

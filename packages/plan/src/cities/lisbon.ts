@@ -1,4 +1,4 @@
-import { ellipse, smooth, toXZ, uv } from "../geom";
+import { ellipse, lineDist, smooth, toXZ, uv } from "../geom";
 import { along, clearRects, corners, lanes, rect, rectUV, refit } from "../refit";
 import type { CitySpec, GroundKind, PlanDraft, PropKind, Vec } from "../types";
 
@@ -17,7 +17,13 @@ const QUAY: Vec[] = [
   [-44, 52], [-15.2, 52], [-14.6, 51.4], [-14.6, 39.6], [-13.9, 38.9], [0.2, 38.9], [0.8, 38.3], [0.8, 27], [1.5, 26.3], [37.1, 26.3], [37.8, 25.6],
   [37.8, -11.6], [38.5, -12.3], [45.7, -12.3], [46.4, -13], [46.4, -62], [120, -62], [120, 60],
 ];
-const FAR: Vec[] = smooth([[78, 69], [30, 68], [4, 67.5], [-13, 65.5], [-25, 62], [-35, 57], [-44, 51.5], [-52, 46.5], [-60, 40], [-80, 30]], false, 4);
+const FAR: Vec[] = smooth([[66, 69], [30, 68], [4, 67.5], [-13, 65.5], [-25, 62], [-35, 57], [-44, 51.5], [-52, 46.5], [-60, 40], [-66, 36]], false, 4);
+
+/** The castle hill, and the oval street around it that touches the straight streets on three sides. */
+const HILL: Vec = [11.75, 0];
+const AROUND: Vec[] = ellipse(HILL, 6.25, 7.6, 0, 40);
+/** Tram street that winds up through the old quarter. */
+const WINDING: Vec[] = smooth([[28, 14.6], [28.7, 12.4], [31.3, 10.4], [32.6, 7.6], [31.2, 4.6], [28.8, 2.6], [28, -0.2]], false, 5);
 
 /** Blocks of the avenue between the wave square and the roundabout. */
 const AVENUE: [number, number][] = [[-1.85, 5.06], [-9.5, -3.55], [-17.27, -10.45], [-25.66, -18.22]];
@@ -45,8 +51,13 @@ function finish(d: PlanDraft): void {
   area(ellipse(CIRCLE, 2.35, 2.35), "grass"); put("x_pombal", CIRCLE[0], CIRCLE[1]);
   for (let i = 0; i < 12; i++) put(i % 3 ? "flowers" : "tree", CIRCLE[0] + Math.cos(i * 0.5236) * 1.9, CIRCLE[1] + Math.sin(i * 0.5236) * 1.9, 0, i % 3 ? 1.1 : 0.7);
 
+  // The castle hill has a round foot with a street around it; its ground follows that street.
+  area(ellipse(HILL, 5.3, 6.6), "grass", 0.112);
   refit(d, { trees: ["tree", "tree2", "bush"], ground: (b) => (b.district === "old_town" ? "plaza" : "lawn") });
   lanes(d, (b) => b.pattern !== "plots" && ALFAMA.some(([x, z]) => Math.abs(b.x - x) < 1.5 && Math.abs(b.z - z) < 1.5), [2, 4]);
+  // Houses make room for the winding tram street; trees and lamps line it.
+  for (let i = d.lots.length - 1; i >= 0; i--) { const l = d.lots[i]!, q = lineDist(l.x, l.z, WINDING); if (q < 1.15 && q < 0.72 + Math.min(l.w, l.d) / 2) d.lots.splice(i, 1); }
+  for (const s of [-1, 1]) along(WINDING, s * 0.95, 1.5, (x, z, _dir, k) => { if (!d.lots.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.2 && Math.abs(l.z - z) < l.d / 2 + 0.2)) put(k % 2 ? "x_jacaranda" : "lamp", x, z, 0, 0.8); });
 
   // River square: arcades and the king on his horse belong to the square, the arch is the monument.
   put("x_praca", 27.57, 21.2); put("x_columns", 27.57, 26.3);
@@ -84,6 +95,8 @@ function finish(d: PlanDraft): void {
   put("x_christ", ...toXZ([-41.5, 60]));
   for (const [i, [u, v]] of ([[-31, 60.6], [-29, 62], [-27.2, 62.8], [-29.6, 63.8], [-25, 64], [-22.6, 64.6], [-33, 62.6], [-8, 67.8], [-5.6, 68.6], [14, 69.2], [16.4, 69]] as const).entries()) put("x_cottage", ...toXZ([u, v]), i % 2 ? Math.PI / 2 : 0, 1);
   put("x_pier", ...toXZ([-20, 63.7]), Math.PI * 0.75);
+  // Jacarandas bloom between the green trees of the streets.
+  for (const p of d.props) if ((p.kind === "tree" || p.kind === "tree2") && p.seed < 0.16) { p.kind = "x_jacaranda"; p.s *= 0.95; }
 }
 
 export const lisbon: CitySpec = {
@@ -96,7 +109,7 @@ export const lisbon: CitySpec = {
   // Low everywhere; only the blocks by the basin at the right carry towers.
   zones: [
     { district: "old_town", at: [12, 20], r: 1.2, floors: [3, 5], mix: { perimeter: 8, plaza: 0.6, plots: 0.8 } },
-    { district: "shopping", at: [-15, 5], r: 1.02, floors: [3, 5], mix: { perimeter: 7, mall: 1.1, plaza: 0.6, plots: 0.9 } },
+    { district: "shopping", at: [-15, 5], r: 1.4, floors: [3, 5], mix: { perimeter: 7, mall: 1.1, plaza: 0.6, plots: 0.9 } },
     { district: "business", at: [44, 6], r: 0.62, floors: [8, 17], mix: { towers: 7, plots: 0.8, plaza: 0.5 } },
     { district: "business", at: [38, -24], r: 1.06, floors: [3, 5], mix: { perimeter: 5, rows: 2, mall: 0.8, plots: 1, park: 0.4 } },
     { district: "university", at: [2, -37], r: 1.2, floors: [2, 4], mix: { perimeter: 4.5, campus: 2, park: 0.6, plots: 0.9 } },
@@ -108,7 +121,7 @@ export const lisbon: CitySpec = {
     { poly: rectUV(-72, 15.08, -50.09, 20.6), smooth: false, trees: 20, species: ["tree", "cypress", "bush"] },
     { poly: rectUV(-17.27, 21.55, -10.45, 26.8), smooth: false, trees: 46, species: ["tree", "palm", "tree2"], pond: { at: at(-12.6, 24.9), rx: 1.3, ry: 0.85 } },
     { poly: rectUV(-25.66, -28.45, -18.22, -15.76), smooth: false, trees: 40, species: ["tree", "tree2"], pond: { at: at(-21.9, -22), rx: 1.8, ry: 3 }, paths: [[at(-25, -28), at(-24.6, -22), at(-25, -16.2)], [at(-19, -28), at(-19.2, -22), at(-18.9, -16.2)]] },
-    { poly: [...FAR, [-90, 90], [90, 90]], smooth: false, ground: "forest", trees: 30, species: ["pine", "tree", "bush"] },
+    { poly: [...FAR, [-66, 76], [66, 76]], smooth: false, ground: "forest", trees: 30, species: ["pine", "tree", "bush"] },
   ],
   areas: [
     { poly: rectUV(20.81, 15.08, 34.34, 26.3), ground: "plaza", lift: 0.075, name: "River square" },
@@ -127,10 +140,12 @@ export const lisbon: CitySpec = {
     { poly: rectUV(35.29, -28.45, 42.75, -22.88), ground: "plaza", lift: 0.075 },
     { poly: rectUV(-9.5, -28.45, -3.55, -22.88), ground: "plaza", lift: 0.075 }, { poly: rectUV(-25.66, -43.68, -18.22, -37.08), ground: "plaza", lift: 0.075 },
   ],
-  boulevards: [{ pts: [at(5.06, 11.1), at(-26.6, 11.1)], width: 1.9, smooth: false }],
+  boulevards: [{ pts: [at(5.06, 11.1), at(-26.6, 11.1)], width: 1.9, smooth: false },
+    { pts: [...AROUND, AROUND[0]!].map(([x, z]) => at(x, z)), width: 1.05, smooth: false }, { pts: WINDING.map(([x, z]) => at(x, z)), width: 1, kind: "tram", smooth: false },
+  ],
   landmarks: [
     { id: "triumph_arch", at: at(27.57, 16.35), rot: 0, w: 13.2, d: 2.3, ground: "plaza", margin: 0.1 },
-    { id: "castle_hill", at: at(11.3, 0.3), rot: 0, w: 10, d: 9.4, ground: "grass", margin: 0.25 },
+    { id: "castle_hill", at: at(...HILL), rot: 0, w: 8.8, d: 9.6, ground: "grass", margin: 0 },
     { id: "belem_tower", at: at(-20.6, 54.7), rot: 0, w: 3.4, d: 4.2, onWater: true, margin: 0.4 },
   ],
   bridges: [{ a: at(-2.7, 37.4), b: at(-2.7, 71.2), width: 1.7, style: "suspension", name: "Red bridge" }],
