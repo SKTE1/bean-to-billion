@@ -76,7 +76,7 @@ export function works(b: MeshBuilder, c: ModelCtx, finished: ModelFn): void {
   // How high will it be? Draw it once on the side.
   const probe = new MeshBuilder(); probe.seed = b.seed; finished(probe, done);
   const tall = Math.max(0.4, probe.top), floors = clamp(Math.round(c.floors ?? (tall - 0.2) / FLOOR), 1, 40), high = floors >= 3, side = c.accent ?? "#3f8f86";
-  const bw = w * 0.78, bd = d * 0.6, zc = -d * 0.08, zf = zc + bd / 2, mast = [-w / 2 + 0.24, -d / 2 + 0.24] as const, reach = Math.min(w * 0.8, 3), arm = (y: number) => { if (high) crane(b, mast[0], mast[1], y, reach, -0.3); };
+  const bw = w * 0.78, bd = d * 0.6, zc = -d * 0.08, zf = zc + bd / 2, mast = [-w / 2 + 0.24, -d / 2 + 0.24] as const, reach = Math.min(w * 0.8, 3), arm = (y: number) => { if (high) crane(b, mast[0], mast[1], y, reach, 0.1); };
   if (p >= 0.72) {
     finished(b, done);
     const h = Math.min(tall * 0.8, 0.36 + (floors - 1) * FLOOR) * (p > 0.88 ? 0.6 : 1), z = Math.min(d / 2 - 0.12, d * 0.36);

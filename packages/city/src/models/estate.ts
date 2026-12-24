@@ -40,7 +40,7 @@ function roof(h: House, x: number, y: number, z: number, w: number, d: number, k
     garden(b, c, x, y, z + d * 0.1, w * 0.82, d * 0.6, 5); if (w > 1.2) tree(b, c, x - w * 0.24, z, 0.42, y + 0.03);
     bit(b.paint(h.pale), x + w * 0.2, y, z - d * 0.32, w * 0.34, 0.2, d * 0.2);
   } else {
-    lit(b, () => b.paint("#ffffff", "lobby").box(x - w * 0.18, y, z - d * 0.12, w * 0.46, 0.26, d * 0.46, { floors: 0.99, bay: 0.5, open: true, foot: 0 })); slab(b.paint(h.pale), x - w * 0.18, y + 0.26, z - d * 0.12, w * 0.54, 0.035, d * 0.56);
+    lit(b, () => b.paint("#ffffff", "lobby").box(x - w * 0.18, y, z - d * 0.12, w * 0.46, 0.26, d * 0.46, { floors: 0.99, bay: 0.5, open: true, foot: 0 })); slab(b.paint(h.pale), x - w * 0.18, y + 0.26, z - d * 0.12, w * 0.54, 0.035, d * 0.56); deck(b, x - w * 0.18, y + 0.298, z - d * 0.12, w * 0.49, d * 0.5, mix(c.style.ground.lawn, c.style.leaves.bush[0], 0.12), "grass");
     b.paint("#ffffff", "solar").push().move(x + w * 0.29, y + 0.1, z).tilt(0.3).quad([-w * 0.13, 0, d * 0.26], [w * 0.13, 0, d * 0.26], [w * 0.13, 0, -d * 0.26], [-w * 0.13, 0, -d * 0.26], [0, 0, 1, 2]).pop();
   }
 }
@@ -102,11 +102,11 @@ function homes(h: House, v: number): void {
 
 function offices(h: House, v: number): void {
   const { b, c, w, d, n } = h;
-  const y = hall(h), glass: LayerName = v === 1 ? "glass" : v === 2 ? "bands" : v === 3 ? "win_wide" : "glass_warm";
+  const y = hall(h), glass: LayerName = v === 1 ? "glass" : v === 2 ? "bands" : v === 3 ? "win_wide" : "glass";
   const ribs = (y0: number, ww: number, dd: number, z: number, k: number, every: number) => { b.push().move(0, 0, z); b.paint(h.pale).glow(0.04); around(b, ww, dd, (len, q) => { const m = Math.max(1, Math.round(len / every)); for (let i = 0; i <= m; i++) bit(b, (i / m - 0.5) * (len - 0.05), y0, q + 0.022, 0.05, k * FLOOR, 0.06); }); b.pop(); };
   if (v === 1 && n > 2 && w > 1.6) { // Glass boxes, stacked a little askew.
     const parts = clamp(Math.round((n - 1) / 3), 2, 5); let left = n - 1, q = y;
-    for (let i = 0; i < parts; i++) { const k = Math.ceil(left / (parts - i)), ww = w * (0.84 - (i % 2) * 0.1), dd = d * (0.9 - (i % 2) * 0.08), x = (i % 2 ? 1 : -1) * w * 0.07; b.push().move(x, 0, -d * 0.03); q = mass(h, 0, q, 0, ww, k, dd, i % 2 ? "glass_warm" : "glass", 0.5); left -= k; if (left) { deck(b, 0, q + 0.003, 0, ww, dd, c.style.ground.lawn, "grass"); for (const s of [-1, 1]) shrub(b, c, s * ww * 0.44, q, dd * 0.44, 0.08); } else roof(h, 0, q, 0, ww, dd, 2); b.pop(); }
+    for (let i = 0; i < parts; i++) { const k = Math.ceil(left / (parts - i)), ww = w * (0.84 - (i % 2) * 0.1), dd = d * (0.9 - (i % 2) * 0.08), x = (i % 2 ? 1 : -1) * w * 0.07; b.push().move(x, 0, -d * 0.03); q = mass(h, 0, q, 0, ww, k, dd, i % 2 ? "win_wide" : "glass", 0.5); left -= k; if (left) { deck(b, 0, q + 0.003, 0, ww, dd, c.style.ground.lawn, "grass"); for (const s of [-1, 1]) shrub(b, c, s * ww * 0.44, q, dd * 0.44, 0.08); } else roof(h, 0, q, 0, ww, dd, 2); b.pop(); }
     return;
   }
   if (v === 2 && Math.min(w, d) > 1.4) { // A round corner of glass where the two streets meet.
