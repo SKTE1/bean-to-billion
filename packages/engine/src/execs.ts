@@ -18,7 +18,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
     title: "Chief Financial Officer", short: "CFO", icon: "💼",
     does: "Runs the company's money so you don't have to.",
     duties: [
-      "Keeps a cash buffer: draws on the credit line before you go overdrawn, repays it when cash piles up",
+      "Pays back the credit line when there is more cash than you want to keep; borrows to keep cash only if you ask for it",
       "Refinances loans when rates drop and pays loans off early with spare cash",
       "Watches the loan covenant and warns you early; holds back spending while it's at risk",
       "Answers money events (landlords, claims, deals) for you",
@@ -67,6 +67,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
       "Gets better settlements and better odds in court (on top of any law firm you retain)",
       "Keeps the company insured: property and liability for the cafés, directors' cover once you're listed",
       "Answers legal events (customer claims, contracts)",
+      "Tells you when it pays to sue someone and raises your chance to win; the choice stays yours, and they send a letter if you forget",
     ],
   },
 };

@@ -62,9 +62,10 @@ export function runCfo(s: GameState, co: Entity, say: Say): void {
   const did: string[] = [];
   const breach = co.credit?.covenant.status === "breach";
 
-  // Credit line as a safety net.
+  // Below zero the bank covers it by itself (`serviceCreditLine`). Borrowing earlier, just to have cash
+  // in the account, costs interest and looks like money to spend: only when you ask for it.
   const cl = co.creditLine;
-  if (cl && co.ledger.cash < buffer && cl.drawn < cl.limit) {
+  if (cl && policy(s).cfoBorrow && co.ledger.cash < buffer && cl.drawn < cl.limit) {
     const before = cl.drawn;
     if (!drawCredit(co, buffer - co.ledger.cash)) did.push(`drew ${fmt(cl.drawn - before)} on the credit line`);
   } else if (cl && cl.drawn > 0 && co.ledger.cash > buffer * 1.5) {

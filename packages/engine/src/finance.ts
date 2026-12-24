@@ -111,15 +111,17 @@ export function repayCredit(entity: Entity, amount: Cents): string | null {
   return null;
 }
 
+/** The credit line covers an account below zero, as far as it goes. */
+export function coverOverdraft(entity: Entity): void {
+  if (entity.ledger.cash < 0) drawCredit(entity, -entity.ledger.cash);
+}
+
 /** Auto-draw to cover negative cash, then weekly interest on what is used. */
 export function serviceCreditLine(state: GameState, entity: Entity, weekPnl: Partial<Record<Account, Cents>>): void {
   const cl = entity.creditLine;
   if (!cl) return;
   cl.annualRate = creditLineRate(state, entity);
-  if (entity.ledger.cash < 0) {
-    const take = Math.min(-entity.ledger.cash, cl.limit - cl.drawn);
-    if (take > 0) { post(entity, [["cash", take], ["credit_line", -take]]); cl.drawn += take; }
-  }
+  coverOverdraft(entity);
   const interest = mulRate(cl.drawn, cl.annualRate / 52);
   if (interest > 0) expense(entity, "interest", interest, weekPnl);
 }

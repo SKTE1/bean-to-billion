@@ -145,6 +145,11 @@ export function seedListings(state: GameState, city: CityId, rng: Rng): void {
   for (let i = 0; i < LISTING_TARGET_PER_CITY; i++) state.listings.push(makeListing(state, city, rng, true));
 }
 
+/** From this many cafés and restaurants on, one more corner is no news for the boss: it is on the map and in the list of places to rent. */
+export const MANY_PLACES = 20;
+export const hasManyPlaces = (s: GameState): boolean =>
+  Object.values(s.shops).filter((x) => x.status !== "closed" && x.ownerId === s.mainCompanyId).length + Object.values(s.restaurants ?? {}).filter((x) => x.status !== "closed").length >= MANY_PLACES;
+
 /**
  * Calm weekly property market: listings age out (taken by someone else, or
  * relisted at a discount), and ~1–2 new ones appear, so the board changes slowly.
@@ -156,7 +161,7 @@ export function tickListings(state: GameState, cities: CityId[], rng: Rng): void
     if (l.weeksLeft > 0) { keep.push(l); continue; }
     const takenChance = l.prime ? 0.85 : 0.55;
     if (rng.chance(takenChance) || l.relists >= 2) {
-      if (l.prime) {
+      if (l.prime && !hasManyPlaces(state)) {
         const dist = state.districts[l.districtId];
         state.news.push({ week: state.week, scope: "world", tone: "neutral", text: `Prime spot at ${l.address} (${dist?.name}) was snapped up by another business.` });
       }
