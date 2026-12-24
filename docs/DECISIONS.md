@@ -484,3 +484,10 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - Each city likes one kind of coffee best. The page shows per kind what it would bring, worked out with the same function as the week itself (`shelfOffer` uses `roasteryWeek`), so the promise is what comes in.
 - Half-empty shelves for six weeks, and the supermarket stops.
 - Save version 37.
+
+## v0.31.1 — New purchases also pay from the one balance
+
+- Starting a franchise, helping a partner and filling a supermarket said "Not enough cash" while the top bar showed millions. The page looked at the money of the whole group, the engine only at the coffee company: the three new decisions were missing in `buyerOf` (`groupCash.ts`).
+- So it can't be forgotten again: a new kind of decision does not compile until it stands in `buyerOf` or in the list `Unpaid`.
+- The board looked at the coffee company alone too. "Cash lasts N weeks", a dividend, paying down debt and buying a rival now look at the balance and the weekly costs of the whole group. The same for a COO who helps partners, and for giving back a monument with a loan.
+- The button robot (`clicks.mjs`) now reports a button you can press that then says there is no money.

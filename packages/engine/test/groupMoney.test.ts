@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, applyInstant, borrowingCapacity, diningValue, groupMoney, groupWeeklyCosts, managersPay, mayManagersSpend, newGame, START_NEED, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
+import { ACCOUNTS, FIRST_LEVELS, FRANCHISE_START_COST, shelfFee, applyInstant, borrowingCapacity, diningValue, groupMoney, groupWeeklyCosts, managersPay, mayManagersSpend, newGame, START_NEED, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
 import { EVENTS } from "../src/data/events";
 import { fit } from "./helpers";
 
@@ -35,6 +35,25 @@ describe("one purse for the group", () => {
     expect(Object.keys(r.state.shops)).toHaveLength(1);
     expect(groupMoney(r.state)).toBe(505_000_00 - cost);
     expect(main(r.state).ledger.cash).toBe(0);
+  });
+
+  it("pays for a franchise, help for a partner and a supermarket with money that sits in another company", () => {
+    const s = group(0, 4_000_000_00), l = s.listings[0]!;
+    s.supply = { ...s.supply, roastery: { ...FIRST_LEVELS, sales: 1, city: "lisbon", builtWeek: 0, spent: 0, earned: 0, history: [] } as never };
+    s.brand = { lisbon: 0.8 };
+    const shop = { ownerId: s.mainCompanyId, city: "lisbon", status: "open", address: l.address };
+    const asked = { ...s, shops: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`x${i}`, { ...shop, id: `x${i}` }])) } as unknown as GameState;
+    const f = applyInstant(asked, [{ type: "startFranchise" }]);
+    expect(f.warnings).toEqual([]);
+    expect(groupMoney(f.state)).toBe(4_000_000_00 - FRANCHISE_START_COST);
+    f.state.franchise!.partners = [{ id: "p", name: "P", city: "tokyo", skill: 0.5, open: 3, building: null, happy: 0.7, since: 0, sales: 0, trouble: { kind: "money", until: 9 } }];
+    const h = applyInstant(f.state, [{ type: "helpPartner", partnerId: "p" }]);
+    expect(h.warnings).toEqual([]);
+    const m = applyInstant(h.state, [{ type: "fillShelf", city: "lisbon", pack: "house" }]);
+    expect(m.warnings).toEqual([]);
+    expect(groupMoney(h.state) - groupMoney(m.state)).toBe(shelfFee("lisbon"));
+    expect(main(m.state).ledger.cash).toBe(0);
+    expect(balanced(m.state)).toBe(true);
   });
 
   it("moves nothing when the whole group can't pay", () => {

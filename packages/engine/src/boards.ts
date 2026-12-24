@@ -9,7 +9,7 @@ import { leverageRatio } from "./credit";
 import { takeLoan } from "./finance";
 import { EXEC_INFO, SIGNING_WEEKS, execLocked, execSalary } from "./execs";
 import { cashBuffer, weeklyFixedCosts } from "./execDuties";
-import { raiseCash } from "./groupCash";
+import { groupMoney, groupWeeklyCosts, raiseCash } from "./groupCash";
 import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } from "./research";
 import { buildRoastery, roasteryBuildCost } from "./roastery";
 import { MIN_CONTROL, debtOf, distributable, payDividend, stakeOf, valuation } from "./ownership";
@@ -140,10 +140,10 @@ export function tally(s: GameState, companyId: string, dec: BoardDecision, choic
 const ownOpen = (s: GameState) => Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === s.mainCompanyId);
 const lastWeekRevenue = (co: Entity) => co.credit?.weekly.at(-1)?.revenue ?? 0;
 const quarterProfit = (co: Entity) => (co.credit?.weekly ?? []).slice(-13).reduce((a, x) => a + (x.profit ?? 0), 0);
-export function cashWeeks(s: GameState): number {
-  const co = s.entities[s.mainCompanyId]!;
-  return Math.max(0, Math.round(co.ledger.cash / Math.max(1, weeklyFixedCosts(s))));
-}
+/** How many weeks the balance of the whole group lasts. */
+export const cashWeeks = (s: GameState): number => Math.max(0, Math.round(groupMoney(s) / Math.max(1, groupWeeklyCosts(s))));
+/** What is on the balance above the buffer the CFO keeps, with the same number of weeks for every company of the group. */
+const spareCash = (s: GameState, times = 1) => groupMoney(s) - Math.round((cashBuffer(s) / Math.max(1, weeklyFixedCosts(s))) * groupWeeklyCosts(s) * times);
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const lastKpi = (sh: Shop) => sh.history.at(-1);
 const util = (s: GameState) => avg(ownOpen(s).map((x) => lastKpi(x)?.utilization ?? 0));
@@ -180,14 +180,14 @@ const DEFS: Record<DecisionKind, Def> = {
       const co = s.entities[s.mainCompanyId]!;
       if (quarterProfit(co) <= 0) return "No profit last quarter.";
       if (distributable(co) <= 0) return "No profits to pay out yet.";
-      if (co.ledger.cash - cashBuffer(s) <= 0) return "Cash is below the CFO buffer.";
+      if (spareCash(s) <= 0) return "Cash is below the CFO buffer.";
       return null;
     },
     reading: (s) => `Profit last quarter: ${fmt(quarterProfit(s.entities[s.mainCompanyId]!))}.`,
     weight: (s) => (cashWeeks(s) > 20 ? 3 : 1),
     build: (s) => {
       const co = s.entities[s.mainCompanyId]!;
-      const amount = Math.max(10_000, Math.floor(Math.min(distributable(co), Math.round(quarterProfit(co) * 0.6), co.ledger.cash - cashBuffer(s)) / 10_000) * 10_000);
+      const amount = Math.max(10_000, Math.floor(Math.min(distributable(co), Math.round(quarterProfit(co) * 0.6), spareCash(s)) / 10_000) * 10_000);
       const mine = stakeOf(co, s.holdingId);
       return {
         question: `Should ${co.name} pay a dividend?`,
@@ -203,7 +203,8 @@ const DEFS: Record<DecisionKind, Def> = {
     apply: (s, _co, d, o, say) => {
       if (o === 2) return;
       const co = s.entities[s.mainCompanyId]!;
-      const amt = Math.min(Math.round(Number(d.data.amount) / (o === 0 ? 1 : 2)), distributable(co), co.ledger.cash);
+      const amt = Math.min(Math.round(Number(d.data.amount) / (o === 0 ? 1 : 2)), distributable(co), groupMoney(s));
+      if (amt > 0) raiseCash(s, co.id, amt);
       const err = amt > 0 ? payDividend(s, amt, say) : "nothing left to pay out";
       if (err) say(`💸 No dividend: ${err}`, "bad");
     },
@@ -382,13 +383,13 @@ const DEFS: Record<DecisionKind, Def> = {
     blocked: (s) => {
       const co = s.entities[s.mainCompanyId]!;
       if (debtOf(co) <= 0) return "No debt.";
-      return co.ledger.cash > cashBuffer(s) * 1.5 ? null : "Not enough spare cash.";
+      return spareCash(s, 1.5) > 0 ? null : "Not enough spare cash.";
     },
     reading: (s) => `Debt: ${fmt(debtOf(s.entities[s.mainCompanyId]!))}.`,
     weight: (s) => (leverageRatio(s.entities[s.mainCompanyId]!) > 2.5 ? 2 : 0.5),
     build: (s) => {
       const co = s.entities[s.mainCompanyId]!;
-      const amount = roundTo(Math.min(debtOf(co), co.ledger.cash - cashBuffer(s)), 10_000);
+      const amount = roundTo(Math.min(debtOf(co), spareCash(s)), 10_000);
       const lev = leverageRatio(co);
       return {
         question: "Should we pay down debt?",
@@ -403,7 +404,8 @@ const DEFS: Record<DecisionKind, Def> = {
     },
     apply: (s, co, d, o, say) => {
       if (o === 2) return;
-      let left = Math.min(co.ledger.cash, Math.round(Number(d.data.amount) / (o === 0 ? 1 : 2)));
+      let left = Math.max(0, Math.min(groupMoney(s), debtOf(co), Math.round(Number(d.data.amount) / (o === 0 ? 1 : 2))));
+      raiseCash(s, co.id, left);
       const paid = left;
       if (co.creditLine && co.creditLine.drawn > 0) { const x = Math.min(left, co.creditLine.drawn); co.creditLine.drawn -= x; post(co, [["cash", -x], ["credit_line", x]]); left -= x; }
       for (const l of [...co.loans].sort((a, b) => b.annualRate - a.annualRate)) { if (left <= 0) break; const x = Math.min(left, l.balance); l.balance -= x; post(co, [["cash", -x], ["loans", x]]); left -= x; }
@@ -526,7 +528,7 @@ const DEFS: Record<DecisionKind, Def> = {
 
   buy_rival: {
     title: "Buy a rival",
-    blocked: (s) => (rivalTarget(s) ? (s.entities[s.mainCompanyId]!.ledger.cash > rivalPrice(s, rivalTarget(s)!) * 0.6 ? null : "Not enough cash.") : "No rival chain in your cities."),
+    blocked: (s) => (rivalTarget(s) ? (groupMoney(s) > rivalPrice(s, rivalTarget(s)!) * 0.6 ? null : "Not enough cash.") : "No rival chain in your cities."),
     reading: cashReading,
     weight: (s) => (rivalTarget(s) && cashWeeks(s) > 40 ? 0.7 : 0),
     build: (s) => {
