@@ -1,6 +1,7 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping, SRGBColorSpace, UnsignedByteType } from "three";
 import { BASE_LAYERS } from "./base";
 import { GAME_LAYERS } from "./game";
+import { CAFE_LAYERS } from "./cafe";
 import { lisbon } from "./lisbon";
 import { madrid } from "./madrid";
 import { brussels } from "./brussels";
@@ -16,7 +17,7 @@ import { TILE, Tile, type Paint } from "./tile";
 export { TILE, Tile, type Paint } from "./tile";
 
 /** Every surface the cities can use (255 at most): shared ones, those of the game's own buildings, and those of one city. */
-const ALL = { ...BASE_LAYERS, ...GAME_LAYERS, ...lisbon, ...madrid, ...brussels, ...osaka, ...dubai, ...paris, ...sydney, ...london, ...los_angeles, ...new_york };
+const ALL = { ...BASE_LAYERS, ...GAME_LAYERS, ...CAFE_LAYERS, ...lisbon, ...madrid, ...brussels, ...osaka, ...dubai, ...paris, ...sydney, ...london, ...los_angeles, ...new_york };
 export type LayerName = keyof typeof ALL;
 export const LAYER_NAMES = Object.keys(ALL) as LayerName[];
 /** Layer name → number in the texture. */

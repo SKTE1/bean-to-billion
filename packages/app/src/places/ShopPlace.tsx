@@ -8,9 +8,9 @@ export function ShopPlace({ shopId }: { shopId: string }) {
   const shop = game.shops[shopId];
   if (!shop) return <PlaceFrame title="Café"><p className="small muted">This café no longer exists.</p></PlaceFrame>;
   return (
-    <PlaceFrame title={shop.name.replace(`${game.companyName} · `, "")} subtitle={game.districts[shop.districtId]?.name} icon="☕">
-      <PremisesCard kind="shop" id={shopId} />
+    <PlaceFrame title={shop.name.replace(`${game.companyName} · `, "")} subtitle={game.districts[shop.districtId]?.name} icon="cup">
       <ShopTab shopId={shopId} />
+      <div className="stack" style={{ marginTop: 12 }}><PremisesCard kind="shop" id={shopId} /></div>
     </PlaceFrame>
   );
 }
