@@ -1,36 +1,44 @@
-import { DEPARTMENTS, EXEC_ROLES, RESEARCH, execLocked, hasDept, inboxItems, researched, stakeOf, valuation, type GameState } from "@b2b/engine";
+import { EXEC_ROLES, RESEARCH, execLocked, hasDept, inboxItems, stakeOf, type GameState } from "@b2b/engine";
 import type { Department } from "../../store";
-import type { Tone } from "../../ui/Icon";
 import { pct, usdShort } from "../../lib/format";
 
-export interface Room { id: Department; label: string; icon: string; /** What goes on there, in two or three words. */ fact: string; about: string; waits: number; locked: boolean }
-export interface Storey { name: string; tone: Tone; rooms: Room[] }
+export interface Room { id: Department; label: string; icon: string; about: string; /** One short live line. */ fact: string; waits: number; locked: boolean; /** People to draw. */ n: number }
+export interface Floor { id: string; name: string; line: string; rooms: Room[]; waits: number; /** Nothing works here yet. */ bare: boolean }
 
-/** The head office as a building: every storey is a group of departments. */
-export function storeys(g: GameState): Storey[] {
-  const shops = Object.values(g.shops), staff = shops.flatMap((s) => s.staff), co = g.entities[g.mainCompanyId]!;
-  const waits = (d: Department) => inboxItems(g).filter((i) => i.priority !== "info" && i.link?.kind === "office" && i.link.dept === d).length;
-  const room = (id: Department, label: string, icon: string, about: string, fact: string, locked = false): Room => ({ id, label, icon, about, fact: locked && !fact ? "Needs a team" : fact, waits: locked ? 0 : waits(id), locked });
-  const team = (d: "finance" | "marketing" | "hr", about: string, fact: string) => (hasDept(g, d) ? room(d, DEPARTMENTS[d].label, d === "hr" ? "team" : d === "finance" ? "chart" : "megaphone", about, fact) : room(d, DEPARTMENTS[d].label, d === "hr" ? "team" : d === "finance" ? "chart" : "megaphone", about, "", true));
-  const chiefs = EXEC_ROLES.filter((r) => g.executives?.[r]).length, noExec = execLocked(g), cur = g.research?.current;
+const some = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
+/** The head office from the top floor down: every floor is a group of departments. */
+export function floorsOf(g: GameState): Floor[] {
+  const shops = Object.values(g.shops), co = g.entities[g.mainCompanyId]!, items = inboxItems(g).filter((i) => i.priority !== "info");
+  const waits = (d: Department) => items.filter((i) => i.link?.kind === "office" && i.link.dept === d).length;
+  const room = (id: Department, label: string, icon: string, about: string, fact: string, n = 1, locked = false): Room => ({ id, label, icon, about, fact, n, locked, waits: locked ? 0 : waits(id) });
+  const size = (d: string) => Object.values(g.offices ?? {}).reduce((a, o) => a + (o?.floors.filter((f) => f.dept === d).reduce((b, f) => b + (f.team ? f.team.size - f.team.away : 1), 0) ?? 0), 0);
+  const team = (d: "finance" | "marketing" | "hr", label: string, icon: string, about: string, fact: string) => { const has = hasDept(g, d); return room(d, label, icon, about, has ? fact : "Needs a team", size(d), !has); };
+  const chiefs = EXEC_ROLES.filter((r) => g.executives?.[r]).length, noExec = execLocked(g), cur = g.research?.current, staff = shops.reduce((a, s) => a + s.staff.length, 0);
   const markets = Object.values(g.market ?? {}), total = markets.reduce((a, m) => a + (m?.totalPerDay ?? 0), 0), mine = markets.reduce((a, m) => a + (m?.playerPerDay ?? 0), 0);
-  const managed = shops.filter((s) => s.manager && s.followTemplate).length, teams = Object.values(g.offices ?? {}).reduce((a, o) => a + (o?.floors.length ?? 0), 0);
-  const last = g.stats?.at(-1), ads = shops.reduce((a, s) => a + s.marketingPerWeek, 0), roaster = g.supply?.roastery;
+  const follow = shops.filter((s) => s.manager && s.followTemplate).length, teams = size("finance") + size("marketing") + size("hr"), last = g.stats?.at(-1), plans = g.proposals.length;
+  const today = g.pendingEvents.length + items.length;
+  const floor = (id: string, name: string, line: string, rooms: Room[]): Floor => ({ id, name, line, rooms, waits: rooms.reduce((a, r) => a + r.waits, 0), bare: rooms.every((r) => r.locked) });
+  const execFact = !noExec ? some(chiefs, "chief") : noExec.includes("office") ? "Needs an office" : "Opens with 3 cafés";
   return [
-    { name: "People", tone: "violet", rooms: [
-      room("csuite", "C-suite", "suit", "The chiefs who take work off your hands", noExec ? (noExec.includes("office") ? "Needs an office" : "From 3 cafés") : `${chiefs} of ${EXEC_ROLES.length} chiefs`, !!noExec),
-      team("hr", "Everyone who works for you", `${staff.length} people`)] },
-    { name: "Growth", tone: "green", rooms: [
-      room("growth", "Growth", "🚀", "New places, found by your advisor", g.growthOfficer ? (g.proposals.length ? `${g.proposals.length} plan${g.proposals.length === 1 ? "" : "s"}` : "Scouting") : "No advisor"),
-      room("rnd", "R&D", "flask", "What your company learns", cur ? `${RESEARCH[cur.id].label.split(" ")[0]}: ${cur.weeksLeft} wk` : `${Object.keys(g.research?.done ?? {}).length} of ${Object.keys(RESEARCH).length} done`),
-      room("supply", "Supply", "beans", "Coffee, from the farm to the cup", roaster ? "Own roastery" : researched(g, "roasting") ? "Can roast" : "Buying beans")] },
-    { name: "Money", tone: "gold", rooms: [
-      team("finance", "Results, cash and the balance", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))} a week` : "The books"),
-      room("owners", "Owners", "handshake", "Who owns the company, and its worth", shops.length ? `${pct(stakeOf(co, g.holdingId))} of ${usdShort(valuation(g).equity)}` : `${pct(stakeOf(co, g.holdingId))} yours`)] },
-    { name: "Market", tone: "teal", rooms: [
-      room("chain", "Standards", "clipboard", "The same rules for every café", shops.length ? `${managed} of ${shops.length} cafés` : "Ready to set"),
-      room("market", "Rivals", "swords", "Who sells the coffee in your cities", total ? `${pct(mine / total)} share` : "Who is here"),
-      team("marketing", "How many people know you", `${usdShort(ads)} a week`)] },
-    { name: "Ground floor", tone: "accent", rooms: [room("floors", "Office teams", "door", "Rent floors and hire specialists", teams ? `${teams} team${teams === 1 ? "" : "s"} at work` : "Rent your first floor")] },
+    { ...floor("desk", "Your desk", today ? `${some(today, "thing")} wait${today === 1 ? "s" : ""} for you` : shops.length ? "All quiet today" : "Find your first café", [room("today", "Your desk", "clipboard", "What needs you today", "", today)]), waits: today },
+    floor("people", "People", noExec && !hasDept(g, "hr") ? execFact : chiefs ? `${some(chiefs, "chief")}, ${some(staff, "barista")}` : `${some(staff, "barista")}, no chiefs yet`, [
+      room("csuite", "C-suite", "suit", "The chiefs who take work off your hands", execFact, chiefs, !!noExec), team("hr", "HR", "team", "Everyone who works for you", some(staff, "barista"))]),
+    floor("growth", "Growth", plans ? `${some(plans, "plan")} wait${plans === 1 ? "s" : ""} for you` : g.growthOfficer ? "Your scout is out" : "Hire an advisor", [
+      room("growth", "Plans", "map", "New places, found by your advisor", plans ? some(plans, "plan") : g.growthOfficer ? "Scouting" : "No advisor", g.growthOfficer ? 1 : 0),
+      room("rnd", "R&D", "flask", "What your company learns", cur ? `${some(cur.weeksLeft, "week")} to go` : `${Object.keys(g.research?.done ?? {}).length} of ${Object.keys(RESEARCH).length} done`),
+      room("market", "Rivals", "swords", "Who sells the coffee in your cities", total ? `You have ${pct(mine / total)}` : "Who is here?")]),
+    floor("cafes", "Cafés", shops.length ? (follow === shops.length ? `All ${some(follow, "café")} in step` : `${follow} of ${shops.length} follow your rules`) : "The rules for your cafés", [
+      room("chain", "Standards", "clipboard", "The same rules for every café", shops.length ? `${follow} of ${shops.length} cafés` : "Ready to set"),
+      room("supply", "Supply", "beans", "Coffee, from the farm to the cup", g.supply?.roastery ? "Own roastery" : "Beans bought"),
+      team("marketing", "Marketing", "megaphone", "How many people know you", `${usdShort(shops.reduce((a, s) => a + s.marketingPerWeek, 0))} a week`)]),
+    floor("money", "Money", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))} last week` : `${usdShort(co.ledger.cash)} in cash`, [
+      team("finance", "Finance", "chart", "Results, cash and the balance", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))}` : "The books"),
+      room("owners", "Owners", "handshake", "Who owns the company, and its worth", `${pct(stakeOf(co, g.holdingId))} yours`)]),
+    floor("teams", "Office teams", teams ? `${some(teams, "person", "people")} at work` : "Rent your first floor", [room("floors", "Office teams", "door", "Rent floors and hire specialists", "", teams, !teams)]),
   ];
 }
+
+/** Before the first café the building is small: what you need now, and scaffolding for the rest. */
+export const isSmall = (g: GameState) => Object.keys(g.shops).length === 0;
+export const SMALL_FLOORS = ["desk", "growth", "teams"];

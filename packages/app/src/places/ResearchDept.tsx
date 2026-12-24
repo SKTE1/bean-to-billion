@@ -34,7 +34,7 @@ export function ResearchDept() {
 
       <Section title={d.label} note={st === "done" ? `done in week ${game.research.done[id]! + 1}` : undefined} i={1}>
         <div className="wr-card of-detail">
-          <div className="wr-row"><IconTile name={d.icon} tone={st === "done" ? "pos" : "gold"} size={48} /><span className="wr-mid"><b>{d.what.split(": ").length > 1 ? cap(d.what.split(": ").slice(1).join(": ")) : d.what}</b></span></div>
+          <div className="wr-row"><IconTile name={d.icon} tone={st === "done" ? "pos" : "gold"} size={48} /><p className="of-what">{d.what}</p></div>
           <div><KV k="Cost" v={usd0(d.cost)} /><KV k="Time" v={weeks(d.weeks)} />{d.requires.length > 0 && <KV k="Builds on" v={`${d.requires.map((r) => RESEARCH[r].label).join(", ")}${d.needsRoastery ? " and a roastery" : ""}`} />}{!!d.upkeep && <KV k="To keep it running" v={`${usd0(d.upkeep)} a week`} />}</div>
           {st === "runs" ? <p className="pos">{weeks(cur!.weeksLeft)} to go.</p> : st !== "done" && (blocked ? <Locked text={blocked} /> : <button className="btn primary" onClick={() => act({ type: "startResearch", id })}>Start<span className="btn-sub">{usd0(Math.round(d.cost / d.weeks))} a week for {d.weeks} weeks</span></button>)}
         </div>
@@ -42,8 +42,6 @@ export function ResearchDept() {
     </section>
   );
 }
-
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function Node({ id, state, share, left, on, pick }: { id: ResearchId; state: State; share: number; left: number; on: boolean; pick: () => void }) {
   const d = RESEARCH[id], C = 2 * Math.PI * 29;

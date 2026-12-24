@@ -13,24 +13,19 @@
 .of-locked { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--surface-2); font-size: 14px; line-height: 1.35; }
 .of-acts { display: flex; gap: 8px; } .of-acts .mini { min-height: 44px; padding-inline: 16px; font-size: 14.5px; }
 
-/* ───── The house: storeys and rooms ───── */
-.of-house { --wall: color-mix(in srgb, var(--caramel) 46%, var(--surface)); padding: 0 6px; }
-.of-roof { display: flex; justify-content: center; align-items: flex-end; gap: 14px; margin: 4px 22px 0; }
-.of-roof span { min-width: 0; max-width: 64%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 6px 16px 7px; border-radius: 10px 10px 0 0; background: var(--accent); color: var(--accent-text); font: 750 14px/1.2 var(--round); }
-.of-roof i { width: 34px; height: 13px; border-radius: 14px 14px 0 0; background: var(--green); opacity: .8; }
-.of-storey { position: relative; border: solid var(--wall); border-width: 7px 7px 0; background: var(--surface); } .of-storey:nth-child(2) { border-radius: 12px 12px 0 0; margin-inline: -6px; border-top-width: 10px; } .of-storey:nth-child(n+3) { margin-inline: -6px; } .of-storey.ground { border-bottom-width: 9px; border-radius: 0 0 8px 8px; }
-.of-plate { position: absolute; z-index: 1; left: 9px; top: 6px; font: 700 11.5px/1.2 var(--round); color: color-mix(in srgb, var(--tone) 72%, var(--text)); }
-.of-rooms { display: flex; gap: 5px; background: var(--wall); } .of-storey:nth-child(2) .of-rooms { border-radius: 6px 6px 0 0; overflow: hidden; }
-.of-room { flex: 1 1 0; min-width: 0; min-height: 104px; padding: 23px 4px 11px; border: 0; color: var(--text); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; text-align: center; transition: filter .15s;
-  background: linear-gradient(to top, color-mix(in srgb, var(--caramel) 40%, var(--surface)) 6px, transparent 6px), radial-gradient(90% 80% at 50% 0, color-mix(in srgb, var(--butter) 46%, transparent), transparent), color-mix(in srgb, var(--tone) 15%, var(--surface)); }
-.of-room:active { filter: brightness(.95); } .of-room b { font: 720 14.5px/1.25 var(--round); } .of-room small { max-width: 100%; font-size: 11.5px; line-height: 1.25; color: var(--muted); } .of-room small .ico { margin-right: 3px; }
-.of-room-icon { position: relative; margin-bottom: 3px; color: color-mix(in srgb, var(--tone) 60%, var(--text)); --ico-soft: color-mix(in srgb, var(--tone) 36%, transparent); }
-.of-room.dark { background: linear-gradient(to top, color-mix(in srgb, var(--caramel) 24%, var(--surface-2)) 6px, transparent 6px), color-mix(in srgb, var(--text) 9%, var(--surface-2)); } .of-room.dark .of-room-icon { opacity: .55; }
-.of-storey.ground .of-room { min-height: 74px; padding: 12px 14px 17px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; text-align: left; align-content: center; justify-content: stretch; } .ground .of-room-icon { grid-row: span 2; align-self: center; margin: 0; } .ground .of-plate { left: auto; right: 12px; top: 10px; }
-:root[data-theme="dark"] .of-house { --wall: color-mix(in srgb, var(--caramel) 30%, var(--surface)); } :root[data-theme="dark"] .of-room:not(.dark) { background: linear-gradient(to top, color-mix(in srgb, var(--caramel) 34%, var(--surface)) 6px, transparent 6px), radial-gradient(95% 85% at 50% 0, color-mix(in srgb, var(--butter) 30%, transparent), transparent), color-mix(in srgb, var(--tone) 20%, var(--surface)); }
-.of-wait { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--neg); color: var(--accent-text); font: 750 11.5px/1 var(--round); font-style: normal; } .of-room .of-wait { position: absolute; left: 20px; top: -6px; }
-/* The slim line inside a department. */
-.of-strip { position: relative; margin-bottom: 12px; padding-block: 2px 4px; } .of-strip button { min-height: 44px; padding-inline: 13px; } .of-strip-group { display: flex; gap: 6px; flex: none; } .of-strip button:not(.on) { --ico-soft: color-mix(in srgb, var(--tone, var(--accent)) 34%, transparent); box-shadow: none; } .of-strip .shut { color: var(--muted); }
+/* ───── The building with its floors (on top of .tower in teams.css) ───── */
+.house { margin-top: 2px; }
+.house .tower-tag { align-items: center; min-height: 48px; padding: 10px 12px; gap: 10px; } .house .tower-tag b { flex: none; font-size: 17px; letter-spacing: -.01em; } .house .tower-tag small { font-size: 14px; text-align: right; line-height: 1.25; }
+.of-wait { flex: none; display: inline-grid; place-items: center; min-width: 21px; height: 21px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--accent-text); font: 750 12px/1 var(--round); }
+.house-rooms { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 4px 10px 13px; background: var(--surface); border-radius: 0 0 4px 4px; animation: pageIn .2s ease-out; }
+.house-rooms > button { position: relative; min-width: 0; padding: 0; border: 0; border-radius: 15px; overflow: hidden; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; transition: transform .12s; } .house-rooms > button:active { transform: scale(.97); }
+.house-rooms > button > span { display: block; padding: 9px 12px 12px; } .house-rooms b { display: block; font: 740 16px/1.25 var(--round); } .house-rooms small { display: block; font-size: 13px; line-height: 1.3; color: var(--muted); } .house-rooms .of-wait { position: absolute; right: 8px; top: 8px; box-shadow: 0 0 0 3px var(--surface-2); }
+.house-rooms.n3 > button:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: calc(50% - 5px) 1fr; align-items: center; }
+.house-next { display: block; width: 100%; } .house-soon { margin: 0; padding: 11px 8px 6px; text-align: center; font-size: 13.5px; font-weight: 650; background: transparent; color: var(--text); }
+.of-near { margin-bottom: 14px; } .of-near button { font-size: 14.5px; } .of-near span { display: inline-flex; align-items: center; gap: 6px; } .of-near .of-wait { min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
+/* The city of a page: one button, and the sheet behind it. */
+.of-city { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 15px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); color: var(--text); font: inherit; text-align: left; } .of-city .flag { font-size: 22px; } .of-city b { font: 730 16px/1.2 var(--round); } .of-city small { flex: 1; text-align: right; font-size: 13.5px; color: var(--muted); }
+.of-cities { display: grid; gap: 10px; } .of-cities button { display: flex; align-items: center; gap: 13px; width: 100%; padding: 8px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); color: var(--text); font: inherit; text-align: left; } .of-cities .on { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); } .of-cities .art { flex: none; width: 104px; height: 66px; border-radius: 12px; } .of-cities b { font: 730 17px/1.25 var(--round); } .of-cities i { width: 26px; height: 26px; margin-right: 6px; display: grid; place-items: center; color: var(--accent-ink); }
 
 /* ───── Desk ───── */
 .of-desk { gap: 16px; }
@@ -43,7 +38,7 @@
 .of-quiet { border-radius: 22px; overflow: hidden; background: color-mix(in srgb, var(--butter) 15%, var(--surface)); box-shadow: var(--shadow); } .of-quiet svg { display: block; width: 100%; height: 132px; } .of-quiet > div { padding: 12px 16px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: var(--surface); } .of-quiet b { font: 750 19px/1.2 var(--round); } .of-quiet p { font-size: 14.5px; line-height: 1.4; color: var(--muted); } .of-quiet .mini { min-height: 44px; margin-top: 4px; }
 .q-win { fill: color-mix(in srgb, var(--blue) 26%, var(--surface)); } .q-sun { fill: var(--butter); } .q-hill { fill: color-mix(in srgb, var(--green) 50%, var(--surface)); } .q-frame { fill: none; stroke: var(--surface); stroke-width: 5; } .q-desk { fill: var(--caramel); } .q-cup { fill: var(--accent); } .q-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; } .q-leaf { fill: var(--green); } .q-pot { fill: color-mix(in srgb, var(--accent) 55%, var(--caramel)); }
 .of-news small { white-space: nowrap; font-size: 12px; } .of-last .wr-warn { margin: 6px 0; }
-.of-storey.t-accent, .of-look.t-accent { --tone: var(--accent); }
+.of-look.t-accent { --tone: var(--accent); }
 
 /* ───── C-suite ───── */
 .of-chairs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
@@ -94,3 +89,4 @@
 .of-line > div { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; padding: 0 2px; } .of-line .ico-tile { border-radius: 50%; box-shadow: 0 0 0 6px var(--surface); } .of-line .own .ico-tile { background: var(--green); color: var(--surface); --ico-soft: color-mix(in srgb, currentColor 32%, transparent); }
 .of-line b { margin-top: 9px; font: 720 13.5px/1.25 var(--round); } .of-line small { font-size: 11.5px; line-height: 1.25; color: var(--muted); }
 .of-cost { display: grid; gap: 10px; padding: 13px 0; } .of-farms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .of-farms .offer { min-height: 92px; } .of-farms .flag { font-size: 24px; }
+.of-what { font-size: 15px; line-height: 1.42; }

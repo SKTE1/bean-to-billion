@@ -7,7 +7,8 @@ import { useApp } from "../store";
 import { Toggle } from "../components/ShopCards";
 import { Icon, IconTile } from "../ui/Icon";
 import { usd, usd0, usdShort } from "../lib/format";
-import { Bar, CityChips, KV, Locked, Section, Setting } from "./office/parts";
+import { CityButton } from "./office/CityButton";
+import { Bar, KV, Locked, Section, Setting } from "./office/parts";
 
 const kg = (n: number) => `${Math.round(n).toLocaleString("en-US")} kg`, tons = (n: number) => `${(n / 1000).toFixed(1)} t`, perKg = (c: number) => usd(Math.round(c * 100));
 
@@ -23,7 +24,7 @@ export function SupplyDept() {
     <section className="stack">
       <div className="of-line" aria-label="From farm to cup">
         <div className={farms.length ? "own" : ""}><IconTile name="farm" tone="green" size={50} /><b>Farm</b><small>{farms.length ? `${farms.length} of your own` : "other growers"}</small></div>
-        <div><IconTile name="beans" tone="green" size={50} /><b>Green beans</b><small>{perKg(green)} a kilo</small></div>
+        <div><IconTile name="beans" tone="green" size={50} /><b>Beans</b><small>{perKg(green)} a kilo</small></div>
         <div className={r ? "own" : ""}><IconTile name="roastery" tone="gold" size={50} /><b>Roastery</b><small>{r ? `yours, ${CITIES[r.city].name}` : "a supplier"}</small></div>
         <div className={cafes ? "own" : ""}><IconTile name="cup" tone="accent" size={50} /><b>Cup</b><small>{cafes ? `${kg(demand)} a week` : "no café yet"}</small></div>
       </div>
@@ -39,13 +40,13 @@ export function SupplyDept() {
         {!canRoast && <Locked text={<>Learn <b>Roasting know-how</b> in the lab first.</>} action="Go to R&D" onClick={lab} />}
         {canRoast && !r && <div className="wr-card of-detail">
           <div className="wr-row"><IconTile name="roastery" tone="gold" size={48} /><span className="wr-mid"><b>Build your own</b><small>One drum roaster and one roaster on staff supply all your cafés, up to {kg(ROASTERY_CAPACITY)} a week.</small></span></div>
-          <CityChips cities={game.cities} city={city} onPick={setCity} />
+          <CityButton cities={game.cities} city={city} onPick={setCity} line={(c) => `${usdShort(roasteryBuildCost(c))} to build`} />
           <div><KV k="Building and equipment" v={usd0(build)} /><KV k="To run it" v={`${usd0(roasteryFixedWeek(city))} a week`} /><KV k="Your cafés need" v={`${kg(demand)} a week`} /></div>
           <p className="small muted">It pays off from about 8 to 10 cafés, sooner if you sell what is left. Other cities cost a little shipping.</p>
           <button className="btn primary" disabled={cash < build} onClick={() => act({ type: "buildRoastery", city })}>Build in {CITIES[city].name}<span className="btn-sub">{cash < build ? `You need ${usd0(build - cash)} more` : `${usd0(build)} now`}</span></button>
         </div>}
         {r && <div className="wr-card">
-          <div className="of-cost"><div className="wr-top"><span className="small muted">Roasted last week</span><b className="wr-num">{kg(r.roastedKg)}</b></div><Bar v={r.roastedKg / r.capacityKg} tone="var(--gold)" /><small className="muted">{r.roastedKg > r.capacityKg ? `Flat out: it is made for ${kg(r.capacityKg)}` : `It can do ${kg(r.capacityKg)}`}</small></div>
+          <div className="of-cost"><div className="wr-top"><span className="small muted">Roasted last week</span><b className="wr-num">{kg(r.roastedKg)}</b></div><Bar v={r.roastedKg / r.capacityKg} tone="var(--caramel)" /><small className="muted">{r.roastedKg > r.capacityKg ? `Flat out: it is made for ${kg(r.capacityKg)}` : `It can do ${kg(r.capacityKg)}`}</small></div>
           <Setting name="Sell what is left" note={r.wholesaleKg > 0 ? `${kg(r.wholesaleKg)} to other cafés last week` : "to other cafés and restaurants"}><Toggle on={r.sellSurplus} onChange={(on) => act({ type: "setRoasterySurplus", on })} /></Setting>
           <KV k="Covers your cafés" v={`${Math.round((sup.coverage ?? 0) * 100)}%`} /><KV k="Saved on beans" v={<span className={r.savings > 0 ? "pos" : ""}>{usd0(r.savings)} a week</span>} /><KV k="To run it" v={`${usd0(roasteryFixedWeek(r.city))} a week`} />
           {bottledRevenueWeek(game) > 0 && <KV k="Bottled cold brew" v={<span className="pos">{usd0(bottledRevenueWeek(game))} a week</span>} />}

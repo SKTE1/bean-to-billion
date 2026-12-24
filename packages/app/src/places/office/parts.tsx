@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CITIES, type CityId, type GameState, type Shop } from "@b2b/engine";
+import { type CityId, type GameState, type Shop } from "@b2b/engine";
 import { Icon, IconTile, type Tone } from "../../ui/Icon";
 
 export { brief, change, Fold, minus, Section, signed, signedShort, tone, WeekBars } from "../../components/report/parts";
@@ -34,12 +34,6 @@ export function Locked({ text, action, onClick }: { text: ReactNode; action?: st
 }
 
 export const Bar = ({ v, tone }: { v: number; tone?: string }) => <span className="meter"><span style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%`, background: tone }} /></span>;
-
-/** Which city the page is about. */
-export function CityChips({ cities, city, onPick }: { cities: readonly CityId[]; city: CityId; onPick: (c: CityId) => void }) {
-  if (cities.length < 2) return null;
-  return <div className="chips">{cities.map((c) => <button key={c} className={c === city ? "on" : ""} aria-pressed={c === city} onClick={() => onPick(c)}><span className="flag">{CITIES[c].flag}</span>{CITIES[c].name}</button>)}</div>;
-}
 
 /** Cafés per city, the biggest group first. */
 export function byCity(shops: Shop[]): { city: CityId; list: Shop[] }[] {

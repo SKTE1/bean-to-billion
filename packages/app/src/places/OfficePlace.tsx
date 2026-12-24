@@ -12,32 +12,30 @@ import { ResearchDept } from "./ResearchDept";
 import { SupplyDept } from "./SupplyDept";
 import { OwnersDept } from "./OwnersDept";
 import { FloorsDept } from "./FloorsDept";
-import { RoomStrip } from "./office/House";
+import { House, Neighbours } from "./office/House";
 import { HrDept } from "./office/HrDept";
 import { MarketingDept } from "./office/MarketingDept";
-import { storeys } from "./office/rooms";
+import { floorsOf } from "./office/rooms";
 
-/** The head office: the desk with all rooms, or one department with a slim line to the others. */
+/** The head office: the building with its floors, or one room of it. */
 export function OfficePlace({ dept }: { dept: Department }) {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
-  const city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
-  const here = officeIn(game, city), floors = here?.floors.length ?? 0;
-  const room = storeys(game).flatMap((f) => f.rooms).find((r) => r.id === dept);
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
+  const hq = hqCity(game), seat = officeIn(game, hq), room = floorsOf(game).flatMap((f) => f.rooms).find((r) => r.id === dept);
   // Finance, marketing and HR need a team of their own: without one the page shows what it costs.
   const noTeam = !!room?.locked && (dept === "finance" || dept === "marketing" || dept === "hr"), show: Department = noTeam ? "floors" : dept;
-
   // Another room starts at its top.
   useEffect(() => { document.querySelector(".place-scroll")?.scrollTo({ top: 0 }); }, [dept]);
 
   if (!room) return (
-    <PlaceFrame title={floors ? (hqCity(game) === city ? "Head office" : `${CITIES[city].name} office`) : "Office tower"} icon="building"
-      subtitle={floors ? `${here!.address}, ${floors} floor${floors > 1 ? "s" : ""} rented` : `Floors for rent in the business district of ${CITIES[city].name}`}>
-      <DeskTab />
+    <PlaceFrame title={game.companyName} subtitle={seat ? `Head office, ${seat.address}, ${CITIES[hq].name}` : "A small office with big plans"} icon="building">
+      {game.gameOver && <div className="card alert"><strong>Game over</strong><p className="small">{game.gameOver.reason} The bank closed your accounts in week {game.gameOver.week + 1}.</p></div>}
+      <House />
     </PlaceFrame>
   );
   return (
-    <PlaceFrame title={room.label} subtitle={noTeam ? "Needs a floor and a specialist" : room.about} icon={room.icon} onBack={() => open({ kind: "office", dept: "desk" })}>
-      <RoomStrip at={dept} />
+    <PlaceFrame title={room.label} subtitle={noTeam ? "Rent its floor to start" : room.about} icon={room.icon} onBack={() => open({ kind: "office", dept: "desk" })}>
+      <Neighbours at={dept} />
+      {show === "today" && <DeskTab />}
       {show === "chain" && <ChainDept />}
       {show === "market" && <MarketDept />}
       {show === "growth" && <GrowthDept />}
