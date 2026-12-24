@@ -43,4 +43,6 @@ export function byCity(shops: Shop[]): { city: CityId; list: Shop[] }[] {
 }
 
 /** How sure the advisor is of a plan. */
+/** How long a plan needs to earn its money back: "7 months", "1.8 years". */
+export const payback = (w: number | null | undefined) => (!w ? "never" : w > 78 ? `${(w / 52).toFixed(1)} years` : plural(Math.max(1, Math.round(w / 4.3)), "month"));
 export const Sure = ({ c }: { c: "low" | "medium" | "high" }) => <span className="of-sure" data-c={c}><i /><i /><i /><small>{c === "high" ? "sure" : c === "medium" ? "fairly sure" : "a guess"}</small></span>;

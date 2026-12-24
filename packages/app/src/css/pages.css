@@ -90,8 +90,6 @@
 .pg-slim { display: flex; align-items: center; gap: 10px; } .pg-slim + .pg-slim { border-top: 1px solid var(--line); } .pg-slim .pg-person { flex: 1; min-width: 0; padding: 8px 0; flex-wrap: nowrap; } .pg-slim .step { width: 32px; height: 32px; }
 .pg-chips { margin: 0 -14px; padding: 4px 14px 6px; }
 /* Hub. */
-.pg-steps { display: flex; gap: 3px; margin-top: 6px; } .pg-steps i { flex: 1; max-width: 22px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, var(--surface)); } .pg-steps .done { background: color-mix(in srgb, var(--violet) 50%, var(--surface)); } .pg-steps .now { background: var(--violet); }
-.pg-startup { gap: 10px; } .pg-startup > .small .ico { vertical-align: -3px; }
 .pg-quote { display: flex; align-items: flex-start; gap: 10px; } .pg-quote p { position: relative; flex: 1; margin: 0; padding: 9px 13px; border-radius: 5px 16px 16px 16px; background: var(--surface-2); font-size: 14.5px; line-height: 1.4; } .pg-quote small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
 .pg-radar { display: block; max-height: 230px; } .pg-radar .grid { fill: none; stroke: var(--line); } .pg-radar .was { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; } .pg-radar .now { fill: color-mix(in srgb, var(--violet) 24%, transparent); stroke: var(--violet); stroke-width: 2.2; stroke-linejoin: round; } .pg-radar circle { fill: var(--violet); } .pg-radar text { font: 600 11px var(--round); fill: var(--muted); }
 /* Funds and law. */

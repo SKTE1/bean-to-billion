@@ -29,7 +29,7 @@ import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
 import { startTidy, tickTidy, tidyUp } from "./tidy";
-import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
+import { dropTooBig, dropWeak, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
@@ -44,7 +44,7 @@ import { ORIGINS, buyPlantation, runFarms, sellPlantation, sortOldBeans, tickFar
 import { newSupply, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, cfoCovers, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
-import { EXEC_INFO, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
+import { EXEC_INFO, fillShortlists, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
 import { createDistricts, makeApplicant, seedLand, seedListings, sizeRentFactor, splitLand, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
@@ -377,6 +377,8 @@ export function migrateState(s: GameState): GameState {
   ensureFeatures(s);
   updateCreditLine(s);
   dropTooBig(s);
+  dropWeak(s);
+  fillShortlists(s);
   if (crowded) startTidy(s);
   return s;
 }
