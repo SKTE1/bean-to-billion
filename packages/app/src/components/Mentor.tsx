@@ -10,8 +10,8 @@ function nextTip(g: GameState, lastProfit: number | null): Tip | null {
   const shops = Object.values(g.shops);
   const open = shops.filter((s) => s.status === "open");
   const cash = g.entities[g.mainCompanyId]!.ledger.cash;
-  if (shops.length === 0) return { id: "find", title: "Find your first spot", text: "Open the City tab. Busy districts bring customers but cost more rent. Check the forecast before you sign — a cheap side street can beat an expensive main road.", tab: "city", action: "Open the map" };
-  if (open.length === 0) return { id: "fitout", title: "Fit-out in progress", text: "Builders are working for two weeks and you already pay rent. Meanwhile, check your menu prices in the Shop tab — they start at the city norm.", tab: "shop", action: "Look at the shop" };
+  if (shops.length === 0) return { id: "find", title: "Find your first spot", text: "Look around on the map. Busy districts bring customers but cost more rent. Check the forecast before you sign — a cheap side street can beat an expensive main road.", tab: "city", action: "Open the map" };
+  if (open.length === 0) return { id: "fitout", title: "Fit-out in progress", text: "Builders are working for two weeks and you already pay rent. Meanwhile, check the menu prices of your café: they start at the city norm.", tab: "shop", action: "Look at the shop" };
   const s = open[0]!;
   const k = s.history.at(-1);
   if (s.history.length <= 2) return { id: "opened", title: "You're open!", text: "Few people know you yet — awareness grows week by week with visibility, good reviews and marketing. Expect losses for the first weeks; watch the week report.", };

@@ -42,7 +42,7 @@ export function BoardCard({ companyId }: { companyId: string }) {
         <button className="mini dark" onClick={() => setSheet({ kind: "agenda", companyId })}>Set the agenda</button>
       </div>
       <div className="row between small"><span>Let the board vote without me<br /><small className="muted">Your seats follow management.</small></span><Toggle on={b.autoVote} onChange={(on) => act({ type: "setBoardAutoVote", companyId, on })} /></div>
-      {dirs.map((d) => <div key={d.id} className="line"><Portrait name={d.name} role="director" size={36} /><span className="grow"><b>{d.name}</b><small className="muted">{d.note}{d.note ? " · " : ""}{LEANING_TEXT[d.leaning]}</small></span></div>)}
+      {dirs.map((d) => <div key={d.id} className="line"><Portrait name={d.name} role="director" size={36} /><span className="grow"><b>{d.name}</b><small className="muted">{[d.note.replace(/\.$/, ""), LEANING_TEXT[d.leaning]].filter(Boolean).join(" · ")}</small></span></div>)}
       {b.log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">W{(l.week % 52) + 1}: {l.text}</p>)}
     </div>
   );

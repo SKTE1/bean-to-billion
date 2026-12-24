@@ -28,7 +28,7 @@ export function GoalsCard() {
             <span className="goal-check" aria-hidden>{isDone && <Icon name="check" size={15} />}</span>
             <span className="grow">
               <span className="small">{g.title}</span>
-              {!isDone && <span className="tiny muted block">{g.hint}{fmt(cur, target) ? ` · ${fmt(cur, target)}` : ""}</span>}
+              {!isDone && <span className="tiny muted block">{fmt(cur, target) ? `${g.hint.replace(/\.$/, "")} · ${fmt(cur, target)}` : g.hint}</span>}
               {!isDone && target > 1 && <span className="meter thin"><span style={{ width: `${Math.min(100, (cur / target) * 100)}%` }} /></span>}
               {isDone && <span className="tiny muted block">week {done[g.id]! + 1}</span>}
             </span>

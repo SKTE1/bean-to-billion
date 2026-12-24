@@ -9,9 +9,9 @@ const LEVEL = ["", "Easy start", "Moderate", "Challenging", "Hard", "Brutal"];
 
 /** What can make a city easy or hard: its value, whether a high value helps you, and the words for both. */
 const TRAITS: { of: (c: CityDef) => number; high: boolean; icon: string; good: string; bad: string; show: (c: CityDef) => string }[] = [
-  { of: (c) => c.retailRentM2Month, high: false, icon: "key", good: "Low rent", bad: "High rent", show: (c) => `$${c.retailRentM2Month} a m² each month` },
+  { of: (c) => c.retailRentM2Month, high: false, icon: "key", good: "Low rent", bad: "High rent", show: (c) => `$${c.retailRentM2Month} per m²` },
   { of: (c) => c.baristaWageHourly * (1 + c.employerPayrollTax), high: false, icon: "team", good: "Low wages", bad: "High wages", show: (c) => `$${c.baristaWageHourly} an hour` },
-  { of: (c) => c.cappuccinoPrice, high: true, icon: "cup", good: "High prices", bad: "Low prices", show: (c) => `$${c.cappuccinoPrice.toFixed(2)} a cappuccino` },
+  { of: (c) => c.cappuccinoPrice, high: true, icon: "cup", good: "High prices", bad: "Low prices", show: (c) => `$${c.cappuccinoPrice.toFixed(2)} a cup` },
   { of: (c) => c.salesTaxFoodService, high: false, icon: "receipt", good: "Low sales tax", bad: "High sales tax", show: (c) => `${(c.salesTaxFoodService * 100).toFixed(1).replace(/\.0$/, "")}% of sales` },
   { of: (c) => c.corporateTax, high: false, icon: "percent", good: "Low profit tax", bad: "High profit tax", show: (c) => `${Math.round(c.corporateTax * 100)}% of profit` },
   { of: (c) => c.tourism, high: true, icon: "camera", good: "Many tourists", bad: "Few tourists", show: (c) => (c.tourism > 0.6 ? "Busy all year" : "Mostly locals") },
