@@ -90,3 +90,19 @@ Bot run (bot saves up for the AI lab once it opens):
 | New York* | y6.4 | y7.5 | y11.5 | y14.9 |
 
 *Lisbon and New York were measured before the last AI cut; with it, expect $1B about a year later.
+
+## The big test (v0.30.3, 2026-12-24)
+
+First two years, 8 careful runs per city (`tools/sim-cli`, `matrix 8 sensible`): bankrupt 0% in Lisbon, Madrid, Brussels, Osaka, Dubai, Paris and New York, 13% in Sydney, 25% in London and Los Angeles.
+
+Later, with a sensible bot: $1M after 1–2.3 years, $100M after 3.3–5.2 years. None reached $1B in the 5.5 to 7.5 years they played.
+
+Two years of doing nothing with a company worth $1.8B (123 cafés, 128 restaurants, a lab):
+
+| | Before | After |
+|---|---|---|
+| Profit in 2 years | $569M | $360M |
+| of which restaurants | $248M | $92M |
+| of which AI lab | $260M | $207M (a running game; $96M where the market calmed down from the start) |
+
+Per year, without any skill: buildings yield 5–8%, monuments 5–6%, a bit of every share 3–14%, cheap shares up to 30% in a good stretch. Going public and buying back loses money every time.

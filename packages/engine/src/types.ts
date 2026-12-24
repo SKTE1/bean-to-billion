@@ -20,7 +20,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 35;
+export const SCHEMA_VERSION = 36;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -707,6 +707,8 @@ export interface GameState {
   hotelGroup?: HotelState;
   hotels?: Record<string, Hotel>;
   ai?: AiState;
+  /** Only in games from before version 0.30.3 with an AI lab: the world market it had, which stays. */
+  aiMarketFloor?: Cents;
   /** Open bids from outside buyers for your group companies: any number at once. */
   bids?: CompanyBid[];
   /** Group companies you sold. */

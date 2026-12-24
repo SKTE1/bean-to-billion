@@ -8,7 +8,7 @@ import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./lega
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, tickBids } from "./bids";
-import { aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
+import { oldAiMarket, aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
@@ -356,6 +356,11 @@ export function migrateState(s: GameState): GameState {
     // The advisor no longer rests for weeks after a plan.
     if (s.growthOfficer) s.growthOfficer.nextProposalWeek = Math.min(s.growthOfficer.nextProposalWeek, s.week);
     s.schemaVersion = 35;
+  }
+  if (s.schemaVersion === 35) {
+    // The world's AI market no longer grows forever; a running lab keeps the market it has.
+    if (s.ai) s.aiMarketFloor = oldAiMarket(s.week);
+    s.schemaVersion = 36;
   }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.

@@ -63,5 +63,5 @@ export function tickGoals(s: GameState, say: (t: string, tone: NewsItem["tone"])
     say(`🏆 Goal reached: ${g.title}.`, "good");
   }
   if (!before[0] && chapterDone(1)) say(`📖 ${CHAPTERS[1].title} complete! On to ${CHAPTERS[2].title}.`, "good");
-  if (!before[1] && chapterDone(2)) say(`📖 ${CHAPTERS[2].title} complete! Head office and the C-suite are next (coming in M4).`, "good");
+  if (!before[1] && chapterDone(2)) say(`📖 ${CHAPTERS[2].title} complete! Next: a head office, your own executives and more companies.`, "good");
 }

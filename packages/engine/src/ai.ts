@@ -96,8 +96,15 @@ export const ownGpus = (a: AiState) => a.datacenters.filter((d) => d.status === 
 export const totalGpus = (a: AiState) => a.gpusRented + ownGpus(a);
 export const dealGpus = (a: AiState) => a.deals.filter((d) => d.status === "active").reduce((x, d) => x + d.gpus, 0);
 
-/** API market across the world, per week: grows about 30% a year. */
-export const aiMarket = (s: GameState): Cents => cents(9_000_000 * Math.pow(1.005, Math.max(0, s.week - 26)));
+/**
+ * API market across the world, per week: grows about 30% a year at first and slower as it gets big, to 12 times the start.
+ * A game that already ran when the growth still went on forever keeps the market it had (`aiMarketFloor`) until this catches up.
+ */
+const AI_BOOM = 500, AI_START: Cents = 9_000_000_00;
+export const aiMarket = (s: Pick<GameState, "week" | "aiMarketFloor">): Cents =>
+  Math.max(s.aiMarketFloor ?? 0, Math.round(AI_START * Math.pow(1.005, AI_BOOM * (1 - Math.exp(-Math.max(0, s.week - 26) / AI_BOOM)))));
+/** The market of an older game, when it still grew 0.5% every week. */
+export const oldAiMarket = (week: number): Cents => Math.round(AI_START * Math.pow(1.005, Math.max(0, week - 26)));
 
 // ───────────────────────── Company ─────────────────────────
 
@@ -432,7 +439,10 @@ export function answerDeal(s: GameState, dealId: string, accept: boolean, say: S
   return null;
 }
 
-/** What the lab is worth: revenue run-rate × a multiple that grows with your model's rank, at least its assets. */
+/**
+ * What the lab is worth: a year of sales × a multiple that grows with your model's rank, at least its assets.
+ * Sales bought with too many chips count for less: never more than 20 years of profit after tax, or twice the sales.
+ */
 export function aiValue(s: GameState): Cents {
   const e = aiCo(s);
   const a = s.ai;
@@ -444,7 +454,8 @@ export function aiValue(s: GameState): Cents {
   const top = Math.max(...a.rivals.map((r) => r.score));
   const mult = m ? clamp(3.5 + (m.score - top + 10) * 0.35, 2, 8) : 3;
   const run = (a.history.slice(-8).reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, Math.min(8, a.history.length))) * 52;
-  const ev = Math.max(assets, t.weeks >= 4 ? run * mult : 0);
+  const profit = (run - (researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN) * 52) * 0.75;
+  const ev = Math.max(assets, t.weeks >= 4 ? Math.min(run * mult, Math.max(run * 2, profit * 20)) : 0);
   return Math.max(0, ev - debtOf(e) + Math.max(0, l.cash));
 }
 
