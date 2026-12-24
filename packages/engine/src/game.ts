@@ -31,13 +31,14 @@ import { newCredit, testCovenant, updateCredit } from "./credit";
 import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
-import { tickGoals } from "./goals";
+import { tickGoals, tickParty } from "./goals";
+import { tickRich } from "./richlist";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups } from "./startups";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
-import { buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
+import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
 import { FARM_HA, ORIGINS, buyPlantation, newSupply, runFarms, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
@@ -362,6 +363,8 @@ export function migrateState(s: GameState): GameState {
     if (s.ai) s.aiMarketFloor = oldAiMarket(s.week);
     s.schemaVersion = 36;
   }
+  // Franchise, supermarkets, the rich list and new goals start empty; `ensureGoals` counts what is already done.
+  if (s.schemaVersion === 36) { addShelfWeek(s); s.schemaVersion = 37; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -927,7 +930,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   // Loan payments can empty one company while the others have money: no overdraft interest for that.
   settleGroup(state);
   for (const e of Object.values(state.entities)) if (e.kind === "company") chargeOverdraft(e, pnlFor(e));
-  runRoastery(state, company, weekPnl);
+  runRoastery(state, company, weekPnl, news);
   runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
   tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
   payPremiums(state, weekPnl);
@@ -1014,6 +1017,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runBoards(state, (t, tone, x) => news(t, tone, x));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
+  tickParty(state, news);
+  tickRich(state, news);
 
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
   tickEconomy(state, rng.economy);

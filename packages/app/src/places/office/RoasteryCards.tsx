@@ -2,6 +2,7 @@ import { CITIES, ROAST_SALES, ROAST_SIZE, ROAST_TASTE, ROAST_TRACKS, bestRoastUp
 import { useApp } from "../../store";
 import { Icon, IconTile } from "../../ui/Icon";
 import { usd, usd0, usdShort } from "../../lib/format";
+import { ShelfCards } from "./ShelfCards";
 import { Bar, Look, Section, WeekBars, signed, weeks } from "./parts";
 
 export const kg = (n: number) => `${Math.round(n).toLocaleString("en-US")} kg`;
@@ -23,18 +24,20 @@ export function RoasteryCards() {
         <WeekBars points={r.history.slice(-26).map((h) => ({ week: h.week, profit: h.net }))} />
       </Look>
       <Beans w={w} />
-      <Section title="Make it better" i={2}><Upgrades /></Section>
+      <ShelfCards />
+      <Section title="Make it better" i={3}><Upgrades /></Section>
     </>
   );
 }
 
 /** Where the kilos go and what each part brings; the bar and the rows share their colours. */
 function Beans({ w }: { w: RoasteryWeek }) {
-  const used = w.bottlesKg + w.cafesKg + w.soldKg, short = w.needKg - w.cafesKg;
+  const used = w.bottlesKg + w.cafesKg + w.soldKg + w.shelfKg, short = w.needKg - w.cafesKg;
   const parts = [
     { id: "a", name: "Your cafés", kg: w.cafesKg, money: w.beans, note: w.cafesKg > 0 ? `cheaper beans for ${short > 1 ? `${Math.round((w.cafesKg / w.needKg) * 100)}% of what they use` : "all of them"}` : w.needKg > 0 ? "nothing left for them" : "no open café yet" },
     { id: "b", name: "Sold in sacks", kg: w.soldKg, money: w.sold, note: w.soldKg > 0 ? "to other cafés and restaurants" : "nothing left to sell" },
     ...(w.bottlesKg > 0 ? [{ id: "c", name: "Cold brew", kg: w.bottlesKg, money: w.bottles, note: "bottles with your name on them" }] : []),
+    ...(w.shelfKg > 0 ? [{ id: "d", name: "Supermarkets", kg: w.shelfKg, money: w.shelf, note: "bags on the shelf" }] : []),
   ];
   return (
     <Section title="Where the beans go" note={`${kg(used)} of ${kg(w.canKg)}`} i={1}>
@@ -56,7 +59,7 @@ const Row = ({ dot, icon, name, note, money }: { dot?: string; icon?: string; na
 const TRACK: Record<RoastTrack, { name: string; icon: string; does: (level: number) => string; whyNot: (w: RoasteryWeek) => string }> = {
   size: { name: "Size", icon: "roastery", does: (l) => `Roasts ${kg(ROAST_SIZE[l]!.kg)} a week`, whyNot: () => "It is big enough for now. Open more cafés first." },
   taste: { name: "Taste", icon: "star", does: (l) => (l ? `Coffee quality +${(ROAST_TASTE[l]!.quality * 100).toFixed(1).replace(".0", "")} points` : "The taste of any good supplier"), whyNot: (w) => (w.cafesKg < 1 ? "Your cafés get no beans from you yet. Make it bigger first." : "You need more cafés before better taste pays.") },
-  sales: { name: "Sacks", icon: "truck", does: (l) => `Sells at ${Math.round(ROAST_SALES[l]!.price * 100)}% of the normal price${l ? `, ${Math.round((ROAST_SALES[l]!.reach - 1) * 100)}% more buyers` : ""}`, whyNot: (w) => (w.canKg - w.bottlesKg - w.cafesKg < 1 ? "There is nothing left to sell. Make it bigger first." : "You sell too little for this now.") },
+  sales: { name: "Sacks", icon: "truck", does: (l) => `Sells at ${Math.round(ROAST_SALES[l]!.price * 100)}% of the normal price${l ? `, ${Math.round((ROAST_SALES[l]!.reach - 1) * 100)}% more buyers` : ""}${l === 1 ? ". Opens the door to supermarkets" : ""}`, whyNot: (w) => (w.canKg - w.bottlesKg - w.cafesKg < 1 ? "There is nothing left to sell. Make it bigger first." : "You sell too little for this now.") },
 };
 
 /** Three ways to grow; each says what the next step costs, what it brings, and when it has paid for itself. */

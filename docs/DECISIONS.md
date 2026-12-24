@@ -462,3 +462,25 @@ Bots played the whole game, a robot pressed about 4,700 buttons in eight saves, 
 - **An AI lab with far too many chips was worth billions.** Its worth was only a number of times its sales. Now it is at most 20 years of profit after tax, or twice its sales (`aiValue`).
 
 Tried and left alone, because it gives no free money: buying and selling buildings, picking shares, going public and buying back, funds, startups, and court cases.
+
+## v0.31.0 — Up to a billion
+
+**Goals**
+- The goals stopped at $500k. There are now six chapters, 32 goals, up to $1 billion net worth and a last chapter for after that. A goal you can work on opens the page for it.
+- Passing $1M, $10M or $100M net worth gives a card to look back; the billion gets the whole screen and the front page (`tickParty`, `Party.tsx`). Each mark once: `topMark` keeps the highest one.
+- An older game counts what it already did at once and without news (`ensureGoals`, week −1). It still gets the party for its billion, because nobody has seen that one.
+
+**Rich list**
+- The list was 300 fixed names that never moved. Now 500 people whose fortunes follow slow waves and a little monthly noise from the seed, so nothing has to be saved but your own place. The founders of companies on the exchange are as rich as their shares, so news about a company moves its founder.
+- Once a month the paper prints it, mostly about others; about you only when you pass 500, 250, 100, 50, 10 or 1 for the first time.
+
+**Franchise** (`franchise.ts`)
+- Partners open cafés under your name in 24 cities you can't enter yourself. So they never take guests from your own cafés, and the map stays yours.
+- They pay to start and then a part of their sales. A higher part gives fewer callers and unhappy partners who stop growing or leave; first drawing people with a low fee and raising it later brings no more than an honest fee.
+- Trouble needs an answer within four weeks. Without one the partner goes, and your name suffers in every city. A COO can pick partners and solve trouble.
+
+**Supermarkets** (`shelves.ts`)
+- One chain in every city, for the kilos the roastery has left after cold brew, your cafés and sacks. They pay less than cafés do, so it only makes sense with a roastery that is bigger than you need yourself. A sixth size, the coffee factory, gives room for all ten.
+- Each city likes one kind of coffee best. The page shows per kind what it would bring, worked out with the same function as the week itself (`shelfOffer` uses `roasteryWeek`), so the promise is what comes in.
+- Half-empty shelves for six weeks, and the supermarket stops.
+- Save version 37.

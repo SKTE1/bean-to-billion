@@ -7,7 +7,7 @@ import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
 /** "desk" is the building with all floors, "today" the desk itself. */
-export type Department = "desk" | "today" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "owners" | "market" | "finance" | "marketing" | "hr" | "floors";
+export type Department = "desk" | "today" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "owners" | "market" | "finance" | "marketing" | "hr" | "floors" | "franchise";
 /** A building / location on the city map that opens as its own page. */
 export type Place =
   | { kind: "office"; dept: Department }
@@ -35,7 +35,7 @@ export type Place =
   | { kind: "hub" }
   | { kind: "startup"; startupId: string };
 
-export type Sheet = { kind: "networth" } | { kind: "stats" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string } | { kind: "outcomes"; items: BoardOutcome[] };
+export type Sheet = { kind: "networth" } | { kind: "rich" } | { kind: "stats" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string } | { kind: "outcomes"; items: BoardOutcome[] };
 
 export const AUTOSAVE_SLOT = "autosave";
 
@@ -121,7 +121,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (!g) return false;
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
-    const quiet = ok && r.news.length === 0 && ds.every((d) => d.type === "setTemplate" || d.type === "resolveEvent");
+    const quiet = ok && r.news.length === 0 && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "setFranchise"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     void saveGame(AUTOSAVE_SLOT, r.state);

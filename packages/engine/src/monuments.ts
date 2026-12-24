@@ -120,7 +120,7 @@ export type MonumentDecision =
 
 export function ensureMonuments(s: GameState): void { s.monuments ??= { owned: {} }; }
 export const concessionOf = (s: GameState, id: LandmarkId): Concession | undefined => s.monuments?.owned[id];
-const ownedIds = (s: GameState) => Object.keys(s.monuments?.owned ?? {}) as LandmarkId[];
+export const ownedIds = (s: GameState) => Object.keys(s.monuments?.owned ?? {}) as LandmarkId[];
 
 // ───────────────────────── The streets around it ─────────────────────────
 

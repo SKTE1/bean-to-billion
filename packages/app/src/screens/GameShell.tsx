@@ -17,6 +17,8 @@ import { CitySheet } from "../components/CitySheet";
 import { EventPopup } from "../components/EventPopup";
 import { SettingsSheet } from "../components/SettingsSheet";
 import { NetWorthSheet } from "../components/NetWorthSheet";
+import { RichSheet } from "../components/RichSheet";
+import { Party } from "../components/Party";
 import { AgendaSheet, MeetingSheet } from "../components/BoardSheets";
 import { OutcomeSheet } from "../components/OutcomeSheet";
 import { ExchangePlace, ListedPlace } from "../places/ExchangePlace";
@@ -63,12 +65,14 @@ export function GameShell() {
       {citySheet && <CitySheet />}
       <PageSlide open={!!place} still={covered}>{place && <PlaceView place={place} />}</PageSlide>
       {sheet?.kind === "networth" && <NetWorthSheet />}
+      {sheet?.kind === "rich" && <RichSheet />}
       {sheet?.kind === "stats" && <StatsSheet />}
       {sheet?.kind === "meeting" && <MeetingSheet key={sheet.companyId} companyId={sheet.companyId} />}
       {sheet?.kind === "agenda" && <AgendaSheet companyId={sheet.companyId} />}
       {sheet?.kind === "outcomes" && <OutcomeSheet items={sheet.items} />}
       {showEvents && <EventPopup />}
       {!showEvents && showReport && <WeekReportSheet />}
+      {game.party && !covered && !sheet && !game.gameOver && <Party />}
       <Toast />
     </div>
   );

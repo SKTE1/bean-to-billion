@@ -2,6 +2,8 @@ import { casesToAnswer, winChance } from "./cases";
 import { refinanceRate } from "./finance";
 import { hasManyPlaces } from "./market";
 import { GOALS } from "./goals";
+import { FRANCHISE_CITIES, TROUBLES, franchiseBlocked, helpCost } from "./franchise";
+import { SHELF_PATIENCE, SUPERMARKETS, shelfBlocked } from "./shelves";
 import { execLocked } from "./execs";
 import { RESEARCH, RESEARCH_IDS } from "./research";
 import { covenantAtRisk } from "./execDuties";
@@ -20,7 +22,7 @@ export type InboxLink =
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" }
-  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" };
+  | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
 
 export interface InboxItem {
   id: string;
@@ -65,6 +67,17 @@ export function inboxItems(s: GameState): InboxItem[] {
     const left = x.answerBy - s.week;
     out.push({ id: `law:${x.id}`, priority: "urgent", icon: "⚖️", title: x.title, text: `${x.plaintiff} wants ${Math.round(x.claim / 100).toLocaleString("en-US")}. ${left <= 0 ? "Settle or fight this week." : `Settle or fight within ${left} week${left === 1 ? "" : "s"}.`}`, link: { kind: "law" } });
   }
+  // Partners with your name on the door: their trouble is yours.
+  for (const p of s.franchise?.partners ?? []) if (p.trouble) {
+    const left = p.trouble.until - s.week;
+    out.push({ id: `partner:${p.id}`, priority: "urgent", icon: "🤝", title: `Trouble in ${FRANCHISE_CITIES[p.city].name}`, text: `${p.name} ${TROUBLES[p.trouble.kind]}. Help costs $${Math.round(helpCost(p) / 100).toLocaleString("en-US")}. ${left <= 1 ? "Decide this week." : `Decide within ${left} weeks.`}`, link: { kind: "office", dept: "franchise" } });
+  }
+  const calls = s.franchise?.auto ? 0 : s.franchise?.applicants.length ?? 0;
+  if (calls) out.push({ id: "partners", priority: "opportunity", icon: "🤝", title: calls === 1 ? "Someone wants to open a café with your name" : `${calls} people want to open cafés with your name`, text: "Look at who they are and say yes or no.", link: { kind: "office", dept: "franchise" } });
+  for (const [city, x] of Object.entries(s.supply?.shelves ?? {})) if (x && x.short >= 2) out.push({ id: `shelf:${city}`, priority: "urgent", icon: "🛒", title: `Half-empty shelves at ${SUPERMARKETS[city as keyof typeof SUPERMARKETS].name}`, text: `They stop with your coffee after ${SHELF_PATIENCE - x.short} more week${SHELF_PATIENCE - x.short === 1 ? "" : "s"}. Make the roastery bigger, or stop somewhere.`, link: { kind: "office", dept: "supply" } });
+  // What is possible now and was not before.
+  if (!s.franchise && s.shops && !franchiseBlocked(s)) out.push({ id: "franchise", priority: "info", icon: "🤝", title: "Your name is worth money", text: "Others can open cafés under your name and pay you every week.", link: { kind: "office", dept: "franchise" } });
+  if (!Object.keys(s.supply?.shelves ?? {}).length && s.cities.some((c) => !shelfBlocked(s, c))) out.push({ id: "shelves", priority: "info", icon: "🛒", title: "Supermarkets can sell your coffee", text: "Your roastery is ready for it.", link: { kind: "office", dept: "supply" } });
   // Suing someone is your own choice, also with a General Counsel.
   for (const x of casesToAnswer(s)) {
     const left = x.answerBy - s.week, usd = (v: number) => `$${Math.round(v / 100).toLocaleString("en-US")}`;

@@ -31,7 +31,7 @@ try {
   await page.evaluate(() => { window.__map.r.render = () => {}; });
   const places = await page.evaluate(() => {
     const s = window.__app.getState().game, first = (o, f = () => true) => Object.values(o ?? {}).filter(f);
-    const out = ["today", "desk", "chain", "csuite", "growth", "research", "supply", "owners", "rivals", "finance", "marketing", "hr", "floors"].map((dept) => ({ kind: "office", dept }));
+    const out = ["today", "desk", "chain", "csuite", "growth", "rnd", "supply", "owners", "market", "finance", "marketing", "hr", "floors", "franchise"].map((dept) => ({ kind: "office", dept }));
     for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "dining", "property", "hotels", "ai", "hub"]) out.push({ kind });
     const add = (kind, key, list) => { for (const x of list) if (x?.id) out.push({ kind, [key]: x.id }); };
     const shops = first(s.shops);
@@ -40,16 +40,18 @@ try {
     add("lease", "listingId", flat(s.listings).slice(0, 1)); add("startup", "startupId", flat(s.startups?.companies ?? s.startups).slice(0, 1));
     add("restaurant", "restaurantId", flat(s.dining?.restaurants).slice(0, 1)); add("hotel", "hotelId", flat(s.hotelGroup?.hotels).slice(0, 1)); add("building", "buildingId", flat(s.property?.buildings).slice(0, 1));
     for (const id of ["atomium", "castle_hill"]) out.push({ kind: "monument", id });
+    // Sheets lie over the map; their buttons are pressed the same way.
+    for (const sheet of ["networth", "rich", "stats"]) out.push({ kind: "sheet", sheet });
     return out;
   });
   for (const p of places) {
-    if (only && !only.includes(p.kind) && !only.includes(p.dept)) continue;
-    where = `${p.kind}${p.dept ? `/${p.dept}` : ""}`; pages++;
-    await page.evaluate((q) => { const a = window.__app.getState(); a.load(JSON.parse(window.__save)); a.open(q); }, p);
+    if (only && !only.includes(p.kind) && !only.includes(p.dept) && !only.includes(p.sheet)) continue;
+    where = `${p.kind}${p.dept ?? p.sheet ? `/${p.dept ?? p.sheet}` : ""}`; pages++;
+    await page.evaluate((q) => { const a = window.__app.getState(); a.load(JSON.parse(window.__save)); window.__show = () => { const b = window.__app.getState(); if (q.sheet) { b.open(null); b.setSheet({ kind: q.sheet }); } else { b.setSheet(null); b.open(q); } }; window.__show(); }, p);
     await page.waitForTimeout(60);
     const r = await page.evaluate(async ([q, max]) => {
       const rest = () => new Promise((r) => setTimeout(r, 25)), seen = new Set(), wide = [];
-      const box = () => document.querySelector(".place") ?? document.body;
+      const box = () => document.querySelector(q.sheet ? ".sheet" : ".place") ?? document.body;
       const list = () => [...document.querySelectorAll("button")].filter((b) => !b.disabled && b.offsetParent && !/^(back|close|next week)/i.test(b.getAttribute("aria-label") ?? b.textContent) && !b.closest(".topbar, .map-ui"));
       const key = (b) => (b.getAttribute("aria-label") ?? "") + b.textContent.replace(/[\d.,]+/g, "#").slice(0, 60);
       const JSONq = JSON.stringify(q);
@@ -59,7 +61,8 @@ try {
         const b = list().find((x) => !seen.has(key(x)));
         if (!b) break;
         seen.add(key(b)); window.__last = key(b); b.click(); n++; await rest();
-        if (JSON.stringify(window.__app.getState().place) !== JSONq) { window.__app.getState().open(q); await rest(); }
+        const now = window.__app.getState();
+        if (q.sheet ? now.sheet?.kind !== q.sheet || now.place : JSON.stringify(now.place) !== JSONq) { window.__show(); await rest(); }
       }
       return { n, wide, empty: document.querySelector("#root")?.childElementCount === 0, text: box().innerText.match(/.{0,30}\b(NaN|undefined|Infinity|\[object)\b.{0,30}/)?.[0] };
     }, [p, max]).catch((e) => { report("[page]", e.message); return { n: 0, wide: [] }; });

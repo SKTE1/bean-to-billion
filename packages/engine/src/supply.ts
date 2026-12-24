@@ -89,7 +89,7 @@ export interface FarmOutlook {
 /** Do your farms bring enough for your roastery, and when do new beans come in? */
 export function farmOutlook(s: GameState): FarmOutlook {
   const { farms, roastery: r, greenKg } = s.supply, bring = (f: Plantation) => f.hectares * ORIGINS[f.origin].yieldKgHa;
-  const w = r ? roasteryWeek(s, r) : null, perWeek = w ? (w.bottlesKg + w.cafesKg + w.soldKg) * ROAST_LOSS : 0;
+  const w = r ? roasteryWeek(s, r) : null, perWeek = w ? (w.bottlesKg + w.cafesKg + w.soldKg + w.shelfKg) * ROAST_LOSS : 0;
   const growKg = farms.reduce((a, f) => a + bring(f), 0), needKg = perWeek * 52;
   const due = farms.map((f) => ({ f, week: nextHarvestWeek(f, s.week) })), week = Math.min(...due.map((d) => d.week)), first = due.filter((d) => d.week === week);
   return {
