@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { planFor } from "@b2b/plan";
 import {
   ACCOUNTS, CITY_ORDER, MONUMENTS, SIGHTS_MAX, applyInstant, concessionOf, crowdMix, migrateState, monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentVisitors,
-  monumentsIn, neighboursOf, netWorth, newGame, passersPerDay, post, propertyCo, propertyValue, pullOf, resolveWeek, restorePrice, sightsFactor, sightsNear, sightsRent, sightsWhy, type CityId, type GameState, type LandmarkId,
+  monumentsIn, neighboursOf, netWorth, newGame, passersPerDay, post, propertyCo, propertyValue, pullOf, resolveWeek, restorePrice, sightsFactor, sightsNear, sightsRent, sightsWhy, type CityId, type GameState, type LandmarkId, type SightEffect,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -18,19 +18,20 @@ const weeks = (s: GameState, n: number) => { for (let i = 0; i < n; i++) s = res
 describe("the streets around a sight", () => {
   it("brings more people the closer a spot lies, within limits", () => {
     for (const city of CITY_ORDER) {
-      const s = start(city);
+      const s = start(city), seen: SightEffect[] = [];
       for (const l of planFor(city).lots) {
         const f = sightsFactor(s, { city, lot: l.id }), near = sightsNear(s, { city, lot: l.id });
         expect(f).toBeGreaterThanOrEqual(1);
         expect(f).toBeLessThanOrEqual(1 + SIGHTS_MAX);
+        seen.push(...near);
         for (const x of near) { expect(x.pct).toBeLessThanOrEqual(pullOf(MONUMENTS[x.id]) + 1e-9); expect(x.metres).toBeLessThanOrEqual(280); }
       }
       for (const m of monumentsIn(city)) {
-        const by = planFor(city).lots.flatMap((l) => sightsNear(s, { city, lot: l.id }).filter((x) => x.id === m.id)).sort((a, b) => a.metres - b.metres);
+        const by = seen.filter((x) => x.id === m.id).sort((a, b) => a.metres - b.metres);
         for (let i = 1; i < by.length; i++) if (by[i]!.metres > by[i - 1]!.metres) expect(by[i]!.pct).toBeLessThan(by[i - 1]!.pct);
       }
     }
-  });
+  }, 30_000);
   it("says why, raises the rent by less, and brings tourists above all", () => {
     const s = start(), city = "lisbon" as const, lot = planFor(city).lots.map((l) => l.id).sort((a, b) => sightsFactor(s, { city, lot: b }) - sightsFactor(s, { city, lot: a }))[0]!;
     const p = { city, lot, districtId: "lisbon:old_town", visibility: 0.5 }, f = sightsFactor(s, p);

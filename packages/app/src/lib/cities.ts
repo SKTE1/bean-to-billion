@@ -54,9 +54,9 @@ export function cityWords(c: CityDef): CityWord[] {
   return [
     { icon: "camera", label: "Guests", word: c.tourism >= 0.9 ? "Crowds of tourists" : c.tourism >= 0.7 ? "Tourists and locals" : "Mostly locals", figure: `pay $${c.cappuccinoPrice.toFixed(2)} a cup`, good: c.tourism >= 0.9 ? true : null },
     { icon: "beans", label: "Coffee", word: c.coffeeCulture >= 0.95 ? "Real connoisseurs" : c.coffeeCulture >= 0.75 ? "A daily ritual" : c.coffeeCulture >= 0.65 ? "Fond of a good cup" : "Still discovering it", figure: c.coffeeCulture >= 0.75 ? "many coffee lovers" : "fewer coffee lovers", good: c.coffeeCulture >= 0.75 ? true : null },
-    { icon: "key", label: "Rent", word: ["Low", "Middling", "High"][rent]!, figure: `$${c.retailRentM2Month} per m² a month`, good: cost(rent) },
-    { icon: "team", label: "Wages", word: ["Low", "Middling", "High"][wage]!, figure: `$${pay.toFixed(0)} an hour with charges`, good: cost(wage) },
-    { icon: "percent", label: "Tax", word: ["Low", "Middling", "High"][tax]!, figure: `${Math.round(c.corporateTax * 100)}% of profit`, good: cost(tax) },
+    { icon: "key", label: "Rent", word: ["Low", "Average", "High"][rent]!, figure: `$${c.retailRentM2Month} per m² a month`, good: cost(rent) },
+    { icon: "team", label: "Wages", word: ["Low", "Average", "High"][wage]!, figure: `$${pay.toFixed(0)} an hour with charges`, good: cost(wage) },
+    { icon: "percent", label: "Tax", word: ["Low", "Average", "High"][tax]!, figure: `${Math.round(c.corporateTax * 100)}% of profit`, good: cost(tax) },
   ];
 }
 
