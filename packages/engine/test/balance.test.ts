@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  CITY_ORDER, trailing, aiValue, diningValue, hotelsValue, propertyValue, aiBlocked, aiCandidates, aiCo, buildings, diningBlocked, diningCo, hotelCo, hotelForecast, hotels, hotelsBlocked, maxRestaurantSeats, propertyBlocked, propertyCo, restaurantCost, restaurants, RESTAURANT_MIN_M2, RESEARCH, settleOffer, suitsToAnswer, RESEARCH_IDS, forecastShop, hasDept, hasExec, hqCity, officeIn, researchBlocked, roasteryBuildCost, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, newGame, valuation, growthWeeklyCost,
+  CITY_ORDER, trailing, aiValue, diningValue, hotelsValue, propertyValue, aiBlocked, aiCandidates, aiCo, buildings, diningBlocked, diningCo, hotelCo, hotelForecast, hotels, hotelsBlocked, maxRestaurantSeats, propertyBlocked, propertyCo, restaurantCost, restaurants, RESTAURANT_MIN_M2, RESEARCH, settleOffer, suitsToAnswer, RESEARCH_IDS, forecastShop, hasDept, hasExec, hqCity, officeIn, researchBlocked, bestRoastUpgrade, roasteryBuildCost, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, newGame, valuation, growthWeeklyCost,
   type CityId, type Decision, type HotelDesign, type Fitout, type GameState, type Listing,
 } from "../src";
 import { founderHires } from "./helpers";
@@ -84,6 +84,8 @@ export function sensibleBot(s: GameState): Decision[] {
     if (r && RESEARCH[r].cost < free * 0.5) out.push({ type: "startResearch", id: r });
   }
   if (shops.length >= 10 && !s.supply.roastery && free > roasteryBuildCost(hqCity(s)) * 2) out.push({ type: "buildRoastery", city: hqCity(s) });
+  const roast = bestRoastUpgrade(s);
+  if (roast && free > roast.cost * 2) out.push({ type: "upgradeRoastery", track: roast.track });
   // C-suite once the company is worth a few million.
   if (value > 2_000_000_00) {
     for (const c of [...s.execCandidates].sort((a, b) => b.skill - a.skill)) {

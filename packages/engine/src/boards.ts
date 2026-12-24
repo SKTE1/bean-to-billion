@@ -10,7 +10,7 @@ import { takeLoan } from "./finance";
 import { EXEC_INFO, SIGNING_WEEKS, execLocked, execSalary } from "./execs";
 import { cashBuffer, weeklyFixedCosts } from "./execDuties";
 import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } from "./research";
-import { buildRoastery, roasteryBuildCost } from "./supply";
+import { buildRoastery, roasteryBuildCost } from "./roastery";
 import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
 import { applyStartupDecision, bump as applyBump, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";

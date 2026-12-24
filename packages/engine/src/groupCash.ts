@@ -85,7 +85,7 @@ export function groupCovers(s: GameState, e: Entity, amount: Cents): boolean {
 function buyerOf(s: GameState, d: Decision): string | undefined {
   switch (d.type) {
     case "openShop": case "upgradeMachine": case "enterCity": case "hireGrowthOfficer": case "hireExecutive": case "rentOfficeFloor":
-    case "investStartup": case "startResearch": case "buildRoastery": case "buyPlantation": case "restyle": case "refitShop": case "answerCase": return s.mainCompanyId;
+    case "investStartup": case "startResearch": case "buildRoastery": case "upgradeRoastery": case "buyPlantation": case "restyle": case "refitShop": case "answerCase": return s.mainCompanyId;
     case "openRestaurant": return s.dining?.companyId;
     case "buyLand": case "develop": case "buyBuilding": case "buyPremises": case "renovate": return s.property?.companyId;
     case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;

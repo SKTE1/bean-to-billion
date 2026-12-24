@@ -118,6 +118,13 @@ describe("suing someone", () => {
     expect(b.entities[b.mainCompanyId]!.ledger.cash).toBeLessThan(cash);
     expect(the(b, x).status).toBe("dropped");
     expect(sum(a) + sum(b)).toBe(0);
+    // Saying no costs nothing: the offer is gone, the case goes on, and it no longer waits for you.
+    const c = answer(s, x, "refuse").state;
+    expect(the(c, x)).toMatchObject({ status: "court" });
+    expect(the(c, x).offer).toBeUndefined();
+    expect(c.entities[c.mainCompanyId]!.ledger.cash).toBe(cash);
+    expect(inboxItems(c).some((i) => i.id === `case:${x.id}`)).toBe(false);
+    expect(answer(c, x, "refuse").warnings[0]).toMatch(/no offer/);
   });
 
   it("forgotten without lawyers it is over; with a firm they write a letter first", () => {

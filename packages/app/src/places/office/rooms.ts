@@ -31,7 +31,7 @@ export function floorsOf(g: GameState): Floor[] {
       room("market", "Rivals", "swords", "Who sells the coffee in your cities", total ? `You have ${pct(mine / total)}` : "Who is here?")]),
     floor("cafes", "Cafés", shops.length ? (follow === shops.length ? `All ${some(follow, "café")} in step` : `${follow} of ${shops.length} follow your rules`) : "The rules for your cafés", [
       room("chain", "Standards", "clipboard", "The same rules for every café", shops.length ? `${follow} of ${shops.length} cafés` : "Ready to set"),
-      room("supply", "Supply", "beans", "Coffee, from the farm to the cup", g.supply?.roastery ? "Own roastery" : "Beans bought"),
+      room("supply", "Supply", "beans", "Coffee, from the farm to the cup", g.supply?.roastery ? (g.supply.roastery.last ? `Roastery ${g.supply.roastery.last.net < 0 ? "−" : "+"}${usdShort(Math.abs(g.supply.roastery.last.net))} a week` : "Own roastery") : "Beans bought"),
       team("marketing", "Marketing", "megaphone", "How many people know you", `${usdShort(shops.reduce((a, s) => a + s.marketingPerWeek, 0))} a week`)]),
     floor("money", "Money", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))} last week` : `${usdShort(groupMoney(g))} in cash`, [
       team("finance", "Finance", "chart", "Results, cash and the balance", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))}` : "The books"),

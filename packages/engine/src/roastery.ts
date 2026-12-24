@@ -1,0 +1,229 @@
+import { cents, mulRate, type Cents } from "./money";
+import { CITIES } from "./data/cities";
+import { BEAN_TIERS } from "./data/menu";
+import { expense, post } from "./ledger";
+import { modProduct } from "./mods";
+import { researched } from "./research";
+import { tasteLift } from "./shop";
+import { ROAST_LOSS, SHIPPING_PER_KG, greenPrice } from "./supply";
+import type { Account, BeanTier, CityId, Entity, GameState, Shop } from "./types";
+
+/** Your roastery grows in three ways: how much it roasts, how good it tastes, how well the rest sells. */
+export type RoastTrack = "size" | "taste" | "sales";
+export type RoastLevels = Record<RoastTrack, number>;
+
+interface Level { name: string; /** Dollars to get it, in Lisbon. */ cost: number; /** Dollars a week on top of the first drum, in Lisbon. */ week: number }
+export const ROAST_SIZE: (Level & { kg: number; /** Energy, bags and work per kilo: less in a bigger machine. */ perKg: number })[] = [
+  { name: "One drum", cost: 0, week: 0, kg: 400, perKg: 1.2 },
+  { name: "Big drum", cost: 90_000, week: 900, kg: 1_000, perKg: 1.1 },
+  { name: "Two big drums", cost: 200_000, week: 2_200, kg: 2_500, perKg: 1 },
+  { name: "Roasting hall", cost: 420_000, week: 4_800, kg: 5_000, perKg: 0.9 },
+  { name: "Coffee works", cost: 800_000, week: 9_000, kg: 10_000, perKg: 0.8 },
+];
+export const ROAST_TASTE: (Level & { /** Added to the coffee quality (0..1) of a café that gets all its beans from you. */ quality: number })[] = [
+  { name: "Standard roast", cost: 0, week: 0, quality: 0 },
+  { name: "Master roaster", cost: 40_000, week: 1_100, quality: 0.015 },
+  { name: "Tasting lab", cost: 140_000, week: 2_400, quality: 0.03 },
+  { name: "Signature roast", cost: 380_000, week: 4_500, quality: 0.045 },
+];
+export const ROAST_SALES: (Level & { /** How many buyers you reach. */ reach: number; /** Share of the market price they pay. */ price: number })[] = [
+  { name: "Plain sacks", cost: 0, week: 0, reach: 1, price: 0.72 },
+  { name: "Packing line", cost: 50_000, week: 500, reach: 1.4, price: 0.76 },
+  { name: "Your own label", cost: 160_000, week: 1_400, reach: 1.8, price: 0.8 },
+  { name: "Delivery vans", cost: 360_000, week: 3_000, reach: 2.3, price: 0.84 },
+];
+const TRACK: Record<RoastTrack, Level[]> = { size: ROAST_SIZE, taste: ROAST_TASTE, sales: ROAST_SALES };
+export const ROAST_TRACKS: RoastTrack[] = ["size", "taste", "sales"];
+export const roastLevel = (t: RoastTrack, level: number): Level => TRACK[t][level]!;
+export const roastTop = (t: RoastTrack): number => TRACK[t].length - 1;
+
+/** What the roastery did in a week, or would do: kilos, and money it brings you. */
+export interface RoasteryWeek {
+  week: number;
+  /** Kilos it can roast, and where they go. */
+  canKg: number; bottlesKg: number; cafesKg: number; soldKg: number;
+  /** Kilos your cafés use, and other cafés would buy. */
+  needKg: number; buyersKg: number;
+  /** A kilo of specialty beans: from a supplier, and from yourself. */
+  buyPerKg: number; roastPerKg: number;
+  /** Cheaper beans for your cafés, extra guests for the taste (an estimate), sacks sold, cold brew sold, and what it costs to run. */
+  beans: Cents; taste: Cents; sold: Cents; bottles: Cents; run: Cents;
+  net: Cents;
+}
+
+export interface Roastery extends RoastLevels {
+  city: CityId;
+  builtWeek: number;
+  /** Everything you put into it, and what it has brought since. */
+  spent: Cents;
+  earned: Cents;
+  last?: RoasteryWeek;
+  /** The latest upgrades (all of one week), and what it brought a week before them: so you can see if they helped. */
+  step?: { week: number; before: Cents; tracks: RoastTrack[] };
+  /** What it brought each week, up to a year. */
+  history: { week: number; net: Cents }[];
+}
+type Plan = RoastLevels & { city: CityId };
+export const FIRST_LEVELS: RoastLevels = { size: 0, taste: 0, sales: 0 };
+
+// ───────────────────────── Prices ─────────────────────────
+
+const ROASTERY_M2 = 150;
+export const roasteryBuildCost = (city: CityId): Cents => cents(120_000 * Math.sqrt(CITIES[city].constructionIndex));
+export const roastUpgradeCost = (city: CityId, t: RoastTrack, level: number): Cents => cents(roastLevel(t, level).cost * Math.sqrt(CITIES[city].constructionIndex));
+
+const HOME_WAGE = CITIES.lisbon.baristaWageHourly * (1 + CITIES.lisbon.employerPayrollTax);
+/** Rent, people and energy per week, for these levels. */
+export function roasteryFixedWeek(city: CityId, lv: RoastLevels = FIRST_LEVELS): Cents {
+  const c = CITIES[city], wage = c.baristaWageHourly * (1 + c.employerPayrollTax);
+  const rent = (c.retailRentM2Month * 0.35 * ROASTERY_M2 * 12) / 52, staff = wage * 1.3 * 40;
+  return cents(rent + staff + 250 + ROAST_TRACKS.reduce((a, t) => a + roastLevel(t, lv[t]).week, 0) * (wage / HOME_WAGE));
+}
+
+/** What a kilo of your own roast costs, for a café in this city. Beans of your own farms are free here: the farm is paid every week. */
+function roastPerKg(s: GameState, p: Plan, tier: BeanTier, city: CityId, ownGreen: number): number {
+  const farmShip = 1.5; // own beans still travel from origin
+  const green = greenPrice(s, tier) * (1 - ownGreen) + farmShip * ownGreen;
+  return green * ROAST_LOSS + ROAST_SIZE[p.size]!.perKg + (city === p.city ? 0 : SHIPPING_PER_KG);
+}
+export function roastCostPerKg(s: GameState, tier: BeanTier, city: CityId): number {
+  const r = s.supply?.roastery;
+  return r ? roastPerKg(s, r, tier, city, s.supply.ownGreenShare ?? 0) : Infinity;
+}
+
+/** Bean cost per gram for a café: your roastery covers what it can, the rest is bought. */
+export function beanCostPerG(s: Pick<GameState, "modifiers"> & Partial<GameState>, tier: BeanTier, city: CityId, marketPerKg: number): number {
+  const st = s as GameState;
+  if (!st.supply?.roastery || !st.supply.coverage) return marketPerKg / 1000;
+  const own = Math.min(marketPerKg, roastCostPerKg(st, tier, city));
+  return ((1 - st.supply.coverage) * marketPerKg + st.supply.coverage * own) / 1000;
+}
+
+/** How much better the coffee of your cafés is because you roast it yourself. */
+export const ownRoastQuality = (s: Partial<GameState> | undefined): number =>
+  s?.supply?.roastery ? ROAST_TASTE[s.supply.roastery.taste]!.quality * (s.supply.coverage ?? 0) : 0;
+
+// ───────────────────────── A week of work ─────────────────────────
+
+const supplied = (s: GameState): Shop[] => Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === s.mainCompanyId);
+const beansKg = (x: Shop) => (x.lastDailyUsage.beansG * 7) / 1000;
+export const roasteryDemandKg = (s: GameState): number => supplied(s).reduce((a, x) => a + beansKg(x), 0);
+
+export const BOTTLE_BASE = 2500; // weekly bottles revenue at full brand, in cappuccinos
+const BOTTLES_PER_KG = 60; // dollars of cold brew from a kilo of coffee
+const BOTTLE_COST = 0.45;
+/** What people would buy in bottles of your cold brew. */
+export function bottledRevenueWeek(s: GameState): Cents {
+  if (!researched(s, "bottled_cold_brew")) return 0;
+  return s.cities.reduce((a, c) => a + cents((s.brand?.[c] ?? 0) * CITIES[c].cappuccinoPrice * BOTTLE_BASE), 0);
+}
+/** Other cafés and restaurants that would buy your beans: more where people know you. */
+const buyersKg = (s: GameState, sales: number) => s.cities.reduce((a, c) => a + 60 + 120 * (s.brand?.[c] ?? 0), 0) * ROAST_SALES[sales]!.reach;
+
+/**
+ * One week of a roastery with these levels. The week itself and every promise on the page
+ * ("a bigger drum brings $4,000 a week") come from here, so they can't tell different stories.
+ */
+export function roasteryWeek(s: GameState, p: Plan): RoasteryWeek {
+  const canKg = ROAST_SIZE[p.size]!.kg, needKg = roasteryDemandKg(s);
+  // Cold brew earns most per kilo, then your own cafés, then selling sacks.
+  const bottlesKg = Math.min(canKg, bottledRevenueWeek(s) / 100 / BOTTLES_PER_KG);
+  const cafesKg = Math.min(canKg - bottlesKg, needKg), cover = needKg > 0 ? cafesKg / needKg : 0;
+  const buyers = buyersKg(s, p.sales), left = Math.min(canKg - bottlesKg - cafesKg, buyers);
+  const green = (kg: number) => (kg > 0 ? Math.min(1, (s.supply?.greenKg ?? 0) / ROAST_LOSS / kg) : 0);
+  const sackPrice = BEAN_TIERS.specialty.costPerKg * ROAST_SALES[p.sales]!.price;
+  const sells = sackPrice > roastPerKg(s, p, "specialty", p.city, green(bottlesKg + cafesKg + left)), soldKg = sells ? left : 0;
+  const own = green(bottlesKg + cafesKg + soldKg), unit = roastPerKg(s, p, "specialty", p.city, own);
+  let beans = 0, taste = 0;
+  const bonus = ROAST_TASTE[p.taste]!.quality * cover;
+  for (const x of supplied(s)) {
+    const market = BEAN_TIERS[x.beanTier].costPerKg * CITIES[x.city].ingredientIndex * modProduct(s, x, "beanCost");
+    beans += beansKg(x) * cover * Math.max(0, market - roastPerKg(s, p, x.beanTier, x.city, own)) * 100;
+    if (bonus > 0) taste += tasteLift(s, x, bonus);
+  }
+  const bottleSales = cents(bottlesKg * BOTTLES_PER_KG), out = {
+    beans: Math.round(beans), taste: Math.round(taste), sold: cents(soldKg * sackPrice) - cents(soldKg * unit), bottles: bottleSales - mulRate(bottleSales, BOTTLE_COST), run: roasteryFixedWeek(p.city, p),
+  };
+  return { week: s.week, canKg, bottlesKg, cafesKg, soldKg, needKg, buyersKg: buyers, buyPerKg: BEAN_TIERS.specialty.costPerKg * CITIES[p.city].ingredientIndex, roastPerKg: unit, ...out, net: out.beans + out.taste + out.sold + out.bottles - out.run };
+}
+
+export interface RoastUpgrade { track: RoastTrack; level: number; cost: Cents; /** Extra money a week. */ gain: Cents; /** Weeks until it has paid for itself; null when it does not. */ payback: number | null; after: RoasteryWeek }
+/** The next step on a track, with what it would bring you now. */
+export function roastUpgrade(s: GameState, track: RoastTrack): RoastUpgrade | null {
+  const r = s.supply?.roastery;
+  if (!r || r[track] >= roastTop(track)) return null;
+  const level = r[track] + 1, cost = roastUpgradeCost(r.city, track, level), after = roasteryWeek(s, { ...r, [track]: level }), gain = after.net - roasteryWeek(s, r).net;
+  return { track, level, cost, gain, payback: gain > 0 ? Math.ceil(cost / gain) : null, after };
+}
+/** Longer than this is not worth doing now. */
+export const ROAST_PATIENCE = 156;
+/** The step that pays for itself soonest, if any does within three years. */
+export const bestRoastUpgrade = (s: GameState): RoastUpgrade | null =>
+  ROAST_TRACKS.map((t) => roastUpgrade(s, t)).filter((u): u is RoastUpgrade => !!u && u.payback !== null && u.payback <= ROAST_PATIENCE).sort((a, b) => a.payback! - b.payback!)[0] ?? null;
+
+// ───────────────────────── Build, upgrade, run ─────────────────────────
+
+export function buildRoastery(s: GameState, co: Entity, city: CityId): string | null {
+  if (!researched(s, "roasting")) return "Research roasting first.";
+  if (s.supply.roastery) return "You already have a roastery.";
+  if (!s.cities.includes(city)) return "Pick a city you're in.";
+  const cost = roasteryBuildCost(city);
+  if (co.ledger.cash < cost) return "Not enough cash.";
+  post(co, [["fixed_assets", cost], ["cash", -cost]]);
+  s.supply.roastery = { ...FIRST_LEVELS, city, builtWeek: s.week, spent: cost, earned: 0, history: [] };
+  return null;
+}
+
+export function upgradeRoastery(s: GameState, co: Entity, track: RoastTrack): string | null {
+  const r = s.supply.roastery;
+  if (!r) return "Build a roastery first.";
+  if (r[track] >= roastTop(track)) return "This is as good as it gets.";
+  const cost = roastUpgradeCost(r.city, track, r[track] + 1);
+  if (co.ledger.cash < cost) return "Not enough cash.";
+  post(co, [["fixed_assets", cost], ["cash", -cost]]);
+  if (r.step?.week === s.week) r.step.tracks = [...new Set([...r.step.tracks, track])];
+  else r.step = { week: s.week, before: r.last?.net ?? roasteryWeek(s, r).net, tracks: [track] };
+  r[track] += 1;
+  r.spent += cost;
+  return null;
+}
+
+/** Week start: how much of your cafés' beans the roastery covers. */
+export function planRoastery(s: GameState): void {
+  const r = s.supply.roastery;
+  if (!r) { s.supply.coverage = 0; return; }
+  const w = roasteryWeek(s, r), roasted = w.bottlesKg + w.cafesKg + w.soldKg;
+  s.supply.coverage = w.needKg > 0 ? w.cafesKg / w.needKg : 0;
+  s.supply.ownGreenShare = roasted > 0 ? Math.min(1, s.supply.greenKg / ROAST_LOSS / roasted) : 0;
+}
+
+/** Week end: running costs, cold brew, sacks sold. What your cafés save is already in their own bills. */
+export function runRoastery(s: GameState, co: Entity, weekPnl: Partial<Record<Account, Cents>>): void {
+  const r = s.supply.roastery;
+  if (!r) return;
+  const w = roasteryWeek(s, r);
+  expense(co, "rent", w.run, weekPnl);
+  const bottles = cents(w.bottlesKg * BOTTLES_PER_KG);
+  if (bottles > 0) {
+    post(co, [["cash", bottles], ["revenue", -bottles]], weekPnl);
+    expense(co, "cogs", bottles - w.bottles, weekPnl);
+  }
+  const sacks = cents(w.soldKg * BEAN_TIERS.specialty.costPerKg * ROAST_SALES[r.sales]!.price);
+  if (sacks > 0) {
+    post(co, [["cash", sacks], ["revenue", -sacks]], weekPnl);
+    expense(co, "cogs", sacks - w.sold, weekPnl);
+  }
+  // Own farm beans get used up first.
+  s.supply.greenKg = Math.max(0, s.supply.greenKg - (w.bottlesKg + w.cafesKg + w.soldKg) * ROAST_LOSS);
+  r.last = w;
+  r.earned += w.net;
+  r.history = [...r.history, { week: w.week, net: w.net }].slice(-52);
+}
+
+/** A roastery from before it could grow. It gets the size its cold brew already used, so nobody loses sales. */
+export function growOldRoastery(s: GameState): void {
+  const old = s.supply?.roastery as (Partial<Roastery> & { city: CityId; builtWeek: number }) | null | undefined;
+  if (!old || old.size !== undefined) return;
+  const bottles = bottledRevenueWeek(s) / 100 / BOTTLES_PER_KG, fits = ROAST_SIZE.findIndex((x) => x.kg >= bottles);
+  s.supply.roastery = { ...FIRST_LEVELS, size: fits < 0 ? ROAST_SIZE.length - 1 : fits, city: old.city, builtWeek: old.builtWeek, spent: roasteryBuildCost(old.city), earned: 0, history: [] };
+}
