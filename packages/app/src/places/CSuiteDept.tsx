@@ -1,72 +1,75 @@
-import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll } from "@b2b/engine";
+import { useState } from "react";
+import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll, type ExecCandidate, type ExecRole } from "@b2b/engine";
 import { useApp } from "../store";
 import { Stepper } from "../components/ShopCards";
+import { Icon } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
+import { Bar, brief, KV, Locked, Look, plural, Section, Setting, weeks } from "./office/parts";
 
-/** The C-suite: hire executives who improve the whole company. */
+/** The C-suite: five chairs. Tap one to see who sits there, or who could. */
 export function CSuiteDept() {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const open = useApp((s) => s.open);
-  const locked = execLocked(game);
-  const cash = game.entities[game.mainCompanyId]!.ledger.cash;
-  const payroll = execPayroll(game);
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
+  const locked = execLocked(game), payroll = execPayroll(game), filled = EXEC_ROLES.filter((r) => game.executives?.[r]), wanted = EXEC_ROLES.find((r) => !game.executives?.[r] && game.execCandidates.some((c) => c.role === r));
+  const [role, setRole] = useState<ExecRole>(wanted ?? filled[0] ?? EXEC_ROLES[0]!), boss = game.executives?.[role], info = EXEC_INFO[role];
 
   return (
     <section className="stack">
-      <div className="card">
-        <div className="row between"><strong>C-suite</strong>{payroll > 0 && <span className="tiny muted">{usd0(payroll)}/wk</span>}</div>
-        <p className="tiny muted">Executives take daily work off your hands across the whole company. Better (pricier) candidates judge better: event answers, prices, campaigns, who to keep. Headhunters bring a new shortlist every few weeks.</p>
-        {locked && <p className="small"><b>🔒 {locked}</b></p>}
-        {locked?.includes("office") && <button className="mini dark" onClick={() => open({ kind: "office", dept: "floors" })}>See office floors</button>}
+      <Look tone="violet" icon="suit" label="Chairs filled" value={<>{filled.length} <small>of {EXEC_ROLES.length}</small></>} note={payroll > 0 ? `Together they earn ${usd0(payroll)} a week.` : "Chiefs do daily work for you in every café. The better they are, the better they judge."} />
+      {locked && <Locked text={locked} action={locked.includes("office") ? "See floors" : undefined} onClick={() => open({ kind: "office", dept: "floors" })} />}
+
+      <div className="of-chairs" role="tablist" aria-label="Chairs">
+        {EXEC_ROLES.map((r) => { const e = game.executives?.[r], n = game.execCandidates.filter((c) => c.role === r).length; return (
+          <button key={r} role="tab" aria-selected={r === role} className={r === role ? "on" : ""} onClick={() => setRole(r)}>
+            {e ? <Portrait name={e.name} role={r} size={50} /> : <span className="of-empty-chair"><Icon name={EXEC_INFO[r].icon} size={24} /></span>}
+            <b>{EXEC_INFO[r].short}</b><small>{e ? e.name.split(" ")[0] : locked ? "Closed" : n ? plural(n, "person", "people") : "Empty"}</small>
+          </button>
+        ); })}
       </div>
 
-      {EXEC_ROLES.map((role) => {
-        const info = EXEC_INFO[role];
-        const e = game.executives?.[role];
-        const cands = game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill);
-        return (
-          <div key={role} className={`card ${e ? "highlight" : ""}`}>
-            <div className="row between"><strong>{info.icon} {info.short}</strong><span className="tiny muted">{info.title}</span></div>
-            <p className="tiny muted">{info.does}</p>
-            <ul className="duties tiny">{info.duties.map((d) => <li key={d}>{d}</li>)}</ul>
-            {e ? (
-              <>
-                <div className="row between small"><span><b>{e.name}</b></span><span>skill {Math.round(e.skill * 100)}</span></div>
-                <p className="tiny muted">{e.bio}</p>
-                {role === "cmo" && (
-                  <div className="row between small"><span>Marketing budget</span>
-                    <Stepper value={Math.round((game.cmoBudgetPct ?? 0.04) * 100)} step={1} min={0} max={15} format={(v) => `${v}% of revenue`} onChange={(v) => act({ type: "setCmoBudget", pct: v / 100 })} />
-                  </div>
-                )}
-                {role === "cfo" && (
-                  <div className="row between small"><span>Cash buffer <small className="muted">({usd0(cashBuffer(game))})</small></span>
-                    <Stepper value={game.execPolicy?.cfoBufferWeeks ?? 4} step={1} min={1} max={13} format={(v) => `${v} weeks of costs`} onChange={(v) => act({ type: "setExecPolicy", cfoBufferWeeks: v })} />
-                  </div>
-                )}
-                {role === "coo" && (
-                  <div className="row between small"><span>Equipment budget <small className="muted">({usd0(game.execPolicy?.cooSpent ?? 0)} used)</small></span>
-                    <Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => `${usd0(v)}/qtr`} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} />
-                  </div>
-                )}
-                <div className="row between small"><span className="muted">Salary</span><span>{usd0(e.salaryWeek)}/wk</span></div>
-                <button className="mini" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${usd0(e.salaryWeek * SEVERANCE_WEEKS)}.`)) act({ type: "fireExecutive", role }); }}>Let go · {usd0(e.salaryWeek * SEVERANCE_WEEKS)} severance</button>
-              </>
-            ) : !locked && (
-              <>
-                {cands.length === 0 && <p className="small muted">The headhunter is still looking.</p>}
-                {cands.map((c) => (
-                  <div key={c.id} className="exec-cand">
-                    <div className="row between small"><b>{c.name}</b><span>skill {Math.round(c.skill * 100)} · {usd0(c.salaryWeek)}/wk</span></div>
-                    <span className="tiny muted">{c.bio} Available {c.weeksLeft} wk.</span>
-                    <button className="mini dark" disabled={cash < c.salaryWeek * SIGNING_WEEKS} onClick={() => act({ type: "hireExecutive", candidateId: c.id })}>Hire · {usd0(c.salaryWeek * SIGNING_WEEKS)} signing bonus</button>
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-        );
-      })}
+      <Section title={info.title} note={boss ? `since week ${boss.hiredWeek + 1}` : undefined} i={1}>
+        {boss && <Boss role={role} />}
+        <div className="wr-card of-duties"><h4>{boss ? "Off your desk" : info.does}</h4>{info.duties.map((d) => <p key={d}><Icon name="check" size={16} />{d}</p>)}</div>
+        {!boss && !locked && <Shortlist list={game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill)} role={role} />}
+      </Section>
     </section>
+  );
+}
+
+function Boss({ role }: { role: ExecRole }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), e = game.executives![role]!, bye = usd0(e.salaryWeek * SEVERANCE_WEEKS);
+  return (
+    <div className="wr-card of-boss">
+      <div className="wr-row"><Portrait name={e.name} role={role} size={68} /><span className="wr-mid"><b>{e.name}</b><small>{e.bio}</small></span></div>
+      <div className="of-skill"><span>Skill</span><Bar v={e.skill} /><b>{Math.round(e.skill * 100)}</b></div>
+      {role === "cmo" && <Setting name="Marketing budget" note="part of all sales"><Stepper value={Math.round((game.cmoBudgetPct ?? 0.04) * 100)} step={1} min={0} max={15} format={(v) => `${v}%`} onChange={(v) => act({ type: "setCmoBudget", pct: v / 100 })} /></Setting>}
+      {role === "cfo" && <Setting name="Cash to keep" note={`${usd0(cashBuffer(game))}, in weeks of costs`}><Stepper value={game.execPolicy?.cfoBufferWeeks ?? 4} step={1} min={1} max={13} format={(v) => `${v} wk`} onChange={(v) => act({ type: "setExecPolicy", cfoBufferWeeks: v })} /></Setting>}
+      {role === "coo" && <Setting name="Machines, each quarter" note={`${usd0(game.execPolicy?.cooSpent ?? 0)} used so far`}><Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => brief(v)} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} /></Setting>}
+      <KV k="Salary" v={`${usd0(e.salaryWeek)} a week`} />
+      <button className="mini of-end" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${bye}.`)) act({ type: "fireExecutive", role }); }}>Let go, pay {bye}</button>
+    </div>
+  );
+}
+
+/** Candidates side by side. */
+function Shortlist({ list, role }: { list: ExecCandidate[]; role: ExecRole }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = game.entities[game.mainCompanyId]!.ledger.cash;
+  if (!list.length) return <div className="empty"><Icon name="search" size={34} /><b>The headhunter is still looking</b>A new shortlist comes every few weeks.</div>;
+  return (
+    <div className="wr-card of-short">
+      <h4>{list.length > 1 ? "Who fits best?" : "One candidate"}</h4>
+      <div className="of-compare" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
+        {list.map((c) => (
+          <div key={c.id}>
+            <Portrait name={c.name} role={role} size={58} /><b>{c.name}</b>
+            <span className="of-skill"><Bar v={c.skill} /><b>{Math.round(c.skill * 100)}</b></span>
+            <span><strong>{usd0(c.salaryWeek)}</strong><small>a week</small></span><span><strong>{usd0(c.salaryWeek * SIGNING_WEEKS)}</strong><small>to sign, now</small></span>
+            <button className="mini dark" disabled={cash < c.salaryWeek * SIGNING_WEEKS} aria-label={`Hire ${c.name}`} onClick={() => act({ type: "hireExecutive", candidateId: c.id })}>Hire</button>
+            <small>{weeks(c.weeksLeft)} left</small>
+          </div>
+        ))}
+      </div>
+      {list.map((c) => <p key={c.id} className="of-bio"><b>{c.name.split(" ")[0]}.</b> {c.bio}</p>)}
+    </div>
   );
 }
