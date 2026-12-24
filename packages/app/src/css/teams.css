@@ -6,7 +6,7 @@
 .tower-floor { border-top: 7px solid var(--of-side); } .tower-floor:last-child { border-bottom: 5px solid var(--of-side); }
 .tower-floor > button { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
 .office-floor { display: block; width: 100%; } .of-light { fill: var(--butter); opacity: .1; } :root[data-theme="dark"] .of-light { opacity: .17; }
-.tower-floor .portrait { position: absolute; left: 8px; top: 10px; box-shadow: 0 0 0 3px var(--surface); }
+.tower-floor > button .portrait { position: absolute; left: 8px; top: 10px; box-shadow: 0 0 0 3px var(--surface); }
 .tower-tag { display: flex; align-items: baseline; gap: 8px; min-height: 38px; padding: 9px 10px; } .tower-tag b { font: 750 15px/1.3 var(--round); } .tower-tag small { flex: 1; font-size: 13px; color: var(--muted); } .tower-tag em { font-style: normal; font-weight: 700; color: var(--neg); }
 .tower-tag .ico { align-self: center; color: var(--muted); transition: transform .2s; } .tower-floor.open .tower-tag .ico { transform: rotate(90deg); }
 .tower-panel { display: flex; flex-direction: column; gap: 12px; padding: 4px 11px 13px; margin-top: -3px; background: var(--surface); border-radius: 0 0 4px 4px; animation: pageIn .2s ease-out; }
@@ -15,3 +15,8 @@
 .team-bar { position: relative; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text) 10%, var(--surface)); } .team-bar i { display: block; height: 100%; border-radius: 5px; background: var(--teal); transition: width .25s ease; }
 .team-bar u { position: absolute; top: -3px; width: 3px; height: 16px; margin-left: -1.5px; border-radius: 2px; background: var(--text); }
 .chips button small { font-size: 11px; opacity: .75; }
+/* Who decides about the team: its chief or you. */
+.team-chief { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); }
+.team-chief > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; } .team-chief b { font-size: 14.5px; } .team-chief small { font-size: 12.5px; color: var(--muted); }
+.team-chief .portrait { flex: none; }
+.team-chief .mini { flex: none; padding-inline: 13px; background: var(--surface); }

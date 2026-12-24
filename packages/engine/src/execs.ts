@@ -22,6 +22,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
       "Refinances loans when rates drop and pays loans off early with spare cash",
       "Watches the loan covenant and warns you early; holds back spending while it's at risk",
       "Answers money events (landlords, claims, deals) for you",
+      "Keeps the finance team at the right size",
     ],
   },
   coo: {
@@ -43,6 +44,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
       "Runs a city campaign when your brand slips or a rival moves in",
       "Keeps the menu seasonal and local (cold brew in summer, sandwiches near offices)",
       "Answers PR events (reviews, awards, partnerships)",
+      "Keeps the marketing team of every office at the right size",
     ],
   },
   chro: {
@@ -54,6 +56,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
       "Answers poaching offers: keeps the good ones, lets the rest go",
       "Raises pay that falls below market and steps in when morale drops",
       "Answers staff events (training, parties, unions, star hires)",
+      "Keeps the HR team of every office at the right size",
     ],
   },
   gc: {
