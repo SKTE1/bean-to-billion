@@ -129,7 +129,7 @@ const REACH = 17;
 /** Several sights together never add more than this. */
 export const SIGHTS_MAX = 0.4;
 /** Extra passers-by right at the foot. */
-export const pullOf = (m: MonumentDef) => 0.07 + 0.27 * m.fame;
+export const pullOf = (m: MonumentDef) => 0.06 + 0.24 * m.fame;
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
@@ -275,7 +275,7 @@ export function monumentForecast(s: GameState, id: LandmarkId, plan: MonumentPla
 
 // ───────────────────────── The concession ─────────────────────────
 
-const fmt = (c: Cents) => (Math.abs(c) >= 1_000_000_00 ? `$${(c / 1_000_000_00).toFixed(1).replace(/\.0$/, "")}M` : `$${Math.round(c / 100).toLocaleString("en-US")}`);
+const fmt = (c: Cents) => (c >= 1_000_000_000_00 ? `$${(c / 1_000_000_000_00).toFixed(2)}B` : Math.abs(c) >= 1_000_000_00 ? `$${(c / 1_000_000_00).toFixed(1).replace(/\.0$/, "")}M` : `$${Math.round(c / 100).toLocaleString("en-US")}`);
 
 /** The city only talks to groups worth at least twice the price. */
 export const groupNeeded = (id: LandmarkId): Cents => monumentPrice(id) * 2;

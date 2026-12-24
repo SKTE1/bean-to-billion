@@ -1,1 +1,23 @@
 /* Styles of monument pages and nearby places. */
+.mon-about { font-size: 15.5px; line-height: 1.45; text-wrap: pretty; }
+.mon-now { display: flex; align-items: center; gap: 12px; } .mon-now > b { font: 800 38px/1 var(--round); letter-spacing: -.035em; font-variant-numeric: tabular-nums; } .mon-now > span { font-size: 14.5px; font-weight: 600; line-height: 1.3; } .mon-now small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+/* A year of visitors: one bar a month, this month in colour. */
+.mon-year { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; height: 92px; margin-top: 8px; }
+.mon-year span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.mon-year i { width: 100%; border-radius: 5px; background: color-mix(in srgb, var(--gold) 30%, var(--surface)); }
+.mon-year .now { color: var(--text); font-weight: 750; } .mon-year .now i { background: var(--gold); }
+/* From the foot of the sight to where nobody notices it. */
+.mon-ring { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mon-ring > div { border-radius: 12px; padding: 10px 11px; background: color-mix(in srgb, var(--gold) 12%, var(--surface)); }
+.mon-ring b { display: block; font: 800 19px/1.2 var(--round); letter-spacing: -.02em; } .mon-ring small { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); text-wrap: balance; }
+.mon-group { display: flex; flex-direction: column; } .mon-group h4 { margin: 10px 0 2px; font: 750 13.5px/1.3 var(--round); color: var(--muted); }
+.mon-group > .line { padding: 9px 0; min-height: 54px; } .mon-group > .line + .line { border-top: 1px solid var(--line); } .mon-group .link { align-self: flex-start; } .mon-group .line b { overflow-wrap: anywhere; }
+button.plain.line { display: flex; }
+.mon-pull { color: color-mix(in srgb, var(--gold) 82%, var(--text)); font-variant-numeric: tabular-nums; }
+.mon-facts { grid-template-columns: repeat(3, 1fr); margin-top: 4px; } .mon-facts b { font-size: 17px; font-family: var(--round); }
+.mon-sums { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; font-variant-numeric: tabular-nums; } .mon-sums .total { border-top: 1px solid var(--line); padding-top: 9px; } .mon-sums .tiny { line-height: 1.4; }
+.mon-mine { background: color-mix(in srgb, var(--gold) 9%, var(--surface)); } .mon-mine .fact { background: color-mix(in srgb, var(--gold) 13%, var(--surface)); }
+.mon-why { display: flex; align-items: center; gap: 11px; font-size: 14px; line-height: 1.35; color: var(--muted); min-height: 48px; } .mon-why > span { flex: 1; }
+/* A line that says a sight nearby brings people (land, buildings). */
+.sight-note { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; border: 0; border-radius: 14px; padding: 9px 12px; font: 500 14px/1.35 -apple-system, system-ui, sans-serif; color: var(--text); text-align: left; background: color-mix(in srgb, var(--gold) 13%, var(--surface)); }
+.sight-note b { font-weight: 680; } .sight-note small { display: block; font-size: 12.5px; color: var(--muted); }
