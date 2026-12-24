@@ -43,3 +43,17 @@ describe("building works are paid by the whole group", () => {
     expect(stopped(s)).toEqual([]);
   });
 });
+
+describe("the cash overview of the week", () => {
+  it("calls the money for the builders what it is, and adds up for the whole group", () => {
+    let s = sites(5_000_000_00);
+    for (let i = 0; i < 6; i++) {
+      const r = resolveWeek(s, []), g = r.report.group!, line = (x: string) => g.cashFlow!.find((l) => l.label === x)?.amount ?? 0;
+      s = r.state;
+      expect(line("Buildings you build or buy")).toBe(-20_000_00);
+      expect(line("Shares and startups")).toBe(0);
+      expect(g.cashFlow![0]!.amount).toBe(g.netProfit);
+      expect(g.cashFlow!.reduce((a, l) => a + l.amount, 0)).toBe(g.cashEnd - g.cashStart);
+    }
+  });
+});

@@ -814,7 +814,6 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const propCashStart = state.property ? state.entities[state.property.companyId]?.ledger.cash ?? 0 : 0;
   const hotelCashStart = state.hotelGroup ? state.entities[state.hotelGroup.companyId]?.ledger.cash ?? 0 : 0;
   const aiCashStart = state.ai ? state.entities[state.ai.companyId]?.ledger.cash ?? 0 : 0;
-  const startLedger = { ...company.ledger };
   const walletStart = state.entities[state.holdingId]?.ledger.cash ?? 0;
   const prevNetProfit = company.credit?.weekly.at(-1)?.profit ?? 0;
   const warnings: string[] = [];
@@ -1034,6 +1033,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
         { name: company.name, icon: "☕", revenue: rev(weekPnl), netProfit: profitOf(weekPnl), cashChange: company.ledger.cash - cashStart },
         ...subs.map((x) => ({ name: x.e.name, icon: x.icon, revenue: rev(x.pnl), netProfit: profitOf(x.pnl), cashChange: x.e.ledger.cash - x.start })),
       ],
+      cashFlow: cashBridge(prev, [company, ...subs.map((x) => x.e)], profitOf(weekPnl) + subs.reduce((t, x) => t + profitOf(x.pnl), 0)),
     };
   }
   const report: WeekReport = {
@@ -1042,7 +1042,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       cashEnd: company.ledger.cash,
       pnl,
       netProfit: profitOf(weekPnl),
-      cashFlow: cashBridge(startLedger, company.ledger, profitOf(weekPnl)),
+      cashFlow: cashBridge(prev, [company], profitOf(weekPnl)),
       vatOwed: -company.ledger.vat_payable,
       revenue: -((weekPnl.revenue ?? 0) + (weekPnl.other_income ?? 0)),
       prevNetProfit,
@@ -1059,17 +1059,25 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   return { state, report };
 }
 
-/** Explain the cash change: result plus the items that move cash but not profit (or the other way round). */
-function cashBridge(a: Record<string, Cents>, b: Record<string, Cents>, profit: Cents): ReportLine[] {
-  const d = (...ks: string[]) => ks.reduce((t, k) => t + ((b[k] ?? 0) - (a[k] ?? 0)), 0);
+/** Companies whose fixed assets are buildings, not the machines of a café. */
+const BUILDERS_FOR: readonly Entity["sector"][] = ["property", "hotels", "ai"];
+
+/**
+ * Explain the cash change since `prev`: result plus the items that move cash but not profit (or the other way round).
+ * The first company owns the others: money it puts into them stays in the family and is not shown.
+ */
+function cashBridge(prev: GameState, companies: readonly Entity[], profit: Cents): ReportLine[] {
+  const moved = (list: readonly Entity[], ...ks: Account[]) => list.reduce((t, e) => t + ks.reduce((q, k) => q + e.ledger[k] - (prev.entities[e.id]?.ledger[k] ?? 0), 0), 0);
+  const d = (...ks: Account[]) => moved(companies, ...ks), builds = companies.filter((e) => BUILDERS_FOR.includes(e.sector)), others = companies.filter((e) => !builds.includes(e));
   const vat = -d("vat_payable");
   const lines: ReportLine[] = [
     { label: "Result this week", amount: profit },
     { label: "Depreciation (costs no cash)", amount: -d("accum_depreciation") },
     { label: vat >= 0 ? "Sales tax still to pay" : "Sales tax paid to the tax office", amount: vat },
     { label: "Stock bought vs stock used", amount: -d("inventory") },
-    { label: "Machines, fit-outs, deposits", amount: -d("fixed_assets", "deposits") },
-    { label: "Shares and startups", amount: -d("investments") },
+    { label: "Buildings you build or buy", amount: -moved(builds, "fixed_assets") },
+    { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") },
+    { label: "Shares and startups", amount: -d("investments") - moved(companies.slice(1), "equity_capital") },
     { label: "Loans and credit line", amount: -d("loans", "credit_line") },
   ];
   const cash = d("cash");

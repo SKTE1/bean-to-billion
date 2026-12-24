@@ -353,3 +353,4 @@ Append-only. Each entry: date, decision, why.
 - **A cup with a town growing out of it**, each house higher than the last: from one café to the billion. It is drawn by the game's own 3D engine (`packages/city/tools/icon.mjs`), so it has the same colours, roofs and light as the map.
 - The files have new names, because an iPhone may keep an old picture for a name it knows. An icon that is already on a home screen never changes by itself; it has to be added again.
 - **A loaded backup is saved at once.** Before, it was only kept after your first action, so closing the app right after loading lost it.
+- **The cash overview of the week is about the whole group.** The money for the builders goes through the property company, so the report called it "Shares and startups", as if it was lost on shares. Money between your own companies no longer shows, and what goes into property, hotels and datacenters has its own line: "Buildings you build or buy".
