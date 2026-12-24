@@ -1,5 +1,5 @@
-import { ellipse, inside, lineDist, uv, xz } from "../geom";
-import { along, clearRects, corners, rect, rectUV, refit, type Rect } from "../refit";
+import { ellipse, lineDist, uv, xz } from "../geom";
+import { along, clearRects, rect, rectUV, refit, type Rect } from "../refit";
 import type { Area, CitySpec, PlanDraft, PropKind, Vec } from "../types";
 
 /**
@@ -12,15 +12,15 @@ import type { Area, CitySpec, PlanDraft, PropKind, Vec } from "../types";
 const at = (x: number, z: number): Vec => uv(x, z);
 const AXIS = 10, CROSS = -8;
 const FOUNTAIN: Vec = [AXIS, CROSS], GATE: Vec = [23.4, CROSS], SOUTH: Vec = [AXIS, 40];
-const SQUARE: Rect = rect(-17.5, 3.2, -4.4, 15);
+const SQUARE: Rect = rect(-18.1, -0.3, -4.8, 12.4);
 const STATION = { x: AXIS, z: 49 }, POST = { x: 14.9, z: -1.9 };
 const LAKE: Rect = rect(25.5, 3.5, 37, 9.8), GLASS: Vec = [29.5, 21];
-const PALACE: Vec = [-31, 19.5];
+const PALACE: Vec = [-27.4, 20.8];
 /** The upper boulevard in screen axes, and what stands beside it. */
 const UP = 21.4, LEAN = -33, FOUR = -47;
 const round = (c: Vec, r: number, n = 32): Vec[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return at(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r); });
 const disc = (c: Vec, r: number): Vec[] => round(c, r).slice(0, -1);
-const MAIN: Vec[] = [at(AXIS - 4, CROSS), at(2.5, -8.6), at(-4, -11.4), at(-12, -14.4), at(-20.5, -13.6), at(-27, -8.6), at(-31, -1.5)];
+const MAIN: Vec[] = [at(AXIS - 4, CROSS), at(2.5, -8.6), at(-4, -11.4), at(-12, -14.4), at(-20.5, -13.6), at(-27, -9), at(-30.6, -1), at(-30.8, 12.6)];
 const NORTH: Vec[] = [at(AXIS, CROSS - 4), at(AXIS, -15), [UP - 1.2, -7.5], [UP, -13], [UP, -24], [UP, -40], [UP, -56], [UP, -78]];
 
 function finish(d: PlanDraft): void {
@@ -93,7 +93,7 @@ export const madrid: CitySpec = {
     { kind: "sea", poly: rectUV(LAKE.x0, LAKE.z0, LAKE.x1, LAKE.z1), smooth: false },
   ],
   zones: [
-    { district: "old_town", at: at(-14, 16), r: 1.45, floors: [4, 6], mix: { perimeter: 10, plaza: 0.9 } },
+    { district: "old_town", at: at(-13, 15), r: 1.45, floors: [4, 6], mix: { perimeter: 10, plaza: 0.9 } },
     { district: "shopping", at: at(-10, -16), r: 1.15, floors: [6, 8], mix: { perimeter: 9, plaza: 0.5, mall: 0.5 } },
     { district: "shopping", at: at(30, -24), r: 0.95, floors: [5, 7], mix: { perimeter: 10, plaza: 0.5 } },
     { district: "business", at: [UP, -42], r: 1.35, floors: [6, 12], mix: { towers: 3, perimeter: 4, plaza: 0.7 } },
@@ -150,4 +150,3 @@ export const madrid: CitySpec = {
   streetTree: "tree",
   finish,
 };
-void inside; void corners;
