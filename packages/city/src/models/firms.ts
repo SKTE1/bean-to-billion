@@ -66,10 +66,16 @@ export const fund: ModelFn = (b, c) => {
   for (let f = 5; f < floors; f += 5) b.paint(gold).glow(0.25).prism(octagon(T, cut, 0.02), B + f * FH - 0.025, B + f * FH + 0.02, { foot: 0 });
   b.paint(darken(gold, 0.1)).prism(octagon(T, cut, 0.02), top - 0.02, top + 0.03, { foot: 0 });
   // The crown: a lantern of warm glass behind golden ribs.
-  lit(b, () => b.paint("#ffffff", "glass_warm").prism(octagon(T * 0.74, cut * 0.74), top + 0.03, top + 0.44, { floors: 0.99, bay: T / 4, foot: 0, top: { color: lighten(gold, 0.3) } }));
-  b.paint("#ffcf7d").glow(0.7).prism(octagon(T * 0.76, cut * 0.76), top + 0.42, top + 0.47, { foot: 0 });
+  lit(b, () => b.paint("#ffffff", "glass_warm").prism(octagon(T * 0.74, cut * 0.74), top + 0.03, top + 0.44, { floors: 0.99, bay: T / 4, foot: 0, top: { color: stone } }));
+  b.paint("#ffcf7d").glow(0.7).prism(octagon(T * 0.78, cut * 0.78), top + 0.4, top + 0.44, { foot: 0, top: { color: stone, layer: "paving" } });
+  // It narrows in two more steps, each with a line of light, up to a small golden roof.
+  for (const [k, y0, y1] of [[0.54, 0.44, 0.62], [0.32, 0.62, 0.76]] as const) {
+    lit(b, () => b.paint("#ffffff", "glass_warm").prism(octagon(T * k, cut * k), top + y0, top + y1, { floors: 0.99, bay: T / 5, foot: 0, open: true }));
+    b.paint("#ffcf7d").glow(0.7).prism(octagon(T * (k + 0.05), cut * (k + 0.05)), top + y1 - 0.02, top + y1 + 0.015, { foot: 0, top: { color: stone } });
+  }
+  b.paint(gold).glow(0.3).cyl(0, top + 0.775, 0, T * 0.14, 0.16, { r2: 0.02, seg: 8 });
   b.paint(gold).glow(0.45); for (let i = 0; i < 8; i++) { const [x0, z0] = edge[i]!, [x1, z1] = edge[(i + 1) % 8]!; b.beam([x0, top + crown, z0], [x1, top + crown, z1], 0.05); }
-  b.paint("#e9e4d8").cyl(0, top + 0.47, 0, 0.022, 0.62, { r2: 0.008, seg: 5 }); b.paint("#ff6b57").glow(1).ball(0, top + 1.1, 0, 0.035, 5, 3);
+  b.paint("#e9e4d8").cyl(0, top + 0.9, 0, 0.022, 0.42, { r2: 0.008, seg: 5 }); b.paint("#ff6b57").glow(1).ball(0, top + 1.33, 0, 0.035, 5, 3);
   b.pop();
   // Entrance canopy, a long pool and rows of trees.
   const zf = zt + pd / 2, room = d / 2 - zf;
