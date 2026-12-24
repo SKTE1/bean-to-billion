@@ -534,6 +534,15 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.34.0 — A newspaper you can read at a glance
+
+The paper was two narrow columns of text in one size, with tabs on top, and news about your own shares stood somewhere in between.
+
+- **One column**: a drawing in the colour of the branch, the branch, what the news did to the price, and the headline. The text, the price line and the button to the company open with a tap, one story at a time. Before, a tap closed the report at once.
+- **Order**: how all shares did on one line (with the best and the worst branch), one big story, "About you" (what you own a part of, or did yourself), then the other news. Four stories of each, the rest behind "more stories". The tabs are gone.
+- **22 kinds of news have their own drawing** (`report/pictures.tsx`), eight of them shared with the startup hub. `report/stories.ts` decides what goes where and is tested: every story is printed once and has a drawing.
+- A board vote now says what it did to the value (`Story.move`), and the story of the week's market carries its best and worst branch (`Story.sides`).
+
 ## v0.33.0 — The startup hub made again, better plans, better executives
 
 - **Every branch has its own colour and drawing** (`places/hub/scenes.tsx`), on the card, in the lists and on the startup's own page. Before, all cards were the same cream with a small pink icon. White text on every colour is at least 4.5:1 (tested).

@@ -1,74 +1,92 @@
-import { useMemo, useState } from "react";
-import { CITIES, START_YEAR, type CityId, type GameState, type Story, type StorySection, type WeekReport } from "@b2b/engine";
+import { useMemo, useState, type CSSProperties } from "react";
+import { CITIES, type CityId, type GameState, type Story, type WeekReport } from "@b2b/engine";
 import { usd } from "../../lib/format";
-import { useTheme } from "../../lib/settings";
 import { useApp } from "../../store";
 import { Art } from "../../ui/Art";
 import { Icon } from "../../ui/Icon";
 import { PriceChart } from "../../ui/PriceChart";
-import { Logo } from "../OutcomeSheet";
 import { brief, change, useGoTo } from "./parts";
+import { PAPER_HUE, PaperPicture } from "./pictures";
+import { edition, subject } from "./stories";
 
-const SECTIONS: { id: "top" | StorySection; label: string }[] = [{ id: "top", label: "Front page" }, { id: "coffee", label: "Coffee" }, { id: "markets", label: "Markets" }, { id: "startups", label: "Startups" }, { id: "world", label: "World" }];
-const PRINTED = new Set(["vote", "sale", "market"]);
-const BADGE = { hold: "You hold shares", vote: "Your vote", you: "You" } as const;
+/** So many stories of a group are on the page; the rest is one tap away. */
+const SHOWN = 4;
 
-/** What the paper prints, most important first. Your own doings are for the rest of the report, unless they are big news. */
-function printed(report: WeekReport): Story[] {
-  const seen = new Set<string>(), weight = (s: Story) => (s.badge === "you" && s.importance < 90 ? s.importance - 45 : s.importance);
-  return report.news.map((n) => n.story).filter((s): s is Story => !!s && PRINTED.has(s.kind ?? "other"))
-    .filter((s) => (seen.has(s.headline) ? false : (seen.add(s.headline), true)))
-    .sort((a, b) => weight(b) - weight(a));
+const Move = ({ x }: { x: number }) => <span className={`tdr-move ${x < 0 ? "neg" : "pos"}`}><Icon name={x < 0 ? "down" : "up"} size={11} />{change(x).slice(1)}</span>;
+/** Printed quotation marks. */
+const print = (t: string) => t.replace(/"([^"]*)"/g, "“$1”").replace(/(\p{L})'/gu, "$1’");
+const moved = (x?: number): x is number => x !== undefined && Math.abs(x) >= 0.002;
+
+/** How the week went for all shares, at a glance. */
+function Weather({ s }: { s: Story }) {
+  const x = s.move ?? 0, sky = x > 0.004 ? "sun" : x < -0.004 ? "rain" : "cloud";
+  return (
+    <div className="tdr-sky">
+      <Icon name={sky} size={34} />
+      <span><small>All shares</small><b className={x < 0 ? "neg" : "pos"}>{change(x)}</b></span>
+      {[{ word: "Best", ...s.sides!.best }, { word: "Worst", ...s.sides!.worst }].map((r) => <span key={r.word}><small>{r.word}: {r.label}</small><b className={r.change < 0 ? "neg" : "pos"}>{change(r.change)}</b></span>)}
+    </div>
+  );
 }
 
-/** The front page: the biggest stories, and at least one from every part of the paper. */
-function frontPage(all: Story[]): Story[] {
-  const page = all.slice(0, 7);
-  for (const s of all.slice(7)) if (page.length < 9 && !page.some((x) => x.section === s.section)) page.push(s);
-  return [...page, ...all.slice(7).filter((s) => !page.includes(s))].slice(0, 9);
+/** One story: a drawing and a headline. A tap shows the rest of it, and the way to the company. */
+function Item({ game, s, lead, open, onTap }: { game: GameState; s: Story; lead?: boolean; open: boolean; onTap: () => void }) {
+  const go = useGoTo(), setSheet = useApp((a) => a.setSheet), close = useApp((a) => a.closeWeekReport);
+  const { picture, label } = subject(game, s), c = s.listedId ? game.exchange?.companies[s.listedId] : undefined, st = s.startupId ? game.startups?.[s.startupId] : undefined;
+  // A story about shares comes with their price: of the company, or of all shares together.
+  const values = c ? c.history.slice(-26) : s.market ? game.exchange?.index.slice(-26) : undefined, chart = values && values.length >= 4 ? values : null;
+  const to = s.tag === "Rich list" ? { text: "See the rich list", go: () => { close(); setSheet({ kind: "rich" }); } } : st ? { text: `Go to ${st.name}`, go: () => go({ kind: "startup", startupId: st.id }) } : c ? { text: `Go to ${c.name}`, go: () => go({ kind: "listed", listedId: c.id }) } : null;
+  const more = !!chart || !!to || !!s.chip || (!lead && !!s.body), Head = more ? "button" : "div";
+  return (
+    <div className={`tdr-item ${lead ? "tdr-lead" : ""}`} style={{ "--c": PAPER_HUE[picture] } as CSSProperties}>
+      <Head className="tdr-head" {...(more ? { onClick: onTap, "aria-expanded": open } : {})}>
+        <span className="tdr-pic"><PaperPicture of={picture} /></span>
+        <span className="tdr-text">
+          <span className="tdr-kick">{s.badge === "vote" ? <em>Your vote</em> : <span>{label}</span>}{moved(s.move) && <Move x={s.move} />}</span>
+          <b>{print(s.headline)}</b>
+          {lead && s.body && <span className="tdr-body">{print(s.body)}</span>}
+        </span>
+        {more && <Icon name={open ? "minus" : "plus"} size={17} className="tdr-tap" />}
+      </Head>
+      {open && (
+        <div className="tdr-more">
+          {!lead && s.body && <p className="tdr-body">{print(s.body)}</p>}
+          {s.chip && <p className="tdr-chip">{s.chip.label}<b>{brief(s.chip.amount)}</b></p>}
+          {chart && <figure><PriceChart values={chart} height={72} /><figcaption><span>{chart.length} weeks ago{c && <> <b>{usd(chart[0]!)}</b></>}</span><span>{c ? <>A share now <b>{usd(chart.at(-1)!)}</b></> : "All shares, now"}</span></figcaption></figure>}
+          {to && <button className="btn small" onClick={to.go}>{to.text}<Icon name="next" size={16} /></button>}
+        </div>
+      )}
+    </div>
+  );
 }
 
-const Move = ({ x }: { x: number }) => <span className={`tdr-move ${x < 0 ? "neg" : "pos"}`}><Icon name={x < 0 ? "down" : "up"} size={12} />{change(x).slice(1)}</span>;
+function Group({ title, list, game, open, tap }: { title: string; list: Story[]; game: GameState; open: string | null; tap: (s: Story) => void }) {
+  const [all, setAll] = useState(false), few = all || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN);
+  if (!list.length) return null;
+  return (
+    <section>
+      <h4>{title}</h4>
+      {few.map((s) => <Item key={s.headline} game={game} s={s} open={open === s.headline} onTap={() => tap(s)} />)}
+      {list.length > SHOWN + 1 && <button className="wr-fold" aria-expanded={all} onClick={() => setAll(!all)}><span>{all ? "Show fewer" : `${list.length - SHOWN} more stories`}</span><Icon name={all ? "minus" : "plus"} size={17} /></button>}
+    </section>
+  );
+}
 
 export function Paper({ game, report }: { game: GameState; report: WeekReport }) {
-  const go = useGoTo(), night = useTheme() === "dark", [section, setSection] = useState<"top" | StorySection>("top");
-  const stories = useMemo(() => printed(report), [report]);
-  const [lead, ...rest] = section === "top" ? frontPage(stories) : stories.filter((s) => s.section === section);
-  // The picture: a city with news this week, otherwise one of yours, a different one every week.
-  const local = report.news.filter((n) => n.scope === "world").map((n) => ({ text: n.text, city: game.cities.find((c) => n.text.includes(CITIES[c].name)) })).find((x) => x.city);
-  const city: CityId = local?.city ?? game.cities[report.week % game.cities.length] ?? game.startCity;
-  const tabs = SECTIONS.filter((t) => t.id === "top" || stories.some((s) => s.section === t.id));
-  const setSheet = useApp((s) => s.setSheet), close = useApp((s) => s.closeWeekReport);
-  const target = (s: Story) => (s.startupId && game.startups?.[s.startupId] ? { kind: "startup" as const, startupId: s.startupId } : s.listedId && game.exchange?.companies[s.listedId] ? { kind: "listed" as const, listedId: s.listedId } : null);
-  // A story about shares comes with their price: of the company, or of all shares together.
-  const line = (s: Story) => {
-    const c = s.listedId ? game.exchange?.companies[s.listedId] : undefined, values = c ? c.history.slice(-26) : s.market ? game.exchange?.index.slice(-26) : undefined;
-    if (!values || values.length < 4) return null;
-    return { values, text: c ? `${c.name}: from ${usd(values[0]!)} to ${usd(values.at(-1)!)} a share in ${values.length} weeks.` : `All shares together, the last ${values.length} weeks.` };
-  };
-  const article = (s: Story, k: number, first: boolean) => {
-    const to = target(s), rich = s.tag === "Rich list", Tag = to || rich ? "button" : "div";
-    return (
-      <Tag key={k} className={first ? "tdr-lead" : "tdr-story"} {...(rich ? { onClick: () => { close(); setSheet({ kind: "rich" }); } } : to ? { onClick: () => go(to) } : {})}>
-        <span className="tdr-kick">{!first && <Logo logo={s.logo} size={24} />}{s.badge ? <em>{BADGE[s.badge]}</em> : null}{s.tag ?? (first && s.badge ? "" : SECTIONS.find((x) => x.id === s.section)?.label)}{!!s.move && Math.abs(s.move) >= 0.002 && <Move x={s.move} />}</span>
-        <b>{s.headline}</b>
-        {first && line(s) ? <span className="tdr-price"><PriceChart values={line(s)!.values} height={88} /><i>{line(s)!.text}</i></span>
-          : first && section === "top" && <span className="tdr-photo"><Art name={`city-${city}`} alt={CITIES[city].name} /><i>{local ? local.text : `${CITIES[city].name} this week.`}</i></span>}
-        {s.chip && <span className="tdr-chip">{s.chip.label} <strong>{brief(s.chip.amount)}</strong></span>}
-        {s.body && <span className="tdr-body">{s.body}</span>}
-      </Tag>
-    );
-  };
+  const { market, lead, yours, others } = useMemo(() => edition(report), [report]), [open, setOpen] = useState<string | null>(null);
+  const tap = (s: Story) => setOpen(open === s.headline ? null : s.headline), city: CityId = game.cities[report.week % game.cities.length] ?? game.startCity;
   return (
     <article className="tdr">
       <header>
         <svg className="tdr-mark" viewBox="0 0 120 26" aria-hidden><path d="M2 14h38M80 14h38M8 17.5h26M86 17.5h26" /><ellipse cx="60" cy="14" rx="8" ry="10.5" transform="rotate(28 60 14)" /><path className="cut" d="M64.5 5.2c-6 4.5-2 11.5-9 17.5" /></svg>
         <h3>The Daily Roast</h3>
-        <div><span>Week {(report.week % 52) + 1}, {START_YEAR + Math.floor(report.week / 52)}</span><span>{night ? "Night edition" : "Morning edition"}</span><span>No. {report.week + 1}</span></div>
       </header>
-      {tabs.length > 1 && <nav>{tabs.map((t) => <button key={t.id} className={section === t.id ? "on" : ""} aria-pressed={section === t.id} onClick={() => setSection(t.id)}>{t.label}</button>)}</nav>}
-      {lead ? article(lead, 0, true) : <div className="tdr-lead"><b>A quiet week in town</b><span className="tdr-photo"><Art name={`city-${city}`} alt={CITIES[city].name} /><i>{CITIES[city].name} this week.</i></span><span className="tdr-body">No votes, no sales, no shocks on the market.</span></div>}
-      {rest.length > 0 && <div className="tdr-cols">{rest.map((s, k) => article(s, k + 1, false))}</div>}
+      {market && <Weather s={market} />}
+      {lead ? <Item game={game} s={lead} lead open={open === lead.headline} onTap={() => tap(lead)} /> : (
+        <div className="tdr-item tdr-lead"><div className="tdr-head"><span className="tdr-pic"><Art name={`city-${city}`} alt={CITIES[city].name} /></span><span className="tdr-text"><b>A quiet week in {CITIES[city].name}</b><span className="tdr-body">No votes, no sales, no shocks on the market.</span></span></div></div>
+      )}
+      <Group title="About you" list={yours} game={game} open={open} tap={tap} />
+      <Group title={yours.length ? "Other news" : "More news"} list={others} game={game} open={open} tap={tap} />
     </article>
   );
 }

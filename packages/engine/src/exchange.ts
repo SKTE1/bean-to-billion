@@ -330,7 +330,7 @@ function marketStory(s: GameState, idx: number, moves: { c: ListedCo; ch: number
   const n = changes.findIndex((x) => (up ? x >= idx : x <= idx)), rare = big >= 0.02 && (n < 0 ? changes.length : n) >= 12;
   const head = big < 0.004 ? "The market takes a breath" : big >= 0.05 ? `Shares ${up ? "soar" : "crash"} ${pctTxt(idx)}` : `${rare ? (up ? "Best" : "Worst") + " week in months: shares" : "Shares"} ${up ? "gain" : "lose"} ${pctTxt(idx)}`;
   const line = (r: typeof best) => `${LISTED_SECTORS[r.k].label} (${r.ch >= 0 ? "+" : "−"}${pctTxt(r.ch)})`;
-  say(`📈 ${head}.`, "neutral", { headline: head, body: `${line(best)} did best, ${line(worst)} worst.${ex.fear > 0.36 ? " Investors are nervous." : ""}`, section: "markets", kind: "market", tag: "The market", market: true, move: idx, importance: Math.min(80, 10 + big * 1100) });
+  say(`📈 ${head}.`, "neutral", { headline: head, body: `${line(best)} did best, ${line(worst)} worst.${ex.fear > 0.36 ? " Investors are nervous." : ""}`, section: "markets", kind: "market", tag: "The market", market: true, move: idx, sides: { best: { label: LISTED_SECTORS[best.k].label, change: best.ch }, worst: { label: LISTED_SECTORS[worst.k].label, change: worst.ch } }, importance: Math.min(80, 10 + big * 1100) });
   // Told already, or too small to mention.
   const quiet = moves.filter(({ c }) => c.news[0]?.week !== s.week && c.story?.kind !== "bid");
   for (const { c, ch } of quiet) if (yourShares(s, c) > 0 && Math.abs(ch) >= 0.07) tell(s, say, c, `${c.name} ${ch > 0 ? "jumps" : "drops"} ${pctTxt(ch)} without news`, `Your shares are now worth ${fmt(yourShares(s, c) * c.price)}.`, ch, 0, false);

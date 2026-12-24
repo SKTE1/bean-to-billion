@@ -861,7 +861,7 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     lc?.news.unshift({ week: s.week, text: headline, move: change });
     say(`🏛️ ${headline}. ${reaction}`, dir === "down" ? "bad" : dir === "up" ? "good" : "neutral", {
       headline, body: [`${p.question}`, reaction, ...moved].join(" "), company: name, logo: companyLogo(s, p.companyId), tag: st ? undefined : "Your company",
-      kind: "vote", badge: p.voted ? "vote" : "hold", section: st ? "startups" : lc ? "markets" : "coffee", importance: (p.voted ? 55 : 30) + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
+      kind: "vote", badge: p.voted ? "vote" : "hold", move: change, section: st ? "startups" : lc ? "markets" : "coffee", importance: (p.voted ? 55 : 30) + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
     });
   }
 }
