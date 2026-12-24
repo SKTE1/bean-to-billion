@@ -10,7 +10,7 @@ import { People } from "./report/People";
 import { Places } from "./report/Places";
 import { Stood } from "./report/Stood";
 
-/** What happened this week: first how it went, then the story, then the details for who wants them. */
+/** What happened this week: first how it went, then the paper (it moves the shares), then what stood out and the details. */
 export function WeekReportSheet() {
   const report = useApp((s) => s.lastReport);
   const game = useApp((s) => s.game)!;
@@ -25,8 +25,8 @@ export function WeekReportSheet() {
         <SheetBar title="Your week" subtitle={`Week ${(report.week % 52) + 1}, ${START_YEAR + Math.floor(report.week / 52)}`} onClose={close} />
         {report.warnings.map((w, i) => <div key={i} className="wr-warn"><Icon name="warning" size={20} /><span>{w}</span></div>)}
         <Hero game={game} report={report} />
-        <Stood game={game} report={report} i={1} />
         <Paper game={game} report={report} />
+        <Stood game={game} report={report} i={2} />
         {market && <Market market={market} i={3} />}
         {!!d?.people.length && <People people={d.people} i={4} />}
         {!!d?.agenda.length && !game.gameOver && <Agenda items={d.agenda} week={game.week} i={5} />}

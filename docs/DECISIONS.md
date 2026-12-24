@@ -365,3 +365,7 @@ Append-only. Each entry: date, decision, why.
 - **Fewer plans from the growth advisor.** The best one brought a plan every week, so every dollar was spent the week it came in. Now one a month (senior every six weeks, junior every eight), counted again from the moment you say yes. Finding nothing good is not a plan: then the search goes on after two weeks.
 - **Prime spots leave the desk** and the news once you have twenty cafés and restaurants together. They stay on the map and in the list of places to rent.
 - **The CFO no longer borrows to have cash in the account.** With less than four weeks of costs in cash, the CFO drew on the credit line every week. It cost interest and had no use, because the bank covers an account below zero by itself. Worse, the advisor saw the borrowed money as cash and planned with it. It is now a switch, "Borrow to keep it", which is off. Costs that come after the bank's round of the week are covered by the credit line too, so a few dollars short no longer gives a bank warning.
+
+## v0.27.1 — The newspaper comes first
+
+- In the week report the newspaper stands right under your result, above "What stood out". Its news moves the shares, so you want to see it before you buy or sell.
