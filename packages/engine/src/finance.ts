@@ -2,6 +2,7 @@ import { mulRate, type Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { post, preTaxProfitOf, expense } from "./ledger";
 import { baseRate } from "./economy";
+import { ownBankCut } from "./banking";
 import { loanPayment, ratingOf, ratingTerms } from "./credit";
 import type { Account, Entity, GameState, Loan } from "./types";
 
@@ -49,7 +50,7 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
 }
 
 export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5): number {
-  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0));
+  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0) - ownBankCut(state));
 }
 
 import { hasDept } from "./office";
@@ -69,7 +70,7 @@ export function creditLineMax(state: GameState): Cents {
 
 /** Variable rate on the credit line: central bank + spread + rating. */
 export function creditLineRate(state: GameState, entity: Entity): number {
-  return Math.max(0.02, baseRate(state, entity.hqCity) + CREDIT_LINE_SPREAD + ratingTerms(entity).spread);
+  return Math.max(0.02, baseRate(state, entity.hqCity) + CREDIT_LINE_SPREAD + ratingTerms(entity).spread - ownBankCut(state));
 }
 
 export function openCreditLine(state: GameState, entity: Entity, limit: Cents): string | null {
@@ -138,6 +139,7 @@ export function takeLoan(state: GameState, entity: Entity, amount: Cents, years:
     weeklyPayment: annuityWeeklyPayment(amount, rate, weeks),
     weeksLeft: weeks,
   };
+  if (ownBankCut(state)) loan.bankCut = ownBankCut(state);
   entity.loans.push(loan);
   post(entity, [["cash", amount], ["loans", -amount]]);
   if (entity.credit && entity.credit.covenant.firstBorrowWeek === null) entity.credit.covenant.firstBorrowWeek = state.week;
@@ -223,6 +225,7 @@ export function refinanceLoan(state: GameState, entity: Entity, loanId: string):
   if (entity.ledger.cash < fee) return "Not enough cash for the 1% refinancing fee.";
   expense(entity, "fees", fee);
   loan.annualRate = rate;
+  if (ownBankCut(state)) loan.bankCut = ownBankCut(state); else delete loan.bankCut;
   loan.weeklyPayment = loanPayment(loan);
   return rate;
 }

@@ -100,6 +100,8 @@ export interface Loan {
   penalty?: number;
   /** A mortgage on buildings: outside the debt covenant, limited by loan-to-value instead. */
   secured?: boolean;
+  /** Discount that is already in `annualRate` because you own a part of the bank. */
+  bankCut?: number;
 }
 
 // ───────────────────────── Credit & economy ─────────────────────────
@@ -130,6 +132,8 @@ export interface CreditState {
     lastRatio: number | null;
     /** Tests start a year after the first loan. */
     firstBorrowWeek: number | null;
+    /** Stricter limit for debt while your loans are at a bank you own. */
+    limit?: number;
   };
   history: { week: number; rating: CreditRating }[];
 }
@@ -719,6 +723,8 @@ export interface GameState {
   shops: Record<ShopId, Shop>;
   rivalChains: Record<string, RivalChain>;
   economy: EconomyState;
+  /** Rates over time and your own bank (see banking.ts). */
+  banking?: import("./banking").BankingState;
   growthOfficer: GrowthOfficer | null;
   proposals: Proposal[];
   poachOffers: PoachOffer[];

@@ -21,6 +21,8 @@ export const RATING_TERMS: Record<CreditRating, { spread: number; capacity: numb
 
 /** Net debt may be at most this many times yearly EBITDA. */
 export const COVENANT_MAX_LEVERAGE = 4;
+/** The limit for this company: stricter when its loans are at a bank you own. */
+export const covenantLimit = (e: Entity) => e.credit?.covenant.limit ?? COVENANT_MAX_LEVERAGE;
 /** Covenant tests start this many weeks after the first loan. */
 export const COVENANT_GRACE_WEEKS = 52;
 
@@ -164,7 +166,8 @@ export function testCovenant(e: Entity, week: number, weekPnl: Parameters<typeof
   const ratio = leverageRatio(e);
   cov.lastTestWeek = week;
   cov.lastRatio = Number.isFinite(ratio) ? Math.round(ratio * 100) / 100 : null;
-  if (ratio <= COVENANT_MAX_LEVERAGE) {
+  const limit = covenantLimit(e);
+  if (ratio <= limit) {
     if (cov.status !== "ok") {
       for (const l of e.loans) setPenalty(l, 0);
       say(`✅ Covenant met again (${ratio.toFixed(1)}× EBITDA). The bank drops the penalty rate.`, "good");
@@ -179,7 +182,7 @@ export function testCovenant(e: Entity, week: number, weekPnl: Parameters<typeof
     const fee = mulRate(e.loans.reduce((a, l) => a + l.balance, 0), 0.0025);
     if (fee > 0) expense(e, "fees", fee, weekPnl);
     for (const l of e.loans) setPenalty(l, 0.01);
-    say(`⚠️ Loan covenant broken: net debt is ${shown} yearly EBITDA (limit ${COVENANT_MAX_LEVERAGE}×). The bank grants a waiver for a $${Math.round(fee / 100).toLocaleString("en-US")} fee and adds 1% to your loans until you're back under the limit.`, "bad");
+    say(`⚠️ Loan covenant broken: net debt is ${shown} yearly EBITDA (limit ${limit}×). The bank grants a waiver for a $${Math.round(fee / 100).toLocaleString("en-US")} fee and adds 1% to your loans until you're back under the limit.`, "bad");
   } else {
     cov.status = "breach";
     for (const l of e.loans) {
@@ -188,7 +191,7 @@ export function testCovenant(e: Entity, week: number, weekPnl: Parameters<typeof
         l.weeklyPayment = payment(l);
       }
     }
-    say(`🚨 Covenant broken again (${shown}). The bank shortens your loans — weekly payments go up — and won't lend more until debt is under ${COVENANT_MAX_LEVERAGE}× EBITDA.`, "bad");
+    say(`🚨 Covenant broken again (${shown}). The bank shortens your loans — weekly payments go up — and won't lend more until debt is under ${limit}× EBITDA.`, "bad");
   }
 }
 

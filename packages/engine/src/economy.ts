@@ -17,7 +17,7 @@ export const CENTRAL_BANK: Record<RateArea, string> = {
 export const NEUTRAL_RATE: Record<RateArea, number> = { EUR: 0.032, GBP: 0.04, AED: 0.045, JPY: 0.01, AUD: 0.04, USD: 0.042 };
 
 /** How strongly each country follows the world cycle. */
-const WORLD_BETA: Record<string, number> = {
+export const WORLD_BETA: Record<string, number> = {
   Portugal: 0.9, Spain: 1, Belgium: 0.8, France: 0.85, "United Kingdom": 1, UAE: 0.7, Japan: 0.6, Australia: 0.75, "United States": 1.05,
 };
 
@@ -45,6 +45,15 @@ export function newEconomy(seed: number): EconomyState {
     rates: { ...NEUTRAL_RATE },
     history: [],
   };
+}
+
+/** The rate a central bank would like for this state of the economy. */
+export const rateTarget = (area: RateArea, gap: number) => Math.max(0, NEUTRAL_RATE[area] + 0.022 * gap);
+/** What a meeting does to the rate: nothing, or a step of 0.25% (0.5% in a deep recession). */
+export function rateMove(area: RateArea, rate: number, gap: number): number {
+  const diff = rateTarget(area, gap) - rate;
+  if (Math.abs(diff) < 0.0015) return 0;
+  return Math.sign(diff) * (Math.abs(diff) > 0.006 && gap < -0.5 ? 0.005 : 0.0025);
 }
 
 export const countryOf = (city: CityId) => CITIES[city].country;
@@ -115,12 +124,9 @@ export function tickEconomy(state: GameState, rng: Rng): void {
     for (const area of Object.keys(e.rates) as RateArea[]) {
       const countries = Object.entries(RATE_AREA).filter(([, a]) => a === area).map(([c]) => c);
       const gap = countries.reduce((a, c) => a + (e.countries[c]?.gap ?? 0), 0) / Math.max(1, countries.length);
-      const target = Math.max(0, NEUTRAL_RATE[area] + 0.022 * gap);
-      const diff = target - e.rates[area];
-      if (Math.abs(diff) < 0.0015) continue;
-      const step = Math.abs(diff) > 0.006 && gap < -0.5 ? 0.005 : 0.0025;
-      const old = e.rates[area];
-      e.rates[area] = Math.round(Math.max(0, old + Math.sign(diff) * step) * 10000) / 10000;
+      const old = e.rates[area], move = rateMove(area, old, gap);
+      if (move === 0) continue;
+      e.rates[area] = Math.round(Math.max(0, old + move) * 10000) / 10000;
       if (e.rates[area] === old || !mine.has(area)) continue;
       const up = e.rates[area] > old;
       say(`🏦 The ${CENTRAL_BANK[area]} ${up ? "raises" : "cuts"} its rate to ${(e.rates[area] * 100).toFixed(2)}%. ${up ? "New loans get more expensive." : "Borrowing gets cheaper."}`, up ? "bad" : "good");
