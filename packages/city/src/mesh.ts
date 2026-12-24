@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, ShapeUtils, Vector2 } from "three";
+import { IsoCamera } from "./camera";
 import { LAYERS, type LayerName } from "./layers";
+import { SUN } from "./lights";
 
 export type V3 = readonly [number, number, number];
 export type P2 = readonly [number, number];
@@ -23,8 +25,20 @@ export function mix(a: string | Rgb, b: string | Rgb, t: number): Rgb {
 export const lighten = (c: string | Rgb, t: number): Rgb => mix(c, [255, 255, 255], t);
 export const darken = (c: string | Rgb, t: number): Rgb => mix(c, [24, 22, 38], t);
 
+/**
+ * When something shows. "auto" decides by size, "main" is always there, "near" and "close" only when you zoom in,
+ * "far" only when you zoom out: a simple stand-in for something that is drawn finely from nearby.
+ */
+export type Detail = "auto" | "far" | "main" | "near" | "close";
+/** Triangle lists in the order they are stored: faces that only throw a shadow, then one list per level. */
+const SHADE = 0, FAR = 1, MAIN = 2, NEAR = 3, CLOSE = 4, LISTS = 5;
+const LEVEL: Record<Detail, number> = { auto: -1, far: FAR, main: MAIN, near: NEAR, close: CLOSE };
+const EYE = IsoCamera.toEye;
+
 type M = [number, number, number, number, number, number, number, number, number, number, number, number];
 const ID: M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+/** Work space of `surface`, shared because only one mesh is made at a time. */
+let scratch = new Float32Array(1024), marks = new Int32Array(512), kept = new Int8Array(512);
 
 export interface WallOpts {
   /** Floors and bays: how often the façade tile repeats. Without them the tile repeats every world unit. */
@@ -54,15 +68,26 @@ export class MeshBuilder {
   private col = new Uint8Array(4 * 4096);
   private tuv = new Float32Array(2 * 4096);
   private tex = new Uint8Array(4 * 4096);
-  private idx = new Uint32Array(6 * 4096);
+  private lists = Array.from({ length: LISTS }, (_, i) => new Uint32Array(i === MAIN ? 6 * 4096 : 384));
+  private counts = new Uint32Array(LISTS);
   vertices = 0;
-  indices = 0;
   private m: M = ID;
   private stack: M[] = [];
   private c: Rgb = [255, 255, 255];
   private l = 0;
   private g = 0;
   private sw = 0;
+  private level = MAIN;
+  private asked = -1;
+  private middle: V3 | null = null;
+  /** Leave out what the camera of the map can never see. Off for pictures from another side. */
+  cull = false;
+  /** How soon small parts disappear when you zoom out: 1 = ordinary buildings, 0 = keep everything. */
+  fine = 1;
+  /** Rocks on the waves (0..1): boats. */
+  afloat = 0;
+  /** Which layers were painted with, by number. */
+  readonly used = new Uint8Array(256);
   /** 0..255, picks which windows are lit and other per-building variation. */
   seed = 0;
   /** Highest point so far; set it to 0 before a model to measure that model. */
@@ -74,6 +99,12 @@ export class MeshBuilder {
   glow(v: number): this { this.g = Math.round(v * 255); return this; }
   /** Moves in the wind (0..1). */
   sway(v: number): this { this.sw = Math.round(v * 255); return this; }
+  /** From how close the next shapes show, until you say "auto" again. */
+  detail(d: Detail): this { this.asked = LEVEL[d]; return this; }
+  /** Round shapes that follow are lit as parts of one soft ball around this point (tree tops); without arguments: normal again. */
+  soft(x?: number, y = 0, z = 0): this { this.middle = x === undefined ? null : this.at(x, y, z); return this; }
+  /** Number of triangle corners so far. */
+  get indices(): number { return this.counts.reduce((a, n) => a + n, 0); }
 
   // ── Transform ──
   push(): this { this.stack.push(this.m); return this; }
@@ -99,73 +130,135 @@ export class MeshBuilder {
   scale(x: number, y = x, z = x): this { return this.mul([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0]); }
 
   // ── Raw vertices ──
-  private grow(v: number, i: number): void {
-    if (this.vertices + v > this.pos.length / 3) {
-      const n = Math.max(this.pos.length / 3 * 2, this.vertices + v);
-      const up = <T extends Float32Array | Int8Array | Uint8Array>(a: T, k: number): T => { const b = new (a.constructor as new (n: number) => T)(n * k); b.set(a as never); return b; };
-      this.pos = up(this.pos, 3); this.nor = up(this.nor, 4); this.col = up(this.col, 4); this.tuv = up(this.tuv, 2); this.tex = up(this.tex, 4);
-    }
-    if (this.indices + i > this.idx.length) { const b = new Uint32Array(Math.max(this.idx.length * 2, this.indices + i)); b.set(this.idx); this.idx = b; }
+  private at(x: number, y: number, z: number): V3 { const a = this.m; return [a[0] * x + a[1] * y + a[2] * z + a[3], a[4] * x + a[5] * y + a[6] * z + a[7], a[8] * x + a[9] * y + a[10] * z + a[11]]; }
+  private room(v: number): void {
+    if (this.vertices + v <= this.pos.length / 3) return;
+    const n = Math.max((this.pos.length / 3) * 2, this.vertices + v);
+    const up = <T extends Float32Array | Int8Array | Uint8Array>(a: T, k: number): T => { const b = new (a.constructor as new (n: number) => T)(n * k); b.set(a as never); return b; };
+    this.pos = up(this.pos, 3); this.nor = up(this.nor, 4); this.col = up(this.col, 4); this.tuv = up(this.tuv, 2); this.tex = up(this.tex, 4);
   }
-  private vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, shade = 1): number {
-    const a = this.m, k = this.vertices++;
-    this.pos[k * 3] = a[0] * x + a[1] * y + a[2] * z + a[3];
-    const h = (this.pos[k * 3 + 1] = a[4] * x + a[5] * y + a[6] * z + a[7]);
-    if (h > this.top) this.top = h;
-    this.pos[k * 3 + 2] = a[8] * x + a[9] * y + a[10] * z + a[11];
-    let mx = a[0] * nx + a[1] * ny + a[2] * nz, my = a[4] * nx + a[5] * ny + a[6] * nz, mz = a[8] * nx + a[9] * ny + a[10] * nz;
-    const l = 127 / (Math.hypot(mx, my, mz) || 1);
-    this.nor[k * 4] = mx * l; this.nor[k * 4 + 1] = my * l; this.nor[k * 4 + 2] = mz * l;
-    this.col[k * 4] = this.c[0] * shade; this.col[k * 4 + 1] = this.c[1] * shade; this.col[k * 4 + 2] = this.c[2] * shade; this.col[k * 4 + 3] = this.g;
+  /** Store one corner; position and normal are already in the axes of the world. */
+  private vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: Rgb, shade: number): number {
+    const k = this.vertices++, i = k * 4, p = k * 3;
+    this.pos[p] = x; this.pos[p + 1] = y; this.pos[p + 2] = z;
+    if (y > this.top) this.top = y;
+    this.nor[i] = nx; this.nor[i + 1] = ny; this.nor[i + 2] = nz;
+    this.col[i] = c[0] * shade; this.col[i + 1] = c[1] * shade; this.col[i + 2] = c[2] * shade; this.col[i + 3] = this.g;
     this.tuv[k * 2] = u; this.tuv[k * 2 + 1] = v;
-    this.tex[k * 4] = this.l; this.tex[k * 4 + 1] = this.seed; this.tex[k * 4 + 2] = this.sw; this.tex[k * 4 + 3] = 0;
+    this.tex[i] = this.l; this.tex[i + 1] = this.seed; this.tex[i + 2] = this.sw; this.tex[i + 3] = this.afloat * 255;
     return k;
+  }
+  private join(list: number, a: number, b: number, c: number): void {
+    let l = this.lists[list]!;
+    const n = this.counts[list]!;
+    if (n + 3 > l.length) { const more = new Uint32Array(l.length * 2); more.set(l); this.lists[list] = l = more; }
+    l[n] = a; l[n + 1] = b; l[n + 2] = c; this.counts[list] = n + 3;
+  }
+  /** The list a face belongs to, by the way it looks; -1 = nobody ever sees it. `slack` keeps faces on the edge of a curve. */
+  private listFor(nx: number, ny: number, nz: number, slack = 0): number {
+    if (!this.cull || nx * EYE.x + ny * EYE.y + nz * EYE.z > slack) return this.level;
+    return this.level <= MAIN && nx * SUN.x + ny * SUN.y + nz * SUN.z > 0 ? SHADE : -1;
+  }
+  /** Small parts only show from close by. `s` = the second longest side: a long thin rail is small, a slab is not. */
+  private size(s: number): void {
+    if (this.asked >= 0) { this.level = this.asked; return; }
+    const m = this.m, k = this.fine > 0 ? (s * Math.sqrt(m[0] * m[0] + m[4] * m[4] + m[8] * m[8])) / this.fine : 1;
+    this.level = k < 0.02 ? CLOSE : k < 0.07 ? NEAR : MAIN;
+  }
+  private second(a: number, b: number, c: number): number { return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c)); }
+
+  private face(a: V3, b: V3, c: V3, d: V3, u0: number, v0: number, u1: number, v1: number, foot = 0): void {
+    const m = this.m;
+    const ax = m[0] * a[0] + m[1] * a[1] + m[2] * a[2] + m[3], ay = m[4] * a[0] + m[5] * a[1] + m[6] * a[2] + m[7], az = m[8] * a[0] + m[9] * a[1] + m[10] * a[2] + m[11];
+    const bx = m[0] * b[0] + m[1] * b[1] + m[2] * b[2] + m[3], by = m[4] * b[0] + m[5] * b[1] + m[6] * b[2] + m[7], bz = m[8] * b[0] + m[9] * b[1] + m[10] * b[2] + m[11];
+    const cx = m[0] * c[0] + m[1] * c[1] + m[2] * c[2] + m[3], cy = m[4] * c[0] + m[5] * c[1] + m[6] * c[2] + m[7], cz = m[8] * c[0] + m[9] * c[1] + m[10] * c[2] + m[11];
+    const dx = m[0] * d[0] + m[1] * d[1] + m[2] * d[2] + m[3], dy = m[4] * d[0] + m[5] * d[1] + m[6] * d[2] + m[7], dz = m[8] * d[0] + m[9] * d[1] + m[10] * d[2] + m[11];
+    // Across both diagonals: right for flat faces and for slightly bent ones.
+    const px = cx - ax, py = cy - ay, pz = cz - az, qx = dx - bx, qy = dy - by, qz = dz - bz;
+    let nx = py * qz - pz * qy, ny = pz * qx - px * qz, nz = px * qy - py * qx;
+    const list = this.listFor(nx, ny, nz);
+    if (list < 0) return;
+    const k = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1), s = 1 - foot, col = this.c;
+    nx *= k; ny *= k; nz *= k;
+    this.room(4); this.used[this.l] = 1;
+    const i = this.vert(ax, ay, az, nx, ny, nz, u0, v0, col, s);
+    this.vert(bx, by, bz, nx, ny, nz, u1, v0, col, s); this.vert(cx, cy, cz, nx, ny, nz, u1, v1, col, 1); this.vert(dx, dy, dz, nx, ny, nz, u0, v1, col, 1);
+    this.join(list, i, i + 1, i + 2); this.join(list, i, i + 2, i + 3);
   }
 
   /** Four corners, anti-clockwise seen from outside. uv = [u0, v0, u1, v1] (a = u0 v0, c = u1 v1). `foot` darkens a and b. */
   quad(a: V3, b: V3, c: V3, d: V3, t: readonly [number, number, number, number] = [0, 0, 1, 1], foot = 0): this {
-    this.grow(4, 6);
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const s = 1 - foot;
-    const i = this.vert(a[0], a[1], a[2], nx, ny, nz, t[0], t[1], s);
-    this.vert(b[0], b[1], b[2], nx, ny, nz, t[2], t[1], s);
-    this.vert(c[0], c[1], c[2], nx, ny, nz, t[2], t[3]);
-    this.vert(d[0], d[1], d[2], nx, ny, nz, t[0], t[3]);
-    this.idx.set([i, i + 1, i + 2, i, i + 2, i + 3], this.indices);
-    this.indices += 6;
+    this.level = this.asked < 0 ? MAIN : this.asked;
+    this.face(a, b, c, d, t[0], t[1], t[2], t[3], foot);
     return this;
   }
   tri(a: V3, b: V3, c: V3, t: readonly [number, number, number, number, number, number] = [0, 0, 1, 0, 0.5, 1]): this {
-    this.grow(3, 3);
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const i = this.vert(a[0], a[1], a[2], nx, ny, nz, t[0], t[1]);
-    this.vert(b[0], b[1], b[2], nx, ny, nz, t[2], t[3]); this.vert(c[0], c[1], c[2], nx, ny, nz, t[4], t[5]);
-    this.idx.set([i, i + 1, i + 2], this.indices);
-    this.indices += 3;
+    this.level = this.asked < 0 ? MAIN : this.asked;
+    const p = this.at(a[0], a[1], a[2]), q = this.at(b[0], b[1], b[2]), r = this.at(c[0], c[1], c[2]);
+    const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const list = this.listFor(nx, ny, nz);
+    if (list < 0) return this;
+    const k = 127 / (Math.hypot(nx, ny, nz) || 1);
+    nx *= k; ny *= k; nz *= k;
+    this.room(3); this.used[this.l] = 1;
+    const i = this.vert(p[0], p[1], p[2], nx, ny, nz, t[0], t[1], this.c, 1);
+    this.vert(q[0], q[1], q[2], nx, ny, nz, t[2], t[3], this.c, 1); this.vert(r[0], r[1], r[2], nx, ny, nz, t[4], t[5], this.c, 1);
+    this.join(list, i, i + 1, i + 2);
     return this;
   }
-  /** Curved surface from a grid of points: smooth normals. `pts[row][col]`, rows go up, columns go anti-clockwise. */
-  surface(rows: readonly (readonly V3[])[], tileU = 1, tileV = 1): this {
-    const R = rows.length, C = rows[0]!.length;
-    this.grow(R * C, (R - 1) * (C - 1) * 6);
-    const base = this.vertices;
-    const at = (r: number, c: number): V3 => rows[Math.max(0, Math.min(R - 1, r))]![Math.max(0, Math.min(C - 1, c))]!;
-    const closed = Math.hypot(at(0, 0)[0] - at(0, C - 1)[0], at(0, 0)[2] - at(0, C - 1)[2]) < 1e-5 && Math.hypot(at(R >> 1, 0)[0] - at(R >> 1, C - 1)[0], at(R >> 1, 0)[2] - at(R >> 1, C - 1)[2]) < 1e-5;
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
-      const p = at(r, c), e = closed && c === C - 1 ? at(r, 1) : at(r, c + 1), w = closed && c === 0 ? at(r, C - 2) : at(r, c - 1), n = at(r + 1, c), s = at(r - 1, c);
-      const ux = e[0] - w[0], uy = e[1] - w[1], uz = e[2] - w[2], vx = n[0] - s[0], vy = n[1] - s[1], vz = n[2] - s[2];
-      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      if (Math.hypot(nx, ny, nz) < 1e-9) { nx = 0; ny = r > 0 ? 1 : -1; nz = 0; }
-      this.vert(p[0], p[1], p[2], nx, ny, nz, (c / (C - 1)) * tileU, (r / (R - 1)) * tileV);
-    }
-    for (let r = 0; r + 1 < R; r++) for (let c = 0; c + 1 < C; c++) {
-      const i = base + r * C + c;
-      this.idx.set([i, i + 1, i + C + 1, i, i + C + 1, i + C], this.indices);
-      this.indices += 6;
-    }
+  /** Curved surface from a grid of points: smooth normals. `pts[row][col]`, rows go up, columns go anti-clockwise. `shades` = own colour per row. */
+  surface(rows: readonly (readonly V3[])[], tileU = 1, tileV = 1, shades?: readonly (string | Rgb)[]): this {
+    this.level = this.asked < 0 ? MAIN : this.asked;
+    this.sheet(rows, tileU, tileV, shades);
     return this;
+  }
+  private sheet(rows: readonly (readonly V3[])[], tileU: number, tileV: number, shades?: readonly (string | Rgb)[]): void {
+    const R = rows.length, C = rows[0]!.length, n = R * C;
+    if (scratch.length < n * 3) { scratch = new Float32Array(n * 6); marks = new Int32Array(n * 2); }
+    const P = scratch, mark = marks, m = this.m;
+    for (let r = 0, k = 0; r < R; r++) for (let c = 0; c < C; c++, k += 3) {
+      const [x, y, z] = rows[r]![c]!;
+      P[k] = m[0] * x + m[1] * y + m[2] * z + m[3]; P[k + 1] = m[4] * x + m[5] * y + m[6] * z + m[7]; P[k + 2] = m[8] * x + m[9] * y + m[10] * z + m[11];
+    }
+    const same = (i: number, j: number) => Math.abs(P[i * 3]! - P[j * 3]!) + Math.abs(P[i * 3 + 2]! - P[j * 3 + 2]!) < 1e-4;
+    const closed = same(0, C - 1) && same((R >> 1) * C, (R >> 1) * C + C - 1);
+    // First see which pieces are needed, then store only the corners those use.
+    mark.fill(-1, 0, n);
+    const cells = (R - 1) * (C - 1);
+    if (kept.length < cells) kept = new Int8Array(cells * 2);
+    let any = 0;
+    for (let r = 0, q = 0; r + 1 < R; r++) for (let c = 0; c + 1 < C; c++, q++) {
+      const i = r * C + c, a = i * 3, b = a + 3, d = (i + C) * 3, e = d + 3;
+      const px = P[e]! - P[a]!, py = P[e + 1]! - P[a + 1]!, pz = P[e + 2]! - P[a + 2]!, qx = P[d]! - P[b]!, qy = P[d + 1]! - P[b + 1]!, qz = P[d + 2]! - P[b + 2]!;
+      const nx = py * qz - pz * qy, ny = pz * qx - px * qz, nz = px * qy - py * qx, l = Math.abs(nx) + Math.abs(ny) + Math.abs(nz);
+      const list = l < 1e-10 ? -1 : this.listFor(nx, ny, nz, -0.06 * l);
+      kept[q] = list;
+      if (list >= 0) { any++; mark[i] = mark[i + 1] = mark[i + C] = mark[i + C + 1] = 0; }
+    }
+    if (!any) return;
+    this.room(n); this.used[this.l] = 1;
+    const mid = this.middle;
+    for (let r = 0; r < R; r++) {
+      const col = shades ? rgb(shades[r]!) : this.c;
+      for (let c = 0; c < C; c++) {
+        const i = r * C + c;
+        if (mark[i]! < 0) continue;
+        const e = (closed && c === C - 1 ? r * C + 1 : r * C + Math.min(C - 1, c + 1)) * 3, w = (closed && c === 0 ? r * C + C - 2 : r * C + Math.max(0, c - 1)) * 3;
+        const u = (Math.min(R - 1, r + 1) * C + c) * 3, d = (Math.max(0, r - 1) * C + c) * 3, k = i * 3;
+        const ux = P[e]! - P[w]!, uy = P[e + 1]! - P[w + 1]!, uz = P[e + 2]! - P[w + 2]!, vx = P[u]! - P[d]!, vy = P[u + 1]! - P[d + 1]!, vz = P[u + 2]! - P[d + 2]!;
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (l < 1e-9) { const s = r > 0 ? 1 : -1; nx = m[1] * s; ny = m[5] * s; nz = m[9] * s; l = Math.hypot(nx, ny, nz) || 1; }
+        nx /= l; ny /= l; nz /= l;
+        if (mid) { const x = P[k]! - mid[0], y = P[k + 1]! - mid[1], z = P[k + 2]! - mid[2], t = 1.3 / (Math.sqrt(x * x + y * y + z * z) || 1); nx += x * t; ny += y * t; nz += z * t; l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; }
+        mark[i] = this.vert(P[k]!, P[k + 1]!, P[k + 2]!, nx * 127, ny * 127, nz * 127, (c / (C - 1)) * tileU, (r / (R - 1)) * tileV, col, 1);
+      }
+    }
+    for (let r = 0, q = 0; r + 1 < R; r++) for (let c = 0; c + 1 < C; c++, q++) {
+      const list = kept[q]!, i = r * C + c;
+      if (list < 0) continue;
+      this.join(list, mark[i]!, mark[i + 1]!, mark[i + C + 1]!); this.join(list, mark[i]!, mark[i + C + 1]!, mark[i + C]!);
+    }
   }
 
   // ── Solids (x, z = centre, y = bottom) ──
@@ -173,16 +266,17 @@ export class MeshBuilder {
     const t = o.taper ?? 1, X = w / 2, Z = d / 2, x2 = X * t, z2 = Z * t, y1 = y + h;
     const fl = o.floors, uW = fl ? Math.max(1, Math.round(w / (o.bay ?? 0.42))) : w, uD = fl ? Math.max(1, Math.round(d / (o.bay ?? 0.42))) : d, vH = fl ?? h;
     const foot = o.foot ?? 0.1, s = o.skip ?? "";
-    if (!s.includes("f")) this.quad([x - X, y, z + Z], [x + X, y, z + Z], [x + x2, y1, z + z2], [x - x2, y1, z + z2], [0, 0, uW, vH], foot);
-    if (!s.includes("r")) this.quad([x + X, y, z + Z], [x + X, y, z - Z], [x + x2, y1, z - z2], [x + x2, y1, z + z2], [0, 0, uD, vH], foot);
-    if (!s.includes("b")) this.quad([x + X, y, z - Z], [x - X, y, z - Z], [x - x2, y1, z - z2], [x + x2, y1, z - z2], [0, 0, uW, vH], foot);
-    if (!s.includes("l")) this.quad([x - X, y, z - Z], [x - X, y, z + Z], [x - x2, y1, z + z2], [x - x2, y1, z - z2], [0, 0, uD, vH], foot);
+    this.size(this.second(w, h, d));
+    if (!s.includes("f")) this.face([x - X, y, z + Z], [x + X, y, z + Z], [x + x2, y1, z + z2], [x - x2, y1, z + z2], 0, 0, uW, vH, foot);
+    if (!s.includes("r")) this.face([x + X, y, z + Z], [x + X, y, z - Z], [x + x2, y1, z - z2], [x + x2, y1, z + z2], 0, 0, uD, vH, foot);
+    if (!s.includes("b")) this.face([x + X, y, z - Z], [x - X, y, z - Z], [x - x2, y1, z - z2], [x + x2, y1, z - z2], 0, 0, uW, vH, foot);
+    if (!s.includes("l")) this.face([x - X, y, z - Z], [x - X, y, z + Z], [x - x2, y1, z + z2], [x - x2, y1, z - z2], 0, 0, uD, vH, foot);
     if (!o.open) {
       const c = this.c, l = this.l, g = this.g;
       if (o.top?.color) this.c = rgb(o.top.color);
-      this.l = LAYERS[o.top?.layer ?? (fl ? "plain" : (Object.keys(LAYERS) as LayerName[])[l]!)];
+      this.l = o.top?.layer ? LAYERS[o.top.layer] : fl ? 0 : l;
       this.g = o.top ? 0 : g;
-      this.quad([x - x2, y1, z + z2], [x + x2, y1, z + z2], [x + x2, y1, z - z2], [x - x2, y1, z - z2], [0, 0, w * t, d * t]);
+      this.face([x - x2, y1, z + z2], [x + x2, y1, z + z2], [x + x2, y1, z - z2], [x - x2, y1, z - z2], 0, 0, w * t, d * t);
       this.c = c; this.l = l; this.g = g;
     }
     return this;
@@ -192,47 +286,60 @@ export class MeshBuilder {
     let area = 0;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) area += poly[j]![0] * poly[i]![1] - poly[i]![0] * poly[j]![1];
     const p = area > 0 ? [...poly].reverse() : poly; // now anti-clockwise seen from above (y up)
+    this.size(Math.sqrt(Math.abs(area) / 2));
     if (o.walls ?? true) for (let i = 0; i < p.length; i++) {
       const a = p[i]!, b = p[(i + 1) % p.length]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (len < 1e-5) continue;
-      this.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [0, 0, o.floors ? Math.max(1, Math.round(len / (o.bay ?? 0.42))) : len, o.floors ?? y1 - y0], o.foot ?? 0.08);
+      this.face([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], 0, 0, o.floors ? Math.max(1, Math.round(len / (o.bay ?? 0.42))) : len, o.floors ?? y1 - y0, o.foot ?? 0.08);
     }
     if (!o.open) {
       const c = this.c, l = this.l;
       if (o.top?.color) this.c = rgb(o.top.color);
       if (o.top?.layer) this.l = LAYERS[o.top.layer]; else if (o.floors) this.l = 0;
-      this.flat(p, y1);
+      this.lid(p, y1, 1);
       this.c = c; this.l = l;
     }
     return this;
   }
   /** Horizontal polygon, seen from above. */
-  flat(poly: readonly P2[], y: number, tile = 1): this {
-    const v = poly.map(([x, z]) => new Vector2(x, z));
-    const tris = ShapeUtils.triangulateShape(v, []);
-    this.grow(poly.length, tris.length * 3);
+  flat(poly: readonly P2[], y: number, tile = 1): this { this.level = this.asked < 0 ? MAIN : this.asked; this.lid(poly, y, tile); return this; }
+  private lid(poly: readonly P2[], y: number, tile: number): void {
+    const n = poly.length, m = this.m;
+    const nx = m[1], ny = m[5], nz = m[9], l = 127 / (Math.hypot(nx, ny, nz) || 1), list = this.listFor(nx, ny, nz);
+    if (list < 0 || n < 3) return;
+    this.room(n); this.used[this.l] = 1;
     const base = this.vertices;
-    for (const [x, z] of poly) this.vert(x, y, z, 0, 1, 0, x * tile, z * tile);
+    for (const [x, z] of poly) { const p = this.at(x, y, z); this.vert(p[0], p[1], p[2], nx * l, ny * l, nz * l, x * tile, z * tile, this.c, 1); }
+    let left = 0, right = 0;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i]!, b = poly[(i + 1) % n]!, c = poly[(i + 2) % n]!, k = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (k > 1e-9) left++; else if (k < -1e-9) right++;
+    }
+    if (!left || !right) { for (let i = 1; i + 1 < n; i++) if (left) this.join(list, base, base + i + 1, base + i); else this.join(list, base, base + i, base + i + 1); return; }
     // The triangulation always turns the same way, whatever the order of the outline.
-    for (const t of tris) { this.idx.set([base + t[0]!, base + t[2]!, base + t[1]!], this.indices); this.indices += 3; }
-    return this;
+    for (const t of ShapeUtils.triangulateShape(poly.map(([x, z]) => new Vector2(x, z)), [])) this.join(list, base + t[0]!, base + t[2]!, base + t[1]!);
   }
   /** Round column, cone or drum: r at the bottom, r2 at the top. */
   cyl(x: number, y: number, z: number, r: number, h: number, o: { r2?: number; seg?: number; cap?: boolean; floors?: number; bays?: number; capColor?: string | Rgb } = {}): this {
     const n = o.seg ?? 10, r2 = o.r2 ?? r;
     const ring = (rr: number, yy: number): V3[] => Array.from({ length: n + 1 }, (_, i) => { const a = (-i / n) * Math.PI * 2; return [x + Math.cos(a) * rr, yy, z + Math.sin(a) * rr]; });
-    this.surface([ring(r, y), ring(Math.max(r2, 1e-4), y + h)], o.bays ?? Math.max(1, Math.round(r * 6)), o.floors ?? h);
+    this.size(this.second(2 * Math.max(r, r2), 2 * Math.max(r, r2), h));
+    this.sheet([ring(r, y), ring(Math.max(r2, 1e-4), y + h)], o.bays ?? Math.max(1, Math.round(r * 6)), o.floors ?? h);
     if ((o.cap ?? true) && r2 > 0.001) {
       const c = this.c, l = this.l;
       if (o.capColor) { this.c = rgb(o.capColor); this.l = 0; }
-      this.flat(Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r2, z + Math.sin(a) * r2] as P2; }), y + h);
+      this.lid(Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r2, z + Math.sin(a) * r2] as P2; }), y + h, 1);
       this.c = c; this.l = l;
     }
     return this;
   }
-  /** Turned shape: profile of [radius, height] from bottom to top. */
-  lathe(x: number, y: number, z: number, profile: readonly P2[], seg = 14, tileU = 1, tileV = 1): this {
-    return this.surface(profile.map(([r, h]) => Array.from({ length: seg + 1 }, (_, i) => { const a = (-i / seg) * Math.PI * 2; return [x + Math.cos(a) * Math.max(r, 1e-4), y + h, z + Math.sin(a) * Math.max(r, 1e-4)] as V3; })), tileU, tileV);
+  /** Turned shape: profile of [radius, height] from bottom to top. `shades` = own colour per point of the profile. */
+  lathe(x: number, y: number, z: number, profile: readonly P2[], seg = 14, tileU = 1, tileV = 1, shades?: readonly (string | Rgb)[]): this {
+    let r = 0;
+    for (const p of profile) r = Math.max(r, p[0]);
+    this.size(this.second(2 * r, 2 * r, profile[profile.length - 1]![1] - profile[0]![1]));
+    this.sheet(profile.map(([r, h]) => Array.from({ length: seg + 1 }, (_, i) => { const a = (-i / seg) * Math.PI * 2; return [x + Math.cos(a) * Math.max(r, 1e-4), y + h, z + Math.sin(a) * Math.max(r, 1e-4)] as V3; })), tileU, tileV, shades);
+    return this;
   }
   dome(x: number, y: number, z: number, r: number, h = r, seg = 14, rings = 5): this {
     return this.lathe(x, y, z, Array.from({ length: rings + 1 }, (_, i) => { const a = (i / rings) * Math.PI / 2; return [Math.cos(a) * r, Math.sin(a) * h] as P2; }), seg);
@@ -250,9 +357,10 @@ export class MeshBuilder {
     const qx = sy * f[2] - sz * f[1], qy = sz * f[0] - sx * f[2], qz = sx * f[1] - sy * f[0];
     const c = (p: V3, i: number, j: number, k: number): V3 => [p[0] + (sx * i + qx * j) * k / 2, p[1] + (sy * i + qy * j) * k / 2, p[2] + (sz * i + qz * j) * k / 2];
     const s = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
-    for (let i = 0; i < 4; i++) { const [p, q] = s[i]!, [u, v] = s[(i + 1) % 4]!; this.quad(c(a, u, v, t), c(a, p, q, t), c(b, p, q, t2), c(b, u, v, t2), [0, 0, t, l]); }
-    this.quad(c(b, -1, -1, t2), c(b, -1, 1, t2), c(b, 1, 1, t2), c(b, 1, -1, t2), [0, 0, t2, t2]);
-    this.quad(c(a, -1, -1, t), c(a, 1, -1, t), c(a, 1, 1, t), c(a, -1, 1, t), [0, 0, t, t]);
+    this.size(Math.max(t, t2));
+    for (let i = 0; i < 4; i++) { const [p, q] = s[i]!, [u, v] = s[(i + 1) % 4]!; this.face(c(a, u, v, t), c(a, p, q, t), c(b, p, q, t2), c(b, u, v, t2), 0, 0, t, l); }
+    this.face(c(b, -1, -1, t2), c(b, -1, 1, t2), c(b, 1, 1, t2), c(b, 1, -1, t2), 0, 0, t2, t2);
+    this.face(c(a, -1, -1, t), c(a, 1, -1, t), c(a, 1, 1, t), c(a, -1, 1, t), 0, 0, t, t);
     return this;
   }
   /** Round tube through points. */
@@ -267,7 +375,8 @@ export class MeshBuilder {
       const qx = sy * f[2] - sz * f[1], qy = sz * f[0] - sx * f[2], qz = sx * f[1] - sy * f[0];
       return Array.from({ length: seg + 1 }, (_, k) => { const g = (k / seg) * Math.PI * 2, c = Math.cos(g) * r, s = Math.sin(g) * r; return [p[0] + sx * c + qx * s, p[1] + sy * c + qy * s, p[2] + sz * c + qz * s] as V3; });
     });
-    return this.surface(rings);
+    this.size(2 * r); this.sheet(rings, 1, 1);
+    return this;
   }
 
   // ── Roofs (x, z = centre, y = eaves) ──
@@ -325,14 +434,21 @@ export class MeshBuilder {
     return this;
   }
 
+  /**
+   * One mesh with everything. `userData.parts` holds where every list starts: [shadow only, far, main, near, close, end];
+   * the renderer draws the stretch that fits the zoom.
+   */
   geometry(): BufferGeometry {
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(this.pos.slice(0, this.vertices * 3), 3));
-    g.setAttribute("normal", new BufferAttribute(this.nor.slice(0, this.vertices * 4), 4, true));
-    g.setAttribute("aColor", new BufferAttribute(this.col.slice(0, this.vertices * 4), 4, true));
-    g.setAttribute("uv", new BufferAttribute(this.tuv.slice(0, this.vertices * 2), 2));
-    g.setAttribute("aTex", new BufferAttribute(this.tex.slice(0, this.vertices * 4), 4));
-    g.setIndex(new BufferAttribute(this.idx.slice(0, this.indices), 1));
+    const g = new BufferGeometry(), n = this.vertices, parts = [0];
+    g.setAttribute("position", new BufferAttribute(this.pos.slice(0, n * 3), 3));
+    g.setAttribute("normal", new BufferAttribute(this.nor.slice(0, n * 4), 4, true));
+    g.setAttribute("aColor", new BufferAttribute(this.col.slice(0, n * 4), 4, true));
+    g.setAttribute("uv", new BufferAttribute(this.tuv.slice(0, n * 2), 2));
+    g.setAttribute("aTex", new BufferAttribute(this.tex.slice(0, n * 4), 4));
+    const idx = n < 65536 ? new Uint16Array(this.indices) : new Uint32Array(this.indices);
+    this.lists.forEach((l, i) => { idx.set(l.subarray(0, this.counts[i]!), parts[i]!); parts.push(parts[i]! + this.counts[i]!); });
+    g.setIndex(new BufferAttribute(idx, 1));
+    g.userData.parts = parts;
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;

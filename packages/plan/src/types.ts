@@ -125,6 +125,8 @@ export type ParkSpec = {
   /** A block-aligned park (`snap` rounds it to the street grid) or a free outline. */
   at?: Vec; w?: number; d?: number; snap?: boolean;
   poly?: Vec[]; smooth?: boolean;
+  /** Fill the whole street blocks that lie in the outline, so that the park is bordered by streets instead of cutting them off. */
+  fit?: boolean;
   ground?: GroundKind;
   /** Trees per 100 square units. */
   trees?: number;

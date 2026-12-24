@@ -39,6 +39,48 @@ function gridLines(r: Rand, range: [number, number], street: number, avenue: num
   return out.sort((a, b) => a.at - b.at);
 }
 
+/** Outline of all street blocks whose middle lies in `poly`, streets between them included, with rounded corners. */
+function fitBlocks(poly: Vec[], xs: Line[], zs: Line[]): Vec[] {
+  const has = new Set<string>();
+  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++)
+    if (inside((xs[i]!.at + xs[i + 1]!.at) / 2, (zs[j]!.at + zs[j + 1]!.at) / 2, poly)) has.add(`${i},${j}`);
+  // Border edges run clockwise; `in` tells on which side of its street line the park lies.
+  const next = new Map<string, { to: [number, number]; vertical: boolean; in: 1 | -1 }>();
+  for (const k of has) {
+    const [i, j] = k.split(",").map(Number) as [number, number];
+    if (!has.has(`${i},${j - 1}`)) next.set(`${i},${j}`, { to: [i + 1, j], vertical: false, in: 1 });
+    if (!has.has(`${i + 1},${j}`)) next.set(`${i + 1},${j}`, { to: [i + 1, j + 1], vertical: true, in: -1 });
+    if (!has.has(`${i},${j + 1}`)) next.set(`${i + 1},${j + 1}`, { to: [i, j + 1], vertical: false, in: -1 });
+    if (!has.has(`${i - 1},${j}`)) next.set(`${i},${j + 1}`, { to: [i, j], vertical: true, in: 1 });
+  }
+  let best: Vec[] = [];
+  while (next.size) {
+    const loop: Vec[] = [];
+    let at = next.keys().next().value!, before: { vertical: boolean; in: 1 | -1 } | undefined;
+    const first = at;
+    const corner = (key: string, a: { vertical: boolean; in: 1 | -1 }, b: { vertical: boolean; in: 1 | -1 }) => {
+      if (a.vertical === b.vertical) return;
+      const [i, j] = key.split(",").map(Number) as [number, number], v = a.vertical ? a : b, h = a.vertical ? b : a;
+      loop.push([xs[i]!.at + (v.in * xs[i]!.w) / 2, zs[j]!.at + (h.in * zs[j]!.w) / 2]);
+    };
+    let start: { vertical: boolean; in: 1 | -1 } | undefined;
+    for (let e = next.get(at); e; e = next.get(at)) {
+      next.delete(at);
+      if (before) corner(at, before, e); else start = e;
+      before = e; at = `${e.to[0]},${e.to[1]}`;
+    }
+    if (at === first && before && start) corner(at, before, start);
+    if (Math.abs(polyArea(loop)) > Math.abs(polyArea(best))) best = loop;
+  }
+  const R = 1.1;
+  return best.flatMap((p, i) => {
+    const a = best[(i + best.length - 1) % best.length]!, b = best[(i + 1) % best.length]!;
+    const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const s: Vec = [p[0] + ((a[0] - p[0]) / la) * R, p[1] + ((a[1] - p[1]) / la) * R], e: Vec = [p[0] + ((b[0] - p[0]) / lb) * R, p[1] + ((b[1] - p[1]) / lb) * R];
+    return [0, 0.25, 0.5, 0.75, 1].map((t): Vec => { const q = (k: 0 | 1) => s[k] * (1 - t) ** 2 + p[k] * 2 * t * (1 - t) + e[k] * t * t; return [q(0), q(1)]; });
+  });
+}
+
 export function generate(spec: CitySpec): CityPlan {
   const r = new Rand(spec.seed);
   const { w: W, h: H } = spec;
@@ -102,7 +144,7 @@ export function generate(spec: CitySpec): CityPlan {
   for (const i of islands) if (!i.build) { areas.push({ poly: i.poly, ground: i.ground ?? "grass", lift: 0.05 }); keep(i.poly, 0.2); }
   for (const p of spec.parks ?? []) {
     let poly: Vec[];
-    if (p.poly) poly = outline(p.poly, p.smooth ?? true);
+    if (p.poly) { poly = outline(p.poly, p.smooth ?? true); if (p.fit) poly = fitBlocks(poly, xs, zs); }
     else {
       const [cx, cz] = toXZ(p.at!), w = p.w!, d = p.d!;
       let x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
