@@ -50,10 +50,11 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
 }
 
 export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5): number {
-  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0) - ownBankCut(state));
+  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - 0.005 * teamPower(state, "finance") - ownBankCut(state));
 }
 
 import { hasDept } from "./office";
+import { teamPower } from "./teams";
 export { hasDept };
 
 // ───────────────────────── Credit line (kaskrediet) ─────────────────────────
@@ -65,7 +66,7 @@ export const CREDIT_COMMITMENT_FEE = 0.005;
 export function creditLineMax(state: GameState): Cents {
   const co = state.entities[state.mainCompanyId];
   const mult = co ? ratingTerms(co).creditLine : 1;
-  return Math.round((CREDIT_LINE_MAX * mult) / 100_000) * 100_000 + (hasDept(state, "finance") ? 1_000_000 : 0);
+  return Math.round((CREDIT_LINE_MAX * mult) / 100_000) * 100_000 + Math.round(10 * teamPower(state, "finance")) * 100_000;
 }
 
 /** Variable rate on the credit line: central bank + spread + rating. */

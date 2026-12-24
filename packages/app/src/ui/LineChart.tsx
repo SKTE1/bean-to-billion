@@ -23,7 +23,7 @@ export function LineChart({ series, height = 140, format = (v) => String(v), lab
   const x0 = Math.min(...all.map((p) => p[0])), x1 = Math.max(...all.map((p) => p[0])), ys = [...all.map((p) => p[1]), ...(from === undefined ? [] : [from])];
   const lo = Math.min(...ys), hi = Math.max(...ys), more = Math.max(0, room - (hi - lo)) / 2, low = lo >= 0 ? Math.max(0, lo - more) : lo - more;
   const grid = ticks(low, Math.max(hi + more, low + room)), y0 = Math.min(grid[0]!, ...ys), y1 = Math.max(grid.at(-1)!, ...ys);
-  const R = W - 10 - Math.max(...grid.map((v) => format(v).length)) * 6.4, B = height - (label ? 22 : 8);
+  const R = W - 14 - Math.max(...grid.map((v) => format(v).length)) * 6.4, B = height - (label ? 22 : 8);
   const X = (x: number) => L + ((x - x0) / (x1 - x0 || 1)) * (R - L), Y = (y: number) => B - ((y - y0) / (y1 - y0 || 1)) * (B - TOP);
   const path = (s: Series) => s.points.map(([x, y], i) => (i ? (s.step ? `H${X(x).toFixed(1)}V${Y(y).toFixed(1)}` : `L${X(x).toFixed(1)} ${Y(y).toFixed(1)}`) : `M${X(x).toFixed(1)} ${Y(y).toFixed(1)}`)).join("");
   const near = (s: Series, x: number) => s.points.reduce((a, p) => (Math.abs(p[0] - x) < Math.abs(a[0] - x) ? p : a), s.points[0]!);

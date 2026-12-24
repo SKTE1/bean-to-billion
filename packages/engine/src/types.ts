@@ -213,7 +213,7 @@ export interface OfficeState {
   city: CityId;
   address: string;
   rentPerFloorWeek: Cents;
-  floors: { dept: Department; since: number }[];
+  floors: { dept: Department; since: number; /** Who works there (see teams.ts). */ team?: import("./teams").OfficeTeam }[];
 }
 
 export interface Applicant {

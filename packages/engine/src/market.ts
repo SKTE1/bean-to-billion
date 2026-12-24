@@ -1,5 +1,5 @@
 import { cents } from "./money";
-import { hasDept } from "./finance";
+import { teamPower } from "./teams";
 import { gapOf } from "./economy";
 import type { Rng } from "./rng";
 import { lotForPlot, lotForUnit } from "./lots";
@@ -201,10 +201,10 @@ export function tickApplicants(state: GameState, cities: CityId[], rng: Rng): vo
   state.applicants = state.applicants.filter((a) => (a.weeksLeft -= 1) > 0);
   for (const city of cities) {
     const n = state.applicants.filter((a) => a.city === city).length;
-    const target = hasDept(state, "hr", city) ? 9 : 6;
+    const power = teamPower(state, "hr", city), target = 6 + Math.round(3 * power);
     for (let i = n; i < target; i++) {
       const a = makeApplicant(state, city, rng);
-      if (hasDept(state, "hr", city)) a.skill = Math.min(1, Math.round((a.skill + 0.05) * 100) / 100);
+      if (power > 0) a.skill = Math.min(1, Math.round((a.skill + 0.05 * power) * 100) / 100);
       state.applicants.push(a);
     }
   }
