@@ -133,12 +133,12 @@ function harbour(d: PlanDraft): void {
 
 /** Lamps under the blossom: in the evening the cherry trees shine. */
 function blossomLight(d: PlanDraft): void {
-  const lit: Vec[] = [];
+  const lit: Vec[] = [], lamps = d.props.filter((q) => q.kind === "lamp"), grid = d.roads.filter((r) => r.pts.length === 2 && (r.pts[0]![0] === r.pts[1]![0] || r.pts[0]![1] === r.pts[1]![1]));
   for (const p of [...d.props]) {
-    if (p.kind !== "tree2" || d.props.some((q) => q.kind === "lamp" && Math.hypot(q.x - p.x, q.z - p.z) < 2) || lit.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 2.1)) continue;
+    if (p.kind !== "tree2" || lamps.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2) || lit.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 2.1)) continue;
     const x = p.x + 0.42, z = p.z + 0.42;
     if (d.lots.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.12 && Math.abs(l.z - z) < l.d / 2 + 0.12)) continue;
-    if (d.shore(x, z) < 0.35 || d.roads.some((r) => r.pts.length === 2 && Math.abs((r.pts[0]![0] === r.pts[1]![0] ? x - r.pts[0]![0] : z - r.pts[0]![1])) < r.width / 2 + 0.1 && (r.pts[0]![0] === r.pts[1]![0] || r.pts[0]![1] === r.pts[1]![1]))) continue;
+    if (d.shore(x, z) < 0.35 || grid.some((r) => Math.abs((r.pts[0]![0] === r.pts[1]![0] ? x - r.pts[0]![0] : z - r.pts[0]![1])) < r.width / 2 + 0.1)) continue;
     lit.push([p.x, p.z]); put(d, "lamp", x, z, Math.PI / 4);
   }
   // Along the paths of the long park and the pond park, and by the keyhole tomb.
