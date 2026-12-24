@@ -9,7 +9,7 @@ import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty
 import { answerBid, tickBids } from "./bids";
 import { aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
-import { weekDigest } from "./digest";
+import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
 import { defaultLook, lookCost } from "./looks";
 import { ensureLots } from "./lots";
@@ -1043,6 +1043,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       warnings,
   };
   report.digest = weekDigest(prev, state, report);
+  state.digestMemo = { week: reportWeek, lines: digestLines(report) };
   return { state, report };
 }
 
