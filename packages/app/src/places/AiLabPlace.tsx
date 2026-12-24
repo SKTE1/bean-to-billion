@@ -1,227 +1,124 @@
-import { BidsCard, SoldNote } from "../components/BidsCard";
 import { useState } from "react";
 import {
   AI_MIN_VALUE, CITIES, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT,
   aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiReserve, aiValue, aiWeek, apiShare, bestModel, boostStrength, datacenterCost, datacenterWeeks, dealGpus,
-  expectedScore, ownGpus, researchCost, researchPerWeek, revenuePerGpu, servingGpus, totalGpus, trainingGpus, valuation, weeksToFinish,
-  type AiPatch, type CityId, type RunSize,
+  expectedScore, ownGpus, researchCost, researchPerWeek, revenuePerGpu, servingGpus, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish,
+  type AiFocus, type AiPatch, type CityId, type RunSize,
 } from "@b2b/engine";
 import { useApp } from "../store";
+import { BidsCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
-import { MoveMoney } from "../components/MoveSlider";
-import { Sparkline } from "../components/Sparkline";
 import { Stepper, Toggle } from "../components/ShopCards";
-import { pct, usd0, usdShort } from "../lib/format";
+import { pct, usd0 } from "../lib/format";
+import { Icon, IconTile, type Tone } from "../ui/Icon";
+import { LineChart } from "../ui/LineChart";
+import { Alerts, Bar, By, Facts, Glance, Head, Item, Person, Picks, PurseCard, Setting, StartCompany, goodBad, plural, usdShort } from "./parts";
 
-const CAPITAL = [20_000_000_00, 50_000_000_00, 100_000_000_00, 250_000_000_00];
-type Tab = "lab" | "compute" | "research" | "business";
+type Tab = "people" | "compute" | "model" | "sales";
+const FOCUS_ICON: Record<AiFocus, string> = { scale: "chart", reasoning: "bulb", efficiency: "bolt", safety: "shield" };
+const n = (x: number) => x.toLocaleString("en-US");
+const short = (x: number) => (x >= 10_000 ? `${Math.round(x / 1000)}k` : n(x));
 
-function Found() {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const co = game.entities[game.mainCompanyId]!;
-  const [capital, setCapital] = useState(CAPITAL[1]!);
-  const [name, setName] = useState(`${co.name.replace(/[.\s]+$/, "")} AI`);
-  const why = aiBlocked(game, valuation(game).equity);
-  return (
-    <div className="card">
-      <strong>🤖 Start an AI lab</strong>
-      <p className="tiny muted">A new company, owned by {co.name}. Rent GPUs or build your own datacenters, hire researchers, train models and race the big labs up the leaderboard. Earn from API customers and enterprise contracts, license your model to your own companies, or sell the lab when a rival bids. Opens when your company is worth {usdShort(AI_MIN_VALUE)}.</p>
-      {why ? <p className="small">🔒 {why}</p> : (
-        <>
-          <label className="tiny muted">Name</label>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
-          <span className="tiny muted">Start capital (your company has {usdShort(co.ledger.cash)})</span>
-          <div className="seg small">{CAPITAL.map((c) => <button key={c} className={capital === c ? "on" : ""} disabled={co.ledger.cash < c} onClick={() => setCapital(c)}>{usdShort(c)}</button>)}</div>
-          <p className="tiny muted">1,000 rented GPUs cost about {usdShort(GPU_RENT_WEEK * 1000 * 52)} a year; a top researcher $1M–$3M.</p>
-          <button className="btn primary" disabled={co.ledger.cash < capital} onClick={() => act({ type: "foundAi", name, capital })}>Found {name} · {usdShort(capital)}</button>
-        </>
-      )}
-    </div>
-  );
-}
-
+/** The AI lab as a chain: people have ideas, computers train them, the model gets a score, and customers pay for it. */
 export function AiLabPlace() {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const [tab, setTab] = useState<Tab>("lab");
-  const [size, setSize] = useState<RunSize>("medium");
-  const [dcCity, setDcCity] = useState<CityId>(game.startCity);
-  const a = game.ai;
-  const e = aiCo(game);
-  if (!a || !e) return (
-    <PlaceFrame title="AI lab" subtitle="Models, GPUs and researchers" icon="🤖">
-      <SoldNote kind="ai" />
-      <Found />
-    </PlaceFrame>
-  );
-  const co = game.entities[game.mainCompanyId]!;
-  const set = (patch: AiPatch) => act({ type: "setAi", patch });
-  const m = bestModel(game);
-  const w = aiWeek(game);
-  const k = a.history.at(-1);
-  const board = [...a.rivals.map((r) => ({ name: r.name, icon: r.icon, score: r.score, you: false })), ...(m ? [{ name: `${e.name} · ${m.name}`, icon: "🤖", score: m.score, you: true }] : [])].sort((x, y) => y.score - x.score);
-  const sc = a.scientist;
-  const locked = !!sc;
-  const run = a.training;
-  const tg = trainingGpus(a);
-  const cands = aiCandidates(game);
-  const boost = boostStrength(game);
-  const offers = a.deals.filter((d) => d.status === "offer");
-  const active = a.deals.filter((d) => d.status === "active");
-  const badge = offers.length + bidsFor(game, "ai").length;
-
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act);
+  const [tab, setTab] = useState<Tab>("model"), [size, setSize] = useState<RunSize>("medium"), [dcCity, setDcCity] = useState<CityId>(game.startCity);
+  const a = game.ai, e = aiCo(game);
+  if (!a || !e) {
+    const value = valuation(game).equity;
+    return (
+      <PlaceFrame title="AI lab" subtitle="Models, computers and researchers" icon="ai"><SoldNote kind="ai" />
+        <StartCompany icon="ai" tone="violet" headline="Build a model that can take on the big labs" why={aiBlocked(game, value)} capital={[20_000_000_00, 50_000_000_00, 100_000_000_00, 250_000_000_00]} suffix="AI"
+          promises={[["microscope", "Bright people", "Researchers who make every model better"], ["server", "Huge computers", "Rent them, or build your own datacenter"], ["money", "Paid by the world", "Customers, big contracts, and help for your own cafés"]]}
+          needs={[{ label: "Worth of your company", have: value, want: AI_MIN_VALUE, show: usdShort }]}
+          hint={`1,000 rented chips cost about ${usdShort(GPU_RENT_WEEK * 1000 * 52)} a year, a top researcher $1M to $3M.`} onStart={(name, capital) => act({ type: "foundAi", name, capital })} />
+      </PlaceFrame>
+    );
+  }
+  const set = (patch: AiPatch) => act({ type: "setAi", patch }), m = bestModel(game), w = aiWeek(game), k = a.history.at(-1), sc = a.scientist, run = a.training, tg = trainingGpus(a), cands = aiCandidates(game), boost = boostStrength(game);
+  const board = [...a.rivals.map((r) => ({ name: r.name, icon: r.icon, score: r.score, you: false })), ...(m ? [{ name: m.name, icon: "ai", score: m.score, you: true }] : [])].sort((x, y) => y.score - x.score), place = board.findIndex((x) => x.you) + 1;
+  const offers = a.deals.filter((d) => d.status === "offer"), active = a.deals.filter((d) => d.status === "active"), bids = bidsFor(game, "ai").length, news = offers.length + bids;
+  const costs = researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN, sales = k ? k.apiRevenue + k.dealRevenue : 0, done = run ? run.done / run.gpuWeeks : 0, by = sc && <By>{sc.name}</By>;
+  const steps: { id: Tab; icon: string; tone: Tone; name: string; sub: string; dot?: boolean }[] = [
+    { id: "people", icon: "microscope", tone: "rose", name: "People", sub: String(a.researchers.length + (sc ? 1 : 0)) }, { id: "compute", icon: "server", tone: "blue", name: "Chips", sub: short(totalGpus(a)) },
+    { id: "model", icon: "ai", tone: "violet", name: "Model", sub: run ? `${Math.round(done * 100)}% done` : m ? m.score.toFixed(1) : "none yet" }, { id: "sales", icon: "handshake", tone: "green", name: "Sales", sub: news ? `${news} new` : k ? usdShort(sales) : "$0", dot: news > 0 },
+  ];
+  const gpus = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare), weeks = gpus ? Math.ceil(RUNS[size].gpuWeeks / gpus) : Infinity;
   return (
-    <PlaceFrame title={e.name} subtitle={`Owned by ${co.name} · ${totalGpus(a).toLocaleString("en-US")} GPUs · ${a.researchers.length} researchers`} icon="🤖">
-      <div className="seg" style={{ marginBottom: 12 }}>
-        <button className={tab === "lab" ? "on" : ""} onClick={() => setTab("lab")}>Lab<small>{m ? m.score.toFixed(1) : "no model"}</small></button>
-        <button className={tab === "compute" ? "on" : ""} onClick={() => setTab("compute")}>GPUs<small>{totalGpus(a).toLocaleString("en-US")}</small></button>
-        <button className={tab === "research" ? "on" : ""} onClick={() => setTab("research")}>People<small>{a.researchers.length + (sc ? 1 : 0)}</small></button>
-        <button className={tab === "business" ? "on" : ""} onClick={() => setTab("business")}>Sales<small>{badge ? `${badge} new` : `${active.length} deals`}</small></button>
-      </div>
+    <PlaceFrame title={e.name} subtitle={m ? `Number ${place} of ${board.length} in the world` : "Your lab has no model yet"} icon="ai">
+      <Glance tone="violet" items={[{ label: "Worth", value: usdShort(aiValue(game)), sub: "in your group" }, { label: "Profit last week", value: k ? usdShort(k.profit) : "–", tone: k ? goodBad(k.profit) : undefined, sub: `costs ${usdShort(costs)}` }, { label: "Best model", value: m ? m.score.toFixed(1) : "–", sub: `top is ${Math.max(...a.rivals.map((r) => r.score)).toFixed(1)}` }]} />
+      <nav className="pg-chain">{steps.map((s) => <button key={s.id} className={tab === s.id ? "on" : ""} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}><IconTile name={s.icon} tone={s.tone} size={42} />{s.dot && <i />}<b>{s.name}</b><small>{s.sub}</small></button>)}</nav>
+      <Alerts list={[
+        bids > 0 && tab !== "sales" && { icon: "diamond", tone: "gold", title: `${plural(bids, "buyer")} for your lab`, sub: "Look at the offer", go: () => setTab("sales") },
+        !run && !sc && tab !== "model" && { icon: "ai", tone: "violet", title: "The computers have nothing to train", sub: "Start a new model", go: () => setTab("model") },
+        w.demand > w.capacity * 1.1 && !!m && tab !== "sales" && { icon: "door", tone: "gold", title: "More customers than you can serve", sub: "Add chips or raise the price", go: () => setTab("sales") }]} />
 
-      {tab === "lab" && (
-        <section className="stack">
-          <div className="card">
-            <div className="row between"><strong>💼 The company</strong><b>{usdShort(aiValue(game))}</b></div>
-            <div className="row between small"><span className="muted">Cash · costs a week</span><span className={e.ledger.cash < 0 ? "neg" : ""}>{usd0(e.ledger.cash)} · {usd0(researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN)}</span></div>
-            {k && <div className="row between small"><span className="muted">Sales · profit last week</span><span>{usd0(k.apiRevenue + k.dealRevenue)} · <span className={k.profit >= 0 ? "pos" : "neg"}>{usd0(k.profit)}</span></span></div>}
-            {a.history.length > 3 && <Sparkline values={a.history.map((x) => x.profit)} height={36} />}
-            <div className="row between small"><span>Send profit to {co.name.replace(/\.$/, "")} each quarter<br /><small className="muted">Keeps {usdShort(aiReserve(game))} in reserve</small></span><Toggle on={a.upstream !== false} onChange={(on) => act({ type: "aiUpstream", on })} /></div>
-            <span className="tiny muted">Move money from {co.name} ({usdShort(co.ledger.cash)} cash)</span>
-            <MoveMoney left={Math.max(0, e.ledger.cash)} right={Math.max(0, co.ledger.cash)} fmt={usdShort} leftVerb="Take back" rightVerb="Put in"
-              leftLabel={`Take back ${usdShort(Math.max(0, e.ledger.cash))}`} rightLabel={`Put in up to ${usdShort(Math.max(0, co.ledger.cash))}`}
-              after={(v) => <div className="row between small"><span className="muted">Cash after here · {co.name}</span><span>{usdShort(e.ledger.cash + v)} · {usdShort(co.ledger.cash - v)}</span></div>}
-              onGo={(v) => act({ type: "fundAi", amount: v })} />
-          </div>
+      {tab === "model" && <section className="stack">
+        <div className="card">
+          <Head icon="flask" tone="violet" end={by}>{run ? "Training now" : "Train a new model"}</Head>
+          {run ? <>
+            <div className="pg-run"><span>{RUNS[run.size].label} model, <Icon name={FOCUS_ICON[run.focus]} size={15} /> {FOCI[run.focus].label.toLowerCase()}</span><b>{pct(done)}</b><i><u style={{ width: `${Math.max(2, done * 100)}%` }} /></i></div>
+            <Facts rows={[["Ready in", Number.isFinite(weeksToFinish(a)) ? plural(weeksToFinish(a), "week") : "never: no chips"], ["Chips at work", n(tg)], ["Expected score", `about ${expectedScore(a, run.size, run.focus, run.research).toFixed(1)}`]]} />
+            {!sc && <button className="btn small ghost" onClick={() => act({ type: "cancelTraining" })}>Stop this training</button>}
+          </> : sc ? <p className="small muted">{sc.name} starts the next model as soon as chips and cash allow.</p> : <>
+            <Picks value={size} onPick={setSize} options={RUN_IDS.map((r) => ({ id: r, label: RUNS[r].label, sub: `score ${expectedScore(a, r).toFixed(0)}` }))} />
+            <p className="small muted">{RUNS[size].text}</p>
+            <Facts rows={[["Takes", Number.isFinite(weeks) ? `about ${plural(weeks, "week")} on ${n(gpus)} chips` : "rent chips first"], ["Expected score", `about ${expectedScore(a, size).toFixed(1)}`], ["Ideas of your team in it", `${Math.round(a.researchPoints)} points`]]} />
+            <button className="btn primary" disabled={!Number.isFinite(weeks)} onClick={() => act({ type: "startTraining", size })}>Train a {RUNS[size].label.toLowerCase()} model</button></>}
+          <p className="tiny muted">A model gets better with more training, more ideas from your team, and every model before it.</p>
+        </div>
+        <div className="card"><Head icon="trophy" tone="gold">The best models in the world</Head>
+          <div className="pg-board">{board.map((r, i) => <div key={r.name} className={r.you ? "you" : ""}><span className="rank">{i + 1}</span><b><Icon name={r.icon} size={16} /> {r.name}</b><i><u style={{ width: `${Math.min(100, r.score)}%` }} /></i><em>{r.score.toFixed(1)}</em></div>)}</div>
+          {!m && <p className="tiny muted">Train your first model to join them and start selling.</p>}</div>
+        {a.models.length > 0 && <div className="card lines">{[...a.models].reverse().slice(0, 5).map((x) => <Item key={x.id} icon="box" tone="violet" title={x.name} sub={`${weekToDate(x.week)}${x.efficiency > 1.2 ? " · cheap to run" : ""}${x.safety >= 1 ? " · extra safe" : ""}`} right={x.score.toFixed(1)} />)}</div>}
+      </section>}
 
-          <div className="card">
-            <strong>🏆 Leaderboard</strong>
-            {board.map((r, i) => (
-              <div key={r.name} className="fit-row"><span className="small">{i + 1}. {r.icon} {r.you ? <b>{r.name}</b> : r.name}</span>
-                <div className="row" style={{ gap: 6 }}><div className="meter"><span style={{ width: `${Math.min(100, r.score)}%`, background: r.you ? "#5b3fb0" : undefined }} /></div><small>{r.score.toFixed(1)}</small></div></div>
-            ))}
-            {!m && <p className="tiny muted">No model yet: train one to get on the board and start selling.</p>}
-          </div>
+      {tab === "compute" && <section className="stack">
+        <div className="card"><Head icon="server" tone="blue">{n(totalGpus(a))} chips at work</Head>
+          {(() => { const parts = [["Training", tg, "var(--violet)"], ["Serving customers", servingGpus(a), "var(--green)"], ["For contracts", dealGpus(a), "var(--gold)"]] as const, sum = Math.max(1, parts.reduce((x, p) => x + p[1], 0)); return <><div className="sharebar">{parts.map(([t, v, c]) => <i key={t} style={{ width: `${(v / sum) * 100}%`, background: c }} />)}</div><div className="share-legend small">{parts.map(([t, v, c]) => <span key={t}><i style={{ background: c }} />{t} {n(v)}</span>)}</div></>; })()}
+          <Setting title="Rented chips" sub={`${usd0(GPU_RENT_WEEK)} each, ${usdShort(a.gpusRented * GPU_RENT_WEEK)} a week together`}><Stepper value={a.gpusRented} min={0} max={100_000} step={a.gpusRented >= 5000 ? 1000 : 500} format={n} onChange={(gpusRented) => set({ gpusRented })} /></Setting>
+          <Setting title="Used for training" sub="While a model trains; the rest serves customers"><Stepper value={Math.round(a.trainShare * 100)} min={0} max={100} step={10} format={(v) => `${v}%`} onChange={(v) => set({ trainShare: v / 100 })} /></Setting></div>
+        {a.datacenters.length > 0 && <div className="card lines">{a.datacenters.map((d) => <Item key={d.id} icon={d.status === "online" ? "server" : "crane"} tone={d.status === "online" ? "blue" : "gold"} title={`Datacenter in ${CITIES[d.city].name}`} sub={`${n(d.gpus)} chips`} right={d.status === "online" ? <span className="pos">running</span> : `${d.weeksLeft} wk`} note={d.status === "online" ? undefined : "to go"} />)}</div>}
+        <div className="card"><Head icon="crane" tone="gold">Build a datacenter</Head>
+          <p className="small muted">Your own chips cost a lot once, then only {usd0(GPU_OWN_RUN)} a week instead of {usd0(GPU_RENT_WEEK)}. They last 4 years.</p>
+          <div className="chips pg-chips">{game.cities.map((c) => <button key={c} className={dcCity === c ? "on" : ""} onClick={() => setDcCity(c)}>{CITIES[c].name}</button>)}</div>
+          {DC_SIZES.map((g) => { const cost = datacenterCost(dcCity, g); return <Item key={g} icon="server" tone="muted" title={`${n(g)} chips`} sub={`${usdShort(cost)}, a quarter now · ${datacenterWeeks(g)} weeks`}><button className="mini" disabled={e.ledger.cash < cost * 0.25} onClick={() => act({ type: "buildDatacenter", city: dcCity, gpus: g })}>Build</button></Item>; })}</div>
+      </section>}
 
-          <div className="card">
-            <strong>🧪 Training</strong>
-            {run ? (
-              <>
-                <div className="row between small"><span>{RUNS[run.size].label} run · {FOCI[run.focus].icon} {FOCI[run.focus].label}</span><span>{pct(run.done / run.gpuWeeks)}</span></div>
-                <div className="meter"><span style={{ width: `${Math.round((run.done / run.gpuWeeks) * 100)}%` }} /></div>
-                <div className="row between small"><span className="muted">{tg.toLocaleString("en-US")} GPUs training · ready in</span><span>{Number.isFinite(weeksToFinish(a)) ? `${weeksToFinish(a)} weeks` : "never (no GPUs)"}</span></div>
-                <div className="row between small"><span className="muted">Expected score</span><b>~{expectedScore(a, run.size, run.focus, run.research).toFixed(1)}</b></div>
-                {!locked && <button className="btn small ghost" onClick={() => act({ type: "cancelTraining" })}>Stop this run</button>}
-              </>
-            ) : locked ? <p className="small muted">🔒 {sc!.name} (Chief Scientist) starts runs when the fleet and cash allow.</p> : (
-              <>
-                <div className="seg">{RUN_IDS.map((r) => <button key={r} className={size === r ? "on" : ""} onClick={() => setSize(r)}>{RUNS[r].label}<small>~{expectedScore(a, r).toFixed(0)}</small></button>)}</div>
-                <p className="tiny muted">{RUNS[size].text} {RUNS[size].gpuWeeks.toLocaleString("en-US")} GPU-weeks.</p>
-                {(() => { const g = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare); const wk = g ? Math.ceil(RUNS[size].gpuWeeks / g) : Infinity; return (
-                  <>
-                    <div className="row between small"><span className="muted">With {g.toLocaleString("en-US")} GPUs training</span><span>{Number.isFinite(wk) ? `about ${wk} weeks` : "rent GPUs first"}</span></div>
-                    <div className="row between small"><span className="muted">Expected score · research in it</span><span><b>~{expectedScore(a, size).toFixed(1)}</b> · {Math.round(a.researchPoints)} pts</span></div>
-                    <button className="btn primary" disabled={!Number.isFinite(wk)} onClick={() => act({ type: "startTraining", size })}>Start {RUNS[size].label.toLowerCase()} run</button>
-                  </>
-                ); })()}
-              </>
-            )}
-            <p className="tiny muted">The score comes from the run's size, the research your team built up since the last model, and every model before it. Research resets when a model ships.</p>
-          </div>
-          {a.models.length > 0 && <div className="card"><strong>📦 Your models</strong>{[...a.models].reverse().slice(0, 5).map((x) => <div key={x.id} className="row between small"><span>{x.name}<br /><small className="muted">week {x.week} · {x.efficiency > 1.2 ? "efficient" : "standard"}{x.safety >= 1 ? " · safety-tuned" : ""}</small></span><b>{x.score.toFixed(1)}</b></div>)}</div>}
-        </section>
-      )}
+      {tab === "people" && <section className="stack">
+        <div className="card"><Head icon="target" tone="gold" end={by}>What they work on</Head>
+          {sc ? <Item icon={FOCUS_ICON[a.focus]} tone="gold" title={FOCI[a.focus].label} sub={FOCI[a.focus].text} /> : <><Picks value={a.focus} cols={2} onPick={(focus) => set({ focus })} options={FOCUS_IDS.map((f) => ({ id: f, label: FOCI[f].label, icon: FOCUS_ICON[f], tone: "gold" }))} /><p className="small muted">{FOCI[a.focus].text}</p></>}
+          <Facts rows={[["Ideas a week", researchPerWeek(a).toFixed(1)], ["Saved up for the next model", `${Math.round(a.researchPoints)} points`], ["Salaries", `${usd0(researchCost(a))} a week`]]} />
+          <p className="tiny muted">In their own field people work 30% better.</p></div>
+        <div className="card"><Head icon="crown" tone="violet">Chief Scientist</Head>
+          {sc ? <Person name={sc.name} role="scientist" star={sc.star} skill={sc.skill} pay={sc.salaryWeek}><button className="btn small ghost" onClick={() => act({ type: "fireResearcher", researcherId: "scientist" })}>Let go</button></Person> : <p className="small muted">Nobody: you choose the focus, the price and every training yourself. Pick one below; as chief they ask half more pay.</p>}</div>
+        <div className="card"><Head icon="team" tone="rose">{plural(a.researchers.length, "researcher")}</Head>
+          {!a.researchers.length && <p className="small muted">Nobody yet. Their ideas make every model better.</p>}
+          {a.researchers.map((r) => <div key={r.id} className="pg-slim"><Person name={r.name} role="scientist" star={r.star} skill={r.skill} pay={r.salaryWeek} sub={FOCI[r.specialty].label} /><button className="step" aria-label={`Let ${r.name} go`} onClick={() => act({ type: "fireResearcher", researcherId: r.id })}><Icon name="close" size={15} /></button></div>)}</div>
+        {cands.length > 0 && <div className="card"><Head icon="search" tone="blue">Looking for work</Head>
+          {cands.map((c) => <Person key={c.id} name={c.name} role="scientist" star={c.star} skill={c.skill} pay={c.salaryWeek} sub={FOCI[c.specialty].label}><button className="btn small" onClick={() => act({ type: "hireResearcher", candidateId: c.id })}>Hire</button>{!sc && <button className="btn small ghost" onClick={() => act({ type: "hireResearcher", candidateId: c.id, scientist: true })}>As chief</button>}</Person>)}
+          <p className="tiny muted">New names every 6 weeks.</p></div>}
+      </section>}
 
-      {tab === "compute" && (
-        <section className="stack">
-          <div className="card">
-            <strong>🖥️ Your fleet</strong>
-            <div className="row between small"><span className="muted">Rented · own datacenters</span><span>{a.gpusRented.toLocaleString("en-US")} · {ownGpus(a).toLocaleString("en-US")}</span></div>
-            <div className="row between small"><span className="muted">Training · serving · contracts</span><span>{tg.toLocaleString("en-US")} · {servingGpus(a).toLocaleString("en-US")} · {dealGpus(a).toLocaleString("en-US")}</span></div>
-            {locked && <p className="tiny muted">🔒 {sc!.name} (Chief Scientist) sets focus, prices and runs; you decide on GPUs and people.</p>}
-            <div className="row between small"><span>Rent GPUs<br /><small className="muted">{usd0(GPU_RENT_WEEK)} each a week · {usdShort(a.gpusRented * GPU_RENT_WEEK)}/wk now</small></span>
-              <Stepper value={a.gpusRented} min={0} max={100_000} step={a.gpusRented >= 5000 ? 1000 : 500} format={(v) => v.toLocaleString("en-US")} onChange={(gpusRented) => set({ gpusRented })} /></div>
-            <div className="row between small"><span>Share training while a run goes<br /><small className="muted">The rest serves API customers</small></span>
-              <Stepper value={Math.round(a.trainShare * 100)} min={0} max={100} step={10} format={(v) => `${v}%`} onChange={(v) => set({ trainShare: v / 100 })} /></div>
-          </div>
-          <div className="card">
-            <strong>🏗️ Build a datacenter</strong>
-            <p className="tiny muted">Your own GPUs cost a lot up front but only {usd0(GPU_OWN_RUN)} a week to run, against {usd0(GPU_RENT_WEEK)} rented. They're written off over 4 years.</p>
-            <div className="seg small">{game.cities.map((c) => <button key={c} className={dcCity === c ? "on" : ""} onClick={() => setDcCity(c)}>{CITIES[c].flag} {CITIES[c].name}</button>)}</div>
-            {DC_SIZES.map((g) => { const cost = datacenterCost(dcCity, g); return (
-              <div key={g} className="row between small"><span>{g.toLocaleString("en-US")} GPUs<br /><small className="muted">{usdShort(cost)} · {datacenterWeeks(g)} weeks · a quarter up front</small></span>
-                <button className="btn small" disabled={e.ledger.cash < cost * 0.25} onClick={() => act({ type: "buildDatacenter", city: dcCity, gpus: g })}>Build</button></div>
-            ); })}
-            {a.datacenters.map((d) => <div key={d.id} className="row between small"><span>🖥️ {CITIES[d.city].name} · {d.gpus.toLocaleString("en-US")} GPUs</span><span>{d.status === "online" ? <span className="pos">online</span> : `${d.weeksLeft} wk to go`}</span></div>)}
-          </div>
-        </section>
-      )}
+      {tab === "sales" && <section className="stack">
+        <BidsCard kind="ai" />
+        {offers.map((d) => <div key={d.id} className="card highlight"><Item icon="scroll" tone="gold" title={d.client} sub={`${d.weeks} weeks · needs ${n(d.gpus)} chips`} right={usdShort(d.perWeek)} note="a week" /><div className="pg-two"><button className="btn small ghost" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: false })}>Say no</button><button className="btn small" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: true })}>Sign</button></div><p className="tiny muted">Answer by {weekToDate(d.expires)}.</p></div>)}
+        <div className="card"><Head icon="world" tone="green" end={by}>Customers all over the world</Head>
+          <Bar label="They want" value={w.demand / Math.max(1, w.demand, w.capacity)} word={usdShort(w.demand)} color="var(--green)" /><Bar label="You can serve" value={w.capacity / Math.max(1, w.demand, w.capacity)} word={usdShort(w.capacity)} color="var(--blue)" />
+          {w.demand > w.capacity * 1.1 && <p className="small neg">You turn customers away: add chips or raise the price.</p>}
+          <Facts rows={[["Your part of the market", `${pct(apiShare(game))} of ${usdShort(aiMarket(game))}`], !!sc && ["Your price", `${Math.round(a.apiPrice * 100)}% of the usual`]]} />
+          {!sc && <Setting title="Your price" sub={`${usd0(revenuePerGpu(a, m))} a week for each serving chip`}><Stepper value={Math.round(a.apiPrice * 100)} min={40} max={250} step={5} format={(v) => `${v}%`} onChange={(v) => set({ apiPrice: v / 100 })} /></Setting>}</div>
+        <div className="card"><Head icon="scroll" tone="gold">Contracts with big companies</Head>
+          {active.map((d) => <Item key={d.id} icon="handshake" tone="green" title={d.client} sub={`${n(d.gpus)} chips · ${d.weeksLeft} weeks left`} right={usdShort(d.perWeek)} note="a week" />)}
+          {!active.length && <p className="small muted">They come to you when your model is close to the top. Safe models win more of them.</p>}</div>
+        <div className="card"><Setting icon="cup" title="Help your own companies" sub={m ? `Up to ${Math.round(BOOST_WAGES * 100)}% fewer staff hours and ${(BOOST_SALES * 100).toFixed(1)}% more sales; the lab keeps ${Math.round(LICENSE_CUT * 100)}% of the gain` : "Train a model first"}><Toggle on={a.license} onChange={(license) => set({ license })} /></Setting>
+          {m && <Bar label="Strength" value={boost || Math.max(0, Math.min(1, (m.score - 45) / 35))} word={pct(boost || Math.max(0, Math.min(1, (m.score - 45) / 35)))} color="var(--violet)" />}</div>
+      </section>}
 
-      {tab === "research" && (
-        <section className="stack">
-          <div className="card">
-            <strong>🎯 Research focus</strong>
-            {locked ? <p className="tiny muted">🔒 Set by {sc!.name} (Chief Scientist): {FOCI[a.focus].icon} {FOCI[a.focus].label}.</p> : (
-              <>
-                <div className="seg">{FOCUS_IDS.map((f) => <button key={f} className={a.focus === f ? "on" : ""} onClick={() => set({ focus: f })}>{FOCI[f].icon}<small>{FOCI[f].label}</small></button>)}</div>
-                <p className="tiny muted">{FOCI[a.focus].text} Researchers in their own specialty work 30% better.</p>
-              </>
-            )}
-            <div className="row between small"><span className="muted">Research a week · total since last model</span><span>{researchPerWeek(a).toFixed(1)} · {Math.round(a.researchPoints)} pts</span></div>
-            <div className="row between small"><span className="muted">Salaries</span><span>{usd0(researchCost(a))}/wk</span></div>
-          </div>
-          <div className="card">
-            <strong>🧑‍🔬 Chief Scientist</strong>
-            {sc ? <div className="row between small"><span>{sc.star ? "⭐ " : ""}{sc.name}<br /><small className="muted">skill {Math.round(sc.skill * 100)} · {usd0(sc.salaryWeek)}/wk</small></span><button className="btn small ghost" onClick={() => act({ type: "fireResearcher", researcherId: "scientist" })}>Let go</button></div>
-              : <p className="small muted">None: you choose focus, price and training runs yourself. Hire one from the candidates below (salary ×1.5) to run them.</p>}
-          </div>
-          <div className="card">
-            <strong>👩‍🔬 Researchers</strong>
-            {a.researchers.length === 0 && <p className="small muted">Nobody yet. Research makes every model better.</p>}
-            {a.researchers.map((r) => (
-              <div key={r.id} className="row between small"><span>{r.star ? "⭐ " : ""}{r.name}<br /><small className="muted">{FOCI[r.specialty].icon} {FOCI[r.specialty].label} · skill {Math.round(r.skill * 100)} · {usd0(r.salaryWeek)}/wk</small></span>
-                <button className="btn small ghost" onClick={() => act({ type: "fireResearcher", researcherId: r.id })}>Let go</button></div>
-            ))}
-            <span className="tiny muted">Looking for work (new names every 6 weeks)</span>
-            {cands.map((c) => (
-              <div key={c.id} className="row between small"><span>{c.star ? "⭐ " : ""}{c.name}<br /><small className="muted">{FOCI[c.specialty].icon} {FOCI[c.specialty].label} · skill {Math.round(c.skill * 100)} · {usd0(c.salaryWeek)}/wk</small></span>
-                <span className="row" style={{ gap: 6 }}><button className="btn small" onClick={() => act({ type: "hireResearcher", candidateId: c.id })}>Hire</button>{!sc && <button className="btn small ghost" onClick={() => act({ type: "hireResearcher", candidateId: c.id, scientist: true })}>As chief</button>}</span></div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {tab === "business" && (
-        <section className="stack">
-          <BidsCard kind="ai" />
-          <div className="card">
-            <strong>🔌 API</strong>
-            <div className="row between small"><span className="muted">World market a week · your share</span><span>{usdShort(aiMarket(game))} · {pct(apiShare(game))}</span></div>
-            <div className="row between small"><span className="muted">Customers want · you can serve</span><span>{usdShort(w.demand)} · {usdShort(w.capacity)}</span></div>
-            {w.demand > w.capacity * 1.1 && <p className="tiny neg">You're turning customers away: add serving GPUs or raise the price.</p>}
-            {locked ? <p className="tiny muted">🔒 Price set by {sc!.name}: {Math.round(a.apiPrice * 100)}% of the market price.</p> : (
-              <div className="row between small"><span>Price<br /><small className="muted">{usd0(revenuePerGpu(a, m))} per serving GPU a week</small></span>
-                <Stepper value={Math.round(a.apiPrice * 100)} min={40} max={250} step={5} format={(v) => `${v}%`} onChange={(v) => set({ apiPrice: v / 100 })} /></div>
-            )}
-          </div>
-          <div className="card">
-            <div className="row between small"><span><b>🏢 Use it in your own companies</b><br /><small className="muted">{m ? `${pct(boost || Math.max(0, Math.min(1, (m.score - 45) / 35)))} strength: up to ${Math.round(BOOST_WAGES * 100)}% fewer staff hours and ${(BOOST_SALES * 100).toFixed(1)}% more sales in your cafés, restaurants and hotels. The lab charges ${Math.round(LICENSE_CUT * 100)}% of the gain.` : "Train a model first."}</small></span>
-              <Toggle on={a.license} onChange={(license) => set({ license })} /></div>
-          </div>
-          <div className="card">
-            <strong>📄 Enterprise contracts</strong>
-            {offers.map((d) => (
-              <div key={d.id} className="stack" style={{ gap: 6 }}>
-                <div className="row between small"><span><b>{d.client}</b><br /><small className="muted">{usd0(d.perWeek)}/wk for {d.weeks} weeks · needs {d.gpus.toLocaleString("en-US")} GPUs · answer by week {d.expires}</small></span></div>
-                <div className="row"><button className="btn small ghost grow" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: false })}>Decline</button><button className="btn small grow" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: true })}>Sign</button></div>
-              </div>
-            ))}
-            {active.map((d) => <div key={d.id} className="row between small"><span>{d.client}<br /><small className="muted">{d.gpus.toLocaleString("en-US")} GPUs reserved · {d.weeksLeft} wk left</small></span><b>{usd0(d.perWeek)}/wk</b></div>)}
-            {!offers.length && !active.length && <p className="small muted">Companies come to you when your model is close to the top. Safety-tuned models win more contracts.</p>}
-          </div>
-        </section>
-      )}
+      {tab === "model" && <section className="stack" style={{ marginTop: 12 }}>
+        {a.history.length > 3 && <div className="card"><strong>Profit a week</strong><LineChart height={130} from={0} series={[{ name: "Profit", color: "var(--teal)", points: a.history.slice(-52).map((x, i, h) => [game.week - h.length + i, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>}
+        <PurseCard cash={e.ledger.cash} reserve={aiReserve(game)} upstream={a.upstream !== false} onUpstream={(on) => act({ type: "aiUpstream", on })} onMove={(amount) => act({ type: "fundAi", amount })} />
+      </section>}
     </PlaceFrame>
   );
 }
