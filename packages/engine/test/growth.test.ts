@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, restAfterPlan, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
+  ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -260,22 +260,31 @@ describe("CEO inbox", () => {
 });
 
 describe("a calm desk", () => {
-  it("even the best advisor brings one plan a month, and waits a month after a yes", () => {
-    for (const t of Object.values(GROWTH_TIERS)) expect(t.every).toBeGreaterThanOrEqual(4);
-    let s = structuredClone(play(40).state) as GameState;
-    const co = s.entities[s.mainCompanyId]!;
-    co.ledger.cash += 2_000_000_00; co.ledger.equity_capital -= 2_000_000_00;
-    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
-    const weeks: number[] = [];
-    for (let i = 0; i < 30; i++) {
-      s = resolveWeek(s, []).state;
-      for (const p of s.proposals) if (p.week === s.week - 1) weeks.push(p.week);
-      s.proposals = [];
-    }
-    expect(weeks.length).toBeGreaterThan(2);
-    for (let i = 1; i < weeks.length; i++) expect(weeks[i]! - weeks[i - 1]!).toBeGreaterThanOrEqual(4);
-    restAfterPlan(s);
-    expect(s.growthOfficer!.nextProposalWeek).toBeGreaterThanOrEqual(s.week + 4);
+  it("brings a changing number of plans: some weeks none, some one, two or three, together never above the cash", () => {
+    const run = (tier: GrowthTier) => {
+      let s = structuredClone(play(40).state) as GameState;
+      const co = s.entities[s.mainCompanyId]!;
+      co.ledger.cash += 2_000_000_00; co.ledger.equity_capital -= 2_000_000_00;
+      s = applyInstant(s, [{ type: "hireGrowthOfficer", tier }]).state;
+      const counts: number[] = [];
+      for (let i = 0; i < 60; i++) {
+        s = resolveWeek(s, []).state;
+        const fresh = s.proposals.filter((p) => p.week === s.week - 1);
+        counts.push(fresh.length);
+        expect(fresh.reduce((a, p) => a + p.upfront, 0)).toBeLessThanOrEqual(groupMoney(s) * 1.2);
+        s.proposals = [];
+      }
+      return counts;
+    };
+    const chief = run("partner"), times = (n: number) => chief.filter((x) => x === n).length;
+    expect(chief[0]! + chief[1]!).toBeGreaterThan(0);
+    for (const n of [0, 1, 2, 3]) expect(times(n)).toBeGreaterThan(1);
+    // No rhythm: the pauses between two plans are not all the same.
+    const at = chief.flatMap((n, i) => (n ? [i] : [])), gaps = new Set(at.slice(1).map((w, i) => w - at[i]!));
+    expect(gaps.size).toBeGreaterThan(2);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(GROWTH_TIERS.partner.patience + 2);
+    const all = (c: number[]) => c.reduce((a, b) => a + b, 0);
+    expect(all(run("junior"))).toBeLessThan(all(chief));
   });
 
   it("prime spots leave the desk once you have twenty places", () => {

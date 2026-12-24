@@ -183,6 +183,23 @@ export function chargeOverdraft(entity: Entity, weekPnl: Partial<Record<Account,
   if (interest > 0) expense(entity, "interest", interest, weekPnl);
 }
 
+/** Profit tax of this quarter that is not booked yet, if `gain` came on top of the profit so far. */
+function taxOpen(entity: Entity, gain: Cents, taxFactor = 1): Cents {
+  const taxable = Math.max(0, preTaxProfitOf(entity.quarterPnl) + gain - entity.taxLossCarryforward);
+  return mulRate(taxable, CITIES[entity.hqCity].corporateTax * taxFactor) - (entity.quarterPnl.corporate_tax ?? 0);
+}
+/** The tax you would pay on a sale with this much profit. */
+export const taxOnGain = (entity: Entity, gain: Cents): Cents => Math.max(0, taxOpen(entity, gain) - taxOpen(entity, 0));
+/**
+ * After a sale the tax on its profit is paid at once. Left for the end of the week it would look
+ * like a loss that week, and the money would seem yours to spend in between.
+ */
+export function payTaxNow(entity: Entity): Cents {
+  const tax = taxOpen(entity, 0);
+  if (tax !== 0) expense(entity, "corporate_tax", tax);
+  return Math.max(0, tax);
+}
+
 /**
  * Every week: pay this week's sales tax, and bring corporate tax up to date with the quarter so far.
  * Tax due = rate × (profit this quarter − losses carried forward). What was already paid this quarter
@@ -192,10 +209,7 @@ export function chargeOverdraft(entity: Entity, weekPnl: Partial<Record<Account,
 export function settleTaxes(entity: Entity, weekPnl: Partial<Record<Account, Cents>>, taxFactor = 1): { vat: Cents; tax: Cents } {
   const vat = -entity.ledger.vat_payable;
   if (vat !== 0) post(entity, [["vat_payable", vat], ["cash", -vat]]);
-  const profit = preTaxProfitOf(entity.quarterPnl);
-  const taxable = Math.max(0, profit - entity.taxLossCarryforward);
-  const due = mulRate(taxable, CITIES[entity.hqCity].corporateTax * taxFactor);
-  const tax = due - (entity.quarterPnl.corporate_tax ?? 0);
+  const tax = taxOpen(entity, 0, taxFactor);
   if (tax !== 0) expense(entity, "corporate_tax", tax, weekPnl);
   return { vat, tax };
 }

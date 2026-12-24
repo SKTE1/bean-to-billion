@@ -28,6 +28,11 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
         <div><small>Cash{g ? " of the group" : ""}</small><b className={cash < 0 ? "neg" : ""}><CountUp value={cash} format={minus} duration={550} /></b></div>
         <div><small>Cash change</small><b className={tone(moved)}><CountUp value={moved} format={signedShort} duration={550} /></b></div>
       </div>
+      {!!d?.result.cash?.length && (
+        <div className="wr-why"><small>What else moved your cash</small>
+          {d.result.cash.slice(0, 3).map((r) => <div key={r.text}><Icon name="wallet" size={15} className="muted" /><span>{r.text}</span><b>{signedShort(r.amount)}</b></div>)}
+        </div>
+      )}
       {!!d?.result.reasons.length && (
         <div className="wr-why"><small>What changed most</small>
           {d.result.reasons.slice(0, more ? 4 : 2).map((r) => <div key={r.text}><Icon name={r.amount < 0 ? "down" : "up"} size={15} className={tone(r.amount)} /><span>{r.text}</span><b className={tone(r.amount)}>{signedShort(r.amount)}</b></div>)}

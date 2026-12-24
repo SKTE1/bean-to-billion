@@ -18,8 +18,10 @@ export interface GrowthTierDef {
   label: string;
   /** Weekly salary as a multiple of 40 h of the local barista wage. */
   wageMult: number;
-  /** Weeks between proposals, and after a yes: money should have time to come back in. */
-  every: number;
+  /** The chance of no, one, two or three plans in a week. Every week is drawn anew, so there is no rhythm to count on. */
+  odds: readonly [number, number, number, number];
+  /** After this many weeks without a plan the next one is sure to come (if there is anything good). */
+  patience: number;
   /** Everyday error of an estimate (share of the profit scale). */
   error: number;
   /** Chance a plan is badly misjudged (usually too rosy). Falls as the advisor gains experience. */
@@ -29,19 +31,16 @@ export interface GrowthTierDef {
 }
 
 export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
-  junior: { label: "Junior scout", wageMult: 2.5, every: 8, error: 0.15, miss: 0.3, scope: "all", pitch: "Cheap. One idea every two months across the group, and about one in three is badly off. Double-check the numbers." },
-  senior: { label: "Senior expansion manager", wageMult: 5, every: 6, error: 0.08, miss: 0.12, scope: "all", pitch: "A plan every six weeks across every company and city. Usually right; now and then a dud." },
-  partner: { label: "Chief Growth Officer", wageMult: 9, every: 4, error: 0.03, miss: 0.04, scope: "all", pitch: "One well-chosen plan a month across the whole group, near-exact forecasts, first pick of prime spots. Rarely wrong, but not never." },
+  junior: { label: "Junior scout", wageMult: 2.5, odds: [0.68, 0.21, 0.08, 0.03], patience: 5, error: 0.15, miss: 0.3, scope: "all", pitch: "Cheap. Many quiet weeks, sometimes a few ideas at once, and about one in three is badly off. Double-check the numbers." },
+  senior: { label: "Senior expansion manager", wageMult: 5, odds: [0.54, 0.27, 0.13, 0.06], patience: 4, error: 0.08, miss: 0.12, scope: "all", pitch: "Looks at every company and city. One week nothing, another week two plans. Usually right; now and then a dud." },
+  partner: { label: "Chief Growth Officer", wageMult: 9, odds: [0.42, 0.29, 0.18, 0.11], patience: 3, error: 0.03, miss: 0.04, scope: "all", pitch: "Finds the most across the whole group: a quiet week, then one plan, then maybe three. Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
 };
 
 const NAMES = ["Camille Laurent", "Diego Ferreira", "Hannah Weiss", "Kofi Mensah", "Lucía Ortega", "Mika Tanaka", "Noah Brennan", "Sana Iqbal", "Theo Vasquez", "Zara Ahmed"];
-const MAX_OPEN_PROPOSALS = 3;
-
-/** You said yes to a plan: the advisor lets the money recover before the next one. */
-export function restAfterPlan(s: GameState): void {
-  const go = s.growthOfficer;
-  if (go) go.nextProposalWeek = Math.max(go.nextProposalWeek, s.week + GROWTH_TIERS[go.tier].every);
-}
+/** With this many plans on the table the advisor waits for you. */
+export const MAX_OPEN_PROPOSALS = 4;
+/** Plans an advisor brings in an average month. */
+export const plansAMonth = (t: GrowthTier) => Math.round(GROWTH_TIERS[t].odds.reduce((a, p, n) => a + p * n, 0) * 4.3);
 
 export const growthHqCity = (s: GameState): CityId => s.hqCity ?? s.startCity;
 
@@ -57,7 +56,7 @@ export function hireGrowthOfficer(state: GameState, company: Entity, tier: Growt
   if (company.ledger.cash < fee) return "Not enough cash for the signing fee (two weeks' salary).";
   expense(company, "wages", fee);
   const rng = Rng.fromSeed(state.seed, `growth:${state.week}:${tier}`);
-  state.growthOfficer = { id: `go${state.nextId++}`, name: rng.pick(NAMES), tier, hiredWeek: state.week, nextProposalWeek: state.week + 1 };
+  state.growthOfficer = { id: `go${state.nextId++}`, name: rng.pick(NAMES), tier, hiredWeek: state.week, nextProposalWeek: state.week + 1, quiet: GROWTH_TIERS[tier].patience };
   state.proposals = [];
   return null;
 }
@@ -271,30 +270,40 @@ export function pruneProposals(state: GameState): void {
   });
 }
 
+/** How many plans this week: nothing, one, two or three. */
+function plansThisWeek(state: GameState, go: GrowthOfficer): number {
+  const { odds, patience } = GROWTH_TIERS[go.tier];
+  let r = Rng.fromSeed(state.seed, `plans:${go.id}:${state.week}`).next(), n = 0;
+  while (n < odds.length - 1 && r >= odds[n]!) r -= odds[n++]!;
+  return n || ((go.quiet ?? 0) >= patience ? 1 : 0);
+}
+
 /**
- * Scouts the whole group — cafés, new cities, restaurants, buildings and hotels — estimates
- * each with the real forecast plus the advisor's own error, and proposes the best-looking one.
- * Every few plans it also points out a group company you could start.
+ * Scouts the whole group (cafés, new cities, restaurants, buildings and hotels), estimates each
+ * with the real forecast plus the advisor's own error, and proposes the best-looking ones: some
+ * weeks none, some weeks up to three, never more together than the group can pay.
+ * Now and then it points out a group company you could start.
  */
 export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["tone"]) => void): void {
   pruneProposals(state);
   const reach = growthReach(state), go = state.growthOfficer;
   dropTooBig(state, say);
-  if (!go || state.week < go.nextProposalWeek || state.proposals.length >= MAX_OPEN_PROPOSALS) return;
+  if (!go || state.week < go.nextProposalWeek) return;
+  let want = Math.min(plansThisWeek(state, go), MAX_OPEN_PROPOSALS - state.proposals.length);
+  if (want <= 0) { go.quiet = (go.quiet ?? 0) + 1; return; }
   const def = GROWTH_TIERS[go.tier];
-  go.nextProposalWeek = state.week + def.every;
-  const idea = sectorIdeas(state).find((x) => x.upfront <= reach);
   delete go.tooBig;
+  const idea = sectorIdeas(state).find((x) => x.upfront <= reach);
   if (idea && !state.proposals.some((p) => p.kind === "found") && Rng.fromSeed(state.seed, `idea:${go.id}:${state.week}`).chance(0.35)) {
     state.proposals.push({ ...idea, id: `prop${state.nextId++}`, week: state.week, confidence: "medium" });
     say(`🚀 ${go.name}: ${(idea.title ?? "").toLowerCase()}? ${idea.note}`, "neutral");
-    return;
+    go.quiet = 0;
+    if (--want <= 0) return;
   }
   const miss = growthMissChance(state);
-  // The best-looking plan in each kind of business. Each kind is judged against its own
-  // hurdle (a building yields less than a café but carries far less risk).
-  const bestOf = new Map<ProposalKind, Candidate>();
-  let tooBig = false;
+  // Each kind of business is judged against its own hurdle: a building yields less than a café
+  // but carries far less risk.
+  let good: Candidate[] = [], tooBig = false;
   for (const c of scout(state, go)) {
     if (c.upfront > reach) { tooBig = true; continue; }
     const bias = estimateBias(state, go.id, c.key, def.error, miss);
@@ -304,28 +313,38 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
     if (payback > HURDLE_WEEKS[c.kind]) continue;
     const score = (HURDLE_WEEKS[c.kind] / payback) * (c.kind === "city" ? 0.6 : 1)
       + (go.tier === "partner" && c.kind === "cafe" && state.listings.find((l) => l.id === c.p.listingId)?.prime ? 0.2 : 0);
-    const cur = bestOf.get(c.kind);
-    if (!cur || score > cur.score) {
-      bestOf.set(c.kind, { score, p: { ...c.p, upfront: c.upfront, estWeeklyProfit: est, estVisitsPerDay: Math.round(c.p.estVisitsPerDay * Math.max(0.3, 1 + bias * 0.5)), estPaybackWeeks: Math.ceil(payback) + 2 } });
+    good.push({ score, p: { ...c.p, upfront: c.upfront, estWeeklyProfit: est, estVisitsPerDay: Math.round(c.p.estVisitsPerDay * Math.max(0.3, 1 + bias * 0.5)), estPaybackWeeks: Math.ceil(payback) + 2 } });
+  }
+  const kindOf = (p: Pick<Proposal, "kind">) => p.kind ?? "cafe";
+  const streetOf = (p: Candidate["p"]) => state.listings.find((l) => l.id === p.listingId)?.districtId ?? null;
+  let left = reach;
+  for (; want > 0; want--) {
+    // Spread the plans over the group: the kind least seen lately (on the table or recently pitched) goes first.
+    const recent = go.recent ?? [];
+    const seen = (k: ProposalKind) => state.proposals.filter((p) => kindOf(p) === k).length + recent.filter((x) => x === k).length;
+    let best: Candidate | null = null;
+    for (const c of good) {
+      if (c.p.upfront > left) continue;
+      const a = seen(kindOf(c.p)), b = best ? seen(kindOf(best.p)) : Infinity;
+      if (a < b || (a === b && c.score > best!.score)) best = c;
     }
+    if (!best) break;
+    const p: Proposal = { ...best.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low" };
+    state.proposals.push(p);
+    go.recent = [...recent, kindOf(p)].slice(-3);
+    go.quiet = 0;
+    say(`🚀 ${go.name} proposes: ${p.title}. Est. ${fmt(p.estWeeklyProfit)}/week ${p.kind === "upgrade" ? "more" : "once established"}.`, "neutral");
+    // The next plan of this week pays from what is left, and is somewhere else: two new cafés in one
+    // neighbourhood would take each other's guests.
+    left -= p.upfront;
+    const street = streetOf(best.p);
+    good = good.filter((c) => c !== best && !(p.listingId && c.p.listingId === p.listingId) && !(street && streetOf(c.p) === street) && !(kindOf(p) === "city" && kindOf(c.p) === "city"));
   }
-  // Spread the plans over the group: the kind least seen lately (on the table or recently pitched) goes first.
-  const recent = go.recent ?? [];
-  const open = (k: ProposalKind) => state.proposals.filter((p) => (p.kind ?? "cafe") === k).length + recent.filter((x) => x === k).length;
-  let best: Candidate | null = null;
-  for (const [k, c] of bestOf) {
-    if (!best || open(k) < open(best.p.kind ?? "cafe") || (open(k) === open(best.p.kind ?? "cafe") && c.score > best.score)) best = c;
+  if (!state.proposals.some((p) => p.week === state.week)) {
+    // Nothing good, or nothing the group can pay for: no plan instead of a dream.
+    if (tooBig) go.tooBig = true;
+    go.quiet = (go.quiet ?? 0) + 1;
   }
-  if (!best) {
-    // Nothing the group can pay for: look again next week instead of bringing a dream.
-    if (tooBig) { go.tooBig = true; go.nextProposalWeek = state.week + 1; }
-    else go.nextProposalWeek = state.week + 2; // found nothing good: the long pause is for after a plan
-    return;
-  }
-  const p: Proposal = { ...best.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low" };
-  state.proposals.push(p);
-  go.recent = [...recent, p.kind ?? "cafe"].slice(-3);
-  say(`🚀 ${go.name} proposes: ${p.title}. Est. ${fmt(p.estWeeklyProfit)}/week ${p.kind === "upgrade" ? "more" : "once established"}.`, "neutral");
 }
 
 /** What the group can put towards a proposal now (the paying company plus what the rest can move in). */

@@ -28,7 +28,7 @@ import { modProduct, tickModifiers } from "./mods";
 import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
-import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, restAfterPlan, tickGrowth } from "./growth";
+import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { raiseCash, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
@@ -36,7 +36,7 @@ import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups } from "./startups";
-import { newExchange, runExchange, tradeShares } from "./exchange";
+import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
 import { FARM_HA, ORIGINS, buyPlantation, newSupply, runFarms, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
@@ -351,6 +351,12 @@ export function migrateState(s: GameState): GameState {
   if (s.schemaVersion === 31) s.schemaVersion = 32;
   if (s.schemaVersion === 32) { growOldRoastery(s); s.schemaVersion = 33; }
   if (s.schemaVersion === 33) { splitLand(s); s.schemaVersion = 34; }
+  if (s.schemaVersion === 34) {
+    growExchange(s);
+    // The advisor no longer rests for weeks after a plan.
+    if (s.growthOfficer) s.growthOfficer.nextProposalWeek = Math.min(s.growthOfficer.nextProposalWeek, s.week);
+    s.schemaVersion = 35;
+  }
   s.boardResults ??= [];
   ensureFeatures(s);
   updateCreditLine(s);
@@ -758,7 +764,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id) && (!plot || x.address === plot.address));
         if (h) { applyDecision(state, { type: "buildHotel", hotelId: h.id, ...p.hotel }, warn, news); done = true; }
       }
-      if (done) { state.proposals = state.proposals.filter((x) => x !== p); restAfterPlan(state); }
+      if (done) state.proposals = state.proposals.filter((x) => x !== p);
       return;
     }
     case "dismissProposal": { state.proposals = state.proposals.filter((x) => x.id !== d.proposalId); return; }
@@ -1012,7 +1018,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickPoaching(state, rng.staff, (t, tone) => news(t, tone));
   tickGrowth(state, (t, tone) => news(t, tone));
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
-  state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews].slice(-200);
+  // News about companies you have nothing in stays in this week's paper; the exchange keeps its own headlines.
+  state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews.filter((n) => n.story?.section !== "markets" || !!n.story.badge)].slice(-200);
   recordStats(state, -(weekPnl.revenue ?? 0) - (diningPnl.revenue ?? 0) - (propPnl.revenue ?? 0) - (hotelPnl.revenue ?? 0) - (aiPnl.revenue ?? 0) - aiLicense - intraRent, profitOf(weekPnl) + profitOf(diningPnl) + profitOf(propPnl) + profitOf(hotelPnl) + profitOf(aiPnl), weekNews);
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;

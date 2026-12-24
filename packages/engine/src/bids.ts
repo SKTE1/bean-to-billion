@@ -5,7 +5,8 @@ import { aiValue, bestModel } from "./ai";
 import { diningValue } from "./restaurant";
 import { propertyValue } from "./property";
 import { hotelsValue } from "./hotel";
-import type { GameState, NewsItem, Story } from "./types";
+import { payTaxNow, taxOnGain } from "./finance";
+import type { Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
@@ -89,6 +90,15 @@ export function tickBids(s: GameState, rng: Rng, say: Say): void {
   }
 }
 
+/** What you put into the company and get back untaxed. */
+const paidIn = (co: Entity, e: Entity): Cents => Math.min(Math.max(0, co.ledger.investments), Math.max(0, -e.ledger.equity_capital));
+/** What a bid leaves you: the price, minus tax on the profit, minus the cash of the company, which goes to the buyer with it. */
+export function bidLeaves(s: GameState, bid: CompanyBid) {
+  const co = s.entities[s.mainCompanyId]!, e = s.entities[groupCompanyId(s, bid.kind) ?? ""];
+  const tax = e ? taxOnGain(co, bid.price - paidIn(co, e)) : 0, cash = Math.max(0, e?.ledger.cash ?? 0);
+  return { price: bid.price, tax, cash, left: bid.price - tax - cash };
+}
+
 /** Sell the company to one bidder; every other bid on it lapses. */
 export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say): string | null {
   const bid = (s.bids ?? []).find((b) => b.id === bidId);
@@ -98,8 +108,9 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
   const e = id ? s.entities[id] : undefined;
   if (!id || !e) return "That company is gone.";
   const co = s.entities[s.mainCompanyId]!;
-  const inv = Math.min(Math.max(0, co.ledger.investments), Math.max(0, -e.ledger.equity_capital));
+  const inv = paidIn(co, e);
   post(co, [["cash", bid.price], ["investments", -inv], ["other_income", -(bid.price - inv)]]);
+  const tax = payTaxNow(co);
   delete s.entities[id];
   if (bid.kind === "ai") s.ai = undefined;
   if (bid.kind === "dining") {
@@ -114,8 +125,8 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
   if (bid.kind === "hotels") { s.hotelGroup = undefined; s.hotels = {}; }
   s.bids = s.bids!.filter((b) => b.kind !== bid.kind);
   s.sold = [...(s.sold ?? []), { kind: bid.kind, name: e.name, buyer: bid.buyer, price: bid.price, week: s.week }];
-  say(`💰 ${e.name} is sold to ${bid.buyer} for ${fmt(bid.price)}.`, "good", {
-    headline: `${bid.buyer} buys ${e.name}`, body: `${co.name} receives ${fmt(bid.price)} for its ${LABEL[bid.kind]}.`, company: co.name,
+  say(`💰 ${e.name} is sold to ${bid.buyer} for ${fmt(bid.price)}.${tax ? ` After ${fmt(tax)} of tax you keep ${fmt(bid.price - tax)}.` : ""}`, "good", {
+    headline: `${bid.buyer} buys ${e.name}`, body: `${co.name} receives ${fmt(bid.price)} for its ${LABEL[bid.kind]}${tax ? ` and pays ${fmt(tax)} of tax on the profit` : ""}.`, company: co.name,
     logo: { icon: "💰", color: "#5b3fb0" }, tag: "Sale", badge: "you", section: "coffee", importance: 96, kind: "sale",
   });
   return null;

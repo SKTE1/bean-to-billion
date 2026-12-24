@@ -2,7 +2,7 @@ import { type Cents } from "./money";
 import { Rng } from "./rng";
 import { post } from "./ledger";
 import { valuation } from "./ownership";
-import { LISTED_SECTORS, NO_SEAT_CAP, fairPrice, yourShares, type ListedCo } from "./exchange";
+import { LISTED_SECTORS, NO_SEAT_CAP, numbersPrice, yourShares, type ListedCo } from "./exchange";
 import { roundBar, score, stakeIn, startupValue, type Startup } from "./startups";
 import type { CityId, GameState, NewsItem, Story } from "./types";
 
@@ -222,8 +222,8 @@ function buyListed(s: GameState, f: Fund, rng: Rng, say: Say): void {
   let budget = Math.round(room(f) * (f.settings.target === "both" ? 0.5 : 1) * SPEED[f.settings.speed]);
   if (budget < 100_000_00) return;
   const minYield = f.settings.risk === "safer" ? 0.025 : 0;
-  const cands = Object.values(s.exchange?.companies ?? {})
-    .map((c) => ({ c, value: fairPrice(s, c) / Math.max(1, c.price) }))
+  const cands = Object.values(s.exchange?.companies ?? {}).filter((c) => c.story?.kind !== "bid" && c.story?.kind !== "rescue")
+    .map((c) => ({ c, value: numbersPrice(s, c) / Math.max(1, c.price) }))
     .filter(({ c, value }) => value > (f.settings.risk === "risky" ? 0.98 : 1.02) && (c.lastDps * 4) / c.price >= minYield)
     .sort((a, b) => (f.settings.risk === "risky" ? b.c.growth - a.c.growth : b.value - a.value))
     .slice(0, 3);
