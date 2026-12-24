@@ -8,7 +8,7 @@ import {
   type AiFocus, type AiPatch, type CityId, type RunSize,
 } from "@b2b/engine";
 import { useApp } from "../store";
-import { BidsCard, SoldNote } from "../components/BidsCard";
+import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { pct, usd0 } from "../lib/format";
@@ -56,6 +56,7 @@ export function AiLabPlace() {
         w.demand > w.capacity * 1.1 && !!m && tab !== "sales" && { icon: "door", tone: "gold", title: "More customers than you can serve", sub: "Add chips or raise the price", go: () => setTab("sales") }]} />
 
       {tab === "model" && <section className="stack">
+        <SaleCard kind="ai" />
         <div className="card">
           <Head icon="flask" tone="violet" end={by}>{run ? "Training now" : "Train a new model"}</Head>
           {run ? <>
@@ -103,7 +104,6 @@ export function AiLabPlace() {
       </section>}
 
       {tab === "sales" && <section className="stack">
-        <BidsCard kind="ai" />
         {offers.map((d) => <div key={d.id} className="card highlight"><Item icon="scroll" tone="gold" title={d.client} sub={`${d.weeks} weeks · needs ${n(d.gpus)} chips`} right={usdShort(d.perWeek)} note="a week" /><div className="pg-two"><button className="btn small ghost" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: false })}>Say no</button><button className="btn small" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: true })}>Sign</button></div><p className="tiny muted">Answer by {weekToDate(d.expires)}.</p></div>)}
         <div className="card"><Head icon="world" tone="green" end={by}>Customers all over the world</Head>
           <Bar label="They want" value={w.demand / Math.max(1, w.demand, w.capacity)} word={usdShort(w.demand)} color="var(--green)" /><Bar label="You can serve" value={w.capacity / Math.max(1, w.demand, w.capacity)} word={usdShort(w.capacity)} color="var(--blue)" />

@@ -506,6 +506,8 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 **Selling is always yours to decide**
 - "Meetings go on without me" also let management answer when someone wanted to buy a whole startup. That vote now always comes to you (`waitsForYou`); after two weeks without an answer the board decides.
 - A bid for one of your own companies was only in the paper and on the page of that company. It now lies on your desk too.
+- Your hotels, properties, restaurants and AI lab each have a switch "Sell this company" on their own page, off by default (`onSale`, `SaleCard`). Nobody makes an offer while it is off, and switching it off takes open offers off the table. Selling the company switches it off too.
+- You go to the buyers, so offers are around the value: 90 to 112% to start with, at most 125% when buyers outbid each other (a lab 95 to 130%, at most 150%). Buyers want to see a full year of the company and a value of $5M; the switch says so.
 
 **The CFO can take credit when you run short**
 - Gone since v0.30.0, back as a switch that is off. It only covers a balance below zero after the bills of the week, says so in the paper, and never pays a purchase. So what you can spend stays the balance.

@@ -6,7 +6,7 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
-import { BidsCard, SoldNote } from "../components/BidsCard";
+import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { pct, usd0 } from "../lib/format";
@@ -60,7 +60,7 @@ export function DiningPlace() {
       <Glance tone="rose" items={[{ label: "Worth", value: usdShort(diningValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last), tone: goodBad(last), sub: `of ${usdShort(sales)} sales` }, { label: "Guests", value: guests.toLocaleString("en-US"), sub: "last week" }]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Restaurants", list.length], ["spaces", "Open one", plural(spots.length, "space")], ["money", "Who runs it", crewCount(game.executives, ["coo", "cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
-        <BidsCard kind="dining" />
+        <SaleCard kind="dining" />
         <Alerts list={alerts} />
         {(cities.length > 1 || losing.length > 0) && list.length > 6 && <div className="chips">
           <button className={show === "all" ? "on" : ""} onClick={() => setShow("all")}>All</button>{losing.length > 0 && <button className={show === "loss" ? "on" : ""} onClick={() => setShow("loss")}><Icon name="trend_down" size={16} /> Losing money</button>}

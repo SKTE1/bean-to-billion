@@ -7,7 +7,7 @@ import { answerCase, runCases } from "./cases";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
-import { answerBid, tickBids } from "./bids";
+import { answerBid, setOnSale, tickBids } from "./bids";
 import { oldAiMarket, aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
@@ -654,6 +654,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "cancelTraining": { const err = cancelTraining(state); if (err) warn(err); return; }
     case "buildDatacenter": { const err = buildDatacenter(state, d.city, d.gpus, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "offerCompany": { const err = setOnSale(state, d.kind, d.on); if (err) warn(err); return; }
     case "answerBid": { const err = answerBid(state, d.bidId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
     case "answerCase": { const err = answerCase(state, d.caseId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }

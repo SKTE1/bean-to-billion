@@ -141,3 +141,7 @@ A company with 82 cafés, a coffee factory and ten supermarkets, $40M extra to s
 | what pays back within 4.5 years | 29 | $20.6M | 100 / 100 / 100% | $21.2M |
 
 Every country pays back in about three years in normal weather when you roast all of it, and in more than nine when you sell it at the farm. Before this version a farm in Vietnam paid back in one year whatever you roasted.
+
+## Offers for a company you put up for sale (v0.32.0)
+
+400 tries of a year per company (`away3`): the first offer comes after 3 weeks (9 at the slow end) for hotels, properties and restaurants, and is about 103% of the value. For a lab it takes 5 weeks (16) and is about 113%. Waiting a whole year brings the best offer to 125% and 133%.

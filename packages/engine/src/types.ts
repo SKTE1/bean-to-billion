@@ -13,7 +13,7 @@ import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "
 import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyState } from "./property";
 import type { FacilityId, Hotel, HotelDesign, HotelPatch, HotelState } from "./hotel";
 import type { AiPatch, AiState, RunSize } from "./ai";
-import type { CompanyBid, SoldCompany } from "./bids";
+import type { CompanyBid, GroupKind, SoldCompany } from "./bids";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
 import type { Cents } from "./money";
@@ -718,6 +718,8 @@ export interface GameState {
   aiMarketFloor?: Cents;
   /** Open bids from outside buyers for your group companies: any number at once. */
   bids?: CompanyBid[];
+  /** Group companies you put up for sale, and since which week. */
+  onSale?: Partial<Record<GroupKind, number>>;
   /** Group companies you sold. */
   sold?: SoldCompany[];
   buildings?: Record<string, Building>;
@@ -864,6 +866,7 @@ export type Decision =
   | { type: "buildDatacenter"; city: CityId; gpus: number }
   | { type: "answerDeal"; dealId: string; accept: boolean }
   | { type: "answerBid"; bidId: string; accept: boolean }
+  | { type: "offerCompany"; kind: GroupKind; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
   /** Someone did you wrong: what do you do about it? */
   | { type: "answerCase"; caseId: string; how: CaseAnswer }
