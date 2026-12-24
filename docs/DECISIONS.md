@@ -491,3 +491,21 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - So it can't be forgotten again: a new kind of decision does not compile until it stands in `buyerOf` or in the list `Unpaid`.
 - The board looked at the coffee company alone too. "Cash lasts N weeks", a dividend, paying down debt and buying a rival now look at the balance and the weekly costs of the whole group. The same for a COO who helps partners, and for giving back a monument with a loan.
 - The button robot (`clicks.mjs`) now reports a button you can press that then says there is no money.
+
+## v0.32.0 — Coffee farms are a choice again
+
+**Farms** (`farms.ts`, out of `supply.ts`)
+- All green beans lay on one heap, so the cheapest kilo (Vietnam) filled every cup, also a single origin one, and you could buy the same farm without end. It paid itself back in a year.
+- Nine countries now each grow one kind: blend, specialty or single origin. Cold brew and House blend need blend beans, sacks and Fine roast specialty, a café the beans you chose for it (`use` in `roasteryWeek`). Beans of your own only help their own kind.
+- Green beans stay good for nine months and a country harvests once a year. So one country never fills a whole year; two that harvest in different months do. The page shows this as twelve months that are yours or bought (`farmYear`).
+- Farms come from a list of about five that changes, each with its own size, price and one good or bad side. A bigger roastery gets offered bigger farms.
+- The weather belongs to a country and a year, not to a farm: a dry year hits all your farms there. You see it twelve weeks before the harvest. Frost in Brazil makes coffee dear everywhere, but only farms in Brazil lose their harvest.
+- Every offer says what it brings a year next to what you have (`farmPromise`, from the same year as the page). What you can't roast is sold at the farm for half the price.
+- Older games: beans in stock are divided over the kinds you roast now, and farms from before can be sold for what they cost for half a year. Save version 38.
+
+**Selling is always yours to decide**
+- "Meetings go on without me" also let management answer when someone wanted to buy a whole startup. That vote now always comes to you (`waitsForYou`); after two weeks without an answer the board decides.
+- A bid for one of your own companies was only in the paper and on the page of that company. It now lies on your desk too.
+
+**The CFO can take credit when you run short**
+- Gone since v0.30.0, back as a switch that is off. It only covers a balance below zero after the bills of the week, says so in the paper, and never pays a purchase. So what you can spend stays the balance.

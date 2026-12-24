@@ -1,4 +1,5 @@
 import { applyBank, ensureBanking, runBanking, type BankDecision } from "./banking";
+import { tickFarmMarket } from "./farms";
 import { applyFranchise, runFranchise, type FranchiseDecision } from "./franchise";
 import { applyParty, ensureGoals, type PartyDecision } from "./goals";
 import type { Cents } from "./money";
@@ -44,4 +45,4 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string
 export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
-export function ensureFeatures(s: GameState): void { ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); }
+export function ensureFeatures(s: GameState): void { ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

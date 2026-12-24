@@ -19,7 +19,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
     does: "Runs the company's money so you don't have to.",
     duties: [
       "Refinances loans when rates drop",
-      "Pays debt back early with spare cash, if you switch that on; never borrows by itself",
+      "Pays debt back early, or takes credit when you run short, if you switch that on",
       "Watches the loan covenant and warns you early; holds back spending while it's at risk",
       "Answers money events (landlords, claims, deals) for you",
       "Keeps the finance team at the right size",

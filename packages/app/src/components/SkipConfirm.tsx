@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { groupMoney } from "@b2b/engine";
+import { groupMoney, waitsForYou } from "@b2b/engine";
 import { usd0 } from "../lib/format";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
@@ -8,14 +8,14 @@ import { Portrait } from "../ui/Portrait";
 /** "Are you sure?" before the week runs, with what still waits for you. */
 export function SkipConfirm({ onClose, onSkip }: { onClose: () => void; onSkip: () => void }) {
   const game = useApp((s) => s.game)!;
-  const own = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
-  const startups = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && !x.board.autoVote && (x.shareholders[game.holdingId] ?? 0) > 0).length;
-  const listed = Object.values(game.exchange?.companies ?? {}).filter((x) => x.board.meeting && !x.board.autoVote && x.seated && (x.holders[game.holdingId] ?? 0) > 0).length;
+  const own = Object.values(game.boards ?? {}).filter(waitsForYou).length;
+  const startups = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && waitsForYou(x.board) && (x.shareholders[game.holdingId] ?? 0) > 0).length;
+  const listed = Object.values(game.exchange?.companies ?? {}).filter((x) => waitsForYou(x.board) && x.seated && (x.holders[game.holdingId] ?? 0) > 0).length;
   const meetings = own + startups + listed;
   const events = game.pendingEvents?.length ?? 0;
   const money = groupMoney(game);
   const waiting = [
-    money < 0 ? `You are ${usd0(-money)} below zero. Borrow at the bank or sell something: nobody does it for you.` : null,
+    money < 0 ? `You are ${usd0(-money)} below zero. ${game.execPolicy?.cfoBorrow && game.executives?.cfo ? "Your CFO takes credit for it, as far as the line goes." : "Borrow at the bank or sell something: nobody does it for you."}` : null,
     meetings ? `${meetings} board meeting${meetings === 1 ? "" : "s"} wait${meetings === 1 ? "s" : ""} for your vote.` : null,
     events ? `${events} decision${events === 1 ? "" : "s"} still open: the default is taken.` : null,
   ].filter(Boolean) as string[];

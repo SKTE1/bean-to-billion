@@ -9,7 +9,7 @@ import { refPrice, shopQualities } from "./shop";
 import { answerPoach, marketWageMult } from "./talent";
 import { managerWeeklyCost } from "./managers";
 import { execPayroll } from "./execs";
-import { managersPay } from "./groupCash";
+import { groupMoney, managersPay } from "./groupCash";
 import type { CityId, Entity, ExecRole, Executive, GameState, MenuItemId, NewsItem, Shop } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"]) => void;
@@ -56,6 +56,16 @@ export function weeklyFixedCosts(s: GameState): Cents {
 export const cashBuffer = (s: GameState) => weeklyFixedCosts(s) * policy(s).cfoBufferWeeks;
 export const covenantAtRisk = (co: Entity) => co.loans.length > 0 && leverageRatio(co) > covenantLimit(co) * 0.85;
 
+/** Only when you ask for it: the CFO fills a balance below zero from the credit line. It pays bills, never a purchase, so what you can spend stays what you have. */
+export function cfoCovers(s: GameState, co: Entity, say: Say): void {
+  const cfo = s.executives?.cfo, cl = co.creditLine, short = -groupMoney(s);
+  if (!cfo || !policy(s).cfoBorrow || !cl || short <= 0) return;
+  const before = cl.drawn;
+  if (drawCredit(co, Math.ceil(short / 1000_00) * 1000_00)) return;
+  const still = -groupMoney(s);
+  say(`💼 ${cfo.name} (CFO) took ${fmt(cl.drawn - before)} from the credit line, because the bills were ${fmt(short)} more than you had.${still > 0 ? ` The line is full now, and you are still ${fmt(still)} short.` : ""}`, still > 0 ? "bad" : "neutral");
+}
+
 export function runCfo(s: GameState, co: Entity, say: Say): void {
   const cfo = s.executives?.cfo;
   if (!cfo) return;
@@ -63,7 +73,7 @@ export function runCfo(s: GameState, co: Entity, say: Say): void {
   const did: string[] = [];
   const breach = co.credit?.covenant.status === "breach";
 
-  // The CFO never borrows, and pays back early only when you ask: money you borrowed to buy something must still be there next week.
+  // The CFO never borrows for a buffer, and pays back early only when you ask: money you borrowed to buy something must still be there next week.
   const cl = co.creditLine, repay = !!policy(s).cfoRepay;
   if (repay && cl && cl.drawn > 0 && co.ledger.cash > buffer * 1.5) {
     const before = cl.drawn;

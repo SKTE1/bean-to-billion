@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, exitStartup, inboxItems, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
+  ACCOUNTS, applyInstant, buildStartupDecision, exitStartup, inboxItems, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
   tally, netWorthParts, packageOptions, type GameState, type Startup, taxOnGain } from "../src";
 import { play } from "./helpers";
 
@@ -154,6 +154,23 @@ describe("startup hub", () => {
     expect(later.every((x) => x.board.autoVote)).toBe(true);
     s = applyInstant(s, [{ type: "setStartupsAutoVote", on: false }]).state;
     expect(Object.values(s.startups).some((x) => x.board.autoVote)).toBe(false);
+  });
+
+  it("still asks you when someone wants to buy a whole startup, also when meetings go on without you", () => {
+    let s = withHub();
+    const st = firstOpen(s);
+    st.shareholders.holding = st.sharesOutstanding * 0.5;
+    st.sharesOutstanding *= 1.5;
+    s = applyInstant(s, [{ type: "setStartupsAutoVote", on: true }]).state;
+    const b = s.startups[st.id]!.board, d = buildStartupDecision(s, s.startups[st.id]!, "buyout");
+    d.data = { offer: 30_000_000_00 };
+    b.meeting = { id: "mt_sale", special: true, title: "Special meeting", quarter: 0, decisions: [d], weeksLeft: 2, openedWeek: s.week };
+    expect(inboxItems(s).some((i) => i.id === "board:mt_sale")).toBe(true);
+    s = resolveWeek(s, []).state;
+    expect(s.startups[st.id]!.board.meeting?.id).toBe("mt_sale");
+    // Two weeks to answer, then it goes on without you after all.
+    s = resolveWeek(s, []).state;
+    expect(s.startups[st.id]!.board.meeting).toBeNull();
   });
 
   it("two years of investing never breaks the books", () => {

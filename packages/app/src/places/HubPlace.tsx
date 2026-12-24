@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { groupMoney } from "@b2b/engine";
+import { groupMoney, waitsForYou } from "@b2b/engine";
 import {
   DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
   score, stakeIn, startupSeats, startupStakes, startupValue, weekToDate, type MeterId, type Startup, type StartupSector,
@@ -73,11 +73,11 @@ export function HubPlace() {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), act = useApp((s) => s.act), stakes = startupStakes(game), [tab, setTab] = useState<"rounds" | "yours">("rounds");
   const wallet = groupMoney(game), demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week), demo = demoIn ? `Next pitch day in ${plural(demoIn, "week")}` : "Pitch day is this week";
   const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round).sort((a, b) => a.round!.closesWeek - b.round!.closesWeek);
-  const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => x.st.board.meeting && !x.st.board.autoVote), held = live.reduce((a, x) => a + x.value, 0);
+  const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => waitsForYou(x.st.board)), held = live.reduce((a, x) => a + x.value, 0);
   const poor = live.filter(({ st }) => netBurn(st) > 0 && runwayWeeks(st) < 12).sort((a, b) => runwayWeeks(a.st) - runwayWeeks(b.st))[0];
   // Soonest board meeting first; those without a seat last.
   const meetIn = (st: Startup) => (startupSeats(game, st) === 0 ? 1e5 : 0) + (st.board.meeting && startupSeats(game, st) > 0 ? -1 : st.board.nextMeetingWeek - game.week);
-  const auto = !!game.hub?.autoVote, nowOpen = seated.filter((x) => x.st.board.meeting).length, own = seated.filter((x) => !x.st.board.autoVote).map((x) => x.st.name);
+  const auto = !!game.hub?.autoVote, nowOpen = seated.filter((x) => x.st.board.meeting && !waitsForYou(x.st.board)).length, own = seated.filter((x) => !x.st.board.autoVote).map((x) => x.st.name);
   const go = (st: Startup) => open({ kind: "startup", startupId: st.id });
   return (
     <PlaceFrame title="Startup hub" subtitle={`${usdShort(wallet)} to invest · ${demo.toLowerCase()}`} icon="hub">
@@ -90,9 +90,9 @@ export function HubPlace() {
         <p className="tiny muted">The ring is the score out of 100. A round only fills when investors like the score, and a better score makes the startup worth more.</p>
       </section> : <section className="stack">
         <Alerts list={[...waiting.slice(0, 3).map(({ st }) => ({ icon: "vote", tone: "gold" as Tone, title: `${st.name}: the board waits for you`, sub: "Read and vote", go: () => go(st) })), !!poor && { icon: "hourglass", tone: "neg" as Tone, title: `${poor.st.name} is running out of money`, sub: `Money for ${plural(runwayWeeks(poor.st), "week")}`, go: () => go(poor.st) }]} />
-        {live.length > 0 && <div className="card lines"><div className="set-row"><IconTile name="vote" tone="violet" /><span className="grow"><b>Meetings go on without me</b><small>{!auto ? "Your seats then follow management, at all your startups." : own.length ? `Management decides, but you still vote at ${own.join(" and ")}.` : nowOpen ? `Management decides. ${nowOpen === 1 ? "The open meeting goes" : `The ${nowOpen} open meetings go`} ahead this week.` : "Management decides, also when a buyer wants the whole company."}</small></span><Toggle on={auto} onChange={(on) => act({ type: "setStartupsAutoVote", on })} /></div></div>}
+        {live.length > 0 && <div className="card lines"><div className="set-row"><IconTile name="vote" tone="violet" /><span className="grow"><b>Meetings go on without me</b><small>{!auto ? "Your seats then follow management, at all your startups." : own.length ? `Management decides, but you still vote at ${own.join(" and ")}.` : nowOpen ? `Management decides. ${nowOpen === 1 ? "The open meeting goes" : `The ${nowOpen} open meetings go`} ahead this week. You still vote on a sale.` : "Management decides. Only when someone wants to buy a whole startup, you still vote."}</small></span><Toggle on={auto} onChange={(on) => act({ type: "setStartupsAutoVote", on })} /></div></div>}
         {live.length > 0 && <div className="card lines">{[...live].sort((a, b) => meetIn(a.st) - meetIn(b.st)).map(({ st, value }) => { const gain = value - st.yourCost, seats = startupSeats(game, st), w = Math.max(0, st.board.nextMeetingWeek - game.week); return (
-          <Item key={st.id} {...SECTOR[st.sector]} title={st.name} sub={<>{STAGES[st.stage]} · {pct1(stakeIn(st, game.holdingId))}<br />{seats ? (st.board.meeting ? (st.board.autoVote ? "board this week" : "meeting now") : w ? `board in ${plural(w, "week")}` : "board this week") : "no seat"}</>} right={usdShort(value)} note={signed(gain)} noteTone={goodBad(gain)} onClick={() => go(st)} />); })}</div>}
+          <Item key={st.id} {...SECTOR[st.sector]} title={st.name} sub={<>{STAGES[st.stage]} · {pct1(stakeIn(st, game.holdingId))}<br />{seats ? (st.board.meeting ? (waitsForYou(st.board) ? "meeting now" : "board this week") : w ? `board in ${plural(w, "week")}` : "board this week") : "no seat"}</>} right={usdShort(value)} note={signed(gain)} noteTone={goodBad(gain)} onClick={() => go(st)} />); })}</div>}
         {over.length > 0 && <><h3>How the others ended</h3><div className="card lines">{over.map(({ st }) => { const got = st.exit?.yours ?? 0; return <Item key={st.id} icon={st.status === "bust" ? "heartbreak" : st.status === "sold" ? "handshake" : "bell"} tone={st.status === "bust" ? "muted" : "gold"} title={st.name} sub={END[st.status]} right={usdShort(got)} note={signed(got - st.yourCost)} noteTone={goodBad(got - st.yourCost)} onClick={() => go(st)} />; })}</div></>}
         {!stakes.length && <Empty icon="hub" title="No startups yet">Buy 10% or more of one and you also get a seat on its board.</Empty>}
       </section>}

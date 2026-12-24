@@ -39,8 +39,9 @@ import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeti
 import { investInStartup, newHub, runStartups } from "./startups";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
-import { FARM_HA, ORIGINS, buyPlantation, newSupply, runFarms, sellPlantation, tickGreenMarket } from "./supply";
-import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
+import { ORIGINS, buyPlantation, runFarms, sellPlantation, sortOldBeans, tickFarmMarket } from "./farms";
+import { newSupply, tickGreenMarket } from "./supply";
+import { DEFAULT_EXEC_POLICY, cfoCovers, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
@@ -365,6 +366,7 @@ export function migrateState(s: GameState): GameState {
   }
   // Franchise, supermarkets, the rich list and new goals start empty; `ensureGoals` counts what is already done.
   if (s.schemaVersion === 36) { addShelfWeek(s); s.schemaVersion = 37; }
+  if (s.schemaVersion === 37) { sortOldBeans(s); s.schemaVersion = 38; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -683,9 +685,9 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       return;
     }
     case "buyPlantation": {
-      const err = buyPlantation(state, company, d.origin);
-      if (err) return warn(err);
-      news(`🌱 You bought a ${FARM_HA} ha coffee farm in ${ORIGINS[d.origin].label}. First harvest after at least half a year.`, "good");
+      const farm = buyPlantation(state, company, d.offerId);
+      if (typeof farm === "string") return warn(farm);
+      news(`🌱 ${farm.name} in ${ORIGINS[farm.origin].label} is yours: ${farm.hectares} hectares. The first harvest comes after at least half a year.`, "good");
       return;
     }
     case "sellPlantation": { const err = sellPlantation(state, company, d.farmId); if (err) return warn(err); news("Plantation sold."); return; }
@@ -693,6 +695,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
       if (d.cfoBufferWeeks !== undefined) state.execPolicy.cfoBufferWeeks = Math.min(13, Math.max(1, Math.round(d.cfoBufferWeeks)));
       if (d.cfoRepay !== undefined) state.execPolicy.cfoRepay = d.cfoRepay;
+      if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
       return;
     }
@@ -929,10 +932,13 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   }
   // Loan payments can empty one company while the others have money: no overdraft interest for that.
   settleGroup(state);
+  cfoCovers(state, company, (t, tone) => news(t, tone));
+  settleGroup(state);
   for (const e of Object.values(state.entities)) if (e.kind === "company") chargeOverdraft(e, pnlFor(e));
   runRoastery(state, company, weekPnl, news);
   runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
   tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
+  tickFarmMarket(state);
   payPremiums(state, weekPnl);
   runLegal(state, weekPnl, (t, tone, x) => news(t, tone, x));
   runCases(state, (t, tone, x) => news(t, tone, x));
@@ -953,6 +959,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
+  settleGroup(state);
+  cfoCovers(state, company, (t, tone) => news(t, tone));
   settleGroup(state);
   // Solvency
   const short: Entity[] = [];

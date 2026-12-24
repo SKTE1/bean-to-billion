@@ -36,7 +36,7 @@ import { LeasePlace } from "../places/LeasePlace";
 import { LockedPlace } from "../places/LockedPlace";
 import { HubPlace, StartupPlace } from "../places/HubPlace";
 import { LandListPlace, PlotPlace } from "../places/LandPlace";
-import { hasDept } from "@b2b/engine";
+import { hasDept, waitsForYou } from "@b2b/engine";
 
 export function GameShell() {
   const game = useApp((s) => s.game)!;
@@ -139,7 +139,7 @@ function TopBar() {
   const setSheet = useApp((s) => s.setSheet);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
-  const meetings = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
+  const meetings = Object.values(game.boards ?? {}).filter(waitsForYou).length;
   const waiting = game.pendingEvents.length + meetings;
   const { cash, change, group } = groupCash(game, report);
   // The week is worked out in one go: first let the button show that it is busy.
