@@ -1,4 +1,4 @@
-# apply on d82af896cdf5f026439c04e84351b2a94bf27329
+# apply on d766cd835a59f4677e31b0f3362b32365ea5be02
 diff --git a/packages/app/src/css/hud.css b/packages/app/src/css/hud.css
 index 5d27435..dcbb18f 100644
 --- a/packages/app/src/css/hud.css

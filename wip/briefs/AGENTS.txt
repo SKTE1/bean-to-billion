@@ -32,3 +32,5 @@ Drafts, uncommitted, in worktrees: models, map, theme (stopped agents, see list 
 Dec 24 night: merged and pushed: Osaka, Paris. Running: London (a4a19365f0e38b0b7), Madrid (a2b055e865a67ea55). Next: Lisbon, Sydney, Dubai, Los Angeles. Shared improvement to do: large halls look plain and generic (Osaka, Paris); generate() slow for Paris (260 ms).
 London merged and pushed. Running: Madrid (a2b055e865a67ea55), Sydney (a0b1780b271d858ea). Next: Lisbon, Dubai, Los Angeles.
 Merged and pushed: Madrid, Sydney, Lisbon. Running: Dubai (a1fced861858fae42, wt/dubai_la), Los Angeles (wt/lisbon_madrid).
+Merged and pushed: Dubai, models. Running: Los Angeles (a27334ba219668024, wt/lisbon_madrid). Next: cafe builder, map screen, theme.
+Running also: map screen (wt/map).
