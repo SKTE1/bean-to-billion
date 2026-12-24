@@ -47,5 +47,16 @@
 .d-rail { stroke: var(--d-trim); stroke-width: 1.3; opacity: .55; } .d-line { stroke: var(--d-trim); stroke-width: 1; opacity: .5; } .d-string { fill: none; stroke: #ffe09a; stroke-width: 2; stroke-dasharray: .1 7; stroke-linecap: round; } .d-gymsign path { stroke: #fff6e4; stroke-width: 1.8; stroke-linecap: round; } .d-stars path { fill: #f0b93f; stroke: #8a5a12; stroke-width: 1.2; }
 [data-theme="dark"] .draw :is(.d-leaf, .d-leaf2, .d-water, .r-floor) { filter: brightness(.72); }
 .d-floor { animation: floorIn .3s cubic-bezier(.2, .9, .3, 1.2) both; } @keyframes floorIn { from { transform: translateY(-14px); opacity: 0; } }
-.draw.room { background: var(--surface-2); } .r-wall { fill: color-mix(in srgb, var(--caramel) 55%, var(--surface)); } .r-floor { fill: #ecd9bd; } .dc2 .r-floor { fill: #dfb98c; } .dc3 .r-floor { fill: #b98563; } .r-plank { stroke: rgba(90, 55, 25, .16); } .r-tiles { fill: color-mix(in srgb, var(--teal) 14%, var(--surface)); } .r-steel { fill: color-mix(in srgb, var(--muted) 40%, var(--surface)); } .r-hob { fill: none; stroke: color-mix(in srgb, var(--text) 60%, var(--surface)); stroke-width: 1.8; }
-.r-chair { fill: #a8623f; } .dc1 .r-chair { fill: #a58d74; } .dc3 .r-chair { fill: #2f6b68; } .r-top { fill: #fff8ea; } .dc1 .r-top { fill: #cfae86; } .room figcaption { left: auto; right: 20px; top: auto; bottom: 20px; }
+.draw.floorplan { background: var(--surface-2); } .r-wall { fill: color-mix(in srgb, var(--caramel) 55%, var(--surface)); } .r-floor { fill: #ecd9bd; } .dc2 .r-floor { fill: #dfb98c; } .dc3 .r-floor { fill: #b98563; } .r-plank { stroke: rgba(90, 55, 25, .16); } .r-tiles { fill: color-mix(in srgb, var(--teal) 14%, var(--surface)); } .r-steel { fill: color-mix(in srgb, var(--muted) 40%, var(--surface)); } .r-hob { fill: none; stroke: color-mix(in srgb, var(--text) 60%, var(--surface)); stroke-width: 1.8; }
+.r-chair { fill: #a8623f; } .dc1 .r-chair { fill: #a58d74; } .dc3 .r-chair { fill: #2f6b68; } .r-top { fill: #fff8ea; } .dc1 .r-top { fill: #cfae86; } .floorplan figcaption { left: auto; right: 20px; top: auto; bottom: 20px; }
+.pg-sub { margin: 10px 0 0; font: 750 13.5px/1.3 var(--round); color: var(--muted); }
+.lines > button.plain { padding: 10px 0; } .lines > button.plain + *, .lines > * + button.plain { border-top: 1px solid var(--line); }
+.pg-stars { display: inline-flex; gap: 0; color: var(--gold); --ico-soft: var(--butter); vertical-align: -1px; }
+/* Extras of a design: tap to add. */
+.pg-extras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .pg-extras button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; min-height: 104px; padding: 10px 2px 8px; border: 0; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); color: var(--text); font: inherit; text-align: center; }
+.pg-extras b { font: 700 12.5px/1.2 var(--round); } .pg-extras small { font-size: 11.5px; color: var(--muted); } .pg-extras i { font: 700 10.5px/1.2 var(--round); font-style: normal; color: var(--gold); } .pg-extras i.neg { color: var(--neg); } .pg-extras button:disabled { opacity: .45; }
+.pg-extras button.on { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); }
+/* The drawing stays in view while you choose. */
+.pg-sticky { position: sticky; top: calc(var(--sat) + 60px); z-index: 2; border-radius: 18px; box-shadow: 0 0 0 6px var(--bg); }
+.pg-extras.five { grid-template-columns: repeat(3, 1fr); } .pg-extras small.pos { color: var(--pos); }
+@media (max-height: 720px) { .pg-sticky { position: static; } }

@@ -2,13 +2,15 @@ import { useState, type ReactNode } from "react";
 import { type Cents } from "@b2b/engine";
 import { MoveMoney } from "../components/MoveSlider";
 import { Toggle } from "../components/ShopCards";
-import { usd0, usdShort } from "../lib/format";
+import { usd0, usdShort as short } from "../lib/format";
 import { useApp } from "../store";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 
 /** Building blocks of the pages of companies and institutions. */
 
+/** Whole dollars when small, then "$4.8M" and "$250K" (never "$250.0K"). */
+export const usdShort = (c: Cents) => (Math.abs(c) < 1_000_000 ? usd0(Math.round(c)) : short(Math.round(c)).replace(/\.0(?=[KMB])/, ""));
 export const signed = (c: Cents) => `${c > 0 ? "+" : ""}${usdShort(c)}`;
 export const goodBad = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 export const plain = (name: string) => name.replace(/[.\s]+$/, "");
@@ -140,7 +142,7 @@ export function PurseCard({ cash, reserve, upstream, onUpstream, onMove, childre
 export function CrewCard({ duties }: { duties: Partial<Record<"cfo" | "coo" | "cmo" | "chro", string>> }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), ex = game.executives ?? {};
   const list = (Object.keys(duties) as (keyof typeof duties)[]).filter((k) => ex[k]);
-  if (!list.length) return <div className="card lines"><Item icon="suit" tone="blue" title="You run it all yourself" sub="Executives at your head office would take over prices, hiring and cash" onClick={() => open({ kind: "office", dept: "csuite" as never })} /></div>;
+  if (!list.length) return <div className="card lines"><Item icon="suit" tone="blue" title="You run it all yourself" sub="Executives at your head office would take over prices, hiring and cash" onClick={() => open({ kind: "office", dept: "csuite" })} /></div>;
   return <div className="card lines">{list.map((k) => <Item key={k} pic={<Portrait name={ex[k]!.name} role={k} size={40} />} title={ex[k]!.name} sub={duties[k]} right={<span className="badge quiet">{k.toUpperCase()}</span>} />)}</div>;
 }
 
@@ -150,7 +152,7 @@ export function StartCompany({ icon, tone, headline, promises, needs, why, capit
   icon: string; tone: Tone; headline: string; promises: [icon: string, title: string, text: string][]; needs: Need[]; /** Why not yet. */ why: string | null; capital: Cents[]; suffix: string; hint: string; verb?: string; onStart: (name: string, capital: Cents) => void;
 }) {
   const game = useApp((s) => s.game)!, co = game.entities[game.mainCompanyId]!, cash = co.ledger.cash;
-  const [start, setStart] = useState(capital[1]!), [name, setName] = useState(`${plain(co.name)} ${suffix}`);
+  const [start, setStart] = useState(capital.slice(0, 2).findLast((c) => c <= cash) ?? capital[0]!), [name, setName] = useState(`${plain(co.name)} ${suffix}`);
   return (
     <section className="stack">
       <Promise icon={icon} tone={tone} headline={headline} promises={promises} />
@@ -159,7 +161,7 @@ export function StartCompany({ icon, tone, headline, promises, needs, why, capit
           <strong>Your new company</strong>
           <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>
           <small className="muted">Start capital, from the {usdShort(cash)} of {co.name}</small>
-          <Picks value={start} options={capital.map((c) => ({ id: c, label: usdShort(c).replace(/\.0(?=[KMB])/, ""), off: cash < c }))} onPick={setStart} />
+          <Picks value={start} options={capital.map((c) => ({ id: c, label: usdShort(c), off: cash < c }))} onPick={setStart} />
           <p className="tiny muted">{hint} You can add more or take money back later.</p>
           <button className="btn primary" disabled={cash < start || !name.trim()} onClick={() => onStart(name, start)}>{verb} {name}<span className="btn-sub">{cash < start ? `${co.name} is ${usdShort(start - cash)} short` : `${usdShort(start)} from ${co.name}, which owns all of it`}</span></button>
         </div>

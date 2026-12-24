@@ -60,7 +60,7 @@ export function RoomDrawing({ concept, kitchen, decor, seats, children }: { conc
   const per = concept === "bistro" ? 4 : concept === "brasserie" ? 4 : 2, n = Math.max(2, Math.min(40, Math.round(seats / per))), kw = 62 + kitchen * 16, room = W - kw - 34, rows = n > 24 ? 4 : n > 10 ? 3 : 2, cols = Math.ceil(n / rows);
   const dx = room / cols, dy = 150 / rows, r = Math.min(13, dx * 0.27, dy * 0.27), square = concept === "brasserie";
   return (
-    <figure className={`draw room dc${decor}`}>
+    <figure className={`draw floorplan dc${decor}`}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Floor plan with ${seats} seats`}>
         <rect x="12" y="14" width={W - 24} height="182" rx="10" className="r-wall" /><rect x={kw + 14} y="19" width={W - kw - 31} height="172" rx="6" className="r-floor" /><path d={`M17 25a6 6 0 0 1 6-6h${kw - 15}v172H23a6 6 0 0 1-6-6z`} className="r-tiles" />
         {decor > 1 && Array.from({ length: 9 }, (_, i) => <path key={i} d={`M${kw + 14} ${38 + i * 19}h${W - kw - 31}`} className="r-plank" />)}
