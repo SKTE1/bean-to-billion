@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { newGame, resolveWeek } from "@b2b/engine";
 import { iconFor } from "../src/ui/Icon";
-import { feeling } from "../src/components/report/Hero";
+import { feeling } from "../src/components/report/feeling";
 import { ART } from "../src/ui/iconArt";
 
 describe("week report", () => {
