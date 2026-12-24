@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, DECOR, GROWTH_TIERS, MACHINES, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
+import { CITIES, DECOR, GROWTH_TIERS, MACHINES, changesOf, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { Art } from "../ui/Art";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
@@ -27,7 +27,7 @@ export function GrowthDept() {
             <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier))}</b><small>a week</small></div>
           </div>
         </div>
-      ) : <Look tone="green" icon="compass" label="Your growth advisor" value="Nobody yet" note="An advisor looks for new cafés, cities, restaurants, buildings and hotels, and brings you the best plan with its costs and earnings." />}
+      ) : <Look tone="green" icon="compass" label="Your growth advisor" value="Nobody yet" note="An advisor looks for new cafés, better machines and rooms for the ones you have, cities, restaurants, buildings and hotels, and brings you the best plan with its costs and earnings." />}
 
       {go && <Section title="Plans on the table" note={plans.length ? plural(plans.length, "plan") : undefined} i={1}>
         {plans.map((p) => <Plan key={p.id} p={p} />)}
@@ -57,7 +57,7 @@ function Advisors() {
   );
 }
 
-const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], hotel: ["hotel", "violet", "Hotel"], found: ["🚀", "green", "New company"] };
+const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], upgrade: ["hammer", "accent", "Better cafés"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], hotel: ["hotel", "violet", "Hotel"], found: ["🚀", "green", "New company"] };
 
 /** One plan from the advisor, whatever part of the group it is for. */
 function Plan({ p }: { p: Proposal }) {
@@ -74,20 +74,24 @@ function Plan({ p }: { p: Proposal }) {
       case "restaurant": return listing ? { kind: "newRestaurant", listingId: listing.id } : null;
       case "building": return p.buildingListingId ? { kind: "buildingListing", listingId: p.buildingListingId } : null;
       case "hotel": return p.plotId ? { kind: "plot", plotId: p.plotId } : null;
+      case "upgrade": return p.upgrades?.length === 1 ? { kind: "shop", shopId: p.upgrades[0]!.shopId } : null;
       case "city": return { kind: "agency" };
       case "found": return { kind: p.sector === "dining" ? "dining" : p.sector === "property" ? "property" : p.sector === "hotels" ? "hotels" : "ai" };
     }
   })();
+  const first = p.upgrades?.[0] && game.shops[p.upgrades[0].shopId];
   const bits = p.note.split(" · "), back = p.estPaybackWeeks ? p.estPaybackWeeks > 104 ? `${(p.estPaybackWeeks / 52).toFixed(1)} years` : plural(Math.max(1, Math.round(p.estPaybackWeeks / 4.3)), "month") : "never";
   return (
     <article className={`of-plan ${gone ? "gone" : ""}`}>
-      <div className="of-plan-view"><Art name={kind === "cafe" ? "cafe-out-classic" : `city-${p.city}`} /><span className="badge">{CITIES[p.city].flag} {CITIES[p.city].name}</span></div>
+      <div className="of-plan-view"><Art name={kind === "cafe" ? "cafe-out-classic" : first ? `cafe-in-${first.look?.inside ?? "classic"}` : `city-${p.city}`} /><span className="badge">{CITIES[p.city].flag} {CITIES[p.city].name}</span></div>
       <div className="of-plan-body">
         <div className="of-plan-head"><IconTile name={icon} tone={tone} size={46} /><div><small>{name}</small><h3>{p.title ?? bits[0]}</h3></div></div>
         <p>{(p.title ? bits : bits.slice(1)).join(", ")}</p>
         {gone ? <Locked text="Someone else took this one." action="Clear it" onClick={() => act({ type: "dismissProposal", proposalId: p.id })} /> : <>
           {!found && <>
-            <div className="of-price"><span><small>You pay</small><b>{usd0(p.upfront)}</b></span><Icon name="next" size={15} className="muted" /><span><small>Each week</small><b className={p.estWeeklyProfit < 0 ? "neg" : "pos"}>{signedShort(p.estWeeklyProfit)}</b></span><Sure c={p.confidence} /></div>
+            <div className="of-price"><span><small>You pay</small><b>{usd0(p.upfront)}</b></span><Icon name="next" size={15} className="muted" /><span><small>{kind === "upgrade" ? "More each week" : "Each week"}</small><b className={p.estWeeklyProfit < 0 ? "neg" : "pos"}>{signedShort(p.estWeeklyProfit)}</b></span><Sure c={p.confidence} /></div>
+            {p.upgrades && <div className="of-ups">{p.upgrades.map((u) => { const x = game.shops[u.shopId]; return x && <button key={u.shopId} className="wr-row" onClick={() => open({ kind: "shop", shopId: x.id })}>
+              <span className="wr-mid"><b>{x.address}</b><small>{changesOf(x, u).join(", ").replace(/^an? /, "").replace(/, an? /g, ", ").replace(/^./, (c) => c.toUpperCase())}</small></span><b>{brief(u.cost)}</b><Icon name="next" size={16} className="chev" /></button>; })}</div>}
             <div>
               <KV k="Paid back in" v={back} />
               {p.estVisitsPerDay > 0 && <KV k={kind === "restaurant" ? "Meals a day" : "Guests a day"} v={p.estVisitsPerDay} />}

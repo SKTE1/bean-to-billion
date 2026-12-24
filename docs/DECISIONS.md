@@ -327,7 +327,9 @@ Append-only. Each entry: date, decision, why.
 ## v0.26.3 — Your new café stays on the map
 - **Filters.** With "To rent & buy" on, a place you had just rented lost its sign, because it was no longer on offer. What is yours now shows with every filter, and the filter goes off when you get a new place.
 
-## v0.26.4 — Plans that fit your money, chiefs who run their team
+## v0.26.4 — Plans that fit your money, better cafés, chiefs who run their team
 - **Growth advisor.** Judged a plan only by its return, so a group worth $6M was told to buy an office building of $8.4M. Now a plan costs at most what the group has in cash, or with the credit line and a loan at most 35% of its worth (`growthReach`). A plan of more than 1.5 times that is taken back. If nothing fits, the advisor says so and looks again next week.
 - **Short of money.** When a loan of this week would cover the rest, the button leads to the bank instead of being dead.
 - **Chiefs run their office team.** The CFO keeps the finance team at the right size, the CMO marketing, the CHRO HR: they hire at most two people a week when the group can pay them, let someone go when there is clearly too little work, never pay below the market, and make the team a little better. "Do it myself" takes a team back; changing it by hand does the same. In older saves a larger or better paid team than needed stays yours.
+- **Upgrades for cafés you have.** The advisor also looks at up to eight open cafés in one of your cities and proposes a better machine, a finer finish or more seats for the ones (up to four) where it pays: each step is run through the real shop model for half a year, against the same café without it, and has to earn itself back in 78 weeks. A finish or seats take a week with half the guests. The same works can be ordered on the café's own page (`refit.ts`).
+- **Seats count.** A room with many guests for each seat gets less pleasant step by step. Before, that stopped at a level nearly every café had reached, so more seats did nothing.

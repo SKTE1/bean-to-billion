@@ -70,3 +70,4 @@
 .cafe-page .toggle { width: 54px; height: 32px; } .cafe-page .toggle span { top: 4px; }
 .gear-row { display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center; } .gear-row img { width: 84px; height: 62px; object-fit: contain; border-radius: 12px; background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { .stage.ready canvas, .build-show { animation: none; } .build-show::before { transition: none; } }
+.room-works { display: grid; gap: 9px; margin-top: 6px; } .room-works .seats-row { min-height: 44px; } .room-works .price { min-width: 34px; text-align: center; }

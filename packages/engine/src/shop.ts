@@ -95,8 +95,9 @@ export function shopQualities(shop: Shop, state?: Pick<GameState, "modifiers">):
   const last = shop.history[shop.history.length - 1];
   const util = last?.utilization ?? 0.6;
   const speed = clamp01(1.15 - Math.max(0, util - 0.5) * 1.1);
-  const crowd = last ? Math.min(1, last.visits / Math.max(1, shop.seats * 60)) : 0.3;
-  const ambiance = clamp01(DECOR[shop.decor].ambiance * (1 - 0.25 * Math.max(0, crowd - 0.7)) + (MACHINES[shop.machine].show ?? 0));
+  // A full room is less pleasant: the more guests for each seat, the more so.
+  const crowd = last ? last.visits / Math.max(1, shop.seats * 60) : 0.3;
+  const ambiance = clamp01(DECOR[shop.decor].ambiance * (1 - Math.min(0.25, 0.13 * Math.log(Math.max(1, crowd / 0.7)))) + (MACHINES[shop.machine].show ?? 0));
 
   let ratio = 0, n = 0, fRatio = 0, fn = 0;
   for (const id of MENU_IDS) {

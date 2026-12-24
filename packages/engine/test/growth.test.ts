@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, GOALS, applyInstant, growthMissChance, type GrowthTier, currentChapter, forecastShop, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
+  ACCOUNTS, GOALS, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -166,6 +166,58 @@ describe("talent market", () => {
     const r = applyInstant(st, [{ type: "answerPoach", offerId: o.id, match: true }]).state;
     expect(r.shops[o.shopId]!.manager!.hourlyWage).toBeGreaterThanOrEqual(Math.round(wage * (1 + o.raise)));
     expect(r.poachOffers.length).toBe(0);
+  });
+});
+
+describe("better cafés", () => {
+  /** A company with a simple café and money, and nothing else on the market. */
+  const base = () => {
+    const s = structuredClone(play(40).state), co = s.entities[s.mainCompanyId]!, shop = Object.values(s.shops).find((x) => x.status === "open")!;
+    shop.decor = 0; shop.machine = 1; shop.seats = 8;
+    s.listings = []; s.proposals = [];
+    co.ledger.cash += 2_000_000_00; co.ledger.equity_capital -= 2_000_000_00;
+    return { s: applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state, id: shop.id };
+  };
+
+  it("the advisor proposes upgrades that pay, and approving does all the work", () => {
+    const { s, id } = base();
+    s.week = s.growthOfficer!.nextProposalWeek;
+    s.growthOfficer!.recent = ["found"];
+    for (let i = 0; i < 6 && !s.proposals.some((p) => p.kind === "upgrade"); i++) { s.week++; s.proposals = []; tickGrowth(s, () => {}); }
+    const p = s.proposals.find((x) => x.kind === "upgrade")!, u = p.upgrades!.find((x) => x.shopId === id)!;
+    expect(u.gain).toBeGreaterThan(0);
+    expect(p.upfront).toBe(p.upgrades!.reduce((a, x) => a + x.cost, 0));
+    expect(profitWith(s, s.shops[id]!, u)).toBeGreaterThan(profitWith(s, s.shops[id]!, {}));
+    const r = applyInstant(s, [{ type: "approveProposal", proposalId: p.id }]);
+    expect(r.warnings).toEqual([]);
+    const x = r.state.shops[id]!;
+    expect([x.machine, x.decor, x.seats]).toEqual([u.machine ?? 1, u.decor ?? 0, u.seats ?? 8]);
+    expect(r.state.entities.co1!.ledger.cash).toBe(s.entities.co1!.ledger.cash - p.upfront);
+    expect(r.state.proposals).toHaveLength(0);
+    expect(sum(r.state)).toBe(0);
+    // Changed by hand meanwhile: the old plan is off the table.
+    const own = applyInstant(s, [{ type: "refitShop", shopId: id, seats: 9 }, { type: "approveProposal", proposalId: p.id }]);
+    expect(own.state.shops[id]!.seats).toBe(9);
+    if (p.upgrades!.length === 1) expect(own.warnings).toHaveLength(1);
+  });
+
+  it("works cost what they should, need room, and halve the guests for a week", () => {
+    const { s, id } = base(), shop = s.shops[id]!, max = maxSeats(shop.sizeM2);
+    expect(refitCost(shop, { decor: 0, seats: 8, machine: 1 })).toBe(0);
+    expect(refitCost(shop, { decor: 3 })).toBeGreaterThan(refitCost(shop, { decor: 1 }));
+    expect(applyInstant(s, [{ type: "refitShop", shopId: id, seats: max + 1 }]).warnings).toHaveLength(1);
+    const r = applyInstant(s, [{ type: "refitShop", shopId: id, decor: 2 }, { type: "refitShop", shopId: id, seats: max }]);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.state.modifiers.filter((m) => m.shopId === id && m.value === 0.5)).toHaveLength(1);
+    expect(applyInstant(r.state, [{ type: "refitShop", shopId: id, decor: 1 }]).warnings).toHaveLength(1);
+  });
+
+  it("leaves a café alone that has everything, and never goes over the budget", () => {
+    const { s, id } = base(), shop = s.shops[id]!;
+    expect(bestRefit(s, shop, 78, 100_00)).toBeNull();
+    Object.assign(shop, { decor: 3, machine: 6, seats: maxSeats(shop.sizeM2) });
+    const u = bestRefit(s, shop, 78);
+    expect(u?.decor).toBeUndefined(); expect(u?.seats).toBeUndefined();
   });
 });
 
