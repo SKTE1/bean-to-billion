@@ -62,7 +62,7 @@ export const COMPANY_NEWS: readonly NewsDef[] = [
   { id: "bad_batch", tags: ["roaster", "food"], tone: -1, jump: [0.03, 0.07], bump: { cashQ: -0.03 }, head: "A bad batch at {co}", body: "Customers taste something odd. The company takes back everything from one week in {city}." },
   { id: "new_snack", tags: ["food"], tone: 1, jump: [0.03, 0.08], bump: { growth: 0.01 }, head: "Everybody eats the new hit of {co}", body: "Shops in {city} let people take two packs at most." },
   { id: "shelf_fight", tags: ["food", "drinks"], tone: -1, jump: [0.04, 0.1], bump: { sales: -0.02 }, head: "Supermarkets throw out {co}", body: "They cannot agree on the price. Until they do, the shelves stay empty." },
-  { id: "dear_stuff", tags: ["food", "drinks", "roaster"], tone: -1, jump: [0.025, 0.06], bump: { margin: -0.006 }, head: "Sugar and packs cost {co} more", body: "It cannot raise its own prices as fast, so it earns less on each pack." },
+  { id: "dear_stuff", tags: ["food", "drinks", "roaster"], tone: -1, jump: [0.025, 0.06], bump: { margin: -0.006 }, head: "Dear sugar hurts {co}", body: "It cannot raise its own prices as fast, so it earns less on each pack." },
   { id: "hot_weeks", tags: ["drinks"], tone: 1, jump: [0.03, 0.07], bump: { sales: 0.02 }, head: "Hot weeks empty the fridges of {co}", body: "The factory in {city} runs day and night." },
 
   // ───────────── Shops, fashion and beauty ─────────────
@@ -136,7 +136,7 @@ export const COMPANY_NEWS: readonly NewsDef[] = [
   { id: "orders_off", tags: ["steel", "machines", "cement"], tone: -1, jump: [0.04, 0.09], bump: { growth: -0.012 }, head: "Clients put off their orders at {co}", body: "They want to see first where the economy goes." },
   { id: "cheap_import", tags: ["steel", "cement"], tone: -1, jump: [0.03, 0.08], bump: { margin: -0.007 }, head: "Cheap steel and cement from abroad hurt {co}", body: "Full ships arrive in {city} every week." },
   { id: "lands", tags: ["aero", "sat"], tone: 1, jump: [0.05, 0.12], bump: { growth: 0.018 }, head: "Up and safely down: a perfect flight for {co}", body: "{n4-40} satellites are in the right place." },
-  { id: "explodes", tags: ["aero", "sat"], tone: -1, jump: [0.07, 0.15], bump: { cashQ: -0.06 }, head: "Rocket with goods of {co} explodes", body: "Nobody was hurt. {n4-40} satellites are gone." },
+  { id: "explodes", tags: ["aero", "sat"], tone: -1, jump: [0.07, 0.15], bump: { cashQ: -0.06 }, head: "A rocket of {co} explodes", body: "Nobody was hurt. {n4-40} satellites are gone." },
   { id: "callers_go", tags: ["phone"], tone: -1, jump: [0.03, 0.07], bump: { sales: -0.02 }, head: "{co} loses {n2-9}00,000 clients", body: "A new network is half the price." },
   { id: "factory_fire", tags: ["food", "machines", "chips", "steel", "roaster", "cars", "sheds", "drinks"], tone: -1, jump: [0.03, 0.08], bump: { sales: -0.02, cashQ: -0.03 }, head: "Fire at {co}", body: "The site in {city} is closed for {n3-12} weeks. Nobody was hurt." },
 

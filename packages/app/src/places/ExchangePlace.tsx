@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
   LISTED_SECTORS, LISTED_SEAT_FROM, NO_SEAT_CAP, dividendYield, listedSeats, listedStakes, marketCap, maxBuyShares, peRatio, quoteBuy, quoteSell,
-  range52, weekChange, weekToDate, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, type ListedCo, type ListedSector,
+  comingUp, marketMood, range52, weekChange, weekToDate, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, type Headline, type ListedCo, type ListedSector, type Upcoming,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { BoardCard } from "../components/BoardSheets";
@@ -10,8 +10,9 @@ import { MoveSlider } from "../components/MoveSlider";
 import { Logo } from "../components/OutcomeSheet";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { usd0 } from "../lib/format";
-import { Icon } from "../ui/Icon";
+import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
+import { PriceChart } from "../ui/PriceChart";
 import { LockedPlace } from "./LockedPlace";
 import { Alerts, Empty, Facts, Glance, Head, Item, Seg, Tabs, goodBad, plural, signed, usdShort } from "./parts";
 
@@ -20,18 +21,6 @@ const pct = (x: number, d = 1) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).to
 const share = (x: number) => `${(x * 100).toFixed(x > 0 && x < 0.001 ? 2 : 1)}%`;
 /** The last weeks of a price with their week numbers, for a chart. */
 const dated = (values: number[], week: number) => values.map((v, i) => [week - values.length + 1 + i, v] as const);
-
-/** A price line: min to max of the period, green if up over the period. */
-export function PriceChart({ values, height = 60 }: { values: number[]; height?: number }) {
-  if (values.length < 2) return null;
-  const w = 320, min = Math.min(...values), max = Math.max(...values), span = max - min || 1, color = values.at(-1)! >= values[0]! ? "var(--pos)" : "var(--neg)";
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(height - 3 - ((v - min) / span) * (height - 6)).toFixed(1)}`).join(" ");
-  return (
-    <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} preserveAspectRatio="none" role="img" aria-label="Price">
-      <polygon points={`0,${height} ${pts} ${w},${height}`} fill={color} opacity=".1" /><polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
 
 const Change = ({ x, d }: { x: number; d?: number }) => <span className={x >= 0 ? "pos" : "neg"}>{pct(x, d)}</span>;
 function Row({ c, mine }: { c: ListedCo; mine?: boolean }) {
@@ -47,33 +36,84 @@ function Row({ c, mine }: { c: ListedCo; mine?: boolean }) {
 }
 const Mover = ({ c }: { c: ListedCo }) => <button className="pg-mover" onClick={() => useApp.getState().open({ kind: "listed", listedId: c.id })}><Logo logo={c.logo} size={34} /><b>{c.ticker}</b><small><Change x={weekChange(c)} /></small></button>;
 
+const away = (w: number) => (w <= 0 ? "this week" : w === 1 ? "next week" : `in ${w} weeks`);
+const WAIT: Record<string, Tone> = { handshake: "gold", warning: "neg", law: "violet", hourglass: "teal", chart: "blue", world: "green", bell: "accent" };
+/** What everyone waits for, soonest first. */
+function Waiting({ items, most = 5, here }: { items: Upcoming[]; most?: number; /** On the page of the company itself. */ here?: boolean }) {
+  const week = useApp((s) => s.game)!.week, open = useApp((s) => s.open), [all, setAll] = useState(false);
+  return (
+    <div className="card lines">
+      {(all ? items : items.slice(0, most)).map((x, i) => <Item key={i} icon={x.icon} tone={WAIT[x.icon]} title={x.title} sub={<>{x.yours && !here && <span className="you-text">Your shares. </span>}{x.text}</>} right={<small className="ex-when">{away(x.week - week)}</small>} onClick={x.listedId && !here ? () => open({ kind: "listed", listedId: x.listedId! }) : undefined} />)}
+      {items.length > most && <button className="ex-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `${items.length - most} more`}</button>}
+    </div>
+  );
+}
+
+/** One headline: whose news it is, what happened, and what it did to the price. */
+function News({ h, here }: { h: Headline; /** On the page of the company itself. */ here?: boolean }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), c = h.listedId ? game.exchange!.companies[h.listedId] : undefined, mine = !!c && yourShares(game, c) > 0, Tag = c && !here ? "button" : "div";
+  return (
+    <Tag className="plain line ex-news" {...(c && !here ? { onClick: () => open({ kind: "listed", listedId: c.id }) } : {})}>
+      {!here && (h.logo ? <Logo logo={h.logo} size={36} /> : <IconTile name={h.sector ? LISTED_SECTORS[h.sector].icon : "world"} tone="blue" size={36} />)}
+      <span className="grow"><b>{h.head}</b><small className="muted">{mine && !here && <span className="you-text">Your shares. </span>}{h.body}</small></span>
+      {h.move !== undefined && Math.abs(h.move) >= 0.002 && <span className="right"><b><Change x={h.move} /></b></span>}
+    </Tag>
+  );
+}
+
+function NewsTab() {
+  const game = useApp((s) => s.game)!, ex = game.exchange!, [older, setOlder] = useState<number[]>([]);
+  const mine = (h: Headline) => (h.listedId && ex.companies[h.listedId] && yourShares(game, ex.companies[h.listedId]!) > 0 ? 1 : 0), weight = (h: Headline) => mine(h) + Math.abs(h.move ?? 0) + (h.listedId ? 0 : 0.12);
+  const weeks = [...new Set(ex.headlines.map((h) => h.week))].sort((a, b) => b - a), next = comingUp(game);
+  return (
+    <section className="stack">
+      {next.length > 0 && <><h3>Coming up</h3><Waiting items={next} most={4} /></>}
+      {weeks.map((w) => {
+        const list = ex.headlines.filter((h) => h.week === w).sort((a, b) => weight(b) - weight(a)), open = older.includes(w), n = w === weeks[0] ? 7 : 3;
+        return (
+          <div key={w} className="stack tight">
+            <h3>{w >= game.week - 1 ? "This week" : w === game.week - 2 ? "Last week" : weekToDate(w)}</h3>
+            <div className="card lines">{(open ? list : list.slice(0, n)).map((h, i) => <News key={i} h={h} />)}
+              {list.length > n && <button className="ex-more" onClick={() => setOlder(open ? older.filter((x) => x !== w) : [...older, w])}>{open ? "Show fewer" : `${list.length - n} more`}</button>}</div>
+          </div>
+        );
+      })}
+      {!weeks.length && <Empty icon="news" title="No news yet">After the first week of trading you read here what happened, and why.</Empty>}
+    </section>
+  );
+}
+
 type Sort = "value" | "move" | "yield";
 export function ExchangePlace() {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
-  const [tab, setTab] = useState<"market" | "mine">("market"), [sector, setSector] = useState<ListedSector | "all">("all"), [sort, setSort] = useState<Sort>("value");
+  const [tab, setTab] = useState<"market" | "news" | "mine">("market"), [full, setFull] = useState(false), [sector, setSector] = useState<ListedSector | "all">("all"), [sort, setSort] = useState<Sort>("value");
   const ex = game.exchange, co = game.entities[game.mainCompanyId]!, own = game.ownListing;
   if (!ex) return <LockedPlace which="exchange" subtitle="The doors open soon" when="Trading starts next week" />;
   const all = Object.values(ex.companies), stakes = listedStakes(game), idx = ex.index, now = idx.at(-1) ?? 0, year = idx.slice(-52), up = [...all].sort((a, b) => weekChange(b) - weekChange(a));
   const list = all.filter((c) => sector === "all" || c.sector === sector).sort((a, b) => (sort === "value" ? marketCap(b) - marketCap(a) : sort === "move" ? Math.abs(weekChange(b)) - Math.abs(weekChange(a)) : dividendYield(b) - dividendYield(a)));
   const pes = all.map(peRatio).filter((x) => x > 0), avgPe = pes.reduce((a, b) => a + b, 0) / Math.max(1, pes.length);
   const value = stakes.reduce((a, x) => a + x.value, 0), gain = stakes.reduce((a, x) => a + x.gain, 0), divs = all.reduce((a, c) => a + c.yourDividends, 0);
-  // Grouped by sector as long as nothing else is asked for.
-  const groups = sector === "all" && sort === "value" ? (Object.keys(LISTED_SECTORS) as ListedSector[]).map((k) => ({ k, cs: list.filter((c) => c.sector === k) })).filter((g) => g.cs.length) : null;
+  const mood = marketMood(ex), fresh = ex.headlines.filter((h) => h.week === game.week - 1).length, shown = sector !== "all" || full ? list : list.slice(0, 8);
+  const sectors = (Object.keys(LISTED_SECTORS) as ListedSector[]).map((k) => { const cs = all.filter((c) => c.sector === k); return { k, n: cs.length, ch: cs.reduce((a, c) => a + weekChange(c), 0) / Math.max(1, cs.length) }; });
   return (
     <PlaceFrame title="Stock exchange" subtitle={`${usdShort(groupMoney(game))} to invest`} icon="exchange">
-      <Tabs value={tab} onPick={setTab} options={[["market", "Market", plural(all.length, "company", "companies")], ["mine", "Your shares", stakes.length ? usdShort(value) : "none yet"]]} />
-      {tab === "market" ? <section className="stack">
+      <Tabs value={tab} onPick={setTab} options={[["market", "Market", plural(all.length, "company", "companies")], ["news", "News", fresh ? `${fresh} this week` : "quiet"], ["mine", "Your shares", stakes.length ? usdShort(value) : "none yet"]]} />
+      {tab === "news" ? <NewsTab /> : tab === "market" ? <section className="stack">
         <div className="card">
-          <div className="row between"><strong>The market</strong><small className="muted">Shares cost {avgPe.toFixed(0)}× a year's profit</small></div>
+          <div className="row between"><strong>The market</strong><span className={`ex-mood ${mood.tone}`}>{mood.label}</span></div>
           <div className="pg-price"><b>{now.toFixed(1)}</b>{idx.length > 1 && <span><Change x={now / idx.at(-2)! - 1} /> this week</span>}{year.length > 4 && <span><Change x={now / year[0]! - 1} d={0} /> in a year</span>}</div>
           <LineChart height={130} series={[{ name: "All shares together", color: "var(--teal)", points: dated(year, game.week) }]} format={(v) => v.toFixed(v % 1 ? 1 : 0)} label={weekToDate} />
+          <p className="small muted">{mood.note} Shares cost {avgPe.toFixed(0)}× a year's profit.</p>
         </div>
         <div className="pg-movers"><div><h4><Icon name="up" size={15} className="pos" /> Up most</h4><div>{up.slice(0, 3).map((c) => <Mover key={c.id} c={c} />)}</div></div><div><h4><Icon name="down" size={15} className="neg" /> Down most</h4><div>{up.slice(-3).reverse().map((c) => <Mover key={c.id} c={c} />)}</div></div></div>
         <div className="card lines"><Item icon="bell" tone="gold" title={own ? `${co.name} is listed` : `Take ${co.name} public`} sub={own ? "Your own shares, owners and board" : "Sell a part of your own company here"} right={own ? price$(own.price) : undefined} onClick={() => open({ kind: "office", dept: "owners" })} /></div>
-        <div className="chips"><button className={sector === "all" ? "on" : ""} onClick={() => setSector("all")}>All</button>{(Object.keys(LISTED_SECTORS) as ListedSector[]).map((k) => <button key={k} className={sector === k ? "on" : ""} onClick={() => setSector(k)}><Icon name={LISTED_SECTORS[k].icon} size={16} /> {LISTED_SECTORS[k].label}</button>)}</div>
+        <div className="ex-sectors">{sectors.map(({ k, n, ch }) => (
+          <button key={k} className={`${Math.abs(ch) < 0.004 ? "" : ch > 0 ? "up" : "down"} ${sector === k ? "on" : ""}`} aria-pressed={sector === k} style={{ "--k": Math.min(1, Math.abs(ch) / 0.07) } as CSSProperties} onClick={() => setSector(sector === k ? "all" : k)}>
+            <Icon name={LISTED_SECTORS[k].icon} size={22} /><b>{LISTED_SECTORS[k].label}</b><small>{n ? pct(ch) : "–"}</small>
+          </button>))}</div>
+        <h3 className="pg-sector">{sector === "all" ? "All companies" : <><Icon name={LISTED_SECTORS[sector].icon} size={19} /> {LISTED_SECTORS[sector].label}</>}{sector !== "all" && <button className="ex-clear" onClick={() => setSector("all")}>Show all</button>}</h3>
         <Seg<Sort> value={sort} onPick={setSort} options={[["value", "Biggest"], ["move", "Moved most"], ["yield", "Best dividend"]]} />
-        {groups ? groups.map(({ k, cs }) => <div key={k} className="stack tight"><h3 className="pg-sector"><Icon name={LISTED_SECTORS[k].icon} size={19} /> {LISTED_SECTORS[k].label}</h3><div className="card lines">{cs.map((c) => <Row key={c.id} c={c} />)}</div></div>)
-          : <div className="card lines">{list.map((c) => <Row key={c.id} c={c} />)}</div>}
+        <div className="card lines">{shown.map((c) => <Row key={c.id} c={c} />)}{sector === "all" && list.length > 8 && <button className="ex-more" onClick={() => setFull(!full)}>{full ? "Show fewer" : `All ${list.length} companies`}</button>}</div>
         <p className="tiny muted">You can own up to {Math.round(NO_SEAT_CAP * 100)}% of a company without a board seat. From {Math.round(LISTED_SEAT_FROM * 100)}% you get one at the next meeting, and may buy on, up to control at 50%.</p>
       </section> : <section className="stack">
         {stakes.length ? <><Glance tone="teal" items={[{ label: "Worth", value: usdShort(value), sub: plural(stakes.length, "company", "companies") }, { label: "Result", value: signed(gain), tone: goodBad(gain), sub: "against what you paid" }, { label: "Dividends", value: usdShort(divs), sub: "received so far" }]} />
@@ -119,8 +159,8 @@ function Trade({ c }: { c: ListedCo }) {
 const HOLDER: Record<string, [string, string]> = { public: ["The public", "var(--blue)"], funds: ["Funds", "var(--violet)"], founders: ["Founders", "var(--gold)"] };
 export function ListedPlace({ listedId }: { listedId: string }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), c = game.exchange?.companies[listedId], back = () => open({ kind: "exchange" });
-  if (!c) return <PlaceFrame title="Company" onBack={back}><Empty icon="exchange" title="No longer on the exchange" /></PlaceFrame>;
-  const S = LISTED_SECTORS[c.sector], yr = c.history[0] ? c.price / c.history[0] - 1 : 0, [lo, hi] = range52(c), k = yourStake(game, c), seats = listedSeats(game, c), mine = yourShares(game, c), last = c.results.at(-1), gain = mine * c.price - c.yourCost, pe = peRatio(c), y = dividendYield(c);
+  if (!c) return <PlaceFrame title="Company" onBack={back}><Empty icon="exchange" title="No longer on the exchange">It was sold, or it went under.</Empty></PlaceFrame>;
+  const S = LISTED_SECTORS[c.sector], yr = c.history[0] ? c.price / c.history[0] - 1 : 0, [lo, hi] = range52(c), k = yourStake(game, c), seats = listedSeats(game, c), mine = yourShares(game, c), last = c.results.at(-1), gain = mine * c.price - c.yourCost, pe = peRatio(c), y = dividendYield(c), st = c.story, next = comingUp(game, c.id), news = c.news.slice(0, 5);
   const holders = Object.entries(c.holders).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([h, n]) => ({ name: h === game.holdingId ? "You" : HOLDER[h]?.[0] ?? game.funds?.[h]?.name ?? h, color: h === game.holdingId ? "var(--accent)" : HOLDER[h]?.[1] ?? "var(--teal)", k: n / c.shares }));
   return (
     <PlaceFrame title={c.name} subtitle={`${c.ticker} · ${S.label}`} icon={S.icon} onBack={back}>
@@ -130,11 +170,15 @@ export function ListedPlace({ listedId }: { listedId: string }) {
           <LineChart height={150} series={[{ name: "Price of a share", color: yr >= 0 ? "var(--pos)" : "var(--neg)", points: dated(c.history, game.week) }]} format={(v) => `$${(v / 100).toFixed(v < 10000 ? 2 : 0)}`} label={weekToDate} />
           <p className="small">{c.about}</p>
         </div>
+        {st?.kind === "bid" && <Alerts list={[{ icon: "handshake", tone: "gold", title: `${st.data.buyer} offers ${price$(st.offer!)} a share`, sub: mine ? `That is ${usdShort(mine * st.offer!)} for yours, if the sale goes through. You can also sell now.` : "If the sale goes through, every owner gets that price. If not, the price falls back." }]} />}
+        {st?.kind === "rescue" && <Alerts list={[{ icon: "warning", tone: "neg", title: "It can't pay its bills", sub: `If nobody helps ${away(st.due - game.week)}, the shares are worth nothing.` }]} />}
         {mine > 0 && <><Glance tone="teal" items={[{ label: "Your part", value: share(k), sub: seats ? `${seats} of 7 seats` : "no seat yet" }, { label: "Worth", value: usdShort(mine * c.price), sub: `paid ${usdShort(c.yourCost)}` }, { label: "Result", value: signed(gain), tone: goodBad(gain), sub: `+ ${usdShort(c.yourDividends)} dividends` }]} /></>}
         {!seats && k >= LISTED_SEAT_FROM && <Alerts list={[{ icon: "vote", tone: "gold", title: "Your board seat is coming", sub: "You take it at the next meeting" }]} />}
         {k >= TAKEOVER_FROM && <Takeover c={c} />}
         {k < 1 && <Trade c={c} />}
         {seats > 0 && <BoardCard companyId={c.id} />}
+        {news.length > 0 && <><h3>In the news</h3><div className="card lines">{news.map((x, i) => <News key={i} here h={{ week: x.week, head: x.text, body: weekToDate(x.week), move: x.move }} />)}</div></>}
+        <h3>Coming up</h3><Waiting here items={next} />
         <h3>How is it doing</h3>
         <div className="card lines">
           <Item icon="tag" tone="blue" title="Whole company" sub="All shares together" right={usdShort(marketCap(c))} />

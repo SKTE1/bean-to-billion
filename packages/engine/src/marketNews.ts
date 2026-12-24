@@ -283,7 +283,7 @@ function offerFor(s: GameState, c: ListedCo, b: Buyer, premium: number, rng: Rng
   const offer = Math.round(c.price * (1 + premium)), weeks = rng.int(3, 6), jump = (offer * (1 - 0.007 * weeks - 0.008)) / c.price - 1, mine = yourShares(s, c);
   shock(s, c, jump);
   c.story = { kind: "bid", week: s.week, due: s.week + weeks, label: `Is ${c.name} sold to ${b.name}?`, data: { buyer: b.name }, offer, ...(b.id ? { buyerId: b.id } : {}) };
-  tell(s, say, c, `${b.name} bids ${fmt(offer * c.shares)} for ${c.name}`, `${fmt(offer)} a share, ${Math.round(premium * 100)}% above today's price. The owners and the competition office still have to agree.${mine ? ` For your shares you would get ${fmt(offer * mine)}.` : ""}`, jump, 10, true, { icon: "🤝", kind: "sale" });
+  tell(s, say, c, `${b.name} bids ${fmt(offer * c.shares)} for ${c.name}`, `It offers ${fmt(offer)} a share, ${Math.round(premium * 100)}% above last week's price. The owners and the competition office still have to agree.${mine ? ` For your shares you would get ${fmt(offer * mine)}.` : ""}`, jump, 10, true, { icon: "🤝", kind: "sale" });
 }
 
 function endBid(s: GameState, c: ListedCo, st: CoStory, rng: Rng, say: Say): void {
@@ -308,7 +308,7 @@ function endBid(s: GameState, c: ListedCo, st: CoStory, rng: Rng, say: Say): voi
     const co = s.entities[s.mainCompanyId]!;
     post(co, [["cash", got], ["investments", -c.yourCost], ["other_income", c.yourCost - got]]);
     const tax = payTaxNow(co);
-    paid = ` You get ${fmt(got)} for your ${(share * 100).toFixed(1)}%, ${gain >= 0 ? `${fmt(gain)} more` : `${fmt(-gain)} less`} than you paid.${tax ? ` ${fmt(tax)} of that goes to tax.` : ""}`;
+    paid = ` You get ${fmt(got)} for your ${share >= 0.001 ? `${(share * 100).toFixed(1)}%` : "shares"}, ${gain >= 0 ? `${fmt(gain)} more` : `${fmt(-gain)} less`} than you paid.${tax ? ` ${fmt(tax)} of that goes to tax.` : ""}`;
   }
   fundSellAll(s, c, offer);
   tell(s, say, c, `${c.name} is sold to ${name}`, `${fmt(total)} for the whole company. It leaves the exchange.${paid}`, offer / c.price - 1, mine ? 30 : 12, false, { icon: "🤝", kind: "sale", gone: true, ...(got ? { chip: { label: "You get", amount: got } } : {}) });
@@ -413,7 +413,7 @@ export function comingUp(s: GameState, only?: string): Upcoming[] {
     if (only && c.id !== only) continue;
     const mine = yourShares(s, c), yours = mine > 0, st = c.story;
     if (st) out.push({ week: st.due, title: st.label, listedId: c.id, yours, icon: st.kind === "bid" || st.kind === "talks" ? "handshake" : st.kind === "rescue" ? "warning" : st.kind === "court" || st.kind === "probe" ? "law" : "hourglass",
-      text: st.kind === "bid" ? `If it goes ahead, each share brings ${fmt(st.offer!)}.${mine ? ` That is ${fmt(st.offer! * mine)} for you.` : ""}` : st.kind === "rescue" ? "If nobody helps, the shares are worth nothing." : `${c.name}: good news or bad, the share will move.` });
+      text: st.kind === "bid" ? `If it goes ahead, each share brings ${fmt(st.offer!)}.${mine ? ` That is ${fmt(st.offer! * mine)} for you.` : ""}` : st.kind === "rescue" ? "If nobody helps, the shares are worth nothing." : `${c.news.find((x) => x.week === st.week)?.text ?? c.name}. That day the share jumps or falls.` });
     if (yours || only) out.push({ week: nextResults(s, c), title: `${c.name} reports its results`, text: `The market expects ${fmt(Math.round(c.expectedEps * c.shares))} of profit.`, icon: "chart", listedId: c.id, yours });
   }
   if (!only) {

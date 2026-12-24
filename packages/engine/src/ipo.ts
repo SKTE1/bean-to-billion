@@ -111,7 +111,7 @@ export function runOwnListing(s: GameState, say: Say): void {
     say(`📊 ${co.name} ${beat ? "beats" : miss ? "misses" : "meets"} expectations: ${fmt(q)} profit this quarter.`, beat ? "good" : miss ? "bad" : "neutral", {
       headline: beat ? `${co.name} beats the forecast` : miss ? `${co.name} falls short of the forecast` : `${co.name} delivers as expected`,
       body: `Profit this quarter: ${fmt(q)}, ${surprise >= 0 ? "above" : "below"} what the market expected by ${pct(Math.abs(surprise))}. The share ${beat ? "should rise" : miss ? "will feel it" : "holds steady"}.`,
-      company: co.name, logo: { icon: "☕", color: "#c8873a" }, tag: L.ticker, badge: "you", kind: "market", section: "markets", importance: 75,
+      company: co.name, logo: { icon: "☕", color: "#c8873a" }, tag: L.ticker, badge: "you", kind: "market", section: "markets", importance: 50,
     });
   }
   const fair = valuation(s).equity / co.sharesOutstanding;
@@ -121,9 +121,9 @@ export function runOwnListing(s: GameState, say: Say): void {
   L.sentiment *= 0.93;
   L.history = [...L.history, L.price].slice(-104);
   const ch = L.price / before - 1;
-  if (Math.abs(ch) >= 0.06) say(`📈 ${L.ticker} ${ch > 0 ? "jumps" : "drops"} ${pct(Math.abs(ch))}.`, ch > 0 ? "good" : "bad", {
+  if (Math.abs(ch) >= 0.09) say(`📈 ${L.ticker} ${ch > 0 ? "jumps" : "drops"} ${pct(Math.abs(ch))}.`, ch > 0 ? "good" : "bad", {
     headline: `${co.name} shares ${ch > 0 ? "jump" : "drop"} ${pct(Math.abs(ch))}`, body: `Now ${fmt(L.price)} a share; the company is worth ${fmt(ownMarketCap(s))} on the exchange.`,
-    company: co.name, logo: { icon: "☕", color: "#c8873a" }, tag: L.ticker, badge: "you", kind: "market", section: "markets", importance: 60 + Math.min(20, Math.abs(ch) * 100),
+    company: co.name, logo: { icon: "☕", color: "#c8873a" }, tag: L.ticker, badge: "you", kind: "market", section: "markets", importance: 40, move: ch,
   });
 }
 
