@@ -384,3 +384,9 @@ Append-only. Each entry: date, decision, why.
 - Selling what is left is no longer a switch: it only sells when that makes money.
 - Beans go to cold brew first, then your cafés, then sacks: from the most to the least money per kilo.
 - Old saves: the roastery gets the size its cold brew already used, so nobody loses sales.
+
+## v0.28.1 — Land for hotels, land to build on
+
+- Every plot is for one thing: a hotel, or homes, offices and shops. Before, any plot could be both, so the hotel page showed studios and boutiques and had two buy buttons.
+- Hotels only list hotel land, Properties only list land to build on, and a plot page shows only what fits. On the map hotel land has a violet pin.
+- Every city has about 2 hotel plots (in the three districts with most travellers) and 3 to build on. Old saves get both kinds.

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
-  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
+  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyReserve, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
   type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
 } from "@b2b/engine";
@@ -44,7 +44,7 @@ export function PropertyPlace() {
   const list = buildings(game), week = (b: Building) => b.history.at(-1), rent = list.reduce((a, b) => a + (week(b)?.rent ?? 0), 0), noi = list.reduce((a, b) => a + (week(b)?.noi ?? 0), 0);
   const let_ = list.filter((b) => b.status === "let"), space = let_.reduce((a, b) => a + b.m2, 0), full = space ? let_.reduce((a, b) => a + b.occupancy * b.m2, 0) / space : 0;
   const debt = e.loans.reduce((a, l) => a + l.balance, 0), room = Math.floor(mortgageRoom(game) / 100_000_00) * 100_000_00, borrow = Math.min(room, loan || Math.round(room / 200_000_00) * 100_000_00);
-  const forSale = (game.property!.listings ?? []).filter((l) => l.city === city), plots = game.landPlots.filter((p) => p.city === city);
+  const forSale = (game.property!.listings ?? []).filter((l) => l.city === city), plots = game.landPlots.filter((p) => p.city === city && !isHotelLand(p));
   const go = (b: Building) => open({ kind: "building", buildingId: b.id }), land = list.find((b) => b.status === "land"), work = list.filter((b) => b.works).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], empty = let_.filter((b) => b.occupancy < 0.75).sort((a, b) => a.occupancy - b.occupancy)[0];
   const stopped = list.find((b) => b.works?.paused);
   const alerts: (Alert | false)[] = [
@@ -71,7 +71,7 @@ export function PropertyPlace() {
       {tab === "buy" && <section className="stack">
         <h3>Buildings in {CITIES[city].name}</h3>
         {forSale.length ? <div className="card lines">{forSale.map((l) => <Item key={l.id} {...KIND_LOOK[l.kind]} title={l.address} sub={`${TIERS[l.tier].label} ${KINDS[l.kind].label.toLowerCase()} · ${m2(l.m2)}, ${pct(l.occupancy)} let`} right={usdShort(l.price)} note={`${l.weeksLeft} wk left`} onClick={() => open({ kind: "buildingListing", listingId: l.id })} />)}</div> : <p className="small muted">None right now. New ones come up every few weeks.</p>}
-        <h3>Land in {CITIES[city].name}</h3>
+        <h3>Land to build on in {CITIES[city].name}</h3>
         {plots.length ? <div className="card lines">{plots.map((p) => <Item key={p.id} icon="land" tone="green" title={p.address} sub={`${game.districts[p.districtId]?.name} · ${m2(p.sizeM2)}`} right={usdShort(p.price)} note={`${p.weeksLeft} wk left`} onClick={() => open({ kind: "plot", plotId: p.id })} />)}</div> : <p className="small muted">No plots right now.</p>}
       </section>}
       {tab === "money" && <section className="stack">

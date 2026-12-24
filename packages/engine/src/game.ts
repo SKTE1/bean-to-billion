@@ -43,7 +43,7 @@ import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuti
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
-import { createDistricts, makeApplicant, seedLand, seedListings, sizeRentFactor, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
+import { createDistricts, makeApplicant, seedLand, seedListings, sizeRentFactor, splitLand, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
 import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
@@ -350,6 +350,7 @@ export function migrateState(s: GameState): GameState {
   // From here on every feature fills in its own part.
   if (s.schemaVersion === 31) s.schemaVersion = 32;
   if (s.schemaVersion === 32) { growOldRoastery(s); s.schemaVersion = 33; }
+  if (s.schemaVersion === 33) { splitLand(s); s.schemaVersion = 34; }
   s.boardResults ??= [];
   ensureFeatures(s);
   updateCreditLine(s);

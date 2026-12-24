@@ -37,7 +37,7 @@ describe("hotel company", () => {
     s = applyInstant(s, [{ type: "foundHotels", name: "Bean Hotels", capital: 60_000_000_00 }]).state;
     expect(hotelCo(s)!.ledger.cash).toBe(60_000_000_00);
     const old = s.districts[Object.keys(s.districts).find((k) => s.districts[k]!.city === city && s.districts[k]!.kind === "old_town")!]!;
-    const plot = { ...s.landPlots[0]!, id: "plotH", sizeM2: 1200, city, districtId: old.id };
+    const plot = { ...s.landPlots[0]!, id: "plotH", sizeM2: 1200, city, districtId: old.id, bestUse: "hotel" as const };
     s.landPlots.push(plot);
     s = applyInstant(s, [{ type: "buyHotelLand", plotId: "plotH" }]).state;
     const id = Object.keys(s.hotels!)[0]!;

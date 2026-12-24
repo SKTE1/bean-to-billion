@@ -9,6 +9,7 @@ import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeat
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
 import { HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelForecast, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
 import { aiBlocked } from "./ai";
+import { isHotelLand } from "./market";
 import { expense } from "./ledger";
 import { BUILDERS, bestRefit, changesOf, upgradeStands, type ShopUpgrade } from "./refit";
 import type { Account, CityId, Entity, Fitout, GameState, GroupSector, GrowthOfficer, GrowthTier, Listing, NewsItem, Proposal, ProposalKind } from "./types";
@@ -182,9 +183,9 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
   // Hotels on land, if you run a hotel company.
   const hotelsCo = hotelCo(state);
   if (hotelsCo) {
-    for (const plot of state.landPlots.filter((x) => state.cities.includes(x.city) && !taken.has(x.id)).slice(0, 6)) {
+    for (const plot of state.landPlots.filter((x) => isHotelLand(x) && state.cities.includes(x.city) && !taken.has(x.id)).slice(0, 6)) {
       const tax = Math.round(plot.price * HOTEL_TRANSFER_TAX);
-      const stars = (plot.bestUse === "hotel" ? 4 : 3) as HotelStars;
+      const stars = (state.districts[plot.districtId]?.kind === "old_town" ? 4 : 3) as HotelStars;
       const design: HotelDesign = { stars, floors: stars === 4 ? 9 : 7, suitePct: stars === 4 ? 0.1 : 0.05, facilities: [...STARS[stars].expects] };
       const f = hotelForecast(state, { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + tax }, design);
       const weekly = Math.round((f.gopYear - f.taxYear) / 52);

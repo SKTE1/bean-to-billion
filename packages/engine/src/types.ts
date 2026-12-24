@@ -20,7 +20,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 33;
+export const SCHEMA_VERSION = 34;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -202,6 +202,7 @@ export interface LandPlot {
   address: string;
   sizeM2: number;
   price: Cents;
+  /** What it is for: "hotel" is land for hotels only; on all other land you build homes, offices or shops, and this suits it best. */
   bestUse: BestUse;
   weeksLeft: number;
 }

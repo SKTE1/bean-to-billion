@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  CITY_ORDER, trailing, aiValue, diningValue, hotelsValue, propertyValue, aiBlocked, aiCandidates, aiCo, buildings, diningBlocked, diningCo, hotelCo, hotelForecast, hotels, hotelsBlocked, maxRestaurantSeats, propertyBlocked, propertyCo, restaurantCost, restaurants, RESTAURANT_MIN_M2, RESEARCH, settleOffer, suitsToAnswer, RESEARCH_IDS, forecastShop, hasDept, hasExec, hqCity, officeIn, researchBlocked, bestRoastUpgrade, roasteryBuildCost, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, newGame, valuation, growthWeeklyCost,
+  CITY_ORDER, trailing, aiValue, diningValue, hotelsValue, propertyValue, aiBlocked, aiCandidates, aiCo, buildings, diningBlocked, diningCo, hotelCo, hotelForecast, hotels, hotelsBlocked, maxRestaurantSeats, propertyBlocked, propertyCo, restaurantCost, restaurants, RESTAURANT_MIN_M2, RESEARCH, settleOffer, suitsToAnswer, RESEARCH_IDS, forecastShop, hasDept, hasExec, hqCity, officeIn, researchBlocked, bestRoastUpgrade, isHotelLand, roasteryBuildCost, loanOffer, maxSeats, openingCost, resolveWeek, rivalCount, newGame, valuation, growthWeeklyCost,
   type CityId, type Decision, type HotelDesign, type Fitout, type GameState, type Listing,
 } from "../src";
 import { founderHires } from "./helpers";
@@ -146,7 +146,7 @@ function sectorBot(s: GameState, value: number): Decision[] {
       else if (best.f.yieldPct > 0.05 && spare > best.f.total * 0.4) out.push({ type: "fundHotels", amount: Math.ceil(best.f.total * 0.4 / 1_000_000_00) * 1_000_000_00 });
     }
     if (s.week % 8 === 0 && hotels(s).filter((x) => x.status !== "closed").length < 15 && !hotels(s).some((x) => x.status === "land")) {
-      const opts = s.landPlots.filter((p) => p.sizeM2 >= 800 && p.price < hco.ledger.cash * 0.5).map((p) => ({ p, y: Math.max(...HOTEL_DESIGNS.map((d) => hotelForecast(s, { city: p.city, districtId: p.districtId, landM2: p.sizeM2, landCost: p.price }, d).yieldPct)) })).sort((a, b) => b.y - a.y);
+      const opts = s.landPlots.filter((p) => isHotelLand(p) && p.sizeM2 >= 800 && p.price < hco.ledger.cash * 0.5).map((p) => ({ p, y: Math.max(...HOTEL_DESIGNS.map((d) => hotelForecast(s, { city: p.city, districtId: p.districtId, landM2: p.sizeM2, landCost: p.price }, d).yieldPct)) })).sort((a, b) => b.y - a.y);
       if (opts[0] && opts[0].y > 0.065) out.push({ type: "buyHotelLand", plotId: opts[0].p.id });
       else if (spare > 10_000_000_00) out.push({ type: "fundHotels", amount: Math.floor(spare * 0.6 / 1_000_000_00) * 1_000_000_00 });
     }

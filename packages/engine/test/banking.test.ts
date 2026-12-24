@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, applyInstant, departmentWeeklyCost, LOAN_TERMS, hasDept, loanOffer, openCity, newGame, updateCreditLine, resolveWeek, type GameState } from "../src";
+import { ACCOUNTS, applyInstant, departmentWeeklyCost, LOAN_TERMS, hasDept, isHotelLand, loanOffer, migrateState, openCity, newGame, updateCreditLine, resolveWeek, type GameState } from "../src";
 
 const fresh = () => newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "C" });
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -81,10 +81,32 @@ describe("land plots", () => {
     expect(s.landPlots.length).toBeGreaterThan(0);
     for (const p of s.landPlots) {
       const kind = s.districts[p.districtId]!.kind;
-      if (kind === "business") expect(p.bestUse).toBe("office");
-      if (kind === "shopping") expect(p.bestUse).toBe("mall");
+      if (!isHotelLand(p) && kind === "business") expect(p.bestUse).toBe("office");
+      if (!isHotelLand(p) && kind === "shopping") expect(p.bestUse).toBe("mall");
       expect(p.price).toBeGreaterThan(0);
     }
+  });
+
+  it("are for a hotel or for building, never both, and every city has the two kinds", () => {
+    let s = applyInstant(fresh(), [{ type: "enterCity", city: "madrid" }]).state;
+    for (const city of s.cities) for (const hotel of [true, false]) expect(s.landPlots.some((p) => p.city === city && isHotelLand(p) === hotel)).toBe(true);
+    s.entities.co1!.ledger.cash += 900_000_000_00; s.entities.co1!.ledger.equity_capital -= 900_000_000_00;
+    s = applyInstant(s, [{ type: "foundHotels", name: "H", capital: 200_000_000_00 }, { type: "foundProperty", name: "P", capital: 200_000_000_00 }]).state;
+    const forHotel = s.landPlots.find(isHotelLand)!, forHomes = s.landPlots.find((p) => !isHotelLand(p))!;
+    expect(applyInstant(s, [{ type: "buyLand", plotId: forHotel.id }]).warnings[0]).toMatch(/for a hotel/);
+    expect(applyInstant(s, [{ type: "buyHotelLand", plotId: forHomes.id }]).warnings[0]).toMatch(/can't build a hotel/);
+    expect(applyInstant(s, [{ type: "buyLand", plotId: forHomes.id }, { type: "buyHotelLand", plotId: forHotel.id }]).warnings).toEqual([]);
+  });
+
+  it("old games get both kinds, and a plan for a hotel keeps its plot", () => {
+    const s = fresh();
+    s.landPlots = s.landPlots.filter((p) => !isHotelLand(p)).slice(0, 2);
+    s.proposals = [{ id: "pr1", kind: "hotel", plotId: s.landPlots[1]!.id } as never];
+    s.schemaVersion = 33 as never;
+    const up = migrateState(s);
+    expect(isHotelLand(up.landPlots.find((p) => p.id === s.landPlots[1]!.id)!)).toBe(true);
+    expect(up.landPlots.filter(isHotelLand).length).toBe(2);
+    expect(up.landPlots.filter((p) => !isHotelLand(p)).length).toBe(3);
   });
 });
 
