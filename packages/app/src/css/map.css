@@ -34,7 +34,7 @@
 .mk.prime { --p: var(--butter); --i: #4a3208; }
 /* The buildings you visit most: large, and each with a colour of its own. What you own in your own colour has a gold edge. */
 .k-site { --size: 48px; --r: 14px; --p: #6b5a4c; --i: #fffaf2; }
-.s-office { --p: #a8432f; } .s-bank { --p: #22599b; } .s-exchange { --p: #1b7a55; } .s-hub { --p: #d2691e; } .s-ai { --p: #4b45b8; } .s-fund { --p: #8a6410; } .s-law { --p: #51606e; } .s-dining { --p: #b83a62; } .s-property { --p: #2b7f8c; } .s-hotels { --p: #7a4b8f; }
+.s-office { --p: #a8432f; } .s-bank { --p: #22599b; } .s-exchange { --p: #1b7a55; } .s-hub { --p: #d2691e; } .s-ai { --p: #4b45b8; } .s-fund { --p: #8a6410; } .s-law { --p: #51606e; } .s-dining { --p: #b83a62; } .s-property { --p: #2b7f8c; } .s-hotels { --p: #7a4b8f; } .s-roastery { --p: #7b4a26; }
 .k-site.own { --ring: #ffd36b; }
 /* Sights: the shape of an arch. */
 .k-sight { --size: 42px; --p: var(--violet); }
@@ -63,7 +63,7 @@
 .mk[data-form="full"] .mk-trend, .mk[data-form="full"] .mk-weeks { display: none; }
 .mk-plate:has(.mk-weeks) { background: repeating-linear-gradient(135deg, var(--p) 0 5px, color-mix(in srgb, var(--p) 78%, #fff) 5px 10px); }
 .mk-badge { position: absolute; top: -8px; right: -8px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; border: 2px solid var(--ring); background: #cf352d; color: #fffaf2; font-style: normal; font-size: 11px; font-weight: 800; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums; }
-.mk[data-form="dot"] .mk-badge { display: none; }
+.mk[data-form="dot"] :is(.mk-badge, .mk-trend, .mk-weeks) { display: none; }
 
 .mk[data-off] .mk-body { opacity: 0; transform: scale(.6); } .mk[data-off] .mk-point, .mk[data-off]::before { opacity: 0; }
 .mk[data-down] .mk-body { transform: scale(.9); filter: brightness(.94); }
@@ -114,13 +114,17 @@
 .map-tool { width: 46px; padding: 0; display: grid; place-items: center; transition: transform .1s ease; } .map-tool:active { transform: scale(.93); }
 .map-lens { display: flex; align-items: stretch; background: var(--accent); color: var(--accent-text); }
 .map-lens button { border: 0; background: none; color: inherit; font: inherit; font-size: 14px; display: flex; align-items: center; gap: 7px; min-width: 44px; justify-content: center; padding: 0 12px 0 4px; } .map-lens button:first-child { padding: 0 4px 0 14px; }
-.map-filter { width: 208px; padding: 6px; border-radius: 20px; background: var(--float); box-shadow: var(--float-shadow); transform-origin: 100% 100%; animation: menuIn .2s cubic-bezier(.2, .9, .3, 1.1) both; }
-.map-filter button { width: 100%; min-height: 46px; padding: 0 12px 0 7px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; }
-.map-filter button b { flex: 1; font-size: 15px; font-weight: 650; } .map-filter button small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.map-filter button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); } .map-filter button:active { background: var(--surface-2); }
-.swatch-pin { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 10px; background: var(--surface-2); color: var(--text); }
-.swatch-pin.f-mine { background: var(--accent); color: var(--accent-text); } .swatch-pin.f-offers { background: var(--green); color: var(--surface); border-radius: 50%; }
-.swatch-pin.f-sights { background: var(--violet); color: var(--surface); border-radius: 15px 15px 8px 8px; }
+/* Find a place: every kind of building with the colour of its marker. */
+.map-find { width: min(364px, calc(100vw - 24px)); max-height: calc(100vh - max(var(--sat), 20px) - max(var(--sab), 8px) - 220px); overflow-y: auto; padding: 4px 10px 12px; border-radius: 22px; background: var(--float); box-shadow: var(--float-shadow); transform-origin: 100% 100%; animation: menuIn .2s cubic-bezier(.2, .9, .3, 1.1) both; }
+.map-find h3 { margin: 10px 6px 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.find-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+.find-grid button { min-width: 0; min-height: 68px; padding: 5px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; }
+.find-grid button b { width: 100%; font-size: 11px; font-weight: 650; letter-spacing: -.025em; line-height: 1.12; text-align: center; }
+.find-grid button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); } .find-grid button:active { background: var(--surface-2); } .find-grid button:disabled { opacity: .38; }
+.map-find { --p: var(--accent); --i: #fffaf2; }
+.find-icon { position: relative; flex: 0 0 38px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--p); color: var(--i); }
+.find-icon { --size: 38px; } .find-icon.k-mine { --i: var(--accent-text); } .find-icon.k-rival { --p: #6b5a4c; } .find-icon.own { box-shadow: 0 0 0 2.5px #ffd36b; }
+.find-icon i { position: absolute; top: -5px; right: -7px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--text); color: var(--surface); font-style: normal; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
 @keyframes menuIn { from { opacity: 0; transform: scale(.85) translateY(10px); } }
 
 /* ── The list that stands in for the map when there is no 3D. ── */

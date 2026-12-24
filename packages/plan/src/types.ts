@@ -11,7 +11,7 @@ export type PlanCity =
   | "lisbon" | "madrid" | "brussels" | "osaka" | "dubai" | "paris" | "sydney" | "london" | "los_angeles" | "new_york";
 export type PlanDistrict = "old_town" | "business" | "university" | "residential" | "shopping";
 /** Fixed places of the player's company and the city's institutions. */
-export type SiteId = "office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property" | "hotels" | "ai";
+export type SiteId = "office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property" | "hotels" | "ai" | "roastery";
 
 /** A point on the ground: [x, z] in world units (or [u, v] where a field says so). */
 export type Vec = readonly [number, number];

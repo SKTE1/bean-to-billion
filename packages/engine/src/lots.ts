@@ -63,7 +63,7 @@ export function ensureLots(s: GameState): void {
     const { p } = spot, u = used.get(p.city) ?? used.set(p.city, new Set()).get(p.city)!;
     const lot = p.lot && !u.has(p.lot) ? lotById(p.city, p.lot) : undefined;
     // Older saves have places beyond the edge of the map, where nobody can see them: they move.
-    if (lot && onMap(planFor(p.city), lot)) u.add(lot.id);
+    if (lot && !lot.site && onMap(planFor(p.city), lot)) u.add(lot.id);
     else missing.push(spot);
   }
   for (const { p, need, want } of missing) {
