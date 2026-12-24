@@ -5,6 +5,8 @@ import {
 } from "@b2b/engine";
 import { useApp, type Department } from "../store";
 import { OfficeFloor } from "../components/OfficeFloor";
+import { TowerLobby, TowerRoof } from "../components/OfficeParts";
+import { CityButton } from "./office/CityButton";
 import { usd0 } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
@@ -26,11 +28,9 @@ export function FloorsDept({ city, highlight }: { city: CityId; highlight?: Depa
   const total = here ? here.floors.reduce((a, f) => a + rent + (f.team ? teamCost(game, f.dept, city, f.team.size - f.team.away, f.team.pay) : 0), 0) : 0;
   return (
     <section className="stack">
-      {cities.length > 1 && <div className="chips" role="group" aria-label="City">{cities.map((c) => (
-        <button key={c} className={c === city ? "on" : ""} aria-pressed={c === city} onClick={() => go(c)}><span aria-hidden>{CITIES[c].flag}</span> {CITIES[c].name}{officeIn(game, c) && <small>{officeIn(game, c)!.floors.length}</small>}</button>
-      ))}</div>}
+      <CityButton cities={cities} city={city} onPick={go} line={(c) => { const n = officeIn(game, c)?.floors.length ?? 0; return n ? `${n} floor${n === 1 ? "" : "s"}${c === hq ? ", head office" : ""}` : "No office yet"; }} />
       <div className="tower">
-        <svg className="tower-roof" viewBox="0 0 360 46" aria-hidden><path d="M70 46V22h54v24M236 46V30h70v16" fill="var(--of-side)" /><path d="M78 28h38M78 34h38M78 40h38" stroke="var(--of-line)" strokeWidth={2} /><path d="M180 46V8" stroke="var(--of-line)" strokeWidth={3} /><path d="M181.500 8c10-4 16 5 27 1v13c-11 4-17-5-27-1z" fill="var(--accent)" /><path d="M246 30v-7a6 6 0 0 1 12 0v7M282 30l4-14h8l4 14" fill="var(--of-line)" /><path d="M0 40h360v6H0z" fill="var(--of-line)" /></svg>
+        <TowerRoof />
         <div className="tower-body">
           {STACK.map((d) => {
             const f = here?.floors.find((x) => x.dept === d), t = f?.team, isOpen = shown === d;
@@ -55,7 +55,7 @@ export function FloorsDept({ city, highlight }: { city: CityId; highlight?: Depa
             );
           })}
         </div>
-        <svg className="tower-lobby" viewBox="0 0 360 50" aria-hidden><path d="M8 0h344v44H8z" fill="var(--of-side)" /><path d="M26 10h96v34H26zM238 10h96v34h-96z" fill="var(--of-glass)" /><path d="M58 10v34M90 10v34M270 10v34M302 10v34" stroke="var(--of-side)" strokeWidth={3} /><path d="M146 44V8h68v36z" fill="var(--of-line)" /><path d="M151 44V13h27.500v31zM181.500 44V13H209v31z" fill="var(--of-glass)" /><path d="M136 8q44-15 88 0z" fill="var(--accent)" /><path d="M0 44h360v6H0z" fill="var(--of-ground)" /><path d="M10 44v-8M350 44v-8" stroke="var(--of-wood)" strokeWidth={3} /><circle cx={10} cy={30} r={10} fill="var(--green)" /><circle cx={350} cy={30} r={10} fill="var(--green)" /></svg>
+        <TowerLobby />
       </div>
       <div className="card">
         <div className="row between"><strong>{here ? here.address : `No office in ${CITIES[city].name} yet`}</strong>{here && <span className={`badge ${hq === city ? "gold" : "quiet"}`}>{hq === city ? "Head office" : "Regional office"}</span>}</div>

@@ -1,26 +1,8 @@
 import type { Department } from "@b2b/engine";
 import { useId } from "react";
+import { Desk } from "./OfficeParts";
 
-const SKIN = ["#f6cda8", "#bd8154", "#ecb98c", "#96603c", "#fbdcc2", "#d9a074"], HAIR = ["#3d2c26", "#94552f", "#2b2523", "#c98b4a", "#59392a", "#8f8b8a"];
 const TONE: Record<Department, string> = { finance: "blue", marketing: "rose", hr: "green" };
-
-/** Somebody at a desk; an empty chair when they left. */
-function Desk({ x, i, tone, away }: { x: number; i: number; tone: string; away: boolean }) {
-  const cloth = `color-mix(in srgb, var(--${tone}) ${[78, 52, 92, 64][i % 4]}%, ${i % 3 ? "#f3dcb8" : "#8a6a58"})`;
-  return (
-    <g transform={`translate(${x} 0)`}>
-      <path d="M-5.5 53v13M-5.5 60h8" stroke="var(--of-chair)" strokeWidth={2.4} strokeLinecap="round" fill="none" />
-      {!away && <>
-        <path d="M-5 64V55.500c0-3.600 2-5.300 4.600-5.300s4.600 1.700 4.600 5.300V64z" fill={cloth} />
-        <circle cx={-.2} cy={44.800} r={4.500} fill={SKIN[(i * 5 + 1) % 6]} />
-        <path d={i % 2 ? "M-5 46.500c-1-5.500 1.500-7.600 4.800-7.600s5 1.900 4.500 4.300c-2.700.5-5.500-.1-6.500-1.200-.4 1.900-1.400 3.200-2.800 4.500z" : "M-5.200 50c-1.200-7.500.8-11 5-11s5.200 2.600 4.600 4.900c-3 .3-5-.2-6.100-1.100.2 3-.9 5.700-3.500 7.200z"} fill={HAIR[(i * 7 + 2) % 6]} />
-        <path d="M1.500 55.500l6 1.600" stroke={cloth} strokeWidth={2.600} strokeLinecap="round" />
-      </>}
-      <rect x={3} y={58.500} width={14} height={2.400} rx={1} fill="var(--of-wood)" /><path d="M15 61v13M5 61v13" stroke="var(--of-wood)" strokeWidth={1.600} />
-      <rect x={9.500} y={48.500} width={2.400} height={8.500} rx={1} fill="var(--of-screen)" /><path d="M8 58.500h6" stroke="var(--of-screen)" strokeWidth={1.500} />
-    </g>
-  );
-}
 
 /** What hangs on the wall and stands around tells the departments apart. */
 function Things({ dept, tone }: { dept: Department; tone: string }) {
