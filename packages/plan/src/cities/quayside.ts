@@ -39,7 +39,7 @@ export function streetLines(d: PlanDraft, axis: "x" | "z"): { at: number; w: num
 export function cutStreet(d: PlanDraft, axis: "x" | "z", at: number, from: number, to: number): void {
   const k = axis === "x" ? 0 : 1, o = 1 - k;
   for (const r of d.roads.filter((q) => (q.kind === "street" || q.kind === "avenue") && q.pts[0]![k] === q.pts[1]![k] && Math.abs(q.pts[0]![k] - at) < 0.3)) {
-    const a = r.pts[0]![o], b = r.pts[1]![o];
+    const a = r.pts[0]![o]!, b = r.pts[1]![o]!;
     if (a >= to || b <= from) continue;
     const piece = (s: number, e: number) => { if (e - s > 1.5) d.roads.push({ ...r, pts: (k ? [[s, r.pts[0]![1]], [e, r.pts[0]![1]]] : [[r.pts[0]![0], s], [r.pts[0]![0], e]]) as Vec[] }); };
     piece(a, from); piece(to, b);
