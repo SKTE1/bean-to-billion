@@ -363,6 +363,8 @@ export function migrateState(s: GameState): GameState {
     if (s.ai) s.aiMarketFloor = oldAiMarket(s.week);
     s.schemaVersion = 36;
   }
+  // Franchise, supermarkets, the rich list and new goals start empty; `ensureGoals` counts what is already done.
+  if (s.schemaVersion === 36) s.schemaVersion = 37;
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { CITIES, START_YEAR, type CityId, type GameState, type Story, type StorySection, type WeekReport } from "@b2b/engine";
 import { usd } from "../../lib/format";
 import { useTheme } from "../../lib/settings";
+import { useApp } from "../../store";
 import { Art } from "../../ui/Art";
 import { Icon } from "../../ui/Icon";
 import { PriceChart } from "../../ui/PriceChart";
@@ -37,6 +38,7 @@ export function Paper({ game, report }: { game: GameState; report: WeekReport })
   const local = report.news.filter((n) => n.scope === "world").map((n) => ({ text: n.text, city: game.cities.find((c) => n.text.includes(CITIES[c].name)) })).find((x) => x.city);
   const city: CityId = local?.city ?? game.cities[report.week % game.cities.length] ?? game.startCity;
   const tabs = SECTIONS.filter((t) => t.id === "top" || stories.some((s) => s.section === t.id));
+  const setSheet = useApp((s) => s.setSheet), close = useApp((s) => s.closeWeekReport);
   const target = (s: Story) => (s.startupId && game.startups?.[s.startupId] ? { kind: "startup" as const, startupId: s.startupId } : s.listedId && game.exchange?.companies[s.listedId] ? { kind: "listed" as const, listedId: s.listedId } : null);
   // A story about shares comes with their price: of the company, or of all shares together.
   const line = (s: Story) => {
@@ -45,9 +47,9 @@ export function Paper({ game, report }: { game: GameState; report: WeekReport })
     return { values, text: c ? `${c.name}: from ${usd(values[0]!)} to ${usd(values.at(-1)!)} a share in ${values.length} weeks.` : `All shares together, the last ${values.length} weeks.` };
   };
   const article = (s: Story, k: number, first: boolean) => {
-    const to = target(s), Tag = to ? "button" : "div";
+    const to = target(s), rich = s.tag === "Rich list", Tag = to || rich ? "button" : "div";
     return (
-      <Tag key={k} className={first ? "tdr-lead" : "tdr-story"} {...(to ? { onClick: () => go(to) } : {})}>
+      <Tag key={k} className={first ? "tdr-lead" : "tdr-story"} {...(rich ? { onClick: () => { close(); setSheet({ kind: "rich" }); } } : to ? { onClick: () => go(to) } : {})}>
         <span className="tdr-kick">{!first && <Logo logo={s.logo} size={24} />}{s.badge ? <em>{BADGE[s.badge]}</em> : null}{s.tag ?? (first && s.badge ? "" : SECTIONS.find((x) => x.id === s.section)?.label)}{!!s.move && Math.abs(s.move) >= 0.002 && <Move x={s.move} />}</span>
         <b>{s.headline}</b>
         {first && line(s) ? <span className="tdr-price"><PriceChart values={line(s)!.values} height={88} /><i>{line(s)!.text}</i></span>

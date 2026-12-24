@@ -11,6 +11,7 @@ import { CSuiteDept } from "./CSuiteDept";
 import { ResearchDept } from "./ResearchDept";
 import { SupplyDept } from "./SupplyDept";
 import { OwnersDept } from "./OwnersDept";
+import { FranchiseDept } from "./FranchiseDept";
 import { FloorsDept } from "./FloorsDept";
 import { House, Neighbours } from "./office/House";
 import { HrDept } from "./office/HrDept";
@@ -47,6 +48,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
       {show === "rnd" && <ResearchDept />}
       {show === "supply" && <SupplyDept />}
       {show === "owners" && <OwnersDept />}
+      {show === "franchise" && <FranchiseDept />}
       {show === "finance" && <FinanceTab />}
       {show === "marketing" && <MarketingDept />}
       {show === "hr" && <HrDept />}

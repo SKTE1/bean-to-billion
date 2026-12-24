@@ -121,7 +121,7 @@ export function partnerSales(s: GameState, p: Pick<Partner, "city" | "skill">): 
 export const partnerKeeps = (skill: number, fee: number, support: SupportLevel): number => 0.16 + 0.1 * (skill - 0.5) + support * 0.008 - fee;
 /** Where their mood goes with this fee and this help, 0..1. */
 export const partnerMood = (skill: number, fee: number, support: SupportLevel): number =>
-  Math.max(0, Math.min(1, 0.5 + (partnerKeeps(skill, fee, support) - 0.08) * 9 + SUPPORT[support].happy));
+  Math.max(0, Math.min(1, 0.5 + (partnerKeeps(skill, fee, support) - 0.098) * 14 + SUPPORT[support].happy));
 
 /** Cafés with your name in a city, open or on the way. */
 const inCity = (f: FranchiseState, c: FranchiseCityId) => f.partners.reduce((a, p) => a + (p.city === c ? p.open + (p.building?.n ?? 0) : 0), 0);

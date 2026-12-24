@@ -1,10 +1,10 @@
-import { monumentsResult, buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+import { useMemo } from "react";
+import { monumentsResult, buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, richView, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
 import { SheetBar } from "./SheetBar";
 import { useApp } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
 import { Icon, IconTile } from "../ui/Icon";
-import { Portrait } from "../ui/Portrait";
 import { Logo } from "./OutcomeSheet";
 
 const COLORS = ["var(--accent)", "var(--teal)", "var(--butter)", "var(--violet)", "var(--rose)", "var(--blue)"];
@@ -28,25 +28,12 @@ function Donut({ parts }: { parts: { label: string; value: number }[] }) {
   );
 }
 
-const FIRST = ["Aurelio", "Bettina", "Cyrus", "Dagny", "Emeric", "Fenna", "Gideon", "Hollis", "Imara", "Jules", "Katya", "Lorcan", "Mireille", "Nikolai", "Odile", "Pascal", "Quinn", "Rosalind", "Soren", "Tamsin"];
-const LAST = ["Achterberg", "Blackwood", "Castellane", "Drummond", "Esterházy", "Falkenrath", "Greystone", "Harrow", "Ivanova", "Juniper", "Kestrel", "Lindqvist", "Montclair", "Northcote", "Ostrander", "Pemberton", "Quillfeather", "Ravenscroft", "Sallow", "Thornbury"];
-/** 300 fictional fortunes from about $180B down to $1.2B. */
-const RICH = Array.from({ length: 300 }, (_, i) => ({
-  name: `${FIRST[(i * 7) % FIRST.length]} ${LAST[(i * 13 + 3) % LAST.length]}`,
-  worth: Math.round(18_000_000_000_000 * Math.pow(1_200 / 180_000, i / 299)),
-}));
-
-function RichList({ worth }: { worth: number }) {
-  const rank = RICH.findIndex((r) => worth > r.worth);
-  const gap = RICH[299]!.worth - worth;
+/** Your place among the richest people; the whole list is a page of its own. */
+function RichList() {
+  const game = useApp((s) => s.game)!, v = useMemo(() => richView(game), [game]), set = useApp((s) => s.setSheet), last = v.full.at(-1)!.worth;
   return (
-    <>
-      <h3>Rich list</h3>
-      <div className="card lines">
-        <div className="line"><IconTile name="trophy" tone="gold" /><span className="grow">{rank === -1 ? <><b>Not in the top 300 yet</b><small className="muted">{usdShort(gap)} more to get in</small></> : <><b>You are number {rank + 1}</b><small className="muted">of the 300 richest</small></>}</span></div>
-        {RICH.slice(0, 3).map((r, i) => <div key={r.name} className="line"><span className="rank">{i + 1}</span><Portrait name={r.name} role="investor" size={36} /><span className="grow"><b>{r.name}</b></span><b>{usdShort(r.worth)}</b></div>)}
-      </div>
-    </>
+    <button className="menu-item" onClick={() => set({ kind: "rich" })}><IconTile name="crown" tone="gold" />
+      <span className="wr-mid"><b>{v.rank ? `Number ${v.rank} on the rich list` : "Rich list"}</b><small>{v.rank === 1 ? "Nobody has more than you" : v.rank && v.above ? `${usdShort(v.gap)} more to pass ${v.above.name}` : `${usdShort(last - v.worth)} more to get on it`}</small></span><Icon name="next" size={18} className="chev" /></button>
   );
 }
 
@@ -100,6 +87,7 @@ export function NetWorthSheet() {
           </div>
         </div>
         {hist.length >= 3 && <div className="card"><span className="small muted">The last {Math.min(hist.length, 104)} weeks</span><Sparkline values={hist.map((h) => h.total)} /></div>}
+        <RichList />
         <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "stats" })}><IconTile name="chart" tone="blue" /><b className="grow">Statistics and timeline</b><Icon name="next" size={18} className="chev" /></button>
 
         <h3>Your companies</h3>
@@ -153,7 +141,6 @@ export function NetWorthSheet() {
             <small className="tiny muted"><Icon name="lock" size={14} /> Locked until an exit</small>
           </button>
         ))}
-        <RichList worth={total} />
       </div>
     </div>
   );

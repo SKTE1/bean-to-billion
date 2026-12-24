@@ -72,7 +72,7 @@ const usd = (c: Cents) => { const d = c / 100; return d >= 1e9 ? `$${(d / 1e9).t
 export function tickRich(s: GameState, say: Say): void {
   if (s.week % MONTH !== MONTH - 1) return;
   const list = richList(s), old = richList(s, Math.max(0, s.week - MONTH)), worth = netWorth(s), rank = rankOn(list, worth), was = s.rich?.rank ?? null, best = s.rich?.best ?? null;
-  const top = `At the top: ${list.slice(0, 3).map((p) => `${p.name} with ${usd(p.worth)}`).join(", ")}.`, above = rank ? list[rank - 2] : undefined;
+  const top = `At the top: ${list[0]!.name} with ${usd(list[0]!.worth)}.`, above = rank ? list[rank - 2] : undefined;
   const you = rank === 1 ? "Nobody has more than you." : rank ? `You are number ${rank}${above ? `, right behind ${above.name} (${above.from})` : ""}.` : worth >= cents(5_000_000) ? `You need ${usd(list.at(-1)!.worth - worth)} more to get on it.` : "";
   const mark = rank && [1, 10, 50, 100, 250, RICH_SIZE].find((m) => rank <= m && (best === null || best > m));
   const story = { section: "world" as const, kind: "market" as const, tag: "Rich list", company: s.companyName };

@@ -1,4 +1,4 @@
-import { EXEC_ROLES, RESEARCH, execLocked, hasDept, inboxItems, stakeOf, type GameState } from "@b2b/engine";
+import { EXEC_ROLES, RESEARCH, execLocked, franchiseBlocked, partnerCafes, hasDept, inboxItems, stakeOf, type GameState } from "@b2b/engine";
 import { groupMoney } from "@b2b/engine";
 import type { Department } from "../../store";
 import { pct, usdShort } from "../../lib/format";
@@ -24,7 +24,8 @@ export function floorsOf(g: GameState): Floor[] {
   return [
     { ...floor("desk", "Your desk", today ? `${some(today, "thing")} wait${today === 1 ? "s" : ""} for you` : shops.length ? "All quiet today" : "Find your first café", [room("today", "Your desk", "clipboard", "What needs you today", "", today)]), waits: today },
     floor("people", "People", noExec && !hasDept(g, "hr") ? execFact : chiefs ? `${some(chiefs, "chief")}, ${some(staff, "barista")}` : `${some(staff, "barista")}, no chiefs yet`, [
-      room("csuite", "C-suite", "suit", "The chiefs who take work off your hands", execFact, chiefs, !!noExec), team("hr", "HR", "team", "Everyone who works for you", some(staff, "barista"))]),
+      room("csuite", "C-suite", "suit", "The chiefs who take work off your hands", execFact, chiefs, !!noExec), team("hr", "HR", "team", "Everyone who works for you", some(staff, "barista")),
+      room("franchise", "Franchise", "handshake", "Others who run cafés under your name", g.franchise ? some(partnerCafes(g), "café") : franchiseBlocked(g) ? "Opens with 10 cafés" : "Ready to start", g.franchise ? 2 : 1, !g.franchise && !!franchiseBlocked(g))]),
     floor("growth", "Growth", plans ? `${some(plans, "plan")} wait${plans === 1 ? "s" : ""} for you` : g.growthOfficer ? "Your scout is out" : "Hire an advisor", [
       room("growth", "Plans", "map", "New places, found by your advisor", plans ? some(plans, "plan") : g.growthOfficer ? "Scouting" : "No advisor", g.growthOfficer ? 1 : 0),
       room("rnd", "R&D", "flask", "What your company learns", cur ? `${some(cur.weeksLeft, "week")} to go` : `${Object.keys(g.research?.done ?? {}).length} of ${Object.keys(RESEARCH).length} done`),
