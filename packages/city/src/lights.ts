@@ -22,12 +22,13 @@ export class Lights {
   apply(theme: Theme, st: CityStyle, u: CityUniforms): void {
     const night = theme === "dark";
     u.uNight.value = night ? 1 : 0;
-    this.sun.color.set(night ? "#8fa8e0" : st.sun); this.sun.intensity = night ? 0.75 : 3;
-    this.sky.color.set(night ? "#4a5c98" : "#cfe2ff"); this.sky.groundColor.set(night ? "#2c2a4a" : "#ecd6b8"); this.sky.intensity = night ? 1.15 : 1.9;
-    this.fill.color.set(night ? "#5b6fb5" : "#ffe0bd"); this.fill.intensity = night ? 0.35 : 0.75;
-    u.uSky.value.set(night ? "#2c3a66" : st.sky);
+    this.sun.color.set(night ? "#a8c6ff" : st.sun); this.sun.intensity = night ? 0.95 : 3;
+    this.sky.color.set(night ? "#6a8fd8" : "#cfe2ff"); this.sky.groundColor.set(night ? "#3c4a80" : "#ecd6b8"); this.sky.intensity = night ? 1.15 : 1.9;
+    this.fill.color.set(night ? "#7f8fe0" : "#ffe0bd"); this.fill.intensity = night ? 0.35 : 0.75;
+    u.uSky.value.set(night ? "#33457c" : st.sky);
+    u.uHaze.value.set(night ? "#1c2a54" : st.sky);
     u.uDeep.value = new Color(st.water.deep); u.uShallow.value = new Color(st.water.shallow);
-    if (night) { u.uDeep.value.lerp(new Color("#14264a"), 0.55); u.uShallow.value.lerp(new Color("#1d3a63"), 0.5); }
+    if (night) { u.uDeep.value.lerp(new Color("#16356a"), 0.8); u.uShallow.value.lerp(new Color("#2f6496"), 0.75); }
     u.uFoam.value.set(night ? "#a9c4e8" : "#ffffff");
   }
   /** Fit the shadow map to a ground rectangle on screen axes; `snap` avoids shimmering while moving. */
