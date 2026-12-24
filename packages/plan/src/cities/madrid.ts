@@ -1,4 +1,4 @@
-import { ellipse, lineDist, uv, xz } from "../geom";
+import { ellipse, lineDist, smooth, uv, xz } from "../geom";
 import { along, clearRects, rect, rectUV, refit, type Rect } from "../refit";
 import type { Area, CitySpec, PlanDraft, PropKind, Vec } from "../types";
 
@@ -14,36 +14,40 @@ const AXIS = 10, CROSS = -8;
 const FOUNTAIN: Vec = [AXIS, CROSS], GATE: Vec = [23.4, CROSS], SOUTH: Vec = [AXIS, 40];
 const SQUARE: Rect = rect(-18.1, -0.3, -4.8, 12.4);
 const STATION = { x: AXIS, z: 49 }, POST = { x: 14.9, z: -1.9 };
-const LAKE: Rect = rect(25.5, 3.5, 37, 9.8), GLASS: Vec = [29.5, 21];
+const LAKE: Rect = rect(25.5, 3.5, 37, 9.8), GLASS: Vec = [32.6, 17.6];
 const PALACE: Vec = [-27.4, 20.8];
 /** The upper boulevard in screen axes, and what stands beside it. */
 const UP = 21.4, LEAN = -33, FOUR = -47;
-const round = (c: Vec, r: number, n = 32): Vec[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return at(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r); });
+const round = (c: Vec, r: number, n = 20): Vec[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return at(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r); });
 const disc = (c: Vec, r: number): Vec[] => round(c, r).slice(0, -1);
-const MAIN: Vec[] = [at(AXIS - 4, CROSS), at(2.5, -8.6), at(-4, -11.4), at(-12, -14.4), at(-20.5, -13.6), at(-27, -9), at(-30.6, -1), at(-30.8, 12.6)];
-const NORTH: Vec[] = [at(AXIS, CROSS - 4), at(AXIS, -15), [UP - 1.2, -7.5], [UP, -13], [UP, -24], [UP, -40], [UP, -56], [UP, -78]];
+const MAIN: Vec[] = smooth([at(AXIS - 4, CROSS), at(2.5, -8.6), at(-4, -11.4), at(-12, -14.4), at(-20.5, -13.6), at(-27, -9), at(-30.6, -1), at(-30.8, 12.6)], false, 4);
+const NORTH: Vec[] = [...smooth([at(AXIS, CROSS - 4), at(AXIS, -15), [UP - 1.2, -7.5], [UP, -13], [UP, -24]], false, 5), [UP, -78]];
+
+const NORTH_XZ: Vec[] = NORTH.map(([u, v]) => xz(u, v));
 
 function finish(d: PlanDraft): void {
   const put = (kind: PropKind, x: number, z: number, rot = 0, s = 1, seed = d.rand.next()) => { d.props.push({ kind, x, z, rot, s, seed }); };
   const area = (poly: Vec[], ground: Area["ground"], lift: number) => { d.areas.push({ poly, ground, lift }); };
   const ring = (c: Vec, r: number, n: number, f: (x: number, z: number, i: number) => void, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; f(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, i); } };
-  refit(d, { trees: ["tree", "tree", "tree2", "bush"] });
+  refit(d, { trees: ["tree", "tree2", "bush"] });
 
   // The closed main square: four red wings around a cobbled court with a rider in the middle.
   clearRects(d, [SQUARE], 0.05);
   const cx = (SQUARE.x0 + SQUARE.x1) / 2, cz = (SQUARE.z0 + SQUARE.z1) / 2;
   put("x_main_square", cx, cz);
+  // Room around the sights in the park.
+  for (const [x, z, m] of [[43.6, 17.6, 2.7], [21.2, 28.4, 2.7], [43.6, 6.6, 1.1], [31.2, 1.1, 3.2]] as const) for (let i = d.props.length - 1; i >= 0; i--) { const p = d.props[i]!; if (/tree|pine|bush/.test(p.kind) && Math.hypot(p.x - x, p.z - z) < m) d.props.splice(i, 1); }
   for (let i = 0; i < 6; i++) { put("umbrella", cx - 3.7 + i * 0.62, cz - 2.6); put("umbrella", cx + 0.7 + i * 0.62, cz - 2.6); if (i < 5) put("umbrella", cx - 4, cz - 1.7 + i * 0.8); }
   for (const s of [-1, 1]) for (const q of [-1, 1]) put("lamp", cx + s * 1.5, cz + q * 1.3);
 
   // Fountain square, the white palace of the post, the domed corner where the main street forks.
   put("x_goddess", FOUNTAIN[0], FOUNTAIN[1]);
-  ring(FOUNTAIN, 2.75, 14, (x, z, i) => put(i % 2 ? "x_bed" : "bush", x, z, 0, 0.8));
+  ring(FOUNTAIN, 2.7, 12, (x, z, i) => put(i % 2 ? "x_bed" : "bush", x, z, 0, 0.8));
   const own = (x: number, z: number, w: number, dd: number) => clearRects(d, [rect(x - w / 2, z - dd / 2, x + w / 2, z + dd / 2)], 0.05);
   own(POST.x, POST.z, 5.6, 5.4); put("x_post", POST.x, POST.z);
   own(-3.2, -9.55, 5.2, 2); put("x_corner", -1.6, -9.85, 0);
   // The gate stands in flowers.
-  ring(GATE, 3.0, 26, (x, z, i) => put(i % 2 ? "x_bed" : "bush", x, z, 0, 0.7));
+  ring(GATE, 3.0, 22, (x, z, i) => put(i % 2 ? "x_bed" : "bush", x, z, 0, 0.7));
 
   // Middle strip of the boulevard: plane trees, flower beds and small fountains.
   const strip = (pts: Vec[], from: number, to: number) => {
@@ -78,7 +82,7 @@ function finish(d: PlanDraft): void {
   // Corners the curved streets cut off stay green, but not as bare lawns.
   for (const l of d.lots) {
     if (l.form === "hall" && l.district !== "shopping") { l.form = "block"; l.floors = 5; }
-    if (l.form === "tower" && lineDist(l.x, l.z, d.roads.find((r) => r.kind === "boulevard" && r.pts.length > 40)?.pts ?? []) < 9) l.floors += Math.round(l.seed * 7);
+    if (l.form === "tower" && lineDist(l.x, l.z, NORTH_XZ) < 9) l.floors += Math.round(l.seed * 7);
   }
 }
 
@@ -86,7 +90,7 @@ export const madrid: CitySpec = {
   city: "madrid",
   seed: 7102,
   w: 112, h: 140,
-  start: [15.2, 13],
+  start: [17.4, 13.5],
   grid: { x: [5.6, 7.2], z: [5.4, 6.9], street: 0.95, avenueEvery: 4, avenue: 1.8, offset: [AXIS, CROSS] },
   water: [
     { kind: "river", pts: [[-38, -80], [-39, -58], [-45, -38], [-50, -18], [-51, 2], [-46, 20], [-41, 38], [-43, 56], [-49, 80]], width: 3.4 },
@@ -96,7 +100,7 @@ export const madrid: CitySpec = {
     { district: "old_town", at: at(-13, 15), r: 1.45, floors: [4, 6], mix: { perimeter: 10, plaza: 0.9 } },
     { district: "shopping", at: at(-10, -16), r: 1.15, floors: [6, 8], mix: { perimeter: 9, plaza: 0.5, mall: 0.5 } },
     { district: "shopping", at: at(30, -24), r: 0.95, floors: [5, 7], mix: { perimeter: 10, plaza: 0.5 } },
-    { district: "business", at: [UP, -42], r: 1.35, floors: [6, 12], mix: { towers: 3, perimeter: 4, plaza: 0.7 } },
+    { district: "business", at: [UP, -42], r: 1.35, floors: [6, 12], mix: { towers: 3, perimeter: 5, plaza: 0.25 } },
     { district: "business", at: [UP, -18], r: 0.6, floors: [7, 10], mix: { towers: 3, perimeter: 5 } },
     { district: "university", at: [-16, -52], r: 1.35, floors: [4, 6], mix: { perimeter: 6, campus: 2, park: 0.5 } },
     { district: "residential", at: [-24, 52], r: 1.3, floors: [5, 7], mix: { perimeter: 9, rows: 2, park: 0.6, plaza: 0.3 } },
@@ -105,45 +109,46 @@ export const madrid: CitySpec = {
     { district: "residential", at: [-54, 40], r: 0.7, floors: [4, 6], mix: { perimeter: 7, rows: 3, park: 1 } },
   ],
   parks: [
-    { fit: true, smooth: false, poly: rectUV(18.5, -3, 48, 34), trees: 88, species: ["tree", "tree", "tree2", "tree2", "pine"], name: "Great park",
+    { fit: true, smooth: false, poly: rectUV(18.5, -3, 48, 34), trees: 74, species: ["tree", "tree2", "tree2", "tree2", "pine"], name: "Great park",
       paths: [
-        [at(17.5, 12), at(24, 12), at(38.6, 12), at(50, 13)], [at(23.4, -4), at(23.6, 4), at(23.8, 12), at(24.5, 20), at(24, 36)],
-        [at(24, 12), at(27, 15.6), at(29.5, 17.4)], [at(33.6, 21), at(40, 22.5), at(50, 23)], [at(39, 12), at(39, 1), at(36, -4.5)], [at(38.8, 12), at(39.5, 22), at(37, 36)],
+        [at(18.9, 12), at(24, 12), at(38.6, 12), at(49.6, 13)], [at(23.4, -0.1), at(23.6, 4), at(23.8, 12), at(24.5, 20), at(24, 34.1)],
+        [at(24, 14), at(28, 21.6), at(32.6, 21.8)], [at(32.6, 21.8), at(40, 22.5), at(49.6, 23)], [at(39, 12), at(39, 4), at(38, -0.1)], [at(38.8, 12), at(39.5, 22), at(37, 34.1)],
       ],
-      pond: { at: at(29.5, 26.6), rx: 4.2, ry: 2, turn: -0.75 },
-      extras: [{ kind: "x_colonnade", at: at(31.2, 1.1) }, { kind: "x_roses", at: at(43.6, 17.6) }, { kind: "x_roses", at: at(20.8, 27) }, { kind: "kiosk", at: at(24.8, 1.4) }, { kind: "fountain", at: at(43.6, 6.6), s: 1.3 }] },
+      pond: { at: at(32.6, 25), rx: 4.4, ry: 1.9, turn: Math.PI / 4 },
+      extras: [{ kind: "x_colonnade", at: at(31.2, 1.1) }, { kind: "x_roses", at: at(43.6, 17.6) }, { kind: "x_roses", at: at(21.2, 28.4) }, { kind: "kiosk", at: at(24.8, 1.4) }, { kind: "fountain", at: at(43.6, 6.6), s: 1.3 }] },
     // Palace gardens down to the river.
-    { fit: true, poly: [[-49, -13], [-36, -17], [-26, -10], [-27, 0], [-36, 8], [-44, 14], [-48, 8]], trees: 70, species: ["tree2", "tree", "cypress", "cypress"], name: "Palace gardens" },
+    { fit: true, poly: [[-49, -13], [-36, -17], [-26, -10], [-27, 0], [-36, 8], [-44, 14], [-48, 8]], trees: 70, species: ["tree2", "tree", "cypress", "cypress"], name: "Palace gardens",
+      paths: [[at(-33.6, 25.05), at(-37, 25.6), at(-41.3, 24.4)], [at(-29.6, 27.4), at(-31.6, 30), at(-37, 33), at(-38, 41.6)]] },
     // West park with the old temple in its pool.
-    { fit: true, poly: [[-36, -62], [-26, -52], [-22, -40], [-26, -28], [-38, -26], [-44, -36]], trees: 74, species: ["tree", "tree2", "pine"], name: "West park",
+    { fit: true, poly: [[-36, -62], [-26, -52], [-22, -40], [-26, -28], [-38, -26], [-44, -36]], trees: 66, species: ["tree", "tree2", "tree2", "pine"], name: "West park",
       paths: [[[-24, -58], [-30, -46], [-31, -38], [-38, -27]], [[-20, -36], [-30, -39], [-41, -44]]], extras: [{ kind: "x_temple", at: [-30.5, -33.5], rot: Math.PI / 4 }] },
     // Woods beyond the river, riverside park further down.
-    { fit: true, poly: [[-66, -74], [-46, -74], [-44, -56], [-50, -38], [-55, -18], [-56, 4], [-66, 6]], trees: 95, species: ["pine", "tree", "tree", "tree2"], ground: "forest", name: "Woods" },
+    { fit: true, poly: [[-66, -74], [-46, -74], [-44, -56], [-50, -38], [-55, -18], [-56, 4], [-66, 6]], trees: 85, species: ["pine", "tree", "tree2", "tree2"], ground: "forest", name: "Woods" },
     { fit: true, poly: [[-43, 16], [-36, 26], [-32, 38], [-35, 50], [-46, 54], [-48, 36], [-51, 22]], trees: 62, species: ["tree2", "tree", "pine"], name: "River park", paths: [[[-40, 18], [-36.4, 32], [-36.5, 48]]] },
     { fit: true, poly: [[-2, 74], [0, 60], [12, 58], [16, 74]], trees: 80, species: ["tree", "tree2", "pine"], paths: [[[-2, 66], [7, 63], [15, 68]]] },
     { fit: true, poly: [[40, -34], [58, -36], [58, -14], [44, -16]], trees: 78, species: ["tree", "tree2", "pine"], paths: [[[41, -26], [48, -24], [58, -27]]], pond: { at: [50, -20], rx: 3.4, ry: 2 } },
   ],
   areas: [
-    { poly: rectUV(SQUARE.x0, SQUARE.z0, SQUARE.x1, SQUARE.z1), ground: "cobble", lift: 0.07, name: "Main square" },
+    { poly: rectUV(SQUARE.x0, SQUARE.z0, SQUARE.x1, SQUARE.z1), ground: "cobble", lift: 0.1, name: "Main square" },
     { poly: disc(FOUNTAIN, 3), ground: "lawn", lift: 0.09, name: "Fountain square" },
     { poly: disc(GATE, 3.4), ground: "lawn", lift: 0.09, name: "Gate" },
     { poly: disc(SOUTH, 2.3), ground: "lawn", lift: 0.09 },
-    { poly: rectUV(STATION.x - 5.4, STATION.z - 3.9, STATION.x + 5.4, STATION.z + 4), ground: "plaza", lift: 0.07, name: "Station" },
-    { poly: ellipse([UP + 9.6, -20.5], 5.4, 5.4), ground: "plaza", lift: 0.07, name: "Stadium" },
-    ...[-1, 1].map((s) => ({ poly: ellipse([UP + s * 4.5, LEAN], 2.5, 2.8), ground: "plaza" as const, lift: 0.07 })),
-    ...[-1, 1].map((s) => ({ poly: ellipse([UP + s * 7.3, FOUR], 5.4, 3.8), ground: "plaza" as const, lift: 0.07 })),
+    { poly: rectUV(STATION.x - 5.4, STATION.z - 3.9, STATION.x + 5.4, STATION.z + 4), ground: "plaza", lift: 0.1, name: "Station" },
+    { poly: ellipse([UP + 9.6, -20.5], 5.4, 5.4), ground: "plaza", lift: 0.1, name: "Stadium" },
+    ...[-1, 1].map((s) => ({ poly: ellipse([UP + s * 4.5, LEAN], 2.5, 2.8), ground: "plaza" as const, lift: 0.1 })),
+    ...[-1, 1].map((s) => ({ poly: ellipse([UP + s * 7.3, FOUR], 5.4, 3.8), ground: "plaza" as const, lift: 0.1 })),
   ],
   boulevards: [
     { pts: [at(AXIS, CROSS + 4), at(AXIS, SOUTH[1] - 3.1)], width: 3.6, smooth: false },
-    { pts: NORTH, width: 3.6 },
-    { pts: MAIN, width: 2.5 },
+    { pts: NORTH, width: 3.6, smooth: false },
+    { pts: MAIN, width: 2.5, smooth: false },
     { pts: round(FOUNTAIN, 4), width: 1.9, smooth: false },
     { pts: round(GATE, 4.4), width: 1.9, smooth: false },
     { pts: round(SOUTH, 3.2), width: 1.7, smooth: false },
   ],
   bridges: ([[-41.5, -46], [-50.8, -4], [-46, 20], [-41.6, 47]] as const).map(([u, v], i) => { const [x, z] = xz(u, v); return { a: at(x - 4.2, z), b: at(x + 4.2, z), width: 1.5, style: i % 2 ? "stone" as const : "arch" as const, snap: true }; }),
   landmarks: [
-    { id: "royal_palace", at: at(PALACE[0], PALACE[1]), rot: 0, w: 13, d: 13, ground: "grass", margin: 0.2 },
+    { id: "royal_palace", at: at(PALACE[0], PALACE[1]), rot: 0, w: 13, d: 13, ground: "grass", margin: 0 },
     { id: "alcala_gate", at: at(GATE[0], GATE[1]), rot: Math.PI / 4, w: 5.2, d: 1.7, ground: "lawn", margin: 0 },
     { id: "crystal_palace", at: at(GLASS[0], GLASS[1]), rot: 0, w: 7.6, d: 6.4, ground: "grass", margin: 0.2 },
   ],

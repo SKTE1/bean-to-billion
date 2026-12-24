@@ -21,7 +21,7 @@ const royalPalace: ModelFn = (b) => {
     b.parapet(x, h + 0.09, z, w + 0.1, d + 0.1, 0.15, 0.06);
   };
   wing(0, cz - D / 2 + t / 2, W, t, H); wing(-W / 2 + t / 2, cz, t, D - 2 * t, H); wing(W / 2 - t / 2, cz, t, D - 2 * t, H); wing(0, F - t / 2, W, t, H);
-  for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, -1]] as const) wing(x * (W / 2 - 1), cz + z * (D / 2 - 1), 2.3, 2.3, H + 0.16);
+  for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, -1]] as const) { wing(x * (W / 2 - 1), cz + z * (D / 2 - 1), 2.3, 2.3, H + 0.16); b.paint(SLATE, "metal").hip(x * (W / 2 - 1), H + 0.26, cz + z * (D / 2 - 1), 1.9, 1.9, 0.42, { over: 0 }); }
   // Low lead roofs behind the balustrade.
   for (const [x, z, w, d] of [[0, F - 1, 6.4, 1.7], [0, cz - D / 2 + 1, 6.4, 1.7], [W / 2 - 1, cz, 1.7, 2.2], [-W / 2 + 1, cz, 1.7, 2.2]] as const) b.paint(SLATE, "metal").hip(x, H + 0.1, z, w, d, 0.34, { over: 0 });
   b.paint("#e6d7b8", "paving").box(0, A, cz, W - 2 * t, 0.02, D - 2 * t, { foot: 0 });
@@ -62,7 +62,7 @@ const alcalaGate: ModelFn = (b) => {
     const c = x + w / 2 - (i === 0 ? 0.0 : 0), open = i === 2 ? 0.78 : round ? 0.68 : 0.46; X.push(x);
     b.paint(BUFF, "stone").glow(0.26);
     if (round) b.archway(c, y0, 0, w, H, D, open, i === 2 ? 1.3 : 1.16, 10); else { for (const s of [-1, 1]) b.box(c + s * (w + open) / 4, y0, 0, (w - open) / 2, H, D, { foot: 0.1 }); b.box(c, y0 + 1.2, 0, open, H - 1.2, D, { foot: 0 }); }
-    b.paint("#ffd38a", "plain").glow(0.6).box(c, y0, -0.1, open - 0.02, 0.012, D - 0.3, { foot: 0 });
+    b.paint("#ecd3a0", "plain").glow(0.5).box(c, y0, -0.1, open - 0.02, 0.012, D - 0.3, { foot: 0 });
     if (round) { const r = open / 2 + 0.05, s = i === 2 ? 1.3 : 1.16; b.paint(LIGHT, "plain").glow(0.36).tube(Array.from({ length: 11 }, (_, k) => { const a = Math.PI - (k / 10) * Math.PI; return [c + Math.cos(a) * r, y0 + s + Math.sin(a) * r, D / 2 + 0.015] as V3; }), 0.045, 5).box(c, y0 + s + r - 0.06, D / 2 + 0.03, 0.15, 0.24, 0.1, { foot: 0 }); }
     else { b.paint(LIGHT, "plain").glow(0.36).box(c, y0 + 1.18, D / 2 + 0.02, open + 0.18, 0.09, 0.08, { foot: 0 }); disc(b, c, y0 + 1.58, D / 2 + 0.01, 0.16, 0.05, 12); }
     x += w;
@@ -86,16 +86,16 @@ const alcalaGate: ModelFn = (b) => {
 /** Glass palace: a tall nave and a round front hall under a glass dome, white iron ribs, steps down to the pond. */
 const crystalPalace: ModelFn = (b) => {
   const K = "madrid_crystal" as const, z0 = -0.7;
-  const glass = (g = 0.55) => b.paint("#ffffff", K).glow(g), rib = (g = 0.3) => b.paint(WHITE, "plain").glow(g);
+  const glass = (g = 0.55) => b.paint("#ffffff", K).glow(g * 0.1), rib = (g = 0.3) => b.paint(WHITE, "plain").glow(g * 0.5);
   // Brick and tile base, cross-shaped like the hall.
   const base = (x: number, z: number, w: number, d: number) => { b.paint("#c78463", "brick").box(x, 0, z, w + 0.24, 0.2, d + 0.24, { foot: 0 }); rib(0.15).box(x, 0.2, z, w + 0.3, 0.05, d + 0.3, { foot: 0 }); };
   const nave = (x: number, z: number, w: number, d: number, h: number, vault: number, axis: "x" | "z") => {
     base(x, z, w, d); glass().box(x, 0.25, z, w, h - 0.25, d, { floors: Math.max(1, Math.round(h / 0.75)), bay: 0.5, foot: 0, open: true }); rib().box(x, h - 0.03, z, w + 0.08, 0.07, d + 0.08, { foot: 0 });
-    const n = 10, along = axis === "x", L = (along ? w : d) / 2, S = (along ? d : w) / 2;
+    const n = 8, along = axis === "x", L = (along ? w : d) / 2, S = (along ? d : w) / 2;
     b.push().move(x, h + 0.02, z); if (!along) b.turn(Math.PI / 2);
     const row = (q: number, k = 1): V3[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI; return [q, Math.sin(a) * vault * k, Math.cos(a) * S * k]; });
     glass(0.6).surface([row(L), row(-L)], 8, Math.round(L * 4)); const e = row(L), f = row(-L); for (let i = 0; i < n; i++) { glass(0.7).tri([L, 0, 0], e[i]!, e[i + 1]!); glass(0.7).tri([-L, 0, 0], f[i + 1]!, f[i]!); }
-    const m = Math.round(L * 2.6); for (let i = 0; i <= m; i++) rib().tube(row(-L + (i * 2 * L) / m, 1.012), 0.026, 4); rib().box(0, vault, 0, 2 * L, 0.06, 0.07, { foot: 0 });
+    const m = Math.round(L * 1.7); for (let i = 0; i <= m; i++) rib().tube(row(-L + (i * 2 * L) / m, 1.012), 0.026, 4); rib().box(0, vault, 0, 2 * L, 0.06, 0.07, { foot: 0 });
     for (let i = 0; i < 9; i++) b.cyl(-L + 0.1 + (i * (2 * L - 0.2)) / 8, vault + 0.05, 0, 0.022, 0.14, { r2: 0.002, seg: 4, cap: false }); b.pop();
   };
   nave(0, z0, 6.6, 2.1, 1.5, 0.72, "x"); nave(0, z0 - 0.5, 2.2, 3.6, 2, 0.85, "z");
@@ -103,8 +103,8 @@ const crystalPalace: ModelFn = (b) => {
   const hz = z0 + 1.5, r = 1.32; b.paint("#c78463", "brick").cyl(0, 0, hz, r + 0.14, 0.2, { seg: 20 }); rib(0.15).cyl(0, 0.2, hz, r + 0.17, 0.05, { seg: 20 });
   glass(0.6).cyl(0, 0.25, hz, r, 1.95, { seg: 20, floors: 3, bays: 16, cap: false }); for (const y of [0.88, 1.52, 2.18]) rib().cyl(0, y, hz, r + 0.05, 0.06, { seg: 20 });
   for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 20) * Math.PI * 2 + 0; rib().box(Math.cos(a - 0.0) * (r + 0.01), 0.25, hz + Math.sin(a) * (r + 0.01), 0.06, 1.95, 0.06, { foot: 0 }); }
-  const dome = (y: number, R: number, h: number, seg: number, ribs: number) => { const p: P2[] = Array.from({ length: 8 }, (_, i) => { const a = (i / 7) * 1.36; return [Math.cos(a) * R, Math.sin(a) * h]; }); glass(0.7).lathe(0, y, hz, p, seg, ribs, 4); for (let i = 0; i < ribs; i++) { const a = (i / ribs) * Math.PI * 2; rib(0.36).tube(p.map(([q, v]) => [Math.cos(a) * q * 1.01, y + v * 1.01, hz + Math.sin(a) * q * 1.01] as V3), 0.026, 4); } };
-  dome(2.24, r * 0.98, 1.3, 20, 16); glass(0.9).cyl(0, 3.5, hz, 0.3, 0.32, { seg: 10, floors: 1, bays: 6 }); rib(0.4).cyl(0, 3.8, hz, 0.36, 0.05, { seg: 10 }).dome(0, 3.84, hz, 0.3, 0.26, 10, 4).cyl(0, 4.08, hz, 0.03, 0.5, { r2: 0.002, seg: 5 });
+  const dome = (y: number, R: number, h: number, seg: number, ribs: number) => { const p: P2[] = Array.from({ length: 6 }, (_, i) => { const a = (i / 5) * 1.36; return [Math.cos(a) * R, Math.sin(a) * h]; }); glass(0.7).lathe(0, y, hz, p, seg, ribs, 4); for (let i = 0; i < ribs; i++) { const a = (i / ribs) * Math.PI * 2; rib(0.36).tube(p.map(([q, v]) => [Math.cos(a) * q * 1.01, y + v * 1.01, hz + Math.sin(a) * q * 1.01] as V3), 0.026, 4); } };
+  dome(2.24, r * 0.98, 1.3, 20, 10); glass(0.9).cyl(0, 3.5, hz, 0.3, 0.32, { seg: 10, floors: 1, bays: 6 }); rib(0.4).cyl(0, 3.8, hz, 0.36, 0.05, { seg: 10 }).dome(0, 3.84, hz, 0.3, 0.26, 10, 4).cyl(0, 4.08, hz, 0.03, 0.5, { r2: 0.002, seg: 5 });
   // Portico with slim white columns, a door that shines, broad steps to the water.
   const pz = hz + r; for (const x of [-0.72, -0.26, 0.26, 0.72]) rib(0.4).cyl(x, 0.25, pz + 0.3, 0.045, 1.02, { seg: 7, cap: false }); b.paint("#c78463", "brick").box(0, 0, pz + 0.1, 1.8, 0.2, 0.8, { foot: 0 }); rib(0.3).box(0, 0.2, pz + 0.1, 1.84, 0.05, 0.84, { foot: 0 }).box(0, 1.27, pz + 0.12, 1.8, 0.09, 0.62, { foot: 0 }).gable(0, 1.36, pz + 0.12, 1.7, 0.55, 0.34, { axis: "z", over: 0.02, wall: WHITE });
   b.paint("#fff0c4", "plain").glow(1).box(0, 0.25, pz - 0.02, 0.62, 0.86, 0.05, { foot: 0 });

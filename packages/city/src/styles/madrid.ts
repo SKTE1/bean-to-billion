@@ -1,9 +1,9 @@
 import { Rand, type Prop } from "@b2b/plan";
-import { darken, lighten, type MeshBuilder, type P2, type V3 } from "../mesh";
+import { darken, lighten, mix, type MeshBuilder, type P2, type V3 } from "../mesh";
 import type { CityStyle } from "./types";
 
 const BRICK = ["#bd6147", "#c56e4f", "#ae5640", "#cd7d5b", "#b9674c"], OCHRE = ["#e3b368", "#dca257", "#ebc684", "#e0a868"], CREAM = ["#f3e4c5", "#efdab2", "#f6ead1"], ROSE = ["#e2a383", "#dd9373"];
-const TRIM = "#f3e7cf", SLATE = "#5d6c82", SLATES = ["#5d6c82", "#68778c", "#546379"], GOLD = "#deb04a", STONE = "#efe5d1", IRON = "#3a4148", BRONZE = "#6a9583", GREEN = "#3a8a60", RED = "#b04a3a";
+const TRIM = "#f3e7cf", SLATE = "#74849c", SLATES = ["#74849c", "#8090a6", "#6b7b93"], GOLD = "#deb04a", STONE = "#efe5d1", IRON = "#3a4148", BRONZE = "#6a9583", GREEN = "#3a8a60", RED = "#b04a3a";
 const WATER = "#7fc6dc", FOAM = "#e8f7f9";
 
 /** Slender slate spire with a ball and a needle, the roof of old Madrid. */
@@ -12,10 +12,10 @@ function chapitel(b: MeshBuilder, x: number, y: number, z: number, w: number, h:
   b.paint(GOLD, "plain").glow(0.4).ball(x, y + h + 0.03, z, w * 0.07 + 0.015, 6, 4).box(x, y + h, z, 0.022, 0.26, 0.022, { foot: 0 });
 }
 /** Round corner lantern with a ribbed dome and a figure on top. */
-function cupola(b: MeshBuilder, x: number, y: number, z: number, r: number, wall: string, roof: string, figure: "gold" | "bronze" | "needle", seg = 12): void {
+function cupola(b: MeshBuilder, x: number, y: number, z: number, r: number, wall: string, roof: string, figure: "gold" | "bronze" | "needle", seg = 10): void {
   b.paint(wall, "win_arch").cyl(x, y, z, r, r * 1.15, { seg, floors: 1, bays: 8, cap: false });
   b.paint(TRIM, "plain").glow(0.18).cyl(x, y + r * 1.13, z, r * 1.16, r * 0.14, { seg });
-  b.paint(roof, "slate").lathe(x, y + r * 1.27, z, [[r * 1.03, 0], [r * 0.97, r * 0.42], [r * 0.72, r * 0.84], [r * 0.34, r * 1.1], [r * 0.2, r * 1.16]], seg, 6, 2);
+  b.paint(roof, "slate").lathe(x, y + r * 1.27, z, [[r * 1.03, 0], [r * 0.93, r * 0.5], [r * 0.6, r * 0.95], [r * 0.2, r * 1.16]], seg, 6, 2);
   b.paint(TRIM, "plain").glow(0.4).cyl(x, y + r * 2.4, z, r * 0.2, r * 0.34, { seg: 7 });
   const t = y + r * 2.74;
   if (figure === "needle") { b.paint(GOLD, "plain").glow(0.4).cyl(x, t, z, r * 0.14, r * 0.9, { r2: 0.004, seg: 5, cap: false }); return; }
@@ -27,7 +27,7 @@ const rider = (b: MeshBuilder, y: number, s: number) => {
   for (const [x, z, y1, z1] of [[-0.07, -0.22, 0, -0.26], [0.07, -0.22, 0, -0.16], [-0.07, 0.14, 0, 0.18], [0.07, 0.16, 0.18, 0.36]] as const) b.beam([x, 0.34, z], [x, y1, z1], 0.06);
   b.beam([0, 0.4, -0.26], [0, 0.12, -0.4], 0.06, 0.04).lathe(0, 0.5, -0.04, [[0.12, 0], [0.13, 0.22], [0.05, 0.34], [0.08, 0.42], [0.001, 0.52]], 7).beam([0.1, 0.72, -0.02], [0.28, 0.62, 0.24], 0.05).pop();
 };
-const basin = (b: MeshBuilder, r: number, h = 0.16) => { b.paint(STONE, "plain").cyl(0, 0, 0, r, h, { seg: 28, capColor: WATER }); b.paint(WATER, "plain").glow(0.16).cyl(0, h - 0.01, 0, r * 0.93, 0.02, { seg: 28 }); };
+const basin = (b: MeshBuilder, r: number, h = 0.16) => { const seg = r > 1 ? 28 : 14; b.paint(STONE, "plain").cyl(0, 0, 0, r, h, { seg }); b.paint(WATER, "plain").glow(0.16).cyl(0, h - 0.01, 0, r * 0.9, 0.02, { seg }); };
 const arcs = (b: MeshBuilder, n: number, r0: number, r1: number, y0: number, h: number, w = 0.018) => {
   b.paint(FOAM, "plain").glow(0.4);
   for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; b.tube([0, 0.35, 0.7, 1].map((t) => { const r = r0 + (r1 - r0) * t; return [Math.cos(a) * r, y0 + h * 4 * t * (1 - t), Math.sin(a) * r] as V3; }), w, 4); }
@@ -112,7 +112,7 @@ function station(b: MeshBuilder): void {
   const W = 6.4, D = 6, R = W / 2, Y = 1.05, H = 2.1, n = 16, red = "#b4583f";
   const p = (i: number, z: number, k = 1): V3 => { const a = Math.PI - (i / n) * Math.PI; return [Math.cos(a) * R * k, Y + Math.sin(a) * H * k, z]; };
   b.paint(red, "arcade").box(0, 0, 0, W + 0.2, Y, D, { floors: 1, bay: 0.62 }); b.paint(TRIM, "plain").box(0, Y - 0.05, 0, W + 0.34, 0.08, D + 0.12, { foot: 0 });
-  b.paint("#b7cfd2", "madrid_crystal").glow(0.18).surface([Array.from({ length: n + 1 }, (_, i) => p(n - i, D / 2)), Array.from({ length: n + 1 }, (_, i) => p(n - i, -D / 2))], 14, 7);
+  b.paint("#b7cfd2", "madrid_crystal").glow(0.18).surface([Array.from({ length: n + 1 }, (_, i) => p(n - i, -D / 2)), Array.from({ length: n + 1 }, (_, i) => p(n - i, D / 2))], 14, 7);
   for (let k = 0; k <= 6; k++) b.paint(k === 0 || k === 6 ? red : "#8d4a3c", "plain").tube(Array.from({ length: n + 1 }, (_, i) => p(i, -D / 2 + (k * D) / 6, 1.01)), k === 0 || k === 6 ? 0.11 : 0.04, 5);
   // Fan window in the front.
   const f = D / 2 - 0.04; for (let i = 0; i < n; i++) b.paint(i % 2 ? "#bfe0e2" : "#a9d0d6", "plain").glow(0.8).tri([0, Y, f], p(i + 1, f), p(i, f), [0, 0, 1, 0, 0.5, 1]).tri([0, Y, f], p(i, f), p(i + 1, f));
@@ -189,13 +189,13 @@ function colonnade(b: MeshBuilder): void {
 /** Madrid: brick red, ochre and cream, green awnings, blue-grey slate, clear high light. */
 export const madrid: CityStyle = {
   looks: {
-    old_town: { walls: [...OCHRE, ...OCHRE, ...ROSE, ...CREAM, "#c56e4f"], windows: ["madrid_brick", "win_balcony", "win_balcony", "madrid_awning"], ground: ["shopfront", "doors", "arcade"], roof: { hip: 3, gable: 2, terrace: 2, mansard: 1 } },
-    shopping: { walls: [...CREAM, ...CREAM, "#ebc684", "#e2a383", "#cd7d5b"], windows: ["madrid_stone", "madrid_mirador", "madrid_mirador", "win_balcony"], ground: ["shopfront"], roof: { mansard: 4, terrace: 2, flat: 1 } },
-    business: { walls: ["#efe3cd", "#d8a583", "#c97f60", "#e4d3b5"], windows: ["bands", "grid", "win_wide", "balcony_modern"], ground: ["shopfront", "arcade"], roof: { terrace: 4, flat: 3 } },
-    university: { walls: [...BRICK, ...BRICK, "#efdab2", "#e3b368"], windows: ["madrid_brick", "madrid_brick", "madrid_awning", "win_brick"], ground: ["doors", "shopfront", "arcade"], roof: { mansard: 2, hip: 3, terrace: 2 } },
-    residential: { walls: [...BRICK, ...BRICK, "#ebc684", "#f3e4c5"], windows: ["madrid_awning", "madrid_awning", "madrid_brick", "balcony_modern"], ground: ["shopfront", "doors", "doors"], roof: { terrace: 5, flat: 2, hip: 1 } },
+    old_town: { walls: [...OCHRE, ...OCHRE, ...ROSE, ...CREAM, "#c56e4f"], windows: ["madrid_brick", "win_balcony", "win_balcony", "madrid_awning"], ground: ["shopfront", "doors", "arcade"], roof: { hip: 5, gable: 3, terrace: 0.8, mansard: 1 } },
+    shopping: { walls: [...CREAM, ...CREAM, "#ebc684", "#e2a383", "#cd7d5b"], windows: ["madrid_stone", "madrid_mirador", "madrid_mirador", "win_balcony"], ground: ["shopfront"], roof: { mansard: 4, flat: 2, hip: 1.4, terrace: 0.8 } },
+    business: { walls: ["#efe3cd", "#d8a583", "#c97f60", "#e4d3b5"], windows: ["bands", "grid", "win_wide", "balcony_modern"], ground: ["shopfront", "arcade"], roof: { flat: 5, terrace: 2 } },
+    university: { walls: [...BRICK, ...BRICK, "#efdab2", "#e3b368"], windows: ["madrid_brick", "madrid_brick", "madrid_awning", "win_brick"], ground: ["doors", "shopfront", "arcade"], roof: { mansard: 2, hip: 4, flat: 2, terrace: 0.8 } },
+    residential: { walls: [...BRICK, ...BRICK, "#ebc684", "#f3e4c5"], windows: ["madrid_awning", "madrid_awning", "madrid_brick", "balcony_modern"], ground: ["shopfront", "doors", "doors"], roof: { flat: 5, terrace: 1.6, hip: 1.6 } },
   },
-  roofs: [...SLATES, ...SLATES, "#c08465", "#b87a5c"],
+  roofs: [...SLATES, "#cc8a66", "#c47f5e", "#d2966f"],
   roofLayer: "slate",
   flats: ["#d7a988", "#cd9c7c", "#e0c6a4", "#d9b394"],
   towers: { layers: ["glass", "bands", "glass_dark", "glass_warm"], walls: ["#eadfca", "#dfe3e0", "#d9ae8e"], crowns: ["#e6ddcb", "#cbd6d8", "#d8b79a"] },
@@ -225,13 +225,20 @@ export const madrid: CityStyle = {
   },
   props: {
     x_main_square: mainSquare, x_goddess: goddess, x_post: post, x_corner: corner, x_station: station, x_lean: leaning, x_four: four, x_stadium: stadium, x_temple: temple, x_colonnade: colonnade,
-    x_jet: (b, p) => { b.scale(p.s); basin(b, 0.62, 0.14); arcs(b, 7, 0.08, 0.42, 0.16, 0.3, 0.02); b.paint(FOAM, "plain").glow(0.4).lathe(0, 0.14, 0, [[0.06, 0], [0.03, 0.4], [0.07, 0.56], [0.001, 0.7]], 6); },
-    x_bed: (b, p) => { const c = [["#d9485a", "#f3c14b"], ["#f3c14b", "#fbf0dc"], ["#d9485a", "#f0a0a8"]][Math.floor(p.seed * 3)]!; for (let i = 0; i < 4; i++) { const a = i * 1.57 + p.seed * 6; b.paint(c[i % 2]!, "plain").ball(Math.cos(a) * 0.14 * p.s, 0.06, Math.sin(a) * 0.14 * p.s, 0.09 * p.s, 6, 4); } },
+    // Plane tree: a broad light crown with a smaller one beside it.
+    tree: (b, p) => {
+      const s = p.s, c = madrid.leaves.tree, h = 0.64 * s, q = p.seed * 6.3;
+      b.paint("#a08a6c", "plain").cyl(0, 0, 0, 0.042 * s, h * 0.72, { seg: 4, cap: false });
+      const crown = (x: number, y: number, z: number, r: number, seg: number) => { const o: P2[] = [[0.02, -0.72 * r], [0.86 * r, -0.4 * r], [r, 0.1 * r], [0.66 * r, 0.62 * r], [0.001, 0.84 * r]]; b.paint(c[0], "leaf").sway(0.8).lathe(x, y, z, o.slice(0, 3), seg).paint(mix(c[0], c[1], 0.7), "leaf").sway(0.8).lathe(x, y, z, o.slice(2), seg); };
+      crown(0, h, 0, 0.38 * s, 7); if (p.seed > 0.7) crown(Math.cos(q) * 0.2 * s, h - 0.1 * s, Math.sin(q) * 0.2 * s, 0.23 * s, 5);
+    },
+    x_jet: (b, p) => { b.scale(p.s); basin(b, 0.62, 0.14); arcs(b, 4, 0.08, 0.42, 0.16, 0.3, 0.02); b.paint(FOAM, "plain").glow(0.4).lathe(0, 0.14, 0, [[0.06, 0], [0.03, 0.4], [0.07, 0.56], [0.001, 0.7]], 6); },
+    x_bed: (b, p) => { const c = [["#d9485a", "#f3c14b"], ["#f3c14b", "#fbf0dc"], ["#d9485a", "#f0a0a8"]][Math.floor(p.seed * 3)]!; for (let i = 0; i < 4; i++) { const a = i * 1.57 + p.seed * 6; b.paint(c[i % 2]!, "plain").dome(Math.cos(a) * 0.14 * p.s, 0.02, Math.sin(a) * 0.14 * p.s, 0.1 * p.s, 0.12 * p.s, 5, 2); } },
     x_row: (b, p) => { b.move(0, -0.36, 0); const c = ["#3d79a8", "#c4553f", "#f0e6d0"][Math.floor(p.seed * 3)]!; b.paint(c, "plain").prism([[-0.13, -0.32], [0.13, -0.32], [0.17, 0.1], [0, 0.42], [-0.17, 0.1]], 0, 0.12, { foot: 0, top: { color: "#b98a5e", layer: "plain" } }); b.paint("#f2d9b8", "plain").box(0, 0.1, -0.05, 0.08, 0.14, 0.07, { foot: 0 }); b.paint("#d9a27f", "plain").ball(0, 0.28, -0.05, 0.045, 5, 4); b.paint("#d8bd8e", "plain").beam([-0.4, 0.08, 0.05], [0.4, 0.08, 0.05], 0.022); },
     x_roses: (b) => { // round beds in rings, a pergola and a small fountain
       b.paint("#e6d5b0", "paving").cyl(0, 0, 0, 2.5, 0.04, { seg: 28 }); basin(b, 0.5, 0.16); arcs(b, 6, 0.08, 0.36, 0.16, 0.25);
       const cs = ["#d9485a", "#f1a3ad", "#fbeede", "#e8743f", "#f3c14b", "#c8385f"];
-      for (const [r, n] of [[1.15, 6], [2, 10]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; b.paint("#6d9a4a", "leaf").cyl(x, 0.04, z, 0.36, 0.1, { seg: 9 }); for (let j = 0; j < 5; j++) b.paint(cs[(i + (r > 1.5 ? 2 : 0)) % 6]!, "plain").ball(x + Math.cos(j * 1.26) * 0.2, 0.17, z + Math.sin(j * 1.26) * 0.2, 0.085, 5, 3); }
+      for (const [r, n] of [[1.15, 6], [2, 10]] as const) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r; b.paint("#6d9a4a", "leaf").cyl(x, 0.04, z, 0.36, 0.1, { seg: 9 }); for (let j = 0; j < 5; j++) b.paint(cs[(i + (r > 1.5 ? 2 : 0)) % 6]!, "plain").dome(x + Math.cos(j * 1.26) * 0.2, 0.13, z + Math.sin(j * 1.26) * 0.2, 0.1, 0.11, 5, 2); }
     },
     kiosk: (b) => { b.paint("#2f6f50", "shopfront").cyl(0, 0, 0, 0.27, 0.4, { seg: 8, floors: 1, bays: 4 }); b.paint("#2f6f50", "plain").cyl(0, 0.4, 0, 0.36, 0.05, { seg: 8 }).lathe(0, 0.45, 0, [[0.3, 0], [0.22, 0.12], [0.06, 0.2], [0.001, 0.36]], 8); b.paint("#ffe2a0", "plain").glow(0.8).cyl(0, 0.36, 0, 0.29, 0.04, { seg: 8, cap: false }); },
   },
