@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CITIES, currentChapter } from "@b2b/engine";
+import { CITIES, currentChapter, inboxItems } from "@b2b/engine";
 import { useApp } from "../store";
 
 import { ActiveEffects, EventCards } from "../components/EventCards";
@@ -34,7 +34,8 @@ export function DeskTab() {
       )}
 
       <EventCards />
-      {shops.length > 0 && <><Today /><Mentor /></>}
+      {(shops.length > 0 || inboxItems(game).length > 0) && <Today />}
+      {shops.length > 0 && <Mentor />}
       {currentChapter(game) || goals ? <GoalsCard /> : <button className="menu-item" onClick={() => setGoals(true)}><IconTile name="trophy" tone="gold" /><span className="wr-mid"><b>You reached every goal</b><small>Look back at all of them</small></span><Icon name="plus" size={17} className="chev" /></button>}
       <LastWeek />
       <ActiveEffects />
