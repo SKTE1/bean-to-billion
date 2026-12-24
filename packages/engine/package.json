@@ -8,5 +8,8 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@b2b/plan": "^0.0.1"
   }
 }

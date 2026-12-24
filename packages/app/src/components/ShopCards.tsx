@@ -3,6 +3,7 @@ import { CITIES, FOUNDER_MAX_HOURS, founderHoursElsewhere, hiringPlan, requiredS
 const WHO: Record<string, string> = { you: "you", manager: "the manager", chro: "your CHRO", cmo: "your CMO" };
 import { useApp } from "../store";
 import { usd, usd0 } from "../lib/format";
+import { Icon } from "../ui/Icon";
 
 /** Value of a field taking queued decisions into account. */
 function usePendingValue<T>(match: (d: Decision) => T | undefined, current: T): T {
@@ -49,7 +50,7 @@ export function TeamCard({ shop }: { shop: Shop }) {
   return (
     <div className="card">
       <div className="row between">
-        <strong>Team</strong>
+        <span className="card-head"><Icon name="team" size={17} />Team</span>
         <span className="tiny muted">{staffHours(shop)} / {requiredStaffHours(shop)} h needed</span>
       </div>
 
@@ -111,7 +112,7 @@ export function ManagerCard({ shop }: { shop: Shop }) {
   if (m) {
     return (
       <div className="card manager">
-        <div className="row between"><strong>👔 {m.name}</strong><span className="tiny muted">store manager · skill {Math.round(m.skill * 100)}</span></div>
+        <div className="row between"><span className="card-head"><Icon name="suit" size={17} />{m.name}</span><span className="tiny muted">store manager · skill {Math.round(m.skill * 100)}</span></div>
         <div className="row between small"><span className="muted">Salary</span><span>{usd0(Math.round(m.hourlyWage * 40 * payroll))}/wk incl. charges</span></div>
         <p className="tiny muted">Runs pricing, stock, staffing and small decisions; works 20 h behind the bar.</p>
         <div className="row between small"><span>Follow chain standards</span><Toggle on={follow} onChange={(v) => queue({ type: "setFollowTemplate", shopId: shop.id, on: v })} /></div>
@@ -122,7 +123,7 @@ export function ManagerCard({ shop }: { shop: Shop }) {
   }
   return (
     <div className="card">
-      <div className="row between"><strong>👔 No manager</strong><span className="tiny muted">you run this café yourself</span></div>
+      <div className="row between"><span className="card-head"><Icon name="suit" size={17} />No manager</span><span className="tiny muted">you run this café yourself</span></div>
       <p className="tiny muted">A store manager takes over pricing, stock, staffing and small decisions, and applies your chain standards — so you can focus on growth.</p>
       {hiring ? <span className="small">Manager hired — starts next week.</span> : (
         <>
@@ -130,7 +131,7 @@ export function ManagerCard({ shop }: { shop: Shop }) {
           {open && candidates.map((c) => (
             <div key={c.id} className="staff-row">
               <div className="grow">
-                <div className="small"><b>{c.name}</b>{c.star && <span className="badge" style={{ marginLeft: 6 }}>⭐ STAR</span>}</div>
+                <div className="small"><b>{c.name}</b>{c.star && <span className="badge" style={{ marginLeft: 6 }}>STAR</span>}</div>
                 {c.bio && <div className="tiny muted">{c.bio}</div>}
                 <div className="tiny muted">skill {Math.round(c.skill * 100)} · {usd0(Math.round(city.baristaWageHourly * c.wageAsk * 40 * payroll * 100))}/wk · available {c.weeksLeft} wk</div>
               </div>
@@ -158,7 +159,7 @@ export function OperationsCard({ shop }: { shop: Shop }) {
 
   return (
     <div className="card">
-      <strong>Operations</strong>
+      <span className="card-head"><Icon name="box" size={17} />Hours and supplies</span>
       {managed && <p className="tiny muted">Opening hours follow your chain standards.</p>}
       <div className={`row between small ${managed ? "off" : ""}`}><span>Opening hours / day</span>
         <Stepper value={hours} step={1} min={6} max={18} format={(v) => `${v}h`} onChange={(v) => queue({ type: "setHours", shopId: shop.id, hoursPerDay: v })} />

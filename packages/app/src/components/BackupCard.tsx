@@ -1,12 +1,32 @@
 import { useRef, useState } from "react";
 import type { GameState } from "@b2b/engine";
 import { canLoadVersion, useApp } from "../store";
+import { Icon, IconTile } from "../ui/Icon";
+
+/** Loading a backup from a file: `pick` opens the files, `input` has to be somewhere on the page. */
+export function useRestore() {
+  const load = useApp((s) => s.load);
+  const ref = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState("");
+  const importSave = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text()) as GameState;
+      if (!canLoadVersion(data.schemaVersion) || !data.entities || !data.shops) throw new Error("incompatible");
+      if (!confirm(`Load "${data.companyName}" (week ${data.week + 1})? This replaces the game on this device.`)) return;
+      load(data);
+      setMsg("Backup loaded.");
+    } catch {
+      setMsg("That file isn't a compatible Bean to Billion save.");
+    }
+  };
+
+  const input = <input ref={ref} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importSave(f); e.target.value = ""; }} />;
+  return { pick: () => ref.current?.click(), input, msg, setMsg };
+}
 
 export function BackupCard() {
   const game = useApp((s) => s.game)!;
-  const load = useApp((s) => s.load);
-  const input = useRef<HTMLInputElement>(null);
-  const [msg, setMsg] = useState("");
+  const { pick, input, msg, setMsg } = useRestore();
 
   const exportSave = () => {
     const blob = new Blob([JSON.stringify(game)], { type: "application/json" });
@@ -18,28 +38,15 @@ export function BackupCard() {
     setMsg("Backup saved. Keep it in Files or iCloud Drive.");
   };
 
-  const importSave = async (file: File) => {
-    try {
-      const data = JSON.parse(await file.text()) as GameState;
-      if (!canLoadVersion(data.schemaVersion) || !data.entities || !data.shops) throw new Error("incompatible");
-      if (!confirm(`Load "${data.companyName}" (week ${data.week + 1})? Your current game is replaced.`)) return;
-      load(data);
-      setMsg("Backup loaded.");
-    } catch {
-      setMsg("That file isn't a compatible Bean to Billion save.");
-    }
-  };
-
   return (
     <div className="card">
-      <strong>Backup</strong>
-      <p className="tiny muted">Your game autosaves on this device. iOS may clear web-app storage if you don't open it for weeks — export a backup now and then.</p>
+      <div className="line"><IconTile name="safe" tone="teal" /><span className="grow"><b>Backup</b><small className="muted">The game saves itself on this device. Your phone may clear it if you stay away for weeks, so keep a copy.</small></span></div>
       <div className="row">
-        <button className="mini dark" onClick={exportSave}>Export save</button>
-        <button className="mini" onClick={() => input.current?.click()}>Import save</button>
+        <button className="btn small grow" onClick={exportSave}><Icon name="upload" size={19} />Save a copy</button>
+        <button className="btn small grow" onClick={pick}><Icon name="download" size={19} />Load a copy</button>
       </div>
-      <input ref={input} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importSave(f); e.target.value = ""; }} />
-      {msg && <p className="tiny muted">{msg}</p>}
+      {input}
+      {msg && <p className="tiny muted" role="status">{msg}</p>}
     </div>
   );
 }

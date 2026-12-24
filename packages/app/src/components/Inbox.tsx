@@ -1,6 +1,9 @@
 import { INBOX_LIMIT, inboxItems, proposalBudget, type InboxItem } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { usd0 } from "../lib/format";
+import { Icon, IconTile, type Tone } from "../ui/Icon";
+
+const TONE: Record<string, Tone> = { urgent: "neg", opportunity: "pos" };
 
 /** The CEO inbox: only what needs you, most urgent first. */
 export function Inbox() {
@@ -24,13 +27,13 @@ export function Inbox() {
         return (
           <div key={i.id} className={`inbox-item ${i.priority}`}>
             <button className="inbox-main" onClick={() => go(i)}>
-              <span className="inbox-icon" aria-hidden>{i.icon}</span>
+              <IconTile name={i.icon} size={38} tone={TONE[i.priority] ?? "accent"} />
               <span className="grow left">
                 <b className="small">{i.title}</b>
                 <span className="tiny muted block">{i.text}</span>
                 {proposal && proposal.kind !== "found" && <span className="tiny block">{usd0(proposal.upfront)} upfront · est. {usd0(proposal.estWeeklyProfit)}/wk · {proposal.confidence} confidence</span>}
               </span>
-              {i.link && <span className="chev">›</span>}
+              {i.link && <Icon name="next" size={18} className="chev" />}
             </button>
             {i.poachOfferId && (
               <div className="row">

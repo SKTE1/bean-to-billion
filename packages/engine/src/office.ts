@@ -1,4 +1,5 @@
-import { cents, mulRate, type Cents } from "./money";
+import { cents, type Cents } from "./money";
+import { newTeam, teamCost } from "./teams";
 import { CITIES } from "./data/cities";
 import { STREET_NAMES } from "./data/districts";
 import { expense, post } from "./ledger";
@@ -7,9 +8,9 @@ import type { Account, CityId, Department, Entity, GameState, OfficeState } from
 export const FLOOR_M2 = 150;
 export const DEPARTMENT_IDS: Department[] = ["finance", "marketing", "hr"];
 export const DEPARTMENTS: Record<Department, { label: string; icon: string; perk: string; scope: "company" | "city"; wageMult: number }> = {
-  finance: { label: "Finance", icon: "📊", perk: "Full books (P&L, balance sheet), −0.5% on new loans, +$10k credit line. Works company-wide — one team is enough.", scope: "company", wageMult: 2.4 },
-  marketing: { label: "Marketing", icon: "📣", perk: "Marketing budgets of cafés in this city work 25% harder.", scope: "city", wageMult: 2.2 },
-  hr: { label: "HR", icon: "👥", perk: "More and better applicants in this city, happier staff in its cafés.", scope: "city", wageMult: 2.0 },
+  finance: { label: "Finance", icon: "📊", perk: "Full books, cheaper loans and a bigger credit line. One team works for the whole company.", scope: "company", wageMult: 2.4 },
+  marketing: { label: "Marketing", icon: "📣", perk: "More guests in the cafés of this city, and their budgets work harder.", scope: "city", wageMult: 2.2 },
+  hr: { label: "HR", icon: "👥", perk: "Better rosters save wages in this city. More and better applicants, happier staff.", scope: "city", wageMult: 2.0 },
 };
 
 /** The city your head office is in (or where you started, before you rent one). */
@@ -30,10 +31,10 @@ export function officeFloorRent(state: GameState, city: CityId): Cents {
   return cents((perM2Month * FLOOR_M2 * 12) / 52);
 }
 
-/** Weekly salary (incl. employer charges) of the department's specialist in a city. */
+/** Weekly salaries (incl. employer charges) of a department in a city: its team, or one specialist if you have none yet. */
 export function departmentStaffCost(state: GameState, dept: Department, city: CityId = hqCity(state)): Cents {
-  const c = CITIES[city];
-  return mulRate(cents(c.baristaWageHourly * DEPARTMENTS[dept].wageMult * 38), 1 + c.employerPayrollTax);
+  const t = officeIn(state, city)?.floors.find((f) => f.dept === dept)?.team;
+  return t ? teamCost(state, dept, city, t.size - t.away, t.pay) : teamCost(state, dept, city);
 }
 
 export const floorRent = (state: GameState, city: CityId = hqCity(state)) => officeIn(state, city)?.rentPerFloorWeek ?? officeFloorRent(state, city);
@@ -55,7 +56,7 @@ export function rentOfficeFloor(state: GameState, company: Entity, dept: Departm
   // Your first office becomes the head office.
   if (first) state.hqCity = city;
   post(company, [["deposits", deposit], ["cash", -deposit]]);
-  state.offices[city]!.floors.push({ dept, since: state.week });
+  state.offices[city]!.floors.push({ dept, since: state.week, team: newTeam(state, dept, city) });
   newsFn(`${DEPARTMENTS[dept].label} moved into a new office floor in ${CITIES[city].name}${first ? " — your head office" : ""}.`);
   return null;
 }

@@ -297,3 +297,16 @@ Append-only. Each entry: date, decision, why.
 - **Plans whose site is gone** are removed each week and before approval. The card shows "Someone else took this one" with only Remove.
 - **One advisor for the whole group.** Every level now scouts everything: cafés in your cities, a new city (once you run three cafés; the best unit there plus the entry fee), restaurants (with a restaurant group), buildings for sale (with a property company) and hotel sites (with a hotel company). Now and then the advisor also points out a group company you could start. Each kind of plan has its own payback hurdle. Kinds take turns, so the inbox isn't all cafés. Approving does the whole thing in one step: enter city and lease, open the restaurant, buy the building, or buy the land and start building.
 - **Advice is usually right, sometimes badly wrong.** Each estimate is the real forecast plus a small error. With a chance that depends on the advisor, it is far off instead, mostly too optimistic. That chance is 30% for a junior, 12% for a senior and 4% for a Chief Growth Officer, and it halves over two years in the job. The error is stable per advisor and plan, so asking again gives the same answer. The page shows the advisor's experience and how often they are badly wrong.
+
+## v0.26.0 — The city in 3D, and every page redrawn
+- **City view.** `packages/plan` lays out each of the ten cities (water, streets, districts, plots, three monuments); `packages/city` draws it in 3D with own low-poly models, traffic, and light by day and night. Each city has its own style. A page about a place shows that place live at the top. Without WebGL there is a fallback. Schema 32: every business keeps a lot of its own; older saves are converted.
+- **Monuments.** They bring tourists: up to about 30% more people at the foot, less further away, and a little more rent. A property company can buy the long lease of a monument, set the ticket price, restore it and open a café there.
+- **Café builder.** Outside and inside styles, six machines, building animation. The default styles cost nothing extra; styles shift which guests come by a few percent.
+- **Week report.** A digest per week: result and why, The Daily Roast (was The Morning Ledger), market, a mark for managers and executives, agenda, places per city.
+- **Bank.** Rates of six central banks over two years with an outlook. Owning 10%, 25% or 51% of Ashford Bank makes loans 0.3, 0.7 or 1.2 points cheaper.
+- **Office teams.** Marketing, HR and finance teams with a number of people and a pay level; marketing brings guests and HR lowers wages in its own city.
+- **Head office.** The drawn building is the way in: six floors with rooms instead of twelve tiles. A new game starts with three floors.
+- **Light and dark** in all screens, own icons and portraits instead of emoji.
+- **Lawsuits.** A business claim is at most 15% of what the company is worth. Before, one trademark letter could bankrupt a healthy young chain (2 of 12 bot games).
+- **Balance.** Twelve bot games of five years: mean worth $105M (was $81M), median $103M (was $98M), none bankrupt.
+- **Safety net.** A page that breaks shows a way back to the map instead of a white screen. `packages/app/tools/clicks.mjs` opens every page and presses every button.

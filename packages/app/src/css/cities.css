@@ -1,0 +1,25 @@
+/* Styles of the city picker. */
+.ct-total { gap: 12px; padding: 16px; }
+.ct-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ct-two small { font-size: 12.5px; color: var(--muted); } .ct-two b { display: block; font: 800 28px/1.15 var(--round); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ct-counts { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; } .ct-counts span { display: inline-flex; align-items: center; gap: 6px; } .ct-counts b { font: 750 15.5px/1.2 var(--round); font-variant-numeric: tabular-nums; } .ct-counts small { font-size: 13px; color: var(--muted); margin-left: -2px; }
+.ct-needs { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--accent-ink); }
+.ct-sort { display: flex; flex-direction: column; gap: 8px; } .ct-sort .chips button { min-height: 40px; }
+/* One city: its picture with the name on it, then what matters. */
+.ct-card { display: block; width: 100%; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: var(--surface); color: var(--text); font: inherit; text-align: left; box-shadow: var(--shadow); transition: transform .12s ease; }
+.ct-card:active { transform: scale(.98); }
+.ct-card.here { box-shadow: 0 0 0 2.5px var(--accent), var(--shadow); }
+.ct-pic { position: relative; display: block; height: 148px; } .ct-pic .art { position: absolute; inset: 0; }
+.ct-pic::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(30, 18, 8, .7)); }
+.ct-pic > span:not(.art) { position: absolute; z-index: 1; }
+.ct-name { left: 16px; bottom: 11px; display: flex; align-items: center; gap: 9px; color: #fffaf3; font: 800 24px/1.1 var(--round); letter-spacing: -.02em; text-shadow: 0 1px 8px rgba(20, 10, 4, .5); } .ct-name .flag { font-size: 21px; }
+.ct-tag { right: 12px; bottom: 12px; padding: 5px 11px; border-radius: 999px; font: 700 12.5px/1.2 var(--round); background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text); } .here .ct-tag { background: var(--accent); color: var(--accent-text); }
+.ct-bell { right: 12px; top: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; font: 800 13.5px/1 var(--round); background: var(--accent); color: var(--accent-text); --ico-soft: color-mix(in srgb, currentColor 30%, transparent); box-shadow: 0 2px 8px rgba(30, 18, 8, .3); }
+.ct-body { display: flex; flex-direction: column; gap: 11px; padding: 13px 16px 14px; }
+.ct-three { display: grid; grid-template-columns: 1fr 1fr 1.05fr; gap: 10px; } .ct-three small { display: block; font-size: 12px; color: var(--muted); } .ct-three b { display: block; font: 750 16.5px/1.3 var(--round); letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } .ct-three .dot { margin-right: 6px; background: var(--gold); } .dot.good { background: var(--pos) !important; } .dot.bad { background: var(--neg) !important; }
+.ct-foot { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); } .ct-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.ct-bars { gap: 0; padding: 4px 14px; } .ct-bars > button { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 9px 0; } .ct-bars > button + button { border-top: 1px solid var(--line); } .ct-bars .flag { font-size: 23px; } .ct-bars b { font-size: 15px; font-variant-numeric: tabular-nums; } .ct-bars .meter { margin-top: 6px; } .ct-bars .here b:first-child { color: var(--accent-ink); }
+.ct-dot { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; font: 800 12px/1 var(--round); background: var(--accent); color: var(--accent-text); }
+.ct-intro { margin: -4px 2px 0; line-height: 1.4; }
+/* A city you are not in yet. */
+.ct-new { gap: 12px; padding: 12px; } .ct-newhead { display: flex; align-items: center; gap: 13px; } .ct-newhead .art { flex: 0 0 104px; height: 92px; border-radius: 13px; } .ct-newhead b { display: block; font: 750 18px/1.25 var(--round); letter-spacing: -.01em; } .ct-newhead .flag { font-size: 17px; } .ct-newhead small { display: block; font-size: 13px; line-height: 1.35; margin-top: 2px; }
+.ct-words { display: flex; flex-direction: column; } .ct-words > div { display: flex; align-items: center; gap: 11px; padding: 7px 2px; font-size: 14.5px; } .ct-words > div + div { border-top: 1px solid var(--line); } .ct-words .right { margin-left: auto; } .ct-words b { font-weight: 680; } .ct-words small { display: block; font-size: 12.5px; color: var(--muted); }

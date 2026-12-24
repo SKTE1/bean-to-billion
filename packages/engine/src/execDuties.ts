@@ -3,7 +3,7 @@ import { CITIES } from "./data/cities";
 import { MACHINES, MENU_IDS } from "./data/menu";
 import { monthOf } from "./calendar";
 import { expense, post } from "./ledger";
-import { COVENANT_MAX_LEVERAGE, leverageRatio, ratingOf } from "./credit";
+import { covenantLimit, leverageRatio, ratingOf } from "./credit";
 import { creditLineMax, drawCredit, openCreditLine, refinanceLoan, refinanceRate, repayCredit, repayLoan } from "./finance";
 import { refPrice, shopQualities } from "./shop";
 import { answerPoach, marketWageMult } from "./talent";
@@ -53,7 +53,7 @@ export function weeklyFixedCosts(s: GameState): Cents {
 }
 
 export const cashBuffer = (s: GameState) => weeklyFixedCosts(s) * policy(s).cfoBufferWeeks;
-export const covenantAtRisk = (co: Entity) => co.loans.length > 0 && leverageRatio(co) > COVENANT_MAX_LEVERAGE * 0.85;
+export const covenantAtRisk = (co: Entity) => co.loans.length > 0 && leverageRatio(co) > covenantLimit(co) * 0.85;
 
 export function runCfo(s: GameState, co: Entity, say: Say): void {
   const cfo = s.executives?.cfo;

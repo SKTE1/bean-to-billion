@@ -108,6 +108,7 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
   }
   if (bid.kind === "property") {
     s.property = undefined;
+    if (s.monuments) s.monuments.owned = {}; // they go with the company
     for (const b of Object.values(s.buildings ?? {})) if (b.ownerId === id) delete s.buildings![b.id];
   }
   if (bid.kind === "hotels") { s.hotelGroup = undefined; s.hotels = {}; }

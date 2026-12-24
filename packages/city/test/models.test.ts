@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { planFor, type LandmarkId } from "@b2b/plan";
+import { MeshBuilder } from "../src/mesh";
+import { MODELS, drawModel, type ModelId } from "../src/models";
+import { monument } from "../src/monuments";
+import { STYLES } from "../src/styles";
+import type { PlanCity } from "@b2b/plan";
+
+/** Every model must stay inside its footprint (with a little room for awnings) and within its budget. */
+const check = (b: MeshBuilder, w: number, d: number, name: string, maxTris: number) => {
+  const g = b.geometry(); g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  expect(g.index!.count / 3, `${name}: triangles`).toBeLessThan(maxTris);
+  expect(g.index!.count, name).toBeGreaterThan(0);
+  expect(Math.max(-min.x, max.x), `${name}: width`).toBeLessThan(w / 2 + 0.6);
+  expect(Math.max(-min.z, max.z), `${name}: depth`).toBeLessThan(d / 2 + 0.6);
+  for (const v of g.getAttribute("position").array) if (!Number.isFinite(v)) throw new Error(`${name}: broken vertex`);
+};
+
+describe("models of the game", () => {
+  it.each(Object.keys(MODELS) as ModelId[])("%s fits its lot in every size", (id) => {
+    for (const [w, d] of [[1.3, 1.5], [1.9, 1.9], [3.2, 2.8], [4.6, 4.4]] as const) for (const progress of [undefined, 0, 0.5]) {
+      const b = new MeshBuilder();
+      drawModel(b, id, { w, d, seed: 0.37, style: STYLES.lisbon, floors: 6, progress });
+      check(b, w, d, id, 6000);
+    }
+  });
+});
+
+describe("property of the game", () => {
+  const looks = [["building", "residential"], ["building", "office"], ["building", "mall"], ["building", "retail"], ["for_sale", "office"], ["hotel", "1"], ["hotel", "2"], ["hotel", "3"], ["hotel", "4"], ["hotel", "5"], ["roastery", ""], ["datacenter", ""], ["to_let", ""], ["land", ""]] as const;
+  it.each(looks)("%s %s: every variant, height and step of the work", (id, look) => {
+    for (const [w, d] of [[1.4, 1.5], [2.4, 1.9], [4.6, 4.4]] as const) for (const floors of [1, 2, 5, 9, 18, 40]) for (let v = 0; v < 5; v++) for (const progress of v ? [undefined] : [undefined, 0, 0.1, 0.3, 0.7, 0.8, 0.95, 1]) {
+      const b = new MeshBuilder();
+      drawModel(b, id, { w, d, seed: (v + 20.5) / 997, style: STYLES[v % 2 ? "sydney" : "lisbon"], floors, look, progress });
+      check(b, w, d, `${id} ${look} ${w}x${d}, ${floors} floors, variant ${v}, progress ${progress}`, floors > 12 ? 9000 : 6000);
+    }
+  });
+});
+
+describe("monuments", () => {
+  const all = (Object.keys(STYLES) as PlanCity[]).flatMap((c) => planFor(c).landmarks.map((l) => [c, l.id, l.w, l.d] as const));
+  it.each(all)("%s: %s", (city, id, w, d) => {
+    const b = new MeshBuilder();
+    monument(id as LandmarkId)(b, { w, d, seed: 0.5, style: STYLES[city] });
+    check(b, w, d, id, 16000);
+  });
+});

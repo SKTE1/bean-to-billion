@@ -4,19 +4,21 @@ import { CITIES, type CityDef } from "./data/cities";
 import { DISTRICT_TEMPLATES } from "./data/districts";
 import { SEGMENTS, SEGMENT_IDS } from "./data/segments";
 import {
-  BEAN_TIERS, DECOR, DEPRECIATION_WEEKS, DRINK_IDS, FOOD_IDS, INGREDIENT_COST, MACHINES, MENU, MENU_IDS,
+  BEAN_TIERS, DECOR, DEPRECIATION_WEEKS, DRINK_IDS, FOOD_IDS, INGREDIENT_COST, MACHINES, MENU, MENU_IDS, machineQuality,
   UTILITIES_BASE_WEEK, UTILITIES_PER_M2_WEEK,
 } from "./data/menu";
 import { expense, post } from "./ledger";
 import { marketGrowth, monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
-import { hasDept } from "./finance";
+import { MARKETING_GUESTS, ROSTER_SAVING, teamPower } from "./teams";
 import { runDailyStock } from "./duties";
 import { beanCostPerG } from "./supply";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
+import { crowdMix, sightsFactor } from "./monuments";
+import { lookDemand } from "./looks";
 import type {
-  Account, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
+  Account, CityId, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
 } from "./types";
 
 // ───────────────────────── Pricing & costs ─────────────────────────
@@ -89,12 +91,12 @@ export interface ShopQualities {
 export function shopQualities(shop: Shop, state?: Pick<GameState, "modifiers">): ShopQualities {
   const city = CITIES[shop.city];
   const staffSkill = crewSkill(shop, true);
-  const quality = clamp01(0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * MACHINES[shop.machine].quality + 0.3 * staffSkill + modSum(state, shop, "quality"));
+  const quality = clamp01(0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * machineQuality(shop.machine, staffSkill) + 0.3 * staffSkill + modSum(state, shop, "quality"));
   const last = shop.history[shop.history.length - 1];
   const util = last?.utilization ?? 0.6;
   const speed = clamp01(1.15 - Math.max(0, util - 0.5) * 1.1);
   const crowd = last ? Math.min(1, last.visits / Math.max(1, shop.seats * 60)) : 0.3;
-  const ambiance = clamp01(DECOR[shop.decor].ambiance * (1 - 0.25 * Math.max(0, crowd - 0.7)));
+  const ambiance = clamp01(DECOR[shop.decor].ambiance * (1 - 0.25 * Math.max(0, crowd - 0.7)) + (MACHINES[shop.machine].show ?? 0));
 
   let ratio = 0, n = 0, fRatio = 0, fn = 0;
   for (const id of MENU_IDS) {
@@ -141,6 +143,10 @@ export interface ShopWeekResult {
  * Simulates one week of an open shop and books everything in the owner's ledger.
  * Pure aside from mutating `shop`, `entity` and the RNGs passed in.
  */
+/** People walking past a spot on an average day: the street, how visible it is, and the sights nearby. */
+export const passersPerDay = (s: GameState, p: { city: CityId; districtId: string; visibility: number; lot?: string }): number =>
+  s.districts[p.districtId]!.footfall * marketGrowth(s.week) * (0.6 + 0.6 * p.visibility) * sightsFactor(s, p);
+
 export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, rng: Rng): ShopWeekResult {
   const city = CITIES[shop.city];
   const district = state.districts[shop.districtId]!;
@@ -166,18 +172,20 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const ownNeighbours = Object.values(state.shops).filter((o) => o.id !== shop.id && o.districtId === shop.districtId && o.status === "open").length;
   const noise = Math.max(0.8, rng.normal(1, 0.05));
   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
-  const passersPerDay = district.footfall * marketGrowth(state.week) * (0.6 + 0.6 * shop.visibility);
+  const passers = passersPerDay(state, shop);
   const culture = 0.7 + 0.4 * city.coffeeCulture;
+  const mix = crowdMix(state, shop, tmpl.segmentMix);
 
+  const known = 1 + MARKETING_GUESTS * teamPower(state, "marketing", shop.city);
   const weekdayVisits: Record<SegmentId, number> = { students: 0, office: 0, tourists: 0, snobs: 0, families: 0 };
   const weekendVisits: Record<SegmentId, number> = { ...weekdayVisits };
   for (const s of SEGMENT_IDS) {
     const seg = SEGMENTS[s];
-    const occasionsPerDay = passersPerDay * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
+    const occasionsPerDay = passers * mix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
-    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
+    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * known * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;
   }
@@ -187,7 +195,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const avgOnShift = hours / Math.max(1, shop.hoursPerDay * 7);
   const peakStaff = Math.min(avgOnShift * 1.4, 4);
   const avgSkill = crewSkill(shop, false);
-  const perBarista = 52 * (0.55 + 0.6 * avgSkill);
+  const perBarista = 52 * (0.55 + 0.6 * avgSkill) * (MACHINES[shop.machine].pace ?? 1);
   const capMod = modProduct(state, shop, "capacity");
   const capPeak = Math.min(MACHINES[shop.machine].drinksPerHour, peakStaff * perBarista) * capMod;
   const capOff = Math.min(MACHINES[shop.machine].drinksPerHour, avgOnShift * perBarista) * capMod;
@@ -297,7 +305,8 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   // ── Operating costs ──
   let wageBill = 0;
   for (const b of shop.staff) wageBill += b.hoursPerWeek * b.hourlyWage;
-  const wages = mulRate(Math.round(wageBill), 1 + city.employerPayrollTax);
+  // An HR team plans better rosters: less overtime and fewer temps.
+  const wages = mulRate(Math.round(wageBill * (1 - ROSTER_SAVING * teamPower(state, "hr", shop.city))), 1 + city.employerPayrollTax);
   expense(entity, "wages", wages, pnl);
   expense(entity, "rent", shop.rentPerWeek, pnl);
   expense(entity, "utilities", cents((UTILITIES_BASE_WEEK + UTILITIES_PER_M2_WEEK * shop.sizeM2) * city.constructionIndex * modProduct(state, shop, "utilityCost")), pnl);
@@ -331,7 +340,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
 
   // ── Awareness ──
   const priceLevel = city.cappuccinoPrice / 4;
-  const mkt = (shop.marketingPerWeek / 100 / (100 * priceLevel)) * (hasDept(state, "marketing", shop.city) ? 1.25 : 1);
+  const mkt = (shop.marketingPerWeek / 100 / (100 * priceLevel)) * (1 + 0.25 * teamPower(state, "marketing", shop.city));
   const cap = Math.min(0.97, 0.55 + 0.3 * shop.visibility + 0.12 * Math.min(1, Math.log1p(mkt)));
   const wom = shop.reviewCount > 10 ? (shop.rating - 3.6) * 0.04 : 0;
   const k = 0.022 + 0.05 * shop.visibility + 0.06 * Math.log1p(mkt) + wom;
@@ -341,7 +350,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const shortfall = Math.max(0, 1 - hours / requiredStaffHours(shop));
   for (const b of [...shop.staff]) {
     const wageRatio = b.hourlyWage / cents(city.baristaWageHourly);
-    const target = clamp01((hasDept(state, "hr", shop.city) ? 0.66 : 0.62) + (shop.manager ? shop.manager.skill * 0.06 : 0) + (wageRatio - 1) * 1.2 - Math.max(0, utilization - 0.85) * 0.6 - shortfall * 0.5 + (satisfaction - 0.6) * 0.3);
+    const target = clamp01((0.62 + 0.04 * teamPower(state, "hr", shop.city)) + (shop.manager ? shop.manager.skill * 0.06 : 0) + (wageRatio - 1) * 1.2 - Math.max(0, utilization - 0.85) * 0.6 - shortfall * 0.5 + (satisfaction - 0.6) * 0.3);
     b.morale = clamp01(b.morale + (target - b.morale) * 0.3);
     b.skill = Math.min(1, b.skill + 0.006 * (1 - b.skill));
     b.weeksEmployed += 1;

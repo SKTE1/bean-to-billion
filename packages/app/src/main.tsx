@@ -2,7 +2,22 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
+import { Oops } from "./components/Oops";
 import "./styles.css";
+import "./css/ui.css";
+import "./css/place.css";
+import "./css/start.css";
+import "./css/sheets.css";
+import "./css/hud.css";
+import "./css/map.css";
+import "./css/cities.css";
+import "./css/monuments.css";
+import "./css/builder.css";
+import "./css/report.css";
+import "./css/bank.css";
+import "./css/teams.css";
+import "./css/office.css";
+import "./css/pages.css";
 import "./lib/settings";
 
 registerSW({ immediate: true });
@@ -22,6 +37,6 @@ if (import.meta.env.DEV) void import("./store").then((m) => { (window as unknown
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Oops><App /></Oops>
   </StrictMode>,
 );

@@ -1,3 +1,7 @@
+import type { DigestMemo, WeekDigest } from "./digest";
+import type { FeatureDecision } from "./features";
+import type { CafeLook } from "./looks";
+import type { MonumentState } from "./monuments";
 import type { Exchange, ListedBump, ListedCo, TradeKind } from "./exchange";
 import type { OwnListing } from "./ipo";
 import type { Fund, FundSettings } from "./funds";
@@ -14,7 +18,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -25,7 +29,8 @@ export type SegmentId = "students" | "office" | "tourists" | "snobs" | "families
 export type MenuItemId =
   | "espresso" | "cappuccino" | "latte" | "filter" | "cold_brew" | "tea" | "pastry" | "sandwich";
 export type BeanTier = "commodity" | "specialty" | "single_origin";
-export type MachineTier = 1 | 2 | 3;
+/** Kind of coffee machine, see MACHINES. */
+export type MachineTier = 1 | 2 | 3 | 4 | 5 | 6;
 export type DecorTier = 0 | 1 | 2 | 3;
 
 export type EntityId = string;
@@ -95,6 +100,8 @@ export interface Loan {
   penalty?: number;
   /** A mortgage on buildings: outside the debt covenant, limited by loan-to-value instead. */
   secured?: boolean;
+  /** Discount that is already in `annualRate` because you own a part of the bank. */
+  bankCut?: number;
 }
 
 // ───────────────────────── Credit & economy ─────────────────────────
@@ -125,6 +132,8 @@ export interface CreditState {
     lastRatio: number | null;
     /** Tests start a year after the first loan. */
     firstBorrowWeek: number | null;
+    /** Stricter limit for debt while your loans are at a bank you own. */
+    limit?: number;
   };
   history: { week: number; rating: CreditRating }[];
 }
@@ -169,6 +178,8 @@ export interface Listing {
   id: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   sizeM2: number;
   /** 0..1 — corner/main street = high. Drives awareness growth. */
@@ -186,6 +197,8 @@ export interface LandPlot {
   id: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   sizeM2: number;
   price: Cents;
@@ -200,7 +213,7 @@ export interface OfficeState {
   city: CityId;
   address: string;
   rentPerFloorWeek: Cents;
-  floors: { dept: Department; since: number }[];
+  floors: { dept: Department; since: number; /** Who works there (see teams.ts). */ team?: import("./teams").OfficeTeam }[];
 }
 
 export interface Applicant {
@@ -440,6 +453,8 @@ export interface Shop {
   name: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   sizeM2: number;
   visibility: number;
@@ -473,6 +488,8 @@ export interface Shop {
   /** Rolling usage of last week, for auto-reorder. */
   lastDailyUsage: Stock;
   history: ShopKpis[];
+  /** Style outside and inside. */
+  look?: CafeLook;
   /** Skill of the manager who just quit (a CHRO replaces them with someone as good). */
   managerLeftSkill?: number;
 }
@@ -485,6 +502,8 @@ export interface RivalStore {
   id: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   openedWeek: number;
   /** Estimated customers per day last week. */
   visitsPerDay: number;
@@ -693,6 +712,9 @@ export interface GameState {
   /** Group companies you sold. */
   sold?: SoldCompany[];
   buildings?: Record<string, Building>;
+  monuments?: MonumentState;
+  /** Last week's result per line, for the week report. */
+  digestMemo?: DigestMemo;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };
@@ -703,6 +725,8 @@ export interface GameState {
   shops: Record<ShopId, Shop>;
   rivalChains: Record<string, RivalChain>;
   economy: EconomyState;
+  /** Rates over time and your own bank (see banking.ts). */
+  banking?: import("./banking").BankingState;
   growthOfficer: GrowthOfficer | null;
   proposals: Proposal[];
   poachOffers: PoachOffer[];
@@ -734,9 +758,12 @@ export interface Fitout {
   decor: DecorTier;
   seats: number;
   beanTier: BeanTier;
+  /** Style outside and inside (left out: the house style). */
+  look?: CafeLook;
 }
 
 export type Decision =
+  | FeatureDecision
   | { type: "openShop"; listingId: string; name: string; fitout: Fitout }
   | { type: "setPrice"; shopId: ShopId; item: MenuItemId; price: Cents }
   | { type: "setMenuItem"; shopId: ShopId; item: MenuItemId; enabled: boolean }
@@ -864,4 +891,6 @@ export interface WeekReport {
   };
   news: NewsItem[];
   warnings: string[];
+  /** Movers, agenda and how your people did. */
+  digest?: WeekDigest;
 }

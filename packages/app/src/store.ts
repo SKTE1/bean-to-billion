@@ -1,12 +1,13 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type LandmarkId, type WeekReport } from "@b2b/engine";
 import { saveGame } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
-export type Department = "desk" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "owners" | "market" | "finance" | "marketing" | "hr" | "floors";
+/** "desk" is the building with all floors, "today" the desk itself. */
+export type Department = "desk" | "today" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "owners" | "market" | "finance" | "marketing" | "hr" | "floors";
 /** A building / location on the city map that opens as its own page. */
 export type Place =
   | { kind: "office"; dept: Department }
@@ -29,6 +30,8 @@ export type Place =
   | { kind: "restaurant"; restaurantId: string }
   | { kind: "newRestaurant"; listingId: string }
   | { kind: "listed"; listedId: string }
+  | { kind: "monument"; id: LandmarkId }
+  | { kind: "restyle"; shopId: string }
   | { kind: "hub" }
   | { kind: "startup"; startupId: string };
 

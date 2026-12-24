@@ -1,11 +1,11 @@
-import { marketGrowth } from "./calendar";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
 import { emptyLedger, expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES } from "./data/districts";
 import { SEGMENT_IDS } from "./data/segments";
-import { seasonFactor } from "./shop";
+import { passersPerDay, seasonFactor } from "./shop";
+import { crowdMix } from "./monuments";
 import { economyDemand } from "./economy";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
@@ -37,6 +37,8 @@ export interface Restaurant {
   name: string;
   city: CityId;
   districtId: string;
+  /** Lot on the city plan. */
+  lot?: string;
   address: string;
   sizeM2: number;
   visibility: number;
@@ -220,7 +222,7 @@ export function restaurantCost(l: Pick<Listing, "city" | "sizeM2" | "rentPerWeek
 export function restaurantEstimate(s: GameState, l: Listing, x: Omit<RestaurantSetup, "listingId" | "name">): { weeklyProfit: Cents; covers: number; upfront: Cents } {
   const cost = restaurantCost(l, x.concept, x.kitchen, x.decor);
   const r: Restaurant = {
-    id: "estimate", ownerId: "estimate", name: "", city: l.city, districtId: l.districtId, address: l.address, sizeM2: l.sizeM2, visibility: l.visibility,
+    id: "estimate", ownerId: "estimate", name: "", city: l.city, districtId: l.districtId, lot: l.lot, address: l.address, sizeM2: l.sizeM2, visibility: l.visibility,
     rentPerWeek: l.rentPerWeek, deposit: cost.deposit, status: "open", weeksUntilOpen: 0, openedWeek: s.week - 52, concept: x.concept, cuisine: x.cuisine,
     seats: x.seats, kitchen: x.kitchen, decor: x.decor, priceLevel: 1, menuSize: "medium", produce: "fresh", lunch: x.concept !== "fine", dinner: true, daysOpen: 6,
     chef: { id: "c", name: "", skill: 0.55, style: x.cuisine, salaryWeek: chefSalary(l.city, 0.55), fame: 0 }, gm: null, cooks: 1, waiters: 1,
@@ -248,7 +250,7 @@ export function openRestaurant(s: GameState, x: RestaurantSetup, say: Say): stri
   post(d, [["fixed_assets", cost.total], ["deposits", cost.deposit], ["cash", -cost.grandTotal]]);
   const id = `rst${s.nextId++}`;
   const base: Omit<Restaurant, "cooks" | "waiters"> = {
-    id, ownerId: d.id, name: x.name.trim() || `${CUISINES[x.cuisine].label} ${CONCEPTS[x.concept].label}`, city: l.city, districtId: l.districtId, address: l.address,
+    id, ownerId: d.id, name: x.name.trim() || `${CUISINES[x.cuisine].label} ${CONCEPTS[x.concept].label}`, city: l.city, districtId: l.districtId, lot: l.lot, address: l.address,
     sizeM2: l.sizeM2, visibility: l.visibility, rentPerWeek: l.rentPerWeek, deposit: cost.deposit, status: "fitting_out", weeksUntilOpen: RESTAURANT_FIT_WEEKS, openedWeek: null,
     concept: x.concept, cuisine: x.cuisine, seats: x.seats, kitchen: x.kitchen, decor: x.decor, priceLevel: 1, menuSize: "medium", produce: "fresh",
     lunch: x.concept !== "fine", dinner: true, daysOpen: 6, chef: null, gm: null, marketingPerWeek: 0, capex: cost.total, depreciated: 0,
@@ -399,11 +401,11 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
   const q = restaurantQuality(r);
   const amb = DECORS[r.decor].ambiance;
   const fit = CUISINES[r.cuisine].fit[r.city] ?? 1;
-  const passers = d.footfall * marketGrowth(s.week) * (0.6 + 0.6 * r.visibility);
+  const passers = passersPerDay(s, r), mix = crowdMix(s, r, tmpl.segmentMix);
   const wealth = r.concept === "fine" ? 0.4 + city.purchasingPower : r.concept === "brasserie" ? 0.7 + 0.4 * city.purchasingPower : 1;
   let total = 0;
   for (const seg of SEGMENT_IDS) {
-    const occ = passers * tmpl.segmentMix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
+    const occ = passers * mix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
     const u = 2.4 * (q - 0.55) + 1.2 * (amb - 0.55) - c.priceSens * (seg === "snobs" ? 0.5 : seg === "students" ? 1.6 : 1) * 2 * Math.log(r.priceLevel)
       + (r.reviewCount > 10 ? 0.6 * (r.rating - 3.8) : 0) + 0.35 * r.guideStars + (r.chef?.fame ?? 0);
     const share = Math.exp(u) / (Math.exp(u) + RIVALS);

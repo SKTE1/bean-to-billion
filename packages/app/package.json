@@ -5,13 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
+    "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "icons": "pwa-assets-generator"
   },
   "dependencies": {
     "@b2b/art": "^0.0.1",
+    "@b2b/city": "^0.0.1",
     "@b2b/engine": "^0.0.1",
+    "@b2b/plan": "^0.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

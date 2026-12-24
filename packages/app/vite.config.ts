@@ -29,7 +29,12 @@ export default defineConfig({
           { src: "maskable-icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        maximumFileSizeToCacheInBytes: 6_000_000,
+        // Pictures of the cities: fetched when first seen, then kept for offline play.
+        runtimeCaching: [{ urlPattern: /\/art\/.*\.webp$/, handler: "StaleWhileRevalidate", options: { cacheName: "art", expiration: { maxEntries: 260 } } }],
+      },
     }),
   ],
 });

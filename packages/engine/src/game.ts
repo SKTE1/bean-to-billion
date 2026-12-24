@@ -9,6 +9,11 @@ import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty
 import { answerBid, tickBids } from "./bids";
 import { aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
+import { recordRates } from "./banking";
+import { digestLines, weekDigest } from "./digest";
+import { applyFeature, ensureFeatures, runFeatures } from "./features";
+import { defaultLook, lookCost } from "./looks";
+import { ensureLots } from "./lots";
 import { diningUpstream, closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
 import { CITIES } from "./data/cities";
@@ -142,6 +147,7 @@ export function newGame(opts: NewGameOptions): GameState {
   state.exchange = newExchange(state);
   state.news.push({ week: 0, tone: "neutral", text: `${opts.companyName} is founded in ${CITIES[opts.startCity].name} with ${"$60,000"} of savings. Find a location to open your first café.` });
   state.boards[mainCompanyId] = newBoard(mainCompanyId, 0);
+  ensureFeatures(state);
   return state;
 }
 
@@ -153,7 +159,8 @@ export function fitoutCost(listing: Pick<Listing, "city" | "sizeM2">, f: Fitout)
   const interior = cents(listing.sizeM2 * DECOR[f.decor].costPerM2 * ci);
   const seats = cents(f.seats * SEAT_COST * ci);
   const equipment = cents((MACHINES[f.machine].cost + GRINDER_AND_SMALLWARES) * Math.sqrt(ci));
-  return { interior, seats, equipment, total: interior + seats + equipment };
+  const style = lookCost(listing.city, f.look);
+  return { interior, seats, equipment, style, total: interior + seats + equipment + style };
 }
 
 export const depositFor = (rentPerWeek: Cents) => Math.round((rentPerWeek * 52 * DEPOSIT_MONTHS) / 12);
@@ -185,6 +192,7 @@ export function openCity(state: GameState, city: CityId): void {
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
   for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, city, rng));
   if (!state.cities.includes(city)) state.cities.push(city);
+  ensureLots(state);
 }
 
 /** Upgrade older saves in place. */
@@ -335,7 +343,10 @@ export function migrateState(s: GameState): GameState {
     if (t) delete t.takeover;
     s.schemaVersion = 31;
   }
+  // From here on every feature fills in its own part.
+  if (s.schemaVersion === 31) s.schemaVersion = 32;
   s.boardResults ??= [];
+  ensureFeatures(s);
   return s;
 }
 
@@ -344,10 +355,10 @@ export function createShop(state: GameState, listing: Listing, f: Fitout, name: 
   return {
     id: `s${state.nextId++}`, ownerId,
     name: name.trim() || `${state.companyName} · ${listing.address.replace(/^\d+\s+/, "")}`,
-    city: listing.city, districtId: listing.districtId, address: listing.address,
+    city: listing.city, districtId: listing.districtId, lot: listing.lot, address: listing.address,
     sizeM2: listing.sizeM2, visibility: listing.visibility, rentPerWeek: listing.rentPerWeek,
     status: "fitting_out", weeksUntilOpen: FIT_OUT_WEEKS, openedWeek: null, hoursPerDay: 12,
-    machine: f.machine, seats: f.seats, decor: f.decor, beanTier: f.beanTier,
+    machine: f.machine, seats: f.seats, decor: f.decor, beanTier: f.beanTier, look: f.look ?? defaultLook(state, listing),
     menu: defaultMenu(listing.city),
     staff: [],
     // The founder works the bar in their first café.
@@ -483,7 +494,8 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "upgradeMachine": {
       const s = shopOf(d.shopId); if (!s) return;
-      if (d.tier <= s.machine) return warn("You can only upgrade to a better machine.");
+      if (!MACHINES[d.tier]) return warn("Nobody sells that machine.");
+      if (d.tier === s.machine) return warn("That machine is already there.");
       const cost = cents(MACHINES[d.tier].cost * Math.sqrt(CITIES[s.city].constructionIndex));
       if (company.ledger.cash < cost) return warn("Not enough cash for that machine.");
       post(company, [["fixed_assets", cost], ["cash", -cost]]);
@@ -753,6 +765,10 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
       news(after === 0 ? `Loan fully repaid (${fmt(before)}).` : `Repaid ${fmt(before - after)} — ${fmt(after)} left on the loan.`);
       return;
     }
+    default: {
+      const err = applyFeature(state, d, (t, tone, story) => news(t, tone, story));
+      if (err) warn(err);
+    }
   }
 }
 
@@ -869,6 +885,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   payOffice(state, company, weekPnl);
   payGrowthOfficer(state, company, weekPnl);
   payExecutives(state, company, weekPnl);
+  runFeatures(state, { pnlFor, say: news });
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
@@ -958,6 +975,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
   tickEconomy(state, rng.economy);
+  recordRates(state);
   tickModifiers(state);
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);
@@ -975,6 +993,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   recordStats(state, -(weekPnl.revenue ?? 0) - (diningPnl.revenue ?? 0) - (propPnl.revenue ?? 0) - (hotelPnl.revenue ?? 0) - (aiPnl.revenue ?? 0) - aiLicense - intraRent, profitOf(weekPnl) + profitOf(diningPnl) + profitOf(propPnl) + profitOf(hotelPnl) + profitOf(aiPnl), weekNews);
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
+  ensureLots(state);
   const reportWeek = state.week;
   recordNetWorth(state);
   const meetingsThisWeek = state.boardResults ?? [];
@@ -1007,9 +1026,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       ],
     };
   }
-  return {
-    state,
-    report: {
+  const report: WeekReport = {
       week: reportWeek,
       cashStart,
       cashEnd: company.ledger.cash,
@@ -1026,8 +1043,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       group,
       news: weekNews,
       warnings,
-    },
   };
+  report.digest = weekDigest(prev, state, report);
+  state.digestMemo = { week: reportWeek, lines: digestLines(report) };
+  return { state, report };
 }
 
 /** Explain the cash change: result plus the items that move cash but not profit (or the other way round). */

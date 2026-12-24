@@ -1,7 +1,9 @@
 import { cents } from "./money";
-import { hasDept } from "./finance";
+import { teamPower } from "./teams";
 import { gapOf } from "./economy";
 import type { Rng } from "./rng";
+import { lotForPlot, lotForUnit } from "./lots";
+import { sightsRent } from "./monuments";
 import { CITIES } from "./data/cities";
 import { DISTRICT_KINDS, DISTRICT_NAMES, DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
 import type { Applicant, BestUse, CityId, DistrictState, GameState, LandPlot, Listing } from "./types";
@@ -72,12 +74,15 @@ function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean)
   // Rent: city base × district × visibility premium, monthly → weekly.
   // Landlords ask more in a boom and accept less in a downturn.
   const monthly = c.retailRentM2Month * d.rentMultiplier * (0.75 + visibility * 0.5) * rng.range(0.92, 1.08) * (1 + 0.08 * gapOf(state, city));
-  const rentPerWeek = cents((monthly * sizeRentFactor(sizeM2) * sizeM2 * 12) / 52);
   const street = rng.pick(STREET_NAMES[city]);
+  const id = `lst${state.nextId++}`, lot = lotForUnit(state, { id, city, districtId: d.id, sizeM2, visibility });
+  // Close to a famous sight the landlord wants a share of the crowds.
+  const rentPerWeek = cents((monthly * sizeRentFactor(sizeM2) * sizeM2 * 12 * sightsRent(state, { city, lot })) / 52);
   return {
-    id: `lst${state.nextId++}`,
+    id,
     city,
     districtId: d.id,
+    lot,
     address: `${rng.int(2, 220)} ${street}`,
     sizeM2,
     visibility: Math.round(visibility * 100) / 100,
@@ -102,10 +107,12 @@ function makeLandPlot(state: GameState, city: CityId, rng: Rng): LandPlot {
   const sizeM2 = Math.round(rng.range(400, 2400) / 50) * 50;
   // Land value ≈ capitalised rent potential × land share of a project.
   const perM2 = ((c.retailRentM2Month * 12) / 0.065) * 0.28 * Math.pow(c.retailRentM2Month / 30, 0.8) * d.rentMultiplier * rng.range(0.9, 1.1);
+  const id = `land${state.nextId++}`;
   return {
-    id: `land${state.nextId++}`,
+    id,
     city,
     districtId: d.id,
+    lot: lotForPlot(state, { id, city, districtId: d.id }),
     address: `${rng.int(2, 220)} ${rng.pick(STREET_NAMES[city])}`,
     sizeM2,
     price: cents(perM2 * sizeM2),
@@ -194,10 +201,10 @@ export function tickApplicants(state: GameState, cities: CityId[], rng: Rng): vo
   state.applicants = state.applicants.filter((a) => (a.weeksLeft -= 1) > 0);
   for (const city of cities) {
     const n = state.applicants.filter((a) => a.city === city).length;
-    const target = hasDept(state, "hr", city) ? 9 : 6;
+    const power = teamPower(state, "hr", city), target = 6 + Math.round(3 * power);
     for (let i = n; i < target; i++) {
       const a = makeApplicant(state, city, rng);
-      if (hasDept(state, "hr", city)) a.skill = Math.min(1, Math.round((a.skill + 0.05) * 100) / 100);
+      if (power > 0) a.skill = Math.min(1, Math.round((a.skill + 0.05 * power) * 100) / 100);
       state.applicants.push(a);
     }
   }

@@ -1,0 +1,46 @@
+/* What floats on the map: you and your money, the week button, the city button, settings. */
+.game { position: fixed; inset: 0; overflow: hidden; background: var(--sky); --float: color-mix(in srgb, var(--surface) 72%, var(--bg)); --float-shadow: 0 1px 2px rgba(70, 46, 22, .14), 0 6px 20px rgba(70, 46, 22, .2); }
+:root[data-theme="dark"] .game { --float-shadow: 0 0 0 1px rgba(255, 236, 208, .07), 0 8px 24px rgba(3, 6, 18, .5); }
+.hud-top, .hud-bottom { position: absolute; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.hud-top > *, .hud-bottom > * { pointer-events: auto; touch-action: manipulation; }
+.hud-top { top: 0; padding: calc(var(--sat) + 8px) 12px 0; align-items: flex-start; animation: hudDown .3s ease-out both; }
+.hud-bottom { bottom: 0; padding: 0 12px calc(max(var(--sab), 8px) + 4px); align-items: center; gap: 10px; animation: hudIn .3s ease-out both; }
+/* The clock and battery of the iPhone lie on the map: a little shade keeps them readable. */
+.hud-top::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--sat) * 1.5); background: linear-gradient(rgba(44, 28, 14, .34), transparent); z-index: -1; }
+@keyframes hudIn { from { opacity: 0; transform: translateY(14px); } }
+@keyframes hudDown { from { opacity: 0; transform: translateY(-14px); } }
+
+.purse { min-width: 0; height: 54px; padding: 4px; display: flex; align-items: center; border-radius: 27px; background: var(--float); box-shadow: var(--float-shadow); }
+.purse button { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: left; transition: transform .1s ease, opacity .1s ease; } .purse button:active { transform: scale(.96); opacity: .85; }
+.purse-face { position: relative; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; }
+.purse .purse-cash { min-width: 0; height: 46px; padding: 0 15px 0 9px; display: flex; flex-direction: column; justify-content: center; line-height: 1.12; }
+.purse-cash small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 550; color: var(--muted); }
+.purse-cash span { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.purse-cash b { font-size: 20px; font-weight: 780; letter-spacing: -.02em; animation: bump .45s ease-out; }
+.purse-cash em { font-size: 12px; font-style: normal; font-weight: 700; }
+
+.weekbtn { position: relative; flex: 0 0 auto; height: 54px; padding: 0 9px 0 16px; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 27px; font: inherit; text-align: left; color: var(--accent-text);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 18px color-mix(in srgb, var(--accent) 42%, transparent), 0 2px 5px rgba(44, 28, 14, .22); }
+.weekbtn > span { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
+.weekbtn b { font-size: 15.5px; font-weight: 750; letter-spacing: -.01em; } .weekbtn small { font-size: 12px; font-weight: 600; opacity: .85; font-variant-numeric: tabular-nums; }
+.weekbtn .go { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-text); color: var(--accent); padding-left: 1px; }
+.weekbtn .dot-badge { background: var(--butter); color: #3a2707; }
+.weekbtn.busy .go { background: none; border: 3px solid color-mix(in srgb, var(--accent-text) 35%, transparent); border-top-color: var(--accent-text); animation: turn .9s linear infinite; } .weekbtn.busy .go svg { display: none; }
+.weekbtn.over { background: var(--neg); padding-right: 18px; }
+@keyframes turn { to { transform: rotate(1turn); } }
+.dot-badge { position: absolute; top: -4px; right: -3px; min-width: 21px; height: 21px; padding: 0 5px; display: grid; place-items: center; border-radius: 11px; border: 2px solid var(--float, var(--surface)); background: #cf352d; color: #fffaf2; font-size: 11px; font-weight: 800; font-style: normal; font-variant-numeric: tabular-nums; }
+
+.citypill, .hud-round { height: 54px; border: 0; background: var(--float); color: var(--text); box-shadow: var(--float-shadow); font: inherit; }
+.citypill { flex: 1; min-width: 0; padding: 0 16px 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 27px; text-align: left; }
+.citypill .flag { font-size: 25px; line-height: 1; } .citypill b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 750; letter-spacing: -.01em; }
+.citypill small { font-size: 13px; color: var(--muted); white-space: nowrap; } .citypill .ico { color: var(--muted); margin-left: -4px; }
+.hud-round { width: 54px; flex: 0 0 54px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+
+/* A page that closes slides down while the map moves back underneath. */
+.place.leaving { pointer-events: none; animation: none; background: none; }
+.place.leaving .place-scroll { overflow: visible; transform: translateY(var(--scrolled)); }
+.place.leaving .place-paper, .place.leaving .place-foot { animation: paperDown .27s cubic-bezier(.45, 0, .85, .55) both; }
+.place.leaving .place-bar, .place.leaving .place-view { animation: gone .16s ease-out both; }
+.place.leaving .place-body .card { animation: none; }
+@keyframes paperDown { to { transform: translateY(100vh); } }
+@keyframes gone { to { opacity: 0; } }

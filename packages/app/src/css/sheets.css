@@ -1,0 +1,54 @@
+/* Sheets and pop-ups: money, meetings, events, settings; and the cards of the office desk. */
+
+/* ───── Net worth ───── */
+.worth { align-items: center; padding: 20px 16px 16px; gap: 14px; }
+.donut { position: relative; width: 206px; height: 206px; display: grid; place-items: center; } .donut > svg { position: absolute; inset: 0; }
+.donut > div { text-align: center; } .donut small { color: var(--muted); font-size: 12.5px; } .donut b { display: block; font: 800 30px/1.15 var(--round); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.trend { display: inline-flex; align-items: center; gap: 4px; font: 700 13px/1.2 var(--round); font-variant-numeric: tabular-nums; }
+.worth-list { width: 100%; display: flex; flex-direction: column; } .worth-list > div { display: flex; align-items: center; gap: 9px; min-height: 34px; font-size: 14px; } .worth-list > div + div { border-top: 1px solid var(--line); } .worth-list b { margin-left: auto; font-variant-numeric: tabular-nums; } .worth-list small { width: 40px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A holding, a person or a bid: picture, name, value. */
+.line { display: flex; align-items: center; gap: 11px; min-width: 0; } .line > .grow { display: flex; flex-direction: column; gap: 1px; } .line b { font-size: 15px; line-height: 1.25; } .line small { font-size: 12.5px; line-height: 1.3; } .line .right { flex: none; display: flex; flex-direction: column; gap: 1px; }
+.card > .line { min-height: 46px; } .card > .line .grow small { text-wrap: pretty; }
+.lines { padding-top: 6px; padding-bottom: 6px; gap: 0; } .lines > * { padding: 10px 0; } .lines > * + * { border-top: 1px solid var(--line); }
+.rank { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font: 800 12.5px/1 var(--round); background: color-mix(in srgb, var(--gold) 18%, var(--surface)); color: color-mix(in srgb, var(--gold) 80%, var(--text)); }
+.year-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; } .year-table th { font-size: 12px; font-weight: 600; color: var(--muted); } .year-table :is(th, td) { padding: 8px 0 8px 4px; text-align: right; } .year-table :is(th, td):first-child { text-align: left; padding-left: 0; } .year-table tbody tr { border-top: 1px solid var(--line); }
+.timeline { gap: 0; } .timeline > div { position: relative; display: flex; gap: 12px; padding: 7px 0; font-size: 14px; line-height: 1.35; } .timeline > div:not(:last-child)::before { content: ""; position: absolute; left: 16px; top: 42px; bottom: -6px; width: 2px; border-radius: 1px; background: var(--line); } .timeline small { display: block; color: var(--muted); font-size: 12px; }
+
+/* ───── Board ───── */
+.seats { display: flex; flex-wrap: wrap; gap: 4px 0; padding-left: 8px; } .seats > * { margin-left: -8px; box-shadow: 0 0 0 2.5px var(--surface); border-radius: 50%; }
+.votes { display: flex; flex-wrap: wrap; gap: 8px 10px; padding-top: 4px; }
+.vote { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 50px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.15; }
+.vote > i { position: absolute; left: 31px; top: 21px; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--surface); background: var(--pos); color: var(--surface); } .vote.no > i { background: var(--neg); } .vote.no .portrait { filter: saturate(.45); }
+.verdict { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 9px 12px; font-size: 13.5px; font-weight: 650; line-height: 1.3; --tone: var(--pos); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); color: color-mix(in srgb, var(--tone) 80%, var(--text)); --ico-soft: color-mix(in srgb, currentColor 22%, transparent); } .verdict.no { --tone: var(--neg); }
+.kicker { font: 700 12.5px/1.3 var(--round); color: var(--accent-ink); }
+.card.decision.calm { box-shadow: var(--shadow); padding: 16px; gap: 9px; } .card.decision > strong { font-size: 18px; line-height: 1.25; }
+.choice small.you-text { color: var(--accent-ink); font-weight: 600; }
+.mbars { display: flex; flex-direction: column; gap: 7px; width: 100%; text-align: left; } .mbar { display: grid; grid-template-columns: 72px 1fr 58px; align-items: center; gap: 9px; } .mbar small { font-size: 12.5px; color: var(--muted); } .mbar b { font-size: 13.5px; text-align: right; font-variant-numeric: tabular-nums; } .mbar em { font-style: normal; font-size: 11px; } .mbar .meter { margin: 0; }
+.outcome-hero { display: flex; align-items: center; gap: 14px; padding: 4px 2px; } .outcome-hero h2 { font-size: 24px; } .outcome-hero p { font-size: 14px; color: var(--muted); }
+.tally { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .tally > div { border-radius: 14px; padding: 10px; text-align: center; --tone: var(--muted); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); } .tally b { display: block; font: 800 22px/1.1 var(--round); color: color-mix(in srgb, var(--tone) 80%, var(--text)); } .tally small { font-size: 12px; font-weight: 500; color: var(--muted); } .tally .up { --tone: var(--pos); } .tally .down { --tone: var(--neg); }
+.outcome-item { gap: 7px; } .outcome-item h3 { font-size: 18px; line-height: 1.25; } .outcome-item p { font-size: 14px; line-height: 1.42; }
+
+/* ───── Events and questions ───── */
+.confirm-top { display: flex; align-items: center; gap: 12px; } .confirm-top h2 { font-size: 21px; line-height: 1.2; } .confirm-top small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 2px; }
+:is(.modal, .confirm) > p:not(.tiny) { font-size: 15.5px; line-height: 1.42; }
+.waiting { display: flex; align-items: center; gap: 10px; border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.35; background: color-mix(in srgb, var(--gold) 13%, var(--surface)); --ico-soft: color-mix(in srgb, var(--gold) 34%, transparent); } .waiting .ico { color: var(--gold); }
+
+/* ───── Desk ───── */
+.mentor .bubble { position: relative; background: var(--surface-2); border-radius: 16px; padding: 11px 13px; } .mentor .bubble::before { content: ""; position: absolute; left: -5px; top: 17px; width: 13px; height: 13px; border-radius: 3px; transform: rotate(45deg); background: var(--surface-2); }
+.mentor > .row:first-child { align-items: flex-start; gap: 14px; } .mentor .bubble b { display: block; font: 750 15.5px/1.25 var(--round); margin-bottom: 3px; }
+.inbox { gap: 0; } .inbox > .row:first-child { padding-bottom: 6px; }
+.inbox-item { border-top: 1px solid var(--line); padding: 4px 0; display: flex; flex-direction: column; gap: 2px; }
+.inbox-main { display: flex; align-items: center; gap: 11px; background: none; border: 0; padding: 6px 0; min-height: 52px; font: inherit; color: var(--text); text-align: left; width: 100%; } .inbox-main b { font-size: 14.5px; line-height: 1.3; } .inbox-main span.block { font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+.inbox-item > .row { padding: 0 0 8px 49px; }
+.goal { display: flex; gap: 11px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); } .goal .small { font-weight: 600; }
+.goal-check { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); display: grid; place-items: center; flex: none; } .goal.done .goal-check { background: var(--pos); color: var(--surface); box-shadow: none; } .goal.done .small { color: var(--muted); font-weight: 500; }
+
+/* ───── Settings ───── */
+.looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; }
+.look { border: 0; background: none; padding: 0; color: var(--text); font: 650 13.5px/1.2 var(--round); display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.look svg { width: 100%; height: auto; display: block; border-radius: 16px; box-shadow: 0 0 0 1.5px var(--line); } .look.on svg { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 5px var(--accent); } .look.on { color: var(--accent-ink); }
+.set-row { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: 15px; } .set-row + .set-row { border-top: 1px solid var(--line); } .set-row b { font-weight: 650; } .set-row small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--muted); margin-top: 1px; }
+.lines > .set-row { padding: 8px 0; }
+.sheet-foot.row .btn { flex: 1 1 0; width: auto; }
+/* Only for screen readers. */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

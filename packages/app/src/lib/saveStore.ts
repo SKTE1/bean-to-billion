@@ -1,4 +1,4 @@
-import type { GameState } from "@b2b/engine";
+import { netWorth, type GameState } from "@b2b/engine";
 
 /** Minimal IndexedDB key-value store for save slots (no dependency). */
 const DB_NAME = "bean-to-billion";
@@ -29,6 +29,9 @@ export interface SaveMeta {
   companyName: string;
   city: string;
   schemaVersion: number;
+  playerName: string;
+  /** Net worth in cents; missing when an older save cannot tell before it is upgraded. */
+  worth?: number;
 }
 
 export const saveGame = (slot: string, state: GameState) =>
@@ -42,7 +45,9 @@ export async function loadGame(slot: string): Promise<GameState | null> {
 export async function getMeta(slot: string): Promise<SaveMeta | null> {
   const rec = await tx<{ state: GameState; savedAt: number } | undefined>("readonly", (s) => s.get(slot));
   if (!rec) return null;
-  return { slot, savedAt: rec.savedAt, week: rec.state.week, companyName: rec.state.companyName, city: rec.state.startCity, schemaVersion: rec.state.schemaVersion };
+  let worth: number | undefined;
+  try { const w = netWorth(rec.state); if (Number.isFinite(w)) worth = w; } catch { /* older save */ }
+  return { slot, worth, playerName: rec.state.playerName, savedAt: rec.savedAt, week: rec.state.week, companyName: rec.state.companyName, city: rec.state.startCity, schemaVersion: rec.state.schemaVersion };
 }
 
 export const deleteSave = (slot: string) => tx("readwrite", (s) => s.delete(slot));

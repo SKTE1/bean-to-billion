@@ -1,0 +1,9 @@
+import type { SiteId } from "@b2b/plan";
+import { bank, exchange, law } from "./civic";
+import { ai, fund, hub, office } from "./firms";
+import { palace } from "./hotel";
+import { dining, property } from "./leisure";
+import type { ModelFn } from "./types";
+
+/** The ten fixed places: your head office, the institutions of the city and the seats of your companies. */
+export const sites: Record<SiteId, ModelFn> = { office, bank, exchange, hub, fund, law, dining, property, hotels: (b, c) => palace(b, c, 5, 5), ai };

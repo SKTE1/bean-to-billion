@@ -6,5 +6,5 @@
     "types": ["vite/client", "vite-plugin-pwa/client"],
     "noEmit": true
   },
-  "include": ["src", "vite.config.ts", "pwa-assets.config.ts", "../engine/src", "../art/src"]
+  "include": ["src", "vite.config.ts", "pwa-assets.config.ts", "../engine/src", "../art/src", "../plan/src", "../city/src"]
 }
