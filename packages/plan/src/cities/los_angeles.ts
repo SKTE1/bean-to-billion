@@ -179,14 +179,14 @@ function marina(d: PlanDraft): void {
 
 /** Blocks that the freeway or the shore left half empty become parking lots with palms between the rows. */
 function parking(d: PlanDraft): void {
-  const areas = d.areas.map((a) => ({ poly: a.poly, box: polyBox(a.poly) })), curves = d.roads.filter((r) => r.kind !== "street" && r.kind !== "avenue");
+  const areas = d.areas.map((a) => ({ poly: a.poly, box: polyBox(a.poly) })), things = d.props.filter((p) => p.kind.startsWith("x_") && p.kind !== "x_deck"), curves = d.roads.filter((r) => r.kind !== "street" && r.kind !== "avenue");
   for (const k of d.blocks) {
     if (k.pattern === "park" || k.pattern === "plaza" || k.district === "residential" || k.z > -0.5 && k.x > -36 && k.x < 16) continue;
     const here = d.lots.filter((l) => Math.abs(l.x - k.x) < k.w / 2 && Math.abs(l.z - k.z) < k.d / 2); let built = 0; for (const l of here) built += l.w * l.d;
     if (built > k.w * k.d * 0.36) continue;
     const near = curves.filter((r) => lineDist(k.x, k.z, r.pts) < 8), spots: Vec[] = [];
     for (let z = k.z - k.d / 2 + 0.75; z < k.z + k.d / 2 - 0.5; z += 1.15) for (let x = k.x - k.w / 2 + 0.6; x < k.x + k.w / 2 - 0.4; x += 0.44) {
-      if (d.shore(x, z) < 1 || here.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.35 && Math.abs(l.z - z) < l.d / 2 + 0.5) || near.some((r) => lineDist(x, z, r.pts) < r.width / 2 + 0.75) || areas.some((a) => x > a.box.x0 - 0.3 && x < a.box.x1 + 0.3 && z > a.box.z0 - 0.3 && z < a.box.z1 + 0.3 && inside(x, z, a.poly)) || d.props.some((p) => p.kind.startsWith("x_") && p.kind !== "x_deck" && Math.hypot(p.x - x, p.z - z) < 2.9)) continue;
+      if (d.shore(x, z) < 1 || here.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.35 && Math.abs(l.z - z) < l.d / 2 + 0.5) || near.some((r) => lineDist(x, z, r.pts) < r.width / 2 + 0.75) || areas.some((a) => x > a.box.x0 - 0.3 && x < a.box.x1 + 0.3 && z > a.box.z0 - 0.3 && z < a.box.z1 + 0.3 && inside(x, z, a.poly)) || things.some((p) => Math.hypot(p.x - x, p.z - z) < 2.9)) continue;
       spots.push([x, z]);
     }
     if (spots.length < 14) continue;
@@ -201,7 +201,7 @@ function finish(d: PlanDraft): void {
   skyline(d); canals(d); freeways(d); hills(d); studio(d); stadium(d); marina(d);
   sight(d, "x_concert", 11.6, -17.2, 2.75, 0);
   instead(d, "x_disc", 11.4, -24.4, 2.4); instead(d, "x_crown", -6.4, -17, 2.2); instead(d, "x_steptower", -1, -17, 2.2); instead(d, "x_theatre", -14, -3.4, 2.3); instead(d, "x_space", 40, -14, 2.4);
-  for (const [x, z] of [[-54, 6], [30, -39], [34, -10]] as const) instead(d, "x_diner", x, z, 2.2);
+  for (const [x, z] of [[-54, 6], [30, -39], [58, -16]] as const) instead(d, "x_diner", x, z, 2.2);
   for (const [x, z] of [[62, -10], [64.6, -9.4], [66.4, -11.6]] as const) sight(d, "x_pump", x, z, 0.7, 0.4 + z);
   bridgeGaps(d, 2.6);
   onBeach(d); pools(d); palms(d);
@@ -215,7 +215,7 @@ export const los_angeles: CitySpec = {
   city: "los_angeles",
   seed: 7109,
   w: 124, h: 134,
-  start: [-1.6, -6],
+  start: [-1, -7],
   grid: { x: [6, 7.4], z: [5, 6.2], street: 1.1, avenueEvery: 3, avenue: 2, offset: [7.5, -7] },
   water: [
     { kind: "sea", poly: smooth(line([...COAST, [100, 110], [-78, 110]]), false, 5), smooth: false },
@@ -225,17 +225,17 @@ export const los_angeles: CitySpec = {
   ],
   zones: [
     { district: "business", at: g(-0.5, -21), r: 0.95, floors: [8, 24], mix: { towers: 9, plaza: 0.5, plots: 0.4 } },
-    { district: "business", at: g(38, -19), r: 1.55, floors: [2, 4], mix: { perimeter: 6, plots: 1.5, rows: 3 } },
+    { district: "business", at: g(39, -20), r: 1.7, floors: [2, 4], mix: { perimeter: 6, plots: 1.5, rows: 3 } },
     { district: "old_town", at: g(0, -3), r: 1.05, floors: [1, 3], mix: { perimeter: 9, plaza: 0.2 } },
-    { district: "old_town", at: g(30, 0), r: 1.75, floors: [1, 2], mix: { perimeter: 9, garden: 0.8, plaza: 0.3 } },
+    { district: "old_town", at: g(31, 1), r: 2.05, floors: [1, 2], mix: { perimeter: 9, plots: 0.9 } },
     { district: "shopping", at: g(-14, -2), r: 0.8, floors: [1, 3], mix: { perimeter: 7, plots: 0.7, plaza: 0.4 } },
     { district: "shopping", at: g(-46, 0), r: 1.05, floors: [1, 3], mix: { perimeter: 6, plots: 1, plaza: 0.5, mall: 0.5 } },
-    { district: "shopping", at: g(56, -8), r: 1.1, floors: [1, 3], mix: { perimeter: 6, plots: 1, plaza: 0.4, mall: 0.5 } },
+    { district: "shopping", at: g(56, -8), r: 1.3, floors: [1, 3], mix: { perimeter: 6, plots: 1, plaza: 0.4, mall: 0.5 } },
     { district: "university", at: g(-52, 17), r: 1.55, floors: [2, 4], mix: { campus: 2.6, perimeter: 6, plots: 0.6 } },
     { district: "residential", at: g(70, 14), r: 1.5, floors: [1, 2], mix: { garden: 8, park: 0.4, perimeter: 0.8, plots: 0.4 } },
     { district: "residential", at: g(40, -42), r: 1.2, floors: [1, 2], mix: { garden: 8, park: 0.4, perimeter: 0.5, plots: 0.4 } },
     { district: "residential", at: g(10, -54), r: 0.8, floors: [1, 2], mix: { garden: 8, plots: 0.4 } },
-    { district: "shopping", at: g(50, -38), r: 0.7, floors: [1, 3], mix: { perimeter: 6, plots: 1, plaza: 0.4 } },
+    { district: "shopping", at: g(50, -38), r: 0.8, floors: [1, 3], mix: { perimeter: 6, plots: 1, plaza: 0.4 } },
     { district: "residential", at: g(-58, 38), r: 0.8, floors: [1, 2], mix: { garden: 8 } },
     { district: "residential", at: g(-32, 12), r: 0.5, floors: [1, 2], mix: { garden: 8 } },
   ],
