@@ -31,6 +31,10 @@ export function planFor(city: PlanCity): CityPlan {
   return p;
 }
 
+/** A plan that was made elsewhere (a worker), so that nobody has to wait for it here. The first one wins. */
+export function keepPlan(plan: CityPlan): void { if (!cache.has(plan.city)) cache.set(plan.city, plan); }
+export const hasPlan = (city: PlanCity): boolean => cache.has(city);
+
 export function lotById(city: PlanCity, id: string): Lot | undefined {
   let m = byId.get(city);
   if (!m) byId.set(city, (m = new Map(planFor(city).lots.map((l) => [l.id, l]))));

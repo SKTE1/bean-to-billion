@@ -32,7 +32,7 @@ try {
   const now = () => page.evaluate(() => window.__map.now()), open = () => page.evaluate(() => !!window.__app.getState().place);
   const home = (zoom = 1) => page.evaluate((z) => { window.__app.getState().open(null); return window.__map.goTo({ u: 0, v: 0, zoom: z }, 0); }, zoom);
   const drag = async (from, to, steps = 8, rest = 0) => { await send("touchStart", from); for (let i = 1; i <= steps; i++) { await send("touchMove", [from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps]); await wait(8); } if (rest) await wait(rest); };
-  const spot = () => page.evaluate(() => { const m = window.__map, i = [...m.layer.items.values()].find((x) => x.seen && !x.s.group && x.s.form !== "dot"), v = m.r.view, [x, y] = v.toScreen(0, 0, 0); return i && [x + i.s.x * v.zoom, y + i.s.y * v.zoom - 20 - i.s.lift]; });
+  const spot = () => page.evaluate(() => { const m = window.__map, v = m.r.view, [x, y] = v.toScreen(0, 0, 0); return [...m.layer.items.values()].filter((i) => !i.s.group && i.s.form !== "dot").map((i) => [x + i.s.x * v.zoom, y + i.s.y * v.zoom - 20 - i.s.lift]).find((p) => p[0] > 40 && p[0] < 320 && p[1] > 120 && p[1] < 620); });
 
   await home(); await drag([200, 500], [120, 420]); const a = await now(); await send("touchEnd"); await wait(900); const b = await now();
   check("a fast drag glides on", b.u > a.u + 0.3 && b.v > a.v + 0.3, `${(b.u - a.u).toFixed(1)} units`); check("a drag opens nothing", !(await open()));

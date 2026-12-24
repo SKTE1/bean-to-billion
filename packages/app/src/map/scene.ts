@@ -57,7 +57,10 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   // Many cafés carry the same name: the street tells them apart.
   const twins = new Map<string, number>();
   for (const s of Object.values(game.shops)) twins.set(s.name, (twins.get(s.name) ?? 0) + 1);
-  const short = (x: { name: string; address: string }) => (x.name.includes(" · ") ? x.name.split(" · ").at(-1)! : (twins.get(x.name) ?? 0) > 1 ? streetOf(x.address) : x.name);
+  // …and with more of them in one street, the house number.
+  const street = new Map<string, number>();
+  for (const x of Object.values(game.shops)) if (x.city === city && x.status !== "closed") street.set(streetOf(x.address), (street.get(streetOf(x.address)) ?? 0) + 1);
+  const short = (x: { name: string; address: string }) => (x.name.includes(" · ") ? x.name.split(" · ").at(-1)! : (twins.get(x.name) ?? 0) < 2 ? x.name : (street.get(streetOf(x.address)) ?? 0) > 1 ? x.address.split(",")[0]! : streetOf(x.address));
 
   for (const s of Object.values(game.shops)) if (s.city === city && s.status !== "closed") {
     const k = s.history.at(-1), open = s.status === "open", weeks = Math.max(1, s.weeksUntilOpen);

@@ -26,6 +26,11 @@ describe("markers", () => {
       }
     }
   });
+  it("are worked out well within one picture on a phone", () => {
+    const c = crowd(); arrange(c, 0, "all", wide);
+    const t = performance.now(); for (let i = -6; i <= 6; i++) arrange(c, i, "all", wide);
+    expect((performance.now() - t) / 13).toBeLessThan(25);
+  });
   it("are few when far out and say more when close", () => {
     const n = (z: number) => at(crowd(), z).shown.length, texts = (z: number) => at(crowd(), z).shown.filter((s) => s.form === "full").length;
     expect(n(0.45)).toBeLessThan(n(2)); expect(texts(0.45)).toBe(0); expect(texts(2)).toBeGreaterThan(texts(1));

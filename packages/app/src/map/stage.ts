@@ -233,7 +233,7 @@ export class Stage {
         const t = this.still || ms <= 0 ? 1 : Math.min(1, (performance.now() - t0) / ms), c = between(from, to, t);
         v.moveTo(c.u, c.v, c.zoom); this.r.moved();
         if (t < 1) { requestAnimationFrame(step); return; }
-        this.flying = false; v.slack = 0;
+        this.flying = false; v.slack = 0; this.r.moved();
         done();
       };
       step();
