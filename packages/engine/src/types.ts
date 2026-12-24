@@ -858,6 +858,8 @@ export type Decision =
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }
+  /** The same for every startup at once, now and later. */
+  | { type: "setStartupsAutoVote"; on: boolean }
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }
   | { type: "upgradeRoastery"; track: RoastTrack }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, exitStartup, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
+  ACCOUNTS, applyInstant, exitStartup, inboxItems, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
   tally, netWorthParts, packageOptions, type GameState, type Startup, taxOnGain } from "../src";
 import { play } from "./helpers";
 
@@ -133,6 +133,27 @@ describe("startup hub", () => {
     expect(s.startups[st.id]!.board.meeting).toBeNull();
     // At least one option 0 does something, or the outvoted pick applied.
     expect(typeof meters).toBe("string");
+  });
+
+  it("one switch lets every startup board decide without you, also at startups that come later", () => {
+    let s = withHub();
+    const st = firstOpen(s);
+    st.shareholders.holding = st.sharesOutstanding * 0.5;
+    st.sharesOutstanding *= 1.5;
+    openMeeting(s, st.board);
+    s = applyInstant(s, [{ type: "setStartupsAutoVote", on: true }]).state;
+    // Nothing is decided at once: you can still switch it off.
+    expect(s.startups[st.id]!.board.meeting).not.toBeNull();
+    expect(inboxItems(s).some((i) => i.id.startsWith("board:"))).toBe(false);
+    s = resolveWeek(s, []).state;
+    expect(s.startups[st.id]!.board.meeting).toBeNull();
+    const old = new Set(Object.keys(s.startups));
+    for (let w = 0; w < 30; w++) s = resolveWeek(s, []).state;
+    const later = Object.values(s.startups).filter((x) => !old.has(x.id));
+    expect(later.length).toBeGreaterThan(0);
+    expect(later.every((x) => x.board.autoVote)).toBe(true);
+    s = applyInstant(s, [{ type: "setStartupsAutoVote", on: false }]).state;
+    expect(Object.values(s.startups).some((x) => x.board.autoVote)).toBe(false);
   });
 
   it("two years of investing never breaks the books", () => {

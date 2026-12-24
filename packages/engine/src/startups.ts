@@ -77,6 +77,8 @@ export interface Hub {
   heat: Record<StartupSector, number>;
   invested: Cents;
   returned: Cents;
+  /** Startup boards decide without you, also at startups you buy later. */
+  autoVote?: boolean;
 }
 
 export const STAGES = ["Seed", "Series A", "Series B", "Series C", "Series D", "Growth"];
@@ -208,7 +210,7 @@ function makeStartup(s: GameState, rng: Rng): Startup {
     cash: cents(rng.range(40_000, 120_000)), burn: cents(BASE_BURN[0]! * rng.range(0.8, 1.2)), priceMult: 1, shopping: 0,
     shareholders: { founder: 8_000_000, angels: 2_000_000 }, sharesOutstanding: 10_000_000,
     lastRoundPost: 0, raised: 0, roundsClosed: [], round: null,
-    directors: [], board: { companyId: id, nextMeetingWeek: s.week + 13, meeting: null, requested: null, autoVote: false, votes: 0, passed: 0, log: [] },
+    directors: [], board: { companyId: id, nextMeetingWeek: s.week + 13, meeting: null, requested: null, autoVote: !!s.hub?.autoVote, votes: 0, passed: 0, log: [] },
     yourCost: 0, early: false, history: [],
   };
   st.directors = [
@@ -655,8 +657,8 @@ function buyoutMeeting(s: GameState, st: Startup, rng: Rng, say: Say): void {
   d.facts = [{ label: "The offer", value: fmt(offer), tone: "good" }, { label: "Last round", value: fmt(st.lastRoundPost) }, ...d.facts];
   d.pick = offer >= st.lastRoundPost * 1.5 ? 0 : 1;
   st.board.meeting = { id: `mt${s.nextId++}`, special: true, title: "Special meeting", quarter: 0, decisions: [d], weeksLeft: 2, openedWeek: s.week };
-  if (held(s, st)) say(`📞 A buyer offers ${fmt(offer)} for ${st.name}. ${startupSeats(s, st) ? "The board meets in 2 weeks." : "The board will decide."}`, "good",
-    storyOf(s, st, { kind: "sale", headline: `A buyer wants ${st.name}`, body: `The offer: ${fmt(offer)}, against ${fmt(st.lastRoundPost)} at its last round. ${startupSeats(s, st) ? "The board meets in 2 weeks." : "The board will decide."}`, chip: { label: "Offer", amount: offer }, importance: 85 }));
+  if (held(s, st)) say(`📞 A buyer offers ${fmt(offer)} for ${st.name}. ${startupSeats(s, st) && !st.board.autoVote ? "The board meets in 2 weeks." : "The board will decide."}`, "good",
+    storyOf(s, st, { kind: "sale", headline: `A buyer wants ${st.name}`, body: `The offer: ${fmt(offer)}, against ${fmt(st.lastRoundPost)} at its last round. ${startupSeats(s, st) && !st.board.autoVote ? "The board meets in 2 weeks." : "The board will decide."}`, chip: { label: "Offer", amount: offer }, importance: 85 }));
 }
 
 /** Value of every active startup stake you hold. */

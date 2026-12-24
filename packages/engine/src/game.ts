@@ -654,6 +654,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "endFundInvesting": { const err = endInvesting(state, d.fundId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "mergeCompany": { const err = mergeIntoGroup(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); if (!ownPrivate(state, d.companyId)) news("🏛️ Added to the board's agenda."); return; }
+    case "setStartupsAutoVote": { state.hub.autoVote = d.on; for (const x of Object.values(state.startups)) x.board.autoVote = d.on; return; }
     case "setBoardAutoVote": { const b = state.boards[d.companyId] ?? state.startups?.[d.companyId]?.board; if (b) b.autoVote = d.on; return; }
     case "tradeShares": { const err = tradeShares(state, d.companyId, d.trade, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "investStartup": { const err = investInStartup(state, d.startupId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }

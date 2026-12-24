@@ -431,3 +431,9 @@ Append-only. Each entry: date, decision, why.
 - A listed company could not buy its shares back. Owners now has "Buy shares back" under your share price, reachable from the exchange too. Your company pays, the shares are cancelled, so your part grows; a big order costs more per share, as with any other company. With the last one the company leaves the exchange and the board goes.
 - Shares your team holds are not for sale on the exchange and now have their own name in the ring.
 - Several companies below zero give one warning with one amount, because it is one group with one balance.
+
+## v0.30.1 — Startup boards without you
+
+- The startup hub has one switch, "Meetings go on without me", for all startups at once. It is also the start setting for startups that come later. The switch per startup stays, for the one where you do want to vote.
+- Your seats then follow management, also when a buyer wants the whole company. Open meetings go ahead at the end of the week and not at once, so a tap by mistake decides nothing.
+- Meetings that go without you no longer count as waiting: not on the map, not on your desk and not in the hub.
