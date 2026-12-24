@@ -29,7 +29,8 @@ export type SegmentId = "students" | "office" | "tourists" | "snobs" | "families
 export type MenuItemId =
   | "espresso" | "cappuccino" | "latte" | "filter" | "cold_brew" | "tea" | "pastry" | "sandwich";
 export type BeanTier = "commodity" | "specialty" | "single_origin";
-export type MachineTier = 1 | 2 | 3;
+/** Kind of coffee machine, see MACHINES. */
+export type MachineTier = 1 | 2 | 3 | 4 | 5 | 6;
 export type DecorTier = 0 | 1 | 2 | 3;
 
 export type EntityId = string;

@@ -1,9 +1,14 @@
-import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, refPrice, type BeanTier, type Decision, type MenuItemId } from "@b2b/engine";
+import { useState } from "react";
+import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, insideStyle, outsideStyle, refPrice, staffHours, type BeanTier, type Decision, type MachineTier, type MenuItemId } from "@b2b/engine";
 import { IsoShop } from "@b2b/art";
 import { useApp } from "../store";
-import { pct, usd, stars, streetOf } from "../lib/format";
+import { pct, usd, usd0 } from "../lib/format";
 import { ManagerCard, OperationsCard, TeamCard } from "../components/ShopCards";
-import { InteriorView } from "../components/InteriorView";
+import { Stage } from "../components/Stage";
+import { MachineGrid } from "../components/StylePicker";
+import { artUrl } from "../ui/Art";
+import { useTheme } from "../lib/settings";
+import { Icon } from "../ui/Icon";
 import { ShopHealth } from "../components/ShopHealth";
 
 export function ShopTab({ shopId }: { shopId?: string } = {}) {
@@ -13,7 +18,10 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
   const act = useApp((s) => s.act);
   const setTab = useApp((s) => s.setTab);
   const selectedId = useApp((s) => s.selectedShopId);
-  const selectShop = useApp((s) => s.selectShop);
+  const open = useApp((s) => s.open);
+  const theme = useTheme();
+  const [swap, setSwap] = useState(false);
+  const [machine, setMachine] = useState<MachineTier | null>(null);
   const shops = Object.values(game.shops);
   const shop = (shopId && game.shops[shopId]) || (selectedId && game.shops[selectedId]) || shops[0];
 
@@ -41,30 +49,30 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
   const bean = beanQ ? beanQ.tier : shop.beanTier;
   const managed = !!shop.manager && shop.followTemplate;
 
-  return (
-    <section className="stack">
-      <div className="row between">
-        <span className="small muted">{shop.address} · {game.districts[shop.districtId]?.name} · {shop.sizeM2} m²</span>
-        <span className="badge">{shop.status === "open" ? "OPEN" : `OPENS IN ${shop.weeksUntilOpen + 1} WK`}</span>
-      </div>
-      <div className="interior-wrap"><InteriorView shop={shop} /></div>
+  const look = shop.look ?? { outside: "classic", inside: "classic" }, isOpen = shop.status === "open";
+  const baristas = Math.max(1, Math.min(4, Math.round(staffHours(shop) / (shop.hoursPerDay * 7))));
+  const machinePrice = (t: MachineTier) => Math.round(MACHINES[t].cost * Math.sqrt(city.constructionIndex)) * 100;
+  const wanted = machine ?? shop.machine;
 
+  return (
+    <section className="stack cafe-page">
+      <div className="room">
+        <Stage still={`cafe-in-${look.inside}`} scene={{ kind: "inside", city: shop.city, look: look.inside, seats: shop.seats, machine: shop.machine, decor: shop.decor, baristas: isOpen ? baristas : 0, guests: isOpen && last ? Math.max(1, Math.round(shop.seats * Math.min(1, last.utilization) * 0.75)) : 0 }} />
+        <div className="room-bar"><span className={`state ${isOpen ? "" : "wait"}`}>{isOpen ? "Open" : `Opens in ${shop.weeksUntilOpen + 1} weeks`}</span>{isOpen && <button onClick={() => open({ kind: "restyle", shopId: shop.id })}><Icon name="brush" size={16} />New look</button>}</div>
+      </div>
       {last && (
-        <div className="card">
-          <div className="kpi-grid">
-            <div><span>{Math.round(last.visits / 7)}</span><small>guests/day</small></div>
-            <div><span>{shop.rating.toFixed(2)}</span><small>{stars(shop.rating)}</small></div>
-            <div><span>{pct(shop.awareness)}</span><small>known locally</small></div>
-            <div><span>{pct(last.utilization)}</span><small>peak busy</small></div>
-          </div>
+        <div className="card cafe-kpis" style={{ display: "grid" }}>
+          <div><b>{Math.round(last.visits / 7)}</b><small>guests a day</small></div>
+          <div><b>{shop.rating.toFixed(1)}</b><small>stars of 5</small></div>
+          <div><b>{pct(shop.awareness)}</b><small>know you</small></div>
+          <div><b>{pct(last.utilization)}</b><small>full at peak</small></div>
         </div>
       )}
 
       <ShopHealth game={game} shop={shop} />
-      <ManagerCard shop={shop} />
 
       <div className={`card ${managed ? "managed" : ""}`}>
-        <strong>Menu & prices</strong>
+        <span className="card-head"><Icon name="price" size={17} />Menu and prices</span>
         <p className="tiny muted">{game.executives?.cmo ? `Prices and menu are set by ${game.executives.cmo.name} (CMO) against local rivals.` : managed ? `Set by chain standards (${game.template.priceStrategy} pricing) — ${shop.manager!.name} fine-tunes them on traffic.` : "City norm in brackets. Changes apply when you press Next Week."}</p>
         {MENU_IDS.map((id) => {
           const price = priceOf(id);
@@ -86,29 +94,30 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
       </div>
 
       <div className={`card ${managed ? "managed" : ""}`}>
-        <strong>Beans</strong>
-        <div className="seg">
+        <span className="card-head"><Icon name="beans" size={17} />Beans</span>
+        <div className="tiers three">
           {(Object.keys(BEAN_TIERS) as BeanTier[]).map((t) => (
             <button key={t} disabled={managed} className={bean === t ? "on" : ""} onClick={() => queue({ type: "setBeanTier", shopId: shop.id, tier: t })}>
-              {BEAN_TIERS[t].label}<small>${BEAN_TIERS[t].costPerKg}/kg</small>
+              <b>{BEAN_TIERS[t].label}</b><small>${BEAN_TIERS[t].costPerKg} a kilo</small>
             </button>
           ))}
         </div>
       </div>
 
       <TeamCard shop={shop} />
+      <ManagerCard shop={shop} />
       <OperationsCard shop={shop} />
 
       <div className="card">
-        <strong>Equipment</strong>
-        <div className="row between small"><span>Machine</span><span className="muted">{MACHINES[shop.machine].label} · {MACHINES[shop.machine].drinksPerHour} drinks/h</span></div>
-        <div className="row between small"><span>Interior</span><span className="muted">{DECOR[shop.decor].label} · {shop.seats} seats</span></div>
-        {shop.machine < 3 && (
-          <button className="btn ghost" onClick={() => act({ type: "upgradeMachine", shopId: shop.id, tier: (shop.machine + 1) as 2 | 3 })}>
-            Upgrade to {MACHINES[(shop.machine + 1) as 2 | 3].label} · {usd(Math.round(MACHINES[(shop.machine + 1) as 2 | 3].cost * Math.sqrt(city.constructionIndex)) * 100)}
-          </button>
-        )}
+        <span className="card-head"><Icon name="machine" size={17} />Machine and room</span>
+        <div className="gear-row"><img src={artUrl(`machine-${shop.machine}`, theme)} alt="" /><div><b>{MACHINES[shop.machine].label}</b><p className="tiny muted">{MACHINES[shop.machine].drinksPerHour} drinks an hour · upkeep {usd0(MACHINES[shop.machine].maintenancePerWeek * city.constructionIndex * 100)} a week</p></div></div>
+        <div className="row between small"><span className="muted">Outside</span><span>{outsideStyle(look.outside).label}</span></div>
+        <div className="row between small"><span className="muted">Inside</span><span>{insideStyle(look.inside).label}, {DECOR[shop.decor].label.toLowerCase()}</span></div>
+        <div className="row between small"><span className="muted">Room</span><span>{shop.seats} seats · {shop.sizeM2} m²</span></div>
+        <button className="btn ghost" onClick={() => { setSwap(!swap); setMachine(null); }}>{swap ? "Keep this machine" : "Get another machine"}</button>
       </div>
+      {swap && <><MachineGrid value={wanted} now={shop.machine} price={machinePrice} onPick={setMachine} />
+        <button className="btn primary" disabled={wanted === shop.machine} onClick={() => { if (act({ type: "upgradeMachine", shopId: shop.id, tier: wanted })) { setSwap(false); setMachine(null); } }}>{wanted === shop.machine ? "Choose a machine" : `Install the ${MACHINES[wanted].label} · ${usd0(machinePrice(wanted))}`}</button></>}
     </section>
   );
 }

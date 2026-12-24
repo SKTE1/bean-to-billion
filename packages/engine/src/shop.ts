@@ -4,7 +4,7 @@ import { CITIES, type CityDef } from "./data/cities";
 import { DISTRICT_TEMPLATES } from "./data/districts";
 import { SEGMENTS, SEGMENT_IDS } from "./data/segments";
 import {
-  BEAN_TIERS, DECOR, DEPRECIATION_WEEKS, DRINK_IDS, FOOD_IDS, INGREDIENT_COST, MACHINES, MENU, MENU_IDS,
+  BEAN_TIERS, DECOR, DEPRECIATION_WEEKS, DRINK_IDS, FOOD_IDS, INGREDIENT_COST, MACHINES, MENU, MENU_IDS, machineQuality,
   UTILITIES_BASE_WEEK, UTILITIES_PER_M2_WEEK,
 } from "./data/menu";
 import { expense, post } from "./ledger";
@@ -16,6 +16,7 @@ import { beanCostPerG } from "./supply";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
 import { sightsFactor } from "./monuments";
+import { lookDemand } from "./looks";
 import type {
   Account, CityId, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
 } from "./types";
@@ -90,12 +91,12 @@ export interface ShopQualities {
 export function shopQualities(shop: Shop, state?: Pick<GameState, "modifiers">): ShopQualities {
   const city = CITIES[shop.city];
   const staffSkill = crewSkill(shop, true);
-  const quality = clamp01(0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * MACHINES[shop.machine].quality + 0.3 * staffSkill + modSum(state, shop, "quality"));
+  const quality = clamp01(0.45 * BEAN_TIERS[shop.beanTier].quality + 0.25 * machineQuality(shop.machine, staffSkill) + 0.3 * staffSkill + modSum(state, shop, "quality"));
   const last = shop.history[shop.history.length - 1];
   const util = last?.utilization ?? 0.6;
   const speed = clamp01(1.15 - Math.max(0, util - 0.5) * 1.1);
   const crowd = last ? Math.min(1, last.visits / Math.max(1, shop.seats * 60)) : 0.3;
-  const ambiance = clamp01(DECOR[shop.decor].ambiance * (1 - 0.25 * Math.max(0, crowd - 0.7)));
+  const ambiance = clamp01(DECOR[shop.decor].ambiance * (1 - 0.25 * Math.max(0, crowd - 0.7)) + (MACHINES[shop.machine].show ?? 0));
 
   let ratio = 0, n = 0, fRatio = 0, fn = 0;
   for (const id of MENU_IDS) {
@@ -182,7 +183,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
-    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
+    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;
   }
@@ -192,7 +193,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const avgOnShift = hours / Math.max(1, shop.hoursPerDay * 7);
   const peakStaff = Math.min(avgOnShift * 1.4, 4);
   const avgSkill = crewSkill(shop, false);
-  const perBarista = 52 * (0.55 + 0.6 * avgSkill);
+  const perBarista = 52 * (0.55 + 0.6 * avgSkill) * (MACHINES[shop.machine].pace ?? 1);
   const capMod = modProduct(state, shop, "capacity");
   const capPeak = Math.min(MACHINES[shop.machine].drinksPerHour, peakStaff * perBarista) * capMod;
   const capOff = Math.min(MACHINES[shop.machine].drinksPerHour, avgOnShift * perBarista) * capMod;

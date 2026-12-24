@@ -11,7 +11,7 @@ import { aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, 
 import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
-import { defaultLook } from "./looks";
+import { defaultLook, lookCost } from "./looks";
 import { ensureLots } from "./lots";
 import { diningUpstream, closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
@@ -158,7 +158,8 @@ export function fitoutCost(listing: Pick<Listing, "city" | "sizeM2">, f: Fitout)
   const interior = cents(listing.sizeM2 * DECOR[f.decor].costPerM2 * ci);
   const seats = cents(f.seats * SEAT_COST * ci);
   const equipment = cents((MACHINES[f.machine].cost + GRINDER_AND_SMALLWARES) * Math.sqrt(ci));
-  return { interior, seats, equipment, total: interior + seats + equipment };
+  const style = lookCost(listing.city, f.look);
+  return { interior, seats, equipment, style, total: interior + seats + equipment + style };
 }
 
 export const depositFor = (rentPerWeek: Cents) => Math.round((rentPerWeek * 52 * DEPOSIT_MONTHS) / 12);
@@ -492,7 +493,8 @@ function applyDecision(state: GameState, d: Decision, warn: (t: string) => void,
     }
     case "upgradeMachine": {
       const s = shopOf(d.shopId); if (!s) return;
-      if (d.tier <= s.machine) return warn("You can only upgrade to a better machine.");
+      if (!MACHINES[d.tier]) return warn("Nobody sells that machine.");
+      if (d.tier === s.machine) return warn("That machine is already there.");
       const cost = cents(MACHINES[d.tier].cost * Math.sqrt(CITIES[s.city].constructionIndex));
       if (company.ledger.cash < cost) return warn("Not enough cash for that machine.");
       post(company, [["fixed_assets", cost], ["cash", -cost]]);

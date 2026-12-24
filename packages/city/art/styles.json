@@ -1,0 +1,23 @@
+[
+  {"name": "cafe-out-classic", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "classic"}},
+  {"name": "cafe-out-loft", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "loft"}},
+  {"name": "cafe-out-nordic", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "nordic"}},
+  {"name": "cafe-out-garden", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "garden"}},
+  {"name": "cafe-out-retro", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "retro"}},
+  {"name": "cafe-out-deco", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "deco"}},
+  {"name": "cafe-out-coastal", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "coastal"}},
+  {"name": "cafe-out-pavilion", "city": "lisbon", "w": 300, "h": 236, "dpr": 1.6, "stage": {"kind": "outside", "city": "lisbon", "look": "pavilion"}},
+  {"name": "cafe-in-classic", "city": "lisbon", "w": 320, "h": 244, "dpr": 1.8, "stage": {"kind": "inside", "city": "lisbon", "look": "classic", "seats": 12, "machine": 2, "baristas": 2, "guests": 6, "decor": 2}},
+  {"name": "cafe-in-loft", "city": "lisbon", "w": 320, "h": 244, "dpr": 1.8, "stage": {"kind": "inside", "city": "lisbon", "look": "loft", "seats": 12, "machine": 3, "baristas": 2, "guests": 6, "decor": 2}},
+  {"name": "cafe-in-nordic", "city": "lisbon", "w": 320, "h": 244, "dpr": 1.8, "stage": {"kind": "inside", "city": "lisbon", "look": "nordic", "seats": 12, "machine": 2, "baristas": 2, "guests": 6, "decor": 2}},
+  {"name": "cafe-in-jungle", "city": "lisbon", "w": 320, "h": 244, "dpr": 1.8, "stage": {"kind": "inside", "city": "lisbon", "look": "jungle", "seats": 12, "machine": 4, "baristas": 2, "guests": 6, "decor": 2}},
+  {"name": "cafe-in-retro", "city": "lisbon", "w": 320, "h": 244, "dpr": 1.8, "stage": {"kind": "inside", "city": "lisbon", "look": "retro", "seats": 12, "machine": 5, "baristas": 2, "guests": 6, "decor": 2}},
+  {"name": "cafe-in-library", "city": "lisbon", "w": 320, "h": 244, "dpr": 1.8, "stage": {"kind": "inside", "city": "lisbon", "look": "library", "seats": 12, "machine": 4, "baristas": 2, "guests": 6, "decor": 2}},
+  {"name": "cafe-in-gallery", "city": "lisbon", "w": 320, "h": 244, "dpr": 1.8, "stage": {"kind": "inside", "city": "lisbon", "look": "gallery", "seats": 12, "machine": 6, "baristas": 2, "guests": 6, "decor": 2}},
+  {"name": "machine-1", "city": "lisbon", "w": 200, "h": 150, "dpr": 1.6, "stage": {"kind": "machine", "city": "lisbon", "tier": 1}},
+  {"name": "machine-2", "city": "lisbon", "w": 200, "h": 150, "dpr": 1.6, "stage": {"kind": "machine", "city": "lisbon", "tier": 2}},
+  {"name": "machine-3", "city": "lisbon", "w": 200, "h": 150, "dpr": 1.6, "stage": {"kind": "machine", "city": "lisbon", "tier": 3}},
+  {"name": "machine-4", "city": "lisbon", "w": 200, "h": 150, "dpr": 1.6, "stage": {"kind": "machine", "city": "lisbon", "tier": 4}},
+  {"name": "machine-5", "city": "lisbon", "w": 200, "h": 150, "dpr": 1.6, "stage": {"kind": "machine", "city": "lisbon", "tier": 5}},
+  {"name": "machine-6", "city": "lisbon", "w": 200, "h": 150, "dpr": 1.6, "stage": {"kind": "machine", "city": "lisbon", "tier": 6}}
+]

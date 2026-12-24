@@ -30,7 +30,7 @@ try {
     mkdirSync(dirname(out), { recursive: true });
     await page.setViewportSize({ width: spec.w ?? 390, height: spec.h ?? 844 });
     // Read the picture straight from the canvas, at full pixel density.
-    const res = await page.evaluate(async (s) => { const info = await window.render(s); return { info, png: document.getElementById("c").toDataURL("image/png") }; }, spec);
+    const res = await page.evaluate(async (s) => { const info = await window.render(s); return { info, png: window.picture("image/png") }; }, spec);
     const { writeFileSync } = await import("node:fs");
     writeFileSync(out, Buffer.from(res.png.split(",")[1], "base64"));
     console.log(out, JSON.stringify(res.info));

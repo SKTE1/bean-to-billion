@@ -31,7 +31,7 @@ try {
   // Same city in a row: saves building it again.
   list.sort((a, b) => String(a.city).localeCompare(String(b.city)));
   for (const p of list) for (const theme of p.themes ?? ["light", "dark"]) {
-    const url = await page.evaluate(async (s) => { await window.render(s); return document.getElementById("c").toDataURL("image/webp", s.quality ?? 0.82); }, { dpr: 2, w: 420, h: 236, ...p, theme });
+    const url = await page.evaluate(async (s) => { await window.render(s); return window.picture("image/webp", s.quality ?? 0.82); }, { dpr: 2, w: 420, h: 236, ...p, theme });
     const data = Buffer.from(url.split(",")[1], "base64");
     writeFileSync(resolve(out, `${p.name}-${theme}.webp`), data); bytes += data.length; n++;
   }

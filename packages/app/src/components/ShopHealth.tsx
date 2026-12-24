@@ -1,5 +1,6 @@
 import { CITIES, MACHINES, chainStoresIn, managerWeeklyCost, passersPerDay, refPrice, rivalCount, shopQualities, type GameState, type Shop } from "@b2b/engine";
 import { pct, usd, usd0 } from "../lib/format";
+import { Icon } from "../ui/Icon";
 
 interface Finding { tone: "bad" | "warn" | "good"; title: string; text: string }
 
@@ -29,7 +30,7 @@ export function diagnose(game: GameState, shop: Shop): { findings: Finding[]; pa
   if (founderShop && founderShop.id !== shop.id && shop.founderHours === 0 && !shop.manager) out.push({ tone: "warn", title: "You don't work here", text: `Your unpaid hours all go to ${founderShop.name.replace(`${game.companyName} · `, "")}. Every hour here is paid staff.` });
   if (q.priceIndex > 1.15) out.push({ tone: "warn", title: `Prices ${pct(q.priceIndex - 1)} above the city norm`, text: "Price-sensitive students and families go elsewhere. Premium only pays off with top quality and ambiance." });
   if (q.priceIndex < 0.92) out.push({ tone: "warn", title: "Cheaper than the city norm", text: "You may be leaving money on the table unless you deliberately chase volume." });
-  if (k.utilization > 0.95) out.push({ tone: "bad", title: "Too busy at peak hours", text: `Customers walk out. Add a barista or upgrade the ${MACHINES[shop.machine].label}.` });
+  if (k.utilization > 0.95) out.push({ tone: "bad", title: "Too busy at peak hours", text: `Customers walk out. Add a barista or get a faster machine than the ${MACHINES[shop.machine].label}.` });
   if (k.stockoutRate > 0.05) out.push({ tone: "bad", title: `Ran out of stock (${pct(k.stockoutRate)})`, text: "Raise the stock days under Operations." });
   if (k.profit > 0 && out.length === 0) out.push({ tone: "good", title: "Healthy café", text: "Traffic, costs and prices are in balance. Keep an eye on rivals and staff mood." });
   return { findings: out.slice(0, 4), passers };
@@ -44,14 +45,14 @@ export function ShopHealth({ game, shop }: { game: GameState; shop: Shop }) {
   return (
     <div className={`card health ${k.profit < 0 ? "losing" : ""}`}>
       <div className="row between">
-        <strong>{k.profit < 0 ? "Why is this café losing money?" : "Café health"}</strong>
+        <span className="card-head"><Icon name="heart" size={17} />{k.profit < 0 ? "Why it loses money" : "Café health"}</span>
         <span className={k.profit >= 0 ? "pos" : "neg"}>{k.profit >= 0 ? "+" : ""}{usd0(k.profit)}/wk</span>
       </div>
       <div className="health-stats tiny">
-        <span>🚶 {(passers / 1000).toFixed(1)}k/day</span>
-        <span>☕ {rivalCount(game, d.id)} rivals</span>
-        <span>📣 {pct(shop.awareness)} known</span>
-        <span>🏷️ cappuccino norm {usd(ref)}</span>
+        <span><Icon name="walk" size={14} /> {(passers / 1000).toFixed(1)}k/day</span>
+        <span><Icon name="cup" size={14} /> {rivalCount(game, d.id)} rivals</span>
+        <span><Icon name="megaphone" size={14} /> {pct(shop.awareness)} known</span>
+        <span><Icon name="tag" size={14} /> cappuccino norm {usd(ref)}</span>
       </div>
       {findings.map((f, i) => (
         <div key={i} className={`finding ${f.tone}`}>
