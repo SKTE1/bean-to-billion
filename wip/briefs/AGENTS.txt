@@ -41,3 +41,6 @@ Cafe builder merged and pushed. Running: sights (a950bc4be62a5a376), bank + team
 Sights + city picker merged and pushed, art pictures committed (title, cities, styles). Running: bank + teams (ad523cf965ff7aa39), week report (aee4bd04c48aea80c). Next: office (wt/office), pages (wt/pages). Balance old vs new over 12 seeds: 81M vs 72M at y5, noise; default looks are free and neutral. At the end measure again.
 Week report merged and pushed. Running: bank + teams (ad523cf965ff7aa39), office (wt/office). Next: pages (wt/pages), then final round.
 Bank + teams merged and pushed. Running: office (a5441381c302331d4), pages (wt/pages), balance 12 seeds → bal_all.txt.
+Lawsuit cap (15% of value) committed: seeds 3 and 9 went bankrupt by a trademark claim, not by café builder/teams. Re-measuring 12 seeds in wt/balance → bal_law.txt.
+OWNER FEEDBACK (office): the 12 tiles + city chips are too much, crammed; he likes the drawn building of the teams page. Office agent told: the building itself is the way in (about six floors, tap = open), no grid inside departments, one city button. First picture: out/office/entry.png → show to the owner at once.
+Balance after lawsuit cap: 0 of 12 bankrupt, mean 105M at y5 (81M before the update), median 103 vs 98. Good, no more changes.

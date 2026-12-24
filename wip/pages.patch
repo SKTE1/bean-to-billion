@@ -1,0 +1,342 @@
+# apply on cd52803d02ffe48f3b1a9f0393146e87d262fc60
+diff --git a/packages/app/src/css/pages.css b/packages/app/src/css/pages.css
+index fd68b45..9beae61 100644
+--- a/packages/app/src/css/pages.css
++++ b/packages/app/src/css/pages.css
+@@ -1 +1,51 @@
+ /* Styles of the institutions and companies: exchange, startups, restaurants, hotels, property, law, funds, AI. */
++/* The state in one look. */
++.pg-over { display: grid; gap: 4px 0; padding: 12px 4px; margin-bottom: 12px; border-radius: var(--radius); --mix: 13%; background: color-mix(in srgb, var(--tone) var(--mix), var(--surface)); box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
++.pg-over > div { display: flex; flex-direction: column; gap: 1px; padding: 0 10px; min-width: 0; } .pg-over > div + div:not(.pg-more) { border-left: 1px solid color-mix(in srgb, var(--tone) 28%, transparent); }
++.pg-over > div > b { font: 800 20px/1.25 var(--round); letter-spacing: -.02em; white-space: nowrap; } .pg-over > div > small { font-size: 11.5px; line-height: 1.3; color: color-mix(in srgb, var(--muted) 75%, var(--text)); }
++.pg-over > .pg-more { grid-column: 1 / -1; padding-top: 6px; }
++.place-body > .stack + .stack, .place-body > .pg-tabs + * { margin-top: 0; }
++.pg-tabs { margin-bottom: 14px; }
++.pg-head { display: flex; align-items: center; gap: 10px; min-height: 34px; } .pg-head strong { font: 750 16.5px/1.25 var(--round); letter-spacing: -.01em; }
++.pg-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; } .pg-h h3 { margin: 8px 2px -4px; }
++.lines .right b { font-variant-numeric: tabular-nums; } .line .badge { margin-left: 2px; vertical-align: 1px; }
++.pg-alerts { background: color-mix(in srgb, var(--gold) 9%, var(--surface)); } .pg-alerts .ico-tile { background: color-mix(in srgb, var(--tone) 20%, var(--surface)); }
++.pg-seg { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; } .pg-seg small { font-size: 12.5px; }
++.card .meter { flex: 0 0 auto; }
++/* People. */
++.pg-person { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 11px; padding: 10px 0 2px; } .pg-person + .pg-person { border-top: 1px solid var(--line); margin-top: 6px; }
++.pg-person > .grow { display: flex; flex-direction: column; gap: 1px; } .pg-person b { font-size: 15px; } .pg-person > .grow b { display: flex; align-items: center; gap: 5px; } .pg-person small { font-size: 12.5px; }
++.pg-acts { display: flex; gap: 8px; flex: 1 0 100%; padding-left: 57px; } .pg-acts .btn { flex: 1; }
++.pg-ring { position: relative; display: inline-grid; place-items: center; flex: none; } .pg-ring svg { position: absolute; inset: 0; } .pg-ring b { font: 800 13px/1 var(--round); font-variant-numeric: tabular-nums; }
++/* Options on tiles. */
++.pg-picks { display: grid; gap: 8px; } .pg-picks button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 48px; padding: 9px 4px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; text-align: center; transition: transform .12s ease, background-color .18s ease, box-shadow .18s ease; }
++.pg-picks button:active { transform: scale(.965); } .pg-picks b { font: 700 13.5px/1.2 var(--round); } .pg-picks small { font-size: 11.5px; line-height: 1.25; color: var(--muted); } .pg-picks small:is(.pos, .neg, .warn-text) { color: revert-layer; }
++.pg-picks small.pos { color: var(--pos); } .pg-picks small.neg { color: var(--neg); } .pg-picks small.warn-text { color: var(--gold); }
++.pg-picks button.on { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); } .pg-picks button:disabled { opacity: .42; }
++/* Bars. */
++.pg-bar { display: grid; grid-template-columns: 104px 1fr 76px; align-items: center; gap: 10px; min-height: 28px; font-size: 13.5px; } .pg-bar > b { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; } .pg-bar > span { display: flex; align-items: center; gap: 6px; }
++.pg-bar i, .pg-need i { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, var(--surface)); overflow: hidden; } .pg-bar u, .pg-need u { display: block; height: 100%; border-radius: 4px; background: var(--caramel); transition: width .35s ease; }
++.mbars .mbar { grid-template-columns: 62px 1fr 56px; }
++.pg-need { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; padding: 5px 0; } .pg-need b { display: flex; align-items: center; gap: 4px; } .pg-need i { grid-column: 1 / -1; height: 10px; border-radius: 5px; } .pg-need u { background: var(--gold); border-radius: 5px; }
++/* Two purses. */
++.pg-purses { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; color: var(--muted); } .pg-purses > div { background: var(--surface-2); border-radius: 12px; padding: 9px 11px; min-width: 0; } .pg-purses small { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pg-purses b { color: var(--text); font: 800 18px/1.25 var(--round); } .pg-purses b.neg { color: var(--neg); }
++/* What a new business brings. */
++.pg-promise { position: relative; overflow: hidden; border-radius: 20px; padding: 16px 14px 8px; background: linear-gradient(155deg, color-mix(in srgb, var(--tone) 30%, var(--surface)), color-mix(in srgb, var(--tone) 9%, var(--surface)) 62%); box-shadow: var(--shadow); }
++.pg-promise-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 78px; } .pg-promise h3 { font-size: 21px; line-height: 1.2; font-weight: 800; }
++.pg-promise-top > .ico { flex: none; margin: -14px -12px -10px 0; transform: rotate(8deg); stroke-width: 1.1; color: color-mix(in srgb, var(--tone) 70%, var(--text)); --ico-soft: color-mix(in srgb, var(--tone) 45%, transparent); }
++.pg-promise .line { padding: 9px 0; } .pg-promise .ico-tile { background: color-mix(in srgb, var(--surface) 70%, transparent); }
++.pg-promise .muted { color: color-mix(in srgb, var(--muted) 70%, var(--text)); }
++/* Drawings that grow along. */
++.draw { --d-wall: color-mix(in srgb, var(--butter) 30%, #fff6e6); --d-wall2: color-mix(in srgb, var(--caramel) 48%, #fff1dc); --d-trim: #b9553a; --d-win: #a9d3e2; --d-off: #86b7cb; --d-sky1: #c9e7f2; --d-sky2: #fdf0d8; --d-far: #d9dccf; --d-ground: #cfdca8; --d-road: #b9b2a8; --d-sun: #f6cc5e; --d-cloud: #fffdf6;
++  position: relative; margin: 0; border-radius: 18px; overflow: hidden; background: linear-gradient(var(--d-sky1), var(--d-sky2) 80%); box-shadow: var(--shadow); } .draw svg { display: block; width: 100%; height: auto; }
++[data-theme="dark"] .draw { --d-wall: #7d6a68; --d-wall2: #8d6a55; --d-trim: #c86d4c; --d-win: #ffd98a; --d-off: #4a5272; --d-sky1: #18203c; --d-sky2: #47466b; --d-far: #2c3454; --d-ground: #35503f; --d-road: #333a52; --d-sun: #f3ead2; --d-cloud: #39436a; }
++.draw.lv1 { --d-wall: color-mix(in srgb, var(--caramel) 32%, #f7ead8); } .draw.lv3 { --d-wall: #f3d3c2; --d-trim: #8b5a7a; } .draw.lv4 { --d-wall: #fbf1da; --d-wall2: #d9b36a; --d-trim: #a57a24; } .draw.k-office { --d-wall: #dfe6e6; --d-wall2: #b9c9cc; --d-trim: #4f8a92; } .draw.k-office.lv4 { --d-wall: #e9dcc0; }
++[data-theme="dark"] .draw.lv1 { --d-wall: #6a6070; } [data-theme="dark"] .draw.lv3 { --d-wall: #8a6470; } [data-theme="dark"] .draw.lv4 { --d-wall: #8f7a5c; } [data-theme="dark"] .draw.k-office { --d-wall: #4f6078; --d-wall2: #5e748a; }
++.draw figcaption { position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; } .draw figcaption span { padding: 4px 10px; border-radius: 999px; font: 700 12.5px/1.3 var(--round); background: color-mix(in srgb, var(--surface) 88%, transparent); }
++.d-wall { fill: var(--d-wall); } .d-wall2 { fill: var(--d-wall2); } .d-trim { fill: var(--d-trim); } .d-win { fill: var(--d-win); } .d-off { fill: var(--d-off); } .d-far { fill: var(--d-far); } .d-ground { fill: var(--d-ground); } .d-road { fill: var(--d-road); } .d-sun { fill: var(--d-sun); } .d-cloud { fill: var(--d-cloud); }
++.d-mark { stroke: var(--d-cloud); stroke-width: 1.6; opacity: .6; } .d-leaf { fill: #6fa35a; } .d-leaf2 { fill: #8fbd6c; } .d-wood { fill: #9a6b45; } .d-accent { fill: #cf5f41; } .d-gold { fill: #e8b347; } .d-cream { fill: #fff6e4; } .d-teal { fill: #3f9490; } .d-water { fill: #58bfd6; } .d-solar { fill: #35609a; } .d-tyre { fill: #35302c; } .d-door { fill: #7a4a30; } .d-bulb { fill: #ffe6a0; }
++.d-rail { stroke: var(--d-trim); stroke-width: 1.3; opacity: .55; } .d-line { stroke: var(--d-trim); stroke-width: 1; opacity: .5; } .d-string { fill: none; stroke: #ffe09a; stroke-width: 2; stroke-dasharray: .1 7; stroke-linecap: round; } .d-gymsign path { stroke: #fff6e4; stroke-width: 1.8; stroke-linecap: round; } .d-stars path { fill: #f0b93f; stroke: #8a5a12; stroke-width: 1.2; }
++[data-theme="dark"] .draw :is(.d-leaf, .d-leaf2, .d-water, .r-floor) { filter: brightness(.72); }
++.d-floor { animation: floorIn .3s cubic-bezier(.2, .9, .3, 1.2) both; } @keyframes floorIn { from { transform: translateY(-14px); opacity: 0; } }
++.draw.room { background: var(--surface-2); } .r-wall { fill: color-mix(in srgb, var(--caramel) 55%, var(--surface)); } .r-floor { fill: #ecd9bd; } .dc2 .r-floor { fill: #dfb98c; } .dc3 .r-floor { fill: #b98563; } .r-plank { stroke: rgba(90, 55, 25, .16); } .r-tiles { fill: color-mix(in srgb, var(--teal) 14%, var(--surface)); } .r-steel { fill: color-mix(in srgb, var(--muted) 40%, var(--surface)); } .r-hob { fill: none; stroke: color-mix(in srgb, var(--text) 60%, var(--surface)); stroke-width: 1.8; }
++.r-chair { fill: #a8623f; } .dc1 .r-chair { fill: #a58d74; } .dc3 .r-chair { fill: #2f6b68; } .r-top { fill: #fff8ea; } .dc1 .r-top { fill: #cfae86; } .room figcaption { left: auto; right: 20px; top: auto; bottom: 20px; }
+diff --git a/packages/app/src/css/place.css b/packages/app/src/css/place.css
+index 9bbedce..482667f 100644
+--- a/packages/app/src/css/place.css
++++ b/packages/app/src/css/place.css
+@@ -18,5 +18,5 @@
+ .place-title > div { min-width: 0; }
+ .place-title h2 { font-size: 23px; line-height: 1.15; letter-spacing: -.02em; }
+ .place-icon { width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+-.place-foot { position: relative; z-index: 2; flex: 0 0 auto; padding: 10px 16px calc(max(var(--sab), 10px) + 4px); border-top: 1px solid var(--line); background: var(--bg); }
++.place-foot { position: relative; z-index: 2; flex: 0 0 auto; padding: 10px 16px calc(max(var(--sab), 10px) + 4px); border-top: 1px solid var(--line); /* A breath of transparency: under a fully opaque footer Chromium leaves out a strip at the wrong end (the top) of the upside-down map canvas. */ background: color-mix(in srgb, var(--bg) 99%, transparent); }
+ .place-foot .btn { width: 100%; }
+diff --git a/packages/app/src/places/drawing.tsx b/packages/app/src/places/drawing.tsx
+new file mode 100644
+index 0000000..5e474be
+--- /dev/null
++++ b/packages/app/src/places/drawing.tsx
+@@ -0,0 +1,78 @@
++import type { ReactNode } from "react";
++import type { BuildingKind, Concept, FacilityId, ModuleId, Tier } from "@b2b/engine";
++
++/** Our own small drawings that grow along with what you design. All colours come from pages.css (`.draw`). */
++const W = 360, H = 210, GROUND = 178;
++type Extra = FacilityId | ModuleId;
++
++const Tree = ({ x, y = GROUND, k = 1 }: { x: number; y?: number; k?: number }) => <g transform={`translate(${x} ${y}) scale(${k})`}><path d="M-1.6 0V-13H1.6V0z" className="d-wood" /><circle cy="-20" r="11" className="d-leaf" /><circle cx="-4" cy="-23" r="5" className="d-leaf2" /></g>;
++const Awning = ({ x, w, y, two }: { x: number; w: number; y: number; two?: boolean }) => <g><path d={`M${x} ${y}h${w}l4 10h${-w - 8}z`} className={two ? "d-gold" : "d-accent"} />{Array.from({ length: Math.floor(w / 12) }, (_, i) => <path key={i} d={`M${x + 6 + i * 12} ${y}h6l1.4 10h-8z`} className="d-cream" />)}</g>;
++
++/** A hotel or building from the street: width by its kind, one storey per floor, windows by quality, and every extra where you would see it. */
++export function BuildingDrawing({ kind, floors, level, extras, stars, children }: {
++  kind: "hotel" | BuildingKind; floors: number; /** 1..4: simple to luxury. */ level: number; extras: readonly Extra[]; stars?: number; /** Words in the corner. */ children?: ReactNode;
++}) {
++  const has = (x: Extra) => extras.includes(x), w = { hotel: 128, residential: 116, office: 104, mall: 214 }[kind], room = 138 - (has("bar") || has("green_roof") ? 10 : 0);
++  const fh = Math.min(kind === "mall" ? 27 : 19, (room - 22) / Math.max(1, floors - 1 || 1)), x0 = (W - w) / 2, base = 22, top = GROUND - base - (floors - 1) * fh;
++  const cols = kind === "mall" ? 9 : kind === "office" ? 7 : level >= 4 ? 5 : 6, gap = w / cols, glass = kind === "office" || kind === "mall";
++  return (
++    <figure className={`draw lv${level} k-${kind}`}>
++      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Drawing: ${floors} floors`}>
++        <circle cx="306" cy="42" r="17" className="d-sun" />
++        <path d="M24 60c0-9 13-11 17-4 6-5 17-1 16 6 7 1 7 10 0 10H27c-9 0-10-10-3-12zM236 34c0-6 9-8 12-3 5-3 12 0 11 5 5 1 5 7 0 7h-22c-7 0-7-7-1-9z" className="d-cloud" />
++        <path d={`M0 ${GROUND}V132h26v-18h30v26h22v-34h34v44h136v-30h28v14h26v-34h30v22h28v56z`} className="d-far" />
++        <path d={`M0 ${GROUND}h${W}v${H - GROUND}H0z`} className="d-ground" /><path d={`M0 ${GROUND + 15}h${W}v${H - GROUND - 15}H0z`} className="d-road" />
++        <path d={`M8 ${GROUND + 23}h30m22 0h30m22 0h30m22 0h30m22 0h30m22 0h30m22 0h30`} className="d-mark" />
++        <Tree x={34} k={1.1} /><Tree x={x0 - 26} k={0.8} />
++        {has("meeting") || has("conference") ? <g><path d={`M${x0 + w - 1} ${GROUND}v-38h62v38z`} className="d-wall2" />{[0, 1, 2].map((i) => <rect key={i} x={x0 + w + 7 + i * 17} y={GROUND - 31} width="12" height="24" rx="1.5" className="d-win" />)}<path d={`M${x0 + w - 1} ${GROUND - 41}h66v4h-66z`} className="d-trim" /></g> : <><Tree x={x0 + w + 30} k={0.95} /><Tree x={332} k={1.15} /></>}
++        {has("spa") && <g><path d={`M${x0 - 54} ${GROUND}v-26h55v26z`} className="d-wall2" /><path d={`M${x0 - 59} ${GROUND - 26}q32-17 60-17v17z`} className="d-teal" /><rect x={x0 - 45} y={GROUND - 19} width="34" height="19" rx="9" className="d-win" /></g>}
++        {Array.from({ length: Math.max(0, floors - 1) }, (_, i) => {
++          const y = GROUND - base - (i + 1) * fh;
++          return <g key={i} className="d-floor">
++            <rect x={x0} y={y} width={w} height={fh + 0.5} className="d-wall" />
++            {Array.from({ length: cols }, (_, c) => { const lit = (c * 7 + i * 5) % 4 !== 0, ww = glass ? gap - 3 : gap * (level >= 3 ? 0.62 : 0.5), wh = fh * (glass ? 0.7 : 0.62); return <rect key={c} x={x0 + c * gap + (gap - ww) / 2} y={y + fh * 0.18} width={ww} height={wh} rx={kind === "hotel" && level >= 3 ? Math.min(3, ww / 3) : 1} className={lit ? "d-win" : "d-win d-off"} />; })}
++            {!glass && level >= 2 && fh > 7 && Array.from({ length: cols }, (_, c) => (c + (level < 4 ? i : 0)) % 2 === 0 && <path key={c} d={`M${x0 + c * gap + 2} ${y + fh * 0.84}h${gap - 4}`} className="d-rail" />)}
++            {level >= 3 && <path d={`M${x0 - 1} ${y}h${w + 2}`} className="d-line" />}
++          </g>;
++        })}
++        <rect x={x0 - 2} y={GROUND - base} width={w + 4} height={base} className="d-wall2" />
++        {Array.from({ length: Math.floor(w / 26) }, (_, i) => <rect key={i} x={x0 + 6 + i * ((w - 8) / Math.floor(w / 26))} y={GROUND - 15} width="17" height="13" rx="1.5" className="d-win" />)}
++        <path d={`M${W / 2 - 9} ${GROUND}v-14a9 7 0 0 1 18 0v14z`} className="d-door" />
++        {(has("restaurant") || has("food_court") || kind === "mall") && <Awning x={x0 + 3} w={36} y={GROUND - base} />}{(has("cafe") || kind === "mall") && <Awning x={x0 + w - 39} w={36} y={GROUND - base} two />}
++        {has("concierge") && <path d={`M${W / 2 - 15} ${GROUND - 19}h30v3h-30zM${W / 2 - 14} ${GROUND - 16}h1.6v16h-1.6zM${W / 2 + 12.4} ${GROUND - 16}h1.6v16h-1.6z`} className="d-gold" />}
++        {has("gym") && <g className="d-gymsign"><circle cx={x0 + w - 12} cy={GROUND - base - 1} r="8" className="d-teal" /><path d={`M${x0 + w - 17} ${GROUND - base - 1}h10m-9-3v6m8-6v6`} /></g>}
++        {has("cinema") && <g><rect x={x0 + 52} y={GROUND - base - 15} width="42" height="14" rx="3" className="d-accent" />{[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} cx={x0 + 57 + i * 6.4} cy={GROUND - base - 8} r="1.8" className="d-bulb" />)}</g>}
++        <path d={`M${x0 - 4} ${top - 4}h${w + 8}v5h${-w - 8}z`} className="d-trim" />
++        {has("lift") && !has("bar") && <rect x={x0 + w - 30} y={top - 14} width="18" height="10" className="d-wall2" />}
++        {has("green_roof") && <g><path d={`M${x0 + 2} ${top - 4}q6-9 12 0 6-11 13 0 6-8 12 0z`} className="d-leaf" />{[0, 1, 2].map((i) => <path key={i} d={`M${x0 + 46 + i * 15} ${top - 4}l5-9h9l-5 9z`} className="d-solar" />)}</g>}
++        {has("bar") && <g>{[0, 1, 2].map((i) => <g key={i} transform={`translate(${x0 + 24 + i * ((w - 48) / 2)} ${top - 4})`}><path d="M-.7 0v-11H.7V0z" className="d-wood" /><path d="M-11-9Q0-20 11-9z" className={i % 2 ? "d-gold" : "d-accent"} /></g>)}<path d={`M${x0} ${top - 18}q${w / 4} 9 ${w / 2} 0t${w / 2} 0`} className="d-string" /></g>}
++        {kind === "hotel" && stars && <g className="d-stars">{Array.from({ length: stars }, (_, i) => <path key={i} transform={`translate(${W / 2 + (i - (stars - 1) / 2) * 12} ${GROUND - base - 5}) scale(.5)`} d="M0-9l2.6 5.6 6.2.8-4.6 4.2 1.2 6L0 4.7l-5.4 2.9 1.2-6-4.6-4.2 6.2-.8z" />)}</g>}
++        {has("pool") && <g><ellipse cx={x0 + w + 62} cy={GROUND + 6} rx="42" ry="8" className="d-cream" /><ellipse cx={x0 + w + 62} cy={GROUND + 6} rx="37" ry="5.8" className="d-water" /><path d={`M${x0 + w + 92} ${GROUND + 2}v-17`} className="d-line" /><path d={`M${x0 + w + 79} ${GROUND - 13}q13-13 26 0z`} className="d-accent" /></g>}
++        {has("parking") && <g transform={`translate(${x0 - 58} ${GROUND + 11})`}><path d="M0 9V3l5-1 4-6h15l6 6 6 1v6z" className="d-teal" /><path d="M11-2h5v4H8zM18-2h5l4 4h-9z" className="d-cream" /><circle cx="8" cy="9" r="3.4" className="d-tyre" /><circle cx="28" cy="9" r="3.4" className="d-tyre" /></g>}
++      </svg>
++      {children && <figcaption>{children}</figcaption>}
++    </figure>
++  );
++}
++
++/** A restaurant from above: the kitchen by its size, the tables by the number of seats, the room by its finish. */
++export function RoomDrawing({ concept, kitchen, decor, seats, children }: { concept: Concept; kitchen: Tier; decor: Tier; seats: number; children?: ReactNode }) {
++  const per = concept === "bistro" ? 4 : concept === "brasserie" ? 4 : 2, n = Math.max(2, Math.min(40, Math.round(seats / per))), kw = 62 + kitchen * 16, room = W - kw - 34, rows = n > 24 ? 4 : n > 10 ? 3 : 2, cols = Math.ceil(n / rows);
++  const dx = room / cols, dy = 150 / rows, r = Math.min(13, dx * 0.27, dy * 0.27), square = concept === "brasserie";
++  return (
++    <figure className={`draw room dc${decor}`}>
++      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Floor plan with ${seats} seats`}>
++        <rect x="12" y="14" width={W - 24} height="182" rx="10" className="r-wall" /><rect x={kw + 14} y="19" width={W - kw - 31} height="172" rx="6" className="r-floor" /><path d={`M17 25a6 6 0 0 1 6-6h${kw - 15}v172H23a6 6 0 0 1-6-6z`} className="r-tiles" />
++        {decor > 1 && Array.from({ length: 9 }, (_, i) => <path key={i} d={`M${kw + 14} ${38 + i * 19}h${W - kw - 31}`} className="r-plank" />)}
++        {Array.from({ length: kitchen + 1 }, (_, i) => <g key={i} transform={`translate(24 ${28 + i * (154 / (kitchen + 1))})`}><rect width="26" height={134 / (kitchen + 1)} rx="3" className="r-steel" />{[0, 1].map((j) => <circle key={j} cx="13" cy={(134 / (kitchen + 1)) * (0.28 + j * 0.44)} r="6" className="r-hob" />)}</g>)}
++        {kitchen > 1 && <rect x="62" y="52" width={kitchen === 3 ? 22 : 14} height="106" rx="3" className="r-steel" />}
++        <rect x={kw + 4} y="62" width="11" height="86" rx="3" className="d-wood" />{[78, 105, 132].map((y) => <circle key={y} cx={kw + 9.5} cy={y} r="3.6" className="d-cream" />)}
++        {Array.from({ length: n }, (_, i) => { const c = i % cols, w = Math.floor(i / cols), x = kw + 22 + dx * (c + 0.5), y = 30 + dy * (w + 0.5); return <g key={i} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)})`} className="r-table">
++          {(per === 4 ? [[0, -1], [0, 1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0]]).map(([a, b], j) => <circle key={j} cx={a! * r * 1.25} cy={b! * r * 1.25} r={r * 0.42} className="r-chair" />)}
++          {square ? <rect x={-r * 0.95} y={-r * 0.95} width={r * 1.9} height={r * 1.9} rx="2.5" className="r-top" /> : <circle r={r} className="r-top" />}{decor === 3 && <circle r={r * 0.28} className="d-gold" />}</g>; })}
++        {decor > 1 && [[W - 27, 30], [W - 27, 180], ...(decor === 3 ? [[kw + 26, 30], [kw + 26, 181]] : [])].map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="8.5" className="d-leaf" /><circle cx={x! - 2} cy={y! - 2} r="4" className="d-leaf2" /></g>)}
++      </svg>
++      {children && <figcaption>{children}</figcaption>}
++    </figure>
++  );
++}
+diff --git a/packages/app/src/places/parts.tsx b/packages/app/src/places/parts.tsx
+new file mode 100644
+index 0000000..ca54904
+--- /dev/null
++++ b/packages/app/src/places/parts.tsx
+@@ -0,0 +1,184 @@
++import { useState, type ReactNode } from "react";
++import { type Cents } from "@b2b/engine";
++import { MoveMoney } from "../components/MoveSlider";
++import { Toggle } from "../components/ShopCards";
++import { usd0, usdShort } from "../lib/format";
++import { useApp } from "../store";
++import { Icon, IconTile, type Tone } from "../ui/Icon";
++import { Portrait } from "../ui/Portrait";
++
++/** Building blocks of the pages of companies and institutions. */
++
++export const signed = (c: Cents) => `${c > 0 ? "+" : ""}${usdShort(c)}`;
++export const goodBad = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
++export const plain = (name: string) => name.replace(/[.\s]+$/, "");
++export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
++
++export interface Figure { label: string; value: ReactNode; sub?: ReactNode; tone?: string }
++/** The state in one look: two or three big figures on a tinted panel. */
++export function Glance({ items, tone = "gold", children }: { items: Figure[]; tone?: Tone; children?: ReactNode }) {
++  return (
++    <div className={`pg-over t-${tone}`} style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
++      {items.map((x) => <div key={x.label}><small>{x.label}</small><b className={x.tone}>{x.value}</b>{x.sub !== undefined && <small>{x.sub}</small>}</div>)}
++      {children && <div className="pg-more">{children}</div>}
++    </div>
++  );
++}
++
++/** A row: picture, name with a line under it, value. Tappable with `onClick`. */
++export function Item({ icon, tone = "accent", pic, title, sub, right, note, noteTone = "muted", onClick, children }: {
++  icon?: string; tone?: Tone; /** Instead of an icon. */ pic?: ReactNode; title: ReactNode; sub?: ReactNode; right?: ReactNode; note?: ReactNode; noteTone?: string; onClick?: () => void; /** After the value: a button or switch. */ children?: ReactNode;
++}) {
++  const inside = <>
++    {pic ?? (icon && <IconTile name={icon} tone={tone} />)}
++    <span className="grow"><b>{title}</b>{sub && <small className="muted">{sub}</small>}</span>
++    {(right !== undefined || note !== undefined) && <span className="right"><b>{right}</b>{note !== undefined && <small className={noteTone}>{note}</small>}</span>}
++    {children}{onClick && <Icon name="next" size={16} className="chev" />}
++  </>;
++  return onClick ? <button className="plain line" onClick={onClick}>{inside}</button> : <div className="line">{inside}</div>;
++}
++
++/** Label and value, one under the other. */
++export const Facts = ({ rows }: { rows: ([ReactNode, ReactNode, string?] | false | null | undefined)[] }) => (
++  <div className="kv">{rows.map((r, i) => r && <Pair key={i} k={r[0]} v={r[1]} tone={r[2]} />)}</div>
++);
++const Pair = ({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: string }) => <><span>{k}</span><b className={tone}>{v}</b></>;
++
++/** Title of a card with an icon and something at the end. */
++export const Head = ({ icon, tone, children, end }: { icon: string; tone?: Tone; children: ReactNode; end?: ReactNode }) => (
++  <div className="pg-head"><IconTile name={icon} tone={tone} size={32} /><strong className="grow">{children}</strong>{end}</div>
++);
++/** Someone else decides this. */
++export const By = ({ children }: { children: ReactNode }) => <span className="lock-chip"><Icon name="lock" size={12} /> {children}</span>;
++
++export const Empty = ({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) => (
++  <div className="card empty"><IconTile name={icon} size={52} tone="muted" /><b>{title}</b>{children && <span>{children}</span>}</div>
++);
++
++/** A share of a circle with a number in it: skill, score, how full. */
++export function Ring({ value, size = 44, tone, label }: { /** 0..100 */ value: number; size?: number; tone?: string; label?: string }) {
++  const v = Math.max(0, Math.min(100, value)), c = 2 * Math.PI * 19;
++  return (
++    <span className="pg-ring" style={{ width: size, height: size }} role="img" aria-label={label ?? `${Math.round(v)} of 100`}>
++      <svg viewBox="0 0 44 44" width={size} height={size}>
++        <circle cx="22" cy="22" r="19" fill="none" stroke="color-mix(in srgb, var(--text) 10%, var(--surface))" strokeWidth="4" />
++        <circle cx="22" cy="22" r="19" fill="none" stroke={tone ?? (v >= 70 ? "var(--pos)" : v < 35 ? "var(--neg)" : "var(--caramel)")} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 22 22)" />
++      </svg><b>{Math.round(value)}</b>
++    </span>
++  );
++}
++
++/** Someone who works for you or wants to: face, skill, what they cost, and buttons under it. */
++export function Person({ name, role, star, skill, sub, pay, children }: { name: string; role: string; star?: boolean; skill: number; sub?: ReactNode; pay: Cents; children?: ReactNode }) {
++  return (
++    <div className="pg-person">
++      <Portrait name={name} role={role} size={46} />
++      <span className="grow"><b>{name}{star && <Icon name="star" size={15} className="warn-text" />}</b><small className="muted">{sub && <>{sub} · </>}{usd0(pay)} a week</small></span>
++      <Ring value={skill * 100} size={38} label={`Skill ${Math.round(skill * 100)} of 100`} />
++      {children && <div className="pg-acts">{children}</div>}
++    </div>
++  );
++}
++
++export interface Pick<T> { id: T; label: string; icon?: string; sub?: ReactNode; tone?: Tone; subTone?: string; off?: boolean }
++/** One of a few options, each on its own tile. */
++export function Picks<T extends string | number>({ value, options, onPick, cols = options.length }: { value: T | null; options: Pick<T>[]; onPick: (v: T) => void; cols?: number }) {
++  return (
++    <div className="pg-picks" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
++      {options.map((o) => <button key={o.id} className={value === o.id ? "on" : ""} aria-pressed={value === o.id} disabled={o.off} onClick={() => onPick(o.id)}>
++        {o.icon && <IconTile name={o.icon} tone={o.tone} size={34} />}<b>{o.label}</b>{o.sub && <small className={o.subTone}>{o.sub}</small>}</button>)}
++    </div>
++  );
++}
++
++/** The switch between the parts of a page. */
++export function Tabs<T extends string>({ value, options, onPick }: { value: T; options: [T, string, ReactNode?][]; onPick: (v: T) => void }) {
++  return <div className="seg pg-tabs">{options.map(([id, name, sub]) => <button key={id} className={value === id ? "on" : ""} aria-pressed={value === id} onClick={() => onPick(id)}>{name}{sub !== undefined && <small>{sub}</small>}</button>)}</div>;
++}
++/** A small switch between words. */
++export function Seg<T extends string | number>({ value, options, onPick, label, off }: { value: T; options: [T, string][]; onPick: (v: T) => void; label?: string; off?: boolean }) {
++  return <div className="pg-seg">{label && <small className="muted">{label}</small>}<div className="seg small">{options.map(([v, l]) => <button key={String(v)} className={value === v ? "on" : ""} aria-pressed={value === v} disabled={off} onClick={() => onPick(v)}>{l}</button>)}</div></div>;
++}
++
++/** A setting: name, what it does, and the control at the end. */
++export const Setting = ({ title, sub, icon, children }: { title: ReactNode; sub?: ReactNode; icon?: string; children: ReactNode }) => (
++  <div className="line">{icon && <IconTile name={icon} tone="muted" />}<span className="grow"><b>{title}</b>{sub && <small className="muted">{sub}</small>}</span>{children}</div>
++);
++
++/** How strong something is, as a bar with a word. */
++export const Bar = ({ label, value, word, tone, color }: { label: ReactNode; /** 0..1 */ value: number; word: ReactNode; tone?: string; color?: string }) => (
++  <div className="pg-bar"><span>{label}</span><i><u style={{ width: `${Math.max(3, Math.min(100, value * 100))}%`, background: color }} /></i><b className={tone}>{word}</b></div>
++);
++
++export const DEMAND_TONE = { "Very high": "pos", High: "pos", Medium: "warn-text", Low: "neg" } as const;
++const DEMAND_FILL = { "Very high": "var(--pos)", High: "var(--pos)", Medium: "var(--caramel)", Low: "var(--neg)" } as const;
++export const DemandBar = ({ label, d }: { label: ReactNode; d: { score: number; label: keyof typeof DEMAND_TONE } }) => <Bar label={label} value={d.score / 1.5} word={d.label} tone={DEMAND_TONE[d.label]} color={DEMAND_FILL[d.label]} />;
++
++export interface Alert { icon: string; tone: Tone; title: ReactNode; sub: ReactNode; go?: () => void }
++/** What needs the player now. Nothing to do = nothing shown. */
++export const Alerts = ({ list }: { list: (Alert | false | null | undefined)[] }) => {
++  const some = list.filter((x): x is Alert => !!x);
++  return some.length ? <div className="card lines pg-alerts">{some.slice(0, 4).map((a, i) => <Item key={i} icon={a.icon} tone={a.tone} title={a.title} sub={a.sub} onClick={a.go} />)}</div> : null;
++};
++
++/** The purse of a company of your group: its cash, sending profit home, and moving money. */
++export function PurseCard({ cash, reserve, upstream, onUpstream, onMove, children }: { cash: Cents; reserve: Cents; upstream: boolean; onUpstream: (on: boolean) => void; onMove: (v: Cents) => void; children?: ReactNode }) {
++  const game = useApp((s) => s.game)!, co = game.entities[game.mainCompanyId]!, home = Math.max(0, co.ledger.cash), here = Math.max(0, cash);
++  return (
++    <div className="card">
++      <Head icon="wallet" tone="green">Money</Head>
++      <div className="pg-purses"><div><small>In this company</small><b className={cash < 0 ? "neg" : ""}>{usdShort(cash)}</b></div><Icon name="link" size={18} /><div><small>{co.name}</small><b>{usdShort(co.ledger.cash)}</b></div></div>
++      <MoveMoney left={here} right={home} fmt={usdShort} leftVerb="Take back" rightVerb="Put in" leftLabel={`Take back ${usdShort(here)}`} rightLabel={`Put in ${usdShort(home)}`}
++        after={(v) => (v === 0 ? null : <Facts rows={[["This company after", usdShort(cash + v)], [`${co.name} after`, usdShort(co.ledger.cash - v)]]} />)} onGo={onMove} />
++      <Setting title="Send profit home" sub={`Every quarter to ${plain(co.name)}; ${usdShort(reserve)} stays in reserve`}><Toggle on={upstream} onChange={onUpstream} /></Setting>
++      {children}
++    </div>
++  );
++}
++
++/** Which of your executives look after this company too. */
++export function CrewCard({ duties }: { duties: Partial<Record<"cfo" | "coo" | "cmo" | "chro", string>> }) {
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), ex = game.executives ?? {};
++  const list = (Object.keys(duties) as (keyof typeof duties)[]).filter((k) => ex[k]);
++  if (!list.length) return <div className="card lines"><Item icon="suit" tone="blue" title="You run it all yourself" sub="Executives at your head office would take over prices, hiring and cash" onClick={() => open({ kind: "office", dept: "csuite" as never })} /></div>;
++  return <div className="card lines">{list.map((k) => <Item key={k} pic={<Portrait name={ex[k]!.name} role={k} size={40} />} title={ex[k]!.name} sub={duties[k]} right={<span className="badge quiet">{k.toUpperCase()}</span>} />)}</div>;
++}
++
++export interface Need { label: string; have: number; want: number; show: (v: number) => string }
++/** A business you don't have yet: what it brings, how far you are, and the start. */
++export function StartCompany({ icon, tone, headline, promises, needs, why, capital, suffix, hint, verb = "Start", onStart }: {
++  icon: string; tone: Tone; headline: string; promises: [icon: string, title: string, text: string][]; needs: Need[]; /** Why not yet. */ why: string | null; capital: Cents[]; suffix: string; hint: string; verb?: string; onStart: (name: string, capital: Cents) => void;
++}) {
++  const game = useApp((s) => s.game)!, co = game.entities[game.mainCompanyId]!, cash = co.ledger.cash;
++  const [start, setStart] = useState(capital[1]!), [name, setName] = useState(`${plain(co.name)} ${suffix}`);
++  return (
++    <section className="stack">
++      <Promise icon={icon} tone={tone} headline={headline} promises={promises} />
++      {why ? <NeedsCard needs={needs} /> : (
++        <div className="card">
++          <strong>Your new company</strong>
++          <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>
++          <small className="muted">Start capital, from the {usdShort(cash)} of {co.name}</small>
++          <Picks value={start} options={capital.map((c) => ({ id: c, label: usdShort(c).replace(/\.0(?=[KMB])/, ""), off: cash < c }))} onPick={setStart} />
++          <p className="tiny muted">{hint} You can add more or take money back later.</p>
++          <button className="btn primary" disabled={cash < start || !name.trim()} onClick={() => onStart(name, start)}>{verb} {name}<span className="btn-sub">{cash < start ? `${co.name} is ${usdShort(start - cash)} short` : `${usdShort(start)} from ${co.name}, which owns all of it`}</span></button>
++        </div>
++      )}
++    </section>
++  );
++}
++
++/** What a place will bring you. */
++export const Promise = ({ icon, tone, headline, promises }: { icon: string; tone: Tone; headline: string; promises: [icon: string, title: string, text: string][] }) => (
++  <div className={`pg-promise t-${tone}`}>
++    <div className="pg-promise-top"><h3>{headline}</h3><Icon name={icon} size={92} /></div>
++    {promises.map(([i, t, x]) => <Item key={t} icon={i} tone={tone} title={t} sub={x} />)}
++  </div>
++);
++/** How far you are on the way to something. */
++export const NeedsCard = ({ needs, title = "What you need first", children }: { needs: Need[]; title?: string; children?: ReactNode }) => (
++  <div className="card"><Head icon="target" tone="gold">{title}</Head>
++    {needs.map((n) => { const ok = n.have >= n.want; return <div key={n.label} className="pg-need"><span>{n.label}</span><b className={ok ? "pos" : ""}>{ok && <Icon name="check" size={15} />}{n.show(n.have)} <small className="muted">of {n.show(n.want)}</small></b><i><u style={{ width: `${Math.max(2, Math.min(100, (n.have / n.want) * 100))}%` }} /></i></div>; })}
++    {children}
++  </div>
++);
