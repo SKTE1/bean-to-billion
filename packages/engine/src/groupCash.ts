@@ -99,16 +99,30 @@ export const mayManagersSpend = (s: GameState, amount: Cents, weeks = 4): boolea
 /** The same for a real bill: true when they may, and then the money is with the company that pays. */
 export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): boolean => mayManagersSpend(s, amount, weeks) && !raiseCash(s, e.id, amount);
 
+/**
+ * Decisions that cost nothing at once, that `priceOf` knows, or that find the money themselves. A new kind of decision
+ * does not compile until it stands here or in `buyerOf`, so nobody can forget where its money comes from.
+ */
+type Unpaid =
+  | "acceptInvestment" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyRest" | "cancelTraining"
+  | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
+  | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
+  | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "requestBoardItem"
+  | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
+  | "setFranchise" | "setHotel" | "setHours" | "setInsurance" | "setMarketing" | "setMenuItem" | "setMonument" | "setPolicy" | "setPrice" | "setRestaurant" | "setStartupsAutoVote" | "setTemplate" | "startTraining" | "takeLoan"
+  | "takeMortgage" | "tradeShares";
+
 /** Who pays for a decision whose price is worked out while it is carried out. */
 function buyerOf(s: GameState, d: Decision): string | undefined {
   switch (d.type) {
     case "openShop": case "upgradeMachine": case "enterCity": case "hireGrowthOfficer": case "hireExecutive": case "rentOfficeFloor":
-    case "investStartup": case "startResearch": case "buildRoastery": case "upgradeRoastery": case "buyPlantation": case "restyle": case "refitShop": case "answerCase": case "setTeam": case "bankPerk": return s.mainCompanyId;
+    case "investStartup": case "startResearch": case "buildRoastery": case "upgradeRoastery": case "buyPlantation": case "restyle": case "refitShop": case "answerCase": case "setTeam": case "bankPerk":
+    case "startFranchise": case "helpPartner": case "fillShelf": return s.mainCompanyId;
     case "openRestaurant": return s.dining?.companyId;
     case "buyLand": case "develop": case "buyBuilding": case "buyPremises": case "renovate": return s.property?.companyId;
     case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;
     case "buildDatacenter": return s.ai?.companyId;
-    default: return undefined;
+    default: d.type satisfies Unpaid; return undefined;
   }
 }
 

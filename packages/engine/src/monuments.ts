@@ -7,7 +7,7 @@ import { CITIES } from "./data/cities";
 import { chainDef } from "./rivals";
 import { economyDemand } from "./economy";
 import { annuityWeeklyPayment } from "./finance";
-import { raiseAbout } from "./groupCash";
+import { raiseAbout, raiseCash } from "./groupCash";
 import { lotOf } from "./lots";
 import { valuation } from "./ownership";
 import { mortgageRate, propertyCo } from "./property";
@@ -383,7 +383,8 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
     }
     case "leaveMonument": {
       const back = Math.round(concessionValue(o) * LEAVE_SHARE), l = monumentLoan(s, d.id);
-      if (l && e.ledger.cash + back < l.balance) return `First bring ${fmt(l.balance - back - e.ledger.cash)} into ${e.name}: the city wants the rest of its loan back.`;
+      const rest = l ? Math.max(0, l.balance - back) : 0;
+      if (rest > 0 && raiseCash(s, e.id, rest)) return `The city wants the rest of its loan back: you need ${fmt(rest)}.`;
       close(e, o, back);
       if (l) payOff(e, l);
       delete s.monuments!.owned[d.id];

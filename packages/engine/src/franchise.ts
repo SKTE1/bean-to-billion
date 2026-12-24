@@ -1,3 +1,4 @@
+import { managersPay } from "./groupCash";
 import { expense, post } from "./ledger";
 import { cents, type Cents } from "./money";
 import { valuation } from "./ownership";
@@ -268,7 +269,7 @@ export function runFranchise(s: GameState, { pnlFor, say }: FeatureCtx): void {
   if (coo) {
     for (const a of [...f.applicants]) if (a.skill >= 0.5 && roomIn(f, a.city) > 0) { f.applicants = f.applicants.filter((x) => x !== a); welcome(s, f, a, say, pnl); }
     f.applicants = f.applicants.filter((a) => a.skill >= 0.5);
-    for (const p of f.partners) if (p.trouble && co.ledger.cash >= helpCost(p) * 2) help(s, p, say, pnl);
+    for (const p of f.partners) if (p.trouble && managersPay(s, co, helpCost(p), 2)) help(s, p, say, pnl);
   }
   f.applicants = f.applicants.filter((a) => a.until > s.week);
   if (f.applicants.length < 4 && rng.chance(callsPerWeek(s))) newApplicant(s, rng);

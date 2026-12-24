@@ -26,7 +26,8 @@ try {
   await page.addInitScript((t) => { localStorage.setItem("b2b.theme", t); }, arg("theme", "light"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`);
   await page.waitForFunction(() => window.__app, null, { timeout: 60000 });
-  await page.evaluate((s) => { window.__save = s; window.__app.getState().load(JSON.parse(s)); }, readFileSync(arg("save"), "utf8"));
+  await page.evaluate((s) => { window.__save = s; window.__app.getState().load(JSON.parse(s));
+    window.__balance = () => { const g = window.__app.getState().game; return [g.mainCompanyId, g.dining?.companyId, g.property?.companyId, g.hotelGroup?.companyId, g.ai?.companyId].reduce((a, id) => a + (g.entities[id]?.ledger.cash ?? 0), 0); }; }, readFileSync(arg("save"), "utf8"));
   await page.waitForFunction(() => window.__map, null, { timeout: 60000 });
   await page.evaluate(() => { window.__map.r.render = () => {}; });
   const places = await page.evaluate(() => {
@@ -54,22 +55,25 @@ try {
       const box = () => document.querySelector(q.sheet ? ".sheet" : ".place") ?? document.body;
       const list = () => [...document.querySelectorAll("button")].filter((b) => !b.disabled && b.offsetParent && !/^(back|close|next week)/i.test(b.getAttribute("aria-label") ?? b.textContent) && !b.closest(".topbar, .map-ui"));
       const key = (b) => (b.getAttribute("aria-label") ?? "") + b.textContent.replace(/[\d.,]+/g, "#").slice(0, 60);
-      const JSONq = JSON.stringify(q);
+      const JSONq = JSON.stringify(q), refused = new Set();
       let n = 0;
       const el = box(); if (el.scrollWidth > innerWidth + 1) wide.push(el.scrollWidth);
       while (n < max) {
         const b = list().find((x) => !seen.has(key(x)));
         if (!b) break;
-        seen.add(key(b)); window.__last = key(b); b.click(); n++; await rest();
+        seen.add(key(b)); window.__last = key(b); const had = window.__balance?.() ?? 0; b.click(); n++; await rest();
+        // A button you can press and that then says there is no money: the page and the game look at different accounts.
+        const t = window.__app.getState().toast; if (t?.tone === "bad" && /not enough|\bneeds? \$|\byou have (only )?\$/i.test(t.text)) refused.add(`${window.__last}: ${t.text} (balance ${Math.round(had / 100)})`);
         const now = window.__app.getState();
         if (q.sheet ? now.sheet?.kind !== q.sheet || now.place : JSON.stringify(now.place) !== JSONq) { window.__show(); await rest(); }
       }
-      return { n, wide, empty: document.querySelector("#root")?.childElementCount === 0, text: box().innerText.match(/.{0,30}\b(NaN|undefined|Infinity|\[object)\b.{0,30}/)?.[0] };
+      return { n, wide, refused: [...refused], empty: document.querySelector("#root")?.childElementCount === 0, text: box().innerText.match(/.{0,30}\b(NaN|undefined|Infinity|\[object)\b.{0,30}/)?.[0] };
     }, [p, max]).catch((e) => { report("[page]", e.message); return { n: 0, wide: [] }; });
     clicks += r.n;
     if (r.empty) { report("[blank]", `page went blank after "${await page.evaluate(() => window.__last)}"`); break; }
     if (r.wide.length) report("[wide]", `${where} is ${r.wide[0]} wide`);
     if (r.text) report("[text]", r.text);
+    for (const x of r.refused ?? []) report("[money]", x);
   }
 } finally { await browser.close(); await server.close(); release(); }
 for (const [k, w] of bad) console.log(`${w}: ${k}`);
