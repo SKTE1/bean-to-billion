@@ -8,10 +8,10 @@ const GLASS = "#6f8ea1";
 
 /** Plane tree: a trunk and one or two soft crowns, light on top. Cheap, there are thousands. */
 function planeTree(b: MeshBuilder, p: Prop): void {
-  const s = p.s, [lo, hi] = paris.leaves.tree, h = 0.64 * s, big = s > 0.85;
+  const s = p.s, [lo, hi] = paris.leaves.tree, h = 0.64 * s, big = s > 0.95;
   b.paint("#94785a", "plain").cyl(0, 0, 0, 0.045 * s, h * 0.7, { seg: 4, cap: false });
-  const crown = (x: number, y: number, z: number, r: number, seg: number) => b.paint(lo, "leaf").sway(0.8).soft(x, y, z).lathe(x, y, z, [[0.001, -r * 0.8], [r * 0.86, -r * 0.42], [r, r * 0.12], [r * 0.7, r * 0.62], [0.001, r * 0.88]], seg, 3, 2, [darken(lo, 0.12), lo, mix(lo, hi, 0.35), mix(lo, hi, 0.75), hi]).soft();
-  crown(0, h, 0, 0.36 * s, 7); if (big) crown((p.seed > 0.5 ? 0.2 : -0.2) * s, h - 0.12 * s, 0.14 * s, 0.24 * s, 6);
+  const crown = (x: number, y: number, z: number, r: number, seg: number) => b.paint(lo, "leaf").sway(0.8).soft(x, y, z).lathe(x, y, z, [[r * 0.45, -r * 0.72], [r, -r * 0.1], [r * 0.76, r * 0.56], [0.001, r * 0.88]], seg, 3, 2, [darken(lo, 0.1), mix(lo, hi, 0.2), mix(lo, hi, 0.7), hi]).soft();
+  crown(0, h, 0, 0.36 * s, 6); if (big) crown((p.seed > 0.5 ? 0.2 : -0.2) * s, h - 0.12 * s, 0.14 * s, 0.24 * s, 5);
 }
 const pots = (b: MeshBuilder, x: number, y: number, z: number, n: number, along: "x" | "z") => {
   b.paint(POT, "plain"); for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 0.1; b.box(x + (along === "x" ? o : 0), y, z + (along === "z" ? o : 0), 0.055, 0.11, 0.055, { foot: 0, skip: "bl" }); }
@@ -29,8 +29,8 @@ function mansard(b: MeshBuilder, r: Rand, w: number, d: number, y: number, wall:
   for (const s of [1, -1]) { const q = X * s; if (s > 0) b.quad([q, y, Z], [q, y, -Z], [q, y + h, -z], [q, y + h, z]).tri([q, y + h, z], [q, y + h, -z], [q, ridge, 0]); else b.quad([q, y, -Z], [q, y, Z], [q, y + h, z], [q, y + h, -z]).tri([q, y + h, -z], [q, y + h, z], [q, ridge, 0]); }
   // Chimney wall on the boundary with the neighbour, a long row of pots.
   const cx = -w / 2 + 0.07, cd = Math.min(0.75, d * 0.42), cz = r.range(-0.12, 0.12) * d;
-  b.paint(lighten(wall, 0.05), "plain").box(cx, y + 0.1, cz, 0.12, h + 0.24, cd, { foot: 0 }); pots(b, cx, y + h + 0.34, cz, Math.round(cd / 0.14), "z");
-  if (!back && r.chance(0.42)) for (let i = 0; i < n; i++) dormer(b, -w / 2 + ((i + 0.5) * w) / n, y + 0.06, Z - 0.012, c, r.chance(0.55) ? 0.9 : 0);
+  b.paint(lighten(wall, 0.05), "plain").box(cx, y + 0.1, cz, 0.12, h + 0.24, cd, { foot: 0 }); pots(b, cx, y + h + 0.34, cz, Math.round(cd / 0.2), "z");
+  if (!back && r.chance(0.22)) for (let i = 0; i < n; i++) dormer(b, -w / 2 + ((i + 0.5) * w) / n, y + 0.06, Z - 0.012, c, r.chance(0.55) ? 0.9 : 0);
 }
 
 /** Four mansard wings around a yard, for deep plots. */
@@ -41,8 +41,8 @@ function ringRoof(b: MeshBuilder, r: Rand, w: number, d: number, y: number, wall
   b.quad([-x, y, -z], [x, y, -z], [x, y1, -z], [-x, y1, -z], [0, 0, Math.max(1, Math.round((2 * x) / 0.46)), 1]).quad([-x, y, z], [-x, y, -z], [-x, y1, -z], [-x, y1, z], [0, 0, Math.max(1, Math.round((2 * z) / 0.46)), 1]);
   b.paint(lighten(c, 0.12), "paris_zinc"); const A = X - i, B = Z - i;
   for (const p of [[[-A, B], [A, B], [x, z], [-x, z]], [[A, B], [A, -B], [x, -z], [x, z]], [[A, -B], [-A, -B], [-x, -z], [x, -z]], [[-A, -B], [-A, B], [-x, z], [-x, -z]]] as P2[][]) b.flat(p, y1);
-  b.paint(lighten(wall, 0.05), "plain").box(-w * 0.2, y1 - 0.05, -d / 2 + t / 2, 0.7, 0.3, 0.12, { foot: 0 }).box(w / 2 - t / 2, y1 - 0.05, -d * 0.12, 0.12, 0.3, 0.7, { foot: 0 }); pots(b, -w * 0.2, y1 + 0.25, -d / 2 + t / 2, 5, "x"); pots(b, w / 2 - t / 2, y1 + 0.25, -d * 0.12, 5, "z");
-  for (let k = 0; k < nx; k++) dormer(b, -w / 2 + ((k + 0.5) * w) / nx, y + 0.06, Z - 0.012, c, r.chance(0.55) ? 0.9 : 0);
+  b.paint(lighten(wall, 0.05), "plain").box(-w * 0.2, y1 - 0.05, -d / 2 + t / 2, 0.7, 0.3, 0.12, { foot: 0 }).box(w / 2 - t / 2, y1 - 0.05, -d * 0.12, 0.12, 0.3, 0.7, { foot: 0 }); pots(b, -w * 0.2, y1 + 0.25, -d / 2 + t / 2, 4, "x"); pots(b, w / 2 - t / 2, y1 + 0.25, -d * 0.12, 4, "z");
+  if (r.chance(0.4)) for (let k = 0; k < nx; k++) dormer(b, -w / 2 + ((k + 0.5) * w) / nx, y + 0.06, Z - 0.012, c, r.chance(0.55) ? 0.9 : 0);
 }
 
 const bow = (r: number, a0: number, a1: number, n: number, o = 0): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [Math.sin(a) * r, Math.cos(a) * r + o] as P2; });
@@ -145,8 +145,10 @@ function hillChurch(b: MeshBuilder): void {
   const W = "#f3ecdf", g = "#86b261";
   b.paint(g, "grass").lathe(0, -0.05, 0, [[6.3, 0], [5.7, 0.35], [4.9, 0.95], [4.1, 1.75], [3.5, 2.2], [0.01, 2.25]], 30, 24, 5);
   b.paint("#e2d8c4", "paving").cyl(0, 2.15, -0.2, 3.15, 0.1, { seg: 26 }); b.paint(TRIM, "plain").parapet(0, 2.2, 2.62, 4, 0.1, 0.16, 0.05);
-  const Y = [0, 0.75, 1.5, 2.2], Z = [6.3, 5, 4.05, 3]; // stairs in three flights with landings
-  for (let i = 0; i < 3; i++) for (let k = 0; k < 6; k++) { const y = Y[i]! + ((Y[i + 1]! - Y[i]!) * (k + 1)) / 6, z = Z[i]! + ((Z[i + 1]! - Z[i]!) * k) / 6; b.paint(TRIM, "stone").box(0, y - 0.5, z - 0.12, 1.5 - i * 0.12, 0.5, 0.32, { foot: 0 }); }
+  // Long stairs that follow the slope, with two landings.
+  const slope: P2[] = [[3.05, 2.2], [3.5, 2.15], [4.1, 1.7], [4.9, 0.9], [5.7, 0.3], [6.35, 0]], yAt = (z: number) => { for (let i = 1; i < slope.length; i++) { const [z0, y0] = slope[i - 1]!, [z1, y1] = slope[i]!; if (z <= z1) return y0 + ((y1 - y0) * (z - z0)) / (z1 - z0); } return 0; };
+  for (let i = 0; i < 20; i++) { const z = 6.35 - i * 0.165, y = yAt(z - 0.16) + 0.05; b.paint(TRIM, "stone").box(0, y - 0.35, z - 0.08, i === 7 || i === 13 ? 1.7 : 1.15, 0.35, 0.18, { foot: 0 }); }
+  for (const s of [-1, 1]) b.paint("#e2d8c4", "plain").tube(slope.map(([z, y]): V3 => [s * 0.62, y + 0.12, z]), 0.05, 4);
   for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const a = 0.36 + i * 0.27, R = i % 2 ? 5 : 4.5; b.paint(i % 3 ? "#5f9450" : "#7dab5a", "leaf").sway(0.4).ball(s * Math.sin(a) * R, i % 2 ? 1.05 : 1.6, Math.cos(a) * R, 0.36, 7, 5); }
   b.push().move(0, 2.25, -0.5);
   b.paint(W, "paris_stone").glow(0.22).box(0, 0, -0.2, 2.5, 1.5, 3.4, { floors: 1, bay: 0.8 }); b.paint(W, "plain").glow(0.22).box(0, 1.45, -0.2, 2.65, 0.1, 3.5, { foot: 0 });

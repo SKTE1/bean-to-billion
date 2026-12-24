@@ -42,7 +42,9 @@ function trim(d: PlanDraft, ok: (x: number, z: number, dx: number, dz: number) =
     if ((q.kind !== "street" && q.kind !== "avenue") || q.pts.length !== 2) { out.push(q); continue; }
     const [a, b] = q.pts as [Vec, Vec], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
     let from = -1;
-    for (let t = 0; ; t = Math.min(l, t + 0.4)) {
+    for (let t = 0, step = 0.4; ; t = Math.min(l, t + step)) {
+      // Far from the water nothing can change for a while.
+      step = Math.abs(a[1] + 14) < 0.1 ? 0.4 : Math.max(0.4, d.shore(a[0] + dx * t, a[1] + dz * t) - 3.6);
       const good = ok(a[0] + dx * t, a[1] + dz * t, dx, dz), end = t >= l;
       if (good && from < 0) from = t;
       if ((!good || end) && from >= 0) { const e = good ? t : t - 0.4; if (e - from > 1.6) out.push({ ...q, pts: [[a[0] + dx * from, a[1] + dz * from], [a[0] + dx * e, a[1] + dz * e]] }); from = -1; }
@@ -71,7 +73,7 @@ function curves(d: PlanDraft, quays: readonly Vec[][]): void {
   keepOnly(d.props, (p) => !hit(p.x, p.z, 0.05));
   const old = d.roads.filter((r) => r.kind === "boulevard").map((r) => ({ near: nearLine(r.pts), w: r.width / 2 }));
   const kept = d.areas.filter((a) => a.name !== "Star").map((a) => ({ a, q: polyBox(a.poly) }));
-  for (const r of lines) for (const s of [1, -1]) along(r.pts, s * (r.width / 2 + 0.2), 1.4, (x, z) => {
+  for (const r of lines) for (const s of [1, -1]) along(r.pts, s * (r.width / 2 + 0.2), 1.6, (x, z) => {
     if (d.shore(x, z) > 0.3 && Math.abs(x - z) < 88 && Math.abs(x + z) < 108 && !hit(x, z, 0.1) && !old.some((t) => t.near(x, z, t.w + 0.1)) && !kept.some(({ a, q }) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inside(x, z, a.poly))
       && !d.lots.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.08 && Math.abs(l.z - z) < l.d / 2 + 0.08)) put(d, "tree", x, z, 0, 0.62);
   });
@@ -101,7 +103,7 @@ function infill(d: PlanDraft): void {
       if (z < z1 - 0.1 && z > z0 + 0.3 && x > x0 + 0.3 && x < x1 - 0.1 && !roads.some((r) => r.near(x, z, r.w + 2.2))) continue; // keep the yards
       if (lots.some((l) => Math.abs(l.x - x) < l.w / 2 + h - 0.01 && Math.abs(l.z - z) < l.d / 2 + h - 0.01)) continue;
       const pts = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]): Vec => [x + i! * h, z + k! * h]);
-      if (pts.some(([u, v]) => d.shore(u, v) < QUAY + 1 || roads.some((r) => r.near(u, v, r.w + 0.5)) || areas.some(({ a }) => inside(u, v, a.poly)))) continue;
+      if (roads.some((r) => pts.some(([u, v]) => r.near(u, v, r.w + 0.5))) || areas.some(({ a }) => pts.some(([u, v]) => inside(u, v, a.poly))) || pts.some(([u, v]) => d.shore(u, v) < QUAY + 1)) continue;
       if (d.bridges.some((g) => segDist(x, z, g.a, g.b).d < g.width / 2 + 1.2) || d.landmarks.some((l) => Math.hypot(l.x - x, l.z - z) < l.w)) continue;
       const lot: Lot = { id: `fill.${n++}`, x, z, w: S - 0.02, d: S - 0.02, face: 0, district: b.district, size: "s", form: "row", floors: 5, seed: d.rand.next(), prime: 0.4, corner: true, play: false };
       lots.push(lot); d.lots.push(lot);
@@ -162,7 +164,9 @@ function finish(d: PlanDraft): void {
   put(d, "x_opera", -5, -33);
   put(d, "x_gold_dome", 26.6, 22.6);
   put(d, "x_pantheon", 34.3, 11.8);
+  keepOnly(d.props, (p) => !(p.x > -24 && p.x < -18.4 && p.z > 21.7 && p.z < 25.1)); // the long pool
   put(d, "x_chaillot", -26.4, 23.4, Math.PI / 2);
+  keepOnly(d.props, (p) => Math.hypot(p.x - HILL.x, p.z - HILL.z) > 6.4);
   put(d, "x_hill_church", HILL.x, HILL.z);
   put(d, "x_garden_palace", 37.9, 25.6);
   put(d, "x_cube", CUBE.x, CUBE.z, Math.PI / 2);
@@ -190,11 +194,14 @@ function finish(d: PlanDraft): void {
     if (l.form === "tower" && l.x > -54) { l.form = "block"; l.floors = 5; }
     if (l.form === "tower" && l.seed > 0.6) l.floors += Math.round(l.seed * 9);
     if (l.form === "hall" && l.district !== "business" && l.seed < 0.85) { l.form = "block"; l.floors = 5; }
-    if (l.form === "block" && l.x > -54) l.floors = Math.max(4, Math.min(6, l.floors));
+    if (l.form === "block" && l.x > -54) { l.floors = Math.max(5, Math.min(6, l.floors)); l.form = "row"; l.corner = true; }
   }
-  greenGaps(d, ["tree", "tree", "tree2"], 0.42);
+  // Long curves in short pieces: the tests for free ground are much quicker that way.
+  const open = d.blocks.filter((b) => d.lots.reduce((n, l) => (Math.abs(l.x - b.x) < b.w / 2 && Math.abs(l.z - b.z) < b.d / 2 ? n + l.w * l.d : n), 0) < b.w * b.d * 0.52);
+  const view: PlanDraft = { ...d, blocks: open, roads: d.roads.flatMap((r) => (r.kind === "boulevard" && r.pts.length > 5 ? Array.from({ length: Math.ceil((r.pts.length - 1) / 4) }, (_, i): Road => ({ ...r, pts: r.pts.slice(i * 4, i * 4 + 5) })) : [r])) };
+  greenGaps(view, ["tree", "tree", "tree2"], 0.42);
   // Advertising columns and newspaper kiosks on the wide pavements.
-  const free = freeSpots(d);
+  const free = freeSpots(view);
   for (const b of d.blocks) if (d.rand.chance(0.3)) { const x = b.x + b.w / 2 - 0.1, z = b.z + b.d / 2 - 0.1; if (free(x - 0.35, z - 0.0, -0.2)) put(d, "x_column", x - 0.12, z - 0.12); }
 }
 
@@ -230,7 +237,7 @@ export const paris: CitySpec = {
   ],
   parks: [
     // The long lawn of the tower, up to the golden dome.
-    { at: at(6.8, 23), w: 31, d: 14, ground: "grass", trees: 105, species: ["tree", "tree", "tree2"], name: "Tower lawn",
+    { at: at(6.8, 23), w: 31, d: 14, ground: "grass", trees: 90, species: ["tree", "tree", "tree2"], name: "Tower lawn",
       paths: [[at(-0.6, 21.1), at(10, 21.1), at(22.2, 21.1)], [at(-0.6, 25.7), at(10, 25.7), at(22.2, 25.7)], [at(7.2, 16.3), at(7.2, 30)], [at(14.6, 16.3), at(14.6, 30)]] },
     // The palace garden with its round ponds.
     { at: at(-1, -14), w: 16.3, d: 15.2, ground: "grass", trees: 120, species: ["tree", "tree2"], name: "Palace garden",
@@ -249,7 +256,7 @@ export const paris: CitySpec = {
     { fit: true, poly: rect(60, -28, 76, -12), smooth: false, trees: 105, species: ["tree", "tree2", "pine"], paths: [[at(60, -20), at(76, -20)]] },
   ],
   areas: [
-    { poly: uvs(ring(STAR.x, STAR.z, 11.75).slice(1)), ground: "paving", lift: 0.055, name: "Star" },
+    { poly: uvs(ring(STAR.x, STAR.z, 11.85, 20).slice(1)), ground: "paving", lift: 0.055, name: "Star" },
     { poly: rect(-15.7, -20.6, -9.6, -7.4), ground: "plaza", lift: 0.085, name: "Obelisk square" },
     { poly: rect(8, -20.9, 22.1, -6.9), ground: "plaza", lift: 0.085, name: "Palace court" },
     { poly: rect(-8.6, -35.6, -1.9, -29.5), ground: "plaza", lift: 0.085, name: "Opera square" },
@@ -265,7 +272,7 @@ export const paris: CitySpec = {
   landmarks: [
     { id: "iron_tower", at: at(TOWER.x, TOWER.z), w: 7, d: 7, ground: "grass", margin: 0.4 },
     { id: "star_arch", at: at(STAR.x, STAR.z), rot: Math.PI / 2, w: 4.2, d: 2.4, ground: "cobble", margin: 0.1 },
-    { id: "cathedral", at: at(26.7, 1.5), rot: Math.PI / 2, w: 4, d: 6.2, ground: "plaza", margin: 0.05 },
+    { id: "cathedral", at: at(26.35, 1.5), rot: Math.PI / 2, w: 4, d: 6.2, ground: "plaza", margin: 0.05 },
   ],
   streetTree: "tree",
   boatLanes: [uvs(RIVER.slice(6).map(([x, z]): Vec => [x, z])), uvs([[62, -1.6], [51, 1.4], [46.6, 5], [40, 6], [28, 6], [17, 5], [9, 1.6]])],
