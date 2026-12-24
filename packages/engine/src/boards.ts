@@ -1,6 +1,6 @@
 import { cents, type Cents } from "./money";
 import { groupValue } from "./ipo";
-import { activeFunds, fundsValue } from "./funds";
+import { activeFunds, fundSharesIn, fundsValue } from "./funds";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES, CITY_ORDER as CITY_IDS } from "./data/cities";
@@ -14,7 +14,7 @@ import { buildRoastery, roasteryBuildCost } from "./roastery";
 import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
 import { applyStartupDecision, bump as applyBump, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
-import { LISTED_SEATS, LISTED_SEAT_FROM, applyListedBump, buildListedDecision, fairPrice, listedAgenda, listedEffect, listedMeetingKinds, listedOf, listedSeats, listedSituation, listedStakes, marketCap, yourStake } from "./exchange";
+import { LISTED_SEATS, LISTED_SEAT_FROM, buildListedDecision, listedAgenda, listedEffect, listedMeetingKinds, listedOf, listedSeats, listedSituation, listedStakes, marketCap, yourStake, priceIn } from "./exchange";
 import type { BeanTier, BoardOutcome, PendingEffect, CityId, Entity, ExecRole, GameState, NewsItem, Shop, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -696,7 +696,7 @@ export function openMeeting(s: GameState, board: CompanyBoard, special = false):
   if (board.requested && !requestBlocked(s, board.companyId, board.requested)) decisions.push(makeDecision(s, board.requested, rng, true, board.companyId));
   board.requested = null;
   const quarter = Math.floor((s.week % 52) / 13) + 1;
-  const m: Meeting = { id: `mt${s.nextId++}`, special, title: special ? "Special meeting" : `Board meeting, quarter ${quarter}`, quarter, decisions, weeksLeft: special ? 2 : MEETING_WAITS, openedWeek: s.week };
+  const m: Meeting = { id: lc ? `mt-${lc.id}-${s.week}` : `mt${s.nextId++}`, special, title: special ? "Special meeting" : `Board meeting, quarter ${quarter}`, quarter, decisions, weeksLeft: special ? 2 : MEETING_WAITS, openedWeek: s.week };
   board.meeting = decisions.length ? m : null;
   return m;
 }
@@ -833,13 +833,8 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     const metersBefore = st ? (startupMeters(st) as unknown as Record<string, number>) : null;
     const lc = listedOf(s, p.companyId);
     if (st && p.bump) applyBump(st, p.bump);
-    if (lc && p.listed) {
-      // The market prices the news in: most of the change in fair value at once.
-      const fb = fairPrice(s, lc) * (1 + lc.sentiment);
-      applyListedBump(lc, p.listed);
-      const fa = fairPrice(s, lc) * (1 + lc.sentiment);
-      if (fb > 0) lc.price = Math.max(50, Math.round(lc.price * Math.pow(fa / fb, 0.7)));
-    }
+    // While someone pays a fixed price for every share, a vote changes nothing about it.
+    if (lc && p.listed && lc.story?.kind !== "bid") priceIn(s, lc, p.listed);
     if (!st && !lc && p.mood) board.mood = Math.max(-0.2, Math.min(0.2, (board.mood ?? 0) + p.mood));
     const after = companyValue(s, p.companyId);
     const held = st ? (st.shareholders[s.holdingId] ?? 0) > 0 : lc ? (lc.holders[s.holdingId] ?? 0) > 0 : true;
@@ -857,9 +852,10 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
       for (const k of ["team", "product", "market", "traction"]) if (now[k] !== metersBefore[k]) moved.push(`${k[0]!.toUpperCase()}${k.slice(1)} went from ${metersBefore[k]} to ${now[k]}.`);
     }
     const headline = dir === "up" ? `${name}: "${p.choice}" pays off` : dir === "down" ? `${name}: "${p.choice}" backfires` : `${name}: "${p.choice}"`;
+    lc?.news.unshift({ week: s.week, text: headline, move: change });
     say(`🏛️ ${headline}. ${reaction}`, dir === "down" ? "bad" : dir === "up" ? "good" : "neutral", {
       headline, body: [`${p.question}`, reaction, ...moved].join(" "), company: name, logo: companyLogo(s, p.companyId), tag: st ? undefined : "Your company",
-      kind: "vote", badge: p.voted ? "vote" : "hold", section: st ? "startups" : lc ? "markets" : "coffee", importance: 55 + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
+      kind: "vote", badge: p.voted ? "vote" : "hold", section: st ? "startups" : lc ? "markets" : "coffee", importance: (p.voted ? 55 : 30) + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
     });
   }
 }
@@ -911,6 +907,12 @@ export function runBoards(s: GameState, say: Say): void {
     const st = startupOf(s, board.companyId);
     if (st && st.status !== "active") continue;
     const lcb = listedOf(s, board.companyId);
+    if (lcb && !(lcb.holders[s.holdingId] || fundSharesIn(s, lcb.holders))) {
+      // You have nothing in it: the exchange itself tells what such boards decide.
+      board.meeting = null;
+      if (s.week >= board.nextMeetingWeek) board.nextMeetingWeek = s.week + MEETING_EVERY;
+      continue;
+    }
     const absent = (!!st || !!lcb) && yourSeats(s, board.companyId) === 0;
     if (board.meeting) {
       board.meeting.weeksLeft -= 1;

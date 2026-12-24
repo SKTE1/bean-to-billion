@@ -29,6 +29,7 @@ export * from "./ownership";
 export * from "./boards";
 export * from "./startups";
 export * from "./exchange";
+export * from "./marketNews";
 export * from "./supply";
 export * from "./roastery";
 export * from "./data/rivals";

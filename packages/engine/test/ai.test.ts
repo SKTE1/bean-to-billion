@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidsFor, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, bestModel, expectedScore, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -49,12 +49,14 @@ describe("AI lab", () => {
     for (let i = 0; i < 300 && open < 2; i++) { s = resolveWeek(s, []).state; open = Math.max(open, bidsFor(s, "ai").length); }
     expect(open).toBeGreaterThanOrEqual(2);
     const bid = bidsFor(s, "ai")[0]!;
-    const cash = s.entities[s.mainCompanyId]!.ledger.cash;
+    const cash = s.entities[s.mainCompanyId]!.ledger.cash, keeps = bidLeaves(s, bid);
     s = applyInstant(s, [{ type: "answerBid", bidId: bid.id, accept: true }]).state;
     expect(bidsFor(s, "ai").length).toBe(0);
     expect(s.sold?.at(-1)?.buyer).toBe(bid.buyer);
     expect(s.ai).toBeUndefined();
-    expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(cash + bid.price);
+    expect(s.entities[s.mainCompanyId]!.ledger.cash).toBe(cash + bid.price - keeps.tax); // the tax is paid on the spot, not as a surprise next week
+    expect(keeps.tax).toBeGreaterThan(0);
+    expect(keeps.left).toBe(bid.price - keeps.tax - keeps.cash);
     expect(sum(s)).toBe(0);
     s = resolveWeek(s, []).state;
   });

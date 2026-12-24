@@ -1,6 +1,7 @@
-import { LABEL, bidsFor, groupCoValue, type GroupKind } from "@b2b/engine";
+import { LABEL, bidLeaves, bidsFor, groupCoValue, type GroupKind } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
+import { Facts } from "../places/parts";
 import { IconTile } from "../ui/Icon";
 
 /** Every open bid for one of your group companies: any number of buyers can bid at once. */
@@ -18,6 +19,7 @@ export function BidsCard({ kind }: { kind: GroupKind }) {
       {bids.map((b, i) => (
         <div key={b.id} className="stack" style={{ gap: 6 }}>
           <div className="line"><IconTile name={b.icon} tone="gold" /><span className="grow"><b>{b.buyer}{i === 0 && bids.length > 1 && <> <span className="badge good">Best</span></>}</b><small className="muted">+{Math.round((b.price / Math.max(1, value) - 1) * 100)}% · answer by week {b.expires}</small></span><b>{usdShort(b.price)}</b></div>
+          {(({ tax, cash, left }) => <Facts rows={[tax > 0 && ["Tax on the profit", `−${usdShort(tax)}`], cash > 0 && ["Cash that goes with the company", `−${usdShort(cash)}`], ["Extra in your account", usdShort(left), left >= 0 ? "pos" : "neg"]]} />)(bidLeaves(game, b))}
           <div className="row"><button className="btn small ghost grow" onClick={() => act({ type: "answerBid", bidId: b.id, accept: false })}>Say no</button><button className="btn small grow" onClick={() => act({ type: "answerBid", bidId: b.id, accept: true })}>Sell for {usdShort(b.price)}</button></div>
         </div>
       ))}

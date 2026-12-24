@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
-  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
+  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyReserve, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
   type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
 } from "@b2b/engine";
@@ -16,12 +16,14 @@ import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { ForecastCard } from "./HotelPlace";
 import { BuildingDrawing } from "./drawing";
-import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, PurseCard, Setting, StartCompany, Tabs, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
+import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, PurseCard, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
 
 const KIND_IDS = Object.keys(KINDS) as BuildingKind[], TIER_IDS = [1, 2, 3, 4] as BuildingTier[];
 export const KIND_LOOK: Record<BuildingKind, { icon: string; tone: Tone }> = { residential: { icon: "homes", tone: "rose" }, office: { icon: "building", tone: "teal" }, mall: { icon: "mall", tone: "gold" } };
 const MODULE_ICON: Record<ModuleId, string> = { lift: "lift", gym: "gym", parking: "car", concierge: "service", green_roof: "leaf", conference: "mic", food_court: "bowl", cinema: "film" };
 const look = (b: Pick<Building, "kind" | "status">): { icon: string; tone: Tone } => (b.status === "land" ? { icon: "land", tone: "green" } : b.status === "building" ? { icon: "crane", tone: "gold" } : b.kind === "retail" ? { icon: "key", tone: "gold" } : KIND_LOOK[b.kind]);
+/** What the builders are making: a gym, a better finish. */
+const worksWhat = (b: Building) => { const [kind, id] = (b.works?.what ?? "").split(":"); return kind === "module" ? MODULES[id as ModuleId]?.label ?? "New rooms" : kind === "tier" ? `${TIERS[Number(id) as BuildingTier]?.label ?? "Better"} finish` : "Building"; };
 const m2 = (n: number) => `${n.toLocaleString("en-US")} m²`;
 
 type OTab = "mine" | "buy" | "money";
@@ -44,15 +46,17 @@ export function PropertyPlace() {
   const list = buildings(game), week = (b: Building) => b.history.at(-1), rent = list.reduce((a, b) => a + (week(b)?.rent ?? 0), 0), noi = list.reduce((a, b) => a + (week(b)?.noi ?? 0), 0);
   const let_ = list.filter((b) => b.status === "let"), space = let_.reduce((a, b) => a + b.m2, 0), full = space ? let_.reduce((a, b) => a + b.occupancy * b.m2, 0) / space : 0;
   const debt = e.loans.reduce((a, l) => a + l.balance, 0), room = Math.floor(mortgageRoom(game) / 100_000_00) * 100_000_00, borrow = Math.min(room, loan || Math.round(room / 200_000_00) * 100_000_00);
-  const forSale = (game.property!.listings ?? []).filter((l) => l.city === city), plots = game.landPlots.filter((p) => p.city === city);
-  const go = (b: Building) => open({ kind: "building", buildingId: b.id }), land = list.find((b) => b.status === "land"), work = list.filter((b) => b.works).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], empty = let_.filter((b) => b.occupancy < 0.75).sort((a, b) => a.occupancy - b.occupancy)[0];
+  const forSale = (game.property!.listings ?? []).filter((l) => l.city === city), plots = game.landPlots.filter((p) => p.city === city && !isHotelLand(p));
+  const go = (b: Building) => open({ kind: "building", buildingId: b.id }), land = list.find((b) => b.status === "land"), busy = list.filter((b) => b.works && b.status === "let" && !b.works.paused).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft), next = list.filter((b) => b.works && b.status === "building" && !b.works.paused).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], empty = let_.filter((b) => b.occupancy < 0.75 && !b.works).sort((a, b) => a.occupancy - b.occupancy)[0];
   const stopped = list.find((b) => b.works?.paused);
   const alerts: (Alert | false)[] = [
     e.ledger.cash < 0 && { icon: "warning", tone: "neg", title: "The account is empty", sub: "Put money in, or the builders stop", go: () => setTab("money") },
     !!land && { icon: "land", tone: "green", title: "Land without a building", sub: `${land.name}: design it now`, go: () => go(land) },
     !!empty && { icon: "door", tone: "gold", title: `${empty.name} is ${pct(1 - empty.occupancy)} empty`, sub: "Look at the rent", go: () => go(empty) },
     !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
-    !!work && work !== stopped && { icon: "crane", tone: "blue", title: `${work.name} is ready in ${plural(work.works!.weeksLeft, "week")}`, sub: CITIES[work.city].name, go: () => go(work) },
+    busy.length === 1 && { icon: "hammer", tone: "blue", title: `${busy[0]!.name} is being renovated`, sub: `${worksWhat(busy[0]!)}, ready in ${plural(busy[0]!.works!.weeksLeft, "week")}`, go: () => go(busy[0]!) },
+    busy.length > 1 && { icon: "hammer", tone: "blue", title: `${busy.length} buildings are being renovated`, sub: `The first is ready in ${plural(busy[0]!.works!.weeksLeft, "week")}: ${busy[0]!.name}`, go: () => go(busy[0]!) },
+    !!next && { icon: "crane", tone: "gold", title: `${next.name} is being built`, sub: `Ready in ${plural(next.works!.weeksLeft, "week")}`, go: () => go(next) },
   ];
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(list.length, "property", "properties")}, ${m2(space)} to let`} icon="building">
@@ -63,7 +67,7 @@ export function PropertyPlace() {
         <Alerts list={alerts} />
         {list.length ? <div className="card lines">{list.map((b) => { const h = week(b); return (
           <Item key={b.id} {...look(b)} title={<>{b.name}{b.forSale && <> <span className="badge gold">for sale</span></>}</>} onClick={() => go(b)}
-            sub={`${CITIES[b.city].name} · ${b.status === "land" ? `${m2(b.landM2)} of land` : b.status === "building" ? b.works?.paused ? "builders stopped" : `ready in ${b.works?.weeksLeft} weeks` : b.status === "premises" ? "you are the tenant" : `${pct(b.occupancy)} let`}`}
+            sub={<>{`${CITIES[b.city].name} · ${b.status === "land" ? `${m2(b.landM2)} of land` : b.status === "building" ? b.works?.paused ? "builders stopped" : `ready in ${plural(b.works?.weeksLeft ?? 0, "week")}` : b.status === "premises" ? "you are the tenant" : `${pct(b.occupancy)} let`}`}{b.works && b.status !== "building" && <Works word="Renovation" weeksLeft={b.works.weeksLeft} paused={b.works.paused} />}</>}
             right={usdShort(buildingValue(game, b))} note={h ? `${usdShort(h.noi)} a week` : undefined} noteTone={h ? goodBad(h.noi) : undefined} />); })}</div>
           : <><Empty icon="building" title="Nothing yet">Buy a plot to build on, or a building with tenants in it.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See what is for sale in {CITIES[city].name}</button></>}
         <OwnedSights />
@@ -71,7 +75,7 @@ export function PropertyPlace() {
       {tab === "buy" && <section className="stack">
         <h3>Buildings in {CITIES[city].name}</h3>
         {forSale.length ? <div className="card lines">{forSale.map((l) => <Item key={l.id} {...KIND_LOOK[l.kind]} title={l.address} sub={`${TIERS[l.tier].label} ${KINDS[l.kind].label.toLowerCase()} · ${m2(l.m2)}, ${pct(l.occupancy)} let`} right={usdShort(l.price)} note={`${l.weeksLeft} wk left`} onClick={() => open({ kind: "buildingListing", listingId: l.id })} />)}</div> : <p className="small muted">None right now. New ones come up every few weeks.</p>}
-        <h3>Land in {CITIES[city].name}</h3>
+        <h3>Land to build on in {CITIES[city].name}</h3>
         {plots.length ? <div className="card lines">{plots.map((p) => <Item key={p.id} icon="land" tone="green" title={p.address} sub={`${game.districts[p.districtId]?.name} · ${m2(p.sizeM2)}`} right={usdShort(p.price)} note={`${p.weeksLeft} wk left`} onClick={() => open({ kind: "plot", plotId: p.id })} />)}</div> : <p className="small muted">No plots right now.</p>}
       </section>}
       {tab === "money" && <section className="stack">
@@ -183,7 +187,7 @@ export function BuildingPlace({ buildingId }: { buildingId: string }) {
       {(b.status === "let" || b.status === "premises") && <>
         <Glance tone={kind ? KIND_LOOK[kind].tone : "gold"} items={[{ label: "Left last week", value: usdShort(h?.noi ?? 0), tone: goodBad(h?.noi ?? 0), sub: `of ${usdShort(h?.rent ?? 0)} rent` }, b.status === "let" ? { label: "Let", value: pct(b.occupancy), sub: kind ? plural(unitsOf(b), LAYOUTS[layoutOf(b)!].unit) : "shop unit" } : { label: "Tenant", value: "You", sub: b.tenant?.kind === "shop" ? "your café" : "your restaurant" }, { label: "Worth", value: usdShort(value), sub: <span className={goodBad(value - cost)}>{value >= cost ? "+" : "−"}{usdShort(Math.abs(value - cost))}</span> }]} />
         <section className="stack">
-          {works && <Alerts list={[{ icon: "hammer", tone: "blue", title: `Works for ${plural(works.weeksLeft, "more week", "more weeks")}`, sub: "30% of the space cannot be let meanwhile" }]} />}
+          {works && <Alerts list={[{ icon: "hammer", tone: "blue", title: `Renovation: ${plural(works.weeksLeft, "week")} left`, sub: `${worksWhat(b)}. Until then 30% of the space cannot be let.` }]} />}
           {b.history.length > 2 && <div className="card"><strong>Left after costs, a week</strong><LineChart height={130} from={0} series={[{ name: "After costs", color: "var(--teal)", points: b.history.slice(-52).map((x) => [x.week, x.noi] as const) }]} format={usdShort} label={weekToDate} /></div>}
           {b.status === "premises" && <p className="small muted">Your own {b.tenant?.kind === "shop" ? "café" : "restaurant"} pays its rent to your property company, so it stays in the group. If it closes, someone else rents the space.</p>}
           {b.status === "let" && kind && <>

@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { KINDS, MONUMENTS, casesToAnswer, chainDef, designCost, hotelDesignCost, monumentsIn, suitsToAnswer, urgentCount, type Cents, type CityId, type GameState } from "@b2b/engine";
+import { KINDS, MONUMENTS, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, monumentsIn, suitsToAnswer, urgentCount, type Cents, type CityId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -76,7 +76,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   for (const b of Object.values(game.buildings ?? {})) if (b.city === city && b.status !== "sold" && b.status !== "premises") {
     const wip = b.status === "building", land = b.status === "land", weeks = b.works?.weeksLeft ?? 0;
     put({ id: b.id, lot: b.lot, model: land ? "land" : "building", look: b.kind, floors: b.floors, progress: wip && b.kind !== "retail" ? built(weeks, designCost(b.city, b.landM2, { ...b, kind: b.kind }).weeks) : undefined },
-      { kind: "mine", icon: land || wip ? "crane" : b.kind === "office" ? "building" : b.kind === "mall" ? "mall" : "homes", name: b.name, badge: b.status === "let" && b.occupancy < 0.5 ? 1 : undefined, place: { kind: "building", buildingId: b.id },
+      { kind: "mine", icon: land || wip ? "crane" : b.works ? "hammer" : b.kind === "office" ? "building" : b.kind === "mall" ? "mall" : "homes", name: b.name, badge: b.status === "let" && b.occupancy < 0.5 ? 1 : undefined, place: { kind: "building", buildingId: b.id },
         ...(wip ? { weeks: Math.max(1, weeks), note: weeksText(weeks, "ready") } : land ? { note: "your plot" } : b.forSale ? { note: "for sale" } : result(b.history.at(-1)?.noi)) });
   }
   for (const h of Object.values(game.hotels ?? {})) if (h.city === city && h.status !== "closed") {
@@ -90,7 +90,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   for (const l of game.listings) if (l.city === city) put({ id: l.id, lot: l.lot, model: "to_let" },
     { kind: "rent", icon: "key", prime: l.prime || undefined, name: `${money(l.rentPerWeek)} a week`, note: `${l.sizeM2} m²${l.prime ? ", prime spot" : " to rent"}`, place: { kind: "lease", listingId: l.id } });
   for (const p of game.landPlots) if (p.city === city) put({ id: p.id, lot: p.lot, model: "land" },
-    { kind: "land", icon: "land", name: money(p.price), note: `${p.sizeM2.toLocaleString("en-US")} m² of land`, place: { kind: "plot", plotId: p.id } });
+    { kind: "land", icon: "land", color: isHotelLand(p) ? "var(--violet)" : undefined, name: money(p.price), note: `${p.sizeM2.toLocaleString("en-US")} m² ${isHotelLand(p) ? "for a hotel" : "to build on"}`, place: { kind: "plot", plotId: p.id } });
   for (const c of Object.values(game.rivalChains ?? {})) if (c.status === "active") for (const st of c.stores) if (st.city === city) {
     const color = chainDef(c.id)?.color ?? "#777";
     put({ id: st.id, lot: st.lot, model: "rival", accent: color }, { kind: "rival", icon: "cup", color, letter: c.name[0]!, name: c.name, note: `${Math.round(st.visitsPerDay)} guests a day`, place: { kind: "office", dept: "market" } });

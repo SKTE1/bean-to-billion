@@ -25,7 +25,7 @@ describe("property company", () => {
     s = applyInstant(s, [{ type: "foundProperty", name: "Bean Properties", capital: 40_000_000_00 }]).state;
     const e = propertyCo(s)!;
     expect(e.ledger.cash).toBe(40_000_000_00);
-    const plot = { ...s.landPlots[0]!, id: "plotX", sizeM2: 1000 };
+    const plot = { ...s.landPlots[0]!, id: "plotX", sizeM2: 1000, bestUse: "residential" as const };
     s.landPlots.push(plot);
     const design = { kind: "residential" as const, tier: 2 as const, floors: 6, modules: ["lift" as const] };
     const f = designForecast(s, plot, design);

@@ -1,7 +1,7 @@
 import { cents } from "./money";
 import { teamPower } from "./teams";
 import { gapOf } from "./economy";
-import type { Rng } from "./rng";
+import { Rng } from "./rng";
 import { lotForPlot, lotForUnit } from "./lots";
 import { sightsRent } from "./monuments";
 import { CITIES } from "./data/cities";
@@ -97,17 +97,26 @@ function makeListing(state: GameState, city: CityId, rng: Rng, initial: boolean)
 // ───────────────────────── Development land ─────────────────────────
 
 const BEST_USE: Record<DistrictState["kind"], BestUse> = {
-  business: "office", shopping: "mall", old_town: "hotel", residential: "residential", university: "residential",
+  business: "office", shopping: "mall", old_town: "mall", residential: "residential", university: "residential",
 };
-const LAND_TARGET_PER_CITY = 3;
+const LAND_TARGET_PER_CITY = 3, HOTEL_LAND_PER_CITY = 2;
+/** Land is for one thing: hotels, or homes, offices and shops. So each company only sees its own. */
+export const isHotelLand = (p: Pick<LandPlot, "bestUse">): boolean => p.bestUse === "hotel";
 
-function makeLandPlot(state: GameState, city: CityId, rng: Rng): LandPlot {
+/** Hotels go where travellers sleep: the three districts with most visitors and business people. */
+function hotelDistricts(state: GameState, city: CityId): DistrictState[] {
+  const pull = (d: DistrictState) => { const m = DISTRICT_TEMPLATES[d.kind].segmentMix; return m.tourists * (0.9 + CITIES[city].tourism) + m.snobs * 0.4 + m.office * 0.9; };
+  return Object.values(state.districts).filter((x) => x.city === city).sort((a, b) => pull(b) - pull(a)).slice(0, 3);
+}
+
+function makeLandPlot(state: GameState, city: CityId, rng: Rng, hotel = false): LandPlot {
   const c = CITIES[city];
-  const d = rng.pick(Object.values(state.districts).filter((x) => x.city === city));
-  const sizeM2 = Math.round(rng.range(400, 2400) / 50) * 50;
+  const d = rng.pick(hotel ? hotelDistricts(state, city) : Object.values(state.districts).filter((x) => x.city === city));
+  const sizeM2 = Math.round(rng.range(hotel ? 600 : 400, 2400) / 50) * 50;
   // Land value ≈ capitalised rent potential × land share of a project.
   const perM2 = ((c.retailRentM2Month * 12) / 0.065) * 0.28 * Math.pow(c.retailRentM2Month / 30, 0.8) * d.rentMultiplier * rng.range(0.9, 1.1);
-  const id = `land${state.nextId++}`;
+  // Hotel land has its own numbers and its own luck: what is for sale for hotels changes nothing for the rest of the game.
+  const id = hotel ? `hland-${city}-${state.week}-${rng.int(1, 1_000_000_000)}` : `land${state.nextId++}`;
   return {
     id,
     city,
@@ -116,28 +125,45 @@ function makeLandPlot(state: GameState, city: CityId, rng: Rng): LandPlot {
     address: `${rng.int(2, 220)} ${rng.pick(STREET_NAMES[city])}`,
     sizeM2,
     price: cents(perM2 * sizeM2),
-    bestUse: BEST_USE[d.kind],
+    bestUse: hotel ? "hotel" : BEST_USE[d.kind],
     weeksLeft: rng.int(4, 9),
   };
 }
 
 export function seedLand(state: GameState, city: CityId, rng: Rng): void {
   for (let i = 0; i < LAND_TARGET_PER_CITY; i++) state.landPlots.push(makeLandPlot(state, city, rng));
+  fillHotelLand(state, city, Rng.fromSeed(state.seed, `hotel-land:${city}`));
+}
+const plotsFor = (state: GameState, city: CityId, hotel: boolean) => state.landPlots.filter((p) => p.city === city && isHotelLand(p) === hotel).length;
+function fillHotelLand(state: GameState, city: CityId, rng: Rng, chance = 1): void {
+  for (let n = plotsFor(state, city, true); n < HOTEL_LAND_PER_CITY; n++) if (rng.chance(chance)) state.landPlots.push(makeLandPlot(state, city, rng, true));
+}
+/** Games from before land had one purpose: what an advisor chose for a hotel stays hotel land, and every city gets both kinds. */
+export function splitLand(state: GameState): void {
+  const chosen = new Set((state.proposals ?? []).filter((p) => p.kind === "hotel").map((p) => p.plotId));
+  for (const p of state.landPlots) if (chosen.has(p.id)) p.bestUse = "hotel";
+  for (const city of state.cities) {
+    const rng = Rng.fromSeed(state.seed, `split-land:${city}`);
+    for (let n = plotsFor(state, city, false); n < LAND_TARGET_PER_CITY; n++) state.landPlots.push(makeLandPlot(state, city, rng));
+    fillHotelLand(state, city, rng);
+  }
 }
 
 /** Land changes hands slowly: a plot lasts 4–9 weeks, then is sold or relisted ~3% cheaper. */
 export function tickLand(state: GameState, cities: CityId[], rng: Rng): void {
+  const hotelLuck = Rng.fromSeed(state.seed, `hotel-land-sold:${state.week}`);
   state.landPlots = state.landPlots.filter((p) => {
+    const luck = isHotelLand(p) ? hotelLuck : rng;
     p.weeksLeft -= 1;
     if (p.weeksLeft > 0) return true;
-    if (rng.chance(0.5)) return false;
+    if (luck.chance(0.5)) return false;
     p.price = Math.round(p.price * 0.97);
-    p.weeksLeft = rng.int(3, 6);
+    p.weeksLeft = luck.int(3, 6);
     return true;
   });
   for (const city of cities) {
-    const n = state.landPlots.filter((p) => p.city === city).length;
-    if (n < LAND_TARGET_PER_CITY && rng.chance(0.5)) state.landPlots.push(makeLandPlot(state, city, rng));
+    if (plotsFor(state, city, false) < LAND_TARGET_PER_CITY && rng.chance(0.5)) state.landPlots.push(makeLandPlot(state, city, rng));
+    fillHotelLand(state, city, Rng.fromSeed(state.seed, `hotel-land:${city}:${state.week}`), 0.4);
   }
 }
 

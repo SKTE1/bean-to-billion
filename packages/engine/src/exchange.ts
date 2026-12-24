@@ -1,16 +1,36 @@
 import { cents, type Cents } from "./money";
 import { fundDividends, fundSharesIn } from "./funds";
+import { payTaxNow } from "./finance";
 import { Rng } from "./rng";
 import { post } from "./ledger";
 import { gapOf } from "./economy";
+import { LISTED, LISTED_SECTORS, LISTED_SECTOR_IDS, type CoInfo, type CoTag, type ListedSector } from "./data/listed";
+import { RESULT_HEADS } from "./data/marketNews";
+import { marketWeek, tell } from "./marketNews";
 import type { BoardDecision, BoardFact, BoardOption, CompanyBoard, Director, Leaning, Tag } from "./boards";
-import type { GameState, NewsItem, Story } from "./types";
+import type { EconomyPhase, GameState, NewsItem, RateArea, Story } from "./types";
 
+export { LISTED_SECTORS, type ListedSector, type CoTag } from "./data/listed";
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
 // ───────────────────────── Types ─────────────────────────
 
-export type ListedSector = "coffee" | "food" | "retail" | "hotels" | "tech" | "finance" | "energy" | "telecom" | "health" | "mobility";
+/** Something that was in the paper about a company. */
+export interface CoNews { week: number; text: string; /** What the news did to the price: 0.05 = up 5%. */ move: number }
+/** A story that is not over yet: everyone knows when it ends, nobody knows how. */
+export interface CoStory {
+  /** A kind from `ARCS`, or "talks", "bid" (someone buys the company) or "rescue" (it may go under). */
+  kind: string;
+  week: number;
+  due: number;
+  label: string;
+  /** Names and numbers that have to stay the same until the end. */
+  data: Record<string, string>;
+  /** Paid for every share if the bid goes through. */
+  offer?: Cents;
+  buyerId?: string;
+  raised?: boolean;
+}
 
 export interface ListedCo {
   id: string;
@@ -52,62 +72,44 @@ export interface ListedCo {
   directors: Director[];
   board: CompanyBoard;
   results: { week: number; eps: Cents; expected: Cents; revenue: Cents }[];
+  tags: CoTag[];
+  /** What investors think of it, on top of its numbers (a logarithm: 0.1 = about 10% more). News moves it. */
+  lift: number;
+  /** The last ten times it was in the paper, newest first. */
+  news: CoNews[];
+  story: CoStory | null;
+  /** Came to the exchange during the game. */
+  listedWeek?: number;
+  /** One share became this many (0.1 = ten became one). */
+  split?: { week: number; k: number };
 }
 
+export interface Headline { week: number; head: string; body: string; move?: number; listedId?: string; sector?: ListedSector; logo?: { icon: string; color: string } }
 export interface Exchange {
   companies: Record<string, ListedCo>;
   /** Market index, weekly (100 = start). */
   index: number[];
+  /** How dear or cheap all shares are, and each sector on top of that (logarithms). */
+  mult: number;
+  sectors: Partial<Record<ListedSector, number>>;
+  /** 0 = calm, 1 = panic. Prices swing more when it is high. */
+  fear: number;
+  /** The economy as investors last saw it. */
+  seen: { phase: EconomyPhase; rates: Record<RateArea, number> } | null;
+  /** Votes and meetings that move whole sectors. */
+  dates: { id: string; due: number; label: string }[];
+  /** Companies that will list. */
+  coming: { info: CoInfo; due: number; cap: Cents }[];
+  headlines: Headline[];
+  /** When each kind of news was last used, so it does not come back too soon. */
+  last: Record<string, number>;
+  /** Names that have been on the exchange, for good. */
+  used: string[];
+  nextNo: number;
 }
 
 // ───────────────────────── Data ─────────────────────────
 
-export const LISTED_SECTORS: Record<ListedSector, { label: string; pe: number; vol: number; margin: number; growth: number; payout: number; icon: string }> = {
-  coffee: { label: "Coffee", pe: 18, vol: 0.028, margin: 0.08, growth: 0.06, payout: 0.45, icon: "☕" },
-  food: { label: "Food", pe: 16, vol: 0.024, margin: 0.07, growth: 0.04, payout: 0.5, icon: "🥖" },
-  retail: { label: "Retail", pe: 14, vol: 0.03, margin: 0.05, growth: 0.04, payout: 0.45, icon: "🛒" },
-  hotels: { label: "Hotels", pe: 17, vol: 0.032, margin: 0.11, growth: 0.05, payout: 0.4, icon: "🏨" },
-  tech: { label: "Tech", pe: 27, vol: 0.045, margin: 0.18, growth: 0.14, payout: 0.1, icon: "💻" },
-  finance: { label: "Finance", pe: 11, vol: 0.028, margin: 0.22, growth: 0.04, payout: 0.55, icon: "🏦" },
-  energy: { label: "Energy", pe: 10, vol: 0.035, margin: 0.12, growth: 0.03, payout: 0.6, icon: "⚡" },
-  telecom: { label: "Telecom", pe: 13, vol: 0.02, margin: 0.12, growth: 0.02, payout: 0.65, icon: "📡" },
-  health: { label: "Health", pe: 22, vol: 0.03, margin: 0.14, growth: 0.08, payout: 0.3, icon: "💊" },
-  mobility: { label: "Mobility", pe: 15, vol: 0.038, margin: 0.07, growth: 0.07, payout: 0.3, icon: "🚆" },
-};
-const SECTOR_IDS = Object.keys(LISTED_SECTORS) as ListedSector[];
-
-const COMPANIES: [ListedSector, string, string, string][] = [
-  ["coffee", "CRMA", "Crema Holdings", "Coffee bars in train stations and airports."],
-  ["coffee", "DAYB", "Daybreak Roasters", "Roasts beans for supermarkets and offices."],
-  ["coffee", "KTTL", "Kettle & Co.", "A budget chain of coffee and bakery shops."],
-  ["food", "HRVT", "Harvest Table", "Ready meals and soups."],
-  ["food", "GRNF", "Greenfield Foods", "Dairy and plant-based drinks."],
-  ["food", "SALT", "Saltline", "Snacks and crackers sold in 40 countries."],
-  ["retail", "MKWY", "Marketway", "Discount supermarkets."],
-  ["retail", "BRMB", "Bramble Stores", "Department stores in city centres."],
-  ["retail", "NGTE", "Northgate Retail", "Home and garden stores."],
-  ["hotels", "SBRT", "Seabright Hotels", "Beach resorts."],
-  ["hotels", "LNTN", "Lantern Inns", "Budget hotels near motorways."],
-  ["hotels", "GMRD", "Grand Meridian", "Luxury city hotels."],
-  ["tech", "QUIL", "Quillsoft", "Accounting software for small firms."],
-  ["tech", "ARCW", "Arcwave", "Chips for phones and cars."],
-  ["tech", "HLXD", "Helix Data", "Cloud storage and data centres."],
-  ["tech", "BRLM", "Brightloom", "Ordering apps for restaurants."],
-  ["finance", "ASHB", "Ashford Bank", "A high-street bank."],
-  ["finance", "KYST", "Keystone Capital", "Asset manager and pensions."],
-  ["finance", "FAIR", "Fairmont Insurance", "Home and car insurance."],
-  ["energy", "SOLN", "Solenne Power", "Solar parks and batteries."],
-  ["energy", "NWND", "Northwind Energy", "Offshore wind farms."],
-  ["energy", "BSLT", "Basalt Oil", "Oil and gas fields."],
-  ["telecom", "RLAY", "Relay Telecom", "Fixed lines and fibre."],
-  ["telecom", "SKYM", "Skyline Mobile", "Mobile networks."],
-  ["health", "MEDO", "Medora Health", "Hospitals and clinics."],
-  ["health", "CLVW", "Clearview Labs", "Lab tests and diagnostics."],
-  ["health", "PINE", "Pinewood Care", "Care homes."],
-  ["mobility", "TRML", "Tramline", "Trams and city buses."],
-  ["mobility", "VLCT", "Velocity Motors", "Electric scooters and small cars."],
-  ["mobility", "BAYL", "Bayline Logistics", "Ports and container ships."],
-];
 const COLORS = ["#e9a23b", "#d16ba5", "#8e6cd1", "#22b8cf", "#4cc38a", "#f06d4f", "#c99a3c", "#5b8def", "#b5c94a", "#e05d8c", "#3fb6a8", "#f2c14e"];
 const DIRECTOR_POOL: { name: string; leaning: Leaning; note: string }[] = [
   { name: "Beatrix Kaur", leaning: "payout", note: "For a pension fund." },
@@ -121,7 +123,7 @@ const DIRECTOR_POOL: { name: string; leaning: Leaning; note: string }[] = [
   { name: "Ahmed Rahimi", leaning: "cash", note: "Former banker." },
 ];
 
-const CEOS = ["Marta Kowalski", "Jonas Berg", "Elif Demir", "Hugo Laurent", "Sanne Bakker", "Ravi Iyer", "Fiona Gallagher", "Kenta Ito", "Bianca Rossi", "Owen Price", "Lea Hoffmann", "Diego Morales"];
+export const CEOS = ["Marta Kowalski", "Jonas Berg", "Elif Demir", "Hugo Laurent", "Sanne Bakker", "Ravi Iyer", "Fiona Gallagher", "Kenta Ito", "Bianca Rossi", "Owen Price", "Lea Hoffmann", "Diego Morales", "Amara Diallo", "Tobias Lund", "Mei Tan", "Rafael Costa", "Ingrid Moen", "Yusuf Aydin", "Clara Jensen", "Pavel Novak", "Nora Quinn", "Luca Ferri", "Aiko Mori", "Stefan Vogel"];
 
 export const LISTED_SEATS = 7;
 /** You can't own more than this without a seat on the board. */
@@ -144,14 +146,32 @@ export const dividendYield = (c: ListedCo) => (c.price > 0 ? (c.lastDps * 4) / c
 export const range52 = (c: ListedCo): [Cents, Cents] => [Math.min(...c.history, c.price), Math.max(...c.history, c.price)];
 export const weekChange = (c: ListedCo) => { const prev = c.history.at(-2) ?? c.price; return prev ? c.price / prev - 1 : 0; };
 
-/** What the company is worth on its numbers: a year's profit at the sector multiple, more for growth. */
-export function fairPrice(s: GameState, c: ListedCo): Cents {
+/** What the company is worth on its numbers alone: a year's profit at the normal price of its sector, more for growth. */
+export function numbersPrice(s: GameState, c: ListedCo): Cents {
   const sec = LISTED_SECTORS[c.sector];
-  // The economy's output gap is about −2..+2: a boom lifts multiples ~6% per point.
-  const pe = sec.pe * (1 + (c.growth - sec.growth) * 4) * (1 + clamp(marketGap(s), -2, 2) * 0.06);
-  return Math.max(50, Math.round(epsNow(c) * 4 * Math.max(4, pe) + c.cash / c.shares * 0.3));
+  // Fast growth fades in a few years, so a point more of it is worth about two points in the price.
+  const pe = sec.pe * clamp(1 + (c.growth - sec.growth) * 2, 0.4, 2.5);
+  // A bad year does not make a company worthless: it still has its shops, brands and clients.
+  const eps = (c.revenueQ * Math.max(c.margin, sec.margin * 0.3)) / c.shares;
+  return Math.max(50, Math.round((eps * 4 * pe + (Math.max(0, c.cash) / c.shares) * 0.3) * Math.exp(climate(s, c))));
 }
+/** What the mood of the whole market and of its sector does to a share. */
+const climate = (s: GameState, c: ListedCo) => LISTED_SECTORS[c.sector].beta * (s.exchange?.mult ?? marketTarget(s)) + (s.exchange?.sectors?.[c.sector] ?? 0);
+/** The same with what investors think of the company. Without news the price stays close to this. */
+export const fairPrice = (s: GameState, c: ListedCo): Cents => Math.max(50, Math.round(numbersPrice(s, c) * Math.exp(c.lift ?? 0)));
 const marketGap = (s: GameState) => { try { return gapOf(s, "new_york"); } catch { return 0; } };
+/** Shares are dearer in good times: a boom adds about a tenth, a recession takes a quarter. */
+export const marketTarget = (s: GameState) => clamp(marketGap(s), -1.3, 1.3) * 0.26;
+
+/** How the exchange feels, for people. */
+export function marketMood(ex: Exchange): { label: string; tone: "good" | "bad" | "neutral"; note: string } {
+  const before = ex.index.at(-14) ?? ex.index[0] ?? 100, run = (ex.index.at(-1) ?? 100) / before - 1;
+  if (ex.fear > 0.62) return { label: "Panic", tone: "bad", note: "Prices swing wildly. Good companies get cheap too." };
+  if (ex.fear > 0.36) return { label: "Nervous", tone: "bad", note: "Bad news hits harder than usual." };
+  if (run > 0.08) return { label: "Cheerful", tone: "good", note: "Almost everything goes up. That never lasts for ever." };
+  if (run < -0.08) return { label: "Gloomy", tone: "bad", note: "Shares have been falling for months." };
+  return { label: "Calm", tone: "neutral", note: "Prices follow the news of each company." };
+}
 
 export function listedSeats(s: GameState, c: ListedCo): number {
   const k = (yourShares(s, c) + fundSharesIn(s, c.holders)) / c.shares;
@@ -170,44 +190,62 @@ export function listedStakes(s: GameState) {
 
 // ───────────────────────── Creation ─────────────────────────
 
+export interface NewCo { id: string; cap?: Cents; /** Listed during the game: no past prices. */ fresh?: boolean; color?: string }
+/** A company as it comes on the exchange, worth what its numbers say. */
+export function makeListed(s: GameState, info: CoInfo, o: NewCo): ListedCo {
+  const [sector, ticker, name, about, tags] = info, rng = Rng.fromSeed(s.seed, `listed:${ticker}`), sec = LISTED_SECTORS[sector];
+  const size = Math.exp(rng.range(Math.log(3e8), Math.log(3e10))) * 100, cap = o.cap ?? size;
+  const quality = clamp(rng.normal(0.5, 0.15), 0.1, 0.9), margin = clamp(sec.margin * (0.6 + quality * 0.8) * rng.range(0.85, 1.15), 0.01, 0.45);
+  const growth = clamp(sec.growth + (quality - 0.5) * 0.08 + rng.normal(0, 0.025), -0.04, 0.3), shares = Math.max(1000, Math.round(cap / cents(rng.range(12, 160))));
+  const revenueQ = Math.round(cap / (margin * 4 * sec.pe * (1 + (growth - sec.growth) * 2))), k = [...ticker].reduce((a, x) => a * 31 + x.charCodeAt(0), 7);
+  const c: ListedCo = {
+    id: o.id, ticker, name, sector, about, logo: { icon: sec.icon, color: o.color ?? COLORS[k % COLORS.length]! }, tags: [...tags],
+    shares, price: 100, history: [], revenueQ, margin, growth, payout: clamp(sec.payout + rng.normal(0, 0.1), 0, 0.9), quality,
+    expectedEps: 0, lastEps: 0, lastDps: 0, cash: Math.round(revenueQ * rng.range(0.2, 0.8)), sentiment: 0, reportsAt: o.fresh ? (s.week + rng.int(5, 12)) % 13 : rng.int(0, 12),
+    holders: { public: Math.round(shares * 0.7), funds: Math.round(shares * 0.2), founders: shares - Math.round(shares * 0.7) - Math.round(shares * 0.2) },
+    yourCost: 0, yourDividends: 0, seated: false, directors: [],
+    board: { companyId: o.id, nextMeetingWeek: s.week + rng.int(1, 13), meeting: null, requested: null, autoVote: false, votes: 0, passed: 0, log: [] },
+    results: [], lift: 0, news: [], story: null, ...(o.fresh ? { listedWeek: s.week } : {}),
+  };
+  c.lastEps = epsNow(c);
+  c.expectedEps = nextEps(c);
+  c.lastDps = Math.max(0, Math.round(c.lastEps * c.payout));
+  const pool = DIRECTOR_POOL.slice();
+  for (let i = pool.length - 1; i > 0; i--) { const j = rng.int(0, i); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
+  c.directors = [{ id: `${o.id}:ceo`, name: rng.pick(CEOS), leaning: "numbers", note: "Chief executive." }, ...pool.slice(0, LISTED_SEATS - 1).map((d, i) => ({ id: `${o.id}:d${i}`, ...d }))];
+  // Not every share costs what the numbers say: some are loved, some forgotten.
+  c.lift = o.fresh ? 0 : clamp(rng.normal(0, 0.16), -0.4, 0.4);
+  c.price = fairPrice(s, c);
+  if (o.fresh) { c.history = [c.price]; return c; }
+  // A year of the past, so the charts aren't empty: the market, its own ups and downs, and a few big days.
+  let p = c.price;
+  for (let w = 0; w < 52; w++) {
+    c.history.unshift(p);
+    const all = Rng.fromSeed(s.seed, `past:${w}`).normal(0.001, 0.013) * sec.beta;
+    p = Math.max(50, Math.round(p / Math.exp(all + rng.normal(0.0005, sec.vol * 0.6) + (rng.chance(0.07) ? rng.range(-0.11, 0.11) : 0))));
+  }
+  return c;
+}
+
 export function newExchange(s: GameState): Exchange {
   const companies: Record<string, ListedCo> = {};
-  COMPANIES.forEach(([sector, ticker, name, about], i) => {
-    const rng = Rng.fromSeed(s.seed, `listed:${ticker}`);
-    const sec = LISTED_SECTORS[sector];
-    const id = `lc${i + 1}`;
-    const cap = Math.exp(rng.range(Math.log(3e8), Math.log(3e10))) * 100;
-    const margin = clamp(sec.margin * rng.range(0.6, 1.4), 0.01, 0.4);
-    const growth = clamp(sec.growth + rng.normal(0, 0.03), -0.04, 0.3);
-    const revenueQ = Math.round(cap / (margin * 4 * sec.pe * (1 + (growth - sec.growth) * 4)));
-    const price = cents(rng.range(12, 180));
-    const shares = Math.round(cap / price);
-    const c: ListedCo = {
-      id, ticker, name, sector, about, logo: { icon: sec.icon, color: COLORS[i % COLORS.length]! },
-      shares, price, history: [], revenueQ, margin, growth, payout: clamp(sec.payout + rng.normal(0, 0.1), 0, 0.9),
-      quality: clamp(rng.normal(0.5, 0.15), 0.1, 0.9), expectedEps: 0, lastEps: 0, lastDps: 0,
-      cash: Math.round(revenueQ * rng.range(0.2, 0.8)), sentiment: 0, reportsAt: rng.int(2, 10),
-      holders: {}, yourCost: 0, yourDividends: 0, seated: false, directors: [],
-      board: { companyId: id, nextMeetingWeek: s.week + rng.int(1, 13), meeting: null, requested: null, autoVote: false, votes: 0, passed: 0, log: [] },
-      results: [],
-    };
-    c.expectedEps = epsNow(c);
-    c.lastEps = c.expectedEps;
-    c.lastDps = Math.max(0, Math.round(c.lastEps * c.payout));
-    c.holders = { public: Math.round(shares * 0.7), funds: Math.round(shares * 0.2), founders: shares - Math.round(shares * 0.7) - Math.round(shares * 0.2) };
-    const pool = DIRECTOR_POOL.slice();
-    for (let k = pool.length - 1; k > 0; k--) { const j = rng.int(0, k); [pool[k], pool[j]] = [pool[j]!, pool[k]!]; }
-    const ceo = CEOS[(i * 7 + rng.int(0, CEOS.length - 1)) % CEOS.length]!;
-    c.directors = [{ id: `${id}:ceo`, name: ceo, leaning: "numbers", note: "Chief executive." }, ...pool.slice(0, LISTED_SEATS - 1).map((d, k) => ({ id: `${id}:d${k}`, ...d }))];
-    // Start at what it's worth, with a year of history so the charts aren't empty.
-    c.price = fairPrice(s, c);
-    let p = c.price;
-    const hist: Cents[] = [];
-    for (let w = 0; w < 52; w++) { hist.unshift(p); p = Math.max(50, Math.round(p / (1 + rng.normal(0.002, sec.vol)))); }
-    c.history = hist;
-    companies[id] = c;
-  });
-  return { companies, index: [100] };
+  LISTED.forEach((info, i) => { const id = `lc${i + 1}`; companies[id] = makeListed(s, info, { id }); });
+  return { companies, index: [100], ...freshMarket(s), used: LISTED.map((x) => x[1]), nextNo: LISTED.length + 1 };
+}
+const freshMarket = (s: GameState): Omit<Exchange, "companies" | "index" | "used" | "nextNo"> => ({ mult: marketTarget(s), sectors: {}, fear: 0.12, seen: null, dates: [], coming: [], headlines: [], last: {} });
+
+/** Older saves had thirty companies and no news to speak of. Prices and your shares stay as they are; the new companies join. */
+export function growExchange(s: GameState): void {
+  const ex = s.exchange;
+  if (!ex || ex.sectors) return;
+  Object.assign(ex, freshMarket(s), { used: LISTED.map((x) => x[1]), nextNo: LISTED.length + 1 });
+  for (const c of [...Object.values(ex.companies), ...Object.values(s.group ?? {})]) {
+    const info = LISTED.find((x) => x[1] === c.ticker);
+    c.tags = [...(info?.[4] ?? [])]; c.news = []; c.story = null; c.lift = 0; c.logo = { ...c.logo, icon: LISTED_SECTORS[c.sector].icon };
+    c.lift = clamp(Math.log(c.price / (numbersPrice(s, c) * (1 + c.sentiment))), -1.2, 1.2);
+    c.expectedEps = nextEps(c);
+  }
+  LISTED.forEach((info, i) => { if (i >= 30) { const id = `lc${i + 1}`; ex.companies[id] = makeListed(s, info, { id }); } });
 }
 
 // ───────────────────────── Weekly ─────────────────────────
@@ -218,82 +256,136 @@ const fmt = (c: Cents) => {
   return c < 0 ? `−${t}` : t;
 };
 const pctTxt = (x: number) => `${Math.abs(Math.round(x * 1000) / 10)}%`;
-function storyOf(s: GameState, c: ListedCo, x: Omit<Story, "company" | "logo" | "tag" | "section"> & { section?: Story["section"] }): Story {
+export function storyOf(s: GameState, c: ListedCo, x: Omit<Story, "company" | "logo" | "tag" | "section"> & { section?: Story["section"] }): Story {
   return { company: c.name, logo: c.logo, tag: LISTED_SECTORS[c.sector].label, badge: yourShares(s, c) > 0 ? "hold" : undefined, section: "markets", listedId: c.id, kind: "market", ...x };
+}
+
+/**
+ * News is in the price at once. What it changes about the company comes back in the results; what
+ * the numbers can't explain is what investors now think of it. So there is no slow climb after
+ * good news that anyone could simply ride along with. Only hype (`fades`) sinks back.
+ */
+export function shock(s: GameState, c: ListedCo, jump: number, bump?: ListedBump, fades = false): void {
+  const before = fairPrice(s, c) * (1 + c.sentiment);
+  if (bump) applyListedBump(c, bump);
+  const rest = Math.log(1 + jump) - Math.log((fairPrice(s, c) * (1 + c.sentiment)) / before);
+  if (fades) c.sentiment = clamp((1 + c.sentiment) * Math.exp(rest) - 1, -0.5, 0.6);
+  else c.lift = clamp(c.lift + rest, -1.8, 1.8);
+  c.price = Math.max(50, Math.round(c.price * (1 + jump)));
+}
+
+/** What a decision of the board does: the market sees through it at once. Returns the move of the price. */
+export function priceIn(s: GameState, c: ListedCo, { sentiment = 0, ...b }: ListedBump): number {
+  const before = fairPrice(s, c);
+  applyListedBump(c, b);
+  const real = Math.log(fairPrice(s, c) / before);
+  const jump = clamp(Math.exp(real * 0.7) * (1 + sentiment) - 1, -0.22, 0.25);
+  c.lift = clamp(c.lift + Math.log(1 + jump) - real, -1.8, 1.8);
+  c.price = Math.max(50, Math.round(c.price * (1 + jump)));
+  return jump;
 }
 
 export function runExchange(s: GameState, say: Say): void {
   const ex = s.exchange;
   if (!ex) return;
-  const mr = Rng.fromSeed(s.seed, `mkt:${s.week}`);
-  const market = mr.normal(0.0012 + clamp(marketGap(s), -2, 2) * 0.0008, 0.012);
-  const sectorMove = Object.fromEntries(SECTOR_IDS.map((k) => [k, mr.normal(0, 0.008)])) as Record<ListedSector, number>;
-  let idx = 0;
-  const movers: { c: ListedCo; ch: number }[] = [];
-  for (const c of Object.values(ex.companies)) {
-    const rng = Rng.fromSeed(s.seed, `lc:${c.id}:${s.week}`);
-    const sec = LISTED_SECTORS[c.sector];
-    const before = c.price;
-    // Quarterly results.
-    if (s.week % 13 === c.reportsAt) report(s, c, rng, say);
-    const fair = fairPrice(s, c) * (1 + c.sentiment);
-    const pull = (fair - c.price) / c.price * 0.08;
-    c.price = Math.max(50, Math.round(c.price * (1 + market * (0.6 + sec.vol * 10) + sectorMove[c.sector] + pull + rng.normal(0, sec.vol * 0.7))));
-    c.sentiment *= 0.93;
-    c.growth = clamp(c.growth + (sec.growth + (c.quality - 0.5) * 0.08 - c.growth) * 0.01 + rng.normal(0, 0.002), -0.08, 0.35);
-    c.history = [...c.history, c.price].slice(-52);
-    const ch = c.price / before - 1;
-    idx += ch;
-    movers.push({ c, ch });
-  }
-  const n = Object.keys(ex.companies).length || 1;
-  ex.index = [...ex.index, Math.round((ex.index.at(-1) ?? 100) * (1 + idx / n) * 100) / 100].slice(-104);
-  // The paper: your shares that moved a lot, plus the week's biggest mover.
-  for (const { c, ch } of movers) {
-    if (yourShares(s, c) > 0 && Math.abs(ch) >= 0.08) say(`📈 ${c.name} ${ch > 0 ? "jumps" : "drops"} ${pctTxt(ch)} this week.`, ch > 0 ? "good" : "bad",
-      storyOf(s, c, { headline: `${c.name} ${ch > 0 ? "jumps" : "drops"} ${pctTxt(ch)}`, body: `Shares now ${fmt(c.price)}. Your stake is worth ${fmt(yourShares(s, c) * c.price)}.`, importance: 40 + Math.min(30, Math.abs(ch) * 150) }));
-  }
-  // The week's biggest movers you don't own fill the paper when your own news is thin.
-  const others = movers.filter((m) => yourShares(s, m.c) === 0).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch)).slice(0, 3);
-  others.forEach((top, k) => {
-    say(`📈 ${top.c.name} ${top.ch > 0 ? "climbs" : "slides"} ${pctTxt(top.ch)}.`, "neutral",
-      storyOf(s, top.c, { headline: `${top.c.name} ${top.ch > 0 ? "climbs" : "slides"} ${pctTxt(top.ch)}`, body: `${top.c.about} Shares now ${fmt(top.c.price)}.`, importance: 18 - k * 2 + Math.min(10, Math.abs(top.ch) * 100) }));
-  });
+  const mr = Rng.fromSeed(s.seed, `mkt:${s.week}`), start = new Map(Object.values(ex.companies).map((c) => [c.id, c.price]));
+  // The market and its sectors: they wander, and lean towards what the economy justifies.
+  const swing = 0.7 + ex.fear * 2.2, mult0 = ex.mult, sectors0 = { ...ex.sectors };
+  ex.mult = clamp(ex.mult + (marketTarget(s) - ex.mult) * 0.025 + mr.normal(0, 0.0115 * swing), -0.8, 0.5);
+  for (const k of LISTED_SECTOR_IDS) ex.sectors[k] = clamp((ex.sectors[k] ?? 0) * 0.985 + mr.normal(0, 0.008 * swing), -0.5, 0.5);
+  ex.fear = clamp(0.1 + (ex.fear - 0.1) * 0.86 + (marketGap(s) < -0.5 ? 0.025 : 0), 0, 1);
+  for (const c of Object.values(ex.companies)) c.news = c.news.filter((x) => x.week > s.week - 60).slice(0, 10);
+  marketWeek(s, say, (c, rng) => report(s, c, rng, say));
   otherBoards(s, mr, say);
+  for (const c of Object.values(ex.companies)) {
+    const rng = Rng.fromSeed(s.seed, `lc:${c.id}:${s.week}`), sec = LISTED_SECTORS[c.sector], left = c.story?.kind === "bid" ? c.story.due - s.week : -1;
+    const all = sec.beta * (ex.mult - mult0) + (ex.sectors[c.sector] ?? 0) - (sectors0[c.sector] ?? 0), own = rng.normal(0, sec.vol * 0.5 * (0.75 + ex.fear));
+    if (left >= 0 && c.story?.offer) {
+      // Someone will pay a fixed price: the share waits just below it.
+      const p = Math.max(50, Math.round(c.story.offer * (1 - 0.007 * left - 0.008) * (1 + rng.normal(0, 0.005))));
+      c.lift = clamp(c.lift + Math.log(p / c.price) - all, -1.8, 1.8);
+      c.price = p;
+    } else {
+      // Growth everyone expects is in the price week by week; the results then only bring the surprise.
+      const drift = c.growth / 52, gap = Math.log((fairPrice(s, c) * (1 + c.sentiment)) / (c.price * Math.exp(all)));
+      c.lift = clamp((c.lift + drift + own) * 0.997, -1.8, 1.8);
+      c.price = Math.max(50, Math.round(c.price * Math.exp(all + drift + own + clamp(gap, -0.5, 0.5) * 0.06)));
+    }
+    c.sentiment *= 0.93;
+    c.growth = clamp(c.growth + (sec.growth + (c.quality - 0.5) * 0.08 - c.growth) * 0.01 + rng.normal(0, 0.0015), -0.08, 0.35);
+    c.history = [...c.history, c.price].slice(-52);
+    splitShare(s, c, say);
+  }
+  const moves = Object.values(ex.companies).filter((c) => start.has(c.id)).map((c) => ({ c, ch: (c.price * (c.split?.week === s.week ? c.split.k : 1)) / start.get(c.id)! - 1 }));
+  const idx = moves.reduce((a, x) => a + x.ch, 0) / (moves.length || 1);
+  ex.index = [...ex.index, Math.round((ex.index.at(-1) ?? 100) * (1 + idx) * 100) / 100].slice(-104);
+  marketStory(s, idx, moves, say);
+  ex.headlines = ex.headlines.filter((h) => h.week > s.week - 5).slice(0, 80);
 }
 
+/** How the week went for everybody, and shares that moved without any news. */
+function marketStory(s: GameState, idx: number, moves: { c: ListedCo; ch: number }[], say: Say): void {
+  const ex = s.exchange!, up = idx >= 0, rows = LISTED_SECTOR_IDS.map((k) => { const m = moves.filter((x) => x.c.sector === k); return { k, ch: m.reduce((a, x) => a + x.ch, 0) / (m.length || 1) }; }).sort((a, b) => b.ch - a.ch);
+  const best = rows[0]!, worst = rows.at(-1)!, big = Math.abs(idx), since = [...ex.index.slice(0, -1)].reverse(), changes = since.slice(0, -1).map((v, i) => v / since[i + 1]! - 1);
+  const n = changes.findIndex((x) => (up ? x >= idx : x <= idx)), rare = big >= 0.02 && (n < 0 ? changes.length : n) >= 12;
+  const head = big < 0.004 ? "The market takes a breath" : big >= 0.05 ? `Shares ${up ? "soar" : "crash"} ${pctTxt(idx)}` : `${rare ? (up ? "Best" : "Worst") + " week in months: shares" : "Shares"} ${up ? "gain" : "lose"} ${pctTxt(idx)}`;
+  const line = (r: typeof best) => `${LISTED_SECTORS[r.k].label} (${r.ch >= 0 ? "+" : "−"}${pctTxt(r.ch)})`;
+  say(`📈 ${head}.`, "neutral", { headline: head, body: `${line(best)} did best, ${line(worst)} worst.${ex.fear > 0.36 ? " Investors are nervous." : ""}`, section: "markets", kind: "market", tag: "The market", market: true, move: idx, importance: Math.min(80, 10 + big * 1100) });
+  // Told already, or too small to mention.
+  const quiet = moves.filter(({ c }) => c.news[0]?.week !== s.week && c.story?.kind !== "bid");
+  for (const { c, ch } of quiet) if (yourShares(s, c) > 0 && Math.abs(ch) >= 0.07) tell(s, say, c, `${c.name} ${ch > 0 ? "jumps" : "drops"} ${pctTxt(ch)} without news`, `Your shares are now worth ${fmt(yourShares(s, c) * c.price)}.`, ch, 0, false);
+  for (const { c, ch } of quiet.filter((m) => yourShares(s, m.c) === 0 && Math.abs(m.ch) >= 0.08).sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch)).slice(0, 1))
+    tell(s, say, c, `${c.name} ${ch > 0 ? "climbs" : "slides"} ${pctTxt(ch)}, and nobody knows why`, `${c.about} There was no news this week.`, ch, -14, false);
+}
+
+/** Profit per share the market counts on for the next results. */
+const nextEps = (c: ListedCo): Cents => {
+  const goal = LISTED_SECTORS[c.sector].margin * (0.6 + c.quality * 0.8);
+  return Math.round((c.revenueQ * (1 + c.growth / 4) * (c.margin + (goal - c.margin) * 0.1)) / c.shares);
+};
+
 function report(s: GameState, c: ListedCo, rng: Rng, say: Say): void {
-  const sec = LISTED_SECTORS[c.sector];
-  c.revenueQ = Math.round(c.revenueQ * (1 + c.growth / 4 + rng.normal(0, 0.02) + clamp(marketGap(s), -2, 2) * 0.005));
-  c.margin = clamp(c.margin + (sec.margin * (0.6 + c.quality * 0.8) - c.margin) * 0.1 + rng.normal(0, 0.006), -0.05, 0.45);
-  const eps = epsNow(c);
-  const expected = c.expectedEps;
-  const surprise = expected > 0 ? eps / expected - 1 : 0;
-  c.sentiment = clamp(c.sentiment + clamp(surprise, -0.3, 0.3) * 1.2, -0.35, 0.35);
+  const sec = LISTED_SECTORS[c.sector], before = fairPrice(s, c), expected = c.expectedEps;
+  c.revenueQ = Math.max(1000, Math.round(c.revenueQ * (1 + c.growth / 4 + rng.normal(0, 0.02) + clamp(marketGap(s), -2, 2) * 0.005)));
+  c.margin = clamp(c.margin + (sec.margin * (0.6 + c.quality * 0.8) - c.margin) * 0.1 + rng.normal(0, 0.006 + sec.margin * 0.035), -0.05, 0.45);
+  const eps = epsNow(c), surprise = clamp((eps - expected) / Math.max(Math.abs(expected), (c.revenueQ * sec.margin * 0.3) / c.shares, 1), -0.6, 0.6);
   c.results = [...c.results, { week: s.week, eps, expected, revenue: c.revenueQ }].slice(-8);
   c.lastEps = eps;
-  c.expectedEps = Math.round(Math.max(eps, 1) * (1 + c.growth / 4));
-  const profit = Math.round(eps * c.shares);
-  const dps = eps > 0 ? Math.round(eps * c.payout) : 0;
+  c.expectedEps = nextEps(c);
+  const profit = Math.round(eps * c.shares), dps = eps > 0 ? Math.round(eps * c.payout) : 0, mine = yourShares(s, c);
   c.lastDps = dps;
   c.cash += profit - dps * c.shares;
-  const mine = yourShares(s, c);
+  // Half of a surprise is luck, and investors know that.
+  const jump = clamp(surprise * 0.45 + rng.normal(0, 0.008), -0.22, 0.2);
+  c.lift = clamp(c.lift + Math.log(before / fairPrice(s, c)), -1.8, 1.8);
+  if (c.story?.kind !== "bid") shock(s, c, jump);
   if (dps > 0 && mine > 0) {
     const paid = Math.round(dps * mine);
     post(s.entities[s.mainCompanyId]!, [["cash", paid], ["other_income", -paid]]);
     c.yourDividends += paid;
   }
   fundDividends(s, c, dps);
-  if (mine > 0 || Math.abs(surprise) > 0.12) {
-    const beat = surprise > 0.02, miss = surprise < -0.02;
-    say(`📊 ${c.name} ${beat ? "beats" : miss ? "misses" : "meets"} expectations: profit ${fmt(profit)} on ${fmt(c.revenueQ)} of sales.${dps > 0 && mine > 0 ? ` Your dividend: ${fmt(dps * mine)}.` : ""}`, beat ? "good" : miss ? "bad" : "neutral",
-      storyOf(s, c, {
-        headline: beat ? `${c.name} beats its forecast` : miss ? `${c.name} falls short of the forecast` : `${c.name} delivers as expected`,
-        body: `Profit ${surprise >= 0 ? "up" : "down"} ${pctTxt(surprise)} against what the market expected, at ${fmt(profit)} on ${fmt(c.revenueQ)} of sales.${dps > 0 && mine > 0 ? ` Your dividend: ${fmt(Math.round(dps * mine))}.` : ""}`,
-        chip: dps > 0 && mine > 0 ? { label: "Dividend", amount: Math.round(dps * mine) } : undefined,
-        importance: mine > 0 ? 50 + Math.min(25, Math.abs(surprise) * 100) : 20,
-      }));
+  const kind = surprise > 0.02 ? "beat" : surprise < -0.02 ? "miss" : "even";
+  if (mine > 0 || Math.abs(surprise) > 0.09) {
+    const heads = RESULT_HEADS[kind], head = heads[rng.int(0, heads.length - 1)]!.replace("{co}", c.name), got = dps > 0 && mine > 0 ? Math.round(dps * mine) : 0;
+    tell(s, say, c, head, `${eps >= 0 ? `Profit ${fmt(profit)}` : `A loss of ${fmt(-profit)}`} on ${fmt(c.revenueQ)} of sales${kind === "even" ? ", as expected" : `: ${pctTxt(surprise)} ${surprise > 0 ? "above" : "below"} the forecast`}.${got ? ` You get ${fmt(got)} of dividend.` : ""}`, jump, -4, true,
+      { icon: "📊", ...(got ? { chip: { label: "Dividend", amount: got } } : {}) });
   }
+}
+
+/** A very dear share is cut in pieces, a very cheap one glued together. Nobody gets richer or poorer. */
+function splitShare(s: GameState, c: ListedCo, say: Say): void {
+  const k = c.price > 90_000 ? 10 : c.price > 40_000 ? 4 : c.price < 200 && c.story?.kind !== "rescue" ? 0.1 : 1;
+  if (k === 1 || c.story?.kind === "bid") return;
+  const cut = (x: Cents) => Math.round(x / k), others = Object.entries(c.holders).filter(([h]) => h !== "public");
+  c.price = Math.max(50, cut(c.price)); c.history = c.history.map(cut);
+  c.expectedEps = cut(c.expectedEps); c.lastEps = cut(c.lastEps); c.lastDps = cut(c.lastDps);
+  c.results = c.results.map((r) => ({ ...r, eps: cut(r.eps), expected: cut(r.expected) }));
+  c.shares = Math.round(c.shares * k);
+  for (const [h, n] of others) { c.holders[h] = Math.round(n * k); if (!c.holders[h]) delete c.holders[h]; }
+  c.holders.public = c.shares - others.reduce((a, [h]) => a + (c.holders[h] ?? 0), 0);
+  c.split = { week: s.week, k };
+  tell(s, say, c, k > 1 ? `${c.name} cuts each share into ${k}` : `${c.name} turns ten shares into one`, k > 1 ? "One share had become too dear for small investors. Whoever had one now has more of them, together worth the same." : "The price looked too much like small change. Whoever had ten shares now has one, worth the same.", 0, 0, true, { icon: "✂️" });
 }
 
 // ───────────────────────── Trading ─────────────────────────
@@ -307,7 +399,7 @@ export function quoteBuy(s: GameState, c: ListedCo, amount: Cents) {
   const frac = shares / c.shares;
   const avgWithImpact = c.price * (1 + FEE + impactOf(frac) / 2);
   shares = Math.floor(amount / avgWithImpact);
-  return { shares, cost: Math.round(shares * avgWithImpact), avg: Math.round(avgWithImpact) };
+  return { shares, cost: Math.round(shares * avgWithImpact), avg: avgWithImpact };
 }
 export function quoteSell(s: GameState, c: ListedCo, shares: number) {
   const frac = shares / c.shares;
@@ -368,18 +460,20 @@ export function tradeShares(s: GameState, companyId: string, t: TradeKind, say: 
   c.yourCost -= costPart;
   c.price = Math.max(50, Math.round(c.price * (1 - impactOf(shares / c.shares) / 2)));
   post(holding, [["cash", q.proceeds], ["investments", -costPart], ["other_income", costPart - q.proceeds]]);
+  const tax = payTaxNow(holding);
   if (yourStake(s, c) < LISTED_SEAT_FROM) c.seated = false;
-  say(`🧾 Sold ${shares.toLocaleString("en-US")} ${c.ticker} for ${fmt(q.proceeds)} (${q.proceeds >= costPart ? "gain" : "loss"} ${fmt(Math.abs(q.proceeds - costPart))}).`, q.proceeds >= costPart ? "good" : "bad",
+  say(`🧾 Sold ${shares.toLocaleString("en-US")} ${c.ticker} for ${fmt(q.proceeds)} (${q.proceeds >= costPart ? "gain" : "loss"} ${fmt(Math.abs(q.proceeds - costPart))}).${tax ? ` Tax on your gain: ${fmt(tax)}.` : ""}`, q.proceeds >= costPart ? "good" : "bad",
     storyOf(s, c, { headline: `Your company sells ${shares.toLocaleString("en-US")} shares of ${c.name}`, body: `${fmt(q.proceeds)} comes in: a ${q.proceeds >= costPart ? "gain" : "loss"} of ${fmt(Math.abs(q.proceeds - costPart))} on what you paid.`, badge: "you", kind: "sale", chip: { label: "Sale", amount: q.proceeds }, importance: 60 }));
   return null;
 }
 
 // ───────────────────────── Board decisions ─────────────────────────
 
-export type ListedBump = { growth?: number; margin?: number; payout?: number; sentiment?: number; cashQ?: number; buyback?: number; issue?: number; quality?: number };
+export type ListedBump = { growth?: number; margin?: number; payout?: number; sentiment?: number; cashQ?: number; buyback?: number; issue?: number; quality?: number; /** Sales at once: 0.03 = 3% more. */ sales?: number };
 
 export function applyListedBump(c: ListedCo, b: ListedBump): void {
   if (b.growth) c.growth = clamp(c.growth + b.growth, -0.1, 0.4);
+  if (b.sales) c.revenueQ = Math.round(c.revenueQ * (1 + b.sales));
   if (b.margin) c.margin = clamp(c.margin + b.margin, -0.05, 0.45);
   if (b.payout) c.payout = clamp(c.payout + b.payout, 0, 0.95);
   if (b.quality) c.quality = clamp(c.quality + b.quality, 0.05, 0.95);
@@ -480,7 +574,8 @@ const opt = (label: string, hint: string, tags: Tag[]): BoardOption => ({ label,
 export function buildListedDecision(s: GameState, c: ListedCo, kind: string, yours = false): BoardDecision {
   const d = LISTED_DECISIONS[kind]!;
   return {
-    id: `bd${s.nextId++}`, kind, question: d.question(c), facts: d.facts(c),
+    // Its own numbers: the exchange must not shift the luck of the rest of the game.
+    id: `bd-${c.id}-${s.week}-${kind}`, kind, question: d.question(c), facts: d.facts(c),
     options: d.options.map(([l, h, t]) => opt(l, h, t)), pick: d.pick(c), data: {}, ...(yours ? { yours } : {}),
   };
 }
@@ -522,8 +617,8 @@ export const fmtListed = fmt;
 
 /** Boards you don't sit on decide too; one makes the paper each week. */
 function otherBoards(s: GameState, rng: Rng, say: Say): void {
-  const pool = Object.values(s.exchange!.companies).filter((c) => yourShares(s, c) === 0);
-  if (!pool.length || !rng.chance(0.8)) return;
+  const pool = Object.values(s.exchange!.companies).filter((c) => yourShares(s, c) === 0 && !c.story && c.news[0]?.week !== s.week);
+  if (!pool.length || !rng.chance(0.6)) return;
   const c = rng.pick(pool);
   const kinds = Object.keys(LISTED_DECISIONS).filter((k) => !LISTED_DECISIONS[k]!.blocked(c));
   if (!kinds.length) return;
@@ -531,9 +626,9 @@ function otherBoards(s: GameState, rng: Rng, say: Say): void {
   const def = LISTED_DECISIONS[kind]!;
   const option = rng.chance(0.6) ? def.pick(c) : rng.int(0, def.options.length - 1);
   const fit = clamp(rng.normal(0, 0.45), -1, 1);
-  const b = listedEffect(c, kind, option, fit);
-  if (b) applyListedBump(c, b);
+  const { sentiment, ...b } = listedEffect(c, kind, option, fit) ?? {};
+  const jump = clamp((sentiment ?? 0) + rng.normal(0, 0.01), -0.12, 0.12);
+  shock(s, c, jump, b);
   const [label, desc] = def.options[option]!;
-  say(`🗳️ ${c.name}'s board: "${label}".`, "neutral",
-    storyOf(s, c, { headline: `${c.name}'s board votes "${label}"`, body: `${def.question(c)} ${desc} Analysts call it a ${fit > 0.25 ? "smart" : fit < -0.25 ? "risky" : "fair"} move.`, kind: "vote", importance: 15 }));
+  tell(s, say, c, `${c.name}'s board votes "${label}"`, `${def.question(c)} ${desc} Analysts call it a ${fit > 0.25 ? "smart" : fit < -0.25 ? "risky" : "fair"} move.`, jump, -6, true, { icon: "🗳️", kind: "vote" });
 }

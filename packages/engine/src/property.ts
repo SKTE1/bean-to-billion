@@ -1,3 +1,4 @@
+import { isHotelLand } from "./market";
 import { groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -391,6 +392,7 @@ export function buyLand(s: GameState, plotId: string, say: Say): string | null {
   if (!e) return "Found a property company first.";
   const plot = s.landPlots.find((p) => p.id === plotId);
   if (!plot) return "This plot has been sold.";
+  if (isHotelLand(plot)) return "This land is for a hotel.";
   const tax = Math.round(plot.price * TRANSFER_TAX);
   if (e.ledger.cash < plot.price + tax) return `${e.name} needs ${fmt(plot.price + tax)} (price plus ${Math.round(TRANSFER_TAX * 100)}% transfer tax).`;
   post(e, [["fixed_assets", plot.price + tax], ["cash", -(plot.price + tax)]]);
@@ -663,7 +665,7 @@ function finishWorks(s: GameState, b: Building, say: Say): void {
   }
   if (w.what.startsWith("module:")) b.modules.push(w.what.slice(7) as ModuleId);
   else b.tier = Number(w.what.slice(5)) as BuildingTier;
-  say(`🔨 Works at ${b.name} are done.`, "good");
+  say(`🔨 The renovation of ${b.name} is done.`, "good");
 }
 
 function sale(s: GameState, e: Entity, b: Building, pnl: Pnl, rng: Rng, say: Say): void {

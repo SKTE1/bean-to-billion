@@ -6,6 +6,7 @@ import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES } from "./data/districts";
 import { seasonFactor } from "./shop";
 import { economyDemand } from "./economy";
+import { isHotelLand } from "./market";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
 import { cashBuffer } from "./execDuties";
@@ -184,6 +185,7 @@ export function buyHotelLand(s: GameState, plotId: string, say: Say): string | n
   if (!e) return "Found a hotel company first.";
   const plot = s.landPlots.find((p) => p.id === plotId);
   if (!plot) return "This plot has been sold.";
+  if (!isHotelLand(plot)) return "You can't build a hotel on this land. It is for homes, offices and shops.";
   const total = plot.price + Math.round(plot.price * HOTEL_TRANSFER_TAX);
   if (e.ledger.cash < total) return `${e.name} needs ${fmt(total)} (price plus ${Math.round(HOTEL_TRANSFER_TAX * 100)}% transfer tax).`;
   post(e, [["fixed_assets", total], ["cash", -total]]);

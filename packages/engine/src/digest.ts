@@ -8,9 +8,10 @@ import { staffGap } from "./duties";
 import { CENTRAL_BANK, RATE_AREA, countryOf } from "./economy";
 import { cashBuffer, covenantAtRisk } from "./execDuties";
 import { EXEC_INFO, EXEC_ROLES } from "./execs";
+import { comingUp } from "./marketNews";
 import { LISTED_SECTORS, yourShares, type ListedCo } from "./exchange";
 import { INSOLVENCY_WEEKS } from "./finance";
-import { growthWeeklyCost } from "./growth";
+import { MAX_OPEN_PROPOSALS, growthWeeklyCost } from "./growth";
 import { KINDS } from "./property";
 import { managerWeeklyCost } from "./managers";
 import { MONUMENTS, type LandmarkId } from "./monuments";
@@ -48,6 +49,8 @@ export interface DigestResult {
   best: boolean;
   /** What moved the result most against last week. */
   reasons: Reason[];
+  /** Big sums that came in or went out without being profit or loss: debt, buildings, shares. */
+  cash?: Reason[];
   /** The last weeks, oldest first. */
   trend: { week: number; profit: Cents }[];
 }
@@ -152,8 +155,24 @@ function resultOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
     profit, before, revenue, best,
     mood: profit < 0 ? "loss" : best ? "great" : swing > room ? "good" : swing < -room ? "down" : "steady",
     reasons: before === null ? [] : reasonsOf(prev, s, r, week, room * 0.12),
+    cash: cashOf(s, r),
     trend: [...old.slice(-11).map((p) => ({ week: p.week, profit: p.profit })), { week, profit }],
   };
+}
+
+const CASH_TEXT: Record<string, [came: string, went: string]> = {
+  "Buildings you build or buy": ["Buildings sold", "Spent on buildings"],
+  "Machines, fit-outs, deposits": ["Machines and deposits", "Spent on new places and machines"],
+  "Shares and startups": ["Money back from shares and startups", "Put into shares and startups"],
+  "Loans and credit line": ["Borrowed from the bank", "Debt paid back to the bank"],
+};
+/** Without this, cash can drop by millions in a week with a profit, and nobody says why. */
+function cashOf(s: GameState, r: Omit<WeekReport, "digest">): Reason[] {
+  const g = r.group ?? r, big = Math.max(5_000_00, Math.abs(g.cashStart) * 0.15), cfo = s.executives?.cfo;
+  return (g.cashFlow ?? []).filter((l) => CASH_TEXT[l.label] && Math.abs(l.amount) >= big).map((l) => ({
+    amount: l.amount,
+    text: l.amount < 0 && l.label === "Loans and credit line" && cfo && r.news.some((k) => k.text.includes(`${cfo.name} (CFO)`) && /repaid|paid .* off/.test(k.text)) ? `Your CFO paid back debt` : CASH_TEXT[l.label]![l.amount > 0 ? 0 : 1],
+  })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
 }
 
 /** What moved the result: sales per city and new cafés, and the cost lines. Largest first, at most four. */
@@ -192,29 +211,31 @@ function marketOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
   const ex = s.exchange;
   if (!ex) return null;
   const all = Object.values(ex.companies), was = (c: ListedCo) => prev.exchange?.companies[c.id];
-  const move = (c: ListedCo) => { const p = was(c)?.price ?? c.history.at(-2) ?? c.price; return p ? c.price / p - 1 : 0; };
+  // Yesterday's price in today's shares, for a company that split them.
+  const old = (c: ListedCo) => (was(c)?.price ?? c.history.at(-2) ?? c.price) / (c.split?.week === week && was(c) ? c.split.k : 1);
+  const move = (c: ListedCo) => { const p = old(c); return p ? c.price / p - 1 : 0; };
   const bySector = new Map<string, number[]>();
   for (const c of all) bySector.set(c.sector, [...(bySector.get(c.sector) ?? []), move(c)]);
   const idx = ex.index.length > 1 ? ex.index.at(-1)! / ex.index.at(-2)! - 1 : 0;
   const why = (c: ListedCo, d: number): string => {
+    // The headline says it best, if it points the same way as the price.
+    const news = c.news.find((x) => x.week === week && (Math.abs(x.move) < 0.01 || Math.sign(x.move) === Math.sign(d) || x === c.news[0]));
+    if (news) return news.text;
+    if (c.story?.kind === "bid") return `Waits for the bid of ${c.story.data.buyer}`;
     const res = c.results.at(-1);
     if (res?.week === week) {
       const x = res.expected > 0 ? res.eps / res.expected - 1 : 0;
       return Math.abs(x) <= 0.02 ? "Quarterly profit as expected" : `${Math.sign(x) === Math.sign(d) ? "Quarterly" : `${d > 0 ? "Rose" : "Fell"} in spite of a`} profit ${pct(x)} ${x > 0 ? "above" : "below"} the forecast`;
     }
-    const vote = r.news.find((k) => k.story?.listedId === c.id && k.story.kind === "vote")?.story;
-    if (vote) return vote.headline;
     const peers = bySector.get(c.sector)!, others = (sum(peers, (x) => x) - d) / Math.max(1, peers.length - 1), name = LISTED_SECTORS[c.sector].label;
     if (peers.length > 1 && Math.sign(others) === Math.sign(d) && Math.abs(others) > 0.015) return `${name} shares ${d > 0 ? "rose" : "fell"} together`;
     if (Math.sign(idx) === Math.sign(d) && Math.abs(idx) > 0.012) return `The whole market ${d > 0 ? "rose" : "fell"}`;
-    const ago = res ? week - res.week : 99, surprise = res && res.expected > 0 ? res.eps / res.expected - 1 : 0;
-    if (ago <= 4 && Math.sign(surprise) === Math.sign(d) && Math.abs(surprise) > 0.02) return `Still ${d > 0 ? "up on its good" : "down on its weak"} results of ${n(ago, "week")} ago`;
     return "No news, just trading";
   };
   const row = (c: ListedCo): Mover => { const d = move(c); return { id: c.id, name: c.name, ticker: c.ticker, logo: c.logo, price: c.price, change: d, why: why(c, d) }; };
   const sorted = [...all].sort((a, b) => move(b) - move(a));
   const own = all.filter((c) => yourShares(s, c) > 0).map((c): OwnShares => {
-    const k = yourShares(s, c), p = was(c)?.price ?? c.price;
+    const k = yourShares(s, c), p = was(c) ? old(c) : c.price;
     return { ...row(c), value: Math.round(k * c.price), gain: Math.round(k * (c.price - p)), stake: k / c.shares, dividend: c.yourDividends - (was(c)?.yourDividends ?? 0) };
   }).sort((a, b) => b.value - a.value);
   const L = s.ownListing, p0 = prev.ownListing?.price;
@@ -242,7 +263,7 @@ function agendaOf(s: GameState): AgendaItem[] {
   for (const x of Object.values(s.restaurants ?? {})) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "dining", `${x.name} opens`, `A new restaurant in ${CITIES[x.city].name}.${x.chef ? "" : " It has no head chef yet."}`, { needsYou: !x.chef && !x.gm && !s.executives?.chro, link: { kind: "restaurant", restaurantId: x.id } });
   for (const x of Object.values(s.hotels ?? {})) if (x.works) add(done(x.works.weeksLeft), "hotel", x.status === "building" ? `${x.name} opens` : `${x.name}: ${x.works.what.toLowerCase()} ready`, `Building work in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "hotel", hotelId: x.id } });
   for (const x of Object.values(s.buildings ?? {})) {
-    if (x.works) add(done(x.works.weeksLeft), "building", `${x.name} is ready`, x.works.kind === "build" ? `The new ${x.kind === "retail" ? "building" : KINDS[x.kind].label.toLowerCase()} in ${CITIES[x.city].name} can take tenants.` : `The renovation in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "building", buildingId: x.id } });
+    if (x.works) add(done(x.works.weeksLeft), "building", x.works.kind === "build" ? `${x.name} is ready` : `${x.name} is renovated`, x.works.kind === "build" ? `The new ${x.kind === "retail" ? "building" : KINDS[x.kind].label.toLowerCase()} in ${CITIES[x.city].name} can take tenants.` : `The renovation in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "building", buildingId: x.id } });
     if (x.forSale) add(done(x.forSale.weeksLeft), "tag", `A buyer for ${x.name}`, "The sale should be signed around this week.", { link: { kind: "building", buildingId: x.id } });
   }
   for (const [id, x] of Object.entries(s.monuments?.owned ?? {}) as [LandmarkId, { works?: number; until: number }][]) {
@@ -279,7 +300,8 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (b.meeting) add(done(b.meeting.weeksLeft), "vote", `Vote for ${name}`, `${cap(n(b.meeting.decisions.length, "decision"))} on the table. After this week it goes without you.`, { needsYou: !b.autoVote, link });
     else if (!ownPrivate(s, b.companyId)) add(b.nextMeetingWeek, "vote", `Board meeting of ${name}`, b.autoVote ? "Management votes for you." : "Your vote counts.", { link });
   }
-  for (const c of Object.values(s.exchange?.companies ?? {})) if (yourShares(s, c) > 0) add(inQuarter(c.reportsAt), "chart", `${c.name} reports its results`, `The market expects ${usd(c.expectedEps * c.shares)} of profit.`, { link: { kind: "listed", listedId: c.id } });
+  // Your shares: their results, and stories that end soon.
+  for (const x of comingUp(s)) if (x.yours) add(x.week, x.icon, x.title, x.text, { link: { kind: "listed", listedId: x.listedId! } });
   if (s.ownListing) add(inQuarter(s.ownListing.reportsAt), "chart", "You report your quarter", `The market expects a profit of ${usd(s.ownListing.expectedQ)}.`, { link: { kind: "office", dept: "owners" } });
   for (const x of Object.values(s.startups ?? {})) if (x.status === "active" && x.round && (x.shareholders[s.mainCompanyId] ?? x.shareholders[s.holdingId] ?? 0) > 0) add(x.round.closesWeek, "bulb", `${x.name} closes its round`, `Last chance to put in more at a value of ${usd(x.round.preMoney)}.`, { link: { kind: "startup", startupId: x.id } });
   for (const f of Object.values(s.funds ?? {})) {
@@ -303,8 +325,6 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (x.status === "offer") add(x.expires, "handshake", `Contract offer of ${x.client}`, `${n(x.weeks, "week")} of work for your AI lab, paid per week.`, { amount: x.perWeek, needsYou: true, link: { kind: "ai" } });
     if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
   }
-  const go = s.growthOfficer;
-  if (go && (s.proposals ?? []).length < 3) add(Math.max(w, go.nextProposalWeek), "bulb", `${go.name} brings a new plan`, "A place to grow, worked out for you.", { link: { kind: "office", dept: "growth" } });
   return out.sort((a, b) => a.week - b.week || Number(!!b.needsYou) - Number(!!a.needsYou) || Math.abs(b.amount ?? 0) - Math.abs(a.amount ?? 0));
 }
 
@@ -352,13 +372,13 @@ function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
 
   const go = s.growthOfficer;
   if (go) {
-    const fresh = (s.proposals ?? []).filter((p) => p.week === week), best = [...fresh].sort((a, b) => b.estWeeklyProfit - a.estWeeklyProfit)[0], due = go.nextProposalWeek - s.week;
+    const fresh = (s.proposals ?? []).filter((p) => p.week === week), best = [...fresh].sort((a, b) => b.estWeeklyProfit - a.estWeeklyProfit)[0];
     const had = (prev.proposals ?? []).some((p) => p.week === week - 1), judgePlan = (pay: number | null | undefined): Mark => (pay == null ? 3 : pay <= 78 ? 5 : pay <= 156 ? 4 : 3);
-    const full = (s.proposals ?? []).length >= 3;
+    const full = (s.proposals ?? []).length >= MAX_OPEN_PROPOSALS;
     out.push({
       id: go.id, name: go.name, role: "growth", title: "Growth", cost: growthWeeklyCost(s, go.tier), brought: best && best.estWeeklyProfit > 0 ? best.estWeeklyProfit : null, broughtLabel: "plan, a week",
       mark: best ? judgePlan(best.estPaybackWeeks) : 3, before: go.hiredWeek < week ? (had ? judgePlan(prev.proposals.find((p) => p.week === week - 1)!.estPaybackWeeks) : 3) : null,
-      line: best ? `New plan: ${best.title ?? "a new place"}${best.estPaybackWeeks ? `, earns itself back in ${best.estPaybackWeeks > 104 ? `${Math.round(best.estPaybackWeeks / 52)} years` : `${best.estPaybackWeeks} weeks`}` : ""}` : full ? "Waits for your answer on three plans" : go.tooBig ? "Found nothing that fits your money, looks again next week" : `Looks for places, next plan ${due <= 0 ? "this week" : due === 1 ? "next week" : `in ${due} weeks`}`,
+      line: best ? `New plan: ${best.title ?? "a new place"}${best.estPaybackWeeks ? `, earns itself back in ${best.estPaybackWeeks > 104 ? `${Math.round(best.estPaybackWeeks / 52)} years` : `${best.estPaybackWeeks} weeks`}` : ""}` : full ? "Waits for your answer on the plans" : go.tooBig ? "Found nothing that fits your money, keeps looking" : "Looked around, found nothing worth your money this week",
       link: { kind: "office", dept: "growth" },
     });
   }

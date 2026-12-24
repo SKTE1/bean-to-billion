@@ -20,7 +20,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 33;
+export const SCHEMA_VERSION = 35;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -202,6 +202,7 @@ export interface LandPlot {
   address: string;
   sizeM2: number;
   price: Cents;
+  /** What it is for: "hotel" is land for hotels only; on all other land you build homes, offices or shops, and this suits it best. */
   bestUse: BestUse;
   weeksLeft: number;
 }
@@ -271,7 +272,10 @@ export interface GrowthOfficer {
   name: string;
   tier: GrowthTier;
   hiredWeek: number;
+  /** The advisor starts to look in this week. */
   nextProposalWeek: number;
+  /** Weeks in a row without a plan. */
+  quiet?: number;
   /** Kinds of plan pitched lately, so the next one looks at another part of the group. */
   recent?: ProposalKind[];
   /** Last time everything on offer was too big for the group. */
@@ -600,6 +604,10 @@ export interface Story {
   section: StorySection;
   /** 0..100: what tops the paper. */
   importance: number;
+  /** What the news did to the share price (0.05 = up 5%). */
+  move?: number;
+  /** About all shares together, not one company. */
+  market?: boolean;
   startupId?: string;
   listedId?: string;
   /** What the paper prints: board votes, sales and market moves. Anything else stays out. */

@@ -384,3 +384,34 @@ Append-only. Each entry: date, decision, why.
 - Selling what is left is no longer a switch: it only sells when that makes money.
 - Beans go to cold brew first, then your cafés, then sacks: from the most to the least money per kilo.
 - Old saves: the roastery gets the size its cold brew already used, so nobody loses sales.
+
+## v0.28.1 — Land for hotels, land to build on
+
+- Every plot is for one thing: a hotel, or homes, offices and shops. Before, any plot could be both, so the hotel page showed studios and boutiques and had two buy buttons.
+- Hotels only list hotel land, Properties only list land to build on, and a plot page shows only what fits. On the map hotel land has a violet pin.
+- Every city has about 2 hotel plots (in the three districts with most travellers) and 3 to build on. Old saves get both kinds.
+
+## v0.29.0 — An exchange where things happen
+
+**The newspaper**
+- The paper opens with news about other companies. Your own results are already at the top of the week report, and your own share price only gets a small story when it moves 9% or more. Really big news of your own (a sale, a bid, going public) can still lead.
+- Each story about a share shows what it did to the price, and the lead story has the price line of that company.
+
+**The exchange** (`engine/src/exchange.ts`, `marketNews.ts`, texts in `data/listed.ts` and `data/marketNews.ts`)
+- 63 companies in 15 sectors (was 30 in 10). Companies are sold, go under and come to the exchange, so the list changes over the years but stays about as long.
+- About a hundred kinds of company news, each only for companies it fits. Stories that take weeks (a strike, a court case, a medicine test, an open letter of an investor, doubts about the books) say when they end, never how. News about the whole economy, central banks and votes moves sectors or all shares.
+- **News is in the price the same week.** No slow climb afterwards that you could ride along with. What a company earns comes back in its results; the rest is what investors think of it (`lift`). Only hype sinks back.
+- Takeovers: a rumour, a bid, now and then a second bidder, or a no from the competition office. If it goes ahead you get the price for your shares. Nobody bids for a company you have a quarter of, and Ashford Bank stays because it can be your own bank.
+- Measured over 40 games of 8 years: all shares together rise about 8% a year, swing 16% around that, and fall 22% to 37% at the worst moment. One share swings about 40% a year. Buying after good or bad news, or holding through a story, brings a few percent at most either way; cheap shares do slightly better, as in real life.
+- The exchange has its own luck and its own numbers for meetings, so it no longer shifts the rest of the game. That is why `nextId` changed in the golden test; cash, visits, staff and rating did not.
+- The page has a News tab with the headlines and what is coming, sectors as coloured tiles, and the mood of the market. A company page shows its news and what everyone waits for.
+
+**Selling a company**
+- A player sold the property company for $32M and had $9.4M a week later: profit tax, the cash inside the company, and the CFO paying back the credit line, none of which the game said. Now a bid shows the tax, the cash that goes along and what is left. The tax is paid at the sale, also for shares and startups, and the week report lists big sums that moved without being profit.
+
+**Growth advisor**
+- One plan a month was too few now that prime spots are gone. It looks every week and brings nothing, one, two or three plans, drawn anew each week, together never more than your cash.
+
+**Renovations**
+- The list of properties only said "ready in 8 weeks" for one building, and nothing for the others. Now every building or hotel with works on says so in its own row, with the weeks to go. The card on top tells a renovation from a new building.
+- A building that is being renovated no longer asks you to look at the rent because it is partly empty: the builders are the reason.

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, applyInstant, exitStartup, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
-  tally, netWorthParts, packageOptions, type GameState, type Startup,
-} from "../src";
+  tally, netWorthParts, packageOptions, type GameState, type Startup, taxOnGain } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -90,11 +89,15 @@ describe("startup hub", () => {
     s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.1 } }]).state;
     const live = s.startups[st.id]!;
     const k = stakeIn(live, "holding");
-    const before = s.entities[s.mainCompanyId]!.ledger.cash;
+    const co = s.entities[s.mainCompanyId]!, before = co.ledger.cash, paid = co.ledger.investments;
+    const taxOf = (gross: number) => taxOnGain(structuredClone(co), gross - paid), owed = [taxOf(1_000_000_000 * k * 1.2), taxOf(1_000_000_000 * k * 1.3)];
     exitStartup(s, live, "sold", 1_000_000_000, () => {});
     // Early (seed) +20%, 10%+ stake +10% → but stake before the round closes is below 10%.
     const bonus = 0.2 + (k >= 0.1 ? 0.1 : 0);
-    expect(s.entities[s.mainCompanyId]!.ledger.cash - before).toBe(Math.round(1_000_000_000 * k * (1 + bonus)));
+    // The profit tax goes off at once, so the money that is left is really yours.
+    const tax = owed[k >= 0.1 ? 1 : 0]!;
+    expect(tax).toBeGreaterThan(0);
+    expect(Math.abs(s.entities[s.mainCompanyId]!.ledger.cash - before - (Math.round(1_000_000_000 * k * (1 + bonus)) - tax))).toBeLessThanOrEqual(2);
     expect(s.entities[s.mainCompanyId]!.ledger.investments).toBe(0);
     expect(sum(s)).toBe(0);
   });

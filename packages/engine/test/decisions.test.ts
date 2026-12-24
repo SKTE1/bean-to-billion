@@ -48,7 +48,7 @@ describe("decisions depend on the moment", () => {
     let s = withHub();
     const st = firstOpen(s);
     fund(s, 5_000_000);
-    s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: 0.15 } }]).state;
+    s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: packageOptions(st).at(-1)! } }]).state;
     const live = s.startups[st.id]!;
     live.board.meeting = null;
     openMeeting(s, live.board);
