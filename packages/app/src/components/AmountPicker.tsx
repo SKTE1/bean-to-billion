@@ -1,3 +1,4 @@
+import { Step } from "../ui/Step";
 import { usd0 } from "../lib/format";
 
 /** A round step for the − and + buttons: about a twentieth of the room, at least $1,000. */
@@ -12,9 +13,9 @@ export function AmountPicker({ label, value, min = 0, max, onChange, grain = 100
   return (
     <div className="amount">
       <div className="row between">
-        <button className="step" aria-label={`Less, ${usd0(step)}`} disabled={off || value <= min} onClick={() => put(Math.ceil(value / step - 1) * step)}>−</button>
+        <Step label={`Less, ${usd0(step)}`} disabled={off || value <= min} onStep={() => put(Math.ceil(value / step - 1) * step)}>−</Step>
         <div className="amount-now"><small>{label}</small><b>{usd0(value)}</b></div>
-        <button className="step" aria-label={`More, ${usd0(step)}`} disabled={off || value >= max} onClick={() => put(Math.floor(value / step + 1) * step)}>+</button>
+        <Step label={`More, ${usd0(step)}`} disabled={off || value >= max} onStep={() => put(Math.floor(value / step + 1) * step)}>+</Step>
       </div>
       <div className="move"><div className="move-track">
         <div className="move-fill" style={{ left: 0, width: `${f}%` }} />

@@ -1,3 +1,4 @@
+import { Step } from "../ui/Step";
 import { useState } from "react";
 import {
   CITIES, DEPARTMENTS, EXEC_INFO, TEAM_CHIEF, TEAM_LOAD, TEAM_MAX, TEAM_PAY, deptEffect, floorDeposit, floorRent, hqCity, officeCities, officeIn, execLocked, chiefPlan, teamChief, teamCost, teamLoad, teamNeed, teamNote, teamPlan, teamPower, teamRunBy,
@@ -76,9 +77,9 @@ function TeamPanel({ game, dept, city, team, onClose }: { game: GameState; dept:
         <button className="mini" onClick={() => act({ type: "setTeam", dept, city, chief: !runs })}>{runs ? "Do it myself" : "Hand over"}</button>
       </div>}
       {runs ? <p className="small muted">{people(team.size)} for {load} {dept === "finance" ? (load === 1 ? "business" : "businesses") : load === 1 ? "café" : "cafés"}{need > team.size ? `, ${people(need - team.size)} short. ${chiefPlan(game, dept, city)?.poor ? "There is no money for more people now." : `${chief!.name.split(" ")[0]} fills the gap from next week.`}` : "."}</p> : <><div className="row between">
-        <button className="step" aria-label="One person less" disabled={size <= 1} onClick={() => setSize(size - 1)}>−</button>
+        <Step label="One person less" disabled={size <= 1} onStep={() => setSize(size - 1)}>−</Step>
         <div className="amount-now"><b>{people(size)}</b><small>{need > 1 || load > 0 ? `${people(need)} can do the work of ${load} ${dept === "finance" ? (load === 1 ? "business" : "businesses") : load === 1 ? "café" : "cafés"}` : `one can look after ${TEAM_LOAD[dept]} cafés`}</small></div>
-        <button className="step" aria-label="One person more" disabled={size >= TEAM_MAX} onClick={() => setSize(size + 1)}>+</button>
+        <Step label="One person more" disabled={size >= TEAM_MAX} onStep={() => setSize(size + 1)}>+</Step>
       </div>
       <div className="seg small" role="group" aria-label="Pay">{TEAM_PAY.map((p) => <button key={p.pay} className={p.pay === pay ? "on" : ""} aria-pressed={p.pay === pay} onClick={() => setPay(p.pay)}>{p.pay < 1 ? "Below" : p.label}<small>{p.pay === 1 ? "normal" : `${p.pay > 1 ? "+" : "−"}${Math.round(Math.abs(p.pay - 1) * 100)}%`}</small></button>)}</div></>}
       <div className="team-power"><span className="row between small"><span>Power{changed && " after some weeks"}</span><b>{Math.round((changed ? plan.power : now) * 100)}%</b></span>

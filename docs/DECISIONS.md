@@ -346,3 +346,4 @@ Append-only. Each entry: date, decision, why.
 
 - **The bug.** Buying a building takes the first 20% from the whole group and moves only what is missing, so the property company often starts with an empty account. After that it had to pay the builders alone, could not, and the works stood still while the group had plenty of cash. Hotels and datacenters had the same fault.
 - **Now** the group helps with the weekly bill (`groupCovers`), without touching the credit line. Works only stop when all companies together cannot pay, and then the building, the overview and your desk say so.
+- **Hold − or + to keep going.** One tap is still one step; holding repeats it, faster and faster (`ui/Step.tsx`). It works for every − and + in the game: seats, opening hours, prices, budgets, staff. `packages/app/tools/hold.mjs` checks it with simulated touches.

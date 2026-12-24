@@ -1,3 +1,4 @@
+import { Step } from "../ui/Step";
 import { useMemo, useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
@@ -110,7 +111,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
           <MachineGrid value={fit.machine} price={(t) => Math.round(MACHINES[t].cost * Math.sqrt(ci)) * 100} onPick={(machine) => set({ machine })} />
           <div className="card">
             <div className="row between"><div><strong>Seats</strong><p className="tiny muted">Room for {max}</p></div>
-              <div className="row"><button className="step big" aria-label="Fewer seats" onClick={() => set({ seats: Math.max(0, fit.seats - 2) })}>−</button><span className="price">{fit.seats}</span><button className="step big" aria-label="More seats" onClick={() => set({ seats: Math.min(max, fit.seats + 2) })}>+</button></div></div>
+              <div className="row"><Step big label="Fewer seats" disabled={fit.seats <= 0} onStep={() => set({ seats: Math.max(0, fit.seats - 2) })}>−</Step><span className="price">{fit.seats}</span><Step big label="More seats" disabled={fit.seats >= max} onStep={() => set({ seats: Math.min(max, fit.seats + 2) })}>+</Step></div></div>
           </div>
           <div className="card">
             <strong>Beans</strong>

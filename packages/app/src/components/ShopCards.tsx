@@ -1,3 +1,4 @@
+import { Step } from "../ui/Step";
 import { useState } from "react";
 import { CITIES, FOUNDER_MAX_HOURS, founderHoursElsewhere, hiringPlan, requiredStaffHours, staffGap, staffHours, whoDoes, type Decision, type Shop, type ShopPolicy } from "@b2b/engine";
 const WHO: Record<string, string> = { you: "you", manager: "the manager", chro: "your CHRO", cmo: "your CMO" };
@@ -20,9 +21,9 @@ export function Stepper({ value, onChange, step, min, max, format = String }: {
 }) {
   return (
     <div className="row">
-      <button className="step" disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}>−</button>
+      <Step disabled={value <= min} onStep={() => onChange(Math.max(min, value - step))}>−</Step>
       <span className="price">{format(value)}</span>
-      <button className="step" disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}>+</button>
+      <Step disabled={value >= max} onStep={() => onChange(Math.min(max, value + step))}>+</Step>
     </div>
   );
 }

@@ -140,7 +140,7 @@ button.card.plain { background: var(--surface); padding: 14px; }
 .mini.grow { flex: 1; }
 .link { background: none; border: 0; color: var(--accent-ink); font: inherit; font-weight: 650; min-height: 44px; padding: 0 4px; }
 .icon-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--surface); color: var(--text); font: inherit; font-size: 20px; font-weight: 700; display: grid; place-items: center; padding: 0; line-height: 1; box-shadow: var(--shadow); }
-.step { position: relative; width: 38px; height: 38px; flex: 0 0 auto; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); font: 700 20px/1 var(--round); display: inline-grid; place-items: center; padding: 0; }
+.step { position: relative; width: 38px; height: 38px; flex: 0 0 auto; border-radius: 50%; border: 0; background: var(--surface-2); color: var(--text); font: 700 20px/1 var(--round); display: inline-grid; place-items: center; padding: 0; touch-action: manipulation; -webkit-touch-callout: none; }
 .step:disabled { opacity: .4; }
 .price { min-width: 58px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .toggle { position: relative; flex: 0 0 auto; width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 0; background: color-mix(in srgb, var(--text) 20%, var(--surface)); }
