@@ -17,3 +17,4 @@ Claude-Session: https://claude.ai/code/session_01UxzeNLKfxR9voBHWQB41bY
 Done = `node tools/check.mjs plan city` passes, everything committed, and these pictures in the show folder you were given: day.png and night.png (first screen, 390 × 844, dpr 2), map.png (1300 × 900, zoom 0.42, dpr 1), detail.png (800 × 800, best monument, zoom 1.2). Report in at most 80 words: done, still weak.
 
 Learned from the finished cities: big halls next to the main monument look plain, so avoid large hall lots on the first screen; keep `generate()` fast from the start (measure it; Paris and London ended at 260 ms because of costly custom work on lots and curves); lit monuments should not look flat at night. A commit called "Work in progress" on your branch is the lead's backup of your own files: fine, carry on.
+Also: the plan tests check that no bridge ends in the water. Keep the main sights inside the middle 80 % of the first screen's width (390 px).
