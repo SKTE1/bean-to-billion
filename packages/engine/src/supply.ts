@@ -5,7 +5,7 @@ import { BEAN_TIERS } from "./data/menu";
 import { monthOf } from "./calendar";
 import { expense, post } from "./ledger";
 import { researched } from "./research";
-import { ROAST_SIZE } from "./roastery";
+import { ROAST_SIZE, roasteryWeek } from "./roastery";
 import type { Account, BeanTier, CityId, Entity, GameState, NewsItem, Origin, Plantation } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"]) => void;
@@ -67,13 +67,43 @@ export function sellPlantation(s: GameState, co: Entity, farmId: string): string
   return null;
 }
 
+/** Once a year, in the month of the country, and never in the first half year. */
+const harvestDue = (f: Plantation, week: number): boolean =>
+  monthOf(week) === ORIGINS[f.origin].harvestMonth && (f.lastHarvestWeek === null || week - f.lastHarvestWeek >= 40) && week - f.boughtWeek >= 26;
+/** The week this farm harvests next; `from` itself counts. */
+export function nextHarvestWeek(f: Plantation, from: number): number {
+  let w = from;
+  while (!harvestDue(f, w)) w++;
+  return w;
+}
+
+export interface FarmOutlook {
+  /** Green beans of your own farms that wait for the roastery, and for how many weeks that is enough. */
+  stockKg: number; stockWeeks: number;
+  /** Green beans a year: what your farms bring in normal weather, and what the roastery uses as it runs now. */
+  growKg: number; needKg: number;
+  /** The part of your roast that your farms can cover, 0..1. */
+  share: number;
+  next: { week: number; kg: number; origins: Origin[] } | null;
+}
+/** Do your farms bring enough for your roastery, and when do new beans come in? */
+export function farmOutlook(s: GameState): FarmOutlook {
+  const { farms, roastery: r, greenKg } = s.supply, bring = (f: Plantation) => f.hectares * ORIGINS[f.origin].yieldKgHa;
+  const w = r ? roasteryWeek(s, r) : null, perWeek = w ? (w.bottlesKg + w.cafesKg + w.soldKg) * ROAST_LOSS : 0;
+  const growKg = farms.reduce((a, f) => a + bring(f), 0), needKg = perWeek * 52;
+  const due = farms.map((f) => ({ f, week: nextHarvestWeek(f, s.week) })), week = Math.min(...due.map((d) => d.week)), first = due.filter((d) => d.week === week);
+  return {
+    stockKg: greenKg, stockWeeks: perWeek > 0 ? Math.floor(greenKg / perWeek) : 0, growKg, needKg, share: needKg > 0 ? Math.min(1, growKg / needKg) : 0,
+    next: first.length ? { week, kg: first.reduce((a, d) => a + bring(d.f), 0), origins: [...new Set(first.map((d) => d.f.origin))] } : null,
+  };
+}
+
 /** Farms cost money every week and harvest once a year — weather decides how much. */
 export function runFarms(s: GameState, co: Entity, weekPnl: Partial<Record<Account, Cents>>, say: Say): void {
   for (const f of s.supply.farms) {
     const o = ORIGINS[f.origin];
     expense(co, "cogs", farmOpexWeek(f.origin), weekPnl);
-    const month = monthOf(s.week);
-    if (month !== o.harvestMonth || (f.lastHarvestWeek !== null && s.week - f.lastHarvestWeek < 40) || s.week - f.boughtWeek < 26) continue;
+    if (!harvestDue(f, s.week)) continue;
     const rng = Rng.fromSeed(s.seed, `harvest:${f.id}:${s.week}`);
     const shock = worldBeanMod(s) > 1.2 ? 0.6 : 1;
     const weather = rng.range(f.origin === "ethiopia" ? 0.6 : 0.75, 1.2) * shock;

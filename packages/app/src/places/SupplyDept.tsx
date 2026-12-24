@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
-  CITIES, FARM_HA, FIRST_LEVELS, ORIGINS, ORIGIN_IDS, ROAST_SIZE, farmOpexWeek, farmPrice, greenPrice, researched,
-  roasteryBuildCost, roasteryDemandKg, roasteryWeek, type CityId, type Origin,
+  CITIES, FARM_HA, FIRST_LEVELS, ORIGINS, ORIGIN_IDS, ROAST_SIZE, farmOpexWeek, farmOutlook, farmPrice, greenPrice, monthOf, nextHarvestWeek, researched,
+  roasteryBuildCost, roasteryDemandKg, roasteryWeek, type CityId, type GameState, type Origin,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon, IconTile } from "../ui/Icon";
@@ -12,6 +12,9 @@ import { KV, Locked, Section, weeks } from "./office/parts";
 import { RoasteryCards, kg, perKg } from "./office/RoasteryCards";
 
 const tons = (n: number) => `${(n / 1000).toFixed(1)} t`;
+const wholeTons = (n: number) => `${Math.round(n / 1000).toLocaleString("en-US")} t`;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthName = (week: number) => MONTHS[monthOf(week)]!;
 
 /** Supply: your coffee from the farm to the cup, and which steps are your own. */
 export function SupplyDept() {
@@ -47,19 +50,39 @@ export function SupplyDept() {
         <div className="wr-card"><div className="of-cost">
           <div className="of-share own"><span>A kilo from a supplier</span><b>{perKg(would.buyPerKg)}</b><i style={{ width: "100%", background: "var(--caramel)" }} /></div>
           <div className="of-share own"><span>{r ? "A kilo from your roastery" : "A kilo you roast yourself"}</span><b className="pos">{perKg(would.roastPerKg)}</b><i style={{ width: `${Math.min(100, (would.roastPerKg / would.buyPerKg) * 100)}%` }} /></div>
-          <small className="muted">Every kilo for your cafés saves you about {perKg(Math.max(0, would.buyPerKg - would.roastPerKg))}.{!!sup?.greenKg && <> You have {tons(sup.greenKg)} of green beans from your own farms.</>}</small>
+          <small className="muted">Every kilo for your cafés saves you about {perKg(Math.max(0, would.buyPerKg - would.roastPerKg))}.</small>
         </div></div>
       </Section>
 
       <Section title="Coffee farms" note={farms.length ? `${farms.length * FARM_HA} hectares` : undefined} i={4}>
         {!canFarm && <Locked text={<>Learn <b>Direct trade</b> in the lab first.</>} action="Go to R&D" onClick={lab} />}
+        {farms.length > 0 && <OwnBeans game={game} />}
         {farms.length > 0 && <div className="wr-card">{farms.map((f) => { const o = ORIGINS[f.origin]; return (
-          <div key={f.id} className="wr-row"><span className="wr-flag">{o.flag}</span><span className="wr-mid"><b>{o.label}, {f.hectares} ha</b><small>{f.lastHarvestWeek === null ? `First harvest in month ${o.harvestMonth + 1}` : `Last harvest ${tons(f.lastHarvestKg)}`}, {usd0(farmOpexWeek(f.origin))} a week</small></span>
+          <div key={f.id} className="wr-row"><span className="wr-flag">{o.flag}</span><span className="wr-mid"><b>{o.label}, {f.hectares} ha</b><small>{f.lastHarvestWeek === null ? `First harvest in ${monthName(nextHarvestWeek(f, game.week))}` : `Last harvest ${tons(f.lastHarvestKg)}`}, {usd0(farmOpexWeek(f.origin))} a week</small></span>
             <button className="mini" onClick={() => { if (confirm(`Sell the ${o.label} farm for 85% of what you paid?`)) act({ type: "sellPlantation", farmId: f.id }); }}>Sell</button></div>
         ); })}</div>}
         {canFarm && <BuyFarm roastery={!!r} cash={cash} />}
       </Section>
     </section>
+  );
+}
+
+/** Do your farms bring enough, what is left of the last harvest, and when does the next one come? */
+function OwnBeans({ game }: { game: GameState }) {
+  const o = farmOutlook(game), r = !!game.supply.roastery && o.needKg > 0, buy = Math.max(0, o.needKg - o.growKg), wait = o.next ? o.next.week - game.week : 0;
+  const pct = o.share >= 1 ? 100 : Math.min(99, Math.round(o.share * 100));
+  return (
+    <div className="wr-card ro-beans fa-own">
+      {r && <>
+        <div className="fa-head"><b>{pct}%</b><span>{pct >= 100 ? "of your roast can come from your own farms" : "of your roast can come from your own farms. The rest is bought."}</span></div>
+        <div className="ro-bar" role="img" aria-label={`Your farms ${wholeTons(Math.min(o.growKg, o.needKg))}, bought ${wholeTons(buy)}`}><i className="c-own" style={{ flexGrow: o.share }} />{buy > o.needKg * 0.005 && <i className="c-buy" style={{ flexGrow: 1 - o.share }} />}</div>
+        <div className="ro-row"><i className="ro-dot c-own" /><span className="wr-mid"><b>Your farms</b><small>in a year with normal weather</small></span><b>{wholeTons(o.growKg)}</b></div>
+        {buy > o.needKg * 0.005 ? <div className="ro-row"><i className="ro-dot c-buy" /><span className="wr-mid"><b>Bought</b><small>your roastery uses {wholeTons(o.needKg)} a year</small></span><b>{wholeTons(buy)}</b></div>
+          : <div className="ro-row"><Icon name="roastery" size={18} /><span className="wr-mid"><b>Your roastery uses</b><small>what it can't store is sold at the farm</small></span><b>{wholeTons(o.needKg)}</b></div>}
+        <div className="ro-row"><Icon name="beans" size={18} /><span className="wr-mid"><b>In stock now</b><small>{o.stockKg < 1 ? "used up, so you buy all your beans" : o.stockWeeks < 1 ? "enough for less than a week" : `enough for about ${weeks(o.stockWeeks)}`}</small></span><b>{o.stockKg < 1 ? "0 t" : tons(o.stockKg)}</b></div>
+      </>}
+      {o.next && <div className="ro-row"><Icon name="farm" size={18} /><span className="wr-mid"><b>Next harvest</b><small>{o.next.origins.map((x) => ORIGINS[x].label).join(" and ")}, about {wholeTons(o.next.kg)}</small></span><b>{wait < 1 ? "this week" : <>{monthName(o.next.week)}<small className="fa-wait">in {weeks(wait)}</small></>}</b></div>}
+    </div>
   );
 }
 

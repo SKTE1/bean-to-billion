@@ -446,3 +446,8 @@ Append-only. Each entry: date, decision, why.
 **On the exchange**
 - No private investors any more: whoever wants a part buys shares there. Open offers lapse on the first day. Investors who came in earlier stay, and you can still buy them out.
 - The board item "Raise money" no longer invites investors; it is about a bank loan. It could take that loan when you did not answer; without an answer nothing is borrowed now.
+
+## v0.30.2 — Your own beans
+
+- The page Supply showed farms in tonnes a harvest and the roastery in kilos a week, so nobody could see if the farms were enough. A card above the farms now compares both per year: what your farms bring, what is bought, what is left in stock and for how long, and when the next harvest comes (`farmOutlook`).
+- `harvestDue` holds the rule for a harvest once; the week itself and the forecast both use it, so the date on the card is the date it happens. The amount is for normal weather.
