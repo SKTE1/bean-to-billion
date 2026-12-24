@@ -29,3 +29,5 @@ Baseline balance (Lisbon): scratchpad/balance_base_lisbon.txt  (y3 $2.7M, y5 $64
 
 STATE Dec 23 evening: merged and pushed: New York, Brussels (parks fixed), life (light, traffic, bridges). User asked to pause for the limit and restart Dec 24 02:10 Europe/Brussels (scheduled). Low effort, two agents at a time. Osaka in progress: agent af466269736ece130.
 Drafts, uncommitted, in worktrees: models, map, theme (stopped agents, see list above); London first layout is merged.
+Dec 24 night: merged and pushed: Osaka, Paris. Running: London (a4a19365f0e38b0b7), Madrid (a2b055e865a67ea55). Next: Lisbon, Sydney, Dubai, Los Angeles. Shared improvement to do: large halls look plain and generic (Osaka, Paris); generate() slow for Paris (260 ms).
+London merged and pushed. Running: Madrid (a2b055e865a67ea55), Sydney (a0b1780b271d858ea). Next: Lisbon, Dubai, Los Angeles.
