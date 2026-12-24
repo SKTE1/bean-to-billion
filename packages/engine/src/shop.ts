@@ -15,7 +15,7 @@ import { runDailyStock } from "./duties";
 import { beanCostPerG } from "./supply";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
-import { sightsFactor } from "./monuments";
+import { crowdMix, sightsFactor } from "./monuments";
 import { lookDemand } from "./looks";
 import type {
   Account, CityId, DistrictState, Entity, GameState, MenuItemId, SegmentId, Shop, ShopKpis, Stock,
@@ -174,12 +174,13 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
   const passers = passersPerDay(state, shop);
   const culture = 0.7 + 0.4 * city.coffeeCulture;
+  const mix = crowdMix(state, shop, tmpl.segmentMix);
 
   const weekdayVisits: Record<SegmentId, number> = { students: 0, office: 0, tourists: 0, snobs: 0, families: 0 };
   const weekendVisits: Record<SegmentId, number> = { ...weekdayVisits };
   for (const s of SEGMENT_IDS) {
     const seg = SEGMENTS[s];
-    const occasionsPerDay = passers * tmpl.segmentMix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
+    const occasionsPerDay = passers * mix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);

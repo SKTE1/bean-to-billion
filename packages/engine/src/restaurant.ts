@@ -5,6 +5,7 @@ import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES } from "./data/districts";
 import { SEGMENT_IDS } from "./data/segments";
 import { passersPerDay, seasonFactor } from "./shop";
+import { crowdMix } from "./monuments";
 import { economyDemand } from "./economy";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
@@ -400,11 +401,11 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
   const q = restaurantQuality(r);
   const amb = DECORS[r.decor].ambiance;
   const fit = CUISINES[r.cuisine].fit[r.city] ?? 1;
-  const passers = passersPerDay(s, r);
+  const passers = passersPerDay(s, r), mix = crowdMix(s, r, tmpl.segmentMix);
   const wealth = r.concept === "fine" ? 0.4 + city.purchasingPower : r.concept === "brasserie" ? 0.7 + 0.4 * city.purchasingPower : 1;
   let total = 0;
   for (const seg of SEGMENT_IDS) {
-    const occ = passers * tmpl.segmentMix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
+    const occ = passers * mix[seg] * (service === "lunch" ? LUNCH_RATE * (seg === "office" ? 1.6 : 0.8) : DINNER_RATE * (seg === "office" ? 0.5 : 1.1));
     const u = 2.4 * (q - 0.55) + 1.2 * (amb - 0.55) - c.priceSens * (seg === "snobs" ? 0.5 : seg === "students" ? 1.6 : 1) * 2 * Math.log(r.priceLevel)
       + (r.reviewCount > 10 ? 0.6 * (r.rating - 3.8) : 0) + 0.35 * r.guideStars + (r.chef?.fame ?? 0);
     const share = Math.exp(u) / (Math.exp(u) + RIVALS);

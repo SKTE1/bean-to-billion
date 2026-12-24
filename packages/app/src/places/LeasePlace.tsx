@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   BEAN_TIERS, CITIES, DECOR, DISTRICT_TEMPLATES, INSIDE, MACHINES, OUTSIDE, RESTAURANT_MIN_M2, SEGMENTS, chainStoresIn, defaultLook, forecastShop, insideStyle,
-  maxSeats, monumentsIn, openingCost, outsideStyle, passersPerDay, rivalCount, styleFit,
+  maxSeats, openingCost, outsideStyle, passersPerDay, rivalCount, styleFit,
   type BeanTier, type CafeLook, type DecorTier, type Decision, type Fitout, type Listing, type SegmentId, type StyleDef,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -12,7 +12,7 @@ import { MachineGrid, StyleGrid } from "../components/StylePicker";
 import { Stage } from "../components/Stage";
 import { BuildShow } from "../components/BuildShow";
 import { coverShortfall } from "../lib/group";
-import { sightsNear } from "../lib/sights";
+import { SightNote } from "../components/SightNote";
 import { Icon } from "../ui/Icon";
 
 type Fit = Fitout & { look: CafeLook };
@@ -43,7 +43,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
   const forecast = useMemo(() => (step === 0 || step === 4 ? forecastShop(game, listing, fit) : null), [game, listing, fit, step]);
   // Money elsewhere in the group (restaurants, hotels, credit line) can cover the gap in one tap.
   const cover = affordable ? null : coverShortfall(game, cost.grandTotal - cash);
-  const passers = Math.round(passersPerDay(game, listing)), chains = chainStoresIn(game, d.id).reduce((a, x) => a + x.count, 0), sights = useMemo(() => sightsNear(listing), [listing]);
+  const passers = Math.round(passersPerDay(game, listing)), chains = chainStoresIn(game, d.id).reduce((a, x) => a + x.count, 0);
   const last = Object.values(game.shops).filter((x) => x.ownerId === company.id && x.status !== "closed").at(-1);
 
   const surprise = () => {
@@ -86,7 +86,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
             <strong>Who walks here</strong>
             {(Object.entries(tmpl.segmentMix) as [SegmentId, number][]).sort((a, b) => b[1] - a[1]).map(([k, v]) => <div key={k} className="mix"><span>{SEGMENTS[k].label.replace("snobs", "lovers")}</span><i><u style={{ width: pct(v / 0.7) }} /></i><b>{pct(v)}</b></div>)}
           </div>
-          {sights.length > 0 && <div className="card"><strong>Sights nearby</strong>{sights.map((x) => <div key={x.id} className="row between small"><span className="row"><Icon name="monument" size={16} />{monumentsIn(listing.city).find((m) => m.id === x.id)?.name}</span><span className="muted">{x.minutes} min walk</span></div>)}</div>}
+          <SightNote spot={listing} note="Tourists walk past; the rent already counts it in part" />
           {forecast && <div className="card"><strong>What to expect</strong><p className="small">A café of normal size gets about <b>{forecast.steadyVisitsPerDay}</b> guests a day after a year and {forecast.steadyProfit >= 0 ? "earns" : "loses"} <b className={forecast.steadyProfit >= 0 ? "pos" : "neg"}>{usd0(Math.abs(forecast.steadyProfit))}</b> a week.</p></div>}
           <div className="quick">
             <button className="btn" onClick={surprise}><span className="row"><Icon name="spark" size={18} />Surprise me</span></button>

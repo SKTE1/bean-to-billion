@@ -5,6 +5,7 @@ import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
 import { economyDemand } from "./economy";
 import { annuityWeeklyPayment, loanRate } from "./finance";
+import { monumentsValue, sightsRent } from "./monuments";
 import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, SegmentId, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -178,19 +179,21 @@ const fitOf = (s: GameState, b: Pick<Building, "districtId" | "kind">) =>
   b.kind === "retail" ? 0.8 : FIT[s.districts[b.districtId]?.kind ?? "residential"][b.kind];
 
 /** Going rent per lettable m² per month (dollars) for a kind and tier in a district. */
-export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules" | "layout"> & { id?: string; floors?: number }): number {
+export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules" | "layout"> & { id?: string; floors?: number; lot?: string }): number {
   const c = CITIES[b.city];
   const d = s.districts[b.districtId];
   const base = b.kind === "retail" ? c.retailRentM2Month : c.retailRentM2Month * KINDS[b.kind].rentVsRetail;
   const mods = b.modules.reduce((a, m) => a + MODULES[m].rent, 0);
-  if (b.kind === "retail") return base * (d?.rentMultiplier ?? 1) * TIERS[b.tier].rent * (0.8 + 0.25 * fitOf(s, b)) * (1 + mods);
+  // Shops feel a famous sight nearby most, homes and offices a little.
+  const sight = 1 + (sightsRent(s, b) - 1) * (b.kind === "retail" || b.kind === "mall" ? 1 : 0.4);
+  if (b.kind === "retail") return sight * base * (d?.rentMultiplier ?? 1) * TIERS[b.tier].rent * (0.8 + 0.25 * fitOf(s, b)) * (1 + mods);
   const lay = layoutOf(b)!;
   const dem = demandFor(s, b.districtId, b.kind, lay, b.id).score;
   // Homes and offices vary less from district to district than shop rents do.
   const local = Math.pow(d?.rentMultiplier ?? 1, b.kind === "residential" ? 0.3 : b.kind === "office" ? 0.5 : 0.8);
   // Shoppers thin out on each floor up.
   const upstairs = b.kind === "mall" && b.floors ? Array.from({ length: b.floors }, (_, i) => Math.pow(0.85, i)).reduce((a, x) => a + x, 0) / b.floors : 1;
-  return base * local * upstairs * TIERS[b.tier].rent * LAYOUTS[lay].rent * (0.7 + 0.3 * Math.min(1.4, dem)) * (1 + mods);
+  return sight * base * local * upstairs * TIERS[b.tier].rent * LAYOUTS[lay].rent * (0.7 + 0.3 * Math.min(1.4, dem)) * (1 + mods);
 }
 
 /** Rent the whole building would bring in a week, fully let. */
@@ -240,10 +243,10 @@ export function designCost(city: CityId, landM2: number, d: Design) {
  * depreciation, tax, profit), how long it takes to pay back, and the
  * cumulative cash over 12 years: building, letting up, then running.
  */
-export function designForecast(s: GameState, plot: { city: CityId; districtId: string; sizeM2: number; price?: Cents }, d: Design) {
+export function designForecast(s: GameState, plot: { city: CityId; districtId: string; lot?: string; sizeM2: number; price?: Cents }, d: Design) {
   const cost = designCost(plot.city, plot.sizeM2, d);
   const layout = d.layout ?? layoutOf({ kind: d.kind, layout: undefined })!;
-  const b = { ...blank(), city: plot.city, districtId: plot.districtId, kind: d.kind, tier: d.tier, modules: d.modules, layout, floors: d.floors, m2: cost.m2, buildCost: cost.total, landCost: plot.price ?? 0, rentLevel: 1, agent: true } as Building;
+  const b = { ...blank(), city: plot.city, districtId: plot.districtId, lot: plot.lot, kind: d.kind, tier: d.tier, modules: d.modules, layout, floors: d.floors, m2: cost.m2, buildCost: cost.total, landCost: plot.price ?? 0, rentLevel: 1, agent: true } as Building;
   const demand = demandFor(s, plot.districtId, d.kind, layout);
   const occ = targetOccupancy(s, b);
   const potential = potentialRentWeek(s, b) * 52;
@@ -274,7 +277,7 @@ export function designForecast(s: GameState, plot: { city: CityId; districtId: s
 
 /** What an existing building on the market earns a year once you own it (at today's rents and occupancy). */
 export function listingForecast(s: GameState, l: BuildingListing) {
-  const b = { ...blank(), city: l.city, districtId: l.districtId, kind: l.kind, tier: l.tier, modules: l.modules, layout: l.layout, floors: l.floors, m2: l.m2, landM2: l.landM2, occupancy: l.occupancy, status: "let", rentLevel: 1, agent: true } as Building;
+  const b = { ...blank(), city: l.city, districtId: l.districtId, lot: l.lot, kind: l.kind, tier: l.tier, modules: l.modules, layout: l.layout, floors: l.floors, m2: l.m2, landM2: l.landM2, occupancy: l.occupancy, status: "let", rentLevel: 1, agent: true } as Building;
   const potential = potentialRentWeek(s, b) * 52;
   const occ = Math.max(l.occupancy, targetOccupancy(s, b) * 0.9);
   const rent = potential * occ;
@@ -315,11 +318,11 @@ export function buildingValue(s: GameState, b: Building): Cents {
 
 export const securedDebt = (e: Entity): Cents => e.loans.reduce((a, l) => a + (l.secured ? l.balance : 0), 0);
 
-/** The property company: buildings and land at value, plus cash, minus debt. */
+/** The property company: buildings, land and monuments at value, plus cash, minus debt. */
 export function propertyValue(s: GameState): Cents {
   const e = propertyCo(s);
   if (!e) return 0;
-  const v = buildings(s).reduce((a, b) => a + buildingValue(s, b), 0);
+  const v = buildings(s).reduce((a, b) => a + buildingValue(s, b), 0) + monumentsValue(s);
   const debt = e.loans.reduce((a, l) => a + l.balance, 0) + (e.creditLine?.drawn ?? 0);
   return Math.max(0, v + e.ledger.cash - debt);
 }

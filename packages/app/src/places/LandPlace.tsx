@@ -4,6 +4,7 @@ import { KINDS, LAYOUTS, LAYOUTS_FOR, TRANSFER_TAX, demandFor, designForecast, p
 import { DemandCard } from "./PropertyPlace";
 import { BuyHotelLand, HotelIdea } from "./HotelPlace";
 import { PlaceFrame } from "../components/PlaceFrame";
+import { SightNote } from "../components/SightNote";
 import { usd0 } from "../lib/format";
 
 export const USE_INFO: Record<BestUse, { label: string; icon: string; why: string }> = {
@@ -32,6 +33,7 @@ export function PlotPlace({ plotId }: { plotId: string }) {
     <PlaceFrame title={plot.address} subtitle={`${d.name} · ${plot.sizeM2.toLocaleString("en-US")} m² of land`} icon="🏗️"
       footer={<div className="stack" style={{ gap: 8 }}><BuyLand plotId={plot.id} price={plot.price} /><BuyHotelLand plot={plot} /></div>}>
       <section className="stack">
+        <SightNote spot={plot} note="Shops here can ask more rent, homes and offices a little" />
         <QuickIdeas plot={plot} />
         <HotelIdea plot={plot} />
         <div className="card">
