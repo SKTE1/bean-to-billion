@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, applyInstant, buildStartupDecision, exitStartup, inboxItems, openMeeting, packagePrice, post, proRataPrice, resolveWeek, score, stakeIn, startupSeats, startupStakes, startupValue,
-  tally, netWorthParts, packageOptions, type GameState, type Startup, taxOnGain } from "../src";
+  tally, netWorthParts, packageOptions, packagesLeft, startupsForSale, type GameState, type Startup, taxOnGain } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -15,6 +15,30 @@ function withHub(): GameState {
 const firstOpen = (s: GameState) => Object.values(s.startups).find((x) => x.round)!;
 
 describe("startup hub", () => {
+  it("calls you while a startup still has shares for sale", () => {
+    let s = withHub();
+    fund(s, 50_000_000);
+    const st = firstOpen(s), calls = () => startupsForSale(s).some((x) => x.id === st.id), take = (pct: number) => { s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct } }]).state; };
+    s.startups[st.id]!.round!.raise = s.startups[st.id]!.round!.preMoney; // room for both packages
+    const [one, two] = packageOptions(st) as [number, number];
+    expect(startupsForSale(s).length).toBe(Object.values(s.startups).filter((x) => x.round).length);
+    take(one);
+    expect(packagesLeft(s.startups[st.id]!)).toEqual([two]);
+    expect(calls()).toBe(true); // one of the two is still there
+    take(two);
+    expect(calls()).toBe(false);
+    // A full round has nothing left, whatever you did not take.
+    const other = Object.values(s.startups).find((x) => x.round && x.id !== st.id)!;
+    other.round!.youPaid = other.round!.raise;
+    expect(packagesLeft(other)).toEqual([]);
+    // No round, no call; and no call at all when you cannot pay for a single package.
+    s = withHub();
+    fund(s, 50_000_000);
+    expect(startupsForSale(s).length).toBeGreaterThan(0);
+    fund(s, -50_000_000 - s.entities[s.mainCompanyId]!.ledger.cash / 100);
+    expect(startupsForSale(s)).toEqual([]);
+  });
+
   it("demo day brings startups with open seed rounds", () => {
     const s = withHub();
     const list = Object.values(s.startups);

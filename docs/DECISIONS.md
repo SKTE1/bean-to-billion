@@ -526,3 +526,10 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **One clean-up** (`tidy.ts`, `GameState.tidy`). When a game from before 0.32.2 is opened for the first time (schema 39), the advisor lists the places that had better close: per street the worst one goes first, then the rest is worked out again, until closing brings less than $250 a week. You choose per place. Your answer, or half a year, ends it for good; new games never get it.
 - **Closing from this list is free**: the deposit and the book value of the fit-out come back, because the advice was the game's own mistake. Closing a restaurant from its own page still costs both.
 - A café that closes leaves `state.shops` altogether (stock written off, its events, effects and job offers gone); there was no way to close one before, and still is none outside this list.
+
+## v0.32.3 — The startup hub calls you
+
+- The red number on the startup hub (map and list of places) now counts startups with a share package you have not taken, next to board meetings that wait for you. One of two packages taken still counts; it goes when you have both, when the round is full or when it closes. It also counts later rounds of startups you hold.
+- It stays quiet while the group cannot pay for a single package: a call you can do nothing with is noise.
+- In the hub, startups with shares left stand on top and the tab says how many there are.
+- On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
