@@ -243,6 +243,11 @@ export const packagePrice = (r: Round, pct: number): Cents => Math.round(postMon
 export const roundLeft = (r: Round): Cents => Math.max(0, r.raise - r.youPaid);
 /** What you pay for a package now: when less than that is left, you buy the rest of the round. */
 export const packageNow = (r: Round, pct: number): Cents => Math.min(packagePrice(r, pct), roundLeft(r));
+/** The packages of the open round that you have not taken yet; none when the round is full. */
+export const packagesLeft = (st: Startup): number[] =>
+  st.status === "active" && st.round && roundLeft(st.round) > 0 ? packageOptions(st).filter((p) => !st.round!.packages.includes(p)) : [];
+/** The startups the hub calls you for: shares still for sale, whether you have the money now or not. */
+export const startupsForSale = (s: GameState): Startup[] => Object.values(s.startups ?? {}).filter((st) => packagesLeft(st).length > 0);
 /** Cost to keep your current stake through this round (×2 if you lead). */
 export function proRataPrice(s: GameState, st: Startup, mult = 1): Cents {
   const r = st.round;

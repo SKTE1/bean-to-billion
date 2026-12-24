@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { groupMoney, waitsForYou } from "@b2b/engine";
 import {
-  DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
+  DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, packagesLeft, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
   score, stakeIn, startupSeats, startupStakes, startupValue, weekToDate, type MeterId, type Startup, type StartupSector,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -72,7 +72,9 @@ const END = { bust: "Shut down", sold: "Sold", listed: "On the exchange" } as Re
 export function HubPlace() {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), act = useApp((s) => s.act), stakes = startupStakes(game), [tab, setTab] = useState<"rounds" | "yours">("rounds");
   const wallet = groupMoney(game), demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week), demo = demoIn ? `Next pitch day in ${plural(demoIn, "week")}` : "Pitch day is this week";
-  const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round).sort((a, b) => a.round!.closesWeek - b.round!.closesWeek);
+  const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round)
+    // Shares still for sale first, then the rounds that close soonest.
+    .sort((a, b) => Number(packagesLeft(b).length > 0) - Number(packagesLeft(a).length > 0) || a.round!.closesWeek - b.round!.closesWeek), left = rounds.filter((x) => packagesLeft(x).length > 0).length;
   const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => waitsForYou(x.st.board)), held = live.reduce((a, x) => a + x.value, 0);
   const poor = live.filter(({ st }) => netBurn(st) > 0 && runwayWeeks(st) < 12).sort((a, b) => runwayWeeks(a.st) - runwayWeeks(b.st))[0];
   // Soonest board meeting first; those without a seat last.
@@ -82,7 +84,7 @@ export function HubPlace() {
   return (
     <PlaceFrame title="Startup hub" subtitle={`${usdShort(wallet)} to invest · ${demo.toLowerCase()}`} icon="hub">
       {stakes.length > 0 && <Glance tone="violet" items={[{ label: "Your startups", value: usdShort(held), sub: `${live.length} running` }, { label: "Put in", value: usdShort(game.hub?.invested ?? 0), sub: "so far" }, { label: "Paid out", value: usdShort(game.hub?.returned ?? 0), sub: "when sold or listed" }]} />}
-      <Tabs value={tab} onPick={setTab} options={[["rounds", "Looking for money", rounds.length], ["yours", "Yours", waiting.length ? `${plural(waiting.length, "meeting")}` : live.length]]} />
+      <Tabs value={tab} onPick={setTab} options={[["rounds", "Looking for money", left ? `${left} with shares left` : rounds.length], ["yours", "Yours", waiting.length ? `${plural(waiting.length, "meeting")}` : live.length]]} />
       {tab === "rounds" ? <section className="stack">
         {!stakes.length && <p className="small muted">Buy a part of a young company. When it is sold or goes to the exchange, your part pays out; until then the money is locked, and some never make it.</p>}
         {rounds.map((st) => <RoundCard key={st.id} st={st} />)}

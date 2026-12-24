@@ -104,7 +104,10 @@ export const DISTRICT_ZOOM = FAR;
 export const rankOf = (p: MapPin): number =>
   (p.badge ? 45 : 0) + (p.own ? 25 : 0) + ({ mine: 100, sight: 66, site: 92, rent: p.prime ? 60 : 50, buy: 48, land: 44, rival: 10 })[p.kind];
 
-interface Box { x0: number; y0: number; x1: number; y1: number; of: Shown | null }
+/** `part`: a piece that sticks out of a marker (its pole, its red number), not the sign itself. */
+interface Box { x0: number; y0: number; x1: number; y1: number; of: Shown | null; part?: true }
+/** The red number on the corner of a sign, as in map.css: nobody may cover it. */
+const badgeOn = (b: Box): Box => ({ x0: b.x1 - 12, x1: b.x1 + 8, y0: b.y0 - 8, y1: b.y0 + 11, of: b.of, part: true });
 const GAP = 4;
 const meet = (a: Box, b: Box) => a.x0 < b.x1 + GAP && b.x0 < a.x1 + GAP && a.y0 < b.y1 + GAP && b.y0 < a.y1 + GAP;
 
@@ -119,7 +122,8 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
   // Only a dot: what is yours next to another choice, and your many places from afar.
   const quiet = (p: MapPin) => (filter === "all" ? far && p.kind === "mine" && mine > FEW : !inFilter(p, filter));
   const sites = marks.filter((m) => m.pin.kind === "site").map((m) => m.x), middle = (Math.min(...sites) + Math.max(...sites)) / 2;
-  const rank = (p: MapPin) => rankOf(p) + (quiet(p) ? -500 : far && p.kind === "site" ? 200 : 0);
+  // From afar every fixed building shows anyway: a red number there does not push the signs around it away.
+  const rank = (p: MapPin) => rankOf(far && p.kind === "site" ? { ...p, badge: undefined } : p) + (quiet(p) ? -500 : far && p.kind === "site" ? 200 : 0);
   const all = marks.filter((m) => showsWith(m.pin, filter) && z >= from(m.pin, 0) - 1e-6)
     .sort((a, b) => rank(b.pin) - rank(a.pin) || b.y - a.y || (a.pin.key < b.pin.key ? -1 : 1));
 
@@ -138,7 +142,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
   }
 
   function place(list: readonly Mark[][], join: boolean): Arranged | { from: Mark[]; into: Mark[] } {
-    const boxes: Box[] = [], shown: Shown[] = [], tall: { s: Shown; m: Mark; box: Box }[] = [];
+    const boxes: Box[] = [], shown: Shown[] = [], tall: { s: Shown; m: Mark; box: Box; red: Box | null }[] = [];
     const free = (b: Box) => !boxes.some((o) => o.of !== b.of && meet(o, b));
     // The most important first; whole groups before single places of the same kind.
     for (const t of [...list].sort((a, b) => rank(b[0]!.pin) + Math.min(9, b.length) - rank(a[0]!.pin) - Math.min(9, a.length))) {
@@ -148,11 +152,12 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
       const s: Shown = { key: m.pin.key, x, y, form, small, side: "right", lift: 0, box: [0, 0, 0, 0], ...(n > 1 ? { group: t.map((q) => q.pin.key) } : {}) };
       const w = form === "dot" ? DOT : n > 1 ? groupWidth(plate, n) : plate, h = form === "dot" ? DOT : plate, up = form === "dot" || n > 1 ? -h / 2 : POINT;
       const box = (lift: number): Box => ({ x0: x * z - w / 2, x1: x * z + w / 2, y1: y * z - up - lift, y0: y * z - up - lift - h, of: s });
+      const red = form !== "dot" && t.some((q) => q.pin.badge), clear = (b: Box) => free(b) && (!red || free(badgeOn(b)));
       // A long pole needs free sight as well: it never runs over the sign of a neighbour.
-      const pole = (lift: number): Box => ({ x0: x * z - 1, x1: x * z + 1, y0: y * z - up - lift, y1: y * z - GAP, of: s });
-      const lift = (form === "plate" && n === 1 && k !== "rival" ? LIFTS : [0]).find((l) => free(box(l)) && (!l || free(pole(l))))
-        // From afar no fixed building is ever left out: its sign climbs until there is room.
-        ?? (far && k === "site" ? HIGHER.find((l) => free(box(l))) : undefined);
+      const pole = (lift: number): Box => ({ x0: x * z - 1, x1: x * z + 1, y0: y * z - up - lift, y1: y * z - GAP, of: s, part: true });
+      const lift = (form === "plate" && n === 1 && k !== "rival" ? LIFTS : [0]).find((l) => clear(box(l)) && (!l || free(pole(l))))
+        // From afar no fixed building is ever left out: its sign climbs until there is room, if it can without crossing another.
+        ?? (far && k === "site" ? HIGHER.find((l) => clear(box(l)) && free(pole(l))) ?? HIGHER.find((l) => clear(box(l))) : undefined);
       if (lift === undefined) {
         const f = familyOf(m.pin);
         if (join && form !== "dot" && f !== "site" && f !== "sight") {
@@ -163,19 +168,21 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
         continue; // the important one wins
       }
       s.lift = lift;
-      const b = box(lift);
+      const b = box(lift), corner = red ? badgeOn(b) : null;
       if (lift) boxes.push(pole(lift));
+      if (corner) boxes.push(corner);
       boxes.push(b); shown.push(s);
-      if (form === "plate" && n === 1 && z >= from(m.pin, 2) - 1e-6) tall.push({ s, m, box: b });
+      if (form === "plate" && n === 1 && z >= from(m.pin, 2) - 1e-6) tall.push({ s, m, box: b, red: corner });
     }
     // The texts, wherever they fit next to their icon.
     // From afar they point to the middle of the town, away from the edge of the screen.
-    for (const { s, m, box: b } of tall) {
+    for (const { s, m, box: b, red } of tall) {
       const w = measure(m.pin);
       for (const side of far && m.x > middle ? (["left", "right"] as const) : (["right", "left"] as const)) {
         const t: Box = side === "right" ? { ...b, x1: b.x1 + w } : { ...b, x0: b.x0 - w };
-        if (!free(t)) continue;
+        if (!free(t) || red && !free(badgeOn(t))) continue;
         s.form = "full"; s.side = side; boxes[boxes.indexOf(b)] = t;
+        if (red) boxes[boxes.indexOf(red)] = badgeOn(t);
         break;
       }
     }
@@ -187,7 +194,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
       if (!spot) continue;
       boxes.push(spot); names.push({ name: d.name, x: (spot.x0 + spot.x1) / 2 / z, y: (spot.y0 + spot.y1) / 2 / z });
     }
-    for (const b of boxes) if (b.of && b.x1 - b.x0 > 2.5) b.of.box = [b.x0 - b.of.x * z, b.y0 - b.of.y * z, b.x1 - b.of.x * z, b.y1 - b.of.y * z];
+    for (const b of boxes) if (b.of && !b.part) b.of.box = [b.x0 - b.of.x * z, b.y0 - b.of.y * z, b.x1 - b.of.x * z, b.y1 - b.of.y * z];
     return { shown, districts: names };
   }
 }

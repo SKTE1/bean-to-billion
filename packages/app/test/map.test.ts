@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newGame } from "@b2b/engine";
+import { newGame, post, resolveWeek, startupsForSale } from "@b2b/engine";
 import { arrange, firstLook, inFilter, openGroup, stepOf, zoomOf, type Mark } from "../src/map/markers";
 import { bandHeight, between, reframe, stripView, within, type Lens } from "../src/map/flight";
 import { mapScene, ownPlaces, spotOf, type MapPin, type PinKind } from "../src/map/scene";
@@ -25,6 +25,23 @@ describe("markers", () => {
         expect(p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3], `${shown[i]!.key} on ${shown[j]!.key} at step ${step}`).toBe(false);
       }
     }
+  });
+  it("never cover the red number on the corner of another", () => {
+    const pins = new Map(crowd().map((m) => [m.pin.key, m.pin]));
+    let seen = 0;
+    for (let step = -6; step <= 6; step++) for (const filter of ["all", "mine", "site:bank"] as const) {
+      const z = zoomOf(step), { shown } = arrange(crowd(), step, filter, wide);
+      for (const s of shown) if (s.form !== "dot" && (s.group ?? [s.key]).some((k) => pins.get(k)!.badge)) for (const o of shown) if (o !== s) {
+        const x = s.x * z + s.box[2], y = s.y * z + s.box[1], b = [o.x * z + o.box[0], o.y * z + o.box[1], o.x * z + o.box[2], o.y * z + o.box[3]] as const;
+        seen++;
+        expect(x - 12 < b[2] && b[0] < x + 8 && y - 8 < b[3] && b[1] < y + 11, `${o.key} on the number of ${s.key} at step ${step}`).toBe(false);
+      }
+    }
+    expect(seen).toBeGreaterThan(200);
+  });
+  it("a red number does not move the fixed buildings around it from afar", () => {
+    const row = (badge?: number) => [mark("site:hub", "site", 0, 0, { badge }), mark("site:fund", "site", 6, 60), mark("site:ai", "site", -70, 20)];
+    expect(at(row(3), 0.5).shown.map((s) => [s.key, s.lift]).sort()).toEqual(at(row(), 0.5).shown.map((s) => [s.key, s.lift]).sort());
   });
   it("are worked out well within one picture on a phone", () => {
     const c = crowd(); arrange(c, 0, "all", wide);
@@ -128,5 +145,18 @@ describe("short amounts", () => {
   it("fit on a marker", () => {
     expect([19500, 192000, 4800000, 240000000, 1.25e11 * 1.0].map(money)).toEqual(["$195", "$1.9K", "$48K", "$2.4M", "$1.3B"]);
     expect(signed(5000)).toBe("+$50"); expect(signed(-5000)).toBe("−$50");
+  });
+});
+
+describe("the startup hub on the map", () => {
+  it("shows how many startups still have shares for sale", () => {
+    let s = newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "T" });
+    post(s.entities[s.mainCompanyId]!, [["cash", 50_000_000_00], ["equity_capital", -50_000_000_00]]);
+    for (let i = 0; i < 6 && !startupsForSale(s).length; i++) s = resolveWeek(s, []).state;
+    const hub = () => mapScene(s, "lisbon").pins.find((p) => p.key === "hub" || "site" in p.at && p.at.site === "hub")!;
+    expect(startupsForSale(s).length).toBeGreaterThan(0);
+    expect(hub().badge).toBe(startupsForSale(s).length);
+    for (const x of Object.values(s.startups)) x.round = null;
+    expect(hub().badge).toBeUndefined();
   });
 });
