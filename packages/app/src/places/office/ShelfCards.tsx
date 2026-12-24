@@ -51,7 +51,7 @@ function ShelfPick({ city }: { city: CityId }) {
   return (
     <div className="sh-pick">
       <div className="pg-picks" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>{PACK_IDS.map((id) => { const g = shelfOffer(game, city, id)!, fit = packFit(city, id); return (
-        <button key={id} className={pack === id ? "on" : ""} aria-pressed={pack === id} onClick={() => setPack(id)}><Bag pack={id} size={44} /><b>{PACKS[id].label}</b><small className={fit > 1.1 ? "pos" : fit < 0.8 ? "warn-text" : ""}>{fit > 1.1 ? "they love it" : fit < 0.8 ? "not their taste" : "fine"}</small><small>{g.gain ? `${g.gain > 0 ? "+" : "−"}${brief(Math.abs(g.gain))}` : "$0"} a week</small></button>
+        <button key={id} className={pack === id ? "on" : ""} aria-pressed={pack === id} onClick={() => setPack(id)}><Bag pack={id} size={44} /><b>{PACKS[id].label}</b><small className={fit > 1.1 ? "pos" : fit < 0.8 ? "warn-text" : ""}>{fit > 1.1 ? "they love it" : fit < 0.8 ? "not their taste" : "they like it"}</small><small>{g.gain ? `${g.gain > 0 ? "+" : "−"}${brief(Math.abs(g.gain))}` : "$0"} a week</small></button>
       ); })}</div>
       <p className="small muted">{PACKS[pack].text}. {o.kg < 1 ? "But your roastery has nothing left to send." : <>Once people have found it, about {kg(o.kg)} a week.{o.short ? " That is not enough to keep all shelves full." : ""}</>}</p>
       {o.kg >= 1 && o.wants > 0 && o.kg < o.wants * 0.98 && <Bar v={o.kg / o.wants} tone="var(--gold)" />}

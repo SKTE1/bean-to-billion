@@ -38,7 +38,7 @@ import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvest
 import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups } from "./startups";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
-import { buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
+import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
 import { FARM_HA, ORIGINS, buyPlantation, newSupply, runFarms, sellPlantation, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, runCfo, runChro, runCmo, runCoo } from "./execDuties";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
@@ -364,7 +364,7 @@ export function migrateState(s: GameState): GameState {
     s.schemaVersion = 36;
   }
   // Franchise, supermarkets, the rich list and new goals start empty; `ensureGoals` counts what is already done.
-  if (s.schemaVersion === 36) s.schemaVersion = 37;
+  if (s.schemaVersion === 36) { addShelfWeek(s); s.schemaVersion = 37; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];

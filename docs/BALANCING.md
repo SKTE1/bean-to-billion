@@ -106,3 +106,25 @@ Two years of doing nothing with a company worth $1.8B (123 cafés, 128 restauran
 | of which AI lab | $260M | $207M (a running game; $96M where the market calmed down from the start) |
 
 Per year, without any skill: buildings yield 5–8%, monuments 5–6%, a bit of every share 3–14%, cheap shares up to 30% in a good stretch. Going public and buying back loses money every time.
+
+## Franchise and supermarkets (v0.31.0, 2026-12-24)
+
+Three years with a bot that accepts partners with a skill of 0.4 and up, helps with every trouble and fills shelves that pay back within 60 weeks:
+
+| | Partners' cafés | Franchise, third year | Shelves |
+|---|---|---|---|
+| 82 own cafés, worth $117M | 93 | $2.3M | 5 cities, $13K a week |
+| The same company cut down to 10 cafés | 43 | $0.7M | 3 cities, $5K a week |
+
+The big company made $16.0M in the third year against $12.4M without the two (its roastery grew as well). How many people call and how much their cafés sell depends on how well you are known times the size of your own chain (`worldFame`), so ten cafés are not enough to live off your name.
+
+Fees, four years, the company with 82 cafés, measured before the size of the chain counted. All of them end close together, so it is a choice and not a trick:
+
+| Fee | Partners' cafés | Fourth year | In total |
+|---|---|---|---|
+| 4% | 224 | $3.4M | $9.1M |
+| 6% | 153 | $3.9M | $8.8M |
+| 8% | 123 | $3.8M | $8.5M |
+| 5%, after two years 10% | 81 | $3.7M | $8.9M |
+
+All ten supermarkets need a roastery of about 18,000 kg a week next to 80 cafés, and then bring about $43K a week. The fees for all ten are about $830K together.

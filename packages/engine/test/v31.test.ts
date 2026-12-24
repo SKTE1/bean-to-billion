@@ -91,6 +91,14 @@ describe("supermarkets", () => {
     expect(sum(s)).toBe(0);
   });
 
+  it("a roastery from before there were supermarkets shows a whole last week", () => {
+    const old = structuredClone(run(roaster(0), 2)) as GameState & { schemaVersion: number }, last = old.supply.roastery!.last! as Partial<ReturnType<typeof roasteryWeek>>;
+    old.schemaVersion = 36;
+    for (const k of ["shelfKg", "shelfWantsKg", "shelves", "shelf"] as const) delete last[k];
+    const w = migrateState(old).supply.roastery!.last!;
+    expect([w.shelfKg, w.shelfWantsKg, w.shelf, w.shelves]).toEqual([0, 0, 0, {}]);
+  });
+
   it("a supermarket stops when its shelves stay half empty", () => {
     let s = roaster(0);
     s = applyInstant(s, [{ type: "fillShelf", city: "paris", pack: "house" }]).state;

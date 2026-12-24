@@ -97,6 +97,8 @@ export const PARTNER_KG = 8;
 const ownCafes = (s: GameState) => Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === s.mainCompanyId).length;
 /** How well people know you, over all your cities. */
 export const brandFame = (s: GameState): number => (s.cities.length ? s.cities.reduce((a, c) => a + (s.brand?.[c] ?? 0), 0) / s.cities.length : 0);
+/** How well they know you in the rest of the world: a chain of ten cafés is still a local name. */
+export const worldFame = (s: GameState): number => brandFame(s) * (0.35 + 0.65 * Math.min(1, ownCafes(s) / 50));
 export const partnerCafes = (s: Partial<GameState>): number => (s.franchise?.partners ?? []).reduce((a, p) => a + p.open, 0);
 /** What someone pays you to open one café. */
 export const startFee = (city: FranchiseCityId): Cents => cents(20_000 * FRANCHISE_CITIES[city].sales);
@@ -115,7 +117,7 @@ export function franchiseBlocked(s: GameState): string | null {
 
 /** What one café of this partner sells in a normal week. */
 export function partnerSales(s: GameState, p: Pick<Partner, "city" | "skill">): Cents {
-  return cents(CAFE_SALES * FRANCHISE_CITIES[p.city].sales * (0.55 + 0.6 * p.skill) * (0.75 + 0.5 * brandFame(s)));
+  return cents(CAFE_SALES * FRANCHISE_CITIES[p.city].sales * (0.55 + 0.6 * p.skill) * (0.75 + 0.5 * worldFame(s)));
 }
 /** What a partner keeps of every dollar, after your part. */
 export const partnerKeeps = (skill: number, fee: number, support: SupportLevel): number => 0.16 + 0.1 * (skill - 0.5) + support * 0.008 - fee;
@@ -207,7 +209,7 @@ function newApplicant(s: GameState, rng: Rng): void {
   const f = s.franchise!, open = CITY_IDS.filter((c) => roomIn(f, c) > 0 && !f.applicants.some((a) => a.city === c));
   if (!open.length) return;
   // A known name draws better people, and people with more money.
-  const fame = brandFame(s);
+  const fame = worldFame(s);
   f.applicants.push({
     id: `fr${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, city: rng.pick(open),
     skill: Math.round(Math.max(0.2, Math.min(0.95, rng.normal(0.42 + 0.25 * fame, 0.15))) * 100) / 100,
@@ -216,7 +218,7 @@ function newApplicant(s: GameState, rng: Rng): void {
 }
 
 /** How many people call you in a week, on average. */
-export const callsPerWeek = (s: GameState): number => (0.05 + 0.2 * brandFame(s)) * Math.max(0.2, 2.05 - (s.franchise?.fee ?? 0.06) * 17.5);
+export const callsPerWeek = (s: GameState): number => (0.05 + 0.2 * worldFame(s)) * Math.max(0.2, 2.05 - (s.franchise?.fee ?? 0.06) * 17.5);
 
 export function runFranchise(s: GameState, { pnlFor, say }: FeatureCtx): void {
   const f = s.franchise;

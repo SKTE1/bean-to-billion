@@ -68,7 +68,7 @@ function Running() {
       ))}</Section>}
 
       <Section title="They want your name" note={f.applicants.length ? `${f.applicants.length} waiting` : undefined} i={2}>
-        {f.applicants.length === 0 ? <div className="of-locked"><IconTile name="phone" tone="muted" size={40} /><span className="grow">{f.auto ? "Your COO answers the phone." : "Nobody now. The better people know you, the more often they call."}</span></div> : f.applicants.map((a) => {
+        {f.applicants.length === 0 ? <div className="of-locked"><IconTile name="phone" tone="muted" size={40} /><span className="grow">{f.auto ? "Your COO answers the phone." : "Nobody now. The bigger and better known you are, the more often they call."}</span></div> : f.applicants.map((a) => {
           const pays = startFee(a.city) * a.wants, later = Math.round(partnerSales(game, a) * f.fee) * a.wants;
           return (
             <div key={a.id} className="wr-card fr-ask">

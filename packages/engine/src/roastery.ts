@@ -251,10 +251,15 @@ export function shelfOffer(s: GameState, city: CityId, pack: PackId): ShelfOffer
 export const bestPack = (s: GameState, city: CityId): PackId =>
   (Object.keys(PACKS) as PackId[]).map((id) => ({ id, gain: Math.round(shelfOffer(s, city, id)?.gain ?? 0) })).sort((a, b) => b.gain - a.gain || Number(b.id === SUPERMARKETS[city].likes) - Number(a.id === SUPERMARKETS[city].likes))[0]!.id;
 
+/** The last week of a roastery from before there were supermarkets: nothing went there. */
+export function addShelfWeek(s: GameState): void {
+  const r = s.supply?.roastery;
+  if (r?.last && r.last.shelfKg === undefined) r.last = { ...r.last, shelfKg: 0, shelfWantsKg: 0, shelves: {}, shelf: 0 };
+}
+
 /** A roastery from before it could grow. It gets the size its cold brew already used, so nobody loses sales. */
 export function growOldRoastery(s: GameState): void {
   const old = s.supply?.roastery as (Partial<Roastery> & { city: CityId; builtWeek: number }) | null | undefined;
-  if (old?.last && old.last.shelfKg === undefined) old.last = { ...(old.last as RoasteryWeek), shelfKg: 0, shelfWantsKg: 0, shelves: {}, shelf: 0 };
   if (!old || old.size !== undefined) return;
   const bottles = bottledRevenueWeek(s) / 100 / BOTTLES_PER_KG, fits = ROAST_SIZE.findIndex((x) => x.kg >= bottles);
   s.supply.roastery = { ...FIRST_LEVELS, size: fits < 0 ? ROAST_SIZE.length - 1 : fits, city: old.city, builtWeek: old.builtWeek, spent: roasteryBuildCost(old.city), earned: 0, history: [] };
