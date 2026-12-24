@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { KINDS, MONUMENTS, chainDef, monumentsIn, urgentCount, type Cents, type CityId, type GameState } from "@b2b/engine";
+import { KINDS, MONUMENTS, chainDef, designCost, hotelDesignCost, monumentsIn, urgentCount, type Cents, type CityId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -38,6 +38,8 @@ export interface MapPin {
   place: Place;
 }
 
+/** How far the works are, from the weeks left and the weeks the whole job takes. */
+const built = (left: number, total: number) => Math.max(0.04, Math.min(0.98, 1 - left / Math.max(1, total, left)));
 const weeksText = (n: number, what: string) => (n <= 1 ? `${what} next week` : `${what} in ${n} weeks`);
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** Three weeks in the red: this place needs you. */
@@ -70,13 +72,13 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   }
   for (const b of Object.values(game.buildings ?? {})) if (b.city === city && b.status !== "sold" && b.status !== "premises") {
     const wip = b.status === "building", land = b.status === "land", weeks = b.works?.weeksLeft ?? 0;
-    put({ id: b.id, lot: b.lot, model: land ? "land" : "building", look: b.kind, floors: b.floors, progress: wip ? 1 - weeks / Math.max(1, weeks + 12) : undefined },
+    put({ id: b.id, lot: b.lot, model: land ? "land" : "building", look: b.kind, floors: b.floors, progress: wip && b.kind !== "retail" ? built(weeks, designCost(b.city, b.landM2, { ...b, kind: b.kind }).weeks) : undefined },
       { kind: "mine", icon: land || wip ? "crane" : b.kind === "office" ? "building" : b.kind === "mall" ? "mall" : "homes", name: b.name, badge: b.status === "let" && b.occupancy < 0.5 ? 1 : undefined, place: { kind: "building", buildingId: b.id },
         ...(wip ? { weeks: Math.max(1, weeks), note: weeksText(weeks, "ready") } : land ? { note: "your plot" } : b.forSale ? { note: "for sale" } : result(b.history.at(-1)?.noi)) });
   }
   for (const h of Object.values(game.hotels ?? {})) if (h.city === city && h.status !== "closed") {
     const wip = h.status === "building", weeks = h.works?.weeksLeft ?? 0;
-    put({ id: h.id, lot: h.lot, model: h.status === "land" ? "land" : "hotel", look: `${h.stars}`, floors: h.floors, progress: wip ? 0.5 : undefined },
+    put({ id: h.id, lot: h.lot, model: h.status === "land" ? "land" : "hotel", look: `${h.stars}`, floors: h.floors, progress: wip ? built(weeks, hotelDesignCost(h.city, h.landM2, h).weeks) : undefined },
       { kind: "mine", icon: h.status === "open" ? "hotel" : "crane", name: short(h), badge: bleeding(h.history) ? 1 : undefined, place: { kind: "hotel", hotelId: h.id },
         ...(wip ? { weeks: Math.max(1, weeks), note: weeksText(weeks, "opens") } : h.status === "land" ? { note: "ready to design" } : result(h.history.at(-1)?.profit)) });
   }

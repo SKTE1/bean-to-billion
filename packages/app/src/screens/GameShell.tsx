@@ -50,13 +50,14 @@ export function GameShell() {
   const showEvents = useApp((s) => s.showEvents);
   const menuOpen = useApp((s) => s.menuOpen);
   const citySheet = useApp((s) => s.citySheet);
+  const setCitySheet = useApp((s) => s.setCitySheet);
   const sheet = useApp((s) => s.sheet);
   const viewCity = useApp((s) => s.viewCity) ?? game.startCity;
   const covered = showReport || showEvents;
 
   return (
     <div className="game">
-      <CityMap game={game} city={viewCity} place={place} covered={covered} onOpen={open} />
+      <CityMap game={game} city={viewCity} place={place} covered={covered} onOpen={open} onFar={() => { if (game.cities.length > 1) setCitySheet(true); }} />
       {!place && <TopBar />}
       {!place && <BottomBar />}
       {menuOpen && <SettingsSheet />}

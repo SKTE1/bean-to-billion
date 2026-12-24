@@ -67,7 +67,7 @@ export const groupWidth = (plate: number, n: number) => plate + 9 + String(n).le
 
 /** From which zoom a kind shows at all, with its icon, and with its text. Choosing it in the filter brings it forward. */
 const FROM: Record<PinKind, readonly [number, number, number]> = {
-  mine: [0, 0, 1.3], site: [0, 0.58, 0.84], sight: [0, 0, 0.58], rent: [0, 0.8, 1.3], buy: [0, 0.8, 1.3], land: [0, 0.8, 1.3], rival: [0.7, 0.8, 1.9],
+  mine: [0, 0, 1.3], site: [0, 0.58, 1.12], sight: [0, 0, 0.92], rent: [0, 0.8, 1.3], buy: [0, 0.8, 1.3], land: [0, 0.8, 1.3], rival: [0.7, 0.8, 1.9],
 };
 /** Places of one family closer than this (pixels) become one group: few markers when far out. */
 const reach = (z: number) => (z < 0.58 ? 62 : z < 0.8 ? 44 : 0);
@@ -117,7 +117,9 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
       const s: Shown = { key: m.pin.key, x, y, form, small, side: "right", lift: 0, box: [0, 0, 0, 0], ...(n > 1 ? { group: t.map((q) => q.pin.key) } : {}) };
       const w = form === "dot" ? 15 : n > 1 ? groupWidth(plate, n) : plate, h = form === "dot" ? 15 : plate, up = form === "dot" || n > 1 ? -h / 2 : POINT;
       const box = (lift: number): Box => ({ x0: x * z - w / 2, x1: x * z + w / 2, y1: y * z - up - lift, y0: y * z - up - lift - h, of: s });
-      const lift = (form === "plate" && n === 1 && k !== "rival" ? LIFTS : [0]).find((l) => free(box(l)));
+      // A long pole needs free sight as well: it never runs over the sign of a neighbour.
+      const pole = (lift: number): Box => ({ x0: x * z - 1, x1: x * z + 1, y0: y * z - up - lift, y1: y * z - GAP, of: s });
+      const lift = (form === "plate" && n === 1 && k !== "rival" ? LIFTS : [0]).find((l) => free(box(l)) && (!l || free(pole(l))));
       if (lift === undefined) {
         const f = familyOf(m.pin);
         if (join && f !== "site" && f !== "sight") {
@@ -129,6 +131,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
       }
       s.lift = lift;
       const b = box(lift);
+      if (lift) boxes.push(pole(lift));
       boxes.push(b); shown.push(s);
       if (form === "plate" && n === 1 && z >= from(m.pin, 2) - 1e-6) tall.push({ s, m, box: b });
     }
@@ -150,7 +153,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
         break;
       }
     }
-    for (const b of boxes) if (b.of) b.of.box = [b.x0 - b.of.x * z, b.y0 - b.of.y * z, b.x1 - b.of.x * z, b.y1 - b.of.y * z];
+    for (const b of boxes) if (b.of && b.x1 - b.x0 > 2.5) b.of.box = [b.x0 - b.of.x * z, b.y0 - b.of.y * z, b.x1 - b.of.x * z, b.y1 - b.of.y * z];
     return { shown, districts: names };
   }
 }
@@ -161,6 +164,19 @@ export function openGroup(members: readonly Mark[], zoom: number, w: number, h: 
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const fit = Math.min((w - 110) / Math.max(1, x1 - x0), (h - 330) / Math.max(1, y1 - y0));
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(2.6, Math.max(zoom * 1.35, Math.min(fit, 1.7))) };
+}
+
+/**
+ * Where the map opens (pixels at zoom 1). Usually at the best view of the city (`best`); when none of your places can be
+ * seen from there, at the place of yours with the most others around it. Null = the best view.
+ */
+export function firstLook(marks: readonly Mark[], best: { x: number; y: number }, w: number, h: number): { x: number; y: number } | null {
+  const near = (a: { x: number; y: number }, m: Mark) => Math.abs(a.x - m.x) < w / 2 - 30 && Math.abs(a.y - m.y) < h / 2 - 110;
+  const mine = marks.filter((m) => m.pin.kind === "mine");
+  if (!mine.length || mine.some((m) => near(best, m))) return null;
+  let top = mine[0]!, most = 0;
+  for (const a of mine) { const n = mine.filter((m) => near(a, m)).length; if (n > most) { most = n; top = a; } }
+  return { x: top.x, y: top.y };
 }
 
 /** Middle of every quarter: where most of its houses stand together. A district with two far parts gets two names. */

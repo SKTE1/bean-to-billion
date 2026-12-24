@@ -1,9 +1,9 @@
 import type { CityRenderer, Gestures, MapObject, Theme } from "@b2b/city";
 import type { CityId } from "@b2b/engine";
-import { lotById, planFor, uv } from "@b2b/plan";
+import { lotById, planFor, uv, type CityPlan } from "@b2b/plan";
 import { bandHeight, between, flightTime, reframe, stripView, within, type Lens, type Thing, type View } from "./flight";
 import { MarkerLayer, type Hit } from "./layer";
-import { districtSpots, type Filter, type Mark } from "./markers";
+import { districtSpots, firstLook, type Filter, type Mark } from "./markers";
 import type { At, MapPin, Spot } from "./scene";
 
 type CityPart = typeof import("@b2b/city");
@@ -25,6 +25,8 @@ export interface Wish {
 
 export interface StageEvents {
   tap(hit: Hit): void;
+  /** The whole city shows because of the button (true), or the player moved closer again (false). */
+  whole(on: boolean): void;
   /** Pinched further out than the map goes. */
   far(): void;
   /** Another city is being built (true) or can be seen (false). */
@@ -46,6 +48,8 @@ export class Stage {
   private home: { city: CityId; at: View } | null = null;
   /** The last view of every city, so that switching back and forth does not lose your place. */
   private last = new Map<CityId, View>();
+  /** Where the player was before looking at the whole city. */
+  private above: View | null = null;
   private job = 0;
   private flying = false;
   private size: [number, number] = [390, 844];
@@ -61,7 +65,10 @@ export class Stage {
     this.lens = { px: part.PX, sin: part.SIN, cos: part.COS };
     this.r = new part.CityRenderer(canvas, { theme: "light", motion: !still });
     this.layer = new MarkerLayer(markers, (g) => this.open(g));
-    this.r.onView = (v) => this.layer.view(v);
+    this.r.onView = (v) => {
+      this.layer.view(v);
+      if (this.above && !this.flying && !this.curtain && !this.wish?.spot && v.zoom > v.fitZoom * 1.15) this.leaveWhole();
+    };
     this.r.onBuilt = () => {
       this.grown ||= requestAnimationFrame(() => { this.grown = 0; this.place(); });
       if (this.curtain) this.lifting ??= setTimeout(() => this.lift(), 90);
@@ -109,7 +116,15 @@ export class Stage {
 
   /** Fly to a point (screen axes on the ground). */
   goTo(to: View, ms?: number): Promise<void> { return this.fly(this.inside(to), ms); }
-  /** Where the camera is now, for the overview. */
+  /** Show the whole city, or go back to where the player was before. */
+  whole(): void {
+    const back = this.above;
+    if (back) { this.leaveWhole(); void this.goTo(back); return; }
+    this.above = this.now(); this.on.whole(true);
+    void this.goTo({ u: 0, v: 0, zoom: 0 });
+  }
+  private leaveWhole(): void { if (this.above) { this.above = null; this.on.whole(false); } }
+  /** Where the camera is now. */
   now(): View { const v = this.r.view; return { u: v.u, v: v.v, zoom: v.zoom }; }
   get screen(): [number, number] { return this.size; }
 
@@ -123,6 +138,7 @@ export class Stage {
     const r = this.r;
     if (this.city && !this.home) this.last.set(this.city, this.now());
     this.halt();
+    if (!w.spot && !this.home) this.leaveWhole();
     this.city = w.city; this.curtain = true;
     this.on.veil(true, w.city);
     clearTimeout(this.wait); clearTimeout(this.lifting); this.lifting = undefined;
@@ -134,7 +150,7 @@ export class Stage {
       const plan = planFor(w.city), now = this.wish!;
       r.view.setBounds(plan.w, plan.h);
       if (now.spot) r.view.slack = 1e3;
-      void r.setCity(plan, now.spot ? this.strip(now.spot) : back).then(() => { if (this.city === w.city) this.lift(); });
+      void r.setCity(plan, now.spot ? this.strip(now.spot) : back ?? this.first(plan)).then(() => { if (this.city === w.city) this.lift(); });
       r.setObjects(now.objects);
       this.place();
     }, 30);
@@ -150,22 +166,26 @@ export class Stage {
     this.cheer();
   }
 
+  /** Where a city opens for the first time. */
+  private first(plan: CityPlan): View | undefined {
+    const [u, v] = uv(plan.start[0], plan.start[1]), { px, sin } = this.lens, at = firstLook(this.marks(), { x: u * px, y: v * sin * px }, ...this.size);
+    return at ? this.inside({ u: at.x / px, v: at.y / px / sin, zoom: 1 }) : undefined;
+  }
+  private marks(): Mark[] {
+    const { px, sin, cos } = this.lens;
+    return this.wish!.pins.flatMap((pin): Mark[] => { const t = this.thing(pin.at, pin.key); return t ? [{ pin, x: t.u * px, y: (t.v * sin - (t.top + 0.08) * cos) * px }] : []; });
+  }
+
   /** Put the markers on their roofs. */
   private place(): void {
     const w = this.wish;
     if (!w || !this.city) return;
     const { px, sin, cos } = this.lens, plan = planFor(this.city);
     const flat = (x: number, y: number, z: number): [number, number] => { const [u, v] = uv(x, z); return [u * px, (v * sin - y * cos) * px]; };
-    const marks = w.pins.flatMap((pin): Mark[] => {
-      const t = this.thing(pin.at, pin.key);
-      if (!t) return [];
-      const [x, y] = [t.u * px, (t.v * sin - (t.top + 0.08) * cos) * px];
-      return [{ pin, x, y }];
-    });
     let q = this.quarters.get(this.city);
     if (!q) this.quarters.set(this.city, (q = districtSpots(plan)));
     const districts = q.map((d) => { const [x, y] = flat(d.x, 1, d.z); return { name: w.names[d.kind] ?? "", x, y }; });
-    this.layer.sync(marks, districts, w.filter);
+    this.layer.sync(this.marks(), districts, w.filter);
     this.layer.sleep(!!w.spot);
     this.layer.view(this.r.view);
   }

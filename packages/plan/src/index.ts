@@ -9,6 +9,7 @@ import { sydney } from "./cities/sydney";
 import { london } from "./cities/london";
 import { los_angeles } from "./cities/los_angeles";
 import { new_york } from "./cities/new_york";
+import { uv } from "./geom";
 import type { CityPlan, CitySpec, Lot, PlanCity } from "./types";
 
 export * from "./types";
@@ -34,6 +35,12 @@ export function lotById(city: PlanCity, id: string): Lot | undefined {
   let m = byId.get(city);
   if (!m) byId.set(city, (m = new Map(planFor(city).lots.map((l) => [l.id, l]))));
   return m.get(id);
+}
+
+/** Can this spot be seen well? Around the visible map stand more houses, so that its edge is never empty. */
+export function onMap(p: CityPlan, at: { x: number; z: number }): boolean {
+  const [u, v] = uv(at.x, at.z);
+  return Math.abs(u) < p.w / 2 - 2.5 && Math.abs(v) < p.h / 2 - 3;
 }
 
 /** Straight-line distance in metres between two points of the same city. */

@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { newGame } from "@b2b/engine";
+import { arrange, firstLook, inFilter, openGroup, stepOf, zoomOf, type Mark } from "../src/map/markers";
+import { bandHeight, between, reframe, stripView, within, type Lens } from "../src/map/flight";
+import { mapScene, ownPlaces, spotOf, type MapPin, type PinKind } from "../src/map/scene";
+import { money, signed } from "../src/map/text";
+
+const mark = (key: string, kind: PinKind, x: number, y: number, more: Partial<MapPin> = {}): Mark => ({ x, y, pin: { key, kind, at: { lot: key }, icon: "cup", name: key, place: { kind: "bank" }, ...more } });
+const wide = () => 90;
+const at = (marks: Mark[], zoom: number, filter: Parameters<typeof arrange>[2] = "all") => arrange(marks, stepOf(zoom), filter, wide);
+/** 150 places of all kinds, always the same. */
+const crowd = (): Mark[] => {
+  let s = 7; const r = () => ((s = (s * 48271) % 2147483647) / 2147483647);
+  const kinds: PinKind[] = ["mine", "rent", "buy", "land", "rival", "site", "sight"];
+  return Array.from({ length: 150 }, (_, i) => mark(`p${i}`, kinds[i % 7]!, r() * 1800 - 900, r() * 1200 - 600, i % 11 ? {} : { badge: 1 }));
+};
+
+describe("markers", () => {
+  it("never hide each other, at any zoom", () => {
+    for (let step = -6; step <= 6; step++) for (const filter of ["all", "mine", "offers"] as const) {
+      const z = zoomOf(step), { shown } = arrange(crowd(), step, filter, wide);
+      const b = shown.map((s) => [s.x * z + s.box[0], s.y * z + s.box[1], s.x * z + s.box[2], s.y * z + s.box[3]] as const);
+      for (let i = 0; i < b.length; i++) for (let j = 0; j < i; j++) {
+        const p = b[i]!, q = b[j]!;
+        expect(p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3], `${shown[i]!.key} on ${shown[j]!.key} at step ${step}`).toBe(false);
+      }
+    }
+  });
+  it("are few when far out and say more when close", () => {
+    const n = (z: number) => at(crowd(), z).shown.length, texts = (z: number) => at(crowd(), z).shown.filter((s) => s.form === "full").length;
+    expect(n(0.45)).toBeLessThan(n(2)); expect(texts(0.45)).toBe(0); expect(texts(2)).toBeGreaterThan(texts(1));
+  });
+  it("join in a group that keeps every member, with the important one in front", () => {
+    const { shown } = at([mark("a", "mine", 0, 0), mark("b", "mine", 20, 0, { badge: 2 }), mark("c", "mine", 40, 10)], 0.45);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.key).toBe("b"); expect([...shown[0]!.group!].sort()).toEqual(["a", "b", "c"]);
+  });
+  it("let your place win from a rival on the same spot", () => {
+    expect(at([mark("r", "rival", 0, 0), mark("m", "mine", 4, 0)], 1.2).shown.map((s) => s.key)).toEqual(["m"]);
+  });
+  it("follow the filter", () => {
+    expect(at(crowd(), 1, "sights").shown.every((s) => Number(s.key.slice(1)) % 7 === 6)).toBe(true);
+    expect(inFilter(mark("x", "sight", 0, 0, { own: true }).pin, "mine")).toBe(true);
+  });
+  it("do not flicker at the border of two steps", () => {
+    const z = zoomOf(1), s = stepOf(z * 1.001);
+    expect(stepOf(z * 0.995, s)).toBe(s); expect(stepOf(z * 0.9, s)).toBe(s - 1);
+  });
+  it("a tapped group opens closer, around its members", () => {
+    const o = openGroup([mark("a", "mine", 0, 0), mark("b", "mine", 100, 40)], 0.5, 390, 844);
+    expect(o).toMatchObject({ x: 50, y: 20 }); expect(o.zoom).toBeGreaterThan(0.6);
+  });
+  it("the map opens where one of your places can be seen", () => {
+    const far = [mark("a", "mine", 900, 0), mark("b", "mine", 960, 30), mark("c", "mine", -900, 0)];
+    expect(firstLook([mark("a", "mine", 50, 20)], { x: 0, y: 0 }, 390, 844)).toBeNull();
+    expect(firstLook([mark("a", "site", 900, 0)], { x: 0, y: 0 }, 390, 844)).toBeNull();
+    expect(firstLook(far, { x: 0, y: 0 }, 390, 844)!.x).toBeGreaterThan(800);
+  });
+});
+
+describe("flights", () => {
+  const l: Lens = { px: 20.5, sin: Math.sin(0.6458), cos: Math.cos(0.6458) }, a = { u: 3, v: 4, zoom: 0.6 }, b = { u: -9, v: 12, zoom: 1.8 };
+  it("start and end exactly where they should", () => {
+    expect(between(a, b, 0).u).toBeCloseTo(a.u); expect(between(a, b, 0).zoom).toBeCloseTo(a.zoom);
+    const e = between(a, b, 1); expect([e.u, e.v, e.zoom].map((x) => +x.toFixed(6))).toEqual([b.u, b.v, b.zoom]);
+  });
+  it("show a building between the buttons and the paper", () => {
+    const h = 852, band = bandHeight(h), v = stripView({ u: 5, v: 5, size: 2, top: 1.5 }, l, 393, h, band), k = l.px * v.zoom;
+    const foot = h / 2 + (5 - v.v) * l.sin * k, roof = foot - 1.5 * l.cos * k;
+    expect(roof).toBeGreaterThan(40); expect(foot).toBeLessThan(band);
+  });
+  it("the strip and the whole screen show the same picture", () => {
+    const back = reframe(reframe(a, 852, 247, l), 247, 852, l);
+    expect(back.v).toBeCloseTo(a.v);
+  });
+  it("stay on the map", () => { expect(within({ u: 99, v: -99, zoom: 1 }, l, 390, 844, 40, 50).u).toBeLessThan(40); });
+});
+
+describe("what stands on the map", () => {
+  const game = newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "C" });
+  it("shows the head office and the law firm only in your home city", () => {
+    const keys = mapScene(game, "lisbon").pins.map((p) => p.key), paris = mapScene(game, "paris").pins.map((p) => p.key);
+    expect(keys).toContain("site:law"); expect(paris).not.toContain("site:law"); expect(paris).toContain("site:bank");
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it("every marker's page leads back to its own spot", () => {
+    for (const p of mapScene(game, "lisbon").pins) if (p.kind !== "rival" && p.key !== "site:office") expect(spotOf(game, p.place, "lisbon")?.key, p.key).toBe(p.key);
+  });
+  it("you own nothing on the first day", () => { expect(ownPlaces(game).size).toBe(0); });
+});
+
+describe("short amounts", () => {
+  it("fit on a marker", () => {
+    expect([19500, 192000, 4800000, 240000000, 1.25e11 * 1.0].map(money)).toEqual(["$195", "$1.9K", "$48K", "$2.4M", "$1.3B"]);
+    expect(signed(5000)).toBe("+$50"); expect(signed(-5000)).toBe("−$50");
+  });
+});
