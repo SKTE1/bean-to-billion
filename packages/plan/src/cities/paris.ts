@@ -1,6 +1,6 @@
-import { segDist, smooth } from "../geom";
-import type { CitySpec, PlanDraft, Road, Vec } from "../types";
-import { along, at, bridgeGaps, freeSpots, greenGaps, put, rect } from "./dress";
+import { inside, polyBox, segDist, smooth } from "../geom";
+import type { CitySpec, Lot, PlanDraft, Road, Vec } from "../types";
+import { along, at, bridgeGaps, freeSpots, greenGaps, keepOnly, put, rect } from "./dress";
 
 /**
  * Paris: a calm carpet of cream blocks, all of one height. The river comes in from the right, splits around two islands,
@@ -21,7 +21,7 @@ const bank = (side: 1 | -1, off: number): Vec[] => RIVER.map(([x, z, w], i) => {
   return [x + ((b[1] - a[1]) / l) * -k, z + ((b[0] - a[0]) / l) * k];
 });
 const uvs = (pts: readonly Vec[]): Vec[] => pts.map(([x, z]) => at(x, z));
-const ring = (x: number, z: number, r: number, n = 40): Vec[] => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r, z + Math.sin((i / n) * Math.PI * 2) * r]);
+const ring = (x: number, z: number, r: number, n = 30): Vec[] => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * Math.PI * 2) * r, z + Math.sin((i / n) * Math.PI * 2) * r]);
 const isle = (x0: number, x1: number, h: number): Vec[] => uvs([[x0, 1.5], [x0 + 1.4, 1.5 - h * 0.8], [x0 + 4, 1.5 - h], [x1 - 4, 1.5 - h], [x1 - 1.4, 1.5 - h * 0.8], [x1, 1.5], [x1 - 1.4, 1.5 + h * 0.8], [x1 - 4, 1.5 + h], [x0 + 4, 1.5 + h], [x0 + 1.4, 1.5 + h * 0.8]]);
 const QUAY = 1.9;
 /** Eight slanting avenues of the star; two more run along the streets, the axis has its own. */
@@ -52,14 +52,81 @@ function trim(d: PlanDraft, ok: (x: number, z: number, dx: number, dz: number) =
   d.roads.length = 0; d.roads.push(...out);
 }
 
+/** Quick test: is a point closer to the line than `m`? */
+const nearLine = (pts: readonly Vec[]) => {
+  const segs = pts.slice(1).map((b, i) => { const a = pts[i]!; return { a, b, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, rx: Math.abs(a[0] - b[0]) / 2, rz: Math.abs(a[1] - b[1]) / 2 }; });
+  return (x: number, z: number, m: number): boolean => { for (const s of segs) if (Math.abs(x - s.x) < s.rx + m && Math.abs(z - s.z) < s.rz + m && segDist(x, z, s.a, s.b).d < m) return true; return false; };
+};
+/** Quays, rings and slanting avenues: laid over the finished street grid (much faster than as boulevards of the spec). */
+function curves(d: PlanDraft, quays: readonly Vec[][]): void {
+  const lines: Road[] = [
+    ...quays.map((pts): Road => ({ pts, width: 1.1, kind: "boulevard" })),
+    { pts: ring(STAR.x, STAR.z, 4.75), width: 1.7, kind: "boulevard" }, { pts: ring(STAR.x, STAR.z, 11), width: 0.95, kind: "boulevard" },
+    ...([-1, 1] as const).map((s): Road => ({ pts: [[STAR.x, STAR.z + s * 4.6], [STAR.x, STAR.z + s * 12.2]], width: 1.1, kind: "boulevard" })),
+    ...RAYS.map((r): Road => ({ pts: r, width: 1.1, kind: "boulevard" })),
+  ];
+  const tests = lines.map((r) => ({ near: nearLine(r.pts), w: r.width / 2 }));
+  const hit = (x: number, z: number, m: number) => tests.some((t) => t.near(x, z, t.w + m));
+  keepOnly(d.lots, (l) => ![[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].some(([i, k]) => hit(l.x + (i! * l.w) / 2, l.z + (k! * l.d) / 2, 0.45)));
+  keepOnly(d.props, (p) => !hit(p.x, p.z, 0.05));
+  const old = d.roads.filter((r) => r.kind === "boulevard").map((r) => ({ near: nearLine(r.pts), w: r.width / 2 }));
+  const kept = d.areas.filter((a) => a.name !== "Star").map((a) => ({ a, q: polyBox(a.poly) }));
+  for (const r of lines) for (const s of [1, -1]) along(r.pts, s * (r.width / 2 + 0.2), 1.4, (x, z) => {
+    if (d.shore(x, z) > 0.3 && Math.abs(x - z) < 88 && Math.abs(x + z) < 108 && !hit(x, z, 0.1) && !old.some((t) => t.near(x, z, t.w + 0.1)) && !kept.some(({ a, q }) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && inside(x, z, a.poly))
+      && !d.lots.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.08 && Math.abs(l.z - z) < l.d / 2 + 0.08)) put(d, "tree", x, z, 0, 0.62);
+  });
+  d.roads.push(...lines);
+}
+
+/** Does the line from p to q touch the block? */
+const boxHit = (b: { x: number; z: number; w: number; d: number }, p: Vec, q: Vec): boolean => {
+  const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.6);
+  for (let i = 0; i <= n; i++) if (Math.abs(p[0] + ((q[0] - p[0]) * i) / n - b.x) < b.w / 2 && Math.abs(p[1] + ((q[1] - p[1]) * i) / n - b.z) < b.d / 2) return true;
+  return false;
+};
+
+/** Houses in the corners that slanting avenues and the river left open: the city stays closed everywhere. */
+function infill(d: PlanDraft): void {
+  const S = 1.5, h = S / 2, curved = d.roads.filter((r) => r.kind === "boulevard").map((r) => ({ near: nearLine(r.pts), w: r.width / 2 }));
+  const boxes = d.areas.map((a) => ({ a, q: polyBox(a.poly) }));
+  let n = 0;
+  for (const b of d.blocks) {
+    if (b.pattern === "plaza" || b.pattern === "park" || b.pattern === "campus" || b.x < -52) continue;
+    const lots = d.lots.filter((l) => Math.abs(l.x - b.x) < b.w / 2 && Math.abs(l.z - b.z) < b.d / 2);
+    if (lots.reduce((a, l) => a + l.w * l.d, 0) > b.w * b.d * 0.5) continue;
+    const reach = Math.max(b.w, b.d) / 2 + 2, roads = curved.filter((r) => r.near(b.x, b.z, reach * 1.5));
+    const areas = boxes.filter(({ q }) => q.x0 < b.x + b.w / 2 && q.x1 > b.x - b.w / 2 && q.z0 < b.z + b.d / 2 && q.z1 > b.z - b.d / 2);
+    const x1 = b.x + b.w / 2 - 0.32 - h, x0 = b.x - b.w / 2 + 0.32 + h, z1 = b.z + b.d / 2 - 0.32 - h, z0 = b.z - b.d / 2 + 0.32 + h;
+    for (let z = z1; z >= z0 - 0.01; z -= 0.5) for (let x = x1; x >= x0 - 0.01; x -= 0.5) {
+      if (z < z1 - 0.1 && z > z0 + 0.3 && x > x0 + 0.3 && x < x1 - 0.1 && !roads.some((r) => r.near(x, z, r.w + 2.2))) continue; // keep the yards
+      if (lots.some((l) => Math.abs(l.x - x) < l.w / 2 + h - 0.01 && Math.abs(l.z - z) < l.d / 2 + h - 0.01)) continue;
+      const pts = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]): Vec => [x + i! * h, z + k! * h]);
+      if (pts.some(([u, v]) => d.shore(u, v) < QUAY + 1 || roads.some((r) => r.near(u, v, r.w + 0.5)) || areas.some(({ a }) => inside(u, v, a.poly)))) continue;
+      if (d.bridges.some((g) => segDist(x, z, g.a, g.b).d < g.width / 2 + 1.2) || d.landmarks.some((l) => Math.hypot(l.x - x, l.z - z) < l.w)) continue;
+      const lot: Lot = { id: `fill.${n++}`, x, z, w: S - 0.02, d: S - 0.02, face: 0, district: b.district, size: "s", form: "row", floors: 5, seed: d.rand.next(), prime: 0.4, corner: true, play: false };
+      lots.push(lot); d.lots.push(lot);
+    }
+  }
+}
+
 function finish(d: PlanDraft): void {
-  const quays = ([1, -1] as const).map((s) => smooth(bank(s, QUAY), false));
-  const nearQuay = (x: number, z: number) => quays.some((q) => q.some((p, i) => i > 0 && Math.abs(p[0] - x) < 12 && Math.abs(p[1] - z) < 12 && segDist(x, z, q[i - 1]!, p).d < 1.35));
+  const quays = ([1, -1] as const).map((s) => smooth(bank(s, QUAY), false, 5));
+  const tests = quays.map(nearLine), nearQuay = (x: number, z: number) => tests.some((t) => t(x, z, 1.35));
+  curves(d, quays);
   trim(d, (x, z, dx, dz) => {
     if (d.shore(x, z) < QUAY - 0.1) return false; // streets end at the quay road
-    if (nearQuay(x, z) && (nearQuay(x + dx * 2.6, z + dz * 2.6) || nearQuay(x - dx * 2.6, z - dz * 2.6))) return false;
+    if (d.shore(x, z) < 3.5 && nearQuay(x, z) && (nearQuay(x + dx * 2.6, z + dz * 2.6) || nearQuay(x - dx * 2.6, z - dz * 2.6))) return false;
     return !(Math.abs(z + 14) < 0.1 && x < -9 && x > -72); // the great avenue replaces the street under it
   });
+  // A little park that a slanting road or a quay runs through becomes an ordinary block again.
+  const wide = d.roads.filter((q) => q.kind === "boulevard");
+  for (const b of d.blocks) {
+    if (b.pattern !== "park" || !wide.some((q) => q.pts.some((p, i) => i > 0 && boxHit(b, q.pts[i - 1]!, p)))) continue;
+    const at0 = (x: number, z: number) => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2;
+    keepOnly(d.areas, (a) => !(a.lift === 0.09 && !a.name && a.poly.every(([x, z]) => at0(x, z))));
+    keepOnly(d.roads, (q) => !(q.kind === "path" && q.pts.every(([x, z]) => at0(x, z))));
+    keepOnly(d.props, (q) => !at0(q.x, q.z) || d.areas.some((a) => a.name && inside(q.x, q.z, a.poly))); b.pattern = "perimeter"; b.ground = "paving";
+  }
   // Bridges: from quay to quay, or in two steps by way of an island.
   const span = (vertical: boolean, line: number, guess: number, e0 = QUAY, e1 = QUAY, width = 1.45) => {
     const wet = (t: number) => (vertical ? d.shore(line, t) : d.shore(t, line)) < 0;
@@ -109,6 +176,8 @@ function finish(d: PlanDraft): void {
   for (const [x, z, r] of [[-11.9, 26.8, 0], [-11.9, 20.2, 0], [-15.2, 34.2, 0.1], [10.6, 2.8, 1.45], [2.4, -0.3, 1.6], [48.4, -1.6, 1.5]] as const) put(d, "x_tourboat", x, z, r);
   for (const [x, z] of [[42.9, -19], [41, -23.6], [43, -25.4]] as const) put(d, "x_barge", x, z);
 
+  infill(d);
+  keepOnly(d.props, (p) => p.kind.startsWith("x_") || !d.lots.some((l) => l.play === false && Math.abs(l.x - p.x) < l.w / 2 + 0.08 && Math.abs(l.z - p.z) < l.d / 2 + 0.08));
   // Round corner towers on the blocks: those plots stay as they are.
   for (const b of d.blocks) {
     if (b.pattern !== "perimeter" || d.rand.chance(0.45)) continue;
@@ -118,9 +187,10 @@ function finish(d: PlanDraft): void {
   }
   // Trim the skyline: even everywhere, and the tall ones only in the far quarter.
   for (const l of d.lots) {
+    if (l.form === "tower" && l.x > -54) { l.form = "block"; l.floors = 5; }
     if (l.form === "tower" && l.seed > 0.6) l.floors += Math.round(l.seed * 9);
     if (l.form === "hall" && l.district !== "business" && l.seed < 0.85) { l.form = "block"; l.floors = 5; }
-    if (l.form === "block" && l.district !== "business") l.floors = Math.max(4, Math.min(6, l.floors));
+    if (l.form === "block" && l.x > -54) l.floors = Math.max(4, Math.min(6, l.floors));
   }
   greenGaps(d, ["tree", "tree", "tree2"], 0.42);
   // Advertising columns and newspaper kiosks on the wide pavements.
@@ -180,22 +250,17 @@ export const paris: CitySpec = {
   ],
   areas: [
     { poly: uvs(ring(STAR.x, STAR.z, 11.75).slice(1)), ground: "paving", lift: 0.055, name: "Star" },
-    { poly: rect(-15.7, -20.6, -9.6, -7.4), ground: "plaza", lift: 0.07, name: "Obelisk square" },
-    { poly: rect(8, -20.9, 22.1, -6.9), ground: "plaza", lift: 0.07, name: "Palace court" },
-    { poly: rect(-8.6, -35.6, -1.9, -29.5), ground: "plaza", lift: 0.07, name: "Opera square" },
-    { poly: rect(23.2, 16.4, 29.2, 29.9), ground: "plaza", lift: 0.07, name: "Dome court" },
-    { poly: rect(31, 8.9, 37.9, 15), ground: "plaza", lift: 0.07 },
-    { poly: rect(-30.3, 16.4, -23.4, 29.9), ground: "plaza", lift: 0.07 },
-    { poly: rect(-78, -20.8, -69.6, -7.2), ground: "plaza", lift: 0.07 },
+    { poly: rect(-15.7, -20.6, -9.6, -7.4), ground: "plaza", lift: 0.085, name: "Obelisk square" },
+    { poly: rect(8, -20.9, 22.1, -6.9), ground: "plaza", lift: 0.085, name: "Palace court" },
+    { poly: rect(-8.6, -35.6, -1.9, -29.5), ground: "plaza", lift: 0.085, name: "Opera square" },
+    { poly: rect(23.2, 16.4, 29.2, 29.9), ground: "plaza", lift: 0.085, name: "Dome court" },
+    { poly: rect(31, 8.9, 37.9, 15), ground: "plaza", lift: 0.085 },
+    { poly: rect(-30.3, 16.4, -23.4, 29.9), ground: "plaza", lift: 0.085 },
+    { poly: rect(-78, -20.8, -69.6, -7.2), ground: "plaza", lift: 0.085 },
   ],
   boulevards: [
-    { pts: uvs(bank(1, QUAY)), width: 1.1 }, { pts: uvs(bank(-1, QUAY)), width: 1.1 },
     { pts: uvs([[-15.7, -14], [-34.6, -14]]), width: 2.7, smooth: false },
     { pts: uvs([[-43.8, -14], [-69.6, -14]]), width: 2.1, smooth: false },
-    { pts: uvs(ring(STAR.x, STAR.z, 4.75)), width: 1.7, smooth: false },
-    { pts: uvs(ring(STAR.x, STAR.z, 11)), width: 0.95, smooth: false },
-    ...([-1, 1] as const).map((s) => ({ pts: uvs([[STAR.x, STAR.z + s * 4.6], [STAR.x, STAR.z + s * 12.2]]), width: 1.1, smooth: false })),
-    ...RAYS.map((r) => ({ pts: uvs(r), width: 1.1, smooth: false })),
   ],
   landmarks: [
     { id: "iron_tower", at: at(TOWER.x, TOWER.z), w: 7, d: 7, ground: "grass", margin: 0.4 },

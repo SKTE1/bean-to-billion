@@ -2,7 +2,7 @@ import type { LandmarkId } from "@b2b/plan";
 import type { MeshBuilder, P2, V3 } from "../mesh";
 import type { ModelFn } from "../models/types";
 
-const STONE = "#ecdcbb", LIGHT = "#f6ebd2", GOLD = "#dfae45", LEAD = "#7a8894", IRON = "#a5774c", IRON2 = "#8e6440", SPARK = "#fff0bd";
+const STONE = "#ecdcbb", LIGHT = "#f6ebd2", GOLD = "#dfae45", LEAD = "#7a8894", IRON = "#ad814e", IRON2 = "#8a6339", SPARK = "#fff0bd";
 const lerp = (t: readonly P2[], y: number) => { for (let i = 1; i < t.length; i++) if (y <= t[i]![0]) { const [a, p] = t[i - 1]!, [b, q] = t[i]!; return p + ((q - p) * (y - a)) / (b - a); } return t[t.length - 1]![1]; };
 
 /** Iron tower: four curved lattice legs, arches between them, three platforms, a slender needle; golden in the evening. */
@@ -10,7 +10,7 @@ const ironTower: ModelFn = (b) => {
   // Half width of the outline and width of one leg, by height.
   const OUT: P2[] = [[0, 2.95], [0.7, 2.62], [1.4, 2.3], [2.1, 2.02], [2.75, 1.78], [3.5, 1.5], [4.3, 1.22], [5.2, 0.96], [6.2, 0.72], [7.4, 0.53], [8.8, 0.38], [10.4, 0.26], [12, 0.17]];
   const LEG: P2[] = [[0, 1.12], [2.75, 0.78], [5.2, 0.52]];
-  const P1 = 2.75, P2_ = 5.2, TOP = 12, G = 0.62;
+  const P1 = 2.75, P2_ = 5.2, TOP = 12, G = 0.8;
   // Round forecourt with four garden beds, no square slab.
   b.paint("#e6d9bb", "gravel").cyl(0, -0.02, 0, 3.95, 0.05, { seg: 40 });
   for (let i = 0; i < 4; i++) { b.push().turn((i * Math.PI) / 2); b.paint("#94bb68", "grass").box(0, 0.02, 2.95, 1.7, 0.035, 0.8, { foot: 0 }); b.paint("#d9657a", "leaf"); for (let k = 0; k < 5; k++) b.ball(-0.6 + k * 0.3, 0.09, 2.95, 0.07, 5, 4); b.pop(); }
@@ -26,6 +26,7 @@ const ironTower: ModelFn = (b) => {
         b.paint(IRON, "plain").glow(G).beam(p[j]!, q[j]!, t);
         b.paint(IRON2, "plain").glow(G).beam(p[j]!, q[n]!, t * 0.56).beam(p[n]!, q[j]!, t * 0.56).beam(q[j]!, q[n]!, t * 0.6);
       }
+      b.paint(SPARK, "plain").glow(1).box(sx * lerp(OUT, lv[k + 1]!), lv[k + 1]! - 0.03, sz * lerp(OUT, lv[k + 1]!), 0.06, 0.06, 0.06, { foot: 0 });
       // A warm core keeps the leg solid from far away.
       const m = (e: readonly V3[]): V3 => [(e[0]![0] + e[2]![0]) / 2, e[0]![1], (e[0]![2] + e[2]![2]) / 2];
       b.paint("#7a5638", "plain").glow(G * 0.9).beam(m(p), m(q), lerp(LEG, lv[k]!) * 0.34, lerp(LEG, lv[k + 1]!) * 0.34);

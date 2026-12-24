@@ -1,13 +1,20 @@
 import { Rand, type Prop } from "@b2b/plan";
-import { darken, lighten, type MeshBuilder, type P2, type V3 } from "../mesh";
+import { darken, lighten, mix, type MeshBuilder, type P2, type V3 } from "../mesh";
 import type { CityStyle } from "./types";
 
 const CREAM = ["#f0e3c8", "#eddcbc", "#f4ead3", "#e9d8b8", "#f1e0c0", "#ecdfc9"], TRIM = "#f5ecd8", IRON = "#30353c", GOLD = "#dfae45";
 const ZINC = ["#7f8d9b", "#8896a3", "#768592", "#8b97a1"], POT = "#b96a48", WINE = "#9c2f34", GREEN = "#2f5d4a", STONE = "#ecdfc4", COPPER = "#7fa898";
 const GLASS = "#6f8ea1";
 
+/** Plane tree: a trunk and one or two soft crowns, light on top. Cheap, there are thousands. */
+function planeTree(b: MeshBuilder, p: Prop): void {
+  const s = p.s, [lo, hi] = paris.leaves.tree, h = 0.64 * s, big = s > 0.85;
+  b.paint("#94785a", "plain").cyl(0, 0, 0, 0.045 * s, h * 0.7, { seg: 4, cap: false });
+  const crown = (x: number, y: number, z: number, r: number, seg: number) => b.paint(lo, "leaf").sway(0.8).soft(x, y, z).lathe(x, y, z, [[0.001, -r * 0.8], [r * 0.86, -r * 0.42], [r, r * 0.12], [r * 0.7, r * 0.62], [0.001, r * 0.88]], seg, 3, 2, [darken(lo, 0.12), lo, mix(lo, hi, 0.35), mix(lo, hi, 0.75), hi]).soft();
+  crown(0, h, 0, 0.36 * s, 7); if (big) crown((p.seed > 0.5 ? 0.2 : -0.2) * s, h - 0.12 * s, 0.14 * s, 0.24 * s, 6);
+}
 const pots = (b: MeshBuilder, x: number, y: number, z: number, n: number, along: "x" | "z") => {
-  b.paint(POT, "plain"); for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 0.1; b.box(x + (along === "x" ? o : 0), y, z + (along === "z" ? o : 0), 0.055, 0.11, 0.055, { foot: 0 }); }
+  b.paint(POT, "plain"); for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 0.1; b.box(x + (along === "x" ? o : 0), y, z + (along === "z" ? o : 0), 0.055, 0.11, 0.055, { foot: 0, skip: "bl" }); }
 };
 const dormer = (b: MeshBuilder, x: number, y: number, z: number, zinc: string, glow: number) => {
   b.paint(TRIM, "plain").box(x, y, z - 0.1, 0.19, 0.25, 0.2, { foot: 0, skip: "bl", top: { color: zinc } }); b.paint(GLASS, "plain").glow(glow).quad([x - 0.06, y + 0.03, z + 0.004], [x + 0.06, y + 0.03, z + 0.004], [x + 0.06, y + 0.21, z + 0.004], [x - 0.06, y + 0.21, z + 0.004]);
@@ -62,9 +69,9 @@ function starBlock(b: MeshBuilder, p: Prop): void {
 /** Round tower with a zinc dome on the corner of a block; `s` = floors of the house. */
 function corner(b: MeshBuilder, p: Prop): void {
   const H = 0.36 + (p.s - 1) * 0.3, r = 0.4, c = ZINC[Math.floor(p.seed * 4)]!, w = CREAM[Math.floor(p.seed * 6)]!;
-  b.seed = Math.floor(p.seed * 255); b.paint(WINE, "shopfront").cyl(0, 0, 0, r, 0.36, { seg: 14, floors: 1, bays: 5, cap: false }); b.paint(w, "paris_stone").cyl(0, 0.36, 0, r, H - 0.36, { seg: 14, floors: p.s - 1, bays: 6, cap: false });
+  b.seed = Math.floor(p.seed * 255); b.paint(WINE, "shopfront").cyl(0, 0, 0, r, 0.36, { seg: 10, floors: 1, bays: 5, cap: false }); b.paint(w, "paris_stone").cyl(0, 0.36, 0, r, H - 0.36, { seg: 10, floors: p.s - 1, bays: 6, cap: false });
   b.paint(TRIM, "plain").cyl(0, H - 0.03, 0, r + 0.05, 0.08, { seg: 14 }).cyl(0, 0.34, 0, r + 0.03, 0.04, { seg: 14 });
-  b.paint(c, "paris_mansard").cyl(0, H + 0.05, 0, r, 0.42, { seg: 14, r2: r * 0.86, floors: 1, bays: 6, cap: false }); b.paint(lighten(c, 0.1), "slate").lathe(0, H + 0.47, 0, [[r * 0.9, 0], [r * 0.82, 0.14], [r * 0.58, 0.32], [r * 0.26, 0.44], [0.09, 0.47]], 14);
+  b.paint(c, "paris_mansard").cyl(0, H + 0.05, 0, r, 0.42, { seg: 10, r2: r * 0.86, floors: 1, bays: 6, cap: false }); b.paint(lighten(c, 0.1), "slate").lathe(0, H + 0.47, 0, [[r * 0.9, 0], [r * 0.82, 0.14], [r * 0.58, 0.32], [r * 0.26, 0.44], [0.09, 0.47]], 10);
   b.paint(TRIM, "plain").cyl(0, H + 0.92, 0, 0.08, 0.13, { seg: 8 }); b.paint(c, "plain").cyl(0, H + 1.05, 0, 0.1, 0.24, { seg: 8, r2: 0.005, cap: false }); b.seed = 0;
 }
 
@@ -144,7 +151,7 @@ function hillChurch(b: MeshBuilder): void {
   b.push().move(0, 2.25, -0.5);
   b.paint(W, "paris_stone").glow(0.22).box(0, 0, -0.2, 2.5, 1.5, 3.4, { floors: 1, bay: 0.8 }); b.paint(W, "plain").glow(0.22).box(0, 1.45, -0.2, 2.65, 0.1, 3.5, { foot: 0 });
   b.paint(W, "stone").glow(0.2).archway(0, 0, 1.75, 1.9, 1.5, 0.5, 0.36, 0.6); for (const s of [-1, 1]) b.paint("#6b6157", "plain").glow(0.3).box(s * 0.58, 0, 2, 0.3, 0.8, 0.012, { foot: 0 }); b.paint(W, "plain").glow(0.2).gable(0, 1.5, 1.75, 1.2, 0.5, 0.5, { axis: "z", wall: W });
-  const egg = (x: number, z: number, y: number, r: number, h: number) => { b.paint(W, "arcade").glow(0.25).cyl(x, y, z, r * 0.95, r * 1.05, { seg: 14, floors: 1, bays: 9, cap: false }); b.paint(W, "plain").glow(0.22).cyl(x, y + r, z, r * 1.08, 0.07, { seg: 14 }).lathe(x, y + r + 0.07, z, [[r, 0], [r * 0.99, h * 0.25], [r * 0.86, h * 0.55], [r * 0.55, h * 0.84], [r * 0.2, h]], 16).cyl(x, y + r + 0.05 + h, z, r * 0.17, r * 0.4, { seg: 7 }).cyl(x, y + r * 1.4 + 0.05 + h, z, r * 0.2, r * 0.45, { seg: 7, r2: 0.005, cap: false }); };
+  const egg = (x: number, z: number, y: number, r: number, h: number) => { b.paint(W, "arcade").glow(0.25).cyl(x, y, z, r * 0.95, r * 1.05, { seg: 10, floors: 1, bays: 9, cap: false }); b.paint(W, "plain").glow(0.22).cyl(x, y + r, z, r * 1.08, 0.07, { seg: 14 }).lathe(x, y + r + 0.07, z, [[r, 0], [r * 0.99, h * 0.25], [r * 0.86, h * 0.55], [r * 0.55, h * 0.84], [r * 0.2, h]], 16).cyl(x, y + r + 0.05 + h, z, r * 0.17, r * 0.4, { seg: 7 }).cyl(x, y + r * 1.4 + 0.05 + h, z, r * 0.2, r * 0.45, { seg: 7, r2: 0.005, cap: false }); };
   egg(0, -0.3, 1.5, 0.82, 1.55); for (const [x, z] of [[-0.93, 0.85], [0.93, 0.85], [0.93, -1.4], [-0.93, -1.4]] as const) egg(x, z, 1.5, 0.33, 0.62);
   b.paint(W, "arcade").glow(0.2).box(0, 0, -2.4, 0.95, 3.4, 0.95, { floors: 5, bay: 0.48 }); b.paint(W, "plain").hip(0, 3.4, -2.4, 0.95, 0.95, 0.9, { over: 0.05 });
   b.pop();
@@ -162,11 +169,11 @@ function cube(b: MeshBuilder): void {
 /** Paris: cream stone, zinc roofs, iron balconies, plane trees and a soft gold light. */
 export const paris: CityStyle = {
   looks: {
-    old_town: { walls: [...CREAM, "#efdcc0", "#f2e2cc"], windows: ["paris_shutter", "paris_stone", "paris_shutter"], ground: ["shopfront", "shopfront", "doors", "arcade"], roof: { flat: 1 } },
-    shopping: { walls: CREAM, windows: ["paris_stone"], ground: ["shopfront", "shopfront", "arcade"], roof: { flat: 1 } },
-    business: { walls: CREAM, windows: ["paris_stone"], ground: ["arcade", "shopfront"], roof: { flat: 1 } },
-    university: { walls: CREAM, windows: ["paris_shutter", "paris_stone"], ground: ["shopfront", "doors", "arcade"], roof: { flat: 1 } },
-    residential: { walls: CREAM, windows: ["paris_stone", "paris_stone", "paris_shutter"], ground: ["doors", "arcade", "shopfront"], roof: { flat: 1 } },
+    old_town: { walls: [...CREAM, "#efdcc0", "#f2e2cc"], windows: ["paris_shutter", "paris_stone", "paris_shutter"], ground: ["shopfront", "shopfront", "doors", "arcade"], roof: { hip: 1 } },
+    shopping: { walls: CREAM, windows: ["paris_stone"], ground: ["shopfront", "shopfront", "arcade"], roof: { hip: 1 } },
+    business: { walls: CREAM, windows: ["paris_stone"], ground: ["arcade", "shopfront"], roof: { hip: 1 } },
+    university: { walls: CREAM, windows: ["paris_shutter", "paris_stone"], ground: ["shopfront", "doors", "arcade"], roof: { hip: 1 } },
+    residential: { walls: CREAM, windows: ["paris_stone", "paris_stone", "paris_shutter"], ground: ["doors", "arcade", "shopfront"], roof: { hip: 1 } },
   },
   roofs: ZINC, roofLayer: "slate",
   flats: ["#aeb8bf", "#b9c1c6", "#a4afb7"],
@@ -200,8 +207,9 @@ export const paris: CityStyle = {
     x_jet: (b) => { b.paint(TRIM, "stone").cyl(0, -0.2, 0, 0.5, 0.26, { seg: 14 }); b.paint("#e6f6f8", "plain").glow(0.35).lathe(0, 0.06, 0, [[0.06, 0], [0.04, 0.9], [0.14, 1.15], [0.001, 1.35]], 7).lathe(0, 0.06, 0, [[0.4, 0], [0.26, 0.4], [0.05, 0.5]], 10); },
     x_column: (b, p) => { b.paint(GREEN, "plain").cyl(0, 0, 0, 0.13, 0.08, { seg: 10 }); b.paint(["#d9573f", "#e0b04a", "#3f6fa0", "#c9707f"][Math.floor(p.seed * 4)]!, "stripes").glow(0.35).cyl(0, 0.08, 0, 0.11, 0.38, { seg: 10, bays: 2, cap: false }); b.paint(GREEN, "plain").cyl(0, 0.46, 0, 0.16, 0.05, { seg: 10 }).lathe(0, 0.51, 0, [[0.13, 0], [0.1, 0.09], [0.02, 0.15], [0.001, 0.22]], 10); },
     x_books: (b, p) => { b.paint(GREEN, "plain").box(0, 0.06, 0, 0.62, 0.13, 0.16, { foot: 0 }).box(0, 0.19, -0.07, 0.62, 0.12, 0.02, { foot: 0 }); b.detail("near"); for (let i = 0; i < 6; i++) b.paint(["#d9573f", "#f0e2c4", "#3f6fa0", "#e0b04a"][(i + Math.floor(p.seed * 4)) % 4]!, "plain").box(-0.24 + i * 0.096, 0.19, 0.01, 0.07, 0.07, 0.1, { foot: 0 }); b.detail("auto"); },
-    x_tourboat: (b) => { b.move(0, -0.3, 0); b.paint("#f3efe4", "plain").prism([[-0.42, -2.1], [0.42, -2.1], [0.46, 1.4], [0.26, 2], [0, 2.2], [-0.26, 2], [-0.46, 1.4]], 0, 0.24, { foot: 0.2, top: { color: "#c69a6b", layer: "wood" } }); b.paint("#a5cfd9", "glass").glow(0.8).box(0, 0.24, -0.3, 0.7, 0.24, 3, { floors: 1, bay: 0.3, taper: 0.92, foot: 0, top: { color: "#dfeaea", layer: "metal" } }); b.paint(WINE, "plain").box(0, 0.13, -0.1, 0.94, 0.04, 3.2, { foot: 0 }); },
+    x_tourboat: (b) => { b.move(0, -0.3, 0); b.paint("#f3efe4", "plain").prism([[-0.42, -2.1], [0.42, -2.1], [0.46, 1.4], [0.26, 2], [0, 2.2], [-0.26, 2], [-0.46, 1.4]], 0, 0.24, { foot: 0.2, top: { color: "#c69a6b", layer: "wood" } }); b.paint("#a5cfd9", "glass").glow(0.3).box(0, 0.24, -0.3, 0.7, 0.24, 3, { floors: 1, bay: 0.3, taper: 0.92, foot: 0, top: { color: "#dfeaea", layer: "metal" } }); b.paint(WINE, "plain").box(0, 0.13, -0.1, 0.94, 0.04, 3.2, { foot: 0 }); },
     x_barge: (b, p) => { const c = [WINE, GREEN, "#2c4362"][Math.floor(p.seed * 3)]!; b.move(0, -0.3, 0); b.paint(c, "plain").prism([[-0.3, -1.25], [0.3, -1.25], [0.34, 0.9], [0, 1.4], [-0.34, 0.9]], 0, 0.26, { foot: 0, top: { color: "#b98a5e", layer: "wood" } }); b.paint("#f1e6cf", "doors").box(0, 0.26, -0.6, 0.44, 0.24, 0.9, { floors: 1, bay: 0.35, top: { color: "#d9cdb4" } }); b.paint("#5f9450", "leaf").ball(0, 0.32, 0.6, 0.1, 6, 4); },
+    tree: planeTree,
     bench: (b) => { b.paint(GREEN, "wood").box(0, 0.07, 0, 0.34, 0.025, 0.11, { foot: 0 }).box(0, 0.09, -0.05, 0.34, 0.09, 0.02, { foot: 0 }).box(-0.13, 0, 0, 0.02, 0.07, 0.1, { foot: 0 }).box(0.13, 0, 0, 0.02, 0.07, 0.1, { foot: 0 }); },
     kiosk: (b) => { b.paint(GREEN, "shopfront").cyl(0, 0, 0, 0.27, 0.36, { seg: 8, floors: 1, bays: 4 }); b.paint(GREEN, "plain").cyl(0, 0.36, 0, 0.34, 0.05, { seg: 8 }).lathe(0, 0.41, 0, [[0.28, 0], [0.2, 0.12], [0.05, 0.19], [0.001, 0.3]], 8); },
   },
