@@ -64,7 +64,7 @@ function FundCard({ f }: { f: Fund }) {
       : <Empty icon="cart" title="Nothing bought yet">It joins startup rounds when they close, and buys shares each week.</Empty>)}
     {tab === "record" && <>
       <div className="card"><Head icon="trophy" tone="gold">How it is doing</Head><p className="small">{sentence(standing(f, nav))}</p><Facts rows={[["Sold with a gain", f.record.exits], ["Went wrong", f.record.busts], !!f.record.best && ["Best one", `${f.record.best.name} ${x(f.record.best.mult)}`]]} /></div>
-      <div className="card lines">{f.lps.map((l) => <Item key={l.name} icon="bank" tone="blue" title={l.name} sub={LP_TEXT[l.kind]} right={usdShort(l.commit)} note={`${usdShort(l.received)} back`} />)}<Item icon="crown" tone="accent" title="You" sub="Your company's own part" right={usdShort(f.yourCommit)} note={`${usdShort(f.yourBack)} back`} /></div></>}
+      <div className="card lines">{f.lps.map((l, i) => <Item key={i} icon="bank" tone="blue" title={l.name} sub={LP_TEXT[l.kind]} right={usdShort(l.commit)} note={`${usdShort(l.received)} back`} />)}<Item icon="crown" tone="accent" title="You" sub="Your company's own part" right={usdShort(f.yourCommit)} note={`${usdShort(f.yourBack)} back`} /></div></>}
   </>;
 }
 

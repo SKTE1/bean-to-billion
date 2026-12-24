@@ -23,3 +23,8 @@ svg.ico { display: inline-block; overflow: visible; }
 .art { display: block; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 22%, var(--surface)), color-mix(in srgb, var(--gold) 26%, var(--surface))); }
 .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .linechart { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; }
+
+/* A page that broke (components/Oops.tsx). */
+.oops { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: var(--bg); color: var(--text); }
+.oops .card { display: grid; gap: 12px; max-width: 420px; }
+.oops-why { overflow-wrap: anywhere; }

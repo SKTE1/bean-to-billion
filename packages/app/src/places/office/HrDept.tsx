@@ -26,7 +26,7 @@ export function HrDept() {
   const rows = (list: Shop[]) => <>{[...list].sort((a, b) => need(b) - need(a) || moodOf([a]) - moodOf([b])).slice(0, all ? undefined : 8).map((s) => { const gap = staffGap(s), on = team === s.id; return (
     <div key={s.id} className="of-ad">
       <button className="wr-row" aria-expanded={on} onClick={() => setTeam(on ? null : s.id)}>{s.manager ? <Portrait name={s.manager.name} role="manager" size={38} /> : <IconTile name="team" size={38} tone="muted" />}
-        <span className="wr-mid"><b>{shortName(game, s)}</b><small>{plural(s.staff.length, "person", "people")}{gap > 0 && <span className="neg">, {gap} hours open</span>}</small></span>{s.staff.length > 0 && face(moodOf([s]))}<Icon name={on ? "minus" : "plus"} size={15} className="muted" /></button>
+        <span className="wr-mid"><b>{shortName(game, s)}</b><small>{game.districts[s.districtId]?.name}, {plural(s.staff.length, "person", "people")}{gap > 0 && <span className="neg">, {gap} hours open</span>}</small></span>{s.staff.length > 0 && face(moodOf([s]))}<Icon name={on ? "minus" : "plus"} size={15} className="muted" /></button>
       {on && <div className="of-team"><TeamCard shop={s} /></div>}
     </div>
   ); })}{list.length > 8 && <Fold open={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `${list.length - 8} more`}</Fold>}</>;

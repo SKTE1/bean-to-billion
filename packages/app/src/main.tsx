@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
+import { Oops } from "./components/Oops";
 import "./styles.css";
 import "./css/ui.css";
 import "./css/place.css";
@@ -36,6 +37,6 @@ if (import.meta.env.DEV) void import("./store").then((m) => { (window as unknown
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Oops><App /></Oops>
   </StrictMode>,
 );
