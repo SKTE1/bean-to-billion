@@ -1,129 +1,83 @@
 import { useState } from "react";
 import {
-  COUNSEL, DEDUCTIBLE, adviseSettle, POLICIES, POLICY_IDS, claimLoad, courtFeesPerWeek, legal, loseChance, policyBlocked, premium, settleOffer, totalPremium,
-  type Counsel, type Deductible, type Lawsuit,
+  COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, adviseSettle, claimLoad, courtFeesPerWeek, legal, loseChance, policyBlocked, premium, settleOffer, totalPremium, weekToDate,
+  type Counsel, type Deductible, type LawKind, type Lawsuit, type PolicyId,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
-import { usd0, usdShort } from "../lib/format";
+import { Toggle } from "../components/ShopCards";
+import { usd0 } from "../lib/format";
+import { Icon, type Tone } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
+import { Alerts, Empty, Facts, Glance, Head, Item, Picks, Seg, Tabs, goodBad, plural, usdShort } from "./parts";
 
-const STATUS: Record<Lawsuit["status"], string> = { open: "Waiting for your answer", court: "In court", settled: "Settled", won: "Won", lost: "Lost" };
+const STATUS: Record<Lawsuit["status"], string> = { open: "Waits for your answer", court: "In court", settled: "Settled", won: "Won", lost: "Lost" };
+const POLICY: Record<PolicyId, { icon: string; tone: Tone; name: string }> = { property: { icon: "fire", tone: "accent", name: "Your things" }, liability: { icon: "health", tone: "rose", name: "Your guests" }, interruption: { icon: "pause", tone: "gold", name: "Your sales" }, directors: { icon: "crown", tone: "violet", name: "You and the board" } };
+const SUIT: Record<LawKind, { icon: string; tone: Tone }> = { injury: { icon: "health", tone: "rose" }, food: { icon: "bread", tone: "gold" }, dismissal: { icon: "person", tone: "blue" }, supplier: { icon: "truck", tone: "green" }, trademark: { icon: "tag", tone: "violet" }, regulator: { icon: "hall", tone: "teal" }, shareholders: { icon: "exchange", tone: "blue" } };
 
 function Insurance() {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const ins = game.insurance;
-  const load = claimLoad(game);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), ins = game.insurance, load = claimLoad(game), claims = [...(ins?.claims ?? [])].reverse().slice(0, 12);
   return (
-    <>
-      <div className="card">
-        <div className="row between"><strong>🛡️ Your cover</strong><b>{usd0(totalPremium(game))}/week</b></div>
-        <p className="tiny muted">Premiums are booked under Utilities & insurance. A claim raises the premium by 15% for a year (now +{Math.round(load * 100)}%).</p>
-        <div className="row between small"><span className="muted">Premiums paid · paid out to you</span><span>{usdShort(ins?.premiumsPaid ?? 0)} · <span className="pos">{usdShort(ins?.paidOut ?? 0)}</span></span></div>
-      </div>
+    <section className="stack">
       {POLICY_IDS.map((id) => {
-        const p = POLICIES[id];
-        const held = ins?.policies[id];
-        const why = policyBlocked(game, id);
-        const ded: Deductible = held?.deductible ?? "high";
+        const p = POLICIES[id], held = ins?.policies[id], why = policyBlocked(game, id), ded: Deductible = held?.deductible ?? "high", L = POLICY[id];
         return (
-          <div className="card" key={id}>
-            <div className="row between">
-              <span><b>{p.icon} {p.label}</b><br /><small className="muted">{p.text}</small></span>
-              <button className={`toggle ${held ? "on" : ""}`} role="switch" aria-checked={!!held} disabled={!held && !!why} onClick={() => act({ type: "setInsurance", policy: id, on: !held, deductible: ded })}><span /></button>
-            </div>
-            <p className="tiny muted">Covers: {p.covers}</p>
-            {why && !held ? <p className="small">🔒 {why}</p> : (
-              <>
-                {id !== "directors" && (
-                  <div className="seg small">
-                    {(Object.keys(DEDUCTIBLE) as Deductible[]).map((d) => (
-                      <button key={d} className={ded === d ? "on" : ""} onClick={() => act({ type: "setInsurance", policy: id, on: !!held, deductible: d })} disabled={!held}>{DEDUCTIBLE[d].label}</button>
-                    ))}
-                  </div>
-                )}
-                <div className="row between small"><span className="muted">{held ? `Held since week ${held.since}` : "Not insured"}</span><span>{usd0(premium(game, id, ded))}/week</span></div>
-              </>
-            )}
-          </div>
-        );
+          <div key={id} className="card">
+            <Item icon={L.icon} tone={held ? L.tone : "muted"} title={L.name} sub={p.covers}>{(held || !why) && <Toggle on={!!held} onChange={() => act({ type: "setInsurance", policy: id, on: !held, deductible: ded })} />}</Item>
+            {why && !held ? <p className="small muted"><Icon name="lock" size={14} /> {why}</p> : <>
+              {held && id !== "directors" && <Seg<Deductible> label="You pay first" value={ded} onPick={(d) => act({ type: "setInsurance", policy: id, on: true, deductible: d })} options={(Object.keys(DEDUCTIBLE) as Deductible[]).map((d) => [d, `$${DEDUCTIBLE[d].dollars.toLocaleString("en-US")}`])} />}
+              <Facts rows={[[held ? `Insured since ${weekToDate(held.since)}` : "Not insured", <>{usd0(premium(game, id, ded))} a week</>]]} /></>}
+          </div>);
       })}
-      {(ins?.claims.length ?? 0) > 0 && (
-        <div className="card">
-          <strong>📄 Claims</strong>
-          {[...ins!.claims].reverse().slice(0, 12).map((c, i) => (
-            <div key={i} className="row between small"><span>{c.text}<br /><small className="muted">W{c.week} · {POLICIES[c.policy].label} · loss {usd0(c.loss)}</small></span><span className={c.paid ? "pos" : "muted"}>{c.paid ? `+${usd0(c.paid)}` : "under excess"}</span></div>
-          ))}
-        </div>
-      )}
-    </>
+      <p className="tiny muted">You pay the first part of every damage yourself; the insurer pays the rest. A claim makes your insurance 15% dearer for a year{load > 0 ? ` (now +${Math.round(load * 100)}%)` : ""}.</p>
+      {claims.length > 0 && <><h3>What it paid for</h3><div className="card lines">{claims.map((c, i) => <Item key={i} icon={POLICY[c.policy].icon} tone={POLICY[c.policy].tone} title={c.text} sub={`${weekToDate(c.week)} · damage ${usd0(c.loss)}`} right={<span className={goodBad(c.paid)}>{c.paid ? `+${usd0(c.paid)}` : "$0"}</span>} note={c.paid ? undefined : "too small"} />)}</div></>}
+    </section>
   );
 }
 
 function SuitCard({ x }: { x: Lawsuit }) {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const offer = settleOffer(game, x);
-  const lose = loseChance(game, x);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), offer = settleOffer(game, x), lose = loseChance(game, x), gc = game.executives?.gc, fees = courtFeesPerWeek(game, x) * 12, left = x.answerBy - game.week, none = legal(game).counsel === "none";
   return (
-    <div className="card">
-      <div className="row between"><strong>⚖️ {x.title}</strong><b>{usdShort(x.claim)}</b></div>
+    <div className={`card ${x.status === "open" ? "highlight" : ""}`}>
+      <Item {...SUIT[x.kind]} title={x.title} sub={x.status === "open" ? (left <= 0 ? "Answer this week" : `Answer within ${plural(left, "week")}`) : x.verdictWeek ? `Verdict in ${plural(Math.max(0, x.verdictWeek - game.week), "week")}` : STATUS[x.status]} right={usdShort(x.claim)} note="they want" />
       <p className="small">{x.text}</p>
-      <div className="row between small"><span className="muted">Status</span><span>{STATUS[x.status]}{x.status === "open" ? (x.answerBy - game.week <= 0 ? " · answer this week" : ` · ${x.answerBy - game.week} wk left`) : x.status === "court" && x.verdictWeek ? ` · verdict in ${x.verdictWeek - game.week} wk` : ""}</span></div>
-      {x.policy && <div className="row between small"><span className="muted">Insurance</span><span className="pos">{POLICIES[x.policy].label} pays above the excess</span></div>}
-      {x.status === "open" && (
-        <>
-          <div className="row between small"><span className="muted">They accept now</span><span>{usd0(offer)}</span></div>
-          <div className="row between small"><span className="muted">In court: chance you lose · lawyers</span><span>{Math.round(lose * 100)}% · ~{usdShort(courtFeesPerWeek(game, x) * 12)}</span></div>
-          <p className="tiny muted">If you don't answer in time {legal(game).counsel === "none" ? "the court rules against you by default and you pay the full claim." : "your lawyers answer for you."}</p>
-          {game.executives?.gc && <p className="small">⚖️ {game.executives.gc.name} (General Counsel) answers this next week: {adviseSettle(game, x) ? "settle" : "fight it in court"}. You can still decide yourself now.</p>}
-          <div className="row">
-            <button className="btn" onClick={() => act({ type: "answerSuit", suitId: x.id, how: "settle" })}>Settle · {usdShort(offer)}</button>
-            <button className="btn primary" onClick={() => act({ type: "answerSuit", suitId: x.id, how: "fight" })}>Fight it</button>
-          </div>
-        </>
-      )}
-      {x.status !== "open" && <div className="row between small"><span className="muted">Cost so far{x.insured ? " · insurance paid" : ""}</span><span>{usd0(x.paid)}{x.insured ? ` · ${usd0(x.insured)}` : ""}</span></div>}
+      {x.policy && <p className="small pos"><Icon name="shield" size={15} /> Your insurance pays all but the first part.</p>}
+      {x.status === "open" ? <>
+        <div className="pg-duel">
+          <button onClick={() => act({ type: "answerSuit", suitId: x.id, how: "settle" })}><Icon name="handshake" size={26} /><b>Settle</b><strong>{usdShort(offer)}</strong><small>and it is over</small></button>
+          <button onClick={() => act({ type: "answerSuit", suitId: x.id, how: "fight" })}><Icon name="gavel" size={26} /><b>Go to court</b><strong>{Math.round((1 - lose) * 100)}% to win</strong><small>lawyers about {usdShort(fees)}; lose and you pay {usdShort(x.claim)}</small></button>
+        </div>
+        {gc ? <div className="pg-quote"><Portrait name={gc.name} role="lawyer" size={38} /><p>{adviseSettle(game, x) ? "I would settle this one." : "We should fight this one."}<small>{gc.name} answers next week if you don't</small></p></div>
+          : <p className="tiny muted">{none ? "No answer means you lose, and pay all of it." : "If you don't answer in time, your lawyers do."}</p>}
+      </> : <Facts rows={[["Paid so far", usd0(x.paid)], x.insured > 0 && ["From the insurance", usd0(x.insured), "pos"]]} />}
     </div>
   );
 }
 
 function Lawsuits() {
-  const game = useApp((s) => s.game)!;
-  const act = useApp((s) => s.act);
-  const L = game.legal;
-  const counsel: Counsel = L?.counsel ?? "none";
-  const live = (L?.suits ?? []).filter((x) => x.status === "open" || x.status === "court");
-  const past = (L?.suits ?? []).filter((x) => x.status !== "open" && x.status !== "court").reverse();
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), suits = game.legal?.suits ?? [], counsel: Counsel = game.legal?.counsel ?? "none";
+  const live = suits.filter((x) => x.status === "open" || x.status === "court"), past = suits.filter((x) => x.status !== "open" && x.status !== "court").reverse();
   return (
-    <>
-      <div className="card">
-        <strong>👩‍⚖️ Your lawyers</strong>
-        <div className="seg small">{(Object.keys(COUNSEL) as Counsel[]).map((c) => <button key={c} className={counsel === c ? "on" : ""} onClick={() => act({ type: "setCounsel", counsel: c })}>{c === "none" ? "None" : c === "firm" ? "Law firm" : "Top firm"}</button>)}</div>
-        <p className="tiny muted">{COUNSEL[counsel].text}{COUNSEL[counsel].perWeek ? ` Retainer about $${COUNSEL[counsel].perWeek.toLocaleString("en-US")} a week.` : ""}</p>
-      </div>
-      {live.length ? live.map((x) => <SuitCard key={x.id} x={x} />) : <p className="small muted">No cases right now. The bigger you grow, the more often someone sues: customers, staff, suppliers, rivals, regulators and, once listed, shareholders.</p>}
-      {past.length > 0 && (
-        <div className="card">
-          <strong>📜 Past cases</strong>
-          {past.slice(0, 12).map((x) => <div key={x.id} className="row between small"><span>{x.title}<br /><small className="muted">W{x.filed} · {x.plaintiff} · {STATUS[x.status]}</small></span><span className={x.status === "won" ? "pos" : "neg"}>{usd0(x.paid - x.insured)}</span></div>)}
-        </div>
-      )}
-    </>
+    <section className="stack">
+      {live.map((x) => <SuitCard key={x.id} x={x} />)}
+      {!live.length && <Empty icon="law" title="Nobody is suing you">The bigger you grow, the more often it happens: guests, staff, suppliers, rivals.</Empty>}
+      <div className="card"><Head icon="suitcase" tone="blue">Your lawyers</Head>
+        <Picks<Counsel> value={counsel} onPick={(c) => act({ type: "setCounsel", counsel: c })} options={(Object.keys(COUNSEL) as Counsel[]).map((c) => ({ id: c, label: c === "none" ? "None" : c === "firm" ? "Law firm" : "Top firm", sub: <>{COUNSEL[c].perWeek ? `$${COUNSEL[c].perWeek.toLocaleString("en-US")} a week` : "free"}<br />{COUNSEL[c].edge ? `+${Math.round(COUNSEL[c].edge * 100)}% to win` : "by the hour"}</> }))} />
+        <p className="small muted">{COUNSEL[counsel].text}</p></div>
+      {past.length > 0 && <><h3>Earlier cases</h3><div className="card lines">{past.slice(0, 12).map((x) => { const cost = x.paid - x.insured; return <Item key={x.id} {...SUIT[x.kind]} title={x.title} sub={`${x.plaintiff} · ${weekToDate(x.filed)}`} right={usd0(cost)} note={STATUS[x.status]} noteTone={x.status === "won" ? "pos" : x.status === "lost" ? "neg" : "muted"} />; })}</div></>}
+    </section>
   );
 }
 
-/** The Law & insurance pin: brokers on one floor, lawyers on the next. */
+/** Law and insurance: what protects you, what it costs, and who is after you. */
 export function LawPlace() {
-  const game = useApp((s) => s.game)!;
-  const waiting = (game.legal?.suits ?? []).filter((x) => x.status === "open").length;
-  const [tab, setTab] = useState<"insurance" | "legal">(waiting ? "legal" : "insurance");
+  const game = useApp((s) => s.game)!, suits = game.legal?.suits ?? [], waiting = suits.filter((x) => x.status === "open"), live = suits.filter((x) => x.status === "open" || x.status === "court"), ins = game.insurance;
+  const [tab, setTab] = useState<"insurance" | "legal">(waiting.length ? "legal" : "insurance"), can = POLICY_IDS.filter((id) => ins?.policies[id] || !policyBlocked(game, id)), held = can.filter((id) => ins?.policies[id]), open_ = can.filter((id) => !ins?.policies[id]);
   return (
-    <PlaceFrame title="Law & insurance" subtitle="Brokers and lawyers for your company" icon="⚖️">
-      <div className="seg">
-        <button className={tab === "insurance" ? "on" : ""} onClick={() => setTab("insurance")}>Insurance</button>
-        <button className={tab === "legal" ? "on" : ""} onClick={() => setTab("legal")}>Lawsuits{waiting ? ` · ${waiting}` : ""}</button>
-      </div>
+    <PlaceFrame title="Law and insurance" subtitle="So one bad day stays one bad day" icon="law">
+      <Glance tone={open_.length ? "gold" : "green"} items={[{ label: "Insured", value: `${held.length} of ${can.length}`, sub: `${usd0(totalPremium(game))} a week` }, { label: "Insurance paid", value: usdShort(ins?.paidOut ?? 0), sub: `you paid ${usdShort(ins?.premiumsPaid ?? 0)}` }, { label: "Cases", value: live.length || "None", tone: waiting.length ? "neg" : "", sub: live.length ? `${usdShort(live.reduce((a, x) => a + x.claim, 0))} asked` : "all quiet" }]} />
+      <Tabs value={tab} onPick={setTab} options={[["insurance", "Insurance"], ["legal", waiting.length ? `Court · ${waiting.length} new` : "Court"]]} />
+      {tab === "insurance" && open_.length > 0 && <Alerts list={[{ icon: "shield", tone: "gold", title: "Not insured yet", sub: open_.map((id) => POLICY[id].name.toLowerCase()).join(", ") }]} />}
       {tab === "insurance" ? <Insurance /> : <Lawsuits />}
     </PlaceFrame>
   );
