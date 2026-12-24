@@ -1,4 +1,4 @@
-import { lineDist, segDist, smooth, toXZ } from "../geom";
+import { lineDist, polyBox, segDist, smooth, toXZ } from "../geom";
 import type { CitySpec, PlanDraft, PropKind, Vec } from "../types";
 import { along, at, bridgeGaps, clear, freeSpots, greenGaps, keepOnly, put, rect, spot, square, take } from "./dress";
 
@@ -33,8 +33,9 @@ function finish(d: PlanDraft): void {
   tower("x_slab", 46.9, -13.9, 0.95); tower("x_canary", 50, -13.9); tower("x_slab", 54.2, -13.9, 0.95); tower("x_slab", 57.8, -13.9, 0.95); tower("x_slab", 47, -22.8, 0.9); tower("x_slab", 54.4, -22.8, 0.9); tower("x_slab", 54.3, -0.9, 0.85); tower("x_slab", 57.9, -0.6, 0.85);
 
   // Curved terraces on both sides of the shopping street, with gaps where streets cross.
-  const curve = smooth(CURVE, false).map(toXZ), street = d.roads.filter((q) => q.kind === "street" || q.kind === "avenue");
-  keepOnly(d.lots, (l) => { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]] as const) if (lineDist(l.x + (a * l.w) / 2, l.z + (b * l.d) / 2, curve) < 2.75) return false; return true; });
+  const curve = smooth(CURVE, false, 5).map(toXZ), street = d.roads.filter((q) => q.kind === "street" || q.kind === "avenue");
+  const box = polyBox(curve);
+  keepOnly(d.lots, (l) => { if (l.x < box.x0 - 6 || l.x > box.x1 + 6 || l.z < box.z0 - 6 || l.z > box.z1 + 6) return true; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]] as const) if (lineDist(l.x + (a * l.w) / 2, l.z + (b * l.d) / 2, curve) < 2.75) return false; return true; });
   for (const side of [-1, 1]) along(curve, side * 1.95, 1.42, (x, z, dir) => {
     if (street.some((q) => segDist(x, z, q.pts[0]!, q.pts[1]!).d < q.width / 2 + 0.72)) return;
     clear(d, x, z, 0.72); put(d, "x_terrace", x, z, dir + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
@@ -48,7 +49,7 @@ function finish(d: PlanDraft): void {
     if (i % (k ? 6 : 2)) return;
     // Slide outwards until the point lies on the quay.
     const nx = -Math.cos(dir) * side, nz = Math.sin(dir) * side;
-    for (let t = 0; t < 3; t += 0.12) { const px = x + nx * t, pz = z + nz * t, s = d.shore(px, pz); if (s < 0.5) continue; if (s < 0.75 && free(px, pz, 0.12)) put(d, k ? "lamp" : "tree", px, pz, k ? dir + (side > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, k ? 1 : r.range(0.55, 0.7)); break; }
+    for (let t = 0; t < 3; t += 0.2) { const px = x + nx * t, pz = z + nz * t, s = d.shore(px, pz); if (s < 0.5) continue; if (s < 0.8 && free(px, pz, 0.12)) put(d, k ? "lamp" : "tree", px, pz, k ? dir + (side > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, k ? 1 : r.range(0.55, 0.7)); break; }
   });
   greenGaps(d, ["tree", "tree", "tree2"], 0.5);
 
@@ -84,7 +85,7 @@ export const london: CitySpec = {
     { district: "old_town", at: at(-5, 6), r: 1.2, floors: [3, 5], mix: { perimeter: 8, plaza: 0.5, park: 0.5, plots: 1 } },
     { district: "old_town", at: at(17, 21), r: 0.85, floors: [2, 4], mix: { perimeter: 8, plaza: 0.5, park: 0.6, plots: 1, rows: 0.6 } },
     { district: "shopping", at: at(-21, -13), r: 1.1, floors: [4, 6], mix: { perimeter: 7, park: 0.8, mall: 1, plots: 1 } },
-    { district: "business", at: at(27, -13), r: 1.22, floors: [4, 12], mix: { towers: 3.4, perimeter: 4.2, plaza: 0.3, plots: 1.6 } },
+    { district: "business", at: at(27, -13), r: 1.42, floors: [4, 12], mix: { towers: 2.8, perimeter: 5, plaza: 0.2, plots: 1.6 } },
     { district: "business", at: at(54, -12), r: 0.72, floors: [8, 17], mix: { towers: 8, plaza: 0.7, plots: 0.6 } },
     { district: "university", at: at(6, -24), r: 1.05, floors: [3, 5], mix: { perimeter: 6, campus: 1.6, park: 1.5, plots: 1 } },
     { district: "residential", at: at(-48, 25), r: 1.1, floors: [3, 4], mix: { perimeter: 6, garden: 1, park: 1, plots: 0.8 } },
