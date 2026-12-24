@@ -1,4 +1,4 @@
-import { buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+import { monumentsResult, buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
 import { SheetBar } from "./SheetBar";
 import { useApp } from "../store";
 import { usd0, usdShort } from "../lib/format";
@@ -104,9 +104,9 @@ export function NetWorthSheet() {
 
         <h3>Your companies</h3>
         {companyCard(game)}
-        {game.property && (() => { const d = game.entities[game.property.companyId]!; const bs = buildings(game); const p = bs.reduce((x, b) => x + (b.history.at(-1)?.noi ?? 0), 0); return (
+        {game.property && (() => { const d = game.entities[game.property.companyId]!; const bs = buildings(game); const p = bs.reduce((x, b) => x + (b.history.at(-1)?.noi ?? 0), 0) + monumentsResult(game), sights = Object.keys(game.monuments?.owned ?? {}).length; return (
           <button className="card plain" onClick={() => { useApp.getState().setSheet(null); useApp.getState().open({ kind: "property" }); }}>
-            <div className="line"><IconTile name="property" tone="blue" size={44} /><span className="grow"><b>{d.name}</b><small className="muted">Property · {bs.length}</small></span>
+            <div className="line"><IconTile name="property" tone="blue" size={44} /><span className="grow"><b>{d.name}</b><small className="muted">Property · {bs.length}{sights ? `, ${sights} monument${sights === 1 ? "" : "s"}` : ""}</small></span>
               <span className="right"><b>{usdShort(propertyValue(game))}</b><small className={tone(p)}>{usd0(p)} last week</small></span></div>
             <small className="tiny muted">Owned by {game.entities[game.mainCompanyId]!.name} and counted in its value</small>
           </button>); })()}

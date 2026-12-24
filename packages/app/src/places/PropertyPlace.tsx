@@ -1,12 +1,14 @@
 import { BidsCard, SoldNote } from "../components/BidsCard";
 import { useState } from "react";
 import {
-  CITIES, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
+  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyReserve, propertyValue, renovationCost, targetOccupancy, valuation,
-  type Building, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
+  type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
+import { IconTile } from "../ui/Icon";
+import { SightNote } from "../components/SightNote";
 import { MoveMoney } from "../components/MoveSlider";
 import { Sparkline } from "../components/Sparkline";
 import { Stepper, Toggle } from "../components/ShopCards";
@@ -61,6 +63,7 @@ export function PropertyPlace() {
   return (
     <PlaceFrame title={e.name} subtitle={`Owned by ${co.name} · since week ${game.property!.founded}`} icon="🏢">
       <BidsCard kind="property" />
+      <OwnedSights />
       <div className="card">
         <div className="row between"><strong>💼 The company</strong><b>{usdShort(propertyValue(game))}</b></div>
         <div className="row between small"><span className="muted">Cash</span><span className={e.ledger.cash < 0 ? "neg" : ""}>{usd0(e.ledger.cash)}</span></div>
@@ -120,7 +123,7 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
   const e = propertyCo(game);
   if (!l) return <PlaceFrame title="Building" onBack={() => open({ kind: "property" })}><p className="small muted">This building has been sold.</p></PlaceFrame>;
   const tax = Math.round(l.price * TRANSFER_TAX);
-  const b = { kind: l.kind, tier: l.tier, modules: l.modules, city: l.city, districtId: l.districtId, m2: l.m2, rentLevel: 1, occupancy: l.occupancy, status: "let" } as Building;
+  const b = { kind: l.kind, tier: l.tier, modules: l.modules, city: l.city, districtId: l.districtId, lot: l.lot, m2: l.m2, rentLevel: 1, occupancy: l.occupancy, status: "let" } as Building;
   const rentYear = potentialRentWeek(game, b) * 52 * l.occupancy;
   const enough = !!e && e.ledger.cash >= l.price + tax;
   return (
@@ -128,6 +131,7 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
       footer={!e ? <button className="btn ghost" onClick={() => open({ kind: "property" })}>Found a property company first</button>
         : enough ? <button className="btn primary" onClick={() => { if (act({ type: "buyBuilding", listingId: l.id })) open({ kind: "property" }); }}>Buy · {usd0(l.price + tax)}<span className="btn-sub">Price {usdShort(l.price)} + {Math.round(TRANSFER_TAX * 100)}% transfer tax</span></button>
         : <button className="btn ghost" onClick={() => open({ kind: "property" })}>{e.name} is {usdShort(l.price + tax - e.ledger.cash)} short<span className="btn-sub">Move money in or take a mortgage</span></button>}>
+      <SightNote spot={l} note="Part of the rent this building can ask" />
       <div className="card">
         <div className="row between small"><span className="muted">Floors · lettable space</span><span>{l.floors} · {l.m2.toLocaleString("en-US")} m²</span></div>
         <div className="row between small"><span className="muted">Let now</span><span>{pct(l.occupancy)}</span></div>
@@ -138,6 +142,14 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
       </div>
     </PlaceFrame>
   );
+}
+
+/** Monuments the property company runs. */
+function OwnedSights() {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), ids = Object.keys(game.monuments?.owned ?? {}) as LandmarkId[];
+  if (!ids.length) return null;
+  return <div className="card lines">{ids.map((id) => { const o = concessionOf(game, id)!, r = o.history.at(-1)?.result; return (
+    <button key={id} className="plain line" onClick={() => open({ kind: "monument", id })}><IconTile name="monument" tone="gold" /><span className="grow"><b>{MONUMENTS[id].name}</b><small className="muted">{CITIES[MONUMENTS[id].city].name}, worth {usdShort(concessionValue(o))}</small></span>{r !== undefined && <span className="right"><b className={r < 0 ? "neg" : "pos"}>{usdShort(r)}</b><small className="muted">last week</small></span>}</button>); })}</div>;
 }
 
 const DEMAND_COLOR = { "Very high": "pos", High: "pos", Medium: "", Low: "neg" } as const;
@@ -179,7 +191,7 @@ function Designer({ b }: { b: Building }) {
   const floors = Math.min(KINDS[kind].maxFloors, floorsWanted);
   const modules = mods.filter((m) => KINDS[kind].modules.includes(m));
   const needLift = kind !== "mall" && floors > 4 && !modules.includes("lift");
-  const f = designForecast(game, { city: b.city, districtId: b.districtId, sizeM2: b.landM2, price: b.landCost }, { kind, tier, floors, modules, layout });
+  const f = designForecast(game, { city: b.city, districtId: b.districtId, lot: b.lot, sizeM2: b.landM2, price: b.landCost }, { kind, tier, floors, modules, layout });
   const e = propertyCo(game)!;
   const first = Math.round(f.total * 0.2);
   const lay = LAYOUTS[layout];
@@ -260,6 +272,7 @@ export function BuildingPlace({ buildingId }: { buildingId: string }) {
   );
   return (
     <PlaceFrame title={b.name} subtitle={`${d?.name} · ${b.status === "land" ? `${b.landM2.toLocaleString("en-US")} m² of land` : `${b.floors} floor${b.floors === 1 ? "" : "s"} · ${b.m2.toLocaleString("en-US")} m²`}`} icon={buildingIcon(b)} onBack={() => open({ kind: "property" })}>
+      <SightNote spot={b} note="Part of the rent this building can ask" />
       {b.status === "land" && <><div className="card"><div className="row between small"><span className="muted">Paid for the land</span><span>{usd0(b.landCost)}</span></div><p className="tiny muted">Land costs a little property tax while you wait. Design a building below.</p></div><Designer b={b} />{sell}</>}
       {b.status === "building" && b.works && (
         <div className="card">
