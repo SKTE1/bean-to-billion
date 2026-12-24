@@ -1,0 +1,1003 @@
+# apply on a3d545657d7a640760e4c7d5f3f89ba1fdd8f488
+diff --git a/packages/app/src/css/office.css b/packages/app/src/css/office.css
+index 68d3078..74fd299 100644
+--- a/packages/app/src/css/office.css
++++ b/packages/app/src/css/office.css
+@@ -1 +1,63 @@
+ /* Styles of the head office and its departments. */
++
++/* ───── State in one look ───── */
++.of-look { --ico-soft: color-mix(in srgb, var(--tone) 38%, transparent); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow); background: radial-gradient(130% 190px at 90% -30px, color-mix(in srgb, var(--tone) 24%, transparent), transparent 74%), var(--surface); animation: riseIn .3s ease-out both; }
++.of-look-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .of-look-top small { display: block; font-size: 13px; color: var(--muted); }
++.of-big { display: block; font: 800 36px/1.12 var(--round); letter-spacing: -.035em; font-variant-numeric: tabular-nums; } .of-big small { display: inline; font: 650 15px/1 var(--round); letter-spacing: 0; }
++.of-emblem { flex: none; color: color-mix(in srgb, var(--tone) 62%, var(--text)); } .of-look p { font-size: 14.5px; line-height: 1.38; color: var(--muted); }
++.of-facts { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 11px; font-variant-numeric: tabular-nums; } .of-facts > div { min-width: 0; }
++.of-facts b { display: block; font: 750 17px/1.25 var(--round); letter-spacing: -.02em; } .of-facts small { display: block; font-size: 12.5px; line-height: 1.3; color: var(--muted); }
++.of-pad { padding-bottom: 8px; } .of-end { margin: 8px 0 12px; }
++.of-set { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 7px 0; } .of-set.off { opacity: .5; pointer-events: none; } .of-set + .of-set, .wr-row + .of-set, .of-set + .wr-row, .wr-kv + .of-set, .of-set + .wr-kv, .of-set + .wr-fold { border-top: 1px solid var(--line); }
++.of-set .row { flex: none; gap: 4px; } .of-set .price { font-size: 14px; }
++.of-locked { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: var(--surface-2); font-size: 14px; line-height: 1.35; }
++.of-acts { display: flex; gap: 8px; } .of-acts .mini { min-height: 44px; padding-inline: 16px; font-size: 14.5px; }
++
++/* ───── The house: storeys and rooms ───── */
++.of-house { --wall: color-mix(in srgb, var(--caramel) 46%, var(--surface)); padding: 0 6px; }
++.of-roof { display: flex; justify-content: center; align-items: flex-end; gap: 14px; margin: 4px 22px 0; }
++.of-roof span { min-width: 0; max-width: 64%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 6px 16px 7px; border-radius: 10px 10px 0 0; background: var(--accent); color: var(--accent-text); font: 750 14px/1.2 var(--round); }
++.of-roof i { width: 34px; height: 13px; border-radius: 14px 14px 0 0; background: var(--green); opacity: .8; }
++.of-storey { position: relative; border: solid var(--wall); border-width: 7px 7px 0; background: var(--surface); } .of-storey:nth-child(2) { border-radius: 12px 12px 0 0; margin-inline: -6px; border-top-width: 10px; } .of-storey:nth-child(n+3) { margin-inline: -6px; } .of-storey.ground { border-bottom-width: 9px; border-radius: 0 0 8px 8px; }
++.of-plate { position: absolute; z-index: 1; left: 9px; top: 6px; font: 700 11.5px/1.2 var(--round); color: color-mix(in srgb, var(--tone) 72%, var(--text)); }
++.of-rooms { display: flex; gap: 5px; background: var(--wall); } .of-storey:nth-child(2) .of-rooms { border-radius: 6px 6px 0 0; overflow: hidden; }
++.of-room { flex: 1 1 0; min-width: 0; min-height: 104px; padding: 23px 4px 11px; border: 0; color: var(--text); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; text-align: center; transition: filter .15s;
++  background: linear-gradient(to top, color-mix(in srgb, var(--caramel) 40%, var(--surface)) 6px, transparent 6px), radial-gradient(90% 80% at 50% 0, color-mix(in srgb, var(--butter) 46%, transparent), transparent), color-mix(in srgb, var(--tone) 15%, var(--surface)); }
++.of-room:active { filter: brightness(.95); } .of-room b { font: 720 14.5px/1.25 var(--round); } .of-room small { max-width: 100%; font-size: 11.5px; line-height: 1.25; color: var(--muted); } .of-room small .ico { margin-right: 3px; }
++.of-room-icon { position: relative; margin-bottom: 3px; color: color-mix(in srgb, var(--tone) 60%, var(--text)); --ico-soft: color-mix(in srgb, var(--tone) 36%, transparent); }
++.of-room.dark { background: linear-gradient(to top, color-mix(in srgb, var(--caramel) 24%, var(--surface-2)) 6px, transparent 6px), color-mix(in srgb, var(--text) 9%, var(--surface-2)); } .of-room.dark .of-room-icon { opacity: .55; }
++.of-storey.ground .of-room { min-height: 74px; padding: 12px 14px 17px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; text-align: left; align-content: center; justify-content: stretch; } .ground .of-room-icon { grid-row: span 2; align-self: center; margin: 0; } .ground .of-plate { left: auto; right: 12px; top: 10px; }
++:root[data-theme="dark"] .of-house { --wall: color-mix(in srgb, var(--caramel) 30%, var(--surface)); } :root[data-theme="dark"] .of-room:not(.dark) { background: linear-gradient(to top, color-mix(in srgb, var(--caramel) 34%, var(--surface)) 6px, transparent 6px), radial-gradient(95% 85% at 50% 0, color-mix(in srgb, var(--butter) 30%, transparent), transparent), color-mix(in srgb, var(--tone) 20%, var(--surface)); }
++.of-wait { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--neg); color: var(--accent-text); font: 750 11.5px/1 var(--round); font-style: normal; } .of-room .of-wait { position: absolute; left: 20px; top: -6px; }
++/* The slim line inside a department. */
++.of-strip { position: relative; margin-bottom: 12px; padding-block: 2px 4px; } .of-strip button { min-height: 44px; padding-inline: 13px; } .of-strip-group { display: flex; gap: 6px; flex: none; } .of-strip button:not(.on) { --ico-soft: color-mix(in srgb, var(--tone, var(--accent)) 34%, transparent); box-shadow: none; } .of-strip .shut { color: var(--muted); }
++
++/* ───── Desk ───── */
++.of-desk { gap: 16px; }
++.of-item { background: var(--surface); box-shadow: var(--shadow); border-radius: 18px; padding: 5px 14px 13px; display: flex; flex-direction: column; gap: 9px; } .of-item:not(:has(.of-acts)) { padding-bottom: 5px; } .of-item .wr-row { align-items: center; } .of-item.urgent { background: linear-gradient(100deg, color-mix(in srgb, var(--neg) 9%, transparent), transparent 62%), var(--surface); }
++.of-price { display: flex; align-items: center; gap: 14px; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); font-variant-numeric: tabular-nums; } .of-price small { display: block; font-size: 12px; color: var(--muted); } .of-price b { font: 750 16px/1.2 var(--round); }
++.of-sure { margin-left: auto; display: grid; grid-template-columns: repeat(3, 16px); gap: 5px 3px; justify-content: end; } .of-sure i { height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 15%, var(--surface)); } .of-sure small { grid-column: 1 / -1; text-align: right; white-space: nowrap; }
++.of-sure[data-c="low"] i:first-child { background: var(--neg); } .of-sure[data-c="medium"] i:nth-child(-n+2) { background: var(--butter); } .of-sure[data-c="high"] i { background: var(--pos); }
++.of-start { border-radius: 22px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); } .of-start > .art { height: 168px; } .of-start > div { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 9px; } .of-start h3 { font-size: 21px; line-height: 1.15; } .of-start p { font-size: 14.5px; line-height: 1.4; color: var(--muted); }
++.of-says { display: flex; align-items: flex-end; gap: 8px; margin-top: -24px; position: relative; } .of-says .portrait { box-shadow: 0 0 0 4px var(--surface); } .of-says small { color: var(--muted); font-size: 12.5px; padding-bottom: 2px; }
++.of-quiet { border-radius: 22px; overflow: hidden; background: color-mix(in srgb, var(--butter) 15%, var(--surface)); box-shadow: var(--shadow); } .of-quiet svg { display: block; width: 100%; height: 132px; } .of-quiet > div { padding: 12px 16px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: var(--surface); } .of-quiet b { font: 750 19px/1.2 var(--round); } .of-quiet p { font-size: 14.5px; line-height: 1.4; color: var(--muted); } .of-quiet .mini { min-height: 44px; margin-top: 4px; }
++.q-win { fill: color-mix(in srgb, var(--blue) 26%, var(--surface)); } .q-sun { fill: var(--butter); } .q-hill { fill: color-mix(in srgb, var(--green) 50%, var(--surface)); } .q-frame { fill: none; stroke: var(--surface); stroke-width: 5; } .q-desk { fill: var(--caramel); } .q-cup { fill: var(--accent); } .q-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; } .q-leaf { fill: var(--green); } .q-pot { fill: color-mix(in srgb, var(--accent) 55%, var(--caramel)); }
++.of-news small { white-space: nowrap; font-size: 12px; } .of-last .wr-warn { margin: 6px 0; }
++.of-storey.t-accent, .of-look.t-accent { --tone: var(--accent); }
++
++/* ───── C-suite ───── */
++.of-chairs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
++.of-chairs button { min-width: 0; border: 0; background: none; color: var(--text); font: inherit; padding: 9px 1px 8px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 1px; transition: background-color .18s; } .of-chairs .on { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 2px var(--accent); }
++.of-chairs b { font: 720 13.5px/1.3 var(--round); margin-top: 5px; } .of-chairs small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--muted); }
++.of-empty-chair { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); border: 2px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
++.of-duties { padding-block: 12px; gap: 9px; } :is(.of-duties, .of-short) h4 { margin: 0; font: 720 15.5px/1.3 var(--round); } .of-duties p { display: flex; gap: 9px; font-size: 14px; line-height: 1.38; } .of-duties .ico { flex: none; margin-top: 2px; color: var(--pos); }
++.of-boss .wr-mid b { font: 750 19px/1.2 var(--round); } .of-skill { display: flex; align-items: center; gap: 10px; font-size: 14px; width: 100%; } .of-boss > .of-skill { padding: 2px 0 11px; border-bottom: 1px solid var(--line); } .of-skill > span:first-child:not(.meter) { color: var(--muted); } .of-skill b { font: 750 15px/1 var(--round); }
++.of-short { padding-block: 13px; gap: 11px; } .of-compare { display: grid; gap: 0; text-align: center; } .of-compare > div { min-width: 0; padding: 4px 9px; display: flex; flex-direction: column; align-items: center; gap: 8px; } .of-compare > div + div { border-left: 1px solid var(--line); }
++.of-compare > div > b { font: 720 14.5px/1.2 var(--round); min-height: 2.4em; display: grid; align-items: center; } .of-compare small { display: block; font-size: 12px; color: var(--muted); } .of-compare strong { font: 720 15px/1.2 var(--round); font-variant-numeric: tabular-nums; } .of-compare .of-skill { gap: 6px; } .of-compare .mini { width: 100%; min-height: 44px; }
++.of-bio { font-size: 13.5px; line-height: 1.4; color: var(--muted); } .of-bio b { color: var(--text); }
++
++/* ───── Growth ───── */
++.of-name { font-size: 27px; } .of-alone { align-self: center; min-height: 44px; }
++.of-plan { border-radius: 22px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); } .of-plan-view { position: relative; height: 118px; } .of-plan-view .art { height: 100%; } .of-plan-view .badge { position: absolute; right: 12px; top: 12px; background: var(--surface); font-size: 13px; padding: 5px 11px; color: var(--text); } .of-plan.gone .art { filter: grayscale(.8); opacity: .6; }
++.of-plan-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 11px; } .of-plan-body > p:not(.wr-warn) { font-size: 14px; line-height: 1.4; color: var(--muted); } .of-plan-head { display: flex; align-items: flex-end; gap: 11px; } .of-plan-head .ico-tile { margin-top: -18px; position: relative; box-shadow: 0 0 0 4px var(--surface); } .of-plan-head small { font-size: 12.5px; color: var(--muted); } .of-plan-head h3 { font-size: 18.5px; line-height: 1.2; }
++.of-advisors { padding-block: 14px; gap: 12px; } .of-advisors .offer { gap: 3px; background: var(--surface-2); box-shadow: none; } .of-advisors .offer.on { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); }
+diff --git a/packages/app/src/places/CSuiteDept.tsx b/packages/app/src/places/CSuiteDept.tsx
+index 917e789..0165a61 100644
+--- a/packages/app/src/places/CSuiteDept.tsx
++++ b/packages/app/src/places/CSuiteDept.tsx
+@@ -1,72 +1,75 @@
+-import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll } from "@b2b/engine";
++import { useState } from "react";
++import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll, type ExecCandidate, type ExecRole } from "@b2b/engine";
+ import { useApp } from "../store";
+ import { Stepper } from "../components/ShopCards";
++import { Icon } from "../ui/Icon";
++import { Portrait } from "../ui/Portrait";
+ import { usd0 } from "../lib/format";
++import { Bar, brief, KV, Locked, Look, plural, Section, Setting, weeks } from "./office/parts";
+ 
+-/** The C-suite: hire executives who improve the whole company. */
++/** The C-suite: five chairs. Tap one to see who sits there, or who could. */
+ export function CSuiteDept() {
+-  const game = useApp((s) => s.game)!;
+-  const act = useApp((s) => s.act);
+-  const open = useApp((s) => s.open);
+-  const locked = execLocked(game);
+-  const cash = game.entities[game.mainCompanyId]!.ledger.cash;
+-  const payroll = execPayroll(game);
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
++  const locked = execLocked(game), payroll = execPayroll(game), filled = EXEC_ROLES.filter((r) => game.executives?.[r]), wanted = EXEC_ROLES.find((r) => !game.executives?.[r] && game.execCandidates.some((c) => c.role === r));
++  const [role, setRole] = useState<ExecRole>(wanted ?? filled[0] ?? EXEC_ROLES[0]!), boss = game.executives?.[role], info = EXEC_INFO[role];
+ 
+   return (
+     <section className="stack">
+-      <div className="card">
+-        <div className="row between"><strong>C-suite</strong>{payroll > 0 && <span className="tiny muted">{usd0(payroll)}/wk</span>}</div>
+-        <p className="tiny muted">Executives take daily work off your hands across the whole company. Better (pricier) candidates judge better: event answers, prices, campaigns, who to keep. Headhunters bring a new shortlist every few weeks.</p>
+-        {locked && <p className="small"><b>🔒 {locked}</b></p>}
+-        {locked?.includes("office") && <button className="mini dark" onClick={() => open({ kind: "office", dept: "floors" })}>See office floors</button>}
++      <Look tone="violet" icon="suit" label="Chairs filled" value={<>{filled.length} <small>of {EXEC_ROLES.length}</small></>} note={payroll > 0 ? `Together they earn ${usd0(payroll)} a week.` : "Chiefs do daily work for you in every café. The better they are, the better they judge."} />
++      {locked && <Locked text={locked} action={locked.includes("office") ? "See floors" : undefined} onClick={() => open({ kind: "office", dept: "floors" })} />}
++
++      <div className="of-chairs" role="tablist" aria-label="Chairs">
++        {EXEC_ROLES.map((r) => { const e = game.executives?.[r], n = game.execCandidates.filter((c) => c.role === r).length; return (
++          <button key={r} role="tab" aria-selected={r === role} className={r === role ? "on" : ""} onClick={() => setRole(r)}>
++            {e ? <Portrait name={e.name} role={r} size={50} /> : <span className="of-empty-chair"><Icon name={EXEC_INFO[r].icon} size={24} /></span>}
++            <b>{EXEC_INFO[r].short}</b><small>{e ? e.name.split(" ")[0] : locked ? "Closed" : n ? plural(n, "person", "people") : "Empty"}</small>
++          </button>
++        ); })}
+       </div>
+ 
+-      {EXEC_ROLES.map((role) => {
+-        const info = EXEC_INFO[role];
+-        const e = game.executives?.[role];
+-        const cands = game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill);
+-        return (
+-          <div key={role} className={`card ${e ? "highlight" : ""}`}>
+-            <div className="row between"><strong>{info.icon} {info.short}</strong><span className="tiny muted">{info.title}</span></div>
+-            <p className="tiny muted">{info.does}</p>
+-            <ul className="duties tiny">{info.duties.map((d) => <li key={d}>{d}</li>)}</ul>
+-            {e ? (
+-              <>
+-                <div className="row between small"><span><b>{e.name}</b></span><span>skill {Math.round(e.skill * 100)}</span></div>
+-                <p className="tiny muted">{e.bio}</p>
+-                {role === "cmo" && (
+-                  <div className="row between small"><span>Marketing budget</span>
+-                    <Stepper value={Math.round((game.cmoBudgetPct ?? 0.04) * 100)} step={1} min={0} max={15} format={(v) => `${v}% of revenue`} onChange={(v) => act({ type: "setCmoBudget", pct: v / 100 })} />
+-                  </div>
+-                )}
+-                {role === "cfo" && (
+-                  <div className="row between small"><span>Cash buffer <small className="muted">({usd0(cashBuffer(game))})</small></span>
+-                    <Stepper value={game.execPolicy?.cfoBufferWeeks ?? 4} step={1} min={1} max={13} format={(v) => `${v} weeks of costs`} onChange={(v) => act({ type: "setExecPolicy", cfoBufferWeeks: v })} />
+-                  </div>
+-                )}
+-                {role === "coo" && (
+-                  <div className="row between small"><span>Equipment budget <small className="muted">({usd0(game.execPolicy?.cooSpent ?? 0)} used)</small></span>
+-                    <Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => `${usd0(v)}/qtr`} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} />
+-                  </div>
+-                )}
+-                <div className="row between small"><span className="muted">Salary</span><span>{usd0(e.salaryWeek)}/wk</span></div>
+-                <button className="mini" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${usd0(e.salaryWeek * SEVERANCE_WEEKS)}.`)) act({ type: "fireExecutive", role }); }}>Let go · {usd0(e.salaryWeek * SEVERANCE_WEEKS)} severance</button>
+-              </>
+-            ) : !locked && (
+-              <>
+-                {cands.length === 0 && <p className="small muted">The headhunter is still looking.</p>}
+-                {cands.map((c) => (
+-                  <div key={c.id} className="exec-cand">
+-                    <div className="row between small"><b>{c.name}</b><span>skill {Math.round(c.skill * 100)} · {usd0(c.salaryWeek)}/wk</span></div>
+-                    <span className="tiny muted">{c.bio} Available {c.weeksLeft} wk.</span>
+-                    <button className="mini dark" disabled={cash < c.salaryWeek * SIGNING_WEEKS} onClick={() => act({ type: "hireExecutive", candidateId: c.id })}>Hire · {usd0(c.salaryWeek * SIGNING_WEEKS)} signing bonus</button>
+-                  </div>
+-                ))}
+-              </>
+-            )}
+-          </div>
+-        );
+-      })}
++      <Section title={info.title} note={boss ? `since week ${boss.hiredWeek + 1}` : undefined} i={1}>
++        {boss && <Boss role={role} />}
++        <div className="wr-card of-duties"><h4>{boss ? "Off your desk" : info.does}</h4>{info.duties.map((d) => <p key={d}><Icon name="check" size={16} />{d}</p>)}</div>
++        {!boss && !locked && <Shortlist list={game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill)} role={role} />}
++      </Section>
+     </section>
+   );
+ }
++
++function Boss({ role }: { role: ExecRole }) {
++  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), e = game.executives![role]!, bye = usd0(e.salaryWeek * SEVERANCE_WEEKS);
++  return (
++    <div className="wr-card of-boss">
++      <div className="wr-row"><Portrait name={e.name} role={role} size={68} /><span className="wr-mid"><b>{e.name}</b><small>{e.bio}</small></span></div>
++      <div className="of-skill"><span>Skill</span><Bar v={e.skill} /><b>{Math.round(e.skill * 100)}</b></div>
++      {role === "cmo" && <Setting name="Marketing budget" note="part of all sales"><Stepper value={Math.round((game.cmoBudgetPct ?? 0.04) * 100)} step={1} min={0} max={15} format={(v) => `${v}%`} onChange={(v) => act({ type: "setCmoBudget", pct: v / 100 })} /></Setting>}
++      {role === "cfo" && <Setting name="Cash to keep" note={`${usd0(cashBuffer(game))}, in weeks of costs`}><Stepper value={game.execPolicy?.cfoBufferWeeks ?? 4} step={1} min={1} max={13} format={(v) => `${v} wk`} onChange={(v) => act({ type: "setExecPolicy", cfoBufferWeeks: v })} /></Setting>}
++      {role === "coo" && <Setting name="Machines, each quarter" note={`${usd0(game.execPolicy?.cooSpent ?? 0)} used so far`}><Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => brief(v)} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} /></Setting>}
++      <KV k="Salary" v={`${usd0(e.salaryWeek)} a week`} />
++      <button className="mini of-end" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${bye}.`)) act({ type: "fireExecutive", role }); }}>Let go, pay {bye}</button>
++    </div>
++  );
++}
++
++/** Candidates side by side. */
++function Shortlist({ list, role }: { list: ExecCandidate[]; role: ExecRole }) {
++  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cash = game.entities[game.mainCompanyId]!.ledger.cash;
++  if (!list.length) return <div className="empty"><Icon name="search" size={34} /><b>The headhunter is still looking</b>A new shortlist comes every few weeks.</div>;
++  return (
++    <div className="wr-card of-short">
++      <h4>{list.length > 1 ? "Who fits best?" : "One candidate"}</h4>
++      <div className="of-compare" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
++        {list.map((c) => (
++          <div key={c.id}>
++            <Portrait name={c.name} role={role} size={58} /><b>{c.name}</b>
++            <span className="of-skill"><Bar v={c.skill} /><b>{Math.round(c.skill * 100)}</b></span>
++            <span><strong>{usd0(c.salaryWeek)}</strong><small>a week</small></span><span><strong>{usd0(c.salaryWeek * SIGNING_WEEKS)}</strong><small>to sign, now</small></span>
++            <button className="mini dark" disabled={cash < c.salaryWeek * SIGNING_WEEKS} aria-label={`Hire ${c.name}`} onClick={() => act({ type: "hireExecutive", candidateId: c.id })}>Hire</button>
++            <small>{weeks(c.weeksLeft)} left</small>
++          </div>
++        ))}
++      </div>
++      {list.map((c) => <p key={c.id} className="of-bio"><b>{c.name.split(" ")[0]}.</b> {c.bio}</p>)}
++    </div>
++  );
++}
+diff --git a/packages/app/src/places/GrowthDept.tsx b/packages/app/src/places/GrowthDept.tsx
+index 4b363da..7685982 100644
+--- a/packages/app/src/places/GrowthDept.tsx
++++ b/packages/app/src/places/GrowthDept.tsx
+@@ -1,120 +1,106 @@
++import { useState } from "react";
+ import { CITIES, DECOR, GROWTH_TIERS, MACHINES, growthMissChance, growthWeeklyCost, proposalBudget, type GrowthTier, type Proposal } from "@b2b/engine";
+-import { useApp } from "../store";
++import { useApp, type Place } from "../store";
++import { Art } from "../ui/Art";
++import { Icon, IconTile, type Tone } from "../ui/Icon";
++import { Portrait } from "../ui/Portrait";
+ import { usd0 } from "../lib/format";
++import { brief, KV, Locked, Look, plural, Section, signedShort, Sure, weeks } from "./office/parts";
+ 
+ const TIERS: GrowthTier[] = ["junior", "senior", "partner"];
++const SHORT: Record<GrowthTier, string> = { junior: "Junior", senior: "Senior", partner: "Chief" };
++const expLabel = (n: number) => n < 8 ? "New" : n < 52 ? plural(Math.round(n / 4.3), "month") : `${(n / 52).toFixed(1)} years`;
++const oneIn = (miss: number) => `1 in ${Math.max(2, Math.round(1 / Math.max(0.01, miss)))}`;
+ 
+-/** Growth Officer: hire an expansion advisor and approve their proposals. */
++/** Growth: the advisor, the plans on the table, and who else you could hire. */
+ export function GrowthDept() {
+-  const game = useApp((s) => s.game)!;
+-  const act = useApp((s) => s.act);
+-  const open = useApp((s) => s.open);
+-  const go = game.growthOfficer;
+-  const cash = game.entities[game.mainCompanyId]!.ledger.cash;
+-
++  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), go = game.growthOfficer, plans = game.proposals;
+   return (
+     <section className="stack">
+-      <div className="card">
+-        <strong>Growth Officer</strong>
+-        <p className="tiny muted">An expansion advisor looks across the whole group — cafés, new cities, restaurants, buildings and hotels — and pitches the best plan they can find, with what it should earn. Their numbers are usually close, but now and then they are badly wrong (mostly too rosy). Better and more experienced advisors miss less often. Check before you sign.</p>
+-      </div>
+-
+-      {go && (
+-        <div className="card highlight">
+-          <div className="row between"><strong>{go.name}</strong><span className="badge">{GROWTH_TIERS[go.tier].label}</span></div>
+-          <p className="tiny muted">{GROWTH_TIERS[go.tier].pitch}</p>
+-          <div className="row between small"><span className="muted">Salary</span><span>{usd0(growthWeeklyCost(game, go.tier))}/wk</span></div>
+-          <div className="row between small"><span className="muted">Scouts</span><span>the whole group, every city</span></div>
+-          <div className="row between small"><span className="muted">Experience</span><span>{expLabel(game.week - go.hiredWeek)}</span></div>
+-          <div className="row between small"><span className="muted">Badly wrong</span><span>about 1 plan in {Math.max(2, Math.round(1 / Math.max(0.01, growthMissChance(game))))}</span></div>
+-          <div className="row between small"><span className="muted">Next proposal</span><span>{game.proposals.length >= 3 ? "inbox full (3)" : go.nextProposalWeek <= game.week ? "this week" : `week ${go.nextProposalWeek + 1}`}</span></div>
+-          <button className="mini" onClick={() => { if (confirm(`Let ${go.name} go?`)) act({ type: "fireGrowthOfficer" }); }}>Let go</button>
++      {go ? (
++        <div className="of-look t-green">
++          <div className="of-look-top"><div><small>{GROWTH_TIERS[go.tier].label}</small><b className="of-big of-name">{go.name}</b></div><Portrait name={go.name} role="executive" size={74} /></div>
++          <p>{plans.length >= 3 ? "Three plans wait for you. New ones come when you clear the table." : go.nextProposalWeek <= game.week ? "The next plan comes this week." : `The next plan comes in ${weeks(go.nextProposalWeek - game.week)}.`}</p>
++          <div className="of-facts">
++            <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier))}</b><small>a week</small></div>
++          </div>
+         </div>
+-      )}
++      ) : <Look tone="green" icon="compass" label="Your growth advisor" value="Nobody yet" note="An advisor looks for new cafés, cities, restaurants, buildings and hotels, and brings you the best plan with its costs and earnings." />}
+ 
+-      {go && <h3>Proposals</h3>}
+-      {go && game.proposals.length === 0 && <p className="small muted">No plans on the table yet.</p>}
+-      {game.proposals.map((p) => <ProposalCard key={p.id} p={p} />)}
++      {go && <Section title="Plans on the table" note={plans.length ? plural(plans.length, "plan") : undefined} i={1}>
++        {plans.map((p) => <Plan key={p.id} p={p} />)}
++        {plans.length === 0 && <div className="wr-card"><div className="empty"><Icon name="map" size={36} /><b>Out scouting</b>{go.name.split(" ")[0]} walks the streets of your cities. A plan lands here and on your desk.</div></div>}
++      </Section>}
+ 
+-      <h3>{go ? "Change advisor" : "Hire an advisor"}</h3>
+-      {TIERS.filter((t) => t !== go?.tier).map((t) => {
+-        const cost = growthWeeklyCost(game, t);
+-        return (
+-          <div key={t} className="card">
+-            <div className="row between"><strong>{GROWTH_TIERS[t].label}</strong><span>{usd0(cost)}/wk</span></div>
+-            <p className="tiny muted">{GROWTH_TIERS[t].pitch}</p>
+-            <button className="btn primary" disabled={cash < cost * 2} onClick={() => act({ type: "hireGrowthOfficer", tier: t })}>
+-              Hire<span className="btn-sub">{usd0(cost * 2)} signing fee now · {usd0(cost)} per week</span>
+-            </button>
+-          </div>
+-        );
+-      })}
++      <Advisors />
++      {go && <button className="mini of-alone" onClick={() => { if (confirm(`Let ${go.name} go?`)) act({ type: "fireGrowthOfficer" }); }}>Let {go.name.split(" ")[0]} go</button>}
+     </section>
+   );
+ }
+ 
+-const expLabel = (weeks: number) => weeks < 8 ? "new in the job" : weeks < 52 ? `${Math.round(weeks / 4.3)} months` : `${(weeks / 52).toFixed(1)} years`;
++/** The three levels side by side; the button is for the chosen one. */
++function Advisors() {
++  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), go = game.growthOfficer, cash = game.entities[game.mainCompanyId]!.ledger.cash;
++  const [t, setT] = useState<GrowthTier>(go?.tier ?? "junior"), cost = growthWeeklyCost(game, t), poor = cash < cost * 2;
++  return (
++    <Section title={go ? "Another advisor?" : "Hire an advisor"} i={2}>
++      <div className="wr-card of-advisors">
++        <div className="offers">
++          {TIERS.map((x) => <button key={x} className={`offer ${x === t ? "on" : ""}`} aria-pressed={x === t} onClick={() => setT(x)}><b>{SHORT[x]}</b><span className="offer-amt">{usd0(growthWeeklyCost(game, x))}</span><small>a week</small><small>{x === go?.tier ? "works for you" : GROWTH_TIERS[x].every === 1 ? "plan every week" : `plan every ${GROWTH_TIERS[x].every} weeks`}</small><small>{oneIn(GROWTH_TIERS[x].miss)} wrong</small></button>)}
++        </div>
++        <p className="small muted">{GROWTH_TIERS[t].pitch}</p>
++        {t !== go?.tier && <button className="btn primary" disabled={poor} onClick={() => act({ type: "hireGrowthOfficer", tier: t })}>Hire {GROWTH_TIERS[t].label.toLowerCase().replace("chief growth officer", "a Chief Growth Officer").replace(/^(junior|senior)/, "a $1")}<span className="btn-sub">{poor ? `You need ${usd0(cost * 2)} for the start` : `${usd0(cost * 2)} now, then ${usd0(cost)} a week`}</span></button>}
++      </div>
++    </Section>
++  );
++}
+ 
+-const KIND_ICON: Record<NonNullable<Proposal["kind"]>, string> = { cafe: "☕", city: "✈️", restaurant: "🍽️", building: "🏢", hotel: "🏨", found: "🚀" };
++const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], hotel: ["hotel", "violet", "Hotel"], found: ["🚀", "green", "New company"] };
+ 
+ /** One plan from the advisor, whatever part of the group it is for. */
+-function ProposalCard({ p }: { p: Proposal }) {
+-  const game = useApp((s) => s.game)!;
+-  const act = useApp((s) => s.act);
+-  const open = useApp((s) => s.open);
+-  const kind = p.kind ?? "cafe";
+-  const budget = proposalBudget(game, p);
+-  const payer = game.entities[p.payerId ?? game.mainCompanyId];
+-  const fromGroup = payer && payer.ledger.cash < p.upfront && budget >= p.upfront;
++function Plan({ p }: { p: Proposal }) {
++  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
++  const kind = p.kind ?? "cafe", [icon, tone, name] = KIND[kind], found = kind === "found", budget = proposalBudget(game, p), payer = game.entities[p.payerId ?? game.mainCompanyId], poor = !found && budget < p.upfront;
++  const fromGroup = payer && payer.ledger.cash < p.upfront && !poor && !found;
+   const listing = game.listings.find((x) => x.id === p.listingId);
+   const gone = (kind === "cafe" || kind === "restaurant") && !listing
+     || kind === "building" && !game.property?.listings.some((x) => x.id === p.buildingListingId)
+     || kind === "hotel" && !game.landPlots.some((x) => x.id === p.plotId);
+-  const check = (): (() => void) | null => {
++  const look = ((): Place | null => {
+     switch (kind) {
+-      case "cafe": return listing ? () => open({ kind: "lease", listingId: listing.id }) : null;
+-      case "restaurant": return listing ? () => open({ kind: "newRestaurant", listingId: listing.id }) : null;
+-      case "building": return p.buildingListingId ? () => open({ kind: "buildingListing", listingId: p.buildingListingId! }) : null;
+-      case "hotel": return p.plotId ? () => open({ kind: "plot", plotId: p.plotId! }) : null;
+-      case "city": return () => open({ kind: "agency" });
+-      case "found": return () => open({ kind: p.sector === "dining" ? "dining" : p.sector === "property" ? "property" : p.sector === "hotels" ? "hotels" : "ai" });
++      case "cafe": return listing ? { kind: "lease", listingId: listing.id } : null;
++      case "restaurant": return listing ? { kind: "newRestaurant", listingId: listing.id } : null;
++      case "building": return p.buildingListingId ? { kind: "buildingListing", listingId: p.buildingListingId } : null;
++      case "hotel": return p.plotId ? { kind: "plot", plotId: p.plotId } : null;
++      case "city": return { kind: "agency" };
++      case "found": return { kind: p.sector === "dining" ? "dining" : p.sector === "property" ? "property" : p.sector === "hotels" ? "hotels" : "ai" };
+     }
+-  };
+-  const look = check();
+-  const title = p.title ?? p.note.split(" · ")[0];
++  })();
++  const bits = p.note.split(" · "), back = p.estPaybackWeeks ? p.estPaybackWeeks > 104 ? `${(p.estPaybackWeeks / 52).toFixed(1)} years` : plural(Math.max(1, Math.round(p.estPaybackWeeks / 4.3)), "month") : "never";
+   return (
+-    <div className="card">
+-      <div className="row between"><strong>{KIND_ICON[kind]} {title}</strong>{kind !== "found" && <span className={`badge ${p.confidence === "low" ? "warn" : ""}`}>{p.confidence} confidence</span>}</div>
+-      <p className="tiny muted">
+-        {CITIES[p.city].flag} {p.note}
+-        {(kind === "cafe" || kind === "city") && <> · {MACHINES[p.fitout.machine].label} · {DECOR[p.fitout.decor].label} · {p.fitout.seats} seats</>}
+-        {payer && kind !== "found" && <> · paid by {payer.name}</>}
+-      </p>
+-      {kind !== "found" && (
+-        <div className="rival-stats tiny">
+-          <div><small>Upfront</small><b>{usd0(p.upfront)}</b></div>
+-          <div><small>Est./week</small><b className="pos">{usd0(p.estWeeklyProfit)}</b></div>
+-          {p.estVisitsPerDay > 0 && <div><small>{kind === "restaurant" ? "Covers" : "Guests"}</small><b>{p.estVisitsPerDay}/d</b></div>}
+-          <div><small>Payback</small><b>{p.estPaybackWeeks ? p.estPaybackWeeks > 104 ? `${(p.estPaybackWeeks / 52).toFixed(1)} yr` : `${Math.round(p.estPaybackWeeks / 4.3)} mo` : "—"}</b></div>
+-          {listing && <div><small>Listed</small><b>{listing.weeksLeft} wk</b></div>}
+-        </div>
+-      )}
+-      {gone ? (
+-        <>
+-          <p className="tiny muted">Someone else took this one.</p>
+-          <div className="row"><button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: p.id })}>Remove</button></div>
+-        </>
+-      ) : (
+-        <>
+-          <div className="row">
+-            {kind !== "found" && <button className="mini dark" disabled={budget < p.upfront} onClick={() => act({ type: "approveProposal", proposalId: p.id })}>Approve · {usd0(p.upfront)}</button>}
+-            {look && <button className="mini" onClick={look}>{kind === "found" ? "Have a look" : "Check it myself"}</button>}
+-            <button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: p.id })}>Not now</button>
+-          </div>
+-          {kind !== "found" && budget < p.upfront && <p className="tiny muted">The group can free up {usd0(budget)}; you need {usd0(p.upfront - budget)} more — see the bank.</p>}
+-          {fromGroup && <p className="tiny muted">{payer!.name} holds {usd0(payer!.ledger.cash)}; the rest comes from the group (other companies first, then the credit line).</p>}
+-        </>
+-      )}
+-    </div>
++    <article className={`of-plan ${gone ? "gone" : ""}`}>
++      <div className="of-plan-view"><Art name={kind === "cafe" ? "cafe-out-classic" : `city-${p.city}`} /><span className="badge">{CITIES[p.city].flag} {CITIES[p.city].name}</span></div>
++      <div className="of-plan-body">
++        <div className="of-plan-head"><IconTile name={icon} tone={tone} size={46} /><div><small>{name}</small><h3>{p.title ?? bits[0]}</h3></div></div>
++        <p>{(p.title ? bits : bits.slice(1)).join(", ")}</p>
++        {gone ? <Locked text="Someone else took this one." action="Clear it" onClick={() => act({ type: "dismissProposal", proposalId: p.id })} /> : <>
++          {!found && <>
++            <div className="of-price"><span><small>You pay</small><b>{usd0(p.upfront)}</b></span><Icon name="next" size={15} className="muted" /><span><small>Each week</small><b className={p.estWeeklyProfit < 0 ? "neg" : "pos"}>{signedShort(p.estWeeklyProfit)}</b></span><Sure c={p.confidence} /></div>
++            <div>
++              <KV k="Paid back in" v={back} />
++              {p.estVisitsPerDay > 0 && <KV k={kind === "restaurant" ? "Meals a day" : "Guests a day"} v={p.estVisitsPerDay} />}
++              {(kind === "cafe" || kind === "city") && <KV k="Fit-out" v={`${MACHINES[p.fitout.machine].label}, ${p.fitout.seats} seats`} />}
++              {(kind === "cafe" || kind === "city") && <KV k="Style" v={DECOR[p.fitout.decor].label} />}
++              {payer && <KV k="Paid by" v={payer.name} />}
++              {listing && <KV k="For rent for" v={weeks(listing.weeksLeft)} />}
++            </div>
++          </>}
++          {poor && <p className="wr-warn"><Icon name="wallet" size={18} />The group can free up {usd0(budget)}. You need {usd0(p.upfront - budget)} more: ask the bank.</p>}
++          {fromGroup && <p>{payer!.name} holds {usd0(payer!.ledger.cash)}. The rest comes from your other companies, then the credit line.</p>}
++          {!found && <button className="btn primary" disabled={poor} onClick={() => act({ type: "approveProposal", proposalId: p.id })}>Approve for {brief(p.upfront)}</button>}
++          <div className="of-acts">{look && <button className={`mini grow ${found ? "dark" : ""}`} onClick={() => open(look)}><Icon name="map" size={17} />{found ? "Have a look" : "See the place"}</button>}<button className="mini grow" onClick={() => act({ type: "dismissProposal", proposalId: p.id })}>Not now</button></div>
++        </>}
++      </div>
++    </article>
+   );
+ }
+diff --git a/packages/app/src/places/OfficePlace.tsx b/packages/app/src/places/OfficePlace.tsx
+index 33d076a..26ad733 100644
+--- a/packages/app/src/places/OfficePlace.tsx
++++ b/packages/app/src/places/OfficePlace.tsx
+@@ -1,4 +1,5 @@
+-import { whoDoes, urgentCount, CITIES, DEPARTMENTS, DEPARTMENT_IDS, MACHINES, hasDept, hqCity, officeIn, type CityId, type Shop } from "@b2b/engine";
++import { useEffect } from "react";
++import { CITIES, hqCity, officeIn, type CityId } from "@b2b/engine";
+ import { useApp, type Department } from "../store";
+ import { PlaceFrame } from "../components/PlaceFrame";
+ import { DeskTab } from "../tabs/DeskTab";
+@@ -11,44 +12,32 @@ import { ResearchDept } from "./ResearchDept";
+ import { SupplyDept } from "./SupplyDept";
+ import { OwnersDept } from "./OwnersDept";
+ import { FloorsDept } from "./FloorsDept";
+-import { Stepper, TeamCard } from "../components/ShopCards";
+-import { pct, stars, usd0 } from "../lib/format";
++import { RoomStrip } from "./office/House";
++import { HrDept } from "./office/HrDept";
++import { MarketingDept } from "./office/MarketingDept";
++import { storeys } from "./office/rooms";
+ 
++/** The head office: the desk with all rooms, or one department with a slim line to the others. */
+ export function OfficePlace({ dept }: { dept: Department }) {
+-  const game = useApp((s) => s.game)!;
+-  const open = useApp((s) => s.open);
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
+   const city: CityId = useApp((s) => s.viewCity) ?? game.startCity;
+-  const here = officeIn(game, city);
+-  const floors = here?.floors.length ?? 0;
+-  const isHq = hqCity(game) === city;
+-  const tabs: { id: Department; label: string; icon: string; locked: boolean }[] = [
+-    { id: "desk", label: "CEO Desk", icon: "🗂️", locked: false },
+-    { id: "chain", label: "Chain", icon: "📋", locked: false },
+-    { id: "csuite", label: "C-suite", icon: "👔", locked: false },
+-    { id: "growth", label: "Growth", icon: "🚀", locked: false },
+-    { id: "rnd", label: "R&D", icon: "🧪", locked: false },
+-    { id: "supply", label: "Supply", icon: "🌱", locked: false },
+-    { id: "owners", label: "Owners", icon: "🏛️", locked: false },
+-    { id: "market", label: "Rivals", icon: "🥊", locked: false },
+-    ...DEPARTMENT_IDS.map((d) => ({ id: d as Department, label: DEPARTMENTS[d].label, icon: DEPARTMENTS[d].icon, locked: !hasDept(game, d) })),
+-    { id: "floors", label: "Floors", icon: "🏢", locked: false },
+-  ];
+-  const current = tabs.find((t) => t.id === dept);
+-  const show: Department = current?.locked ? "floors" : dept;
++  const here = officeIn(game, city), floors = here?.floors.length ?? 0;
++  const room = storeys(game).flatMap((f) => f.rooms).find((r) => r.id === dept);
++  // Finance, marketing and HR need a team of their own: without one the page shows what it costs.
++  const noTeam = !!room?.locked && (dept === "finance" || dept === "marketing" || dept === "hr"), show: Department = noTeam ? "floors" : dept;
+ 
++  // Another room starts at its top.
++  useEffect(() => { document.querySelector(".place-scroll")?.scrollTo({ top: 0 }); }, [dept]);
++
++  if (!room) return (
++    <PlaceFrame title={floors ? (hqCity(game) === city ? "Head office" : `${CITIES[city].name} office`) : "Office tower"} icon="building"
++      subtitle={floors ? `${here!.address}, ${floors} floor${floors > 1 ? "s" : ""} rented` : `Floors for rent in the business district of ${CITIES[city].name}`}>
++      <DeskTab />
++    </PlaceFrame>
++  );
+   return (
+-    <PlaceFrame title={floors ? (isHq ? "Head office" : `${CITIES[city].name} office`) : "Office tower"}
+-      subtitle={floors ? `${here!.address} · ${floors} floor${floors > 1 ? "s" : ""} rented` : `Floors for rent in ${CITIES[city].name}'s business district`} icon="🏢">
+-      <div className="dept-tabs">
+-        {tabs.map((t) => (
+-          <button key={t.id} className={`${show === t.id ? "on" : ""} ${t.locked ? "locked" : ""}`} onClick={() => open({ kind: "office", dept: t.id })}>
+-            <span aria-hidden>{t.locked ? "🔒" : t.icon}</span>{t.label}
+-            {t.id === "desk" && game.pendingEvents.length + urgentCount(game) > 0 && <i className="dot-badge">{game.pendingEvents.length + urgentCount(game)}</i>}
+-            {t.id === "growth" && game.proposals.length > 0 && <i className="dot-badge">{game.proposals.length}</i>}
+-          </button>
+-        ))}
+-      </div>
+-      {show === "desk" && <DeskTab />}
++    <PlaceFrame title={room.label} subtitle={noTeam ? "Needs a floor and a specialist" : room.about} icon={room.icon} onBack={() => open({ kind: "office", dept: "desk" })}>
++      <RoomStrip at={dept} />
+       {show === "chain" && <ChainDept />}
+       {show === "market" && <MarketDept />}
+       {show === "growth" && <GrowthDept />}
+@@ -59,64 +48,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
+       {show === "finance" && <FinanceTab />}
+       {show === "marketing" && <MarketingDept />}
+       {show === "hr" && <HrDept />}
+-      {show === "floors" && <FloorsDept city={city} highlight={current?.locked ? dept : undefined} />}
++      {show === "floors" && <FloorsDept city={city} highlight={noTeam ? dept : undefined} />}
+     </PlaceFrame>
+   );
+ }
+-
+-function MarketingDept() {
+-  const game = useApp((s) => s.game)!;
+-  const pending = useApp((s) => s.pending);
+-  const queue = useApp((s) => s.queue);
+-  const shops = Object.values(game.shops);
+-  const budgetOf = (s: Shop) => {
+-    const q = [...pending].reverse().find((d) => d.type === "setMarketing" && d.shopId === s.id);
+-    return q && q.type === "setMarketing" ? q.perWeek : s.marketingPerWeek;
+-  };
+-  const total = shops.reduce((a, s) => a + budgetOf(s), 0);
+-  return (
+-    <section className="stack">
+-      <div className="card">
+-        <div className="row between"><strong>Marketing budget</strong><span>{usd0(total)}/wk</span></div>
+-        <p className="tiny muted">Your marketing team makes every dollar work 25% harder. Your city brand (see Rivals) grows with marketing too.</p>
+-      </div>
+-      {shops.length === 0 && <p className="small muted">Open a café first.</p>}
+-      {shops.map((s) => (
+-        <div key={s.id} className="card">
+-          <div className="row between"><strong>{s.name.replace(`${game.companyName} · `, "")}</strong><span className="tiny muted">{game.districts[s.districtId]?.name}</span></div>
+-          <div className="row between small"><span className="muted">Known locally</span><span>{pct(s.awareness)}</span></div>
+-          <div className="row between small"><span className="muted">Rating</span><span>{s.rating.toFixed(2)} {stars(s.rating)}</span></div>
+-          {whoDoes(game, s, "marketing") !== "you" && <p className="tiny muted">Set by {whoDoes(game, s, "marketing") === "cmo" ? "your CMO" : "the manager"}.</p>}
+-          <div className={`row between small ${whoDoes(game, s, "marketing") !== "you" ? "off" : ""}`}><span>Budget / week</span>
+-            <Stepper value={budgetOf(s)} step={5_000} min={0} max={200_000} format={(v) => usd0(v)} onChange={(v) => queue({ type: "setMarketing", shopId: s.id, perWeek: v })} />
+-          </div>
+-        </div>
+-      ))}
+-    </section>
+-  );
+-}
+-
+-function HrDept() {
+-  const game = useApp((s) => s.game)!;
+-  const shops = Object.values(game.shops);
+-  const staff = shops.flatMap((s) => s.staff);
+-  const avgMood = staff.length ? staff.reduce((a, b) => a + b.morale, 0) / staff.length : 0;
+-  const wageBill = staff.reduce((a, b) => a + b.hourlyWage * b.hoursPerWeek, 0);
+-  return (
+-    <section className="stack">
+-      <div className="card">
+-        <strong>Workforce</strong>
+-        <div className="row between small"><span className="muted">Employees</span><span>{staff.length}</span></div>
+-        <div className="row between small"><span className="muted">Average mood</span><span>{pct(avgMood)}</span></div>
+-        <div className="row between small"><span className="muted">Gross wages / week</span><span>{usd0(Math.round(wageBill))}</span></div>
+-        <p className="tiny muted">Your HR team attracts more and better applicants and keeps people happier.</p>
+-      </div>
+-      {shops.map((s) => (
+-        <div key={s.id} className="stack">
+-          <h3>{s.name.replace(`${game.companyName} · `, "")} <span className="tiny muted">· {MACHINES[s.machine].label}</span></h3>
+-          <TeamCard shop={s} />
+-        </div>
+-      ))}
+-    </section>
+-  );
+-}
+diff --git a/packages/app/src/places/office/House.tsx b/packages/app/src/places/office/House.tsx
+new file mode 100644
+index 0000000..cbd9e94
+--- /dev/null
++++ b/packages/app/src/places/office/House.tsx
+@@ -0,0 +1,43 @@
++import { useEffect, useRef } from "react";
++import { useApp, type Department } from "../../store";
++import { Icon } from "../../ui/Icon";
++import { storeys, type Room } from "./rooms";
++
++const says = (r: Room) => `${r.label}: ${r.fact}${r.waits ? `, ${r.waits} waiting` : ""}`;
++
++/** The head office cut open: one storey per group, one room per department. */
++export function House() {
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
++  return (
++    <nav className="of-house" aria-label="Departments">
++      <div className="of-roof" aria-hidden><i /><span>{game.companyName}</span><i /></div>
++      {storeys(game).map((f) => (
++        <div key={f.name} className={`of-storey t-${f.tone} ${f.rooms.length === 1 ? "ground" : ""}`}>
++          <small className="of-plate">{f.name}</small>
++          <div className="of-rooms">
++            {f.rooms.map((r) => (
++              <button key={r.id} className={`of-room ${r.locked ? "dark" : ""}`} aria-label={says(r)} onClick={() => open({ kind: "office", dept: r.id })}>
++                <span className="of-room-icon"><Icon name={r.icon} size={27} />{r.waits > 0 && <i className="of-wait">{r.waits}</i>}</span>
++                <b>{r.label}</b><small>{r.locked && <Icon name="lock" size={11} />}{r.fact}</small>
++              </button>
++            ))}
++          </div>
++        </div>
++      ))}
++    </nav>
++  );
++}
++
++/** Inside a department: the way to all others in one slim line. */
++export function RoomStrip({ at }: { at: Department }) {
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), box = useRef<HTMLDivElement>(null);
++  useEffect(() => { const el = box.current, on = el?.querySelector<HTMLElement>(".on"); if (el && on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2; }, [at]);
++  return (
++    <div className="chips of-strip" ref={box}>
++      <button onClick={() => open({ kind: "office", dept: "desk" })}><Icon name="building" size={18} />Desk</button>
++      {storeys(game).map((f) => <span key={f.name} className={`of-strip-group t-${f.tone}`}>{f.rooms.map((r) => (
++        <button key={r.id} className={`${r.id === at ? "on" : ""} ${r.locked ? "shut" : ""}`} aria-label={says(r)} aria-current={r.id === at ? "page" : undefined} onClick={() => open({ kind: "office", dept: r.id })}><Icon name={r.locked ? "lock" : r.icon} size={18} />{r.label}{r.waits > 0 && <i className="of-wait">{r.waits}</i>}</button>
++      ))}</span>)}
++    </div>
++  );
++}
+diff --git a/packages/app/src/places/office/HrDept.tsx b/packages/app/src/places/office/HrDept.tsx
+new file mode 100644
+index 0000000..ecb02af
+--- /dev/null
++++ b/packages/app/src/places/office/HrDept.tsx
+@@ -0,0 +1,29 @@
++import { MACHINES } from "@b2b/engine";
++import { useApp } from "../../store";
++import { TeamCard } from "../../components/ShopCards";
++import { pct, usd0 } from "../../lib/format";
++
++export function HrDept() {
++  const game = useApp((s) => s.game)!;
++  const shops = Object.values(game.shops);
++  const staff = shops.flatMap((s) => s.staff);
++  const avgMood = staff.length ? staff.reduce((a, b) => a + b.morale, 0) / staff.length : 0;
++  const wageBill = staff.reduce((a, b) => a + b.hourlyWage * b.hoursPerWeek, 0);
++  return (
++    <section className="stack">
++      <div className="card">
++        <strong>Workforce</strong>
++        <div className="row between small"><span className="muted">Employees</span><span>{staff.length}</span></div>
++        <div className="row between small"><span className="muted">Average mood</span><span>{pct(avgMood)}</span></div>
++        <div className="row between small"><span className="muted">Gross wages / week</span><span>{usd0(Math.round(wageBill))}</span></div>
++        <p className="tiny muted">Your HR team attracts more and better applicants and keeps people happier.</p>
++      </div>
++      {shops.map((s) => (
++        <div key={s.id} className="stack">
++          <h3>{s.name.replace(`${game.companyName} · `, "")} <span className="tiny muted">· {MACHINES[s.machine].label}</span></h3>
++          <TeamCard shop={s} />
++        </div>
++      ))}
++    </section>
++  );
++}
+diff --git a/packages/app/src/places/office/LastWeek.tsx b/packages/app/src/places/office/LastWeek.tsx
+new file mode 100644
+index 0000000..8c130a0
+--- /dev/null
++++ b/packages/app/src/places/office/LastWeek.tsx
+@@ -0,0 +1,31 @@
++import { useState } from "react";
++import { useApp } from "../../store";
++import { usd } from "../../lib/format";
++import { Icon } from "../../ui/Icon";
++import { Fold, KV, Section, signed, signedShort, tone, WeekBars } from "./parts";
++
++/** The last result in short, with the way to the whole report. */
++export function LastWeek() {
++  const game = useApp((s) => s.game)!, report = useApp((s) => s.lastReport), open = useApp((s) => s.open), [view, setView] = useState<"" | "books" | "cafes">(""), [all, setAll] = useState(false);
++  const stats = game.stats ?? [], last = stats.at(-1), sum = report?.group ?? report, profit = sum?.netProfit ?? last?.profit;
++  if (profit === undefined) return null;
++  const shops = [...(report?.shops ?? [])].sort((a, b) => a.kpis.profit - b.kpis.profit), flip = (v: "books" | "cafes") => setView(view === v ? "" : v);
++  return (
++    <Section title="Last week" i={3}>
++      <div className="wr-card of-last">
++        <div className="wr-sum"><div><small>Result</small><b className={tone(profit)}>{signed(profit)}</b></div>{last && <div className="right"><small>Sales</small><b>{signedShort(last.revenue).replace("+", "")}</b></div>}</div>
++        <WeekBars points={stats.slice(-16)} />
++        {report?.warnings.map((w, i) => <p key={i} className="wr-warn"><Icon name="warning" size={18} />{w}</p>)}
++        {report && <>
++          {shops.length > 0 && <Fold open={view === "cafes"} onClick={() => flip("cafes")}>Every café, the weakest first</Fold>}
++          {view === "cafes" && <>{shops.slice(0, all ? undefined : 8).map(({ shopId, name, kpis }) => (
++            <button key={shopId} className="wr-row" onClick={() => open({ kind: "shop", shopId })}><span className="wr-mid"><b>{name.replace(`${game.companyName} · `, "")}</b><small>{Math.round(kpis.visits / 7)} guests a day, {usd(kpis.avgTicket)} each, {Math.round(kpis.lostCustomers / 7)} walked out</small></span><span className="wr-side"><b className={tone(kpis.profit)}>{signedShort(kpis.profit)}</b><small><Icon name="star" size={11} /> {kpis.stars.toFixed(1)}</small></span></button>
++          ))}{shops.length > 8 && <Fold open={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `${shops.length - 8} more`}</Fold>}</>}
++          {(sum?.pnl.length ?? 0) > 0 && <Fold open={view === "books"} onClick={() => flip("books")}>Where the money went</Fold>}
++          {view === "books" && <div className="of-pad">{sum!.pnl.map((l) => <KV key={l.label} k={l.label} v={usd(l.amount)} />)}</div>}
++          <button className="btn small of-end" onClick={() => useApp.setState({ showWeekReport: true })}>Read the whole report</button>
++        </>}
++      </div>
++    </Section>
++  );
++}
+diff --git a/packages/app/src/places/office/MarketingDept.tsx b/packages/app/src/places/office/MarketingDept.tsx
+new file mode 100644
+index 0000000..aed9748
+--- /dev/null
++++ b/packages/app/src/places/office/MarketingDept.tsx
+@@ -0,0 +1,36 @@
++import { whoDoes, type Shop } from "@b2b/engine";
++import { useApp } from "../../store";
++import { Stepper } from "../../components/ShopCards";
++import { pct, stars, usd0 } from "../../lib/format";
++
++export function MarketingDept() {
++  const game = useApp((s) => s.game)!;
++  const pending = useApp((s) => s.pending);
++  const queue = useApp((s) => s.queue);
++  const shops = Object.values(game.shops);
++  const budgetOf = (s: Shop) => {
++    const q = [...pending].reverse().find((d) => d.type === "setMarketing" && d.shopId === s.id);
++    return q && q.type === "setMarketing" ? q.perWeek : s.marketingPerWeek;
++  };
++  const total = shops.reduce((a, s) => a + budgetOf(s), 0);
++  return (
++    <section className="stack">
++      <div className="card">
++        <div className="row between"><strong>Marketing budget</strong><span>{usd0(total)}/wk</span></div>
++        <p className="tiny muted">Your marketing team makes every dollar work 25% harder. Your city brand (see Rivals) grows with marketing too.</p>
++      </div>
++      {shops.length === 0 && <p className="small muted">Open a café first.</p>}
++      {shops.map((s) => (
++        <div key={s.id} className="card">
++          <div className="row between"><strong>{s.name.replace(`${game.companyName} · `, "")}</strong><span className="tiny muted">{game.districts[s.districtId]?.name}</span></div>
++          <div className="row between small"><span className="muted">Known locally</span><span>{pct(s.awareness)}</span></div>
++          <div className="row between small"><span className="muted">Rating</span><span>{s.rating.toFixed(2)} {stars(s.rating)}</span></div>
++          {whoDoes(game, s, "marketing") !== "you" && <p className="tiny muted">Set by {whoDoes(game, s, "marketing") === "cmo" ? "your CMO" : "the manager"}.</p>}
++          <div className={`row between small ${whoDoes(game, s, "marketing") !== "you" ? "off" : ""}`}><span>Budget / week</span>
++            <Stepper value={budgetOf(s)} step={5_000} min={0} max={200_000} format={(v) => usd0(v)} onChange={(v) => queue({ type: "setMarketing", shopId: s.id, perWeek: v })} />
++          </div>
++        </div>
++      ))}
++    </section>
++  );
++}
+diff --git a/packages/app/src/places/office/Today.tsx b/packages/app/src/places/office/Today.tsx
+new file mode 100644
+index 0000000..32abe3e
+--- /dev/null
++++ b/packages/app/src/places/office/Today.tsx
+@@ -0,0 +1,57 @@
++import { useState } from "react";
++import { CITIES, inboxItems, proposalBudget, type InboxItem } from "@b2b/engine";
++import { useApp, type Place } from "../../store";
++import { Icon, IconTile, type Tone } from "../../ui/Icon";
++import { Portrait } from "../../ui/Portrait";
++import { Rich } from "../../ui/Rich";
++import { usd0 } from "../../lib/format";
++import { brief, Fold, plural, Section, signedShort, Sure } from "./parts";
++
++const TONE: Record<string, Tone> = { urgent: "neg", opportunity: "green", info: "blue" };
++const SHOWN = 5;
++
++/** What the button at the end of a card says. */
++const VERB: Record<string, string> = { cash: "Go to the bank", covenant: "Go to the bank", covrisk: "Go to the bank", law: "Settle or fight", stock: "Fix the stock", busy: "Open the café", staff: "Open the team", mood: "Open the team", loss: "Look at the café", refi: "Go to the bank", star: "Open the café", prime: "Look at the place", csuite: "See the candidates", board: "Vote", offer: "See the offer" };
++
++function Item({ i }: { i: InboxItem }) {
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), act = useApp((s) => s.act);
++  const found = i.proposalId ? game.proposals.find((p) => p.id === i.proposalId) : undefined, plan = found?.kind === "found" ? undefined : found;
++  const poach = i.poachOfferId ? game.poachOffers.find((p) => p.id === i.poachOfferId) : undefined, verb = VERB[i.id.split(":")[0]!];
++  return (
++    <article className={`of-item ${i.priority}`}>
++      <button className="wr-row" disabled={!i.link} onClick={() => i.link && open(i.link as Place)}>
++        {poach ? <Portrait name={poach.managerName} role="manager" size={44} /> : <IconTile name={i.icon} size={44} tone={TONE[i.priority]} />}
++        <span className="wr-mid"><b>{found && !found.title ? `New café in ${CITIES[found.city].name}` : i.title}</b><small><Rich text={i.text} size={14} /></small></span>
++        {i.link && <Icon name="next" size={18} className="chev" />}
++      </button>
++      {plan && <div className="of-price"><span><small>You pay</small><b>{usd0(plan.upfront)}</b></span><Icon name="next" size={15} className="muted" /><span><small>Each week</small><b className="pos">{signedShort(plan.estWeeklyProfit)}</b></span><Sure c={plan.confidence} /></div>}
++      {poach && <div className="of-acts"><button className="mini dark grow" onClick={() => act({ type: "answerPoach", offerId: poach.id, match: true })}>Pay {Math.round(poach.raise * 100)}% more</button><button className="mini" onClick={() => act({ type: "answerPoach", offerId: poach.id, match: false })}>Let them go</button></div>}
++      {plan && <div className="of-acts"><button className="mini dark grow" disabled={proposalBudget(game, plan) < plan.upfront} onClick={() => act({ type: "approveProposal", proposalId: plan.id })}>{proposalBudget(game, plan) < plan.upfront ? "Not enough money" : `Approve for ${brief(plan.upfront)}`}</button><button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: plan.id })}>Not now</button></div>}
++      {!poach && !plan && i.link && i.priority === "urgent" && verb && <div className="of-acts"><button className="mini dark" onClick={() => open(i.link as Place)}>{verb}</button></div>}
++    </article>
++  );
++}
++
++/** What needs a decision, the most important first. */
++export function Today() {
++  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), [all, setAll] = useState(false);
++  const items = inboxItems(game), urgent = items.filter((i) => i.priority === "urgent").length;
++  if (!items.length && game.pendingEvents.length) return null;
++  if (!items.length) return (
++    <div className="of-quiet">
++      <svg viewBox="0 0 360 120" preserveAspectRatio="xMidYMax slice" aria-hidden>
++        <path className="q-win" d="M118 104V46a62 62 0 0 1 124 0v58z" /><circle className="q-sun" cx="206" cy="46" r="17" /><path className="q-hill" d="M118 104V84c22-16 40-14 60-4s42 8 64-6v30z" /><path className="q-frame" d="M118 104V46a62 62 0 0 1 124 0v58M180-16v120M118 58h124" />
++        <path className="q-desk" d="M0 104h360v16H0z" />
++        <path className="q-cup" d="M58 78h34v12c0 9-6 14-17 14s-17-5-17-14z" /><path className="q-line" d="M92 82c11-2 11 13-2 13M68 70c-4-6 4-8 0-15M80 70c-4-6 4-8 0-15" />
++        <path className="q-leaf" d="M292 82c-22-4-24-20-22-28 14 2 22 12 22 28zM294 80c0-20 8-32 22-36 4 16-6 32-22 36zM291 78c-6-14-4-26 3-36 8 10 8 24-1 36z" /><path className="q-pot" d="M278 80h30l-4 24h-22z" />
++      </svg>
++      <div><b>A quiet desk</b><p>Nothing needs you this week. Enjoy the coffee, or look around for the next place.</p><button className="mini" onClick={() => open(null)}><Icon name="map" size={17} />Back to the city</button></div>
++    </div>
++  );
++  return (
++    <Section title="On your desk" note={urgent ? `${plural(urgent, "thing")} urgent` : plural(items.length, "thing")} i={0}>
++      {items.slice(0, all ? undefined : SHOWN).map((i) => <Item key={i.id} i={i} />)}
++      {items.length > SHOWN && <Fold open={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `${items.length - SHOWN} more, less important`}</Fold>}
++    </Section>
++  );
++}
+diff --git a/packages/app/src/places/office/parts.tsx b/packages/app/src/places/office/parts.tsx
+new file mode 100644
+index 0000000..3565b52
+--- /dev/null
++++ b/packages/app/src/places/office/parts.tsx
+@@ -0,0 +1,52 @@
++import type { ReactNode } from "react";
++import { CITIES, type CityId, type GameState, type Shop } from "@b2b/engine";
++import { Icon, IconTile, type Tone } from "../../ui/Icon";
++
++export { brief, change, Fold, minus, Section, signed, signedShort, tone, WeekBars } from "../../components/report/parts";
++
++export const shortName = (game: GameState, s: Shop) => s.name.replace(`${game.companyName} · `, "");
++export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
++export const weeks = (n: number) => plural(n, "week");
++
++/** The state of a department in one look: one big figure, what it means, and at most three more. */
++export function Look({ tone = "gold", icon, label, value, note, facts, children }: { tone?: Tone; icon: string; label: string; value: ReactNode; note?: ReactNode; facts?: [value: ReactNode, label: string][]; children?: ReactNode }) {
++  return (
++    <div className={`of-look t-${tone}`}>
++      <div className="of-look-top"><div><small>{label}</small><b className="of-big">{value}</b></div><span className="of-emblem" aria-hidden><Icon name={icon} size={46} /></span></div>
++      {note && <p>{note}</p>}
++      {children}
++      {!!facts?.length && <div className="of-facts">{facts.map(([v, l]) => <div key={l}><b>{v}</b><small>{l}</small></div>)}</div>}
++    </div>
++  );
++}
++
++/** Label and value on one line. */
++export const KV = ({ k, v, className = "" }: { k: ReactNode; v: ReactNode; className?: string }) => <div className={`wr-kv ${className}`}><span>{k}</span><b>{v}</b></div>;
++
++/** Label with something to set at the end of the line. */
++export const Setting = ({ name, note, off, children }: { name: ReactNode; note?: ReactNode; off?: boolean; children: ReactNode }) => (
++  <div className={`of-set ${off ? "off" : ""}`}><span className="wr-mid"><b>{name}</b>{note && <small>{note}</small>}</span>{children}</div>
++);
++
++/** Why this is not open yet, and where to go for it. */
++export function Locked({ text, action, onClick }: { text: ReactNode; action?: string; onClick?: () => void }) {
++  return <div className="of-locked"><IconTile name="lock" tone="muted" size={40} /><span className="grow">{text}</span>{action && <button className="mini dark" onClick={onClick}>{action}</button>}</div>;
++}
++
++export const Bar = ({ v, tone }: { v: number; tone?: string }) => <span className="meter"><span style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%`, background: tone }} /></span>;
++
++/** Which city the page is about. */
++export function CityChips({ cities, city, onPick }: { cities: readonly CityId[]; city: CityId; onPick: (c: CityId) => void }) {
++  if (cities.length < 2) return null;
++  return <div className="chips">{cities.map((c) => <button key={c} className={c === city ? "on" : ""} aria-pressed={c === city} onClick={() => onPick(c)}><span className="flag">{CITIES[c].flag}</span>{CITIES[c].name}</button>)}</div>;
++}
++
++/** Cafés per city, the biggest group first. */
++export function byCity(shops: Shop[]): { city: CityId; list: Shop[] }[] {
++  const m = new Map<CityId, Shop[]>();
++  for (const s of shops) m.set(s.city, [...(m.get(s.city) ?? []), s]);
++  return [...m].map(([city, list]) => ({ city, list })).sort((a, b) => b.list.length - a.list.length);
++}
++
++/** How sure the advisor is of a plan. */
++export const Sure = ({ c }: { c: "low" | "medium" | "high" }) => <span className="of-sure" data-c={c}><i /><i /><i /><small>{c === "high" ? "sure" : c === "medium" ? "fairly sure" : "a guess"}</small></span>;
+diff --git a/packages/app/src/places/office/rooms.ts b/packages/app/src/places/office/rooms.ts
+new file mode 100644
+index 0000000..5b880bb
+--- /dev/null
++++ b/packages/app/src/places/office/rooms.ts
+@@ -0,0 +1,36 @@
++import { DEPARTMENTS, EXEC_ROLES, RESEARCH, execLocked, hasDept, inboxItems, researched, stakeOf, valuation, type GameState } from "@b2b/engine";
++import type { Department } from "../../store";
++import type { Tone } from "../../ui/Icon";
++import { pct, usdShort } from "../../lib/format";
++
++export interface Room { id: Department; label: string; icon: string; /** What goes on there, in two or three words. */ fact: string; about: string; waits: number; locked: boolean }
++export interface Storey { name: string; tone: Tone; rooms: Room[] }
++
++/** The head office as a building: every storey is a group of departments. */
++export function storeys(g: GameState): Storey[] {
++  const shops = Object.values(g.shops), staff = shops.flatMap((s) => s.staff), co = g.entities[g.mainCompanyId]!;
++  const waits = (d: Department) => inboxItems(g).filter((i) => i.priority !== "info" && i.link?.kind === "office" && i.link.dept === d).length;
++  const room = (id: Department, label: string, icon: string, about: string, fact: string, locked = false): Room => ({ id, label, icon, about, fact: locked && !fact ? "Needs a team" : fact, waits: locked ? 0 : waits(id), locked });
++  const team = (d: "finance" | "marketing" | "hr", about: string, fact: string) => (hasDept(g, d) ? room(d, DEPARTMENTS[d].label, d === "hr" ? "team" : d === "finance" ? "chart" : "megaphone", about, fact) : room(d, DEPARTMENTS[d].label, d === "hr" ? "team" : d === "finance" ? "chart" : "megaphone", about, "", true));
++  const chiefs = EXEC_ROLES.filter((r) => g.executives?.[r]).length, noExec = execLocked(g), cur = g.research?.current;
++  const markets = Object.values(g.market ?? {}), total = markets.reduce((a, m) => a + (m?.totalPerDay ?? 0), 0), mine = markets.reduce((a, m) => a + (m?.playerPerDay ?? 0), 0);
++  const managed = shops.filter((s) => s.manager && s.followTemplate).length, teams = Object.values(g.offices ?? {}).reduce((a, o) => a + (o?.floors.length ?? 0), 0);
++  const last = g.stats?.at(-1), ads = shops.reduce((a, s) => a + s.marketingPerWeek, 0), roaster = g.supply?.roastery;
++  return [
++    { name: "People", tone: "violet", rooms: [
++      room("csuite", "C-suite", "suit", "The chiefs who take work off your hands", noExec ? (noExec.includes("office") ? "Needs an office" : "From 3 cafés") : `${chiefs} of ${EXEC_ROLES.length} chiefs`, !!noExec),
++      team("hr", "Everyone who works for you", `${staff.length} people`)] },
++    { name: "Growth", tone: "green", rooms: [
++      room("growth", "Growth", "🚀", "New places, found by your advisor", g.growthOfficer ? (g.proposals.length ? `${g.proposals.length} plan${g.proposals.length === 1 ? "" : "s"}` : "Scouting") : "No advisor"),
++      room("rnd", "R&D", "flask", "What your company learns", cur ? `${RESEARCH[cur.id].label.split(" ")[0]}: ${cur.weeksLeft} wk` : `${Object.keys(g.research?.done ?? {}).length} of ${Object.keys(RESEARCH).length} done`),
++      room("supply", "Supply", "beans", "Coffee, from the farm to the cup", roaster ? "Own roastery" : researched(g, "roasting") ? "Can roast" : "Buying beans")] },
++    { name: "Money", tone: "gold", rooms: [
++      team("finance", "Results, cash and the balance", last ? `${last.profit < 0 ? "−" : "+"}${usdShort(Math.abs(last.profit))} a week` : "The books"),
++      room("owners", "Owners", "handshake", "Who owns the company, and its worth", shops.length ? `${pct(stakeOf(co, g.holdingId))} of ${usdShort(valuation(g).equity)}` : `${pct(stakeOf(co, g.holdingId))} yours`)] },
++    { name: "Market", tone: "teal", rooms: [
++      room("chain", "Standards", "clipboard", "The same rules for every café", shops.length ? `${managed} of ${shops.length} cafés` : "Ready to set"),
++      room("market", "Rivals", "swords", "Who sells the coffee in your cities", total ? `${pct(mine / total)} share` : "Who is here"),
++      team("marketing", "How many people know you", `${usdShort(ads)} a week`)] },
++    { name: "Ground floor", tone: "accent", rooms: [room("floors", "Office teams", "door", "Rent floors and hire specialists", teams ? `${teams} team${teams === 1 ? "" : "s"} at work` : "Rent your first floor")] },
++  ];
++}
+diff --git a/packages/app/src/tabs/DeskTab.tsx b/packages/app/src/tabs/DeskTab.tsx
+index 99353ec..3550d12 100644
+--- a/packages/app/src/tabs/DeskTab.tsx
++++ b/packages/app/src/tabs/DeskTab.tsx
+@@ -1,79 +1,54 @@
++import { useState } from "react";
++import { CITIES, currentChapter } from "@b2b/engine";
+ import { useApp } from "../store";
+-import { usd, usd0, stars } from "../lib/format";
+-import { ActiveEffects } from "../components/EventCards";
++
++import { ActiveEffects, EventCards } from "../components/EventCards";
+ import { Mentor } from "../components/Mentor";
+ import { BackupCard } from "../components/BackupCard";
+-import { Inbox } from "../components/Inbox";
+ import { GoalsCard } from "../components/GoalsCard";
+-
++import { Art } from "../ui/Art";
++import { Icon, IconTile } from "../ui/Icon";
++import { Portrait } from "../ui/Portrait";
++import { Rich } from "../ui/Rich";
++import { House } from "../places/office/House";
++import { LastWeek } from "../places/office/LastWeek";
++import { brief, Fold, Section } from "../places/office/parts";
++import { Today } from "../places/office/Today";
++
++/** The CEO's desk and the way into every department. */
+ export function DeskTab() {
+-  const game = useApp((s) => s.game)!;
+-  const report = useApp((s) => s.lastReport);
+-  const setTab = useApp((s) => s.setTab);
+-  const shops = Object.values(game.shops);
+-  const recentNews = game.news.slice(-8).reverse();
++  const game = useApp((s) => s.game)!, setTab = useApp((s) => s.setTab), [more, setMore] = useState(false), [goals, setGoals] = useState(false);
++  const shops = Object.values(game.shops), news = game.news.slice(-8).reverse(), city = CITIES[game.startCity];
+ 
+   return (
+-    <section className="stack">
+-
+-
+-      {game.gameOver && (
+-        <div className="card alert">
+-          <strong>Game over</strong>
+-          <p className="small">{game.gameOver.reason} The bank closed your accounts in week {game.gameOver.week + 1}.</p>
+-        </div>
+-      )}
++    <section className="stack of-desk">
++      {game.gameOver && <div className="card alert"><strong>Game over</strong><p className="small">{game.gameOver.reason} The bank closed your accounts in week {game.gameOver.week + 1}.</p></div>}
+ 
+       {shops.length === 0 && !game.gameOver && (
+-        <div className="card highlight">
+-          <strong>Step 1: find a location</strong>
+-          <p className="small muted">You have savings and a dream. Pick a property in the City tab — busy streets cost more rent but bring more customers.</p>
+-          <button className="btn primary" onClick={() => setTab("city")}>Browse properties</button>
+-        </div>
++        <article className="of-start">
++          <Art name={`city-${game.startCity}`} />
++          <div>
++            <span className="of-says"><Portrait name="Rosa" role="mentor" size={46} /><small>Rosa, your mentor</small></span>
++            <h3>Find your first café in {city.name}</h3>
++            <p>You have {brief(game.entities[game.mainCompanyId]!.ledger.cash)} and a dream. A busy street brings more guests but costs more rent, so check the forecast before you sign.</p>
++            <button className="btn primary" onClick={() => setTab("city")}>See what is for rent</button>
++          </div>
++        </article>
+       )}
+ 
+-      {shops.length > 0 && <Inbox />}
+-      <Mentor />
+-      <GoalsCard />
++      <EventCards />
++      {shops.length > 0 && <><Today /><Mentor /></>}
++      <Section title="Your office" note="Tap a room" i={1}><House /></Section>
++      {currentChapter(game) || goals ? <GoalsCard /> : <button className="menu-item" onClick={() => setGoals(true)}><IconTile name="trophy" tone="gold" /><span className="wr-mid"><b>You reached every goal</b><small>Look back at all of them</small></span><Icon name="plus" size={17} className="chev" /></button>}
++      <LastWeek />
+       <ActiveEffects />
+-
+-      {report && (
+-        <div className="card">
+-          <div className="row between">
+-            <strong>Week {report.week + 1} report</strong>
+-            <span className={(report.group?.netProfit ?? report.netProfit) >= 0 ? "pos" : "neg"}>{(report.group?.netProfit ?? report.netProfit) >= 0 ? "+" : ""}{usd0((report.group?.netProfit ?? report.netProfit))}</span>
++      {news.length > 0 && (
++        <Section title="News" i={4}>
++          <div className="wr-card wr-news of-news">
++            {news.slice(0, more ? undefined : 4).map((n, i) => <p key={i} className={n.tone}><Rich text={n.text} size={15} /> <small className="muted">Week {n.week + 1}</small></p>)}
++            {news.length > 4 && <Fold open={more} onClick={() => setMore(!more)}>{more ? "Show fewer" : `${news.length - 4} more`}</Fold>}
+           </div>
+-          {report.warnings.map((w, i) => <p key={i} className="small neg">⚠ {w}</p>)}
+-          <button className="btn small" onClick={() => useApp.setState({ showWeekReport: true })}>Read the whole report</button>
+-          {report.shops.map(({ shopId, name, kpis }) => (
+-            <div key={shopId} className="kpis">
+-              <span className="small"><b>{name}</b></span>
+-              <div className="kpi-grid">
+-                <div><span>{Math.round(kpis.visits / 7)}</span><small>guests/day</small></div>
+-                <div><span>{usd(kpis.avgTicket)}</span><small>avg ticket</small></div>
+-                <div><span>{kpis.stars.toFixed(1)}</span><small>{stars(kpis.stars)}</small></div>
+-                <div><span>{Math.round(kpis.lostCustomers / 7)}</span><small>lost/day</small></div>
+-              </div>
+-            </div>
+-          ))}
+-          {(report.group?.pnl ?? report.pnl).length > 0 && (
+-            <details>
+-              <summary className="small">Profit & loss</summary>
+-              {(report.group?.pnl ?? report.pnl).map((l) => (
+-                <div key={l.label} className="row between small"><span className="muted">{l.label}</span><span>{usd(l.amount)}</span></div>
+-              ))}
+-            </details>
+-          )}
+-        </div>
+-      )}
+-
+-      {recentNews.length > 0 && (
+-        <div className="card">
+-          <strong>News</strong>
+-          {recentNews.map((n, i) => (
+-            <p key={i} className={`small news ${n.tone}`}><span className="muted">W{n.week + 1}</span> {n.text}</p>
+-          ))}
+-        </div>
++        </Section>
+       )}
+       <BackupCard />
+     </section>
