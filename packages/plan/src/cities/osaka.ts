@@ -23,6 +23,17 @@ const keyhole = (m: number): Vec[] => {
   return onGrid(out);
 };
 
+/** The raked court of the temple: soft edges in the moss, wide before the hall, narrow at the gate. */
+const sandGarden = (): Vec[] => {
+  const key: [number, number][] = [[-1, 8.1], [-1.2, 6.4], [-3, 5.2], [-5.2, 4.6], [-5.7, 2.2], [-5.3, -0.2], [-3.6, -0.9], [-3.4, -2.4], [-3.5, -5.4], [-2.4, -6.3], [2.4, -6.3], [3.5, -5.4], [3.4, -2.4], [3, -0.6], [1.7, 0.6], [1.5, 3], [1.2, 6.4], [1, 8.1]], out: Vec[] = [], n = key.length;
+  for (let i = 0; i < n; i++) {
+    if (i === n - 1) { out.push(g(TEMPLE.x + key[i]![0], TEMPLE.z + key[i]![1])); break; }
+    const p = key[Math.max(0, i - 1)]!, a = key[i]!, b = key[i + 1]!, q = key[Math.min(n - 1, i + 2)]!;
+    for (let k = 0; k < 4; k++) { const t = k / 4, f = (j: 0 | 1) => 0.5 * (2 * a[j] + (b[j] - p[j]) * t + (2 * p[j] - 5 * a[j] + 4 * b[j] - q[j]) * t * t + (3 * a[j] - p[j] - 3 * b[j] + q[j]) * t ** 3); out.push(g(TEMPLE.x + f(0), TEMPLE.z + f(1))); }
+  }
+  return out;
+};
+
 /** Middle line of the railway loop: a box with round corners, in pieces of about 2.7 units. */
 const LOOP: Vec[] = (() => {
   const x0 = -38.85, x1 = 34.15, z0 = -28.45, z1 = 39.35, r = 5.4, out: Vec[] = [];
@@ -49,7 +60,7 @@ function canal(d: PlanDraft): void {
     if (!next) return;
     const from = l.at + l.w / 2 + 0.34, to = next.at - next.w / 2 - 0.34;
     plots(d, from, to, 1.5, 2.2).forEach(([z, w], k) => addLot(d, { id: `canal${i}.${k}`, x: 14.75, z, w: 2.5, d: w - 0.04, face: 1, district: "shopping", form: "block", floors: d.rand.int(5, 8), prime: 0.95 }));
-    plots(d, from, to, 1.9, 2.9).forEach(([z, w], k) => addLot(d, { id: `quay${i}.${k}`, x: 23.35, z, w: 2.6, d: w - 0.04, face: 1, district: "old_town", form: "row", floors: d.rand.int(2, 3), prime: 0.8 }));
+    plots(d, from, to, i < 2 || i > 6 ? 2.1 : 1.4, i < 2 || i > 6 ? 3 : 2.4).forEach(([z, w], k) => addLot(d, { id: `quay${i}.${k}`, x: 23.35, z, w: 2.6, d: w - 0.04, face: 1, district: "old_town", form: "row", floors: d.rand.int(2, 3), prime: 0.8 }));
     for (let z = from; z < to; z += 2.1) { put(d, "x_quaylights", 16.95, z + 0.5, 0); put(d, "x_quaylights", 21.05, z + 0.5, 0); put(d, "lamp", 16.5, z + 1.4, Math.PI / 2); put(d, "lamp", 21.5, z + 0.2, -Math.PI / 2); }
     for (let z = from - 0.2; z < to; z += 0.68) put(d, "x_glimmer", 17.35 + hash2(i, Math.round(z * 9)) * 0.3, z, 0, z + 2.6 < next.at - next.w / 2 ? 1.1 : 0.6);
     if (i % 2 === 0) put(d, "x_cruise", 18.2 + (i % 3) * 0.7, (from + to) / 2, i % 4 ? 0 : Math.PI);
@@ -99,6 +110,8 @@ function temple(d: PlanDraft): void {
   put(d, "x_temple", x, z - 3.6); put(d, "x_pagoda", x - 4, z + 2.2); put(d, "x_gravel", x + 3.5, z + 3.4);
   for (const s of [-1, 1]) for (const k of [5.6, 3.9, 2.2, 0.5]) put(d, "x_lantern", x + s * 0.85, z + k);
   for (const [a, b] of [[-5, 6], [-2.4, 5.8], [-5.1, -1.2], [-4.6, -4.4], [4.9, -1.6], [2.2, 0.4], [4.8, -6.4], [-4.8, -7.2], [1.9, 6.4]] as const) put(d, "tree2", x + a, z + b, 0, 1.05);
+  for (const [a, b] of [[-2.2, 4.4], [1.9, 5.2], [-5, 3.8], [-2, 0.2], [2, 0.9], [4, -2.6], [-4.2, -2.6], [5, 6.4]] as const) put(d, "lamp", x + a, z + b);
+  for (let k = 0; k < 9; k++) { put(d, k % 3 ? "bush" : "pine", x - 5.5, z - 7.4 + k * 0.8 + (k > 6 ? 0.3 : 0), 0, 0.8); put(d, k % 2 ? "tree2" : "tree", x - 4.4 + k * 1.1, z - 7.5, 0, 0.85); }
   for (const [a, b] of [[4.9, 0.4], [3.9, -0.6], [-3.3, -0.4], [5, -4.2], [-3.4, -7]] as const) put(d, "pine", x + a, z + b, 0, 1.1);
 }
 
@@ -122,11 +135,16 @@ function harbour(d: PlanDraft): void {
 function blossomLight(d: PlanDraft): void {
   const lit: Vec[] = [];
   for (const p of [...d.props]) {
-    if (p.kind !== "tree2" || p.z > -17 || p.x < -26 || p.x > 19 || lit.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 2.1)) continue;
+    if (p.kind !== "tree2" || d.props.some((q) => q.kind === "lamp" && Math.hypot(q.x - p.x, q.z - p.z) < 2) || lit.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 2.1)) continue;
     const x = p.x + 0.42, z = p.z + 0.42;
+    if (d.lots.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.12 && Math.abs(l.z - z) < l.d / 2 + 0.12)) continue;
     if (d.shore(x, z) < 0.35 || d.roads.some((r) => r.pts.length === 2 && Math.abs((r.pts[0]![0] === r.pts[1]![0] ? x - r.pts[0]![0] : z - r.pts[0]![1])) < r.width / 2 + 0.1 && (r.pts[0]![0] === r.pts[1]![0] || r.pts[0]![1] === r.pts[1]![1]))) continue;
     lit.push([p.x, p.z]); put(d, "lamp", x, z, Math.PI / 4);
   }
+  // Along the paths of the long park and the pond park, and by the keyhole tomb.
+  for (let z = 8; z < 24; z += 2.6) put(d, "lamp", 4.35, z, -Math.PI / 2);
+  for (let x = 46.6; x < 52; x += 1.8) put(d, "lamp", x, 15.6, 0);
+  for (let x = 61.5; x < 78; x += 2.6) put(d, "lamp", x, 2, 0);
   // Around the inner moat, and lanterns over the way to the gate.
   for (let k = -50; k <= -40; k += 3.3) put(d, "lamp", 14.7, k, -Math.PI / 2);
   for (let k = -2; k <= 12; k += 3.5) if (Math.abs(k - 5) > 1.4) put(d, "lamp", k, -36.4, 0);
@@ -216,7 +234,8 @@ export const osaka: CitySpec = {
   areas: [
     { poly: rect(-5, 47, 8.5, 58), ground: "plaza", lift: 0.06, name: "Wheel pier" },
     { poly: rect(26, 47, 44, 57.5), ground: "dock", lift: 0.06, name: "Containers" },
-    { poly: rect(TEMPLE.x - 6.15, TEMPLE.z - 8.1, TEMPLE.x + 6.1, TEMPLE.z + 8.1), ground: "sand", lift: 0.08, name: "Temple" },
+    { poly: rect(TEMPLE.x - 6.15, TEMPLE.z - 8.1, TEMPLE.x + 6.1, TEMPLE.z + 8.1), ground: "grass", lift: 0.08, name: "Temple" },
+    { poly: sandGarden(), ground: "sand", lift: 0.1 },
   ],
   bridges: [
     { a: g(-23, -23.7), b: g(-10, -23.7), width: 1.9, style: "stone" }, { a: g(-25.4, -11.8), b: g(-7.6, -11.8), width: 1.3, style: "stone" },

@@ -61,11 +61,11 @@ function figure(b: MeshBuilder, kind: number, x: number, y: number, z: number, s
     }
   } else if (kind === 1) {
     b.paint("#f6d57c", "plain").glow(0.75).ball(0, 0, 0.42, 0.62, 11, 7); b.paint("#fff6e2", "plain").glow(0.8).ball(0, -0.14, 0.52, 0.54, 10, 6);
-    b.paint("#4d7fb8", "plain").glow(0.5).ball(0, 0.2, 0.38, 0.53, 10, 6); for (const k of [-1, 1]) { b.beam([k * 0.55, 0, 0.42], [k * 0.86, 0.12, 0.42], 0.2); eye(k * 0.27, 0.2, 0.88, 0.11); } b.paint("#e8584a", "plain").glow(0.6).ball(0, -0.04, 1.05, 0.1, 6, 4);
+    b.paint("#4d7fb8", "plain").glow(0.5).ball(0, 0.2, 0.38, 0.53, 10, 6); for (const k of [-1, 1]) { b.paint("#4d7fb8", "plain").glow(0.5).beam([k * 0.55, 0, 0.42], [k * 0.86, 0.12, 0.42], 0.2); eye(k * 0.27, 0.2, 0.88, 0.11); } b.paint("#e8584a", "plain").glow(0.6).ball(0, -0.04, 1.05, 0.1, 6, 4);
   } else {
     const c = "#e8486a"; b.paint(c, "plain").glow(0.6).ball(0, 0.4, 0.36, 0.52, 11, 7);
     for (let i = 0; i < 6; i++) { const k = i - 2.5; b.tube([[k * 0.16, 0.12, 0.5], [k * 0.3, -0.16, 0.6], [k * 0.38, -0.42, 0.5], [k * 0.46, -0.4 + (i % 2) * 0.12, 0.74]], 0.085, 5); }
-    for (const k of [-1, 1]) eye(k * 0.2, 0.42, 0.82, 0.11); b.paint("#ffd05c", "plain").glow(0.9).cyl(0, 0.2, 0.84, 0.1, 0.09, { seg: 8 }); b.paint("#fff6e2", "plain").glow(0.8).box(0, 0.76, 0.42, 0.86, 0.1, 0.72, { foot: 0 });
+    for (const k of [-1, 1]) eye(k * 0.2, 0.42, 0.82, 0.11); b.paint("#ffd05c", "plain").glow(0.9).cyl(0, 0.2, 0.84, 0.1, 0.09, { seg: 8 }); b.paint("#fff6e2", "plain").glow(0.8).lathe(0, 0.6, 0.36, [[0.5, 0], [0.47, 0.11]], 11).box(0.44, 0.62, 0.62, 0.2, 0.16, 0.06, { foot: 0 });
   }
   b.pop();
 }
