@@ -865,7 +865,7 @@ export type Decision =
   | { type: "foundAi"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundAi"; amount: Cents }
   | { type: "setAi"; patch: AiPatch }
-  | { type: "hireResearcher"; candidateId: string; scientist?: boolean }
+  | { type: "hireResearcher"; /** With `scientist`: also someone of your own team, or one of `ai.chiefs`. */ candidateId: string; scientist?: boolean }
   | { type: "fireResearcher"; researcherId: string }
   | { type: "startTraining"; size: RunSize }
   | { type: "cancelTraining" }

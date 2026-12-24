@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { CHIEF_PAY, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -29,6 +29,31 @@ describe("AI lab", () => {
     const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "Bean" });
     expect(aiBlocked(s, valuation(s).equity)).toMatch(/worth/);
     expect(aiBlocked(rich(), valuation(rich()).equity)).toBeNull();
+  });
+
+  it("always has someone for the chair of Chief Scientist, also when you hired the whole list as researchers", () => {
+    let s = applyInstant(rich(), [{ type: "foundAi", name: "Bean AI", capital: 300_000_000_00 }]).state;
+    s = applyInstant(s, aiCandidates(s).map((c) => ({ type: "hireResearcher" as const, candidateId: c.id }))).state;
+    // A game from before the headhunter looked for chiefs.
+    delete s.ai!.chiefs; delete s.ai!.chiefWeek;
+    s = migrateState(s);
+    expect(aiCandidates(s)).toEqual([]);
+    const { least } = execLevel(valuation(s).equity), chiefs = s.ai!.chiefs!;
+    expect(chiefs.length).toBe(3);
+    expect(new Set(chiefs.map((c) => c.name)).size).toBe(3);
+    for (const c of chiefs) expect(c.skill).toBeGreaterThanOrEqual(least);
+    // Someone from the own team, for half more pay.
+    const own = s.ai!.researchers[2]!;
+    s = applyInstant(s, [{ type: "hireResearcher", candidateId: own.id, scientist: true }]).state;
+    expect(s.ai!.scientist).toMatchObject({ id: own.id, salaryWeek: Math.round(own.salaryWeek * CHIEF_PAY) });
+    expect(s.ai!.researchers.length).toBe(4);
+    // Someone from outside instead: the old chief goes back to the team for the old pay.
+    s = applyInstant(s, [{ type: "hireResearcher", candidateId: chiefs[0]!.id, scientist: true }]).state;
+    expect(s.ai!.scientist).toMatchObject({ id: chiefs[0]!.id, salaryWeek: chiefs[0]!.salaryWeek });
+    expect(Math.abs(s.ai!.researchers.find((r) => r.id === own.id)!.salaryWeek - own.salaryWeek)).toBeLessThanOrEqual(1);
+    expect(s.ai!.chiefs!.length).toBe(2);
+    s = resolveWeek(s, []).state;
+    expect(s.ai!.chiefs!.length).toBe(3);
   });
 
   it("hires, trains, releases, sells API access, licenses to the group and can be sold", () => {

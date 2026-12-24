@@ -534,6 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.34.1 — There is always someone for the chair of Chief Scientist
+
+Whoever hired all five names as researchers had an empty list for up to six weeks, while the page said "pick one below". Someone of the own team could not become chief.
+
+- **Three people from outside for the chair** (`ai.chiefs`, `fillChiefs`), as good as the worth of the group brings (`execLevel`, the rule of the C-suite). New ones every six weeks, filled up every week and when an old game is opened.
+- **Anyone of the own team can be picked**, for half more pay. "Choose another" swaps; the old chief goes back to the team for the old pay.
+- The card says what a chief does (focus, price, trainings, ideas for two) and what stays with you (contracts, chips and datacenters, hiring).
+- The list of researchers stays on the page when it is empty and says when new names come. Ordinary researchers did not change.
+- The candidates side by side are one component now (`Compare`), shared by the C-suite and the lab.
+
 ## v0.34.0 — A newspaper you can read at a glance
 
 The paper was two narrow columns of text in one size, with tabs on top, and news about your own shares stood somewhere in between.

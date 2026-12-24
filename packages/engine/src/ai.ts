@@ -4,7 +4,8 @@ import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { trailing } from "./credit";
-import { debtOf } from "./ownership";
+import { execLevel } from "./execs";
+import { debtOf, valuation } from "./ownership";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -36,6 +37,8 @@ export interface AiState {
   candidates: Researcher[];
   candWeek: number;
   scientist?: Researcher | null; // Chief Scientist: runs the lab day to day
+  chiefs?: Researcher[]; // people from outside for that chair; their pay is that of a chief
+  chiefWeek?: number;
   researchPoints: number; // since the last model
   models: AiModel[];
   training?: TrainingRun | null;
@@ -130,6 +133,7 @@ export function foundAi(s: GameState, name: string, capital: Cents, coValue: Cen
     researchers: [], candidates: [], candWeek: -99, scientist: null, researchPoints: 0, models: [], training: null, datacenters: [],
     rivals: RIVALS.map((r) => ({ ...r, score: Math.round((r.score + Math.max(0, s.week - 26) * 0.05) * 10) / 10 })), deals: [], history: [],
   };
+  fillChiefs(s);
   say(`🤖 ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", {
     headline: `${co.name} launches an AI lab`, body: `${e.name} looks for researchers and computers. The big labs have a head start.`, company: e.name,
     logo: { icon: "🤖", color: "#5b3fb0" }, tag: "AI", badge: "you", section: "coffee", importance: 92, kind: "other",
@@ -170,30 +174,69 @@ export function setAi(s: GameState, p: AiPatch): string | null {
 
 // ───────────────────────── Researchers ─────────────────────────
 
+/** So often there are new names. */
+export const NEW_NAMES_WEEKS = 6;
+/** A chief runs the lab, and asks half more than as one of the team. */
+export const CHIEF_PAY = 1.5;
+/** The ideas of a chief count for this many researchers. */
+export const CHIEF_IDEAS = 2;
+const LAB_FULL = 60;
+const askingPay = (skill: number, star: boolean, rng: Rng): Cents => Math.round((4_000_00 + 30_000_00 * skill * skill + (star ? 25_000_00 : 0)) * rng.range(0.9, 1.1));
+
+/** The headhunter always has three people for the chair of Chief Scientist, as good as the worth of the group brings. */
+export function fillChiefs(s: GameState): void {
+  const a = s.ai;
+  if (!a?.researchers) return;
+  if (s.week - (a.chiefWeek ?? -99) >= NEW_NAMES_WEEKS) { a.chiefWeek = s.week; a.chiefs = []; }
+  const list = (a.chiefs ??= []), rng = Rng.fromSeed(s.seed, `aichief:${s.week}`), { least, usual } = execLevel(valuation(s).equity);
+  const known = [...list, ...a.researchers, ...a.candidates, ...(a.scientist ? [a.scientist] : [])], names = new Set(known.map((x) => x.name)), ids = new Set(known.map((x) => x.id));
+  for (let i = 0; list.length < 3 && i < 40; i++) {
+    const id = `chief${s.week}_${i}`, name = `${rng.pick(FIRST)} ${rng.pick(LAST)}`, star = rng.chance(0.1), skill = Math.round(Math.min(0.99, Math.max(least, rng.normal(usual, (usual - least) * 0.6))) * 100) / 100, specialty = rng.pick(FOCUS_IDS), pay = askingPay(skill, star, rng);
+    if (names.has(name) || ids.has(id)) continue;
+    names.add(name);
+    list.push({ id, name, skill, specialty, star: star || undefined, salaryWeek: Math.round(pay * CHIEF_PAY) });
+  }
+}
+
 /** Researchers on the market (refreshed every 6 weeks). */
 export function aiCandidates(s: GameState): Researcher[] {
   const a = s.ai;
   if (!a) return [];
-  if (s.week - a.candWeek >= 6) {
+  if (s.week - a.candWeek >= NEW_NAMES_WEEKS) {
     a.candWeek = s.week;
     const rng = Rng.fromSeed(s.seed, `airesearch:${s.week}`);
     a.candidates = Array.from({ length: 5 }, (_, i) => {
       const star = rng.chance(0.1);
       const skill = Math.round((star ? rng.range(0.85, 0.98) : clamp(rng.normal(0.55, 0.15), 0.25, 0.88)) * 100) / 100;
       return { id: `res${s.week}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, specialty: rng.pick(FOCUS_IDS), star: star || undefined,
-        salaryWeek: Math.round((4_000_00 + 30_000_00 * skill * skill + (star ? 25_000_00 : 0)) * rng.range(0.9, 1.1)) };
+        salaryWeek: askingPay(skill, star, rng) };
     });
   }
   return a.candidates;
 }
 
+/** Hires someone from the market. As chief it can also be one of the headhunter's people, or someone of your own team. */
 export function hireResearcher(s: GameState, candidateId: string, asScientist = false): string | null {
   const a = s.ai;
   if (!a) return "Found an AI lab first.";
+  if (asScientist) return nameChief(s, a, candidateId);
   const c = aiCandidates(s).find((x) => x.id === candidateId);
   if (!c) return "That researcher has taken another job.";
-  if (asScientist) a.scientist = { ...c, salaryWeek: Math.round(c.salaryWeek * 1.5) };
-  else { if (a.researchers.length >= 60) return "The lab is full: 60 researchers at most."; a.researchers.push(c); }
+  if (a.researchers.length >= LAB_FULL) return "The lab is full: 60 researchers at most.";
+  a.researchers.push(c);
+  a.candidates = a.candidates.filter((x) => x !== c);
+  return null;
+}
+
+/** Puts someone in the chair. Whoever sat there goes back to the team, for the pay of a researcher. */
+function nameChief(s: GameState, a: AiState, id: string): string | null {
+  const hunted = a.chiefs?.find((x) => x.id === id), c = hunted ?? a.researchers.find((x) => x.id === id) ?? aiCandidates(s).find((x) => x.id === id);
+  if (!c) return "That researcher has taken another job.";
+  const team = a.researchers.filter((x) => x !== c), old = a.scientist;
+  if (old && team.length >= LAB_FULL) return "The lab is full: 60 researchers at most.";
+  a.researchers = old ? [...team, { ...old, salaryWeek: Math.round(old.salaryWeek / CHIEF_PAY) }] : team;
+  a.scientist = { ...c, salaryWeek: hunted ? c.salaryWeek : Math.round(c.salaryWeek * CHIEF_PAY) };
+  a.chiefs = a.chiefs?.filter((x) => x !== c);
   a.candidates = a.candidates.filter((x) => x !== c);
   return null;
 }
@@ -207,7 +250,7 @@ export function fireResearcher(s: GameState, id: string | "scientist"): string |
 }
 
 export const researchPerWeek = (a: AiState) =>
-  a.researchers.reduce((x, r) => x + r.skill * (r.specialty === a.focus ? 1.3 : 1), 0) + (a.scientist ? a.scientist.skill * 2 : 0);
+  a.researchers.reduce((x, r) => x + r.skill * (r.specialty === a.focus ? 1.3 : 1), 0) + (a.scientist ? a.scientist.skill * CHIEF_IDEAS : 0);
 export const researchCost = (a: AiState): Cents => a.researchers.reduce((x, r) => x + r.salaryWeek, 0) + (a.scientist?.salaryWeek ?? 0);
 
 // ───────────────────────── Compute ─────────────────────────
@@ -376,6 +419,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     r.score = Math.round((r.score + 0.025 + (rng.chance(0.012) ? rng.range(1.5, 3.5) : 0)) * 10) / 10;
   }
   runScientist(s, a, e, say);
+  fillChiefs(s);
   // Datacenters under construction.
   for (const d of a.datacenters) {
     if (d.status !== "building") continue;

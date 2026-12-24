@@ -6,7 +6,7 @@ import { Stepper, Toggle } from "../components/ShopCards";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
-import { Bar, brief, KV, Locked, Look, plural, Section, Setting, weeks } from "./office/parts";
+import { Bar, brief, Compare, KV, Locked, Look, plural, Section, Setting, weeks } from "./office/parts";
 
 /** The C-suite: five chairs. Tap one to see who sits there, or who could. */
 export function CSuiteDept() {
@@ -61,17 +61,7 @@ function Shortlist({ list, role }: { list: ExecCandidate[]; role: ExecRole }) {
     <div className="wr-card of-short">
       <h4>{list.length > 1 ? "Who fits best?" : "One candidate"}</h4>
       <p className="small muted">{least > 0.3 ? `Your company is known: only people of ${Math.round(least * 100)} and up come to the interview.` : "The more your company is worth, the better the people who want to work for you."}</p>
-      <div className="of-compare" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
-        {list.map((c) => (
-          <div key={c.id}>
-            <Portrait name={c.name} role={role} size={58} /><b>{c.name}</b>
-            <span className="of-skill"><Bar v={c.skill} /><b>{Math.round(c.skill * 100)}</b></span>
-            <span><strong>{usd0(c.salaryWeek)}</strong><small>a week</small></span><span><strong>{usd0(c.salaryWeek * SIGNING_WEEKS)}</strong><small>to sign, now</small></span>
-            <button className="mini dark" disabled={cash < c.salaryWeek * SIGNING_WEEKS} aria-label={`Hire ${c.name}`} onClick={() => act({ type: "hireExecutive", candidateId: c.id })}>Hire</button>
-            <small>{weeks(c.weeksLeft)} left</small>
-          </div>
-        ))}
-      </div>
+      <Compare role={role} people={list.map((c) => ({ id: c.id, name: c.name, skill: c.skill, facts: [[usd0(c.salaryWeek), "a week"], [usd0(c.salaryWeek * SIGNING_WEEKS), "to sign, now"]], off: cash < c.salaryWeek * SIGNING_WEEKS, note: `${weeks(c.weeksLeft)} left` }))} onHire={(candidateId) => act({ type: "hireExecutive", candidateId })} />
       {list.map((c) => <p key={c.id} className="of-bio"><b>{c.name.split(" ")[0]}.</b> {c.bio}</p>)}
     </div>
   );

@@ -2,7 +2,7 @@ import { START_NEED } from "@b2b/engine";
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
-  AI_MIN_VALUE, CITIES, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT,
+  AI_MIN_VALUE, CHIEF_IDEAS, CHIEF_PAY, CITIES, NEW_NAMES_WEEKS, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT,
   aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiValue, aiWeek, apiShare, bestModel, boostStrength, datacenterCost, datacenterWeeks, dealGpus,
   expectedScore, ownGpus, researchCost, researchPerWeek, revenuePerGpu, servingGpus, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish,
   type AiFocus, type AiPatch, type CityId, type RunSize,
@@ -14,6 +14,7 @@ import { Stepper, Toggle } from "../components/ShopCards";
 import { pct, usd0 } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
+import { Compare } from "./office/parts";
 import { Alerts, Bar, By, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, goodBad, plural, usdShort } from "./parts";
 
 type Tab = "people" | "compute" | "model" | "sales";
@@ -37,7 +38,7 @@ export function AiLabPlace() {
       </PlaceFrame>
     );
   }
-  const set = (patch: AiPatch) => act({ type: "setAi", patch }), m = bestModel(game), w = aiWeek(game), k = a.history.at(-1), sc = a.scientist, run = a.training, tg = trainingGpus(a), cands = aiCandidates(game), boost = boostStrength(game);
+  const set = (patch: AiPatch) => act({ type: "setAi", patch }), m = bestModel(game), w = aiWeek(game), k = a.history.at(-1), sc = a.scientist, run = a.training, tg = trainingGpus(a), cands = aiCandidates(game), fresh = a.candWeek + NEW_NAMES_WEEKS - game.week, boost = boostStrength(game);
   const board = [...a.rivals.map((r) => ({ name: r.name, icon: r.icon, score: r.score, you: false })), ...(m ? [{ name: m.name, icon: "ai", score: m.score, you: true }] : [])].sort((x, y) => y.score - x.score), place = board.findIndex((x) => x.you) + 1;
   const offers = a.deals.filter((d) => d.status === "offer"), active = a.deals.filter((d) => d.status === "active"), bids = bidsFor(game, "ai").length, news = offers.length + bids;
   const costs = researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN, sales = k ? k.apiRevenue + k.dealRevenue : 0, done = run ? run.done / run.gpuWeeks : 0, by = sc && <By>{sc.name}</By>;
@@ -93,14 +94,14 @@ export function AiLabPlace() {
           {sc ? <Item icon={FOCUS_ICON[a.focus]} tone="gold" title={FOCI[a.focus].label} sub={FOCI[a.focus].text} /> : <><Picks value={a.focus} cols={2} onPick={(focus) => set({ focus })} options={FOCUS_IDS.map((f) => ({ id: f, label: FOCI[f].label, icon: FOCUS_ICON[f], tone: "gold" }))} /><p className="small muted">{FOCI[a.focus].text}</p></>}
           <Facts rows={[["Ideas a week", researchPerWeek(a).toFixed(1)], ["Saved up for the next model", `${Math.round(a.researchPoints)} points`], ["Salaries", `${usd0(researchCost(a))} a week`]]} />
           <p className="tiny muted">In their own field people work 30% better.</p></div>
-        <div className="card"><Head icon="crown" tone="violet">Chief Scientist</Head>
-          {sc ? <Person name={sc.name} role="scientist" star={sc.star} skill={sc.skill} pay={sc.salaryWeek}><button className="btn small ghost" onClick={() => act({ type: "fireResearcher", researcherId: "scientist" })}>Let go</button></Person> : <p className="small muted">Nobody: you choose the focus, the price and every training yourself. Pick one below; as chief they ask half more pay.</p>}</div>
+        <ChiefCard />
         <div className="card"><Head icon="team" tone="rose">{plural(a.researchers.length, "researcher")}</Head>
           {!a.researchers.length && <p className="small muted">Nobody yet. Their ideas make every model better.</p>}
           {a.researchers.map((r) => <div key={r.id} className="pg-slim"><Person name={r.name} role="scientist" star={r.star} skill={r.skill} pay={r.salaryWeek} sub={FOCI[r.specialty].label} /><button className="step" aria-label={`Let ${r.name} go`} onClick={() => act({ type: "fireResearcher", researcherId: r.id })}><Icon name="close" size={15} /></button></div>)}</div>
-        {cands.length > 0 && <div className="card"><Head icon="search" tone="blue">Looking for work</Head>
-          {cands.map((c) => <Person key={c.id} name={c.name} role="scientist" star={c.star} skill={c.skill} pay={c.salaryWeek} sub={FOCI[c.specialty].label}><button className="btn small" onClick={() => act({ type: "hireResearcher", candidateId: c.id })}>Hire</button>{!sc && <button className="btn small ghost" onClick={() => act({ type: "hireResearcher", candidateId: c.id, scientist: true })}>As chief</button>}</Person>)}
-          <p className="tiny muted">New names every 6 weeks.</p></div>}
+        <div className="card"><Head icon="search" tone="blue">Looking for work</Head>
+          {!cands.length && <p className="small muted">Everyone on the list works for you now.</p>}
+          {cands.map((c) => <Person key={c.id} name={c.name} role="scientist" star={c.star} skill={c.skill} pay={c.salaryWeek} sub={FOCI[c.specialty].label}><button className="btn small" onClick={() => act({ type: "hireResearcher", candidateId: c.id })}>Hire</button></Person>)}
+          <p className="tiny muted">New names {fresh <= 1 ? "next week" : `in ${fresh} weeks`}.</p></div>
       </section>}
 
       {tab === "sales" && <section className="stack">
@@ -121,5 +122,29 @@ export function AiLabPlace() {
         <div className="card"><strong>Profit a week</strong><LineChart height={130} from={0} series={[{ name: "Profit", color: "var(--teal)", points: a.history.slice(-52).map((x, i, h) => [game.week - h.length + i, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>
       </section>}
     </PlaceFrame>
+  );
+}
+
+/** The chair of Chief Scientist: who sits there, or who could: someone from outside, or one of your own team. */
+function ChiefCard() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, sc = a.scientist, [swap, setSwap] = useState(false), [all, setAll] = useState(false);
+  const own = [...a.researchers].sort((x, y) => y.skill - x.skill), outside = [...(a.chiefs ?? [])].sort((x, y) => y.skill - x.skill), choose = !sc || swap;
+  const name = (candidateId: string) => { act({ type: "hireResearcher", candidateId, scientist: true }); setSwap(false); };
+  return (
+    <div className="card"><Head icon="crown" tone="violet">Chief Scientist</Head>
+      {sc && <Person name={sc.name} role="scientist" star={sc.star} skill={sc.skill} pay={sc.salaryWeek} />}
+      <div className="ai-does">
+        <ul className="yes"><b>{sc ? "Does for you" : "A chief does"}</b>{["Picks what the team works on", "Sets the price for customers", "Starts every training", sc ? `Has ${(sc.skill * CHIEF_IDEAS).toFixed(1)} ideas a week` : "Has ideas for two"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+        <ul><b>Stays with you</b>{["Contracts with companies", "Chips and datacenters", "Hiring researchers"].map((t) => <li key={t}><Icon name="person" size={14} />{t}</li>)}</ul>
+      </div>
+      {choose && <p className="small muted">{sc ? `Pick someone new. ${sc.name} goes back to the team.` : "The chair is empty. Who fits best?"}</p>}
+      {choose && outside.length > 0 && <Compare role="scientist" onHire={name} people={outside.map((c) => ({ id: c.id, name: c.name, skill: c.skill, facts: [[usd0(c.salaryWeek), "a week"]] }))} />}
+      {choose && own.length > 0 && <div className="ai-own">
+        <h4>Or your own team, for half more pay</h4>
+        {(all ? own : own.slice(0, 3)).map((r) => <div key={r.id} className="pg-slim"><Person name={r.name} role="scientist" star={r.star} skill={r.skill} pay={Math.round(r.salaryWeek * CHIEF_PAY)} /><button className="mini" aria-label={`Make ${r.name} chief`} onClick={() => name(r.id)}>Pick</button></div>)}
+        {own.length > 3 && <button className="wr-fold" aria-expanded={all} onClick={() => setAll(!all)}><span>{all ? "Show fewer" : `${own.length - 3} more`}</span><Icon name={all ? "minus" : "plus"} size={17} /></button>}
+      </div>}
+      {sc && <div className="pg-two"><button className="btn small ghost" onClick={() => act({ type: "fireResearcher", researcherId: "scientist" })}>Let go</button><button className="btn small" onClick={() => setSwap(!swap)}>{swap ? "Keep this chief" : "Choose another"}</button></div>}
+    </div>
   );
 }
