@@ -237,7 +237,7 @@ export const paris: CitySpec = {
   ],
   parks: [
     // The long lawn of the tower, up to the golden dome.
-    { at: at(6.8, 23), w: 31, d: 14, ground: "grass", trees: 90, species: ["tree", "tree", "tree2"], name: "Tower lawn",
+    { at: at(6.8, 23), w: 31, d: 14, ground: "grass", trees: 74, species: ["tree", "tree", "tree2"], name: "Tower lawn",
       paths: [[at(-0.6, 21.1), at(10, 21.1), at(22.2, 21.1)], [at(-0.6, 25.7), at(10, 25.7), at(22.2, 25.7)], [at(7.2, 16.3), at(7.2, 30)], [at(14.6, 16.3), at(14.6, 30)]] },
     // The palace garden with its round ponds.
     { at: at(-1, -14), w: 16.3, d: 15.2, ground: "grass", trees: 120, species: ["tree", "tree2"], name: "Palace garden",
