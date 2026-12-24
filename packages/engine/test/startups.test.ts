@@ -31,12 +31,12 @@ describe("startup hub", () => {
     const other = Object.values(s.startups).find((x) => x.round && x.id !== st.id)!;
     other.round!.youPaid = other.round!.raise;
     expect(packagesLeft(other)).toEqual([]);
-    // No round, no call; and no call at all when you cannot pay for a single package.
+    // It calls whether you have the money or not.
     s = withHub();
-    fund(s, 50_000_000);
-    expect(startupsForSale(s).length).toBeGreaterThan(0);
-    fund(s, -50_000_000 - s.entities[s.mainCompanyId]!.ledger.cash / 100);
-    expect(startupsForSale(s)).toEqual([]);
+    const open = startupsForSale(s).length;
+    expect(open).toBeGreaterThan(0);
+    fund(s, -s.entities[s.mainCompanyId]!.ledger.cash / 100);
+    expect(startupsForSale(s).length).toBe(open);
   });
 
   it("demo day brings startups with open seed rounds", () => {
