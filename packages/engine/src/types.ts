@@ -888,6 +888,8 @@ export interface WeekReport {
   /** With more than one operating company: the group's combined figures and the split per company. */
   group?: {
     revenue: Cents; netProfit: Cents; cashStart: Cents; cashEnd: Cents; pnl: ReportLine[];
+    /** Why the cash of the whole group moved differently from its result. */
+    cashFlow?: ReportLine[];
     parts: { name: string; icon: string; revenue: Cents; netProfit: Cents; cashChange: Cents }[];
   };
   news: NewsItem[];

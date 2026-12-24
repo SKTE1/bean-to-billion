@@ -11,7 +11,7 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
   const d = report.digest, g = report.group, f = feeling(game, report, d);
   const profit = g?.netProfit ?? report.netProfit, revenue = g?.revenue ?? report.revenue ?? 0, cash = g?.cashEnd ?? report.cashEnd, moved = cash - (g?.cashStart ?? report.cashStart);
   const swing = d?.result.before == null ? null : profit - d.result.before, wallet = (report.walletEnd ?? 0) - (report.walletStart ?? 0);
-  const lines = g?.pnl ?? report.pnl, flow = (report.cashFlow ?? []).filter((l, i) => i === 0 || Math.abs(l.amount) >= 100);
+  const lines = g?.pnl ?? report.pnl, flow = (g?.cashFlow ?? report.cashFlow ?? []).filter((l, i) => i === 0 || Math.abs(l.amount) >= 100);
   const row = (label: string, v: number, k = label) => <div key={k} className="wr-kv"><span>{label}</span><b>{signed(v)}</b></div>;
   return (
     <section className={`wr-hero m-${f.mood}`}>
@@ -40,9 +40,8 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
         <div className="wr-kv total"><span>Result</span><b>{signed(profit)}</b></div>
         {flow.length > 0 && <>
           <h4>Where the cash went</h4>
-          {g && <p>{g.parts[0]!.name}</p>}
+          {g && <p>All your companies together</p>}
           {flow.map((l) => row(l.label, l.amount))}
-          {g?.parts.slice(1).map((p) => row(`${p.name}, cash`, p.cashChange, p.name))}
           <div className="wr-kv total"><span>Cash change</span><b>{signed(moved)}</b></div>
         </>}
         {(report.vatOwed ?? 0) > 0 && <p>{usd0(report.vatOwed!)} of your cash is sales tax you still owe.</p>}

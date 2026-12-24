@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { GameState } from "@b2b/engine";
-import { canLoadVersion, useApp } from "../store";
+import { saveGame } from "../lib/saveStore";
+import { AUTOSAVE_SLOT, canLoadVersion, useApp } from "../store";
 import { Icon, IconTile } from "../ui/Icon";
 
 /** Loading a backup from a file: `pick` opens the files, `input` has to be somewhere on the page. */
@@ -14,6 +15,8 @@ export function useRestore() {
       if (!canLoadVersion(data.schemaVersion) || !data.entities || !data.shops) throw new Error("incompatible");
       if (!confirm(`Load "${data.companyName}" (week ${data.week + 1})? This replaces the game on this device.`)) return;
       load(data);
+      // Keep it at once: whoever closes the app right after loading must find this game again.
+      await saveGame(AUTOSAVE_SLOT, useApp.getState().game!);
       setMsg("Backup loaded.");
     } catch {
       setMsg("That file isn't a compatible Bean to Billion save.");
