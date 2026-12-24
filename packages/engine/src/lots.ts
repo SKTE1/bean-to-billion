@@ -1,4 +1,4 @@
-import { hash2, lotById, metersBetween, planFor, type Lot } from "@b2b/plan";
+import { hash2, lotById, metersBetween, onMap, planFor, type Lot } from "@b2b/plan";
 import type { CityId, GameState } from "./types";
 
 /**
@@ -41,10 +41,12 @@ const MISMATCH: Record<Need, Record<Lot["size"], number>> = {
 export function findLot(s: GameState, p: Placed, need: Need, want: number, used: ReadonlySet<string> = usedLots(s, p.city)): string | undefined {
   const kind = p.districtId.slice(p.districtId.indexOf(":") + 1), key = text(`${s.seed}/${p.id}`);
   let best: string | undefined, score = Infinity;
-  for (const l of planFor(p.city).lots) {
+  const plan = planFor(p.city);
+  for (const l of plan.lots) {
     if (l.site || used.has(l.id)) continue;
-    // Never leave the district while it has room; a back street only when nothing else is left.
-    const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5;
+    // Never leave the district while it has room; a back street, or a spot beyond the edge of
+    // the map, only when nothing else is left.
+    const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5;
     if (v < score) { score = v; best = l.id; }
   }
   return best;
@@ -59,7 +61,9 @@ export function ensureLots(s: GameState): void {
   const missing: Spot[] = [];
   for (const spot of spots(s)) {
     const { p } = spot, u = used.get(p.city) ?? used.set(p.city, new Set()).get(p.city)!;
-    if (p.lot && !u.has(p.lot) && lotById(p.city, p.lot)) u.add(p.lot);
+    const lot = p.lot && !u.has(p.lot) ? lotById(p.city, p.lot) : undefined;
+    // Older saves have places beyond the edge of the map, where nobody can see them: they move.
+    if (lot && onMap(planFor(p.city), lot)) u.add(lot.id);
     else missing.push(spot);
   }
   for (const { p, need, want } of missing) {
