@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { groupMoney } from "@b2b/engine";
 import { type Cents } from "@b2b/engine";
-import { MoveMoney } from "../components/MoveSlider";
 import { Toggle } from "../components/ShopCards";
 import { usd0, usdShort as short } from "../lib/format";
 import { useApp } from "../store";
@@ -131,36 +130,23 @@ export const Alerts = ({ list }: { list: (Alert | false | null | undefined)[] })
   return some.length ? <div className="card lines pg-alerts">{some.slice(0, 4).map((a, i) => <Item key={i} icon={a.icon} tone={a.tone} title={a.title} sub={a.sub} onClick={a.go} />)}</div> : null;
 };
 
-/** The purse of a company of your group: its cash, sending profit home, and moving money. */
-export function PurseCard({ cash, reserve, upstream, onUpstream, onMove, children }: { cash: Cents; reserve: Cents; upstream: boolean; onUpstream: (on: boolean) => void; onMove: (v: Cents) => void; children?: ReactNode }) {
-  const game = useApp((s) => s.game)!, co = game.entities[game.mainCompanyId]!, home = Math.max(0, co.ledger.cash), here = Math.max(0, cash);
-  return (
-    <div className="card">
-      <Head icon="wallet" tone="green">Money</Head>
-      <div className="pg-purses"><div><small>In this company</small><b className={cash < 0 ? "neg" : ""}>{usdShort(cash)}</b></div><Icon name="link" size={18} /><div><small>{co.name}</small><b>{usdShort(co.ledger.cash)}</b></div></div>
-      <MoveMoney left={here} right={home} fmt={usdShort} leftVerb="Take back" rightVerb="Put in" leftLabel={`Take back ${usdShort(here)}`} rightLabel={`Put in ${usdShort(home)}`}
-        after={(v) => (v === 0 ? null : <Facts rows={[["This company after", usdShort(cash + v)], [`${co.name} after`, usdShort(co.ledger.cash - v)]]} />)} onGo={onMove} />
-      <Setting title="Send profit home" sub={`Every quarter to ${plain(co.name)}; ${usdShort(reserve)} stays in reserve`}><Toggle on={upstream} onChange={onUpstream} /></Setting>
-      {children}
-    </div>
-  );
-}
-
 /** Which of your executives look after this company too. */
-export function CrewCard({ duties }: { duties: Partial<Record<"cfo" | "coo" | "cmo" | "chro", string>> }) {
+type Chief = "coo" | "cmo" | "chro";
+export const crewCount = (ex: Partial<Record<string, unknown>> | undefined, roles: Chief[]) => { const n = roles.filter((r) => ex?.[r]).length; return n ? plural(n, "chief") : "just you"; };
+export function CrewCard({ duties }: { duties: Partial<Record<Chief, string>> }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), ex = game.executives ?? {};
   const list = (Object.keys(duties) as (keyof typeof duties)[]).filter((k) => ex[k]);
-  if (!list.length) return <div className="card lines"><Item icon="suit" tone="blue" title="You run it all yourself" sub="Executives at your head office would take over prices, hiring and cash" onClick={() => open({ kind: "office", dept: "csuite" })} /></div>;
+  if (!list.length) return <div className="card lines"><Item icon="suit" tone="blue" title="You run it all yourself" sub="Executives at your head office would take over prices and hiring" onClick={() => open({ kind: "office", dept: "csuite" })} /></div>;
   return <div className="card lines">{list.map((k) => <Item key={k} pic={<Portrait name={ex[k]!.name} role={k} size={40} />} title={ex[k]!.name} sub={duties[k]} right={<span className="badge quiet">{k.toUpperCase()}</span>} />)}</div>;
 }
 
 export interface Need { label: string; have: number; want: number; show: (v: number) => string }
 /** A business you don't have yet: what it brings, how far you are, and the start. */
-export function StartCompany({ icon, tone, headline, promises, needs, why, capital, suffix, hint, verb = "Start", onStart }: {
-  icon: string; tone: Tone; headline: string; promises: [icon: string, title: string, text: string][]; needs: Need[]; /** Why not yet. */ why: string | null; capital: Cents[]; suffix: string; hint: string; verb?: string; onStart: (name: string, capital: Cents) => void;
+export function StartCompany({ icon, tone, headline, promises, needs, why, need, suffix, hint, onStart }: {
+  icon: string; tone: Tone; headline: string; promises: [icon: string, title: string, text: string][]; needs: Need[]; /** Why not yet. */ why: string | null; /** What must be on the balance; it stays yours. */ need: Cents; suffix: string; hint: string; onStart: (name: string) => void;
 }) {
   const game = useApp((s) => s.game)!, co = game.entities[game.mainCompanyId]!, cash = groupMoney(game);
-  const [start, setStart] = useState(capital.slice(0, 2).findLast((c) => c <= cash) ?? capital[0]!), [name, setName] = useState(`${plain(co.name)} ${suffix}`);
+  const [name, setName] = useState(`${plain(co.name)} ${suffix}`);
   return (
     <section className="stack">
       <Promise icon={icon} tone={tone} headline={headline} promises={promises} />
@@ -168,10 +154,8 @@ export function StartCompany({ icon, tone, headline, promises, needs, why, capit
         <div className="card">
           <strong>Your new company</strong>
           <label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} /></label>
-          <small className="muted">Start capital, you have {usdShort(cash)}</small>
-          <Picks value={start} options={capital.map((c) => ({ id: c, label: usdShort(c), off: cash < c }))} onPick={setStart} />
-          <p className="tiny muted">{hint} You can add more or take money back later.</p>
-          <button className="btn primary" disabled={cash < start || !name.trim()} onClick={() => onStart(name, start)}>{verb} {name}<span className="btn-sub">{cash < start ? `You are ${usdShort(start - cash)} short` : `${usdShort(start)} from ${co.name}, which owns all of it`}</span></button>
+          <p className="small muted">It pays from the one balance of your group, so you don't have to put money in. {hint}</p>
+          <button className="btn primary" disabled={cash < need || !name.trim()} onClick={() => onStart(name)}>Start {name}<span className="btn-sub">{cash < need ? `You need ${usdShort(need)} on your balance, you have ${usdShort(cash)}` : "Starting is free"}</span></button>
         </div>
       )}
     </section>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, applyInstant, borrowingCapacity, groupMoney, newGame, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
+import { ACCOUNTS, applyInstant, borrowingCapacity, diningValue, groupMoney, groupWeeklyCosts, managersPay, mayManagersSpend, newGame, START_NEED, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
 import { EVENTS } from "../src/data/events";
 import { fit } from "./helpers";
 
@@ -98,6 +98,32 @@ describe("one purse for the group", () => {
     expect(applyInstant(s, [{ type: "resolveEvent", eventId: "e", choice: cheap }]).state.pendingEvents).toHaveLength(0);
     add(main(s), 90_000_00);
     expect(openChoices(s, s.pendingEvents[0]!).every(Boolean)).toBe(true);
+  });
+
+  it("starting a company costs nothing: what you need must be there, and it stays on the balance", () => {
+    const s = group(0, 0), shop = { status: "open", ownerId: s.mainCompanyId, staff: [], history: [], city: "lisbon" };
+    delete s.dining; delete s.entities.dining;
+    s.shops = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`x${i}`, { ...shop, id: `x${i}` }])) as never;
+    main(s).ledger.fixed_assets += 5_000_000_00; main(s).ledger.equity_capital -= 5_000_000_00;
+    add(main(s), START_NEED.dining - 1);
+    const d: Decision = { type: "foundDining", name: "T Dining" };
+    const no = applyInstant(s, [d]);
+    expect(no.warnings[0]).toMatch(/You need|You have only/);
+    expect(no.state.dining).toBeUndefined();
+    add(main(s), 1);
+    const r = buy(s, d);
+    expect(r.state.dining).toBeTruthy();
+    expect(groupMoney(r.state)).toBe(START_NEED.dining);
+    expect(diningValue(r.state)).toBe(0);
+  });
+
+  it("your people look at the balance of the group, and leave weeks of costs on it", () => {
+    const s = group(100_000_00, 0), keep = groupWeeklyCosts(s) * 4, d = s.entities.dining!;
+    expect(mayManagersSpend(s, 100_000_00 - keep)).toBe(true);
+    expect(mayManagersSpend(s, 100_000_01 - keep)).toBe(false);
+    expect(managersPay(s, d, 20_000_00)).toBe(true);
+    expect(d.ledger.cash).toBe(20_000_00);
+    expect(groupMoney(s)).toBe(100_000_00);
   });
 
   it("pays the bills of a company that runs dry, so it does not go under", () => {

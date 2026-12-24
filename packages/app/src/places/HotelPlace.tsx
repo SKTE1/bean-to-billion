@@ -1,8 +1,9 @@
+import { START_NEED } from "@b2b/engine";
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
   CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, facilityCost, hotelCo, hotelDemand, hotelForecast, isHotelLand,
-  hotelGmsFor, hotelQuality, hotelReserve, hotelWhoDoes, hotels, hotelsBlocked, hotelsValue, recommendedHotelStaff, valuation, weekToDate, weeklyHotelStaffCost,
+  hotelGmsFor, hotelQuality, hotelWhoDoes, hotels, hotelsBlocked, hotelsValue, recommendedHotelStaff, valuation, weekToDate, weeklyHotelStaffCost,
   type CityId, type FacilityId, type Hotel, type HotelPatch, type HotelStars, type LandPlot,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -14,7 +15,7 @@ import { pct, usd0 } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { BuildingDrawing } from "./drawing";
-import { Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, PurseCard, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
+import { crewCount, Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
 
 const FACILITY_ICON: Record<FacilityId, string> = { restaurant: "restaurant", bar: "wine", spa: "spa", pool: "pool", gym: "gym", meeting: "mic", parking: "car", cafe: "cup" };
 const perCent = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -31,10 +32,10 @@ export function HotelsPlace() {
     const value = valuation(game).equity;
     return (
       <PlaceFrame title="Hotels" subtitle="Build and run hotels" icon="hotel"><SoldNote kind="hotels" />
-        <StartCompany icon="hotel" tone="violet" headline="Design your own hotels, from two stars to five" why={hotelsBlocked(game, value)} capital={[5_000_000_00, 15_000_000_00, 30_000_000_00, 60_000_000_00]} suffix="Hotels"
+        <StartCompany icon="hotel" tone="violet" headline="Design your own hotels, from two stars to five" why={hotelsBlocked(game, value)} need={START_NEED.hotels} suffix="Hotels"
           promises={[["crane", "You draw it", "Stars, floors, suites, a pool or a rooftop bar"], ["bed", "Guests pay every night", "Prices follow the season; a manager can run it"], ["chart", "Land and building stay yours", "Good streets make them worth more"]]}
           needs={[{ label: "Worth of your company", have: value, want: HOTELS_MIN_VALUE, show: usdShort }]}
-          hint="A plot costs a few million; 100 rooms $8M to $40M, built in one to two years." onStart={(name, capital) => act({ type: "foundHotels", name, capital })} />
+          hint="A plot costs a few million; 100 rooms $8M to $40M, built in one to two years." onStart={(name) => act({ type: "foundHotels", name })} />
       </PlaceFrame>
     );
   }
@@ -45,7 +46,6 @@ export function HotelsPlace() {
   const go = (h: Hotel) => open({ kind: "hotel", hotelId: h.id }), land = list.find((h) => h.status === "land"), work = list.filter((h) => h.works).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], alone = live.find((h) => !h.gm), loss = live.find((h) => (week(h)?.profit ?? 0) < 0);
   const stopped = list.find((h) => h.works?.paused);
   const alerts: (Alert | false)[] = [
-    e.ledger.cash < 0 && { icon: "warning", tone: "neg", title: "The account is empty", sub: "Put money in, or the builders stop", go: () => setTab("money") },
     !!land && { icon: "land", tone: "gold", title: "Land without a hotel", sub: `${land.address}: design it now`, go: () => go(land) },
     !!loss && { icon: "trend_down", tone: "neg", title: `${loss.name} loses money`, sub: `${pct(week(loss)!.occupancy)} full last week`, go: () => go(loss) },
     !!alone && !game.executives?.chro && { icon: "suit", tone: "blue", title: `${alone.name} has no manager`, sub: "You set prices and staff yourself", go: () => go(alone) },
@@ -55,7 +55,7 @@ export function HotelsPlace() {
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(live.length, "hotel")} open, ${plural(rooms, "room")}`} icon="hotel">
       <Glance tone="violet" items={[{ label: "Worth", value: usdShort(hotelsValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.rev)} sales` }, { label: "Rooms full", value: live.length ? pct(full) : "–", sub: "last week" }]} />
-      <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["land", "Buy land", plural(plots.length, "plot")], ["money", "Money", usdShort(e.ledger.cash)]]} />
+      <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["land", "Buy land", plural(plots.length, "plot")], ["money", "Who runs it", crewCount(game.executives, ["cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
         <BidsCard kind="hotels" />
         <Alerts list={alerts} />
@@ -72,8 +72,7 @@ export function HotelsPlace() {
         {plots.length > 0 && <p className="tiny muted">Best places for a hotel first.</p>}
       </section>}
       {tab === "money" && <section className="stack">
-        <PurseCard cash={e.ledger.cash} reserve={hotelReserve(game)} upstream={game.hotelGroup!.upstream !== false} onUpstream={(on) => act({ type: "hotelsUpstream", on })} onMove={(amount) => act({ type: "fundHotels", amount })} />
-        <CrewCard duties={{ cfo: "Tops up cash when it runs low", cmo: "Sets prices and marketing", chro: "Hires the hotel managers" }} />
+        <CrewCard duties={{ cmo: "Sets prices and marketing", chro: "Hires the hotel managers" }} />
       </section>}
     </PlaceFrame>
   );
@@ -84,7 +83,7 @@ export function BuyHotelLand({ plot }: { plot: LandPlot }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), e = hotelCo(game);
   const total = plot.price + Math.round(plot.price * HOTEL_TRANSFER_TAX), short = total - groupMoney(game), go = () => open({ kind: "hotels" });
   if (!e) return <button className="btn ghost" onClick={go}>Buy and build a hotel<span className="btn-sub">Start a hotel company first</span></button>;
-  if (short > 0) return <button className="btn ghost" onClick={go}>You are {usdShort(short)} short<span className="btn-sub">Put money in first</span></button>;
+  if (short > 0) return <button className="btn ghost" onClick={go}>You are {usdShort(short)} short<span className="btn-sub">Borrow at the bank first</span></button>;
   return <button className="btn primary" onClick={() => { const id = `hotel${game.nextId}`; if (act({ type: "buyHotelLand", plotId: plot.id })) open({ kind: "hotel", hotelId: id }); }}>Buy the land for {usdShort(total)}<span className="btn-sub">With {Math.round(HOTEL_TRANSFER_TAX * 100)}% transfer tax, paid by {e.name}</span></button>;
 }
 

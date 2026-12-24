@@ -9,8 +9,8 @@ import { Portrait } from "../ui/Portrait";
 export function SkipConfirm({ onClose, onSkip }: { onClose: () => void; onSkip: () => void }) {
   const game = useApp((s) => s.game)!;
   const own = Object.values(game.boards ?? {}).filter((b) => b.meeting && !b.autoVote).length;
-  const startups = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && (x.shareholders[game.holdingId] ?? 0) > 0).length;
-  const listed = Object.values(game.exchange?.companies ?? {}).filter((x) => x.board.meeting && x.seated && (x.holders[game.holdingId] ?? 0) > 0).length;
+  const startups = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.board.meeting && !x.board.autoVote && (x.shareholders[game.holdingId] ?? 0) > 0).length;
+  const listed = Object.values(game.exchange?.companies ?? {}).filter((x) => x.board.meeting && !x.board.autoVote && x.seated && (x.holders[game.holdingId] ?? 0) > 0).length;
   const meetings = own + startups + listed;
   const events = game.pendingEvents?.length ?? 0;
   const money = groupMoney(game);

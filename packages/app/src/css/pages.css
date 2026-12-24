@@ -27,8 +27,6 @@
 .pg-bar i, .pg-need i { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, var(--surface)); overflow: hidden; } .pg-bar u, .pg-need u { display: block; height: 100%; border-radius: 4px; background: var(--caramel); transition: width .35s ease; }
 .mbars .mbar { grid-template-columns: 62px 1fr 56px; }
 .pg-need { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; padding: 5px 0; } .pg-need b { display: flex; align-items: center; gap: 4px; } .pg-need i { grid-column: 1 / -1; height: 10px; border-radius: 5px; } .pg-need u { background: var(--gold); border-radius: 5px; }
-/* Two purses. */
-.pg-purses { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; color: var(--muted); } .pg-purses > div { background: var(--surface-2); border-radius: 12px; padding: 9px 11px; min-width: 0; } .pg-purses small { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pg-purses b { color: var(--text); font: 800 18px/1.25 var(--round); } .pg-purses b.neg { color: var(--neg); }
 /* What a new business brings. */
 .pg-promise { position: relative; overflow: hidden; border-radius: 20px; padding: 16px 14px 8px; background: linear-gradient(155deg, color-mix(in srgb, var(--tone) 30%, var(--surface)), color-mix(in srgb, var(--tone) 9%, var(--surface)) 62%); box-shadow: var(--shadow); }
 .pg-promise-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 78px; } .pg-promise h3 { font-size: 21px; line-height: 1.2; font-weight: 800; }

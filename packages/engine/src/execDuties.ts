@@ -9,6 +9,7 @@ import { refPrice, shopQualities } from "./shop";
 import { answerPoach, marketWageMult } from "./talent";
 import { managerWeeklyCost } from "./managers";
 import { execPayroll } from "./execs";
+import { managersPay } from "./groupCash";
 import type { CityId, Entity, ExecRole, Executive, GameState, MenuItemId, NewsItem, Shop } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"]) => void;
@@ -113,7 +114,7 @@ export function runCoo(s: GameState, co: Entity, say: Say): void {
     if (busy.length === 2 && busy.every((k) => k.utilization > 0.9) && shop.machine < 3 && !holdBack) {
       const tier = (shop.machine + 1) as 2 | 3;
       const cost = cents(MACHINES[tier].cost * Math.sqrt(CITIES[shop.city].constructionIndex));
-      if (p.cooSpent + cost <= p.cooBudgetQuarter && co.ledger.cash > cost + weeklyFixedCosts(s) * 2) {
+      if (p.cooSpent + cost <= p.cooBudgetQuarter && managersPay(s, co, cost, 2)) {
         post(co, [["fixed_assets", cost], ["cash", -cost]]);
         shop.capex += cost;
         shop.machine = tier;
@@ -196,7 +197,7 @@ export function runCmo(s: GameState, co: Entity, say: Say): void {
     const shops = open.filter((x) => x.city === city);
     const weekRevenue = shops.reduce((a, x) => a + (x.history.at(-1)?.revenueNet ?? 0), 0);
     const cost = Math.max(cents(CITIES[city].cappuccinoPrice * 250), Math.round(weekRevenue * 0.25));
-    if (co.ledger.cash < cost + weeklyFixedCosts(s) * 2 || covenantAtRisk(co)) continue;
+    if (covenantAtRisk(co) || !managersPay(s, co, cost, 2)) continue;
     expense(co, "marketing", cost);
     const lift = 0.03 + 0.04 * cmo.skill;
     s.brand[city] = Math.min(0.95, brand + lift);

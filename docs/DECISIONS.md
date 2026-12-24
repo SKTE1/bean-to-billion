@@ -431,3 +431,18 @@ Append-only. Each entry: date, decision, why.
 - A listed company could not buy its shares back. Owners now has "Buy shares back" under your share price, reachable from the exchange too. Your company pays, the shares are cancelled, so your part grows; a big order costs more per share, as with any other company. With the last one the company leaves the exchange and the board goes.
 - Shares your team holds are not for sale on the exchange and now have their own name in the ring.
 - Several companies below zero give one warning with one amount, because it is one group with one balance.
+
+## v0.30.1 — Startup boards without you
+
+- The startup hub has one switch, "Meetings go on without me", for all startups at once. It is also the start setting for startups that come later. The switch per startup stays, for the one where you do want to vote.
+- Your seats then follow management, also when a buyer wants the whole company. Open meetings go ahead at the end of the week and not at once, so a tap by mistake decides nothing.
+- Meetings that go without you no longer count as waiting: not on the map, not on your desk and not in the hub.
+
+**One balance, also when you start a company**
+- Start capital only moved money between two companies of the same group, while everything is paid from one balance. So starting is a name and a button. What you need on your balance (`START_NEED`) stays as a threshold; it is not spent.
+- The money card on the pages of restaurants, hotels, property and the AI lab is gone, with "send profit home". Profit still goes up every quarter in the books, without a message. The CFO no longer moves money between companies: `settleGroup` does it for everyone, and before overdraft interest is counted.
+- Your people spend by themselves when the whole group can pay and four weeks of costs of all companies stay on the balance (`mayManagersSpend`; two weeks for machines and campaigns of the cafés, as before). They used to look only at the account of their own company.
+
+**On the exchange**
+- No private investors any more: whoever wants a part buys shares there. Open offers lapse on the first day. Investors who came in earlier stay, and you can still buy them out.
+- The board item "Raise money" no longer invites investors; it is about a bank loan. It could take that loan when you did not answer; without an answer nothing is borrowed now.

@@ -1,5 +1,5 @@
 import { isHotelLand } from "./market";
-import { groupCovers } from "./groupCash";
+import { START_NEED, groupMoney, groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -71,7 +71,6 @@ export interface PropertyState {
   companyId: string;
   founded: number;
   listings: BuildingListing[];
-  upstream?: boolean;
 }
 
 // ───────────────────────── Data ─────────────────────────
@@ -342,8 +341,8 @@ export function foundProperty(s: GameState, name: string, capital: Cents, coValu
   const why = propertyBlocked(s, coValue);
   if (why) return why;
   const co = s.entities[s.mainCompanyId]!;
-  if (capital < 500_000_00) return "Put in at least $500,000.";
-  if (co.ledger.cash < capital) return `Your company has ${fmt(co.ledger.cash)} in cash.`;
+  if (groupMoney(s) < START_NEED.property) return `You need ${fmt(START_NEED.property)} on your balance to start; you have ${fmt(groupMoney(s))}.`;
+  if (co.ledger.cash < capital) return `You have ${fmt(co.ledger.cash)}.`;
   const e = makeEntity("property", name.trim() || `${co.name.replace(/[.\s]+$/, "")} Properties`, s.mainCompanyId);
   s.entities[e.id] = e;
   post(co, [["investments", capital], ["cash", -capital]]);
@@ -351,8 +350,8 @@ export function foundProperty(s: GameState, name: string, capital: Cents, coValu
   s.property = { companyId: e.id, founded: s.week, listings: [] };
   s.buildings ??= {};
   for (const city of new Set(Object.values(s.shops).map((x) => x.city))) for (let i = 0; i < 2; i++) s.property.listings.push(makeBuildingListing(s, city, Rng.fromSeed(s.seed, `bl:${city}:${s.week}:${i}`)));
-  say(`🏢 ${e.name} is founded with ${fmt(capital)} from ${co.name.replace(/\.$/, "")}.`, "good", {
-    headline: `${co.name} moves into property`, body: `${e.name} gets ${fmt(capital)} to buy land and buildings.`, company: e.name,
+  say(`🏢 ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", {
+    headline: `${co.name} moves into property`, body: `${e.name} looks for land and buildings.`, company: e.name,
     logo: { icon: "🏢", color: "#4a6fa5" }, tag: "Property", badge: "you", section: "coffee", importance: 88, kind: "other",
   });
   return null;
@@ -717,16 +716,15 @@ export function propertyWeeklyCosts(s: GameState): Cents {
 export const propertyReserve = (s: GameState): Cents => Math.max(250_000_00, propertyWeeklyCosts(s) * 8);
 
 /** Quarter end: profit above the reserve goes to the coffee company as a dividend. */
-export function propertyUpstream(s: GameState, say: Say): Cents {
+export function propertyUpstream(s: GameState): Cents {
   const d = propertyCo(s);
-  if (!d || s.property!.upstream === false || d.bankrupt) return 0;
+  if (!d || d.bankrupt) return 0;
   const profit = Math.max(0, -d.ledger.retained_earnings);
   const x = Math.floor(Math.min(profit, d.ledger.cash - propertyReserve(s)) / 1000_00) * 1000_00;
   if (x <= 0) return 0;
   const co = s.entities[s.mainCompanyId]!;
   post(d, [["retained_earnings", x], ["cash", -x]]);
   post(co, [["cash", x], ["retained_earnings", -x]]); // intra-group dividend: already taxed in the subsidiary
-  say(`🏢 ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
   return x;
 }
 

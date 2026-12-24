@@ -1,8 +1,9 @@
+import { START_NEED } from "@b2b/engine";
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
   CITIES, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
-  avgTicket, chefsFor, diningReserve, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
+  avgTicket, chefsFor, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
   valuation, weekToDate, weeklyStaffCost, type CityId, type Concept, type Cuisine, type MenuSize, type Produce, type Restaurant, type RestaurantPatch, type SegmentId, type Tier,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -16,7 +17,7 @@ import { LineChart } from "../ui/LineChart";
 import { Portrait } from "../ui/Portrait";
 import { PremisesCard } from "./PropertyPlace";
 import { RoomDrawing } from "./drawing";
-import { Alerts, Bar, By, CrewCard, Empty, Facts, Glance, Head, Item, Person, Picks, PurseCard, Seg, Setting, StartCompany, Tabs, goodBad, plural, usdShort, type Alert } from "./parts";
+import { crewCount, Alerts, Bar, By, CrewCard, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, Setting, StartCompany, Tabs, goodBad, plural, usdShort, type Alert } from "./parts";
 
 const TIERS: Tier[] = [1, 2, 3];
 const CONCEPT_LOOK: Record<Concept, { icon: string; tone: Tone }> = { bistro: { icon: "bowl", tone: "gold" }, brasserie: { icon: "wine", tone: "rose" }, fine: { icon: "star", tone: "violet" } };
@@ -36,10 +37,10 @@ export function DiningPlace() {
     const value = valuation(game).equity, cafes = Object.values(game.shops).filter((x) => x.status === "open").length;
     return (
       <PlaceFrame title="Restaurants" subtitle="Your next business" icon="restaurant"><SoldNote kind="dining" />
-        <StartCompany icon="restaurant" tone="rose" headline="Your own restaurants, from bistro to fine dining" why={diningBlocked(game, value)} capital={[250_000_00, 500_000_00, 1_000_000_00, 2_000_000_00]} suffix="Dining"
-          promises={[["dining", "Bigger bills than coffee", "Dinner brings $30 to $160 a guest"], ["chef", "Chefs make the name", "A great cook brings reviews and guide stars"], ["wallet", "A company of its own", "Its own books; the profit can come home every quarter"]]}
+        <StartCompany icon="restaurant" tone="rose" headline="Your own restaurants, from bistro to fine dining" why={diningBlocked(game, value)} need={START_NEED.dining} suffix="Dining"
+          promises={[["dining", "Bigger bills than coffee", "Dinner brings $30 to $160 a guest"], ["chef", "Chefs make the name", "A great cook brings reviews and guide stars"], ["wallet", "One balance", "It spends and earns on the balance of your group"]]}
           needs={[{ label: "Open cafés", have: cafes, want: DINING_MIN_CAFES, show: String }, { label: "Worth of your company", have: value, want: DINING_MIN_VALUE, show: usdShort }]}
-          hint="A brasserie costs about $250K to $500K to open, fine dining $700K to $1.5M." onStart={(name, capital) => act({ type: "foundDining", name, capital })} />
+          hint="A brasserie costs about $250K to $500K to open, fine dining $700K to $1.5M." onStart={(name) => act({ type: "foundDining", name })} />
       </PlaceFrame>
     );
   }
@@ -52,7 +53,6 @@ export function DiningPlace() {
   const rows = list.filter((r) => show === "all" || (show === "loss" ? (week(r)?.profit ?? 0) < 0 : r.city === show)).sort((a, b) => (week(b)?.profit ?? -1e15) - (week(a)?.profit ?? -1e15));
   const go = (r: Restaurant) => open({ kind: "restaurant", restaurantId: r.id });
   const alerts: (Alert | false)[] = [
-    d.ledger.cash < 0 && { icon: "warning", tone: "neg", title: "The account is empty", sub: "Put money in, or wages and rent run into debt", go: () => setTab("money") },
     chefless.length > 0 && { icon: "chef", tone: "gold", title: `${plural(chefless.length, "kitchen")} without a head chef`, sub: chefless[0]!.name, go: () => go(chefless[0]!) },
     losing.length > 0 && list.length > 1 && { icon: "trend_down", tone: "neg", title: `${plural(losing.length, "restaurant")} lost money last week`, sub: "See which ones", go: () => { setTab("mine"); setShow("loss"); } },
     !!fitting[0] && { icon: "hammer", tone: "blue", title: `${fitting[0].name} opens in ${plural(fitting[0].weeksUntilOpen + 1, "week")}`, sub: fitting.length > 1 ? `${fitting.length - 1} more on the way` : CITIES[fitting[0].city].name, go: () => go(fitting[0]!) },
@@ -60,7 +60,7 @@ export function DiningPlace() {
   return (
     <PlaceFrame title={d.name} subtitle={`${plural(list.length, "restaurant")} in ${plural(cities.length, "city", "cities")}`} icon="restaurant">
       <Glance tone="rose" items={[{ label: "Worth", value: usdShort(diningValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last), tone: goodBad(last), sub: `of ${usdShort(sales)} sales` }, { label: "Guests", value: guests.toLocaleString("en-US"), sub: "last week" }]} />
-      <Tabs value={tab} onPick={setTab} options={[["mine", "Restaurants", list.length], ["spaces", "Open one", plural(spots.length, "space")], ["money", "Money", usdShort(d.ledger.cash)]]} />
+      <Tabs value={tab} onPick={setTab} options={[["mine", "Restaurants", list.length], ["spaces", "Open one", plural(spots.length, "space")], ["money", "Who runs it", crewCount(game.executives, ["coo", "cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
         <BidsCard kind="dining" />
         <Alerts list={alerts} />
@@ -80,9 +80,7 @@ export function DiningPlace() {
         {spots.length > 0 && <p className="tiny muted">Rent is per week. For another city, tap a space to rent on its map.</p>}
       </section>}
       {tab === "money" && <section className="stack">
-        <PurseCard cash={d.ledger.cash} reserve={diningReserve(game)} upstream={game.dining!.upstream !== false} onUpstream={(on) => act({ type: "diningUpstream", on })} onMove={(amount) => act({ type: "fundDining", amount })}>
-          <p className="tiny muted">Head office costs, tax and interest come off the restaurants' results.</p></PurseCard>
-        <CrewCard duties={{ cfo: "Tops up cash when it runs low", coo: "Upgrades kitchens", cmo: "Sets prices and marketing", chro: "Hires managers and chefs" }} />
+        <CrewCard duties={{ coo: "Upgrades kitchens", cmo: "Sets prices and marketing", chro: "Hires managers and chefs" }} />
       </section>}
     </PlaceFrame>
   );

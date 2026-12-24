@@ -33,8 +33,8 @@ export function OwnersDept() {
 
       {game.ownListing ? <><Listing /><BuyBack /><BoardCard companyId={co.id} /></> : <Decide />}
 
-      <Section title="Investors" note={own.offers.length ? `${own.offers.length} at the door` : undefined} i={1}>
-        {locked && <Locked text={locked} />}
+      {(!game.ownListing || own.investors.length > 0) && <Section title="Investors" note={own.offers.length ? `${own.offers.length} at the door` : undefined} i={1}>
+        {game.ownListing ? <p className="of-hint">They came in before the exchange. New investors buy their shares there.</p> : locked && <Locked text={locked} />}
         {!locked && !own.offers.length && <p className="of-hint">Nobody calls right now. Investors come every couple of months, and fast growth brings the big ones.</p>}
         {own.offers.map((o) => { const k = INVESTOR_KINDS[o.kind]; return (
           <article key={o.id} className="wr-card of-offer">
@@ -49,7 +49,7 @@ export function OwnersDept() {
           <div key={i.id} className="wr-row"><Portrait name={i.name} role="investor" size={42} /><span className="wr-mid"><b>{i.name}, {pct(stakeOf(co, i.id))}</b><small>Put in {usdShort(i.invested)}, got {usdShort(i.dividends)} in dividends</small></span>
             <button className="mini" disabled={groupMoney(game) < price} onClick={() => { if (confirm(`Buy ${i.name} out for ${usd0(price)} (value + 20%)?`)) act({ type: "buyOutInvestor", investorId: i.id }); }}>Buy out {usdShort(price)}</button></div>
         ); })}</div>}
-      </Section>
+      </Section>}
 
       {!game.ownListing && <Ipo />}
 

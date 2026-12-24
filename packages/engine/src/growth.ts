@@ -4,7 +4,7 @@ import { CITIES } from "./data/cities";
 import { forecastShop } from "./forecast";
 import { cityEntryCost, maxSeats, openCity } from "./game";
 import { valuation } from "./ownership";
-import { groupMoney } from "./groupCash";
+import { START_NEED, groupMoney } from "./groupCash";
 import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeats, restaurantEstimate, type Concept, type Cuisine } from "./restaurant";
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
 import { HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelForecast, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
@@ -236,10 +236,10 @@ function sectorIdeas(state: GameState): Omit<Proposal, "id" | "week" | "confiden
   const v = valuation(state).equity;
   const taken = new Set(state.proposals.map((p) => p.sector).filter(Boolean));
   const ideas: [GroupSector, boolean, string, string, Cents][] = [
-    ["dining", !state.dining && !diningBlocked(state, v), "Start a restaurant group", "Your cafés have proven the brand; a restaurant group can use bigger units in the same streets.", 250_000_00],
-    ["property", !state.property && !propertyBlocked(state, v), "Start a property company", "Own the buildings your cafés rent, and earn rent from offices and flats.", 1_000_000_00],
-    ["hotels", !state.hotelGroup && !hotelsBlocked(state, v), "Start a hotel group", "Build hotels on land in tourist and business districts.", 5_000_000_00],
-    ["ai", !state.ai && !aiBlocked(state, v), "Start an AI lab", "A model that serves the API market and makes your own companies leaner.", 20_000_000_00],
+    ["dining", !state.dining && !diningBlocked(state, v), "Start a restaurant group", "Your cafés have proven the brand; a restaurant group can use bigger units in the same streets.", START_NEED.dining],
+    ["property", !state.property && !propertyBlocked(state, v), "Start a property company", "Own the buildings your cafés rent, and earn rent from offices and flats.", START_NEED.property],
+    ["hotels", !state.hotelGroup && !hotelsBlocked(state, v), "Start a hotel group", "Build hotels on land in tourist and business districts.", START_NEED.hotels],
+    ["ai", !state.ai && !aiBlocked(state, v), "Start an AI lab", "A model that serves the API market and makes your own companies leaner.", START_NEED.ai],
   ];
   return ideas.filter(([sec, ok]) => ok && !taken.has(sec)).map(([sector, , title, note, upfront]) => ({
     kind: "found" as const, sector, listingId: "", city: state.hqCity ?? state.startCity, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), "junior"),

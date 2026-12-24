@@ -1,8 +1,9 @@
+import { START_NEED } from "@b2b/engine";
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
   AI_MIN_VALUE, CITIES, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT,
-  aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiReserve, aiValue, aiWeek, apiShare, bestModel, boostStrength, datacenterCost, datacenterWeeks, dealGpus,
+  aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiValue, aiWeek, apiShare, bestModel, boostStrength, datacenterCost, datacenterWeeks, dealGpus,
   expectedScore, ownGpus, researchCost, researchPerWeek, revenuePerGpu, servingGpus, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish,
   type AiFocus, type AiPatch, type CityId, type RunSize,
 } from "@b2b/engine";
@@ -13,7 +14,7 @@ import { Stepper, Toggle } from "../components/ShopCards";
 import { pct, usd0 } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
-import { Alerts, Bar, By, Facts, Glance, Head, Item, Person, Picks, PurseCard, Setting, StartCompany, goodBad, plural, usdShort } from "./parts";
+import { Alerts, Bar, By, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, goodBad, plural, usdShort } from "./parts";
 
 type Tab = "people" | "compute" | "model" | "sales";
 const FOCUS_ICON: Record<AiFocus, string> = { scale: "chart", reasoning: "bulb", efficiency: "bolt", safety: "shield" };
@@ -29,10 +30,10 @@ export function AiLabPlace() {
     const value = valuation(game).equity;
     return (
       <PlaceFrame title="AI lab" subtitle="Models, computers and researchers" icon="ai"><SoldNote kind="ai" />
-        <StartCompany icon="ai" tone="violet" headline="Build a model that can take on the big labs" why={aiBlocked(game, value)} capital={[20_000_000_00, 50_000_000_00, 100_000_000_00, 250_000_000_00]} suffix="AI"
+        <StartCompany icon="ai" tone="violet" headline="Build a model that can take on the big labs" why={aiBlocked(game, value)} need={START_NEED.ai} suffix="AI"
           promises={[["microscope", "Bright people", "Researchers who make every model better"], ["server", "Huge computers", "Rent them, or build your own datacenter"], ["money", "Paid by the world", "Customers, big contracts, and help for your own cafés"]]}
           needs={[{ label: "Worth of your company", have: value, want: AI_MIN_VALUE, show: usdShort }]}
-          hint={`1,000 rented chips cost about ${usdShort(GPU_RENT_WEEK * 1000 * 52)} a year, a top researcher $1M to $3M.`} onStart={(name, capital) => act({ type: "foundAi", name, capital })} />
+          hint={`1,000 rented chips cost about ${usdShort(GPU_RENT_WEEK * 1000 * 52)} a year, a top researcher $1M to $3M.`} onStart={(name) => act({ type: "foundAi", name })} />
       </PlaceFrame>
     );
   }
@@ -116,9 +117,8 @@ export function AiLabPlace() {
           {m && <Bar label="Strength" value={boost || Math.max(0, Math.min(1, (m.score - 45) / 35))} word={pct(boost || Math.max(0, Math.min(1, (m.score - 45) / 35)))} color="var(--violet)" />}</div>
       </section>}
 
-      {tab === "model" && <section className="stack" style={{ marginTop: 12 }}>
-        {a.history.length > 3 && <div className="card"><strong>Profit a week</strong><LineChart height={130} from={0} series={[{ name: "Profit", color: "var(--teal)", points: a.history.slice(-52).map((x, i, h) => [game.week - h.length + i, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>}
-        <PurseCard cash={e.ledger.cash} reserve={aiReserve(game)} upstream={a.upstream !== false} onUpstream={(on) => act({ type: "aiUpstream", on })} onMove={(amount) => act({ type: "fundAi", amount })} />
+      {tab === "model" && a.history.length > 3 && <section className="stack" style={{ marginTop: 12 }}>
+        <div className="card"><strong>Profit a week</strong><LineChart height={130} from={0} series={[{ name: "Profit", color: "var(--teal)", points: a.history.slice(-52).map((x, i, h) => [game.week - h.length + i, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>
       </section>}
     </PlaceFrame>
   );

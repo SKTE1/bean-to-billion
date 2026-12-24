@@ -813,15 +813,14 @@ export type Decision =
   | { type: "endFundInvesting"; fundId: string }
   | { type: "setInsurance"; policy: PolicyId; on: boolean; deductible?: Deductible }
   | { type: "setCounsel"; counsel: Counsel }
-  | { type: "foundDining"; name: string; capital: Cents }
+  | { type: "foundDining"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundDining"; amount: Cents }
   | ({ type: "openRestaurant" } & RestaurantSetup)
   | { type: "closeRestaurant"; restaurantId: string }
   | { type: "setRestaurant"; restaurantId: string; patch: RestaurantPatch }
   | { type: "hireChef"; restaurantId: string; chefId: string }
   | { type: "hireGm"; restaurantId: string; candidateId: string | null }
-  | { type: "diningUpstream"; on: boolean }
-  | { type: "foundProperty"; name: string; capital: Cents }
+  | { type: "foundProperty"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundProperty"; amount: Cents }
   | { type: "buyLand"; plotId: string }
   | ({ type: "develop"; buildingId: string; name?: string } & Design)
@@ -832,18 +831,15 @@ export type Decision =
   | { type: "sellBuilding"; buildingId: string; on: boolean }
   | { type: "takeMortgage"; amount: Cents }
   | { type: "repayMortgage"; amount: Cents }
-  | { type: "propertyUpstream"; on: boolean }
-  | { type: "foundHotels"; name: string; capital: Cents }
+  | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
   | { type: "buyHotelLand"; plotId: string }
   | ({ type: "buildHotel"; hotelId: string; name?: string } & HotelDesign)
   | { type: "setHotel"; hotelId: string; patch: HotelPatch }
   | { type: "hireHotelGm"; hotelId: string; candidateId: string | null }
   | { type: "addFacility"; hotelId: string; facility: FacilityId }
-  | { type: "hotelsUpstream"; on: boolean }
-  | { type: "foundAi"; name: string; capital: Cents }
+  | { type: "foundAi"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundAi"; amount: Cents }
-  | { type: "aiUpstream"; on: boolean }
   | { type: "setAi"; patch: AiPatch }
   | { type: "hireResearcher"; candidateId: string; scientist?: boolean }
   | { type: "fireResearcher"; researcherId: string }
@@ -858,6 +854,8 @@ export type Decision =
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }
+  /** The same for every startup at once, now and later. */
+  | { type: "setStartupsAutoVote"; on: boolean }
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }
   | { type: "upgradeRoastery"; track: RoastTrack }

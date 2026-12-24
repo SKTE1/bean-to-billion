@@ -12,7 +12,7 @@ import { cashBuffer, weeklyFixedCosts } from "./execDuties";
 import { raiseCash } from "./groupCash";
 import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } from "./research";
 import { buildRoastery, roasteryBuildCost } from "./roastery";
-import { MIN_CONTROL, debtOf, distributable, investorsLocked, payDividend, stakeOf, valuation } from "./ownership";
+import { MIN_CONTROL, debtOf, distributable, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
 import { applyStartupDecision, bump as applyBump, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
 import { LISTED_SEATS, LISTED_SEAT_FROM, buildListedDecision, listedAgenda, listedEffect, listedMeetingKinds, listedOf, listedSeats, listedSituation, listedStakes, marketCap, yourStake, priceIn } from "./exchange";
@@ -353,26 +353,27 @@ const DEFS: Record<DecisionKind, Def> = {
 
   raise_money: {
     title: "Raise money",
-    blocked: (s) => investorsLocked(s),
+    // A board only exists on the exchange, where nobody invests privately: this is about a loan.
+    blocked: (s) => (lastWeekRevenue(s.entities[s.mainCompanyId]!) > 0 ? null : "No sales yet."),
     reading: cashReading,
     weight: (s) => (cashWeeks(s) < 10 ? 2 : 0.4),
     build: (s) => {
       const co = s.entities[s.mainCompanyId]!;
       const loan = roundTo(lastWeekRevenue(co) * 8, 1_000_000);
       return {
-        question: "Should we raise money?",
+        question: "Should we borrow money?",
         facts: [cashFact(s), { label: "Company value", value: fmt(valuation(s).equity) }, { label: "Debt", value: fmt(debtOf(co)) }],
         options: [
-          opt("Invite investors", "Offers arrive next week; you give up shares.", "growth"),
           opt(`A 5-year bank loan of ${fmt(loan)}`, "Keeps all shares; adds interest.", "growth", "payout"),
           opt("Not now", "No new money, no strings.", "cash"),
         ],
-        pick: cashWeeks(s) < 8 ? 1 : 2, data: { loan },
+        // Without your answer nothing is borrowed.
+        pick: 1, data: { loan, loanOnly: 1 },
       };
     },
     apply: (s, co, d, o, say) => {
-      if (o === 0) { s.ownership.nextOfferWeek = s.week; s.ownership.offers = []; say("📨 The board asks bankers to bring investors.", "neutral"); }
-      if (o === 1) { const r = takeLoan(s, co, Number(d.data.loan), 5); say(typeof r === "string" ? `🏦 The bank said no: ${r}` : `🏦 Loan of ${fmt(Number(d.data.loan))} approved at ${(r.annualRate * 100).toFixed(1)}%.`, typeof r === "string" ? "bad" : "good"); }
+      // Meetings opened by an older version still have "Invite investors" as their first answer.
+      if (o === (d.data.loanOnly ? 0 : 1)) { const r = takeLoan(s, co, Number(d.data.loan), 5); say(typeof r === "string" ? `🏦 The bank said no: ${r}` : `🏦 Loan of ${fmt(Number(d.data.loan))} approved at ${(r.annualRate * 100).toFixed(1)}%.`, typeof r === "string" ? "bad" : "good"); }
     },
   },
 

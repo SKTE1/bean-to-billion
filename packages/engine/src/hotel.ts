@@ -1,4 +1,4 @@
-import { groupCovers } from "./groupCash";
+import { START_NEED, groupMoney, groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -9,7 +9,6 @@ import { economyDemand } from "./economy";
 import { isHotelLand } from "./market";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
-import { cashBuffer } from "./execDuties";
 import type { GeneralManager } from "./restaurant";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
@@ -70,7 +69,6 @@ export interface Hotel {
 export interface HotelState {
   companyId: string;
   founded: number;
-  upstream?: boolean;
   gms?: Partial<Record<CityId, GeneralManager[]>>;
   gmsWeek?: number;
 }
@@ -138,8 +136,8 @@ export function foundHotels(s: GameState, name: string, capital: Cents, coValue:
   const why = hotelsBlocked(s, coValue);
   if (why) return why;
   const co = s.entities[s.mainCompanyId]!;
-  if (capital < 2_000_000_00) return "Put in at least $2M: hotels need land and a long build.";
-  if (co.ledger.cash < capital) return `Your company has ${fmt(co.ledger.cash)} in cash.`;
+  if (groupMoney(s) < START_NEED.hotels) return `You need ${fmt(START_NEED.hotels)} on your balance to start; you have ${fmt(groupMoney(s))}.`;
+  if (co.ledger.cash < capital) return `You have ${fmt(co.ledger.cash)}.`;
   const id = "hotels";
   const e = makeEntity(id, name.trim() || `${co.name.replace(/[.\s]+$/, "")} Hotels`, s.mainCompanyId);
   s.entities[id] = e;
@@ -147,8 +145,8 @@ export function foundHotels(s: GameState, name: string, capital: Cents, coValue:
   post(e, [["cash", capital], ["equity_capital", -capital]]);
   s.hotelGroup = { companyId: id, founded: s.week };
   s.hotels ??= {};
-  say(`🏨 ${e.name} is founded with ${fmt(capital)} from ${co.name.replace(/\.$/, "")}.`, "good", {
-    headline: `${co.name} moves into hotels`, body: `${e.name} gets ${fmt(capital)} to buy land and build its first hotels.`, company: e.name,
+  say(`🏨 ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", {
+    headline: `${co.name} moves into hotels`, body: `${e.name} looks for land for its first hotel.`, company: e.name,
     logo: { icon: "🏨", color: "#3f6fb5" }, tag: "Hotels", badge: "you", section: "coffee", importance: 90, kind: "other",
   });
   return null;
@@ -518,7 +516,7 @@ export function hotelWeeklyCosts(s: GameState): Cents {
 
 export const hotelReserve = (s: GameState): Cents => Math.max(250_000_00, hotelWeeklyCosts(s) * 8);
 
-/** Your C-suite runs the hotels too: the CHRO hires managers, the CMO sets prices and marketing, the CFO tops up cash. */
+/** Your C-suite runs the hotels too: the CHRO hires managers, the CMO sets prices and marketing. */
 export function runHotelExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): void {
   const ex = s.executives ?? {};
   const live = hotels(s).filter((h) => h.status === "open" || (h.status === "building" && (h.works?.weeksLeft ?? 9) <= 2));
@@ -550,14 +548,6 @@ export function runHotelExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): void
       h.seasonal = true;
       const rev = last?.revenueNet ?? baseAdr(h, s) * h.rooms * 4;
       h.marketingPerWeek = Math.round((rev * (h.awareness < 0.7 ? 0.035 : 0.02)) / 1000) * 1000;
-    }
-  }
-  if (ex.cfo) {
-    const floor = hotelWeeklyCosts(s) * 4;
-    const co = s.entities[s.mainCompanyId]!;
-    if (e.ledger.cash < floor) {
-      const need = Math.ceil((floor * 2 - e.ledger.cash) / 10_000_00) * 10_000_00;
-      if (co.ledger.cash > need + cashBuffer(s) && !fundHotels(s, need)) say(`💼 ${ex.cfo.name} (CFO) moved ${fmt(need)} into ${e.name} to keep the hotels paid.`, "neutral");
     }
   }
 }
@@ -615,15 +605,14 @@ export function hotelsValue(s: GameState): Cents {
 }
 
 /** Quarter end: profit above the reserve goes up to the coffee company as a dividend. */
-export function hotelsUpstream(s: GameState, say: Say): Cents {
+export function hotelsUpstream(s: GameState): Cents {
   const d = hotelCo(s);
-  if (!d || s.hotelGroup!.upstream === false || d.bankrupt) return 0;
+  if (!d || d.bankrupt) return 0;
   const profit = Math.max(0, -d.ledger.retained_earnings);
   const x = Math.floor(Math.min(profit, d.ledger.cash - hotelReserve(s)) / 1000_00) * 1000_00;
   if (x <= 0) return 0;
   const co = s.entities[s.mainCompanyId]!;
   post(d, [["retained_earnings", x], ["cash", -x]]);
   post(co, [["cash", x], ["retained_earnings", -x]]); // intra-group dividend: already taxed in the subsidiary
-  say(`🏨 ${d.name} sent ${fmt(x)} of profit to ${co.name.replace(/\.$/, "")}.`, "good");
   return x;
 }
