@@ -388,8 +388,9 @@ function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
   if (sci) {
     const k = s.ai!.history.at(-1), b = s.ai!.history.at(-2), made = s.ai!.models.filter((m) => m.week === week)[0];
     const j = (h: typeof k, model: boolean) => judge([...(model ? [[1.5, "finished a new model"] as Point] : []), ...(h ? [h.profit > 0 ? [0.75, `the lab made ${usd(h.profit)}`] as Point : [-0.5, `the lab cost ${usd(-h.profit)}`] as Point] : [])], "works on the next model");
-    const a = j(k, !!made);
-    out.push({ id: sci.id, name: sci.name, role: "scientist", title: "Chief Scientist", where: s.entities[s.ai!.companyId]?.name, cost: sci.salaryWeek, brought: k?.profit ?? null, broughtLabel: "lab result", mark: a.mark, before: b ? j(b, false).mark : null, line: a.line, link: { kind: "ai" } });
+    const a = j(k, !!made), t = s.ai!.lastMove?.week === week ? s.ai!.lastMove : undefined, c = s.ai!.lastChips?.week === week ? s.ai!.lastChips : undefined;
+    const team = t ? `. Hired ${t.came.name}${t.left ? `, let ${t.left.name} go` : ""}` : c ? `. Rents ${c.to.toLocaleString("en-US")} chips now` : "";
+    out.push({ id: sci.id, name: sci.name, role: "scientist", title: "Chief Scientist", where: s.entities[s.ai!.companyId]?.name, cost: sci.salaryWeek, brought: k?.profit ?? null, broughtLabel: "lab result", mark: a.mark, before: b ? j(b, false).mark : null, line: `${a.line}${team}`, link: { kind: "ai" } });
   }
 
   for (const x of Object.values(s.restaurants ?? {})) {
