@@ -151,7 +151,7 @@ export const madrid: CitySpec = {
   bridges: ([[-41.5, -46], [-50.8, -4], [-46, 20], [-41.6, 47]] as const).map(([u, v], i) => { const [x, z] = xz(u, v); return { a: at(x - 4.2, z), b: at(x + 4.2, z), width: 1.5, style: i % 2 ? "stone" as const : "arch" as const, snap: true }; }),
   landmarks: [
     { id: "royal_palace", at: at(PALACE[0], PALACE[1]), rot: 0, w: 13, d: 13, ground: "grass", margin: 0 },
-    { id: "alcala_gate", at: at(GATE[0], GATE[1]), rot: Math.PI / 4, w: 5.2, d: 1.7, ground: "lawn", margin: 0 },
+    { id: "alcala_gate", at: at(GATE[0], GATE[1]), rot: Math.PI / 4, w: 5, d: 4.4, ground: "lawn", margin: 0 },
     { id: "crystal_palace", at: at(GLASS[0], GLASS[1]), rot: 0, w: 7.6, d: 6.4, ground: "grass", margin: 0.2 },
   ],
   streetTree: "tree",
