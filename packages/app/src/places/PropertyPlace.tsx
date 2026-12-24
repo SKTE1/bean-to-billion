@@ -15,7 +15,7 @@ import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { ForecastCard } from "./HotelPlace";
 import { BuildingDrawing } from "./drawing";
-import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, PurseCard, Setting, StartCompany, Tabs, goodBad, plural, usdShort, type Alert } from "./parts";
+import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, PurseCard, Setting, StartCompany, Tabs, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
 
 const KIND_IDS = Object.keys(KINDS) as BuildingKind[], TIER_IDS = [1, 2, 3, 4] as BuildingTier[];
 export const KIND_LOOK: Record<BuildingKind, { icon: string; tone: Tone }> = { residential: { icon: "homes", tone: "rose" }, office: { icon: "building", tone: "teal" }, mall: { icon: "mall", tone: "gold" } };
@@ -122,7 +122,7 @@ export function DemandCard({ districtId, only }: { districtId: string; only?: Bu
     <div className="card">
       <Head icon="walk" tone="blue">Who wants space in {game.districts[districtId]!.name}</Head>
       {all.map(({ k, dem }) => <DemandBar key={k} label={<><Icon name={KIND_LOOK[k].icon} size={17} />{k === "mall" ? "Shops" : k === "office" ? "Offices" : "Homes"}</>} d={dem} />)}
-      <p className="tiny muted">{top.dem.why}{only === "office" ? "" : ` Best as ${LAYOUTS[top.l].label.toLowerCase()}.`} Demand fills a building and sets its rent; more of the same in one district lowers it.</p>
+      <p className="tiny muted">{sentence(top.dem.why)}{only === "office" ? "" : ` Best as ${LAYOUTS[top.l].label.toLowerCase()}.`} Demand fills a building and sets its rent; more of the same in one district lowers it.</p>
     </div>
   );
 }

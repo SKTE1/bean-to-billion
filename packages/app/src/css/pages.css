@@ -60,3 +60,7 @@
 .pg-sticky { position: sticky; top: calc(var(--sat) + 60px); z-index: 2; border-radius: 18px; box-shadow: 0 0 0 6px var(--bg); }
 .pg-extras.five { grid-template-columns: repeat(3, 1fr); } .pg-extras small.pos { color: var(--pos); }
 @media (max-height: 720px) { .pg-sticky { position: static; } }
+.pg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pg-two .btn { padding: 9px 6px; }
+.pg-in { display: flex; flex-direction: column; } .pg-three { grid-template-columns: repeat(3, 1fr); width: 100%; }
+.pg-walk { display: grid; grid-template-columns: 17px 1fr auto; align-items: center; gap: 8px; color: var(--muted); margin-top: 4px; } .pg-walk small { font-size: 12px; } .pg-walk i { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 8%, var(--surface)); overflow: hidden; } .pg-walk :is(u, s) { display: block; height: 100%; border-radius: 4px; background: color-mix(in srgb, var(--blue) 35%, var(--surface)); } .pg-walk s { background: var(--blue); }
+.line .grow small .ico { vertical-align: -2px; }

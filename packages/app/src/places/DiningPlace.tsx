@@ -58,7 +58,7 @@ export function DiningPlace() {
   ];
   return (
     <PlaceFrame title={d.name} subtitle={`${plural(list.length, "restaurant")} in ${plural(cities.length, "city", "cities")}`} icon="restaurant">
-      <Glance tone="rose" items={[{ label: "Worth", value: usdShort(diningValue(game)), sub: "part of your group" }, { label: "Profit last week", value: usdShort(last), tone: goodBad(last), sub: `of ${usdShort(sales)} sales` }, { label: "Guests", value: guests.toLocaleString("en-US"), sub: "last week" }]} />
+      <Glance tone="rose" items={[{ label: "Worth", value: usdShort(diningValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last), tone: goodBad(last), sub: `of ${usdShort(sales)} sales` }, { label: "Guests", value: guests.toLocaleString("en-US"), sub: "last week" }]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Restaurants", list.length], ["spaces", "Open one", plural(spots.length, "space")], ["money", "Money", usdShort(d.ledger.cash)]]} />
       {tab === "mine" && <section className="stack">
         <BidsCard kind="dining" />

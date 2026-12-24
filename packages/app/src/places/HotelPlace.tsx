@@ -13,7 +13,7 @@ import { pct, usd0 } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { BuildingDrawing } from "./drawing";
-import { Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, PurseCard, Setting, StartCompany, Tabs, goodBad, plural, usdShort, type Alert } from "./parts";
+import { Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, PurseCard, Setting, StartCompany, Tabs, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
 
 const FACILITY_ICON: Record<FacilityId, string> = { restaurant: "restaurant", bar: "wine", spa: "spa", pool: "pool", gym: "gym", meeting: "mic", parking: "car", cafe: "cup" };
 const perCent = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -51,7 +51,7 @@ export function HotelsPlace() {
   ];
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(live.length, "hotel")} open, ${plural(rooms, "room")}`} icon="hotel">
-      <Glance tone="violet" items={[{ label: "Worth", value: usdShort(hotelsValue(game)), sub: "part of your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.rev)} sales` }, { label: "Rooms full", value: live.length ? pct(full) : "–", sub: "last week" }]} />
+      <Glance tone="violet" items={[{ label: "Worth", value: usdShort(hotelsValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.rev)} sales` }, { label: "Rooms full", value: live.length ? pct(full) : "–", sub: "last week" }]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["land", "Buy land", plural(plots.length, "plot")], ["money", "Money", usdShort(e.ledger.cash)]]} />
       {tab === "mine" && <section className="stack">
         <BidsCard kind="hotels" />
@@ -132,7 +132,7 @@ function Designer({ h }: { h: Hotel }) {
           <IconTile name={FACILITY_ICON[x]} tone={on ? "accent" : "muted"} size={36} /><b>{F.label}</b><small>{off ? `From ${F.minStars} stars` : usdShort(Math.round((F.dollars + F.perRoom * f.rooms) * index) * 100)}</small>{STARS[stars].expects.includes(x) && <i className={on ? "" : "neg"}>expected</i>}</button>); })}</div>
       {missing.length > 0 && <div className="bank-warn"><Icon name="warning" size={18} /><span>Guests of a {stars}-star hotel expect a {missing.map((x) => FACILITIES[x].label.toLowerCase()).join(" and a ")}. Reviews will suffer.</span></div>}
       <div className="card"><Head icon="suitcase" tone="blue">Travellers in {game.districts[h.districtId]?.name}</Head>
-        <DemandBar label="Demand" d={f.demand} /><p className="tiny muted">{f.demand.why}</p>
+        <DemandBar label="Demand" d={f.demand} /><p className="tiny muted">{sentence(f.demand.why)}</p>
         <div className="sharebar"><i style={{ width: pct(f.demand.leisure), background: "var(--rose)" }} /><i style={{ width: pct(f.demand.business), background: "var(--blue)" }} /></div>
         <div className="share-legend small"><span><i style={{ background: "var(--rose)" }} />Visitors {pct(f.demand.leisure)}: pool, bar, spa</span><span><i style={{ background: "var(--blue)" }} />Business {pct(f.demand.business)}: gym, meetings</span></div></div>
       <ForecastCard profit={f.profitYear} yieldPct={f.yieldPct} good={0.065} low={0.04} payback={f.paybackYears} curve={f.curve} note="A normal year at today's demand, without loans. The first year is quieter."
@@ -172,7 +172,7 @@ export function HotelPlace({ hotelId }: { hotelId: string }) {
           !!k && k.lostRooms > 20 && { icon: "door", tone: "gold", title: `${k.lostRooms} nights turned away`, sub: "The hotel is full: prices can go up", go: () => setTab("run") }]} />
         {h.status === "building" && <BuildingDrawing kind="hotel" floors={h.floors} level={h.stars - 1} extras={h.facilities} stars={h.stars}><span>{h.rooms} rooms</span></BuildingDrawing>}
         {h.history.length > 2 && <div className="card"><strong>Profit a week</strong><LineChart height={140} from={0} series={[{ name: "Profit", color: "var(--teal)", points: h.history.slice(-52).map((x, i, a) => [game.week - a.length + i, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>}
-        <div className="card"><Head icon="suitcase" tone="blue">Guests</Head><DemandBar label="Demand now" d={dem} /><p className="tiny muted">{dem.why}</p>
+        <div className="card"><Head icon="suitcase" tone="blue">Guests</Head><DemandBar label="Demand now" d={dem} /><p className="tiny muted">{sentence(dem.why)}</p>
           {k && <Facts rows={[["From rooms", usd0(k.roomRevenue)], ["From restaurant, bar and more", usd0(k.extraRevenue)], ["On business", pct(k.business)], ["Happy with their stay", `${Math.round(q * 100)} of 100`], ["Known to travellers", pct(h.awareness)]]} />}</div>
       </section>}
       {tab === "run" && <section className="stack">

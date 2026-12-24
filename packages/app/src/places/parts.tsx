@@ -14,6 +14,8 @@ export const usdShort = (c: Cents) => (Math.abs(c) < 1_000_000 ? usd0(Math.round
 export const signed = (c: Cents) => `${c > 0 ? "+" : ""}${usdShort(c)}`;
 export const goodBad = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 export const plain = (name: string) => name.replace(/[.\s]+$/, "");
+/** Words of the engine as a sentence: a capital first and a full stop. */
+export const sentence = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1).replace(/\.?\s*$/, ".") : t);
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 export interface Figure { label: string; value: ReactNode; sub?: ReactNode; tone?: string }
