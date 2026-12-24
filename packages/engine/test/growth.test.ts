@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, GOALS, applyInstant, growthMissChance, type GrowthTier, currentChapter, forecastShop, growthWeeklyCost, inboxItems, newGame, resolveWeek, type GameState,
+  ACCOUNTS, GOALS, applyInstant, growthMissChance, type GrowthTier, currentChapter, forecastShop, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -86,6 +86,44 @@ describe("growth officer across the group", () => {
       }
     }
     expect(kinds.has("building") && kinds.has("hotel") && kinds.has("cafe")).toBe(true);
+  });
+
+  /** The same group, but with almost no money left. */
+  const poor = () => {
+    let s = rich();
+    s.entities[s.mainCompanyId]!.ledger.cash += 480_000_00; s.entities[s.mainCompanyId]!.ledger.equity_capital -= 480_000_00;
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }, { type: "openShop", listingId: s.listings[0]!.id, name: "One", fitout: { machine: 2, decor: 1, seats: 10, beanTier: "specialty" } }]).state;
+    for (let i = 0; i < 30 && !s.property!.listings.length; i++) s = resolveWeek(s, []).state;
+    for (const e of Object.values(s.entities)) { const over = e.ledger.cash - 150_000_00; if (over > 0) { e.ledger.cash -= over; e.ledger.equity_capital += over; } }
+    s.proposals = [];
+    return s;
+  };
+
+  it("only proposes what the group can pay, with a loan at most a sensible share of its worth", () => {
+    let s = poor(), seen = 0, forSale = 0;
+    for (let i = 0; i < 20; i++) {
+      s = resolveWeek(s, []).state;
+      const worth = valuation(s).equity;
+      forSale += s.property!.listings.length;
+      for (const p of s.proposals.filter((x) => x.week === s.week || x.week === s.week - 1)) {
+        seen++;
+        expect(p.upfront).toBeLessThanOrEqual(Math.max(groupMoney(s), worth * 0.35) * 1.5);
+      }
+      expect(s.proposals.some((p) => p.kind === "building" || p.kind === "hotel")).toBe(false);
+      s.proposals = [];
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(forSale).toBeGreaterThan(0);
+  });
+
+  it("takes back a plan that is far too big", () => {
+    let s = poor();
+    const l = s.property!.listings[0]!, big = growthReach(s) * 4;
+    s.proposals = [{ id: "propX", week: s.week, kind: "building", listingId: "", buildingListingId: l.id, city: l.city, fitout: { machine: 2, decor: 1, seats: 10, beanTier: "specialty" }, upfront: big, estWeeklyProfit: 1000_00, estVisitsPerDay: 0, estPaybackWeeks: 900, confidence: "medium", note: "", title: "Buy the tower" }];
+    const r = resolveWeek(s, []);
+    s = r.state;
+    expect(s.proposals.some((p) => p.id === "propX")).toBe(false);
+    expect(r.report.news.some((n) => n.text.includes("takes back a plan that is too big for now: Buy the tower"))).toBe(true);
   });
 
   it("drops a proposal whose unit was leased by someone else", () => {

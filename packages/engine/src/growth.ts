@@ -4,7 +4,8 @@ import { CITIES } from "./data/cities";
 import { forecastShop } from "./forecast";
 import { cityEntryCost, maxSeats, openCity } from "./game";
 import { valuation } from "./ownership";
-import { groupSpendable } from "./groupCash";
+import { groupMoney, groupSpendable } from "./groupCash";
+import { loanOffer } from "./finance";
 import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeats, restaurantEstimate, type Concept, type Cuisine } from "./restaurant";
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
 import { HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelForecast, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
@@ -82,6 +83,17 @@ function estimateBias(state: GameState, officerId: string, key: string, error: n
   const small = r.normal(0, error);
   if (!r.chance(miss)) return small;
   return (r.chance(0.8) ? 1 : -1) * r.range(0.6, 1.4) + small;
+}
+
+/** With borrowed money the advisor stakes at most this share of what the group is worth on one plan. */
+const STAKE = 0.35;
+/** A plan that was in reach stays on the table until it costs this many times what the group can pay. */
+const LET_GO = 1.5;
+
+/** The largest plan that suits the group now: what it has in cash, or with the bank's help a sensible share of its worth. */
+export function growthReach(state: GameState): Cents {
+  const cash = Math.max(0, groupMoney(state)), withBank = groupSpendable(state, state.mainCompanyId) + loanOffer(state, 5);
+  return Math.max(cash, Math.min(withBank, Math.round(valuation(state).equity * STAKE)));
 }
 
 /** Longest payback (weeks) the advisor will still pitch, per kind of plan. */
@@ -216,11 +228,18 @@ export function pruneProposals(state: GameState): void {
  */
 export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["tone"]) => void): void {
   pruneProposals(state);
-  const go = state.growthOfficer;
+  const reach = growthReach(state), go = state.growthOfficer;
+  // Plans the group cannot pay for by far only keep better ones off the table.
+  state.proposals = state.proposals.filter((p) => {
+    if (p.kind === "found" || p.upfront <= reach * LET_GO) return true;
+    if (go) say(`${go.name} takes back a plan that is too big for now: ${p.title ?? p.note}.`, "neutral");
+    return false;
+  });
   if (!go || state.week < go.nextProposalWeek || state.proposals.length >= MAX_OPEN_PROPOSALS) return;
   const def = GROWTH_TIERS[go.tier];
   go.nextProposalWeek = state.week + def.every;
-  const idea = sectorIdeas(state)[0];
+  const idea = sectorIdeas(state).find((x) => x.upfront <= reach);
+  delete go.tooBig;
   if (idea && !state.proposals.some((p) => p.kind === "found") && Rng.fromSeed(state.seed, `idea:${go.id}:${state.week}`).chance(0.35)) {
     state.proposals.push({ ...idea, id: `prop${state.nextId++}`, week: state.week, confidence: "medium" });
     say(`🚀 ${go.name}: ${(idea.title ?? "").toLowerCase()}? ${idea.note}`, "neutral");
@@ -230,7 +249,9 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   // The best-looking plan in each kind of business. Each kind is judged against its own
   // hurdle (a building yields less than a café but carries far less risk).
   const bestOf = new Map<ProposalKind, Candidate>();
+  let tooBig = false;
   for (const c of scout(state, go)) {
+    if (c.upfront > reach) { tooBig = true; continue; }
     const bias = estimateBias(state, go.id, c.key, def.error, miss);
     const est = Math.round(c.trueWeekly + bias * c.scale);
     if (est <= 0 || c.upfront <= 0) continue;
@@ -250,7 +271,11 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   for (const [k, c] of bestOf) {
     if (!best || open(k) < open(best.p.kind ?? "cafe") || (open(k) === open(best.p.kind ?? "cafe") && c.score > best.score)) best = c;
   }
-  if (!best) return;
+  if (!best) {
+    // Nothing the group can pay for: look again next week instead of bringing a dream.
+    if (tooBig) { go.tooBig = true; go.nextProposalWeek = state.week + 1; }
+    return;
+  }
   const p: Proposal = { ...best.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low" };
   state.proposals.push(p);
   go.recent = [...recent, p.kind ?? "cafe"].slice(-3);

@@ -353,7 +353,7 @@ function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
     out.push({
       id: go.id, name: go.name, role: "growth", title: "Growth", cost: growthWeeklyCost(s, go.tier), brought: best && best.estWeeklyProfit > 0 ? best.estWeeklyProfit : null, broughtLabel: "plan, a week",
       mark: best ? judgePlan(best.estPaybackWeeks) : 3, before: go.hiredWeek < week ? (had ? judgePlan(prev.proposals.find((p) => p.week === week - 1)!.estPaybackWeeks) : 3) : null,
-      line: best ? `New plan: ${best.title ?? "a new place"}${best.estPaybackWeeks ? `, earns itself back in ${best.estPaybackWeeks > 104 ? `${Math.round(best.estPaybackWeeks / 52)} years` : `${best.estPaybackWeeks} weeks`}` : ""}` : full ? "Waits for your answer on three plans" : `Looks for places, next plan ${due <= 0 ? "this week" : due === 1 ? "next week" : `in ${due} weeks`}`,
+      line: best ? `New plan: ${best.title ?? "a new place"}${best.estPaybackWeeks ? `, earns itself back in ${best.estPaybackWeeks > 104 ? `${Math.round(best.estPaybackWeeks / 52)} years` : `${best.estPaybackWeeks} weeks`}` : ""}` : full ? "Waits for your answer on three plans" : go.tooBig ? "Found nothing that fits your money, looks again next week" : `Looks for places, next plan ${due <= 0 ? "this week" : due === 1 ? "next week" : `in ${due} weeks`}`,
       link: { kind: "office", dept: "growth" },
     });
   }

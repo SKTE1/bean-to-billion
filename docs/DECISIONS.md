@@ -326,3 +326,7 @@ Append-only. Each entry: date, decision, why.
 
 ## v0.26.3 — Your new café stays on the map
 - **Filters.** With "To rent & buy" on, a place you had just rented lost its sign, because it was no longer on offer. What is yours now shows with every filter, and the filter goes off when you get a new place.
+
+## v0.26.4 — Plans that fit your money
+- **Growth advisor.** Judged a plan only by its return, so a group worth $6M was told to buy an office building of $8.4M. Now a plan costs at most what the group has in cash, or with the credit line and a loan at most 35% of its worth (`growthReach`). A plan of more than 1.5 times that is taken back. If nothing fits, the advisor says so and looks again next week.
+- **Short of money.** When a loan of this week would cover the rest, the button leads to the bank instead of being dead.

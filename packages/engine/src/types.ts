@@ -272,6 +272,8 @@ export interface GrowthOfficer {
   nextProposalWeek: number;
   /** Kinds of plan pitched lately, so the next one looks at another part of the group. */
   recent?: ProposalKind[];
+  /** Last time everything on offer was too big for the group. */
+  tooBig?: boolean;
 }
 
 export type ExecRole = "cfo" | "coo" | "cmo" | "chro" | "gc";

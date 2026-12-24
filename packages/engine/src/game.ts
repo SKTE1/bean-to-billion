@@ -709,7 +709,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (p.kind === "found") return warn("Start the company from its page in the group menu.");
       const payer = p.payerId ?? state.mainCompanyId;
       // Money comes from wherever it sits in the group: subsidiaries first, then the credit line.
-      const err = raiseCash(state, payer, Math.round(p.upfront * 1.02));
+      const err = raiseCash(state, payer, Math.round(p.upfront * 1.02)) && raiseCash(state, payer, p.upfront);
       if (err && (state.entities[payer]?.ledger.cash ?? 0) < p.upfront) return warn(err);
       let done = false;
       const kind = p.kind ?? "cafe";

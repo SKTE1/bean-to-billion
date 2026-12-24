@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { CITIES, inboxItems, proposalBudget, type InboxItem } from "@b2b/engine";
+import { CITIES, inboxItems, type InboxItem } from "@b2b/engine";
 import { useApp, type Place } from "../../store";
 import { Icon, IconTile, type Tone } from "../../ui/Icon";
 import { Portrait } from "../../ui/Portrait";
 import { Rich } from "../../ui/Rich";
 import { usd0 } from "../../lib/format";
+import { planMoney } from "../../lib/group";
 import { brief, Fold, plural, Section, signedShort, Sure } from "./parts";
 
 const TONE: Record<string, Tone> = { urgent: "neg", opportunity: "green", info: "blue" };
@@ -15,7 +16,7 @@ const VERB: Record<string, string> = { cash: "Go to the bank", covenant: "Go to 
 
 function Item({ i }: { i: InboxItem }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), act = useApp((s) => s.act);
-  const found = i.proposalId ? game.proposals.find((p) => p.id === i.proposalId) : undefined, plan = found?.kind === "found" ? undefined : found;
+  const found = i.proposalId ? game.proposals.find((p) => p.id === i.proposalId) : undefined, plan = found?.kind === "found" ? undefined : found, money = plan && planMoney(game, plan);
   const poach = i.poachOfferId ? game.poachOffers.find((p) => p.id === i.poachOfferId) : undefined, verb = VERB[i.id.split(":")[0]!];
   return (
     <article className={`of-item ${i.priority}`}>
@@ -26,7 +27,7 @@ function Item({ i }: { i: InboxItem }) {
       </button>
       {plan && <div className="of-price"><span><small>You pay</small><b>{usd0(plan.upfront)}</b></span><Icon name="next" size={15} className="muted" /><span><small>Each week</small><b className="pos">{signedShort(plan.estWeeklyProfit)}</b></span><Sure c={plan.confidence} /></div>}
       {poach && <div className="of-acts"><button className="mini dark grow" onClick={() => act({ type: "answerPoach", offerId: poach.id, match: true })}>Pay {Math.round(poach.raise * 100)}% more</button><button className="mini" onClick={() => act({ type: "answerPoach", offerId: poach.id, match: false })}>Let them go</button></div>}
-      {plan && <div className="of-acts"><button className="mini dark grow" disabled={proposalBudget(game, plan) < plan.upfront} onClick={() => act({ type: "approveProposal", proposalId: plan.id })}>{proposalBudget(game, plan) < plan.upfront ? "Not enough money" : `Approve for ${brief(plan.upfront)}`}</button><button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: plan.id })}>Not now</button></div>}
+      {plan && <div className="of-acts">{money?.loan ? <button className="mini dark grow" onClick={() => open({ kind: "bank" })}>Borrow {brief(money.short)} first</button> : <button className="mini dark grow" disabled={!!money?.short} onClick={() => act({ type: "approveProposal", proposalId: plan.id })}>{money?.short ? "Not enough money" : `Approve for ${brief(plan.upfront)}`}</button>}<button className="mini" onClick={() => act({ type: "dismissProposal", proposalId: plan.id })}>Not now</button></div>}
       {!poach && !plan && i.link && i.priority === "urgent" && verb && <div className="of-acts"><button className="mini dark" onClick={() => open(i.link as Place)}>{verb}</button></div>}
     </article>
   );

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, DECOR, GROWTH_TIERS, MACHINES, growthMissChance, growthWeeklyCost, proposalBudget, type GrowthTier, type Proposal } from "@b2b/engine";
+import { CITIES, DECOR, GROWTH_TIERS, MACHINES, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { Art } from "../ui/Art";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
+import { planMoney } from "../lib/group";
 import { brief, KV, Locked, Look, plural, Section, signedShort, Sure, weeks } from "./office/parts";
 
 const TIERS: GrowthTier[] = ["junior", "senior", "partner"];
@@ -21,7 +22,7 @@ export function GrowthDept() {
       {go ? (
         <div className="of-look t-green">
           <div className="of-look-top"><div><small>{GROWTH_TIERS[go.tier].label}</small><b className="of-big of-name">{go.name}</b></div><Portrait name={go.name} role="executive" size={74} /></div>
-          <p>{plans.length >= 3 ? "Three plans wait for you. New ones come when you clear the table." : go.nextProposalWeek <= game.week ? "The next plan comes this week." : `The next plan comes in ${weeks(go.nextProposalWeek - game.week)}.`}</p>
+          <p>{plans.length >= 3 ? "Three plans wait for you. New ones come when you clear the table." : go.tooBig ? "Everything on offer is too big for your money now. The search goes on next week." : go.nextProposalWeek <= game.week ? "The next plan comes this week." : `The next plan comes in ${weeks(go.nextProposalWeek - game.week)}.`}</p>
           <div className="of-facts">
             <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier))}</b><small>a week</small></div>
           </div>
@@ -61,7 +62,7 @@ const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, nam
 /** One plan from the advisor, whatever part of the group it is for. */
 function Plan({ p }: { p: Proposal }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
-  const kind = p.kind ?? "cafe", [icon, tone, name] = KIND[kind], found = kind === "found", budget = proposalBudget(game, p), payer = game.entities[p.payerId ?? game.mainCompanyId], poor = !found && budget < p.upfront;
+  const kind = p.kind ?? "cafe", [icon, tone, name] = KIND[kind], found = kind === "found", { budget, short, loan } = planMoney(game, p), payer = game.entities[p.payerId ?? game.mainCompanyId], poor = !found && short > 0;
   const fromCredit = payer && groupMoney(game) < p.upfront && !poor && !found;
   const listing = game.listings.find((x) => x.id === p.listingId);
   const gone = (kind === "cafe" || kind === "restaurant") && !listing
@@ -96,9 +97,9 @@ function Plan({ p }: { p: Proposal }) {
               {listing && <KV k="For rent for" v={weeks(listing.weeksLeft)} />}
             </div>
           </>}
-          {poor && <p className="wr-warn"><Icon name="wallet" size={18} />The group can free up {usd0(budget)}. You need {usd0(p.upfront - budget)} more: ask the bank.</p>}
+          {poor && <p className="wr-warn"><Icon name="wallet" size={18} />The group can free up {usd0(budget)}. {loan ? `The bank can lend you the other ${usd0(short)}.` : `You need ${usd0(short)} more.`}</p>}
           {fromCredit && <p>{usd0(p.upfront - groupMoney(game))} of this comes from your credit line.</p>}
-          {!found && <button className="btn primary" disabled={poor} onClick={() => act({ type: "approveProposal", proposalId: p.id })}>Approve for {brief(p.upfront)}</button>}
+          {!found && loan ? <button className="btn primary" onClick={() => open({ kind: "bank" })}>Go to the bank</button> : !found && <button className="btn primary" disabled={poor} onClick={() => act({ type: "approveProposal", proposalId: p.id })}>Approve for {brief(p.upfront)}</button>}
           <div className="of-acts">{look && <button className={`mini grow ${found ? "dark" : ""}`} onClick={() => open(look)}><Icon name="map" size={17} />{found ? "Have a look" : "See the place"}</button>}<button className="mini grow" onClick={() => act({ type: "dismissProposal", proposalId: p.id })}>Not now</button></div>
         </>}
       </div>
