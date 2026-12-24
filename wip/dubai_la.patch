@@ -1,14 +1,599 @@
-# apply on ae60b33475fee6c9fbef771f39597f283373da1a
-diff --git a/packages/plan/src/cities/madrid.ts b/packages/plan/src/cities/madrid.ts
-index 8a00fe0..85d614f 100644
---- a/packages/plan/src/cities/madrid.ts
-+++ b/packages/plan/src/cities/madrid.ts
-@@ -148,7 +148,7 @@ export const madrid: CitySpec = {
-     { pts: round(GATE, 4.4), width: 1.9, smooth: false },
-     { pts: round(SOUTH, 3.2), width: 1.7, smooth: false },
-   ],
--  bridges: ([[-41.5, -46], [-50.8, -4], [-46, 20], [-41.6, 47]] as const).map(([u, v], i) => { const [x, z] = xz(u, v); return { a: at(x - 4.2, z), b: at(x + (i === 3 ? 5.2 : 4.2), z), width: 1.5, style: i % 2 ? "stone" as const : "arch" as const, snap: true }; }),
-+  bridges: ([[-41.5, -46], [-50.8, -4], [-46, 20], [-41.6, 47]] as const).map(([u, v], i) => { const [x, z] = xz(u, v); return { a: at(x - 4.2, z), b: at(x + (i === 2 ? 5.2 : 4.2), z), width: 1.5, style: i % 2 ? "stone" as const : "arch" as const, snap: true }; }),
-   landmarks: [
-     { id: "royal_palace", at: at(PALACE[0], PALACE[1]), rot: 0, w: 13, d: 13, ground: "grass", margin: 0 },
-     { id: "alcala_gate", at: at(GATE[0], GATE[1]), rot: Math.PI / 4, w: 5.1, d: 4.4, ground: "lawn", margin: 0 },
+# apply on 9aef56f4de16cff456710b93c95711bcd2059572
+diff --git a/packages/city/src/layers/dubai.ts b/packages/city/src/layers/dubai.ts
+index 170c954..e974eb3 100644
+--- a/packages/city/src/layers/dubai.ts
++++ b/packages/city/src/layers/dubai.ts
+@@ -1,4 +1,42 @@
+-import type { Paint } from "./tile";
++import { TILE as T, type Paint } from "./tile";
+ 
+-/** Walls and roofs only Dubai has. Names start with "dubai_". */
+-export const dubai = {} satisfies Record<string, Paint>;
++/** Walls only Dubai has. */
++export const dubai = {
++  /** White wall with a pointed arch and a carved wooden lattice, light shines through it. */
++  dubai_lattice: (t) => {
++    t.grain(0.04, 9); t.tint(18, 14, 92, 106, 0.9);
++    const arch = (x: number, y: number, w: number, h: number) => (c: CanvasRenderingContext2D) => { c.moveTo(x, y + h); c.lineTo(x, y + h * 0.42); c.quadraticCurveTo(x + w * 0.08, y + h * 0.12, x + w / 2, y); c.quadraticCurveTo(x + w * 0.92, y + h * 0.12, x + w, y + h * 0.42); c.lineTo(x + w, y + h); c.closePath(); };
++    t.shape(arch(28, 18, 72, 96), "#fbf0d6"); t.shape(arch(35, 27, 58, 87), t.down(27, 114, "#e2b877", "#9a6b43"), { glow: 0.9 });
++    for (let i = -6; i < 14; i++) for (const s of [1, -1]) { const a = 35 + i * 10; for (let y = 58; y < 114; y += 4) { const x = a + s * (y - 58) * 0.8 + (s < 0 ? 30 : 0); if (x > 36 && x < 90) t.solid(x, y, 2.6, 4.2, "#7a5034"); } }
++    t.solid(35, 56, 58, 4, "#7a5034"); t.solid(62, 30, 4, 84, "#7a5034"); t.solid(26, 113, 76, 5, "#fbf0d6"); t.tint(0, 124, T, 4, 0.82);
++  },
++  /** Deep white balconies in front of blue glass. */
++  dubai_balcony: (t) => {
++    t.tint(0, 0, T, 14, 0.98); t.tint(0, 14, T, 9, 0.62); t.solid(0, 23, T, 62, t.down(23, 85, "#5d98b4", "#8cc6d6"), { glow: 1, gloss: 0.8 });
++    for (const x of [0, 42, 85]) t.solid(x, 23, 3, 62, "#e9f0ee"); t.tint(0, 85, T, 34, 1); t.tint(0, 85, T, 3, 1); t.tint(0, 116, T, 12, 0.8); t.tint(118, 0, 10, T, 0.93);
++  },
++  /** Turquoise glass between white fins that run all the way up. */
++  dubai_fins: (t) => {
++    t.solid(0, 0, T, T, t.down(0, T, "#8fd0dd", "#4e97b4"), { glow: 0.85, gloss: 1 }); t.solid(0, 98, T, 30, "#3d7f9d", { gloss: 0.8 }); t.solid(0, 96, T, 2.4, "#d4ecee");
++    for (const x of [0, 32, 64, 96]) { t.tint(x, 0, 8, T, 1); t.tint(x + 8, 0, 3, T, 0.6); }
++  },
++  /** Old house of coral stone: small wooden shutters, a niche and the ends of the palm beams. */
++  dubai_coral: (t) => {
++    t.grain(0.12, 13, 8); t.grain(0.06, 4, 4);
++    for (let x = 6; x < T; x += 21) { t.solid(x, 9, 7, 7, "#7d5638"); t.tint(x, 16, 8, 3, 0.74); }
++    t.tint(20, 34, 40, 62, 0.86); t.solid(24, 38, 32, 54, "#8a5d3b"); t.solid(27, 41, 12, 48, "#a8764c", { glow: 0.5 }); t.solid(41, 41, 12, 48, "#a8764c", { glow: 0.5 }); for (let y = 46; y < 88; y += 8) t.solid(27, y, 26, 2, "#6e4a2f");
++    t.shape((c) => { c.moveTo(80, 92); c.lineTo(80, 56); c.quadraticCurveTo(82, 40, 93, 36); c.quadraticCurveTo(104, 40, 106, 56); c.lineTo(106, 92); c.closePath(); }, 0.78); for (let y = 56; y < 90; y += 9) t.tint(83 + ((y / 9) % 2) * 4, y, 16, 4, 0.98);
++  },
++  /** Gold cladding: rings that touch each other, some of them open to the light behind. */
++  dubai_gold: (t) => {
++    t.solid(0, 0, T, T, t.down(0, T, "#e9bd5c", "#d29c3c"), { gloss: 0.55, glow: 0.22 });
++    for (const [x, y, r] of [[32, 32, 30], [96, 96, 30], [96, 32, 18], [32, 96, 18], [64, 64, 12], [0, 64, 10], [128, 64, 10], [64, 0, 10], [64, 128, 10]] as const) {
++      t.shape((c) => { c.arc(x, y, r, 0, Math.PI * 2); c.arc(x, y, r - 5, 0, Math.PI * 2, true); }, "#fae29a", { glow: 0.55, gloss: 0.6 }); t.shape((c) => { c.arc(x, y, r * 0.45, 0, Math.PI * 2); }, "#a8742c", { glow: 0.7, gloss: 0.3 });
++    }
++  },
++  /** The needle: silver glass with polished steel ribs. */
++  dubai_needle: (t) => {
++    t.solid(0, 0, T, T, t.down(0, T, "#bfdbe6", "#7ba6bb"), { glow: 0.8, gloss: 1 }); t.solid(0, 92, T, 36, "#6a93a9", { gloss: 0.9 }); t.tint(0, 90, T, 5, 1);
++    for (const x of [0, 43, 86]) { t.tint(x, 0, 9, T, 1); t.solid(x + 9, 0, 3, T, "#577d92"); }
++  },
++} satisfies Record<string, Paint>;
+diff --git a/packages/city/src/monuments/dubai.ts b/packages/city/src/monuments/dubai.ts
+index 64fbeab..6c3c460 100644
+--- a/packages/city/src/monuments/dubai.ts
++++ b/packages/city/src/monuments/dubai.ts
+@@ -1,5 +1,102 @@
+ import type { LandmarkId } from "@b2b/plan";
++import { mix, type MeshBuilder, type P2, type V3 } from "../mesh";
+ import type { ModelFn } from "../models/types";
++import { curve } from "./shapes";
++
++const SILVER = "#e6eef0", WHITE = "#fdf8ec", GOLD = "#e6b755", WARM = "#ffdc96", SAND = "#ecd6ac", LAWN = "#a9c873", POOL = "#55cddb", AQUA = "#8fe6ee";
++const TAU = Math.PI * 2;
++const ring = (r: number, n: number, turn = 0): P2[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + turn; return [Math.cos(a) * r, Math.sin(a) * r]; });
++const oval = (a: number, b: number, n = 36): P2[] => ring(1, n).map(([x, z]) => [x * a, z * b]);
++
++/** Date palm: slim trunk and one crown of arching leaves; cheap enough for a whole city of them. */
++export function datePalm(b: MeshBuilder, x: number, z: number, s: number, seed = 0.5, y = 0): void {
++  const h = (0.84 + seed * 0.34) * s, lean = (seed - 0.5) * 0.12 * s, L = 0.45 * s, w = 0.085 * s, n = 8;
++  b.push().move(x, y, z);
++  b.paint("#a9835c", "plain").cyl(0, 0, 0, 0.042 * s, h, { r2: 0.03 * s, seg: 4, cap: false });
++  for (let i = 0; i < n; i++) {
++    const a = (i / n) * TAU + seed * 6, c = Math.cos(a), k = Math.sin(a), up = i % 2 ? 0.12 : 0.05, m: V3 = [lean + c * L * 0.55, h + up * s, k * L * 0.55], e: V3 = [lean + c * L, h - (i % 2 ? 0.1 : 0.2) * s, k * L];
++    b.paint(i % 2 ? "#79a94f" : "#4f8a4b", "leaf").sway(0.9).tri([lean, h, 0], [m[0] - k * w, m[1], m[2] + c * w], [m[0] + k * w, m[1], m[2] - c * w]).tri(e, [m[0] + k * w, m[1], m[2] - c * w], [m[0] - k * w, m[1], m[2] + c * w]);
++  }
++  b.detail("near").paint("#c8803f", "plain").ball(lean, h - 0.03 * s, 0, 0.05 * s, 5, 3).detail("auto");
++  b.pop();
++}
++
++/** Super-tall tower with three wings around a core that step back one after the other, ending in a needle. */
++const needleTower: ModelFn = (b) => {
++  // Round garden with pools between the three wings.
++  b.paint("#f2e2c2", "paving").cyl(0, 0, 0, 4.05, 0.05, { seg: 44 }); b.paint(LAWN, "grass").cyl(0, 0.05, 0, 3.75, 0.012, { seg: 40 }); b.paint("#f2e2c2", "paving").cyl(0, 0.055, 0, 2.95, 0.02, { seg: 40 });
++  const H = 10.2, STEPS = 24, y = (s: number) => (s <= 0 ? 0.06 : 0.5 + (H - 0.5) * (s / STEPS) ** 0.94);
++  for (let k = 0; k < 3; k++) {
++    b.push().turn(Math.PI / 4 + (k * TAU) / 3);
++    for (let i = 0; i < 8; i++) {
++      const s = i * 3 + k, y0 = i ? y(s - 2) : 0.06, y1 = y(s + 1), t = s / STEPS, L = 2.35 * (1 - t) ** 0.78 + 0.42, W = 0.44 - 0.17 * t;
++      const nose = (q: number): P2[] => [[-W - q, 0], [W + q, 0], ...[0, 0.25, 0.5, 0.75, 1].map((a): P2 => [Math.cos(a * Math.PI) * (W + q), L - W + Math.sin(a * Math.PI) * (W + q)])];
++      b.paint(mix("#d7e6ec", "#f4f6f2", t), "dubai_needle").prism(nose(0), y0, y1, { floors: Math.max(1, Math.round((y1 - y0) / 0.2)), bay: 0.26, foot: 0 });
++      // A shining rim on every terrace and a bright seam up the nose.
++      b.paint(SILVER, "plain").glow(0.75).prism(nose(0.018), y1 - 0.035, y1 + 0.035, { foot: 0, top: { color: "#d8cbb0", layer: "paving" } });
++      b.paint(WHITE, "plain").glow(0.55).box(0, y0, L + 0.012, 0.05, y1 - y0, 0.03, { foot: 0 }); for (const q of [-1, 1]) b.paint(SILVER, "plain").glow(0.12).box(q * (W + 0.008), y0, L - W, 0.03, y1 - y0, 0.05, { foot: 0 });
++      if (i % 2 === 1) b.paint("#4a7288", "plain").glow(0).prism(nose(0.01), y0 + (y1 - y0) * 0.45, y0 + (y1 - y0) * 0.45 + 0.09, { foot: 0, open: true });
++    }
++    // Entrance under a glass canopy, a path, palms and a long pool.
++    const L = 2.86; b.paint(WARM, "plain").glow(1).box(0, 0.07, L - 0.02, 0.5, 0.26, 0.08, { foot: 0 }); b.paint("#cfeaf0", "glass").glow(0.5).box(0, 0.36, L + 0.2, 1.05, 0.04, 0.62, { foot: 0 }); for (const q of [-1, 1]) b.paint(SILVER, "plain").box(q * 0.46, 0.07, L + 0.44, 0.03, 0.3, 0.03, { foot: 0 });
++    b.paint("#f2e2c2", "paving").box(0, 0.05, 3.5, 0.9, 0.026, 1, { foot: 0 });
++    b.turn(Math.PI / 3); b.paint(WHITE, "plain").box(0, 0.06, 1.75, 0.66, 0.07, 1.8, { foot: 0 }); b.paint(POOL, "plain").glow(0.6).box(0, 0.13, 1.75, 0.54, 0.008, 1.68, { foot: 0 }); for (let i = 0; i < 4; i++) b.paint("#f3fcfc", "plain").glow(0.8).cyl(0, 0.13, 1.15 + i * 0.4, 0.028, 0.34, { r2: 0.004, seg: 5, cap: false });
++    b.paint("#e8f0ee", "dubai_fins").box(0, 0.06, 0.62, 0.9, 0.42, 0.5, { floors: 1, bay: 0.2, foot: 0 }); b.pop();
++  }
++  for (let i = 0; i < 30; i++) { const a = (i / 30) * TAU, m = ((a - Math.PI / 4 + TAU * 2) % (TAU / 3)) / (TAU / 3); if (m < 0.06 || m > 0.94) continue; if (i % 5 === 0) b.paint(WARM, "plain").glow(1).box(Math.sin(a) * 3.35, 0.06, Math.cos(a) * 3.35, 0.05, 0.3, 0.05, { foot: 0 }); else datePalm(b, Math.sin(a) * 3.35, Math.cos(a) * 3.35, 0.72, (i * 0.37) % 1, 0.06); }
++  // The core rises above the wings and turns into the needle.
++  let at = 0.06; for (const [r, top, n] of [[0.6, H + 0.15, 44], [0.42, 10.95, 3], [0.31, 11.6, 3], [0.215, 12.2, 2]] as const) {
++    b.paint("#f0f5f4", "dubai_needle").glow(0).cyl(0, at, 0, r, top - at, { seg: 12, floors: n, bays: 12, cap: false }); b.paint(SILVER, "plain").glow(0.9).cyl(0, top - 0.03, 0, r * 1.05, 0.06, { seg: 12 }); at = top; }
++  b.paint(WHITE, "plain").glow(0.7).cyl(0, at, 0, 0.12, 0.7, { r2: 0.07, seg: 8 }).cyl(0, at + 0.7, 0, 0.055, 1.1, { r2: 0.008, seg: 6 }); b.paint("#ff6b57", "plain").glow(1).ball(0, at + 1.8, 0, 0.045, 6, 4);
++};
++
++/** White sail on a slim mast, held by curved steel, on its own islet. */
++const sailHotel: ModelFn = (b) => {
++  // Round forecourt: drive, garden, pools, palms.
++  b.paint("#f3e4c4", "paving").cyl(0, 0, 0, 3.2, 0.06, { seg: 40 }); b.paint(LAWN, "grass").cyl(0, 0.06, 0, 2.95, 0.012, { seg: 36 }); b.paint("#f3e4c4", "paving").cyl(0, 0.064, 0, 2.55, 0.014, { seg: 36 });
++  for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU; if (i % 4 === 0) b.paint(WARM, "plain").glow(1).box(Math.sin(a) * 2.76, 0.07, Math.cos(a) * 2.76, 0.05, 0.28, 0.05, { foot: 0 }); else datePalm(b, Math.sin(a) * 2.76, Math.cos(a) * 2.76, 0.66, (i * 0.31) % 1, 0.06); }
++  for (const x of [-1, 0.6]) { b.paint(WHITE, "plain").prism(oval(0.62, 0.3, 18).map(([p, q]) => [p + x, q + 1.98] as P2), 0.06, 0.13); b.paint(POOL, "plain").glow(0.7).flat(oval(0.54, 0.23, 18).map(([p, q]) => [p + x, q + 1.98] as P2), 0.136); }
++  const H = 7.1, Y = 0.5, X = -1.45, N = 14, M = 5;
++  const reach = (t: number) => 3.2 * Math.sqrt(Math.max(0, 1 - t ** 1.75)) * 0.985 + 0.05, deep = (t: number) => (0.16 + 0.98 * (reach(t) / 3.2)) ;
++  const wall = (t: number, s: number, o = 0): V3 => [X + reach(t) * s, Y + t * H, 0.13 + (deep(t) - 0.13) * s ** 0.8 + o];
++  const ts = Array.from({ length: N + 1 }, (_, i) => i / N), ss = Array.from({ length: M + 1 }, (_, i) => i / M);
++  // Podium.
++  b.paint(WHITE, "dubai_balcony").prism([[-1.9, -0.5], [2.05, -1.35], [2.3, 0], [2.05, 1.35], [-1.9, 0.5]], 0.06, Y, { floors: 1, bay: 0.4, foot: 0, top: { color: "#efe0c0", layer: "paving" } }); b.paint(WARM, "plain").glow(1).push().move(0.5, 0.08, 1.03).turn(-0.21).box(0, 0, 0, 0.62, 0.3, 0.05, { foot: 0 }).pop();
++  // Rooms: storeys of blue glass between white floors, on both sides.
++  b.paint("#f7f4ea", "dubai_balcony").surface(ts.map((t) => ss.map((s) => wall(t, s))), 9, 26); b.surface(ts.map((t) => [...ss].reverse().map((s) => { const p = wall(t, s); return [p[0], p[1], -p[2]] as V3; })), 9, 26);
++  // The sail itself: white cloth stretched over the open side, softly lit in the evening from below.
++  const cloth = (t: number, q: number): V3 => { const d = deep(t), a = (q - 0.5) * 2; return [X + reach(t) + 0.34 * (1 - a * a) * (0.35 + 0.65 * (reach(t) / 3.2)), Y + t * H, -a * d]; };
++  b.paint("#fffaf0", "plain").glow(0.55).surface(ts.map((t) => [0, 0.2, 0.4, 0.6, 0.8, 1].map((q) => cloth(t, q))), 1, 1, ts.map((t) => mix("#ffe9c4", "#fdfcf6", Math.min(1, t * 1.6))));
++  b.paint("#d9e4e4", "plain").glow(0.3); for (let i = 1; i < 7; i++) { const t = i / 7; b.tube([0, 0.2, 0.4, 0.6, 0.8, 1].map((q) => { const p = cloth(t, q); return [p[0] + 0.015, p[1], p[2]] as V3; }), 0.022, 4); }
++  // Bowed steel along both edges and big crosses over the rooms.
++  for (const s of [1, -1]) {
++    b.paint(WHITE, "plain").glow(0.5).tube(curve(18, (t) => { const p = wall(t, 1); return [p[0] + 0.05 + 0.2 * Math.sin(t * Math.PI), p[1], s * (p[2] + 0.06)]; }), 0.062, 6);
++    if (s > 0) for (let i = 0; i < 3; i++) { const t0 = i * 0.27 + 0.02, t1 = t0 + 0.25; for (const [a, e] of [[0.04, 1], [1, 0.04]] as const) b.paint(WHITE, "plain").glow(0.35).tube(curve(6, (q) => wall(t0 + (t1 - t0) * q, a + (e - a) * q, 0.05)), 0.036, 5); b.tube(curve(5, (q) => wall(t1 + 0.01, q, 0.05)), 0.03, 4); }
++  }
++  // Mast with its needle.
++  b.paint(WHITE, "plain").glow(0.4).box(X - 0.1, 0.06, 0, 0.26, H + 0.9, 0.34, { taper: 0.62, foot: 0 }); b.cyl(X - 0.1, H + 0.94, 0, 0.055, 1.25, { r2: 0.008, seg: 6 }); b.paint(WARM, "plain").glow(1).ball(X - 0.1, H + 2.2, 0, 0.045, 6, 4); b.paint(AQUA, "plain").glow(1).box(X - 0.1, 0.6, 0.176, 0.05, H - 0.2, 0.02, { foot: 0 });
++  // Landing deck high up on one side, the restaurant on the other.
++  const hy = Y + H * 0.83, hx = X + reach(0.83) + 0.82; b.paint(WHITE, "plain").glow(0.3).beam([hx - 0.95, hy - 0.75, 0.1], [hx, hy - 0.02, 0.1], 0.07).beam([hx - 0.95, hy - 0.05, 0], [hx, hy - 0.03, 0], 0.09); b.cyl(hx, hy - 0.02, 0, 0.62, 0.07, { seg: 22, capColor: "#5fa58c" }); b.paint(WHITE, "plain").glow(0.9).cyl(hx, hy + 0.05, 0, 0.36, 0.006, { seg: 18 }); b.paint("#5fa58c", "plain").cyl(hx, hy + 0.052, 0, 0.29, 0.007, { seg: 18 });
++  b.push().move(X - 0.62, Y + H * 0.8, 0).scale(1, 1, 0.55); b.paint(WHITE, "plain").glow(0.3).cyl(0, -0.16, 0, 0.2, 0.16, { r2: 0.62, seg: 16, cap: false }); b.paint(WARM, "plain").glow(1).cyl(0, 0, 0, 0.6, 0.13, { seg: 16, cap: false }); b.paint(WHITE, "plain").glow(0.3).cyl(0, 0.13, 0, 0.64, 0.05, { seg: 16 }); b.pop();
++};
++
++/** Two golden towers joined above and below: a picture frame around the city. */
++const goldenFrame: ModelFn = (b) => {
++  b.paint("#f2e2c2", "paving").prism(oval(3.6, 2.45, 44), 0, 0.05); b.paint(LAWN, "grass").prism(oval(3.35, 2.2, 40), 0.05, 0.06); b.paint("#f2e2c2", "paving").prism(oval(2.9, 1.8, 40), 0.055, 0.075);
++  const X = 2, W = 0.72, D = 0.74, H = 8.4;
++  b.paint(SAND, "arcade").glow(0.2).box(0, 0.07, 0, 2 * X + W + 0.5, 0.5, 1.15, { floors: 1, bay: 0.4, foot: 0, top: { color: "#e9d3a3", layer: "paving" } }); b.paint(GOLD, "plain").glow(0.5).box(0, 0.57, 0, 2 * X + W + 0.58, 0.06, 1.22, { foot: 0, top: { color: "#e9d3a3", layer: "paving" } });
++  b.paint(GOLD, "dubai_gold");
++  for (const s of [-1, 1]) b.box(s * X, 0.6, 0, W, H - 0.6, D, { foot: 0, floors: 13, bay: 0.36, open: true }); b.box(0, H, 0, 2 * X + W, 0.92, D, { foot: 0, floors: 2, bay: 0.46, open: true });
++  b.paint("#f0cf84", "plain").glow(0.3).box(0, H + 0.92, 0, 2 * X + W + 0.06, 0.07, D + 0.06, { foot: 0 });
++  // Glass on the inner edges, the lit walkway in the bridge, and light along the frame.
++  b.paint("#a9dbe2", "dubai_fins").box(-X + W / 2 + 0.03, 0.62, 0, 0.06, H - 0.62, D * 0.7, { floors: 26, bay: 0.2, foot: 0, open: true }); b.paint("#dff3f2", "plain").glow(0.95).box(0, H + 0.34, D / 2 + 0.02, 2 * X - 0.5, 0.3, 0.05, { foot: 0 }); b.paint(GOLD, "plain").glow(0.2); for (let i = 0; i <= 10; i++) b.box(-1.7 + i * 0.34, H + 0.32, D / 2 + 0.05, 0.03, 0.34, 0.03, { foot: 0 });
++  b.paint("#fff0c0", "plain").glow(1); const z = D / 2 + 0.03; for (const s of [-1, 1]) { b.box(s * (X - W / 2), 0.63, z, 0.045, H - 0.6, 0.03, { foot: 0 }); b.box(s * (X + W / 2), 0.63, z, 0.045, H + 0.3, 0.03, { foot: 0 }); } b.box(0, H - 0.02, z, 2 * X - W, 0.045, 0.03, { foot: 0 }).box(0, H + 0.87, z, 2 * X + W, 0.045, 0.03, { foot: 0 });
++  b.paint(WARM, "plain").glow(1).box(0, 0.08, 0.585, 0.9, 0.34, 0.03, { foot: 0 });
++  // A long pool with jets in front, flower beds and palms.
++  b.paint(WHITE, "plain").box(0, 0.07, 1.2, 2.6, 0.07, 0.62, { foot: 0 }); b.paint(POOL, "plain").glow(0.6).box(0, 0.14, 1.2, 2.44, 0.008, 0.48, { foot: 0 }); for (let i = 0; i < 9; i++) { const h = 0.3 + 0.32 * Math.sin((i / 8) * Math.PI); b.paint("#f3fcfc", "plain").glow(0.85).cyl(-1.08 + i * 0.27, 0.14, 1.2, 0.032, h, { r2: 0.004, seg: 5, cap: false }); }
++  for (const s of [-1, 1]) { b.paint("#e86f8c", "leaf").prism(oval(0.42, 0.24, 14).map(([p, q]) => [p + s * 1.95, q + 1.2] as P2), 0.07, 0.15); b.paint("#f5c74f", "leaf").prism(oval(0.24, 0.13, 12).map(([p, q]) => [p + s * 1.95, q + 1.2] as P2), 0.15, 0.2); }
++  for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; if (Math.abs(Math.cos(a)) < 0.16) continue; datePalm(b, Math.cos(a) * 3.12, Math.sin(a) * 2, 0.68, (i * 0.43) % 1, 0.06); }
++};
+ 
+ /** Monuments of Dubai: needle_tower, sail_hotel, golden_frame. */
+-export const dubai: Partial<Record<LandmarkId, ModelFn>> = {};
++export const dubai: Partial<Record<LandmarkId, ModelFn>> = { needle_tower: needleTower, sail_hotel: sailHotel, golden_frame: goldenFrame };
+diff --git a/packages/city/src/styles/dubai.ts b/packages/city/src/styles/dubai.ts
+index 84e80cb..82d455c 100644
+--- a/packages/city/src/styles/dubai.ts
++++ b/packages/city/src/styles/dubai.ts
+@@ -1,5 +1,185 @@
+-import { lisbon } from "./lisbon";
++import type { Prop, PropKind } from "@b2b/plan";
++import { mix, type MeshBuilder, type P2, type V3 } from "../mesh";
++import { datePalm } from "../monuments/dubai";
++import { curve } from "../monuments/shapes";
+ import type { CityStyle } from "./types";
+ 
+-/** Dubai: borrowed colours until the city gets its own. */
+-export const dubai: CityStyle = { ...lisbon };
++/** Dubai: sand and white plaster, turquoise water and glass, date palms, dark wood, a little gold. */
++
++const WHITE = "#fdf8ec", PLASTER = "#e7c691", WARM = "#ffdc96", GOLD = "#e6b755", WOOD = "#8a5d3b", TEAK = "#b98454", POOL = "#55cddb", STEEL = "#dfe8ea", SLAB = "#f0e0c0", LAWN = "#a9c873";
++const TAU = Math.PI * 2;
++const ring = (r: number, n: number, turn = 0): P2[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + turn; return [Math.cos(a) * r, Math.sin(a) * r]; });
++/** Props stand on the pavement; boats lie lower. */
++const afloat = (b: MeshBuilder) => b.move(0, -0.32, 0);
++const podium = (b: MeshBuilder, w: number, d: number) => { b.paint(WHITE, "shopfront").box(0, 0, 0, w, 0.42, d, { floors: 1, bay: 0.6, top: { color: SLAB, layer: "paving" } }); b.paint(WHITE, "plain").box(0, 0.42, 0, w + 0.04, 0.05, d + 0.04, { foot: 0, top: { color: SLAB, layer: "paving" } }); };
++/** Onion dome with a golden tip. */
++function dome(b: MeshBuilder, x: number, y: number, z: number, r: number, color = "#f3e6c8"): void {
++  b.paint(color, "plain").glow(0.4).lathe(x, y, z, [[r * 0.94, 0], [r * 1.04, r * 0.28], [r * 0.95, r * 0.68], [r * 0.6, r * 1.06], [r * 0.2, r * 1.3], [0.004, r * 1.46]], 14); b.paint(GOLD, "plain").glow(0.8).cyl(x, y + r * 1.4, z, r * 0.05 + 0.008, r * 0.5, { r2: 0.003, seg: 5 });
++}
++/** Wind tower: open slots near the top catch the breeze from every side. */
++export function windTower(b: MeshBuilder, x: number, y: number, z: number, w: number, h: number, color: string): void {
++  b.push().move(x, y, z); b.paint(color, "stucco").box(0, 0, 0, w, h, w, { foot: 0 }); b.paint(mix(color, WHITE, 0.4), "plain").box(0, h * 0.42, 0, w + 0.05, 0.035, w + 0.05, { foot: 0 }).box(0, h, 0, w + 0.06, 0.05, w + 0.06, { foot: 0 });
++  for (let f = 0; f < 4; f++) { b.push().turn((f * Math.PI) / 2); b.paint("#6b4a34", "plain").glow(0.25); for (const k of [-1, 0, 1]) b.box(k * w * 0.28, h * 0.5, w / 2 + 0.004, w * 0.16, h * 0.42, 0.012, { foot: 0 }); b.pop(); }
++  b.paint(WOOD, "plain"); for (const k of [-0.25, 0.25]) b.box(k * w, h * 0.34, 0, 0.025, 0.025, w + 0.2, { foot: 0 }); b.pop();
++}
++function hull(b: MeshBuilder, len: number, wid: number, h: number, side: string, deck: string, rise = 0): void {
++  // Sheer: the sides sweep up towards the bow and a little towards the stern.
++  const n = 8, half = (t: number) => (wid / 2) * Math.min(1, (0.72 + t * 0.6), ((1 - t) * 2.6) ** 0.7), y = (t: number) => h + rise * (Math.max(0, t - 0.45) / 0.55) ** 2 + rise * 0.45 * (Math.max(0, 0.25 - t) / 0.25) ** 2, z = (t: number, k: number) => -len / 2 + len * (t * (0.88 + 0.12 * k) + 0.03 * (1 - k));
++  const row = (s: number, k: number, f: number): V3[] => curve(n, (t) => [s * half(t) * f, k ? y(t) : -0.08, z(t, k)]);
++  b.paint(side, "plain").surface([[...row(1, 0, 0.6)].reverse(), [...row(1, 1, 1)].reverse()], len, 1).surface([row(-1, 0, 0.6), row(-1, 1, 1)], len, 1);
++  b.paint(deck, "wood").surface([row(1, 1, 0.92), row(-1, 1, 0.92)].map((q) => q.map(([x, yy, zz]) => [x, yy - 0.03, zz] as V3)).reverse(), len, 1);
++  b.paint(side, "plain").quad([-half(0) * 0.6, -0.08, z(0, 0)], [-half(0), y(0), z(0, 1)], [half(0), y(0), z(0, 1)], [half(0) * 0.6, -0.08, z(0, 0)]).quad([half(0) * 0.6, -0.08, z(0, 0)], [half(0), y(0), z(0, 1)], [-half(0), y(0), z(0, 1)], [-half(0) * 0.6, -0.08, z(0, 0)]);
++}
++/** Smooth hill of sand with a sharp curved crest. */
++function dune(b: MeshBuilder, s: number, seed: number): void {
++  const n = 9, m = 8, at = (i: number, j: number): V3 => {
++    const x = (i / n) * 2 - 1, z = (j / m) * 2 - 1, bend = 0.28 * Math.cos(x * 1.7 + seed), r = Math.min(1, x * x + z * z), k = z - bend + 0.18, side = k > 0 ? Math.exp(-k * 3.4) : Math.exp(k * 1.7);
++    return [x * 2.2 * s, Math.max(-0.03, 0.8 * s * side * (1 - r) ** 0.9 - 0.02), z * 1.75 * s];
++  };
++  b.paint("#f3d59b", "sand").surface(Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => at(i, m - j))), 4 * s, 3 * s);
++}
++
++const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: Prop) => void>> = {
++  palm: (b, { s, seed }) => datePalm(b, 0, 0, s, seed),
++  /** Desert shade tree: thin trunk, flat grey-green umbrella. */
++  tree: (b, { s, seed }) => { b.paint("#9b7a58", "plain").cyl(0, 0, 0, 0.04 * s, 0.46 * s, { seg: 4, cap: false }); for (const [x, z, r, y] of [[0, 0, 0.36, 0.56], [0.2, 0.12, 0.22, 0.47]] as const) b.soft(x, y * s, z).paint("#fff", "leaf").sway(0.7).lathe(x * s, y * s, z * s, [[r * 0.55 * s, -0.09 * s], [r * s, 0], [r * 0.7 * s, 0.13 * s], [0.004, 0.19 * s]], 7, 1, 1, ["#64874f", "#75994f", "#9dbb66", "#b2cb76"]).soft(); void seed; },
++  bush: (b, { s, seed }) => { b.soft(0, 0.08, 0).paint(seed > 0.93 ? "#e07a9a" : "#8fae5e", "leaf").sway(0.5).lathe(0, 0, 0, [[0.13 * s, 0], [0.17 * s, 0.09 * s], [0.1 * s, 0.17 * s], [0.004, 0.2 * s]], 6).soft(); },
++  pool: (b, { s }) => { b.scale(s); b.paint(WHITE, "paving").box(0, 0, 0, 1.5, 0.05, 0.95, { foot: 0 }); b.paint(POOL, "plain").glow(0.55).box(0, 0.05, 0, 1.24, 0.008, 0.68, { foot: 0 }); b.paint("#c8f1f2", "plain").glow(0.4).box(-0.2, 0.059, 0.1, 0.5, 0.003, 0.05, { foot: 0 }); },
++  umbrella: (b, { seed }) => { b.paint(WHITE, "plain").box(0, 0, 0, 0.03, 0.3, 0.03, { foot: 0 }); b.paint(["#fdf3dc", "#38b2bd", "#f1b34c", "#fdf3dc"][Math.floor(seed * 4)]!, "plain").cyl(0, 0.27, 0, 0.27, 0.11, { r2: 0.01, seg: 8 }); b.paint("#f7efe0", "plain").box(0.2, 0.03, 0.02, 0.1, 0.035, 0.32, { foot: 0 }); },
++  x_lounger: (b) => { b.paint("#fdf3dc", "plain").box(-0.1, 0.03, 0, 0.11, 0.03, 0.34, { foot: 0 }).box(0.1, 0.03, 0, 0.11, 0.03, 0.34, { foot: 0 }); b.paint("#38b2bd", "plain").box(-0.1, 0.06, -0.1, 0.11, 0.03, 0.08, { foot: 0 }).box(0.1, 0.06, -0.1, 0.11, 0.03, 0.08, { foot: 0 }); },
++  /** Beach villa: white cubes, a shaded terrace, a strip of lawn and a pool. */
++  x_villa: (b, { s, seed }) => {
++    b.scale(s); const f = seed > 0.45, w = 0.62; b.paint(LAWN, "grass").box(0, 0, 0, 0.94, 0.02, 1.5, { foot: 0 }); b.paint(seed > 0.7 ? "#f1dcb2" : WHITE, "dubai_lattice").box(-0.06, 0.02, -0.04, w, f ? 0.6 : 0.34, 0.62, { floors: f ? 2 : 1, bay: 0.31, foot: 0, top: { color: SLAB, layer: "gravel" } }).box(0.24, 0.02, 0.12, 0.34, 0.32, 0.5, { floors: 1, bay: 0.3, foot: 0, top: { color: SLAB, layer: "gravel" } });
++    b.paint(WHITE, "plain").parapet(-0.06, f ? 0.62 : 0.36, -0.04, w + 0.03, 0.65, 0.05, 0.04); b.paint(POOL, "plain").glow(0.6).box(-0.12, 0.025, 0.54, 0.46, 0.012, 0.22, { foot: 0 }).box(-0.12, 0.025, -0.58, 0.4, 0.012, 0.18, { foot: 0 });
++    if (seed > 0.6) { b.paint(seed > 0.8 ? "#d98d5c" : "#e2bd86", "tiles").hip(-0.06, 0.66, -0.04, w, 0.62, 0.16, { over: 0.03 }); }
++  },
++  x_jetty: (b, { s }) => { afloat(b); b.scale(s); b.paint(TEAK, "wood").box(0, 0.16, 0, 0.16, 0.03, 0.9, { foot: 0 }); b.push().move(0.22, 0, 0.1).scale(0.55); PROPS.x_yacht!(b, { kind: "x_yacht", x: 0, z: 0, rot: 0, s: 1, seed: 0.2 }); b.pop(); },
++  /** Pink hotel at the head of the palm: two wings and a great arch between them. */
++  x_atlantis: (b) => {
++    const C = "#f0c0a0"; b.paint(SLAB, "paving").box(0, 0, 0, 6, 0.03, 1.5, { foot: 0 });
++    for (const s of [-1, 1]) { b.paint(C, "dubai_lattice").box(s * 1.75, 0.03, 0, 1.7, 1.24, 0.8, { floors: 4, bay: 0.32, foot: 0 }).box(s * 0.92, 0.03, 0, 0.62, 2.1, 0.86, { floors: 7, bay: 0.31, foot: 0 }); b.paint(WHITE, "plain").glow(0.2).box(s * 1.75, 1.27, 0, 1.76, 0.05, 0.86, { foot: 0 }).box(s * 0.92, 2.13, 0, 0.68, 0.05, 0.92, { foot: 0 }); b.paint("#5fb3ad", "metal").glow(0.3).cyl(s * 0.92, 2.18, 0, 0.3, 0.42, { r2: 0.02, seg: 8 }).cyl(s * 2.45, 1.32, 0, 0.26, 0.34, { r2: 0.02, seg: 8 }); }
++    b.paint(C, "stucco").glow(0.2).archway(0, 0.03, 0, 1.3, 1.95, 0.8, 0.74, 0.95, 8); b.paint(WHITE, "plain").glow(0.3).box(0, 1.98, 0, 1.34, 0.05, 0.86, { foot: 0 }); b.paint(WARM, "plain").glow(1).box(0, 0.06, 0.42, 0.5, 0.05, 0.03, { foot: 0 }); for (const s of [-1, 1]) b.paint(POOL, "plain").glow(0.6).box(s * 1.7, 0.035, 0.6, 1.3, 0.01, 0.22, { foot: 0 });
++  },
++  // ── Water ──
++  /** Dancing fountains: a ring, two bows and tall jets in the middle, all lit. */
++  x_fountain: (b) => {
++    afloat(b); const jet = (x: number, z: number, h: number, r = 0.05, c = "#f2fbfb") => b.paint(c, "plain").glow(0.9).cyl(x, 0, z, r, h, { r2: 0.008, seg: 5, cap: false }), n = 22;
++    b.paint("#d9f4f4", "plain").glow(0.5); for (const [x, z, r] of [[0, 0, 1.15], [-2.5, 0.2, 0.75], [2.5, 0.2, 0.75]] as const) b.tube([...ring(r, 24), ring(r, 24)[0]!].map(([p, q]) => [p + x, 0.01, q + z] as V3), 0.035, 4);
++    ring(1.15, 18).forEach(([x, z], i) => jet(x, z, i % 2 ? 0.75 : 1.05)); ring(0.5, 8).forEach(([x, z]) => jet(x, z, 1.7, 0.06)); jet(0, 0, 2.7, 0.1);
++    for (const s of [-1, 1]) { ring(0.75, 12).forEach(([x, z], i) => jet(x + s * 2.5, z + 0.2, i % 2 ? 0.4 : 0.65, 0.04, "#fff0cf")); jet(s * 2.5, 0.2, 1.35, 0.07, "#fff0cf"); }
++    // Bows of water that lean towards each other.
++    for (let i = 0; i < n; i++) { const t = (i / (n - 1)) * 2 - 1, x = t * 3.3, z = 1.35 - t * t * 0.55, h = 0.55 + 0.35 * Math.cos(t * 9); b.paint("#f2fbfb", "plain").glow(0.8).tube([[x, 0, z], [x + 0.05, h, z - 0.12], [x + 0.1, h * 0.9, z - 0.3], [x + 0.12, 0, z - 0.46]], 0.018, 3); }
++    b.paint("#e9fafa", "plain").glow(0.5).cyl(0, 0, 0, 0.75, 0.05, { r2: 0.5, seg: 12 });
++  },
++  /** Wooden trading dhow: high curved bow, cabin at the stern, slanting mast. */
++  x_dhow: (b, { s, seed }) => {
++    afloat(b); b.scale(s); hull(b, 2.4, 0.72, 0.24, seed > 0.5 ? "#7d4f32" : "#935f3a", "#c99a68", 0.4); b.paint(["#4fa9b4", "#e9dcc0", "#d98d4c"][Math.floor(seed * 3)]!, "plain").box(0, 0.22, -0.72, 0.5, 0.3, 0.56, { foot: 0 }); b.paint(WHITE, "plain").box(0, 0.52, -0.72, 0.58, 0.035, 0.66, { foot: 0 }); b.paint(WARM, "plain").glow(0.9).box(0, 0.34, -0.435, 0.34, 0.1, 0.02, { foot: 0 });
++    b.paint(TEAK, "plain").beam([0, 0.2, 0.05], [0, 1.45, 0.28], 0.05, 0.03).beam([0, 0.62, 0.86], [0, 1.62, -0.52], 0.035, 0.02); b.paint(["#c9a06a", "#d9b98a", "#b06f4a"][Math.floor(seed * 7) % 3]!, "wood"); for (const [x, z] of [[-0.13, 0.3], [0.13, 0.36], [0, -0.1]] as const) b.box(x, 0.2, z, 0.22, 0.17, 0.22, { foot: 0 });
++    if (seed > 0.35) { b.paint("#fbf0d6", "plain").glow(0.12).sway(0.3).tri([0.03, 0.62, 0.86], [0.03, 0.55, -0.4], [0.03, 1.6, -0.5]).tri([-0.03, 0.55, -0.4], [-0.03, 0.62, 0.86], [-0.03, 1.6, -0.5]); }
++  },
++  x_abra: (b) => { afloat(b); hull(b, 1, 0.36, 0.12, "#8f6442", "#d2a878", 0.08); b.paint(WOOD, "plain"); for (const x of [-0.13, 0.13]) for (const z of [-0.26, 0.2]) b.box(x, 0.1, z, 0.02, 0.24, 0.02, { foot: 0 }); b.paint("#f7ecd2", "plain").box(0, 0.33, -0.03, 0.36, 0.025, 0.64, { foot: 0 }); b.paint(WARM, "plain").glow(1).box(0, 0.3, -0.03, 0.06, 0.02, 0.3, { foot: 0 }); },
++  x_yacht: (b, { s, seed }) => {
++    afloat(b); b.scale(s * 0.95); hull(b, 1.15, 0.34, 0.15, "#fbfaf4", "#d8b184", 0.07); b.paint(WHITE, "plain").box(0, 0.13, -0.1, 0.24, 0.09, 0.56, { foot: 0, taper: 0.92 }); b.paint("#2f4f60", "plain").glow(0.7).box(0, 0.16, -0.09, 0.246, 0.04, 0.55, { foot: 0 }); b.paint(WHITE, "plain").box(0, 0.22, -0.16, 0.2, 0.07, 0.32, { foot: 0 });
++    if (seed > 0.4) b.paint("#2f4f60", "plain").glow(0.6).box(0, 0.24, -0.15, 0.206, 0.03, 0.31, { foot: 0 }).paint(WHITE, "plain").box(0, 0.3, -0.18, 0.22, 0.02, 0.26, { foot: 0 }); else b.box(0, 0.28, -0.2, 0.015, 0.2, 0.015, { foot: 0 });
++  },
++  x_flamingo: (b, { seed }) => { afloat(b); for (let i = 0; i < 4; i++) { const x = Math.cos(i * 2.2 + seed * 6) * 0.42, z = Math.sin(i * 2.2 + seed * 6) * 0.42; b.paint("#e98f9c", "plain").box(x, 0, z, 0.02, 0.17, 0.02, { foot: 0 }); b.paint("#f6a5ad", "plain").ball(x, 0.21, z, 0.075, 6, 4); b.beam([x, 0.23, z + 0.05], [x, 0.38, z + 0.1], 0.025).box(x, 0.37, z + 0.12, 0.03, 0.03, 0.06, { foot: 0 }); } },
++  // ── The road and its railway ──
++  x_rail: (b) => { b.paint("#efe6d2", "plain").box(0, 0.86, 0, 4.02, 0.09, 0.42, { foot: 0 }).box(0, 0.95, 0.19, 4.02, 0.06, 0.035, { foot: 0 }).box(0, 0.95, -0.19, 4.02, 0.06, 0.035, { foot: 0 }); b.paint("#a9adb0", "plain").box(0, 0.952, 0, 4.02, 0.008, 0.2, { foot: 0 }); b.paint("#7fe0e6", "plain").glow(0.8).box(0, 0.885, 0.216, 4.02, 0.025, 0.01, { foot: 0 }); },
++  x_pier: (b) => { b.paint("#e6dcc6", "plain").cyl(0, 0, 0, 0.085, 0.72, { seg: 7, cap: false }).cyl(0, 0.68, 0, 0.085, 0.18, { r2: 0.2, seg: 7 }); },
++  /** Station: a golden shell over the tracks. */
++  x_station: (b) => { b.paint(WHITE, "shopfront").box(0, 0, 0.14, 1.5, 0.42, 0.42, { floors: 1, bay: 0.4, foot: 0 }); const L = 1.25, rows = curve(8, (t) => [0, 0.72 + Math.sin(t * Math.PI) * 0.62, Math.cos(t * Math.PI) * 0.42]); b.paint("#e3b04d", "metal").glow(0.45).surface(Array.from({ length: 9 }, (_, i) => { const x = (i / 8) * 2 - 1, k = Math.sqrt(1 - x * x * 0.72); return rows.map(([, y, z]) => [x * L, 0.72 + (y - 0.72) * k, z * (0.6 + 0.4 * k)] as V3); }).reverse(), 6, 6); b.paint(WARM, "plain").glow(1).box(0, 0.74, 0.32, 1.9, 0.14, 0.05, { foot: 0 }); },
++  x_metro: (b) => { for (const x of [-1.02, 0, 1.02]) { b.paint("#f3f6f5", "plain").box(x, 0.98, 0, 0.98, 0.2, 0.22, { foot: 0 }); b.paint("#2f5566", "plain").glow(0.9).box(x, 1.05, 0, 0.9, 0.07, 0.226, { foot: 0 }); b.paint("#38b2bd", "plain").box(x, 1, 0, 0.985, 0.025, 0.228, { foot: 0 }); } },
++  x_median: (b, { seed }) => { b.paint("#f1e5c9", "plain").box(0, -0.07, 0, 1.52, 0.09, 0.34, { foot: 0, top: { color: LAWN, layer: "grass" } }); datePalm(b, 0, 0, 0.78, seed, 0.02); b.detail("near").paint(seed > 0.5 ? "#e86f8c" : "#f5c74f", "leaf").box(0.5, 0.02, 0, 0.44, 0.05, 0.16, { foot: 0 }).detail("auto"); },
++  // ── Desert ──
++  x_dune: (b, { s, seed }) => dune(b, s, seed * 3),
++  x_camel: (b, { s, seed }) => {
++    b.scale(s); const c = seed > 0.5 ? "#c99a62" : "#d8ae78"; b.paint(c, "plain"); for (const [x, z] of [[-0.06, 0.16], [0.06, 0.13], [-0.06, -0.15], [0.06, -0.18]] as const) b.box(x, 0, z, 0.035, 0.26, 0.035, { foot: 0 }); b.push().move(0, 0.32, 0).scale(0.8, 0.85, 1.7).ball(0, 0, 0, 0.14, 8, 5).pop(); b.ball(0, 0.44, -0.02, 0.09, 7, 4); b.beam([0, 0.34, 0.2], [0, 0.56, 0.36], 0.06).box(0, 0.53, 0.4, 0.06, 0.06, 0.13, { foot: 0 });
++    b.paint(["#d9583f", "#38b2bd", "#e6b755"][Math.floor(seed * 9) % 3]!, "stripes").box(0, 0.35, -0.02, 0.27, 0.1, 0.2, { foot: 0 }); b.paint(WHITE, "plain").box(0, 0.5, -0.02, 0.09, 0.14, 0.08, { foot: 0 }).ball(0, 0.68, -0.02, 0.04, 6, 4);
++  },
++  /** Camp under dark tents with carpets around a fire. */
++  x_camp: (b) => {
++    const tent = (x: number, z: number, w: number, a: number, c: string) => { b.push().move(x, 0, z).turn(a); b.paint(c, "stripes").gable(0, 0.34, 0, w, 1.05, 0.38, { axis: "x", over: 0.18, wall: "#e9d6b0" }); b.paint("#e9d6b0", "plain").box(0, 0, -0.45, w, 0.36, 0.05, { foot: 0 }); b.paint(WARM, "plain").glow(0.9).box(0, 0.05, -0.4, w * 0.8, 0.22, 0.03, { foot: 0 }); b.paint(WOOD, "plain"); for (const k of [-1, 1]) b.box(k * w * 0.46, 0, 0.5, 0.035, 0.36, 0.035, { foot: 0 }); b.pop(); };
++    tent(-1.7, -1.3, 1.9, 0.5, "#7b4a3a"); tent(1.3, -1.7, 1.7, -0.3, "#a5553e"); tent(-2.2, 1.2, 1.4, 1.3, "#8a6a4a"); b.paint("#c9503f", "stripes").box(0, 0, 0.1, 1.5, 0.015, 1, { foot: 0 }); b.paint("#2f8f98", "stripes").box(1.5, 0, 0.7, 0.8, 0.017, 1.1, { foot: 0 });
++    b.paint("#8a7a68", "plain").cyl(0, 0.015, 0.1, 0.2, 0.06, { seg: 9 }); b.paint("#ff9a3c", "plain").glow(1).cyl(0, 0.07, 0.1, 0.13, 0.32, { r2: 0.01, seg: 6 }); b.paint(WARM, "plain").glow(1); for (const [x, z] of ring(2.8, 9)) b.box(x, 0, z, 0.06, 0.2, 0.06, { foot: 0 }); for (const [x, z] of [[-3.2, -0.4], [2.9, -0.8], [2.6, 1.7]] as const) datePalm(b, x, z, 1.1, 0.4);
++  },
++  // ── Old town ──
++  /** Mosque with one great dome, four small ones and two slim minarets (3 × 3 units). */
++  x_mosque: (b, { s }) => {
++    b.scale(Math.min(1.25, s)); const C = "#fbf1da"; b.paint("#efdfbd", "paving").box(0, 0, 0, 2.9, 0.06, 2.9, { foot: 0 }); b.paint(C, "arcade").glow(0.1).box(0, 0.06, 0.85, 2.3, 0.42, 1, { floors: 1, bay: 0.32, foot: 0, top: { color: SLAB, layer: "paving" } }); b.paint(C, "dubai_lattice").box(0, 0.06, -0.35, 2, 0.78, 1.5, { floors: 2, bay: 0.4, foot: 0 }); b.paint(WHITE, "plain").glow(0.25).box(0, 0.84, -0.35, 2.08, 0.06, 1.58, { foot: 0, top: { color: SLAB, layer: "plain" } });
++    for (let i = 0; i < 9; i++) b.box(-0.96 + i * 0.24, 0.9, 0.42, 0.12, 0.1, 0.05, { foot: 0 }); for (let i = 0; i < 7; i++) b.box(1.02, 0.9, -1.08 + i * 0.24, 0.05, 0.1, 0.12, { foot: 0 });
++    b.paint(C, "dubai_lattice").glow(0).cyl(0, 0.9, -0.35, 0.6, 0.3, { seg: 16, floors: 1, bays: 16, cap: false }); b.paint(GOLD, "plain").glow(0.6).cyl(0, 1.18, -0.35, 0.62, 0.035, { seg: 16 }); dome(b, 0, 1.21, -0.35, 0.58); for (const x of [-0.74, 0.74]) for (const z of [-0.88, 0.16]) dome(b, x, 0.9, z, 0.18);
++    for (const x of [-1.2, 1.2]) { b.push().move(x, 0, 1.2); b.paint(C, "stucco").glow(0.18).box(0, 0.06, 0, 0.32, 1.05, 0.32, { foot: 0 }); b.paint(WHITE, "plain").glow(0.5).box(0, 1.11, 0, 0.42, 0.06, 0.42, { foot: 0 }); b.paint(C, "stucco").glow(0.25).cyl(0, 1.17, 0, 0.135, 0.85, { r2: 0.12, seg: 9, cap: false }); b.paint(WHITE, "plain").glow(0.7).cyl(0, 2.02, 0, 0.13, 0.08, { r2: 0.21, seg: 9 }); b.paint(C, "plain").glow(0.4).cyl(0, 2.1, 0, 0.085, 0.4, { seg: 8, cap: false }); dome(b, 0, 2.48, 0, 0.11); b.pop(); }
++    b.paint(WHITE, "plain").glow(0.2).box(0, 0.06, 1.36, 0.62, 0.72, 0.1, { foot: 0 }); b.paint("#2f9aa4", "plain").glow(0.6).box(0, 0.06, 1.42, 0.36, 0.5, 0.03, { foot: 0 });
++  },
++  /** Souk: two rows of stalls under a roof of palm beams, lanterns and carpets (3 × 3 units). */
++  x_souk: (b, { s }) => {
++    b.scale(s); b.paint("#e2c594", "paving").box(0, 0, 0, 2.9, 0.03, 2.9, { foot: 0 }); for (const x of [-0.98, 0.98]) { b.paint(PLASTER, "shopfront").box(x, 0.03, -0.05, 0.9, 0.42, 2.6, { floors: 1, bay: 0.5, foot: 0 }); b.paint(PLASTER, "dubai_coral").box(x, 0.45, -0.05, 0.9, 0.32, 2.6, { floors: 1, bay: 0.4, foot: 0, top: { color: "#e6cd9e", layer: "gravel" } }); b.paint("#f3dfb4", "plain").parapet(x, 0.77, -0.05, 0.92, 2.62, 0.08, 0.06); }
++    b.paint(WOOD, "plain"); for (let i = 0; i < 11; i++) b.box(0, 0.8, -1.28 + i * 0.25, 1.2, 0.05, 0.07, { foot: 0 }); b.paint(TEAK, "plain"); for (const x of [-0.36, 0, 0.36]) b.box(x, 0.85, -0.05, 0.05, 0.035, 2.7, { foot: 0 }); windTower(b, -0.98, 0.77, -0.75, 0.52, 0.95, PLASTER); windTower(b, 0.98, 0.77, 0.4, 0.46, 0.8, "#dfba80");
++    b.paint(WARM, "plain").glow(1); for (let i = 0; i < 5; i++) b.box(0, 0.62, -1.05 + i * 0.52, 0.09, 0.13, 0.09, { foot: 0 }); (["#d9583f", "#38b2bd", "#e6b755", "#c25b86"] as const).forEach((c, i) => b.paint(c, "stripes").box(i % 2 ? 0.42 : -0.42, 0.03, 0.5 + (i >> 1) * 0.52, 0.2, 0.18, 0.34, { foot: 0 })); b.paint("#d9583f", "stripes").awning(-0.98, 0.42, 1.25, 0.86, 0.26, 0.1).paint("#38b2bd", "stripes").awning(0.98, 0.42, 1.25, 0.86, 0.26, 0.1);
++  },
++  // ── Flagships (3 × 3 units) ──
++  /** Silver ring with an open middle on a green hill; curved windows without meaning run around it. */
++  x_ring: (b) => {
++    b.paint(SLAB, "paving").cyl(0, 0, 0, 2, 0.05, { seg: 28 }); b.paint("#8fbf62", "grass").lathe(0, 0.05, 0, [[1.8, 0], [1.6, 0.26], [1.05, 0.52], [0.5, 0.6], [0.004, 0.61]], 22); b.push().move(0, 1.72, 0);
++    const n = 30, m = 12, A = 1.02, B = 1.28, at = (i: number, j: number, o = 0): V3 => { const a = (i / n) * TAU, q = (j / m) * TAU, thick = 0.3 + 0.09 * Math.cos(a - 0.9), wide = 0.52, r = Math.cos(q) * (thick + o); return [Math.sin(a) * (A * 0.86 + r), Math.cos(a) * (B * 0.9 + r), Math.sin(q) * (wide + o)]; };
++    b.paint("#dfe7ea", "plain").glow(0.12).surface(Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => at(i, j))).reverse(), 1, 1); b.paint("#2f5a6b", "plain").glow(1);
++    for (let k = 0; k < 40; k++) { const i = (k * 7.3) % n, j = 1.5 + ((k * 2.7) % 3), len = 0.7 + ((k * 13) % 5) * 0.24, slant = ((k * 5) % 3) - 1; b.tube(curve(3, (t) => at(i + t * len, j + Math.sin(t * Math.PI) * 0.4 + slant * t * 0.4, 0.006)), 0.032, 3); } b.pop();
++    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; datePalm(b, Math.cos(a) * 1.78, Math.sin(a) * 1.78, 0.62, (i * 0.37) % 1); }
++  },
++  /** Pair of slim triangular towers with cut tops. */
++  x_twins: (b, { s }) => { b.scale(s); podium(b, 2.6, 2.6); for (const [x, z, h] of [[-0.58, -0.42, 7.2], [0.62, 0.35, 5.9]] as const) { const W = 0.52, o: P2[] = [[x - W, z - W], [x + W, z - W], [x + W, z + W * 0.5], [x + W * 0.5, z + W], [x - W, z + W]]; b.paint("#e9f1f0", "dubai_fins").prism(o, 0.47, h, { floors: Math.round(h / 0.28), bay: 0.34, foot: 0, open: true }); b.paint("#e6eeee", "metal").glow(0.2).cyl(x, h, z, W * 1.36, 1.3, { r2: 0.02, seg: 4 }); b.paint(WHITE, "plain").glow(0.8).box(x, h - 0.02, z, W * 2.04, 0.05, W * 2.04, { foot: 0 }).cyl(x, h + 1.2, z, 0.03, 0.9, { r2: 0.005, seg: 5 }); } },
++  /** White tower that turns a quarter on its way up. */
++  x_twist: (b, { s }) => {
++    b.scale(s); podium(b, 2.5, 2.5); const H = 8, n = 14, o = (t: number): P2[] => { const a = (t * Math.PI) / 2, c = Math.cos(a), q = Math.sin(a), r = 0.86 - 0.1 * t; return ([[-1, -1], [-0.33, -1.06], [0.33, -1.06], [1, -1], [1.06, -0.33], [1.06, 0.33], [1, 1], [0.33, 1.06], [-0.33, 1.06], [-1, 1], [-1.06, 0.33], [-1.06, -0.33]] as P2[]).map(([x, z]) => [(x * c - z * q) * r, (x * q + z * c) * r] as P2); };
++    b.paint("#f6f3e8", "dubai_balcony").surface(Array.from({ length: n + 1 }, (_, i) => { const p = o(i / n); return [...p, p[0]!].map(([x, z]) => [x, 0.47 + (i / n) * H, -z] as V3); }), 16, 28); const top = o(1).map(([x, z]) => [x, -z] as P2); b.paint(WHITE, "plain").glow(0.85).prism(top, 0.47 + H, 0.57 + H, { foot: 0 }); b.paint(POOL, "plain").glow(0.6).flat(top.map(([x, z]) => [x * 0.7, z * 0.7] as P2), 0.58 + H);
++  },
++  /** Slim tower with a golden ball held between two horns. */
++  x_ball: (b, { s }) => { b.scale(s); podium(b, 2.5, 2.5); const H = 6.6; b.paint("#eef0e8", "dubai_fins").box(0, 0.47, 0, 1.35, H, 1.35, { floors: 23, bay: 0.4, foot: 0, taper: 0.8, top: { color: SLAB, layer: "paving" } }); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { b.paint(WHITE, "plain").glow(0.5).beam([x * 0.66, 0.47, z * 0.66], [x * 0.54, H + 0.47, z * 0.54], 0.13).beam([x * 0.54, H + 0.45, z * 0.54], [0, H + 2.1, 0], 0.13, 0.05); } b.paint(GOLD, "plain").glow(0.75).ball(0, H + 1.02, 0, 0.36, 14, 8); b.paint(WHITE, "plain").glow(0.8).cyl(0, H + 2.05, 0, 0.035, 0.8, { r2: 0.005, seg: 5 }); },
++  /** Giant wheel on its island by the sea. */
++  x_wheel: (b) => {
++    const R = 2.75, C = 3.2, n = 28, P = (i: number, r = R): V3 => { const a = (i / n) * TAU; return [Math.cos(a) * r, C + Math.sin(a) * r, 0]; }; b.paint(SLAB, "paving").cyl(0, 0, 0, 2.5, 0.05, { seg: 30 }); b.paint(WHITE, "dubai_lattice").box(0, 0.05, 0.1, 2.6, 0.42, 1, { floors: 1, bay: 0.36, foot: 0, top: { color: SLAB, layer: "paving" } });
++    for (const z of [-0.16, 0.16]) { b.paint(WHITE, "plain").glow(0.75).tube([...Array.from({ length: n }, (_, i) => P(i)), P(0)].map(([x, y]) => [x, y, z] as V3), 0.05, 5); b.glow(0.2); for (let i = 0; i < n; i += 2) b.beam([0, C, z * 1.4], [P(i)[0], P(i)[1], z], 0.016); for (const s of [-1, 1]) b.paint(WHITE, "plain").glow(0.45).beam([s * 1.5, 0.05, z * 5.4], [s * 0.05, C, z * 1.6], 0.2, 0.12); }
++    for (let i = 0; i < n; i++) { const [x, y] = P(i, R + 0.17); b.paint(i % 2 ? "#dff3f2" : "#38b2bd", "plain").glow(0.8).box(x, y - 0.1, 0, 0.19, 0.2, 0.3, { foot: 0 }); } b.push().move(0, C, 0).tilt(Math.PI / 2); b.paint(GOLD, "plain").glow(0.8).cyl(0, -0.34, 0, 0.24, 0.68, { seg: 14 }); b.pop(); for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU; datePalm(b, Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0.72, (i * 0.41) % 1); }
++  },
++};
++
++export const dubai: CityStyle = {
++  looks: {
++    old_town: { walls: [PLASTER, "#dfba80", "#ecd2a2", "#d9b178", "#f0dcb4", "#e3c08a"], windows: ["dubai_coral", "dubai_coral", "dubai_coral", "dubai_lattice"], ground: ["dubai_coral", "dubai_coral", "arcade", "doors"], roof: { flat: 9, terrace: 2 } },
++    shopping: { walls: [WHITE, "#f6e8ca", "#f0dcb4", "#fdf3dc", "#ead0a0"], windows: ["dubai_lattice", "dubai_balcony", "dubai_lattice", "win_arch"], ground: ["shopfront", "shopfront", "arcade"], roof: { flat: 6, terrace: 4 } },
++    business: { walls: [WHITE, "#f3ead6", "#e9f0ee", "#f0dfbd"], windows: ["dubai_balcony", "dubai_fins", "dubai_lattice"], ground: ["shopfront", "arcade"], roof: { flat: 5, terrace: 4 } },
++    university: { walls: ["#f3dfb4", "#ecd2a2", WHITE, "#f6e8ca"], windows: ["dubai_lattice", "win_arch"], ground: ["arcade"], roof: { flat: 7, terrace: 2 } },
++    residential: { walls: [WHITE, "#fbf1da", "#f3e0b8", "#ecd2a2", "#fdf3dc", "#f0d5b0"], windows: ["dubai_lattice", "win_wide", "dubai_balcony"], ground: ["dubai_lattice", "doors"], roof: { flat: 9, hip: 0.8 } },
++  },
++  roofs: ["#e2bd86", "#d9ad74", "#e9c998", "#d9a06a"],
++  roofLayer: "tiles",
++  flats: ["#f0e2c4", "#ead7b0", "#f5ead2", "#e4cfa6"],
++  towers: { layers: ["dubai_fins", "dubai_fins", "dubai_balcony", "glass", "dubai_needle"], walls: ["#f4f6f0", "#e3eeee", "#fbf3df", "#d3e6ea", "#f1ddb0"], crowns: [WHITE, "#e3eeee", GOLD] },
++  trim: WHITE,
++  accents: ["#38b2bd", "#e6a944", "#d9674a", "#f3e6c8", "#2f8f98"],
++  ground: { asphalt: "#918c86", paving: "#efdcb6", plaza: "#f2e2c2", cobble: "#e2c594", lawn: "#b4cc7c", grass: "#a9c873", forest: "#92b468", sand: "#f3d9a3", dirt: "#dcb986", dock: "#d9c096", quay: "#e9cd9a", line: "#fdf6e6" },
++  leaves: { tree: ["#64874f", "#b2cb76"], tree2: ["#64874f", "#b2cb76"], cypress: ["#4f7a4f", "#86a95c"], palm: ["#4f8a4b", "#a6cb67"], pine: ["#4f7a4f", "#86a95c"], bush: ["#6f9450", "#b0cb70"] },
++  water: { deep: "#0d86ab", shallow: "#5cdcd3" },
++  sun: "#fff0d2",
++  sky: "#f3e3c4",
++  touch: (b, lot, { w, d, h }, r) => {
++    if (lot.form === "tower") {
++      // Slender tops: a needle, a pyramid of light or a blade.
++      const k = r.next(), m = Math.min(w, d); if (lot.floors < 12) return;
++      if (k < 0.4) { b.paint(WHITE, "plain").glow(0.6).cyl(0, h, 0, m * 0.1, 0.5, { r2: 0.05, seg: 7 }).cyl(0, h + 0.5, 0, 0.045, 0.8 + k * 2, { r2: 0.006, seg: 5 }); }
++      else if (k < 0.62) { b.paint(k < 0.5 ? GOLD : "#8fcfd6", "metal").glow(0.5).hip(0, h + 0.1, 0, m * 0.42, m * 0.42, 1.05, { over: 0 }); }
++      else if (k < 0.82) for (const s of [-1, 1]) b.paint(WHITE, "plain").glow(0.4).box(s * m * 0.16, h, 0, 0.07, 0.75 + (s > 0 ? 0.35 : 0), m * 0.36, { foot: 0 });
++      return;
++    }
++    if (lot.district === "old_town" && lot.form !== "hall" && lot.form !== "empty") {
++      const t = Math.min(0.5, w * 0.34); if (r.chance(0.42)) windTower(b, (r.next() - 0.5) * w * 0.4, h, -d * 0.18, t, 0.62 + r.next() * 0.35, r.pick([PLASTER, "#dfba80", "#f0dcb4"]));
++      else if (r.chance(0.3)) { b.paint(TEAK, "plain"); for (let i = 0; i < 4; i++) b.box(-w * 0.24 + i * w * 0.16, h + 0.26, 0, 0.035, 0.03, d * 0.5, { foot: 0 }); for (const x of [-0.26, 0.26]) for (const z of [-0.2, 0.2]) b.box(x * w, h, z * d, 0.03, 0.27, 0.03, { foot: 0 }); }
++      return;
++    }
++    if (lot.form === "villa") { b.paint("#f6ead0", "plain").box(0, 0, d / 2 + 0.44, w * 0.9, 0.13, 0.05, { foot: 0 }); if (r.chance(0.12)) windTower(b, -w * 0.22, h, -d * 0.2, 0.3, 0.45, "#f3e0b8"); return; }
++    // A pool or a pergola on the roof of the bigger houses.
++    if ((lot.form === "block" || lot.form === "row") && Math.min(w, d) > 1.35 && r.chance(0.3)) { b.paint(WHITE, "plain").box(-w * 0.1, h, d * 0.16, w * 0.5, 0.1, d * 0.3, { foot: 0 }); b.paint(POOL, "plain").glow(0.6).box(-w * 0.1, h + 0.1, d * 0.16, w * 0.5 - 0.1, 0.008, d * 0.3 - 0.1, { foot: 0 }); }
++  },
++  props: PROPS,
++  vehicles: [{ kind: "car", color: "#f7f3e8", weight: 5 }, { kind: "car", color: "#3a3f48", weight: 1.6 }, { kind: "taxi", color: "#f3e3bd", weight: 2.4 }, { kind: "car", color: "#d9a441", weight: 1.2 }, { kind: "car", color: "#c9473a", weight: 1 }, { kind: "bus", color: "#d9503f", weight: 1 }, { kind: "van", color: "#eef0ec", weight: 1 }],
++};
+diff --git a/packages/plan/src/cities/dubai.ts b/packages/plan/src/cities/dubai.ts
+index b892e6a..b10be65 100644
+--- a/packages/plan/src/cities/dubai.ts
++++ b/packages/plan/src/cities/dubai.ts
+@@ -1,8 +1,237 @@
+-import type { CitySpec } from "../types";
+-import { lisbon } from "./lisbon";
++import { ellipse, hash2, inside, polyBox, smooth, toXZ, uv } from "../geom";
++import type { CitySpec, Lot, PlanDraft, PropKind, Vec } from "../types";
++import { fillGaps, keepOnly, put } from "./quayside";
++
++/*
++ * Dubai seen from the desert's opposite side: from the sea. The coast runs from the upper left to the lower right with the
++ * gulf below it, one very wide road follows it all the way, tall glass on its far side, low white town and beaches on the
++ * near side. In the middle the needle tower with its lake, right in front of it the sail hotel on an islet; the palm island
++ * to the left, the creek with the sand-coloured old quarter further up, the marina at the lower right, dunes along the top.
++ * Places are easier to read along the coast here: `g(x, z)` turns world axes into screen axes.
++ */
++const g = (x: number, z: number): Vec => uv(x, z);
++
++/** The wide road. */
++const ROAD = 5.5, ROAD_W = 3.2;
++const COAST: Vec[] = smooth([[-112, 31], [-84, 30], [-66, 28], [-54, 26.4], [-44, 25.6], [-34, 24.6], [-24, 23], [-14, 22.2], [-3, 20.6], [8, 19.4], [19, 18.8], [29, 20], [37, 23], [48, 25], [62, 25.2], [76, 26], [94, 27.4], [114, 29]], false, 5);
++const coastAt = (x: number): number => { for (let i = 1; i < COAST.length; i++) { const a = COAST[i - 1]!, b = COAST[i]!; if (x <= b[0]) return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); } return 27; };
++/** Strip of the coast between two places, from `inland` units behind the water line into the sea. */
++const strip = (x0: number, x1: number, inland: number): Vec[] => {
++  const n = Math.round((x1 - x0) / 2), xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n), end = (x: number) => Math.min(1, Math.min(x - x0, x1 - x) / 2.4) ** 0.5 * inland;
++  return [...xs.map((x) => g(x, coastAt(x) + 0.5)), ...xs.reverse().map((x) => g(x, coastAt(x) - end(x)))];
++};
++
++// ── The palm island: trunk along z, eight fronds on each side, a broken crescent around it ──
++const PALM = { x: -14, from: 19.6, top: 53.4, half: 1.35, mid: 42.4, r: 17 };
++const FROND = [8.2, 10.4, 11.7, 12.1, 11.6, 10.4, 8.2, 5.4].map((len, k) => ({ len, z: 30.6 + k * 2.82, a: -0.14 + k * 0.158 }));
++/** Point on a frond: `t` along it, `o` across. */
++const onFrond = (side: number, k: number, t: number, o: number): Vec => {
++  const f = FROND[k]!, a = f.a - (t / f.len) ** 2 * 0.1, c = Math.cos(a), s = Math.sin(a);
++  return [PALM.x + side * (PALM.half - 0.4 + c * t - s * o), f.z + s * t + c * o];
++};
++function palmOutline(): Vec[] {
++  const w = 0.82, right: Vec[] = [[PALM.x + PALM.half + 0.2, PALM.from]];
++  FROND.forEach((f, k) => {
++    for (const q of [0.4, 0.33 * f.len, 0.66 * f.len, f.len - w]) right.push(onFrond(1, k, q, -w));
++    for (const q of [-0.9, -0.3, 0.3, 0.9]) right.push(onFrond(1, k, f.len - w + Math.cos(q) * w, Math.sin(q) * w));
++    for (const q of [f.len - w, 0.66 * f.len, 0.33 * f.len, 0.4]) right.push(onFrond(1, k, q, w));
++  });
++  right.push([PALM.x + 1.3, PALM.top], [PALM.x + 0.6, PALM.top + 0.8]);
++  return [...right, ...right.map(([x, z]): Vec => [2 * PALM.x - x, z]).reverse()].map(([x, z]) => g(x, z));
++}
++const crescent = (a0: number, a1: number): Vec[] => {
++  const n = 14, at = (r: number, i: number): Vec => { const t = i / n, a = a0 + (a1 - a0) * t, e = r > PALM.r ? -1 : 1, k = Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 0.25; return g(PALM.x + Math.cos(a) * (PALM.r + (r - PALM.r) * Math.max(0.35, k)), PALM.mid + Math.sin(a) * (PALM.r + (r - PALM.r) * Math.max(0.35, k)) + e * 0); };
++  return [...Array.from({ length: n + 1 }, (_, i) => at(PALM.r + 1, i)), ...Array.from({ length: n + 1 }, (_, i) => at(PALM.r - 1, n - i))];
++};
++const CRESCENTS: [number, number][] = [[-0.42, 0.72], [0.86, Math.PI - 0.86], [Math.PI - 0.72, Math.PI + 0.42]];
++
++/** A handful of private sand islands further out. */
++const ISLES: [number, number, number, number][] = [[20, 47, 1.5, 1.1], [24.4, 50.4, 1.8, 1.2], [18.6, 52, 1.3, 1.6], [28.6, 46.8, 1.2, 1.4], [24, 55.8, 1.7, 1.1], [30, 53.4, 1.4, 1.4], [33.4, 49.4, 1.5, 1], [29.6, 58.6, 1.5, 1.2]];
++
++const SAIL: Vec = [18.8, 26.2], WHEEL: Vec = [55, 32.4], NEEDLE: Vec = [-7.4, -8.8], LAKE: Vec = [-5.2, -2], FRAME: Vec = [27, -20];
++
++const at = (d: PlanDraft, kind: PropKind, x: number, z: number, rot = 0, s = 1) => put(d, kind, x, z, rot, s);
++function clear(d: PlanDraft, x: number, z: number, r: number): void {
++  keepOnly(d.lots, (l) => Math.hypot(Math.max(0, Math.abs(l.x - x) - l.w / 2), Math.max(0, Math.abs(l.z - z) - l.d / 2)) > r);
++  keepOnly(d.props, (p) => Math.hypot(p.x - x, p.z - z) > r + 0.25);
++}
++/** A sight takes the place of the nearest big lot. */
++function instead(d: PlanDraft, kind: PropKind, x: number, z: number, min = 2.4, size = 3, rot = 0): void {
++  let best: Lot | undefined, bd = Infinity;
++  for (const l of d.lots) { const q = Math.hypot(l.x - x, l.z - z); if (Math.min(l.w, l.d) >= min && q < bd) { bd = q; best = l; } }
++  if (!best) return;
++  d.lots.splice(d.lots.indexOf(best), 1); at(d, kind, best.x, best.z, rot, Math.min(best.w, best.d) / size);
++}
++
++/** Tall and slender on the far side of the road, mostly low on the near side so that the road can be seen. */
++function wideRoad(d: PlanDraft): void {
++  for (const l of d.lots) {
++    const far = l.z < ROAD && l.z > ROAD - 8, near = l.z > ROAD && l.z < ROAD + 6.4;
++    if (l.x < -30 || l.x > 78 || !(far || near)) continue;
++    if (near && l.z - l.d / 2 < ROAD + 2.3) { const cut = ROAD + 2.3 - (l.z - l.d / 2); l.z += cut / 2; l.d -= cut; }
++    const marina = l.x > 39 && l.x < 68, peak = Math.max(0, 1 - Math.abs(l.x - 10) / 34), k = marina ? 0.85 : 0.35 + 0.65 * peak, big = Math.min(l.w, l.d) >= 1.7;
++    if (far && big) { l.form = "tower"; l.floors = Math.round(9 + k * (6 + l.seed * 14) * (l.z > ROAD - 5 ? 1 : 0.75)); }
++    else if (near && big && marina) { l.form = "tower"; l.floors = Math.round(12 + l.seed * 12); }
++    else if (near && big && l.seed > 0.72 && Math.abs(l.x - 4) > 9) { l.form = "tower"; l.floors = Math.round(8 + l.seed * 8); }
++    else if (near && l.form === "tower") { l.form = "block"; l.floors = 2 + Math.round(l.seed * 2); }
++    if (l.form === "tower") for (const a of ["w", "d"] as const) if (l[a] > 2.75) l[a] = 2.3 + l.seed * 0.45;
++  }
++  // The elevated railway along the near side, its pillars never on a crossing street.
++  const zs = ROAD + ROAD_W / 2 + 0.17;
++  keepOnly(d.props, (p) => p.z < zs - 0.35 || p.z > zs + 0.35 || uv(p.x, p.z)[0] < -75);
++  const cross = d.roads.filter((r) => (r.kind === "street" || r.kind === "avenue") && r.pts[0]![0] === r.pts[1]![0]).map((r) => [r.pts[0]![0], r.width / 2 + 0.15] as const);
++  for (let x = -94; x <= 94; x += 4) {
++    const u = uv(x, zs)[0]; if (Math.abs(u) > 66) continue;
++    at(d, "x_rail", x, zs, 0, 1);
++    for (const o of [-1, 1]) if (d.shore(x + o, zs) > 0.4 && !cross.some(([c, w]) => Math.abs(c - x - o) < w)) at(d, "x_pier", x + o, zs);
++  }
++  // A planted strip in the middle keeps the two directions apart.
++  for (let x = -94; x <= 94; x += 1.5) if (d.shore(x, ROAD) > 1.6 && Math.abs(uv(x, ROAD)[0]) < 66 && !cross.some(([c, w]) => Math.abs(c - x) < w + 0.85)) at(d, "x_median", x, ROAD);
++  for (const x of [-58, -20, 13, 33, 58]) at(d, "x_station", x, zs);
++  at(d, "x_metro", 2.4, zs); at(d, "x_metro", -48, zs); at(d, "x_metro", 46, zs);
++}
++
++function palmIsland(d: PlanDraft): void {
++  for (const side of [1, -1]) FROND.forEach((f, k) => {
++    for (let t = 1.7, i = 0; t < f.len - 0.5; t += 0.98, i++) {
++      const [x, z] = onFrond(side, k, t, 0), [x2, z2] = onFrond(side, k, t + 0.2, 0), rot = Math.atan2(-(z2 - z), x2 - x);
++      at(d, "x_villa", x, z, side < 0 ? rot + Math.PI : rot, 0.8);
++      const [px, pz] = onFrond(side, k, t + 0.49, i % 2 ? 0.42 : -0.42); at(d, "palm", px, pz, 0, 0.62);
++      if (i % 3 === 1) { const [jx, jz] = onFrond(side, k, t + 0.3, 1.25); if (d.shore(jx, jz) < -0.1) at(d, "x_jetty", jx, jz, rot, 0.8); }
++    }
++  });
++  for (let z = 25; z < PALM.top - 1; z += 1.7) for (const s of [-1, 1]) at(d, Math.round(z * 10) % 3 ? "palm" : "lamp", PALM.x + s * 1.02, z, 0, 0.75);
++  at(d, "x_atlantis", PALM.x, PALM.mid + PALM.r, 0);
++  for (const [a0, a1] of CRESCENTS) { const n = Math.round((a1 - a0) * 13); for (let i = 1; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, x = PALM.x + Math.cos(a) * PALM.r, z = PALM.mid + Math.sin(a) * PALM.r; if (Math.abs(x - PALM.x) < 3) continue; at(d, i % 3 ? "palm" : "x_villa", x, z, -a + Math.PI / 2, i % 3 ? 0.85 : 1); } }
++  ISLES.forEach(([x, z, rx], i) => { at(d, "x_villa", x, z, i, 0.9); for (const q of [0.4, 2, 3.9, 5.2]) at(d, "palm", x + Math.cos(q + i) * rx * 0.62, z + Math.sin(q + i) * rx * 0.5, 0, 0.7); });
++}
++
++/** Parasols, loungers and palms on the beaches. */
++function beaches(d: PlanDraft): void {
++  for (const [x0, x1] of [[-2, 14], [23.6, 35.4], [41, 63], [72, 88]] as const) for (let x = x0 + 1; x < x1 - 1; x += 0.92) {
++    const c = coastAt(x); for (const o of [0.85, 1.6]) { const q = hash2(Math.round(x * 31), Math.round(o * 77)); if (q < 0.6 && d.shore(x, c - o) > 0.4) at(d, q < 0.42 ? "umbrella" : "x_lounger", x + q * 0.4, c - o, 0.2); }
++    if (Math.round(x * 100) % 3 === 0) at(d, "palm", x, c - 2.35, 0, 1.05);
++  }
++}
++
++function boats(d: PlanDraft): void {
++  const free = (x: number, z: number, m: number) => { const s = d.shore(x, z); return s < -m; };
++  // Dhows moored along the creek, small ferries in the middle.
++  for (const [x, z, r] of [[-45.6, 22, 0.2], [-45.1, 19.6, 0.2], [-44.5, 17.2, 0.25], [-41.6, 11.2, 0.35], [-38.8, 1.2, 0.6], [-37.2, -1, 0.7], [-39.8, 21.4, 3.3], [-39.4, 18.6, 3.3], [-34.2, -9.6, 0.3], [-34, -12.4, 0.1]] as const) if (free(x, z, 0.3)) at(d, "x_dhow", x, z, r, 0.85);
++  for (const [x, z] of [[-42.4, 16], [-40.6, 12.4], [-35.4, 0.8], [-31, -7.2], [-30.4, -16]] as const) if (free(x, z, 0.5)) at(d, "x_abra", x, z, 0.4 + x);
++  // Yachts in the marina, bow to the quay.
++  for (let x = 41; x < 64; x += 1.05) for (const [z, r] of [[12.75, Math.PI], [15.3, 0]] as const) if (hash2(Math.round(x * 9), Math.round(z)) < 0.8 && free(x, z, 0.35)) at(d, "x_yacht", x, z, r, 0.8 + hash2(Math.round(x * 5), 3) * 0.45);
++  for (const [x, z, s] of [[4, 27, 1.5], [10, 33, 1.1], [27, 27, 1.5], [38, 32, 1.3], [44, 41, 1.6], [12, 42, 1.2], [36, 40, 1.1], [64, 34, 1.4], [-34, 33, 1.3], [-50, 34, 1.2]] as const) if (free(x, z, 0.8)) at(d, "x_yacht", x, z, 0.8 + x * 0.7, s);
++  for (const [x, z] of [[8, 25], [13, 30], [25.6, 31], [33, 34], [6, 38], [42, 34], [-1, 27], [50, 44], [70, 36]] as const) if (free(x, z, 0.8)) at(d, "sailboat", x, z, x, 1.15);
++  for (const [x, z] of [[-60, 36], [-40, 62], [38, 62]] as const) if (free(x, z, 1)) at(d, "x_dhow", x, z, 1.2 + x, 1.25);
++}
++
++function sights(d: PlanDraft): void {
++  const [lx, lz] = LAKE; at(d, "x_fountain", lx, lz, Math.PI / 4);
++  // Flagship towers and the silver ring on its green hill.
++  instead(d, "x_ring", 5.6, 2.2, 2.3, 3, Math.PI / 4);
++  instead(d, "x_twins", 20, 2, 2.2); instead(d, "x_twist", 44, 9.4, 2.2); instead(d, "x_ball", 31, 2, 2.2); instead(d, "x_ball", -20, 2, 2.2); instead(d, "x_twist", 11.6, -4, 2.2); instead(d, "x_twins", 56, 2, 2.2);
++  instead(d, "x_mosque", 8.6, 11.4, 2.3); instead(d, "x_mosque", -53, 4, 2.3); instead(d, "x_mosque", 74, -10, 2.3); instead(d, "x_mosque", -20, -30, 2.3); instead(d, "x_mosque", 40, -30, 2.3);
++  // The souk: shaded lanes by the creek.
++  for (const [x, z] of [[-49.6, 14], [-49.6, 10], [-41, -14]] as const) instead(d, "x_souk", x, z, 1.9);
++  at(d, "x_wheel", WHEEL[0], WHEEL[1], Math.PI / 4);
++  for (let i = 0; i < 9; i++) { const q = hash2(i, 77), a = i * 0.7; at(d, "x_flamingo", -33.4 + Math.cos(a) * 4.3 + q, -36 + Math.sin(a) * 2.9 + q * 0.5, i); }
++  for (const s of [-1, 1]) for (const k of [2.6, 3.8, 5]) at(d, "palm", SAIL[0] + s * 0.95, SAIL[1] - k, 0, 0.9);
++}
++
++/** Dunes, camels, a camp and a few lonely shrubs. */
++function desert(d: PlanDraft): void {
++  const area = d.areas.find((a) => a.name === "Desert"); if (!area) return;
++  const b = polyBox(area.poly), dunes: [number, number, number][] = [];
++  const camp: Vec = [26, -61], camels: Vec[] = Array.from({ length: 7 }, (_, i) => [47 + i * 0.95, -55.4 - Math.sin(i * 0.6) * 0.5]);
++  for (let x = Math.max(b.x0, -40); x < 96; x += 3.6) for (let z = b.z1; z > -84; z -= 3.2) {
++    const q = hash2(Math.round(x * 3), Math.round(z * 5)), px = x + q * 2.4, pz = z + ((q * 7) % 1) * 1.8, [u, v] = uv(px, pz), s = 1 + ((q * 13) % 1) * 1.1;
++    if (Math.abs(u) > 64 || v < -76 || q > 0.8 || !inside(px, pz, area.poly) || !inside(px + 2.2, pz + 1.7, area.poly) || !inside(px - 2.2, pz + 1.7, area.poly)) continue;
++    if (Math.hypot(px - camp[0], pz - camp[1]) < 4.4 || camels.some((c) => Math.hypot(px - c[0], pz - c[1]) < 2.7)) continue;
++    dunes.push([px, pz, s]);
++  }
++  keepOnly(d.props, (p) => !inside(p.x, p.z, area.poly) || dunes.every(([x, z, s]) => Math.hypot(p.x - x, p.z - z) > 2 * s));
++  for (const [x, z, s] of dunes) at(d, "x_dune", x, z, 0.5 + s * 0.4, s);
++  at(d, "x_camp", camp[0], camp[1], 0.4); camels.forEach(([x, z], i) => at(d, "x_camel", x, z, Math.PI / 2 + Math.sin(i) * 0.15, i ? 1 : 1.1));
++}
++
++function finish(d: PlanDraft): void {
++  wideRoad(d);
++  // Palms and dry shade trees instead of leafy ones; gardens on sand.
++  for (const p of d.props) if (p.kind === "tree" || p.kind === "tree2") { p.kind = p.seed < 0.74 ? "palm" : p.seed < 0.88 ? "tree" : "bush"; if (p.kind === "palm") p.s = Math.max(0.75, p.s); }
++  for (const k of d.blocks) if ((k.ground === "lawn" && k.pattern !== "campus") || (k.pattern === "plots" && k.district !== "business" && k.district !== "shopping")) k.ground = "sand";
++  for (const l of d.lots) {
++    if (l.form === "villa" && l.seed < 0.5) { const x = l.x + (l.face ? 0 : l.w / 2 + 0.42), z = l.z + (l.face ? l.d / 2 + 0.42 : 0); if (d.shore(x, z) > 1 && !d.lots.some((o) => Math.abs(o.x - x) < o.w / 2 + 0.24 && Math.abs(o.z - z) < o.d / 2 + 0.24)) { keepOnly(d.props, (p) => Math.abs(p.x - x) + Math.abs(p.z - z) > 0.55); at(d, "pool", x, z, l.face ? 0 : Math.PI / 2, 0.6); } }
++  }
++  sights(d); palmIsland(d); beaches(d); boats(d); desert(d);
++  fillGaps(d, { green: ["palm", "bush", "palm", "tree"], paved: ["palm", "palm", "bench", "bush"], chance: 0.42 });
++}
+ 
+-/** Dubai: borrowed layout until the city gets its own. */
+ export const dubai: CitySpec = {
+-  ...lisbon, city: "dubai", seed: 7105,
+-  landmarks: lisbon.landmarks.map((l, i) => ({ ...l, id: (["needle_tower", "sail_hotel", "golden_frame"] as const)[i]! })),
++  city: "dubai",
++  seed: 7105,
++  w: 120, h: 144,
++  start: [-0.6, 1.6],
++  grid: { x: [5.4, 6.8], z: [4.9, 5.9], street: 0.95, avenueEvery: 5, avenue: ROAD_W, crossEvery: 6, offset: [PALM.x, ROAD] },
++  water: [
++    { kind: "sea", poly: [...COAST.map(([x, z]) => g(x, z)), g(114, 150), g(-112, 150)], smooth: false },
++    { kind: "river", pts: [g(-44, 36), g(-43, 26), g(-42, 15), g(-37.4, 5.5), g(-32, -5), g(-31.4, -16), g(-34, -26), g(-34, -36)], width: [6, 5.2, 4.6, 4.2, 4, 4, 4.4, 6] },
++    { kind: "lake", at: g(-33, -36), rx: 5.2, ry: 4 },
++    { kind: "river", pts: [g(37.4, 28), g(37.6, 20), g(41, 14.8), g(48, 14), g(57, 14), g(64, 14.8), g(67.6, 20), g(68, 30)], width: [3.4, 3.2, 3.8, 4, 4, 3.8, 3.2, 3.4] },
++  ],
++  islands: [
++    { poly: palmOutline(), ground: "sand", smooth: false },
++    ...CRESCENTS.map(([a, b]) => ({ poly: crescent(a, b), ground: "sand" as const, smooth: false })),
++    ...ISLES.map(([x, z, rx, ry]) => ({ poly: ellipse(g(x, z), rx, ry, 0.6), ground: "sand" as const, smooth: false })),
++    { poly: ellipse(g(...SAIL), 3.7, 3.7), ground: "paving", smooth: false },
++    { poly: ellipse(g(...WHEEL), 3.2, 3), ground: "paving", smooth: false },
++  ],
++  zones: [
++    { district: "business", at: g(8, -3), r: 0.85, floors: [5, 11], mix: { towers: 9, perimeter: 2, plaza: 0.6, plots: 0.6 } },
++    { district: "business", at: g(28, -3), r: 1, floors: [5, 10], mix: { towers: 9, perimeter: 2, plaza: 0.6, plots: 0.8 } },
++    { district: "business", at: g(54, 1), r: 1.2, floors: [5, 10], mix: { towers: 9, perimeter: 2, plaza: 0.6, plots: 0.8 } },
++    { district: "business", at: g(-22, -1), r: 0.62, floors: [4, 8], mix: { towers: 9, perimeter: 2, plaza: 0.6 } },
++    { district: "shopping", at: g(8, 14), r: 0.75, floors: [2, 4], mix: { perimeter: 6, plaza: 0.9, plots: 1.6 } },
++    { district: "shopping", at: g(-2, -22), r: 1.05, floors: [2, 5], mix: { perimeter: 5, mall: 0.8, plaza: 0.8, plots: 1.4 } },
++    { district: "shopping", at: g(52, 21), r: 0.5, floors: [2, 4], mix: { perimeter: 5, plaza: 0.7 } },
++    { district: "residential", at: g(29, 15), r: 0.62, floors: [1, 2], mix: { garden: 9 } },
++    { district: "old_town", at: g(-54, 12), r: 1.15, floors: [1, 3], mix: { perimeter: 9, plaza: 0.6, plots: 0.5 } },
++    { district: "old_town", at: g(-46, -14), r: 1, floors: [1, 3], mix: { perimeter: 9, plaza: 0.7, plots: 0.5 } },
++    { district: "university", at: g(52, -22), r: 1.35, floors: [2, 3], mix: { campus: 2, perimeter: 4, plaza: 0.4, park: 0.5, plots: 3 } },
++    { district: "residential", at: g(-78, -8), r: 1.1, floors: [1, 2], mix: { garden: 5, perimeter: 2, plaza: 0.3 } },
++    { district: "residential", at: g(14, -33), r: 1, floors: [1, 2], mix: { garden: 8, park: 0.4, estate: 0.7, plots: 0.5 } },
++    { district: "residential", at: g(-14, -36), r: 0.9, floors: [1, 2], mix: { garden: 8, perimeter: 1 } },
++    { district: "residential", at: g(82, -12), r: 1.2, floors: [1, 2], mix: { garden: 8, estate: 0.7, park: 0.4, plots: 0.5 } },
++    { district: "residential", at: g(84, 16), r: 1, floors: [1, 2], mix: { garden: 8, plaza: 0.3 } },
++  ],
++  parks: [
++    { poly: [g(-14, -14), g(0, -14), g(0, 5.5), g(-14, 5.5)], smooth: false, fit: true, ground: "plaza", trees: 13, species: ["palm", "palm", "bush"], name: "Downtown", pond: { at: g(...LAKE), rx: 4.7, ry: 3, turn: 0 } },
++    { poly: [g(19, -27), g(35, -27), g(35, -13), g(19, -13)], smooth: false, fit: true, trees: 44, species: ["palm", "palm", "tree", "bush", "flowers"], name: "Frame park", paths: [[g(20.4, -25), g(24, -21), g(27, -17.4), g(30, -14.4)], [g(33, -26), g(30.4, -22), g(27, -17.4), g(21, -14.6)]] },
++    { poly: [g(-62, -60), g(-30, -56), g(0, -52), g(24, -55), g(50, -49), g(72, -45), g(130, -40), g(130, -140), g(-62, -140)], smooth: false, fit: true, ground: "sand", trees: 3, species: ["bush", "palm", "bush"], name: "Desert" },
++    { poly: [g(-29, -44), g(-42, -44), g(-42, -29), g(-26, -29), g(-26, -40)], smooth: false, fit: true, trees: 26, species: ["palm", "bush", "bush"], name: "Lagoon" },
++    { poly: [g(-70, -14), g(-58, -14), g(-58, -26), g(-70, -26)], smooth: false, fit: true, trees: 40, species: ["palm", "tree", "bush"], name: "Oasis" },
++  ],
++  areas: [
++    ...([[-4, 14.6], [23, 36], [40, 64.6], [71, 89]] as const).map(([a, b]) => ({ poly: strip(a, b, 2.7), ground: "sand" as const, lift: 0.07, name: "Beach" })),
++  ],
++  boulevards: [
++    { pts: [g(PALM.x, 17), g(PALM.x, PALM.top - 0.8)], width: 1.2, smooth: false },
++    ...([[-4, 15.4], [22, 36], [40, 64.6], [71, 90]] as const).map(([a, b]) => ({ pts: Array.from({ length: 13 }, (_, i) => { const x = a + ((b - a) * i) / 12; return g(x, coastAt(x) - 3.2); }), width: 0.8, kind: "promenade" as const, smooth: false })),
++  ],
++  bridges: [
++    { a: g(-41.6, ROAD), b: g(-33.4, ROAD), width: ROAD_W, style: "flat", name: "Creek bridge" },
++    { a: g(-36.4, -11.6), b: g(-28, -11.6), width: 1.2, style: "flat", snap: true },
++    { a: g(-46.4, 17.4), b: g(-37.6, 17.4), width: 1.1, style: "stone", snap: true },
++    { a: g(SAIL[0], 18), b: g(SAIL[0], 23.6), width: 1.3, style: "flat", name: "Causeway" },
++    { a: g(WHEEL[0], 24), b: g(WHEEL[0], 30.4), width: 1.1, style: "flat" },
++    { a: g(48, 11), b: g(48, 17), width: 1.1, style: "arch", snap: true }, { a: g(60, 11), b: g(60, 17), width: 1.1, style: "arch", snap: true },
++  ],
++  landmarks: [
++    { id: "needle_tower", at: g(...NEEDLE), w: 7.4, d: 7.4, onWater: true, margin: 0 },
++    { id: "sail_hotel", at: g(...SAIL), rot: Math.PI / 4 - 0.5, w: 6.6, d: 6.6, onWater: true, margin: -0.6 },
++    { id: "golden_frame", at: g(...FRAME), rot: Math.PI / 4, w: 7, d: 5, onWater: true, margin: 0 },
++  ],
++  streetTree: "palm",
++  boatLanes: [[g(-43, 44), g(-42.6, 24), g(-41.4, 14), g(-36.6, 4), g(-31.6, -6), g(-31, -18)], [g(-60, 44), g(-36, 50), g(-32, 64)], [g(90, 40), g(62, 40), g(44, 36), g(30, 34), g(12, 28), g(4, 34), g(8, 60)], [g(38, 32), g(37.6, 21), g(41, 14.4), g(52, 14), g(64, 14.6), g(67.6, 21), g(68, 34)], [g(80, 34), g(56, 47), g(36, 60)]],
++  finish,
+ };
