@@ -29,7 +29,9 @@ export interface ShopForecast {
  * shop model, a neutral crew and city-norm prices. Deterministic per listing.
  */
 export function forecastShop(state: GameState, listing: Listing, fitout: Fitout, weeks = 52): ShopForecast {
-  const sandbox: GameState = { ...state, shops: { ...state.shops }, nextId: state.nextId };
+  // Your own cafés there that are still being built will be open by then.
+  const shops = Object.fromEntries(Object.entries(state.shops).map(([id, x]) => [id, x.status === "fitting_out" && x.districtId === listing.districtId ? { ...x, status: "open" as const } : x]));
+  const sandbox: GameState = { ...state, shops, nextId: state.nextId };
   const shop = createShop(sandbox, listing, fitout, "forecast", "forecast");
   shop.status = "open";
   shop.awareness = openingAwareness(state, shop);
@@ -72,8 +74,8 @@ export function forecastShop(state: GameState, listing: Listing, fitout: Fitout,
   const own = Object.values(state.shops).filter((x) => x.status === "open" && x.districtId === listing.districtId && x.ownerId === state.mainCompanyId);
   let cannibal = 0;
   if (own.length) {
-    const withNew: GameState = { ...sandbox, shops: { ...state.shops, [shop.id]: shop }, week: state.week + 54 };
-    const without: GameState = { ...state, week: state.week + 54 };
+    const withNew: GameState = { ...sandbox, shops: { ...shops, [shop.id]: shop }, week: state.week + 54 };
+    const without: GameState = { ...sandbox, week: state.week + 54 };
     for (const x of own) {
       const dummy = (): Entity => ({ ...entity, id: "forecast2", ledger: emptyLedger(), loans: [] });
       const a = simulateShopWeek(without, { ...structuredClone(x), ownerId: "forecast" }, dummy(), Rng.fromSeed(1, `cannibal:${x.id}`)).kpis.profit;

@@ -28,6 +28,7 @@ import { modProduct, tickModifiers } from "./mods";
 import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
+import { startTidy, tickTidy, tidyUp } from "./tidy";
 import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
@@ -367,12 +368,16 @@ export function migrateState(s: GameState): GameState {
   // Franchise, supermarkets, the rich list and new goals start empty; `ensureGoals` counts what is already done.
   if (s.schemaVersion === 36) { addShelfWeek(s); s.schemaVersion = 37; }
   if (s.schemaVersion === 37) { sortOldBeans(s); s.schemaVersion = 38; }
+  // Plans for restaurants from before did not count what your own places nearby lose.
+  const crowded = s.schemaVersion === 38;
+  if (crowded) { s.proposals = (s.proposals ?? []).filter((p) => p.kind !== "restaurant"); s.schemaVersion = 39; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
   ensureFeatures(s);
   updateCreditLine(s);
   dropTooBig(s);
+  if (crowded) startTidy(s);
   return s;
 }
 
@@ -731,6 +736,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       state.proposals = [];
       return;
     }
+    case "tidyUp": { const err = tidyUp(state, d.close, (t, tone) => news(t, tone)); if (err) warn(err); return; }
     case "approveProposal": {
       const p = state.proposals.find((x) => x.id === d.proposalId);
       if (!p) return warn("That proposal is no longer on the table.");
@@ -1043,6 +1049,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickExecCandidates(state, rng.staff);
   tickPoaching(state, rng.staff, (t, tone) => news(t, tone));
   tickGrowth(state, (t, tone) => news(t, tone));
+  tickTidy(state);
   for (const n of state.news.filter((n) => n.week === state.week && !weekNews.includes(n))) weekNews.push(n);
   // News about companies you have nothing in stays in this week's paper; the exchange keeps its own headlines.
   state.news = [...state.news.filter((n) => n.week !== state.week), ...weekNews.filter((n) => n.story?.section !== "markets" || !!n.story.badge)].slice(-200);

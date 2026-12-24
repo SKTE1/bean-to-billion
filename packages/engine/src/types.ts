@@ -20,7 +20,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 38;
+export const SCHEMA_VERSION = 39;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -720,6 +720,8 @@ export interface GameState {
   bids?: CompanyBid[];
   /** Group companies you put up for sale, and since which week. */
   onSale?: Partial<Record<GroupKind, number>>;
+  /** The one-time advice of an old game to close places that stand too close together. */
+  tidy?: import("./tidy").Tidy;
   /** Group companies you sold. */
   sold?: SoldCompany[];
   buildings?: Record<string, Building>;
@@ -798,6 +800,8 @@ export type Decision =
   | { type: "refinanceLoan"; loanId: string }
   | { type: "hireGrowthOfficer"; tier: GrowthTier }
   | { type: "fireGrowthOfficer" }
+  /** Your answer to the one-time clean-up: these places close, the others stay. */
+  | { type: "tidyUp"; close: string[] }
   | { type: "approveProposal"; proposalId: string }
   | { type: "dismissProposal"; proposalId: string }
   | { type: "answerPoach"; offerId: string; match: boolean }

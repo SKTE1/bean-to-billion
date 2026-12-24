@@ -94,7 +94,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
   const bring = useMemo(() => (l ? restaurantEstimate(game, l, { concept, cuisine, kitchen, decor, seats: seatsNow }) : null), [game, l, concept, cuisine, kitchen, decor, seatsNow]);
   const d = diningCo(game), back = () => open({ kind: "dining" });
   if (!l || !d || !bring) return <PlaceFrame title="Restaurant" onBack={back}><Empty icon="key" title={d ? "Someone else took this space" : "You need a restaurant group first"} /></PlaceFrame>;
-  const max = maxRestaurantSeats(l.sizeM2, concept), seats = seatsNow, near = restaurantsNear(game, l.districtId), cost = restaurantCost(l, concept, kitchen, decor);
+  const net = bring.weeklyProfit - bring.takes, max = maxRestaurantSeats(l.sizeM2, concept), seats = seatsNow, near = restaurantsNear(game, l.districtId), cost = restaurantCost(l, concept, kitchen, decor);
   const district = game.districts[l.districtId]!, C = CONCEPTS[concept], enough = groupMoney(game) >= cost.grandTotal;
   const ticket = (c: Concept, sv: "lunch" | "dinner") => avgTicket({ concept: c, city: l.city, priceLevel: 1 } as Restaurant, sv);
   const food = restaurantQuality({ kitchen, cuisine, produce: "fresh", menuSize: "medium", chef: { skill: 0.6, style: cuisine } } as Restaurant);
@@ -112,7 +112,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
           <p className="tiny muted">With a good chef (skill 60). Draws mostly {crowd}.</p>
         </div>
         <div className="card"><strong>What it should bring</strong>
-          <Facts rows={[["Guests a day", String(bring.covers)], ["Profit a week", `${bring.weeklyProfit < 0 ? "−" : ""}${usd0(Math.abs(bring.weeklyProfit))}`, bring.weeklyProfit < 0 ? "neg" : "pos"], ["Pays itself back in", bring.weeklyProfit <= 0 ? "never like this" : bring.upfront / bring.weeklyProfit > 520 ? "more than 10 years" : `about ${plural(Math.ceil(bring.upfront / bring.weeklyProfit), "week")}`]]} />
+          <Facts rows={[["Guests a day", String(bring.covers)], ["Profit a week", `${bring.weeklyProfit < 0 ? "−" : ""}${usd0(Math.abs(bring.weeklyProfit))}`, bring.weeklyProfit < 0 ? "neg" : "pos"], ...(bring.takes >= 100 ? [["Your others there lose", `−${usd0(bring.takes)}`, "neg"] as [string, string, string]] : []), ["Pays itself back in", net <= 0 ? "never like this" : bring.upfront / net > 520 ? "more than 10 years" : `about ${plural(Math.ceil(bring.upfront / net), "week")}`]]} />
           <p className="tiny muted">Once people know it, after about a year.{near > 0 && ` You already have ${plural(near, "restaurant")} in ${district.name}: they share the same guests.`}</p>
         </div>
         <h3>Concept</h3>

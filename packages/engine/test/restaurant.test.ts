@@ -60,8 +60,13 @@ describe("restaurant group", () => {
     s.listings = [{ ...l, id: "a" }, ...s.listings];
     s = applyInstant(s, [{ type: "openRestaurant", listingId: "a", name: "First", ...set }]).state;
     const first = Object.values(s.restaurants!)[0]!;
-    expect(restaurantEstimate(s, l, set).covers).toBe(alone.covers); // still being built
+    // The one still being built counts already: both will be open by then. And the first loses guests to the second.
+    const second = restaurantEstimate(s, l, set);
+    expect(second.covers).toBeLessThan(alone.covers);
+    expect(alone.takes).toBe(0);
+    expect(second.takes).toBeGreaterThan(0);
     first.status = "open";
+    expect(restaurantEstimate(s, l, set)).toEqual(second);
     for (let i = 0; i < 7; i++) s.restaurants![`r${i}`] = { ...structuredClone(first), id: `r${i}` };
     expect(restaurantsNear(s, l.districtId)).toBe(8);
     const crowded = restaurantEstimate(s, l, set);
