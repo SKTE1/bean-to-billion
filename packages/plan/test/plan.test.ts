@@ -3,7 +3,7 @@ import { SPECS, generate, inside, planFor, uv, type PlanCity, type PlanDistrict,
 
 const CITIES = Object.keys(SPECS) as PlanCity[];
 const DISTRICTS: PlanDistrict[] = ["old_town", "business", "university", "residential", "shopping"];
-const SITES: SiteId[] = ["office", "bank", "exchange", "hub", "fund", "law", "dining", "property", "hotels", "ai"];
+const SITES: SiteId[] = ["office", "bank", "exchange", "hub", "fund", "law", "dining", "property", "hotels", "ai", "roastery"];
 
 describe.each(CITIES)("city plan of %s", (city) => {
   const p = planFor(city);
@@ -23,7 +23,7 @@ describe.each(CITIES)("city plan of %s", (city) => {
     const short = p.bridges.flatMap((b) => [b.a, b.b].filter(([x, z]) => p.shore(x, z) < -0.05 && Math.abs(uv(x, z)[0]) < p.w / 2 && Math.abs(uv(x, z)[1]) < p.h / 2).map(([x, z]) => `${b.name ?? b.style} ends at ${x.toFixed(1)}, ${z.toFixed(1)}: ${p.shore(x, z).toFixed(2)}`));
     expect(short).toEqual([]);
   });
-  it("has all ten company and institution sites, on the map and apart", () => {
+  it("has all company and institution sites, on the map and apart", () => {
     for (const s of SITES) {
       const l = p.sites[s]!;
       expect(l, s).toBeTruthy();

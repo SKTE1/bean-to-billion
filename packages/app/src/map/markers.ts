@@ -1,4 +1,4 @@
-import { uv, type CityPlan, type PlanDistrict } from "@b2b/plan";
+import { uv, type CityPlan, type PlanDistrict, type SiteId } from "@b2b/plan";
 import type { IconName } from "../ui/Icon";
 import type { MapPin, PinKind } from "./scene";
 
@@ -7,11 +7,18 @@ import type { MapPin, PinKind } from "./scene";
  * zoom and the filter only, never on where the map is, so nothing has to be worked out while the map moves.
  * All positions are pixels at zoom 1, measured from the middle of the world; multiply by the zoom.
  */
-export type Filter = "all" | "mine" | "offers" | "rivals" | "sights";
-export const FILTERS: readonly { id: Filter; label: string; icon: IconName }[] = [
-  { id: "all", label: "Everything", icon: "pin" }, { id: "mine", label: "Yours", icon: "cup" }, { id: "offers", label: "To rent & buy", icon: "key" },
+export type Filter = "all" | "mine" | "cafes" | "restaurants" | "hotels" | "buildings" | "rent" | "buy" | "land" | "rivals" | "sights" | `site:${SiteId}`;
+export interface FilterDef { id: Filter; label: string; icon: IconName }
+/** Kinds of places. The fixed buildings of the town come from the map itself: each is a choice of its own. */
+export const YOURS: readonly FilterDef[] = [
+  { id: "mine", label: "All yours", icon: "pin" }, { id: "cafes", label: "Cafés", icon: "cup" }, { id: "restaurants", label: "Restaurants", icon: "restaurant" },
+  { id: "hotels", label: "Hotels", icon: "hotel" }, { id: "buildings", label: "Buildings", icon: "homes" },
+];
+export const AROUND: readonly FilterDef[] = [
+  { id: "rent", label: "To rent", icon: "key" }, { id: "buy", label: "For sale", icon: "tag" }, { id: "land", label: "Land", icon: "land" },
   { id: "rivals", label: "Rivals", icon: "swords" }, { id: "sights", label: "Sights", icon: "monument" },
 ];
+export const townFilters = (pins: readonly MapPin[]): FilterDef[] => pins.flatMap((p) => ("site" in p.at ? [{ id: `site:${p.at.site}` as const, label: p.name, icon: p.icon }] : []));
 
 /** Markers of one family can join in a group; institutions and sights always stand for themselves. */
 export type Family = "mine" | "offers" | "rivals" | "site" | "sight";
@@ -20,11 +27,20 @@ export const familyOf = (p: MapPin): Family => FAMILY[p.kind];
 
 export function inFilter(p: MapPin, f: Filter): boolean {
   if (f === "all") return true;
-  if (f === "mine") return p.kind === "mine" || !!p.own;
-  return f === "sights" ? p.kind === "sight" : FAMILY[p.kind] === f;
+  switch (f) {
+    case "mine": return p.kind === "mine" || !!p.own;
+    case "cafes": return p.kind === "mine" && p.place.kind === "shop";
+    case "restaurants": return p.kind === "mine" && p.place.kind === "restaurant";
+    case "hotels": return p.kind === "mine" && p.place.kind === "hotel";
+    case "buildings": return p.kind === "mine" && p.place.kind === "building";
+    case "rivals": return p.kind === "rival";
+    case "sights": return p.kind === "sight";
+    case "rent": case "buy": case "land": return p.kind === f;
+    default: return "site" in p.at && `site:${p.at.site}` === f;
+  }
 }
 
-/** What a filter leaves on the map: its own kind, and always what is yours. */
+/** What a filter leaves on the map: its own kind, and what is yours as a small dot. */
 export const showsWith = (p: MapPin, f: Filter): boolean => inFilter(p, f) || inFilter(p, "mine");
 
 export interface Mark { pin: MapPin; x: number; y: number }
@@ -64,6 +80,7 @@ export function stepOf(zoom: number, now?: number): number {
 export const POINT = 8;
 /** Poles a marker can stand on when it has no room lower down. */
 const LIFTS = [0, 18, 36, 54];
+const HIGHER = [18, 36, 54, 72, 90, 108, 126];
 /** Your own places and the buildings you visit most are the biggest; what is on offer is smaller; rivals are only a mark. Same sizes as in map.css. */
 const PLATE: Record<PinKind, readonly [near: number, far: number]> = { mine: [50, 42], site: [48, 42], sight: [42, 36], rent: [40, 34], buy: [40, 34], land: [40, 34], rival: [24, 24] };
 export const plateOf = (k: PinKind, small: boolean) => PLATE[k][small ? 1 : 0];
@@ -71,14 +88,18 @@ const DOT = 18;
 /** Width of a plate with a number next to it. */
 export const groupWidth = (plate: number, n: number) => plate + 10 + String(n).length * 9.5;
 
-/** From which zoom a kind shows at all, with its icon, and with its text. Choosing it in the filter brings it forward. */
+/** Further out than this the map is about the town: its fixed buildings, by name. Closer in come your places and what is on offer. */
+export const FAR = 0.8;
+/** With only a few places of your own there is room for their signs from afar as well. */
+const FEW = 4;
+/** From which zoom a kind shows at all, with its icon, and with its text. Choosing it in the filter shows it at any zoom. */
 const FROM: Record<PinKind, readonly [number, number, number]> = {
-  mine: [0, 0, 1.12], site: [0, 0, 0.72], sight: [0, 0, 1.12], rent: [0, 0.8, 1.3], buy: [0, 0.8, 1.3], land: [0, 0.8, 1.3], rival: [0.7, 0.8, 1.9],
+  mine: [0, 0, 1.12], site: [0, 0, 0], sight: [0, 0, 1.12], rent: [FAR, FAR, 1.3], buy: [FAR, FAR, 1.3], land: [FAR, FAR, 1.3], rival: [FAR, FAR, 1.9],
 };
 /** Places of one family closer than this (pixels) become one group: few markers when far out. */
 const reach = (z: number) => (z < 0.58 ? 74 : z < 0.8 ? 54 : 0);
 /** Below this zoom the names of the districts show. */
-export const DISTRICT_ZOOM = 0.8;
+export const DISTRICT_ZOOM = FAR;
 
 export const rankOf = (p: MapPin): number =>
   (p.badge ? 45 : 0) + (p.own ? 25 : 0) + ({ mine: 100, sight: 66, site: 92, rent: p.prime ? 60 : 50, buy: 48, land: 44, rival: 10 })[p.kind];
@@ -92,17 +113,21 @@ export interface Arranged { shown: Shown[]; districts: District[] }
 
 /** Work out one zoom step. `measure` tells how wide the text of a marker is. */
 export function arrange(marks: readonly Mark[], step: number, filter: Filter, measure: (p: MapPin) => number, districts: readonly District[] = []): Arranged {
-  const z = zoomOf(step), lens = filter === "all" ? 1 : 0.62, small = z < 0.8;
+  const z = zoomOf(step), small = z < FAR, far = small && filter === "all";
   const mine = marks.reduce((a, m) => a + (m.pin.kind === "mine" ? 1 : 0), 0);
-  const from = (p: MapPin, i: 0 | 1 | 2) => FROM[p.kind][i] * lens * (p.kind === "mine" && mine <= 4 ? 0.62 : 1);
+  const from = (p: MapPin, i: 0 | 1 | 2) => FROM[p.kind][i] * (filter === "all" ? 1 : i === 2 ? 0.62 : 0) * (p.kind === "mine" && mine <= FEW ? 0.62 : 1);
+  // Only a dot: what is yours next to another choice, and your many places from afar.
+  const quiet = (p: MapPin) => (filter === "all" ? far && p.kind === "mine" && mine > FEW : !inFilter(p, filter));
+  const sites = marks.filter((m) => m.pin.kind === "site").map((m) => m.x), middle = (Math.min(...sites) + Math.max(...sites)) / 2;
+  const rank = (p: MapPin) => rankOf(p) + (quiet(p) ? -500 : far && p.kind === "site" ? 200 : 0);
   const all = marks.filter((m) => showsWith(m.pin, filter) && z >= from(m.pin, 0) - 1e-6)
-    .sort((a, b) => rankOf(b.pin) - rankOf(a.pin) || b.y - a.y || (a.pin.key < b.pin.key ? -1 : 1));
+    .sort((a, b) => rank(b.pin) - rank(a.pin) || b.y - a.y || (a.pin.key < b.pin.key ? -1 : 1));
 
   // Neighbours of one family join while the map is far out…
   let teams: Mark[][] = [];
   for (const m of all) {
     const f = familyOf(m.pin), r = reach(z);
-    const near = r && f !== "site" && f !== "sight" ? teams.find((t) => familyOf(t[0]!.pin) === f && Math.hypot(t[0]!.x - m.x, t[0]!.y - m.y) * z < r) : undefined;
+    const near = r && f !== "site" && f !== "sight" && !quiet(m.pin) ? teams.find((t) => familyOf(t[0]!.pin) === f && !quiet(t[0]!.pin) && Math.hypot(t[0]!.x - m.x, t[0]!.y - m.y) * z < r) : undefined;
     if (near) near.push(m); else teams.push([m]);
   }
   // …and closer in only when there is no room for one of them. Then start again with the new group.
@@ -116,20 +141,22 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
     const boxes: Box[] = [], shown: Shown[] = [], tall: { s: Shown; m: Mark; box: Box }[] = [];
     const free = (b: Box) => !boxes.some((o) => o.of !== b.of && meet(o, b));
     // The most important first; whole groups before single places of the same kind.
-    for (const t of [...list].sort((a, b) => rankOf(b[0]!.pin) + Math.min(9, b.length) - rankOf(a[0]!.pin) - Math.min(9, a.length))) {
+    for (const t of [...list].sort((a, b) => rank(b[0]!.pin) + Math.min(9, b.length) - rank(a[0]!.pin) - Math.min(9, a.length))) {
       const m = t[0]!, k = m.pin.kind, plate = plateOf(k, small), n = t.length;
       const x = t.reduce((a, q) => a + q.x, 0) / n, y = t.reduce((a, q) => a + q.y, 0) / n;
-      const form: Form = n > 1 || z >= from(m.pin, 1) - 1e-6 ? "plate" : "dot";
+      const form: Form = n > 1 || (!quiet(m.pin) && z >= from(m.pin, 1) - 1e-6) ? "plate" : "dot";
       const s: Shown = { key: m.pin.key, x, y, form, small, side: "right", lift: 0, box: [0, 0, 0, 0], ...(n > 1 ? { group: t.map((q) => q.pin.key) } : {}) };
       const w = form === "dot" ? DOT : n > 1 ? groupWidth(plate, n) : plate, h = form === "dot" ? DOT : plate, up = form === "dot" || n > 1 ? -h / 2 : POINT;
       const box = (lift: number): Box => ({ x0: x * z - w / 2, x1: x * z + w / 2, y1: y * z - up - lift, y0: y * z - up - lift - h, of: s });
       // A long pole needs free sight as well: it never runs over the sign of a neighbour.
       const pole = (lift: number): Box => ({ x0: x * z - 1, x1: x * z + 1, y0: y * z - up - lift, y1: y * z - GAP, of: s });
-      const lift = (form === "plate" && n === 1 && k !== "rival" ? LIFTS : [0]).find((l) => free(box(l)) && (!l || free(pole(l))));
+      const lift = (form === "plate" && n === 1 && k !== "rival" ? LIFTS : [0]).find((l) => free(box(l)) && (!l || free(pole(l))))
+        // From afar no fixed building is ever left out: its sign climbs until there is room.
+        ?? (far && k === "site" ? HIGHER.find((l) => free(box(l))) : undefined);
       if (lift === undefined) {
         const f = familyOf(m.pin);
-        if (join && f !== "site" && f !== "sight") {
-          const into = list.filter((o) => o !== t && familyOf(o[0]!.pin) === f && shown.some((q) => q.key === o[0]!.pin.key))
+        if (join && form !== "dot" && f !== "site" && f !== "sight") {
+          const into = list.filter((o) => o !== t && !quiet(o[0]!.pin) && familyOf(o[0]!.pin) === f && shown.some((q) => q.key === o[0]!.pin.key))
             .map((o) => ({ o, d: Math.hypot(o[0]!.x - m.x, o[0]!.y - m.y) * z })).sort((a, b) => a.d - b.d)[0];
           if (into && into.d < 96) return { from: t, into: into.o };
         }
@@ -141,23 +168,24 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
       boxes.push(b); shown.push(s);
       if (form === "plate" && n === 1 && z >= from(m.pin, 2) - 1e-6) tall.push({ s, m, box: b });
     }
-    // Names of the districts look for a quiet spot near their middle.
+    // The texts, wherever they fit next to their icon.
+    // From afar they point to the middle of the town, away from the edge of the screen.
+    for (const { s, m, box: b } of tall) {
+      const w = measure(m.pin);
+      for (const side of far && m.x > middle ? (["left", "right"] as const) : (["right", "left"] as const)) {
+        const t: Box = side === "right" ? { ...b, x1: b.x1 + w } : { ...b, x0: b.x0 - w };
+        if (!free(t)) continue;
+        s.form = "full"; s.side = side; boxes[boxes.indexOf(b)] = t;
+        break;
+      }
+    }
+    // Then the names of the districts look for a quiet spot near their middle.
     const names: District[] = [];
     if (z < DISTRICT_ZOOM) for (const d of districts) {
       const w = d.name.length * 9.4 + 8;
       const spot = [[0, 0], [0, -26], [0, 26], [-34, -14], [34, 14], [0, -52], [0, 52], [-56, 0], [56, 0], [0, -78], [0, 78]].map(([dx, dy]): Box => ({ x0: d.x * z + dx! - w / 2, x1: d.x * z + dx! + w / 2, y0: d.y * z + dy! - 9, y1: d.y * z + dy! + 9, of: null })).find(free);
       if (!spot) continue;
       boxes.push(spot); names.push({ name: d.name, x: (spot.x0 + spot.x1) / 2 / z, y: (spot.y0 + spot.y1) / 2 / z });
-    }
-    // Then the texts, wherever they fit next to their icon.
-    for (const { s, m, box: b } of tall) {
-      const w = measure(m.pin);
-      for (const side of ["right", "left"] as const) {
-        const t: Box = side === "right" ? { ...b, x1: b.x1 + w } : { ...b, x0: b.x0 - w };
-        if (!free(t)) continue;
-        s.form = "full"; s.side = side; boxes[boxes.indexOf(b)] = t;
-        break;
-      }
     }
     for (const b of boxes) if (b.of && b.x1 - b.x0 > 2.5) b.of.box = [b.x0 - b.of.x * z, b.y0 - b.of.y * z, b.x1 - b.of.x * z, b.y1 - b.of.y * z];
     return { shown, districts: names };

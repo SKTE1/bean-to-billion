@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, creditLineMax, departmentStaffCost, ensureTeams, loanRate, newGame, resolveWeek, teamAt, teamCost, teamNeed, teamNote, teamPlan, teamPower, type GameState,
+  ACCOUNTS, applyInstant, chiefPlan, creditLineMax, departmentStaffCost, ensureTeams, loanRate, newGame, resolveWeek, teamAt, teamCost, teamNeed, teamNote, teamPlan, teamPower, teamRunBy, type Executive, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -42,6 +42,53 @@ describe("office teams", () => {
     expect(plan.severance).toBe(2 * (teamCost(s, "hr", "lisbon", 4, 1.4) - teamCost(s, "hr", "lisbon", 1, 1.4)));
     if (before >= plan.severance) expect(applyInstant(s, [{ type: "setTeam", dept: "hr", city: "lisbon", size: 1 }]).state.entities[s.mainCompanyId]!.ledger.cash).toBe(before - plan.severance);
     expect(sum(s)).toBe(0);
+  });
+
+  /** An office with 33 cafés to look after and enough money. */
+  const busy = (chief: boolean) => {
+    const s = structuredClone(play(40).state), shop = Object.values(s.shops)[0]!, co = s.entities[s.mainCompanyId]!;
+    s.offices.lisbon = { city: "lisbon", address: "1 Test", rentPerFloorWeek: 80_000, floors: [{ dept: "finance", since: 0 }] };
+    s.shops = Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`x${i}`, { ...structuredClone(shop), id: `x${i}` }]));
+    ensureTeams(s);
+    teamAt(s, "finance", "lisbon")!.size = 1;
+    co.ledger.cash += 5_000_000_00; co.ledger.equity_capital -= 5_000_000_00;
+    if (chief) s.executives.cfo = { id: "e1", role: "cfo", name: "Ada Test", skill: 0.6, salaryWeek: 100_000, bio: "", hiredWeek: 0 } as Executive;
+    return s;
+  };
+
+  it("a chief keeps the team at the right size, and says so", () => {
+    let s = busy(true);
+    expect(teamRunBy(s, "finance", "lisbon")?.name).toBe("Ada Test");
+    const need = teamNeed(s, "finance", "lisbon"), r = resolveWeek(s, []);
+    expect(need).toBeGreaterThan(1);
+    expect(teamAt(r.state, "finance", "lisbon")!.size).toBe(Math.min(need, 3));
+    expect(r.report.news.some((n) => n.text.includes("Ada Test (CFO) hired") && n.text.includes("Finance"))).toBe(true);
+    expect(sum(r.state)).toBe(sum(s));
+    // Much less work: the team shrinks again, one by one.
+    s = r.state; s.shops = Object.fromEntries(Object.entries(s.shops).slice(0, 5));
+    for (let i = 0; i < 4; i++) s = resolveWeek(s, []).state;
+    expect(teamAt(s, "finance", "lisbon")!.size).toBe(1);
+  });
+
+  it("without a chief, without money or when you decide yourself nobody touches the team", () => {
+    expect(teamAt(resolveWeek(busy(false), []).state, "finance", "lisbon")!.size).toBe(1);
+    const poor = busy(true), l = poor.entities[poor.mainCompanyId]!.ledger;
+    l.equity_capital += l.cash - 100_00; l.cash = 100_00;
+    expect(chiefPlan(poor, "finance", "lisbon")!.poor).toBe(true);
+    // Your own change keeps the team in your hands, until you give it back.
+    let s = applyInstant(busy(true), [{ type: "setTeam", dept: "finance", city: "lisbon", size: 2 }]).state;
+    expect(teamRunBy(s, "finance", "lisbon")).toBeUndefined();
+    s = resolveWeek(s, []).state;
+    expect(teamAt(s, "finance", "lisbon")!.size).toBe(2);
+    s = resolveWeek(applyInstant(s, [{ type: "setTeam", dept: "finance", city: "lisbon", chief: true }]).state, []).state;
+    expect(teamAt(s, "finance", "lisbon")!.size).toBe(3);
+    expect(applyInstant(busy(false), [{ type: "setTeam", dept: "finance", city: "lisbon", chief: true }]).warnings).toHaveLength(1);
+  });
+
+  it("in an older save a larger team than needed was your choice and stays", () => {
+    const s = busy(true), t = teamAt(s, "finance", "lisbon")!;
+    t.size = 9; delete t.byHand; ensureTeams(s); expect(teamRunBy(s, "finance", "lisbon")).toBeUndefined();
+    t.size = 1; delete t.byHand; ensureTeams(s); expect(teamRunBy(s, "finance", "lisbon")).toBeDefined();
   });
 
   it("an older save gets a team that does the same work", () => {

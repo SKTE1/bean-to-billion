@@ -11,9 +11,6 @@ import { mapScene, ownPlaces, spotOf, type MapPin } from "./scene";
 import { Stage, type Wish } from "./stage";
 import { tint } from "./tint";
 
-const KEY = "b2b.map.filter";
-const savedFilter = (): Filter => { const f = localStorage.getItem(KEY); return f === "mine" || f === "offers" || f === "rivals" || f === "sights" ? f : "all"; };
-
 /**
  * The living map of one city: the 3D town, the markers on its roofs and the tools at its edge. An open page shows its own
  * spot in the strip above it. Everything that moves is done by `Stage`; React only renders when the game changes.
@@ -21,15 +18,16 @@ const savedFilter = (): Filter => { const f = localStorage.getItem(KEY); return 
 export function CityMap({ game, city, place, covered, onOpen }: { game: GameState; city: CityId; place: Place | null; /** Something hides the map: stop drawing. */ covered: boolean; onOpen: (p: Place) => void }) {
   const box = useRef<HTMLDivElement>(null), surface = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
-  const [filter, setFilter] = useState(savedFilter);
+  const [filter, setFilter] = useState<Filter>("all");
   const [whole, setWhole] = useState(false), [broken, setBroken] = useState(false);
-  const choose = (f: Filter) => { localStorage.setItem(KEY, f); setFilter(f); };
   const theme = useTheme();
   const spot = useMemo(() => spotOf(game, place, city), [game, place, city]);
   // A page about somewhere else takes the map there for as long as it is open.
   const shown = spot?.city ?? city;
   const scene = useMemo(() => mapScene(game, shown), [game, shown]);
   const names = useMemo(() => Object.fromEntries(Object.values(game.districts).filter((d) => d.city === shown).map((d) => [d.kind, d.name])), [game.districts, shown]);
+  // A choice also brings the map to those places.
+  const choose = (f: Filter) => { setFilter(f); if (f !== "all") stage.current?.focus(new Set(scene.pins.filter((p) => inFilter(p, f)).map((p) => p.key))); };
   const wish: Wish = { city: shown, spot, objects: scene.objects, pins: scene.pins, names, filter, theme, awake: !covered && !(place && !spot) };
   const latest = useRef({ wish, onOpen }); latest.current = { wish, onOpen };
 
@@ -57,9 +55,11 @@ export function CityMap({ game, city, place, covered, onOpen }: { game: GameStat
   useLayoutEffect(() => {
     const own = ownPlaces(game), id = `${game.seed}/${game.holdingId}`;
     // Whoever was looking for something to rent or buy has found it: the map shows everything again.
-    if (known.current?.game === id) for (const [key, c] of own) if (!known.current.own.has(key)) { stage.current?.celebrate(key, c); choose("all"); }
+    if (known.current?.game === id) for (const [key, c] of own) if (!known.current.own.has(key)) { stage.current?.celebrate(key, c); setFilter("all"); }
     known.current = { game: id, own };
   }, [game]);
+  // Another city may not have such a building.
+  useEffect(() => { setFilter("all"); }, [city]);
   useLayoutEffect(() => { stage.current?.show(wish); }, [shown, spot?.key, scene, names, filter, theme, wish.awake]);
   useEffect(() => preparePlans([...new Set([city, ...game.cities])], () => stage.current?.busy() ?? false), [city, game.cities]);
 
@@ -71,7 +71,7 @@ export function CityMap({ game, city, place, covered, onOpen }: { game: GameStat
         <div className="marks" ref={marks}>{scene.pins.map((p) => <Marker key={p.key} pin={p} onOpen={onOpen} />)}</div>
       </div>
       <div className="map-veil" data-on="" ref={veil} aria-hidden><b>{CITIES[shown].name}</b></div>
-      {!place && <MapTools whole={whole} onWhole={() => stage.current?.whole()} filter={filter} onFilter={choose} count={(f) => scene.pins.reduce((a, p) => a + (inFilter(p, f) ? 1 : 0), 0)} />}
+      {!place && <MapTools whole={whole} onWhole={() => stage.current?.whole()} filter={filter} onFilter={choose} pins={scene.pins} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { applyBank, ensureBanking, runBanking, type BankDecision } from "./banking";
 import type { Cents } from "./money";
 import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
+import { applyRefit, type RefitDecision } from "./refit";
 import { ensureLots } from "./lots";
 import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
 import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
@@ -20,7 +21,7 @@ export interface FeatureCtx {
   say: Say;
 }
 
-export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | BankDecision;
+export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision;
 
 /** Returns what went wrong, or null. */
 export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string | null {
@@ -28,6 +29,7 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string
     case "buyMonument": case "setMonument": case "monumentCafe": case "restoreMonument": case "payMonument": case "leaveMonument": return applyMonument(s, d, say);
     case "setTeam": return applyTeam(s, d, say);
     case "restyle": return applyLook(s, d, say);
+    case "refitShop": return applyRefit(s, d, say);
     case "bankPerk": return applyBank(s, d, say);
   }
 }

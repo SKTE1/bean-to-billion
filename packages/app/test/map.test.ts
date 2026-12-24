@@ -17,7 +17,7 @@ const crowd = (): Mark[] => {
 
 describe("markers", () => {
   it("never hide each other, at any zoom", () => {
-    for (let step = -6; step <= 6; step++) for (const filter of ["all", "mine", "offers"] as const) {
+    for (let step = -6; step <= 6; step++) for (const filter of ["all", "mine", "rent", "site:bank"] as const) {
       const z = zoomOf(step), { shown } = arrange(crowd(), step, filter, wide);
       const b = shown.map((s) => [s.x * z + s.box[0], s.y * z + s.box[1], s.x * z + s.box[2], s.y * z + s.box[3]] as const);
       for (let i = 0; i < b.length; i++) for (let j = 0; j < i; j++) {
@@ -33,10 +33,10 @@ describe("markers", () => {
   });
   it("are few when far out and say more when close", () => {
     const n = (z: number) => at(crowd(), z).shown.length, texts = (z: number) => at(crowd(), z).shown.filter((s) => s.form === "full").length;
-    expect(n(0.45)).toBeLessThan(n(2)); expect(texts(0.45)).toBe(0); expect(texts(2)).toBeGreaterThan(texts(1));
+    expect(n(0.45)).toBeLessThan(n(2)); expect(texts(2)).toBeGreaterThan(texts(1));
   });
   it("join in a group that keeps every member, with the important one in front", () => {
-    const { shown } = at([mark("a", "mine", 0, 0), mark("b", "mine", 20, 0, { badge: 2 }), mark("c", "mine", 40, 10)], 0.45);
+    const { shown } = at([mark("a", "mine", 0, 0), mark("b", "mine", 20, 0, { badge: 2 }), mark("c", "mine", 40, 10)], 0.45, "mine");
     expect(shown).toHaveLength(1);
     expect(shown[0]!.key).toBe("b"); expect([...shown[0]!.group!].sort()).toEqual(["a", "b", "c"]);
   });
@@ -50,10 +50,23 @@ describe("markers", () => {
   });
   it("keep your own places in sight with every filter", () => {
     const marks = [mark("cafe", "mine", 0, 0), mark("mybank", "site", 300, 0, { own: true }), mark("bank", "site", -300, 0), mark("shop", "rent", 0, 300)];
-    for (const f of ["offers", "rivals", "sights"] as const) {
+    for (const f of ["rent", "rivals", "sights", "site:hub"] as const) {
       const keys = at(marks, 1.4, f).shown.map((s) => s.key);
       expect(keys).toContain("cafe"); expect(keys).toContain("mybank"); expect(keys).not.toContain("bank");
     }
+  });
+  it("from afar show the fixed buildings by name, close by your places and what is on offer", () => {
+    const site = (id: "bank" | "law", x: number, y: number) => mark(`site:${id}`, "site", x, y, { at: { site: id } });
+    const marks = [site("bank", 0, 0), site("law", 500, 0), ...Array.from({ length: 9 }, (_, i) => mark(`c${i}`, "mine", i * 6, 300, { badge: 1 })), mark("c9", "mine", 8, 0, { badge: 1 }), mark("r", "rent", 0, -300)];
+    const form = (z: number, key: string) => at(marks, z).shown.find((s) => s.key === key)?.form;
+    expect([form(0.45, "site:bank"), form(0.45, "site:law"), form(0.45, "c0"), form(0.45, "r")]).toEqual(["full", "full", "dot", undefined]);
+    expect(at(marks, 0.45).shown.every((s) => !s.group)).toBe(true);
+    expect([form(1.4, "site:law"), form(1.4, "r")]).toEqual(["full", "full"]);
+    expect(at(marks, 1.4).shown.some((s) => s.key.startsWith("c") && s.form !== "dot")).toBe(true);
+    // One kind of building: that one in full, yours as dots, the rest away.
+    const law = at(marks, 0.45, "site:law").shown;
+    expect(law.find((s) => s.key === "site:law")!.form).toBe("full"); expect(law.some((s) => s.key === "site:bank" || s.key === "r")).toBe(false);
+    expect(law.filter((s) => s.key.startsWith("c")).every((s) => s.form === "dot")).toBe(true);
   });
   it("do not flicker at the border of two steps", () => {
     const z = zoomOf(1), s = stepOf(z * 1.001);
@@ -93,7 +106,7 @@ describe("what stands on the map", () => {
   const game = newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "C" });
   it("shows the head office and the law firm only in your home city", () => {
     const keys = mapScene(game, "lisbon").pins.map((p) => p.key), paris = mapScene(game, "paris").pins.map((p) => p.key);
-    expect(keys).toContain("site:law"); expect(paris).not.toContain("site:law"); expect(paris).toContain("site:bank");
+    expect(keys).toContain("site:law"); expect(paris).not.toContain("site:law"); expect(keys).toContain("site:roastery"); expect(paris).not.toContain("site:roastery"); expect(paris).toContain("site:bank");
     expect(new Set(keys).size).toBe(keys.length);
   });
   it("every marker's page leads back to its own spot", () => {

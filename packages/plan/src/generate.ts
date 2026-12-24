@@ -407,17 +407,32 @@ export function generate(spec: CitySpec): CityPlan {
     ["office", ["business"]], ["bank", ["old_town", "business"]], ["exchange", ["business"]], ["hub", ["university"]],
     ["fund", ["business"]], ["law", ["old_town", "business"]], ["dining", ["shopping", "old_town"]], ["property", ["business", "shopping"]],
     ["hotels", ["shopping", "old_town"]], ["ai", ["university", "business"]],
+    // Last, so that the others stay where they were. A works building needs no good address.
+    ["roastery", ["residential", "university"]],
   ];
-  const sites = {} as Record<SiteId, Lot>;
+  // They stand in the part of the town a phone shows with the whole city on it, so that all of them are seen at once, and far
+  // enough apart (on the screen) for a sign with a name each.
+  const sites = {} as Record<SiteId, Lot>, fit = lots.filter((l) => l.play && Math.min(l.w, l.d) >= 1.7 && inMap(l.x, l.z, -5)).map((l) => uv(l.x, l.z));
+  // The middle of that part: near where the map opens, with plenty of room for them.
+  let u0 = 0, most = -Infinity;
+  for (let u = -W / 2 + 19; u <= W / 2 - 19; u += 2) {
+    const n = Math.min(40, fit.filter(([a, v]) => Math.abs(a - u) < 13 && v > -H / 2 + 31 && v < H / 2 - 29).length) - Math.abs(u - uv(start[0], start[1])[0]) * 0.8;
+    if (n > most) { most = n; u0 = u; }
+  }
+  /** How far outside that part. */
+  const outside = (l: Lot) => { const [u, v] = uv(l.x, l.z); return Math.max(0, Math.abs(u - u0) - 13) + Math.max(0, -H / 2 + 31 - v) + Math.max(0, v - H / 2 + 29); };
+  /** A district keeps enough big plots for the game itself. */
+  const scarce = (d: PlanDistrict) => lots.filter((l) => l.play && l.size === "l" && l.district === d).length <= 8;
+  const crowded = (a: Lot, b: Lot, du: number, dv: number) => { const [u, v] = uv(a.x - b.x, a.z - b.z); return Math.abs(u) < du && Math.abs(v) < dv; };
   const used: Lot[] = [];
   for (const [id, ds] of PREFER) {
     let best: Lot | undefined, bs = -Infinity;
     for (const l of lots) {
-      if (!l.play || l.site || Math.min(l.w, l.d) < 1.9 || !inMap(l.x, l.z, -5)) continue;
+      if (!l.play || l.site || Math.min(l.w, l.d) < 1.7 || !inMap(l.x, l.z, -5)) continue;
       const at = ds.indexOf(l.district);
       const spread = used.length ? Math.min(...used.map((q) => Math.hypot(q.x - l.x, q.z - l.z))) : 99;
-      if (spread < 4.5) continue;
-      const s = (at < 0 ? -4 : 2 - at) + Math.min(l.w, l.d) * 0.5 + (l.face === 0 ? 0.4 : 0) - Math.hypot(l.x - start[0], l.z - start[1]) * 0.055 + l.prime;
+      if (spread < 4.5 || (l.size === "l" && scarce(l.district))) continue;
+      const s = (at < 0 ? -4 : 2 - at) - outside(l) * 9 - used.reduce((a, q) => a + (crowded(l, q, 6, 9.5) ? 12 : crowded(l, q, 14, 8) ? 3 : 0), 0) + Math.min(l.w, l.d) * (id === "roastery" ? 0.1 : 0.5) + (l.face === 0 ? 0.4 : 0) - Math.hypot(l.x - start[0], l.z - start[1]) * 0.055 + (id === "roastery" ? -1.5 : 1) * l.prime;
       if (s > bs) { bs = s; best = l; }
     }
     if (best) { best.site = id; best.play = false; sites[id] = best; used.push(best); }

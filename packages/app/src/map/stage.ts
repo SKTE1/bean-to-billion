@@ -114,12 +114,24 @@ export class Stage {
 
   /** Fly to a point (screen axes on the ground). */
   goTo(to: View, ms?: number): Promise<void> { return this.fly(this.inside(to), ms); }
+  /** Bring all of these places on the screen: one from close by, more of them as near as they fit. */
+  focus(keys: ReadonlySet<string>): void {
+    const g = this.marks().filter((m) => keys.has(m.pin.key));
+    if (!g.length || this.curtain) return;
+    const { px, sin } = this.lens, [w, h] = this.size, xs = g.map((m) => m.x), ys = g.map((m) => m.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const zoom = Math.min(1.4, (w - 120) / Math.max(1, x1 - x0), (h - 380) / Math.max(1, y1 - y0));
+    this.leaveWhole();
+    void this.goTo({ u: (x0 + x1) / 2 / px, v: (y0 + y1) / 2 / px / sin, zoom });
+  }
   /** Show the whole city, or go back to where the player was before. */
   whole(): void {
     const back = this.above;
     if (back) { this.leaveWhole(); void this.goTo(back); return; }
     this.above = this.now(); this.on.whole(true);
-    void this.goTo({ u: 0, v: 0, zoom: 0 });
+    // The fixed buildings stand together in the middle of the picture.
+    const us = Object.values(planFor(this.city!).sites).map((l) => uv(l.x, l.z)[0]);
+    void this.goTo({ u: (Math.min(...us) + Math.max(...us)) / 2, v: 0, zoom: 0 });
   }
   private leaveWhole(): void { if (this.above) { this.above = null; this.on.whole(false); } }
   /** Where the camera is now. */

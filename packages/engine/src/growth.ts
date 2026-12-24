@@ -4,12 +4,14 @@ import { CITIES } from "./data/cities";
 import { forecastShop } from "./forecast";
 import { cityEntryCost, maxSeats, openCity } from "./game";
 import { valuation } from "./ownership";
-import { groupSpendable } from "./groupCash";
+import { groupMoney, groupSpendable } from "./groupCash";
+import { loanOffer } from "./finance";
 import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeats, restaurantEstimate, type Concept, type Cuisine } from "./restaurant";
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
 import { HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelForecast, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
 import { aiBlocked } from "./ai";
 import { expense } from "./ledger";
+import { BUILDERS, bestRefit, changesOf, upgradeStands, type ShopUpgrade } from "./refit";
 import type { Account, CityId, Entity, Fitout, GameState, GroupSector, GrowthOfficer, GrowthTier, Listing, NewsItem, Proposal, ProposalKind } from "./types";
 
 export interface GrowthTierDef {
@@ -84,15 +86,26 @@ function estimateBias(state: GameState, officerId: string, key: string, error: n
   return (r.chance(0.8) ? 1 : -1) * r.range(0.6, 1.4) + small;
 }
 
+/** With borrowed money the advisor stakes at most this share of what the group is worth on one plan. */
+const STAKE = 0.35;
+/** A plan that was in reach stays on the table until it costs this many times what the group can pay. */
+const LET_GO = 1.5;
+
+/** The largest plan that suits the group now: what it has in cash, or with the bank's help a sensible share of its worth. */
+export function growthReach(state: GameState): Cents {
+  const cash = Math.max(0, groupMoney(state)), withBank = groupSpendable(state, state.mainCompanyId) + loanOffer(state, 5);
+  return Math.max(cash, Math.min(withBank, Math.round(valuation(state).equity * STAKE)));
+}
+
 /** Longest payback (weeks) the advisor will still pitch, per kind of plan. */
-const HURDLE_WEEKS: Record<ProposalKind, number> = { cafe: 130, city: 156, restaurant: 156, building: 1300, hotel: 1040, found: Infinity };
+const HURDLE_WEEKS: Record<ProposalKind, number> = { cafe: 130, city: 156, upgrade: 78, restaurant: 156, building: 1300, hotel: 1040, found: Infinity };
 
 type Candidate = { score: number; p: Omit<Proposal, "id" | "week" | "confidence"> };
 
 /** Opportunities the advisor can see this week, across the group, with their real numbers. */
 function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: string; trueWeekly: Cents; upfront: Cents; scale: Cents; p: Omit<Proposal, "id" | "week" | "confidence" | "estWeeklyProfit" | "estPaybackWeeks" | "upfront"> }[] {
   const out: ReturnType<typeof scout> = [];
-  const taken = new Set(state.proposals.flatMap((p) => [p.listingId, p.plotId, p.buildingListingId, p.kind === "city" ? `city:${p.city}` : "", p.sector ? `found:${p.sector}` : ""]).filter(Boolean) as string[]);
+  const taken = new Set(state.proposals.flatMap((p) => [p.listingId, p.plotId, p.buildingListingId, p.kind === "city" ? `city:${p.city}` : "", p.sector ? `found:${p.sector}` : "", ...(p.upgrades ?? []).map((u) => u.shopId)]).filter(Boolean) as string[]);
   const cafeScale = (city: CityId) => cents(300 * (CITIES[city].cappuccinoPrice / 4));
   const main = state.mainCompanyId;
   // Cafés in your cities.
@@ -105,6 +118,9 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
       p: { kind: "cafe", listingId: l.id, city: l.city, fitout, payerId: main, title: `Café · ${l.address}`, estVisitsPerDay: f.steadyVisitsPerDay,
         note: `${l.address}, ${d?.name ?? ""} · ${l.sizeM2} m²${l.prime ? " · prime corner" : ""}` } });
   }
+  // Better machines, a finer finish or more seats for cafés you already have.
+  const up = upgradePlan(state, go, taken);
+  if (up) out.push(up);
   // A new city: the best café unit there, plus the entry costs. Two unexplored cities a week.
   // Only once the home market is proven (three cafés), and one city plan on the table at a time.
   const ownCafes = Object.values(state.shops).filter((x) => x.ownerId === main).length;
@@ -170,6 +186,31 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
   return out;
 }
 
+/** How many cafés the advisor looks at for one plan, and how many go in it. */
+const LOOK_AT = 8, IN_ONE_PLAN = 4;
+
+/** The cafés in one of your cities that would gain most from an upgrade, together no dearer than the group can pay. */
+function upgradePlan(state: GameState, go: GrowthOfficer, taken: Set<string>): ReturnType<typeof scout>[number] | null {
+  const rng = Rng.fromSeed(state.seed, `upgrade:${go.id}:${state.week}`), reach = growthReach(state);
+  const pool = Object.values(state.shops).filter((x) => x.ownerId === state.mainCompanyId && x.status === "open" && x.history.length >= 10 && !taken.has(x.id)
+    && !state.modifiers.some((m) => m.shopId === x.id && m.label === BUILDERS));
+  if (!pool.length) return null;
+  const city = rng.pick(pool).city, here = pool.filter((x) => x.city === city), found: ShopUpgrade[] = [];
+  for (let n = 0; n < LOOK_AT && here.length; n++) {
+    const u = bestRefit(state, here.splice(rng.int(0, here.length - 1), 1)[0]!, HURDLE_WEEKS.upgrade, reach);
+    if (u) found.push(u);
+  }
+  const list: ShopUpgrade[] = [];
+  let cost = 0;
+  for (const u of found.sort((a, b) => b.gain / b.cost - a.gain / a.cost)) if (list.length < IN_ONE_PLAN && cost + u.cost <= reach) { list.push(u); cost += u.cost; }
+  if (!list.length) return null;
+  const gain = list.reduce((a, u) => a + u.gain, 0), one = list.length === 1 ? state.shops[list[0]!.shopId]! : null;
+  return { kind: "upgrade", key: `up:${list.map((u) => u.shopId).join()}:${state.week}`, trueWeekly: gain, upfront: cost, scale: gain,
+    p: { kind: "upgrade", listingId: "", upgrades: list, city, fitout: { machine: 2, decor: 1, seats: 0, beanTier: state.template.beanTier }, payerId: state.mainCompanyId, estVisitsPerDay: 0,
+      title: one ? `Upgrade ${one.address}` : `Upgrade ${list.length} cafés in ${CITIES[city].name}`,
+      note: one ? `This café gets ${changesOf(one, list[0]!).join(" and ")}` : "Together they earn more than these works cost" } };
+}
+
 /** A scratch view of the state with a city opened, to scout it without entering. */
 function peekCity(state: GameState, city: CityId): GameState {
   const peek = {
@@ -198,9 +239,19 @@ function sectorIdeas(state: GameState): Omit<Proposal, "id" | "week" | "confiden
 
 /** Drops proposals whose site, building or plot is gone (or whose city you entered meanwhile). */
 export function pruneProposals(state: GameState): void {
+  // A café that closed or changed drops out of an upgrade plan; the rest of the plan stays.
+  for (const p of state.proposals) {
+    const left = p.upgrades?.filter((u) => upgradeStands(state, u));
+    if (!left || left.length === p.upgrades!.length) continue;
+    const share = left.reduce((a, u) => a + u.gain, 0) / Math.max(1, p.upgrades!.reduce((a, u) => a + u.gain, 0));
+    p.upgrades = left; p.upfront = left.reduce((a, u) => a + u.cost, 0); p.estWeeklyProfit = Math.round(p.estWeeklyProfit * share);
+    p.estPaybackWeeks = p.estWeeklyProfit > 0 ? Math.ceil(p.upfront / p.estWeeklyProfit) + 2 : null;
+    p.title = `Upgrade ${left.length} ${left.length === 1 ? "café" : "cafés"} in ${CITIES[p.city].name}`;
+  }
   state.proposals = state.proposals.filter((p) => {
     switch (p.kind ?? "cafe") {
       case "cafe": case "restaurant": return state.listings.some((l) => l.id === p.listingId);
+      case "upgrade": return !!p.upgrades?.length;
       case "city": return !state.cities.includes(p.city);
       case "building": return !!state.property?.listings.some((l) => l.id === p.buildingListingId);
       case "hotel": return !!state.hotelGroup && state.landPlots.some((l) => l.id === p.plotId);
@@ -216,11 +267,18 @@ export function pruneProposals(state: GameState): void {
  */
 export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["tone"]) => void): void {
   pruneProposals(state);
-  const go = state.growthOfficer;
+  const reach = growthReach(state), go = state.growthOfficer;
+  // Plans the group cannot pay for by far only keep better ones off the table.
+  state.proposals = state.proposals.filter((p) => {
+    if (p.kind === "found" || p.upfront <= reach * LET_GO) return true;
+    if (go) say(`${go.name} takes back a plan that is too big for now: ${p.title ?? p.note}.`, "neutral");
+    return false;
+  });
   if (!go || state.week < go.nextProposalWeek || state.proposals.length >= MAX_OPEN_PROPOSALS) return;
   const def = GROWTH_TIERS[go.tier];
   go.nextProposalWeek = state.week + def.every;
-  const idea = sectorIdeas(state)[0];
+  const idea = sectorIdeas(state).find((x) => x.upfront <= reach);
+  delete go.tooBig;
   if (idea && !state.proposals.some((p) => p.kind === "found") && Rng.fromSeed(state.seed, `idea:${go.id}:${state.week}`).chance(0.35)) {
     state.proposals.push({ ...idea, id: `prop${state.nextId++}`, week: state.week, confidence: "medium" });
     say(`🚀 ${go.name}: ${(idea.title ?? "").toLowerCase()}? ${idea.note}`, "neutral");
@@ -230,7 +288,9 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   // The best-looking plan in each kind of business. Each kind is judged against its own
   // hurdle (a building yields less than a café but carries far less risk).
   const bestOf = new Map<ProposalKind, Candidate>();
+  let tooBig = false;
   for (const c of scout(state, go)) {
+    if (c.upfront > reach) { tooBig = true; continue; }
     const bias = estimateBias(state, go.id, c.key, def.error, miss);
     const est = Math.round(c.trueWeekly + bias * c.scale);
     if (est <= 0 || c.upfront <= 0) continue;
@@ -250,11 +310,15 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   for (const [k, c] of bestOf) {
     if (!best || open(k) < open(best.p.kind ?? "cafe") || (open(k) === open(best.p.kind ?? "cafe") && c.score > best.score)) best = c;
   }
-  if (!best) return;
+  if (!best) {
+    // Nothing the group can pay for: look again next week instead of bringing a dream.
+    if (tooBig) { go.tooBig = true; go.nextProposalWeek = state.week + 1; }
+    return;
+  }
   const p: Proposal = { ...best.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low" };
   state.proposals.push(p);
   go.recent = [...recent, p.kind ?? "cafe"].slice(-3);
-  say(`🚀 ${go.name} proposes: ${p.title}. Est. ${fmt(p.estWeeklyProfit)}/week once established.`, "neutral");
+  say(`🚀 ${go.name} proposes: ${p.title}. Est. ${fmt(p.estWeeklyProfit)}/week ${p.kind === "upgrade" ? "more" : "once established"}.`, "neutral");
 }
 
 /** What the group can put towards a proposal now (the paying company plus what the rest can move in). */

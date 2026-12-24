@@ -13,6 +13,8 @@ import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
 import { defaultLook, lookCost } from "./looks";
+import { BUILDERS, maxSeats } from "./refit";
+export { maxSeats };
 import { ensureLots } from "./lots";
 import { diningUpstream, closeRestaurant, foundDining, fundDining, hireChef, hireGm, openRestaurant, runRestaurants, setRestaurant } from "./restaurant";
 import { Rng, seedState } from "./rng";
@@ -165,7 +167,6 @@ export function fitoutCost(listing: Pick<Listing, "city" | "sizeM2">, f: Fitout)
 }
 
 export const depositFor = (rentPerWeek: Cents) => Math.round((rentPerWeek * 52 * DEPOSIT_MONTHS) / 12);
-export const maxSeats = (sizeM2: number) => Math.floor(sizeM2 * 0.6);
 
 /** Total cash needed to sign a lease and fit out (excluding opening stock). */
 export function openingCost(listing: Listing, f: Fitout) {
@@ -709,7 +710,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (p.kind === "found") return warn("Start the company from its page in the group menu.");
       const payer = p.payerId ?? state.mainCompanyId;
       // Money comes from wherever it sits in the group: subsidiaries first, then the credit line.
-      const err = raiseCash(state, payer, Math.round(p.upfront * 1.02));
+      const err = raiseCash(state, payer, Math.round(p.upfront * 1.02)) && raiseCash(state, payer, p.upfront);
       if (err && (state.entities[payer]?.ledger.cash ?? 0) < p.upfront) return warn(err);
       let done = false;
       const kind = p.kind ?? "cafe";
@@ -725,6 +726,11 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         applyDecision(state, { type: "openShop", listingId, name: "", fitout: p.fitout }, warn, news);
         done = Object.keys(state.shops).length > before;
         if (kind === "city") done = true;
+      } else if (kind === "upgrade" && p.upgrades) {
+        const busy = p.upgrades.find((u) => state.modifiers.some((m) => m.shopId === u.shopId && m.label === BUILDERS));
+        if (busy) return warn(`The builders are still at work at ${state.shops[busy.shopId]!.name}. Try again next week.`);
+        for (const { shopId, machine, decor, seats } of p.upgrades) applyDecision(state, { type: "refitShop", shopId, machine, decor, seats }, warn, news);
+        done = true;
       } else if (kind === "restaurant" && p.restaurant) {
         const before = Object.keys(state.restaurants ?? {}).length;
         applyDecision(state, { type: "openRestaurant", listingId: p.listingId, name: "", ...p.restaurant } as Decision, warn, news);

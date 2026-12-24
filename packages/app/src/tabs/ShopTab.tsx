@@ -9,6 +9,7 @@ import { MachineGrid } from "../components/StylePicker";
 import { artUrl } from "../ui/Art";
 import { useTheme } from "../lib/settings";
 import { Icon } from "../ui/Icon";
+import { RoomWorks } from "../components/RoomWorks";
 import { ShopHealth } from "../components/ShopHealth";
 
 export function ShopTab({ shopId }: { shopId?: string } = {}) {
@@ -115,6 +116,7 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
         <div className="row between small"><span className="muted">Inside</span><span>{insideStyle(look.inside).label}, {DECOR[shop.decor].label.toLowerCase()}</span></div>
         <div className="row between small"><span className="muted">Room</span><span>{shop.seats} seats · {shop.sizeM2} m²</span></div>
         <button className="btn ghost" onClick={() => { setSwap(!swap); setMachine(null); }}>{swap ? "Keep this machine" : "Get another machine"}</button>
+        {isOpen && <RoomWorks key={shop.id} shop={shop} />}
       </div>
       {swap && <><MachineGrid value={wanted} now={shop.machine} price={machinePrice} onPick={setMachine} />
         <button className="btn primary" disabled={wanted === shop.machine} onClick={() => { if (act({ type: "upgradeMachine", shopId: shop.id, tier: wanted })) { setSwap(false); setMachine(null); } }}>{wanted === shop.machine ? "Choose a machine" : `Install the ${MACHINES[wanted].label} · ${usd0(machinePrice(wanted))}`}</button></>}
