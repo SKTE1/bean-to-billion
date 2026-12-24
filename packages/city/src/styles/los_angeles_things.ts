@@ -4,7 +4,7 @@ import { curve, disc, flag, hull } from "../monuments/shapes";
 
 /** What only Los Angeles has: palms, dry hills, the beach, freeways on pillars, film studios and roadside fun. */
 
-export const WHITE = "#fdf6e6", WARM = "#ffdf9f", STEEL = "#dfe5ea", TEAL = "#3fa3a6", CORAL = "#ee7a62", SUN = "#f5bd4f", ROAD = "#a29c98", CONCRETE = "#e4dac8";
+export const WHITE = "#fdf6e6", WARM = "#ffdf9f", STEEL = "#f1f3f2", TEAL = "#3fa3a6", CORAL = "#ee7a62", SUN = "#f5bd4f", ROAD = "#a29c98", CONCRETE = "#e4dac8";
 const PALM: [string, string] = ["#5b8f4a", "#a9c96b"], SCRUB: [string, string] = ["#6f8a4c", "#a7b566"];
 const ring = (r: number, n: number, turn = 0): P2[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + turn; return [Math.cos(a) * r, Math.sin(a) * r]; });
 const rnd = (seed: number, k: number): number => { const s = Math.sin(seed * 91.7 + k * 37.3) * 43758.5453; return s - Math.floor(s); };
@@ -12,7 +12,7 @@ type Draw = (b: MeshBuilder, p: Prop) => void;
 
 /** Fan palm: a very tall thin trunk with a small round head and a skirt of dry leaves. */
 export function fanPalm(b: MeshBuilder, x: number, y: number, z: number, s: number, seed: number): void {
-  const h = (2.15 + seed * 1.15) * s, lean = (rnd(seed, 1) - 0.5) * 0.26 * s, L = 0.3 * s + 0.17, n = 7;
+  const h = (2.15 + seed * 1.15) * s, lean = (rnd(seed, 1) - 0.5) * 0.26 * s, L = 0.32 * s + 0.2, n = 7;
   b.paint("#ab8a68", "plain").tube([[x, y, z], [x + lean * 0.35, y + h * 0.5, z], [x + lean, y + h, z]], 0.026 * s + 0.007, 3);
   b.paint("#b99a62", "leaf").cyl(x + lean, y + h - 0.2 * s, z, 0.075 * s, 0.18 * s, { r2: 0.03, seg: 4, cap: false });
   for (let i = 0; i < n; i++) {
@@ -37,19 +37,17 @@ export function mound(b: MeshBuilder, R: number, H: number, seed: number, foot: 
 /** Flat white house on a terrace with a pool, cut into the slope. The front is +z. */
 function hillVilla(b: MeshBuilder, s: number, seed: number): void {
   const wall = ["#fdf6e6", "#f6d9c0", "#f3e3bd", "#e9efe6"][Math.floor(seed * 3.99)]!;
-  b.push().scale(s); b.paint("#d9cbb0", "stone").box(0, -0.7, 0.1, 1.7, 0.74, 1.3, { top: { color: "#eadfc8", layer: "paving" } });
+  b.push().scale(s); b.paint("#d9cbb0", "stone").box(0, -0.7, 0.02, 1.6, 0.72, 1.14, { top: { color: "#eadfc8", layer: "paving" } });
   b.paint(wall, "los_angeles_modern").glow(0.1).box(-0.1, 0.04, -0.18, 1.2, 0.3, 0.6, { floors: 1, bay: 0.4 }); b.paint(WHITE, "plain").box(-0.1, 0.34, -0.14, 1.34, 0.05, 0.78, { foot: 0 });
   if (seed > 0.4) { b.paint(wall, "los_angeles_modern").box(-0.32, 0.39, -0.22, 0.66, 0.28, 0.46, { floors: 1, bay: 0.33 }); b.paint(seed > 0.7 ? "#cf6f4b" : WHITE, "plain").box(-0.32, 0.67, -0.2, 0.78, 0.045, 0.56, { foot: 0 }); }
   b.paint("#54c8d4", "plain").glow(0.45).box(0.18, 0.045, 0.46, 0.72, 0.012, 0.3, { foot: 0 }); b.pop();
 }
 const hill: Draw = (b, { s, seed }) => {
   const R = 4.4 * s, H = 2.3 * s ** 0.85 * (0.75 + seed * 0.45); mound(b, R, H, seed, "#a9b46c");
-  for (let i = 0; i < Math.round(13 * s * s) + 3; i++) { const a = rnd(seed, i) * 6.28, k = 0.2 + rnd(seed, i + 50) * 0.7, p = slope(R, H, seed, a, k); if (p[0] + p[2] > -R * 0.55) shrub(b, p[0], p[1] - 0.03, p[2], 0.13 + rnd(seed, i + 90) * 0.13, rnd(seed, i + 20)); }
+  for (let i = 0; i < Math.round(20 * s * s) + 4; i++) { const a = rnd(seed, i) * 6.28, k = 0.2 + rnd(seed, i + 50) * 0.7, p = slope(R, H, seed, a, k); if (p[0] + p[2] > -R * 0.55) shrub(b, p[0], p[1] - 0.03, p[2], 0.13 + rnd(seed, i + 90) * 0.2, rnd(seed, i + 20)); }
   if (s < 0.75) return;
-  // A lane winds up between the villas.
-  const a0 = -0.5 + seed * 0.5, way = curve(20, (t) => { const a = a0 + t * 2.5, p = slope(R, H, seed, a, 0.8 - 0.42 * t + 0.05 * Math.sin(t * 9)); return [p[0], p[1] - 0.015, p[2]]; });
-  b.paint(CONCRETE, "plain").tube(way, 0.075, 4);
-  const n = Math.min(4, Math.round(s * 2.3)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, a = a0 + t * 2.4, p = slope(R, H, seed, a, 0.62 - 0.36 * t + (i % 2 ? 0.2 : 0)); b.push().move(p[0], p[1] + 0.1, p[2]).turn(Math.PI / 4 + (rnd(seed, i) - 0.5) * 0.5); hillVilla(b, 0.8, rnd(seed, i + 7)); b.pop(); for (const d of [-0.75, 0.8]) { const q = slope(R, H, seed, a + d / R / 0.6, 0.62 - 0.36 * t + (i % 2 ? 0.2 : 0)); fanPalm(b, q[0], q[1], q[2], 0.42, rnd(seed, i * 3 + d)); } }
+  const a0 = -0.5 + seed * 0.5;
+  const n = Math.min(3, Math.round(s * 1.7 - seed * 0.8)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, a = a0 + t * 2.4, p = slope(R, H, seed, a, 0.62 - 0.36 * t + (i % 2 ? 0.2 : 0)); b.push().move(p[0], p[1] + 0.1, p[2]).turn(Math.PI / 4 + (rnd(seed, i) - 0.5) * 0.9).move(0, -0.05, -0.12); hillVilla(b, 0.62 + rnd(seed, i + 3) * 0.28, rnd(seed, i + 7)); b.pop(); for (const d of [-0.75, 0.8]) { const q = slope(R, H, seed, a + d / R / 0.6, 0.62 - 0.36 * t + (i % 2 ? 0.2 : 0)); fanPalm(b, q[0], q[1], q[2], 0.42, rnd(seed, i * 3 + d)); } }
 };
 /** White panels in a row on the slope, a coffee bean in the middle. */
 const signHill: Draw = (b, { s }) => {
@@ -57,7 +55,7 @@ const signHill: Draw = (b, { s }) => {
   const at = (x: number, z: number): number => { let k = 0.5; for (let i = 0; i < 6; i++) { const p = slope(R, H, seed, Math.atan2(z, x), k); k *= Math.hypot(x, z) / Math.hypot(p[0], p[2]); } return slope(R, H, seed, Math.atan2(z, x), k)[1]; };
   for (let i = 0; i < 9; i++) {
     const x = (i - 4) * 0.93, z = 2.3 - Math.abs(i - 4) * 0.1 + (i % 2) * 0.12, y = at(x, z) + 0.1, h = [1.02, 1.12, 0.98, 1.1, 1.2, 1.06, 1.14, 0.98, 1.08][i]!;
-    b.push().move(x, y, z).turn((i - 4) * 0.045); b.paint("#8d8577", "plain"); for (const k of [-0.24, 0.24]) b.beam([k, -0.35, -0.42], [k, h * 0.75, -0.05], 0.04).box(k, -0.3, -0.02, 0.05, 0.4, 0.05, { foot: 0 });
+    b.push().move(x, y, z).turn((i - 4) * 0.045).tilt(-0.3); b.paint("#8d8577", "plain"); for (const k of [-0.24, 0.24]) b.beam([k, -0.35, -0.42], [k, h * 0.75, -0.05], 0.04).box(k, -0.3, -0.02, 0.05, 0.4, 0.05, { foot: 0 });
     if (i !== 4) b.paint("#fffaf0", "plain").glow(0.55).box(0, 0, 0, 0.7, h, 0.09, { foot: 0 });
     else { b.push().move(0, h * 0.5, 0).tilt(0, -0.45); const o = curve(20, (t) => [Math.cos(t * 6.2832) * 0.42, Math.sin(t * 6.2832) * 0.6, 0]); b.paint("#fffaf0", "plain").glow(0.55); for (let k = 0; k < 20; k++) b.tri([0, 0, 0.05], [o[k]![0], o[k]![1], 0.05], [o[k + 1]![0], o[k + 1]![1], 0.05], [0, 0, 1, 0, 0, 1]); b.tube(o, 0.05, 5); b.paint("#8a5b40", "plain").tube(curve(8, (t) => [Math.sin(t * 6.28) * 0.09, -0.52 + t * 1.04, 0.07]), 0.035, 5); b.pop(); }
     b.pop();
@@ -167,8 +165,8 @@ export const THINGS: Partial<Record<PropKind, Draw>> = {
     const both = (rows: V3[][], u: number, v: number) => b.surface(rows, u, v).surface(rows.map((q) => [...q].reverse()), u, v);
     b.paint("#d5cbb8", "paving").cyl(0, 0, 0, 5.05, 0.04, { seg: 34 }); b.paint("#79b55b", "grass").glow(0.3).cyl(0, 0.03, 0, 3.0, 0.03, { seg: 32 }); b.paint("#8cc569", "plain").glow(0.3); for (const x of [-1.8, -0.6, 0.6, 1.8]) b.box(x, 0.062, 0.7, 0.6, 0.003, 3.6 - Math.abs(x) * 0.6, { foot: 0 });
     b.push().move(0, 0.066, -1.15).turn(Math.PI / 4); b.paint("#c98b5b", "plain").glow(0.3).box(0.45, 0, 0.45, 1.7, 0.006, 1.7, { foot: 0 }); b.paint("#8cc569", "plain").glow(0.3).box(0.45, 0.006, 0.45, 1.05, 0.005, 1.05, { foot: 0 }); b.paint("#c98b5b", "plain").glow(0.3).cyl(0.45, 0.01, 0.45, 0.17, 0.02, { seg: 12 }); b.paint(WHITE, "plain").glow(0.5); for (const [x, z] of [[-0.12, -0.12], [1.02, -0.12], [1.02, 1.02], [-0.12, 1.02]] as const) b.box(x, 0.01, z, 0.12, 0.02, 0.12, { foot: 0 }); b.pop();
-    b.paint(SUN, "plain").glow(0.22).surface([arc(3.0, 0.14), arc(3.65, 0.55)], 40, 5); b.paint(CORAL, "plain").glow(0.2).surface([arc(3.6, 0.85), arc(4.2, 1.35)], 40, 5); b.paint("#5fb0c4", "plain").glow(0.2).surface([arc(4.1, 1.65), arc(4.7, 2.2)], 40, 5);
-    b.paint(WHITE, "plain").glow(0.35); both([arc(3.02, 0.03), arc(3.0, 0.16)], 1, 1); both([arc(3.62, 0.55), arc(3.6, 0.87)], 1, 1); both([arc(4.18, 1.35), arc(4.1, 1.67)], 1, 1); both([arc(4.86, 2.2), arc(4.2, 2.5)], 44, 1); b.paint(CONCRETE, "win_wide").glow(0.15).surface([arc(4.9, 0.04), arc(4.86, 2.25)], 38, 4);
+    b.paint(SUN, "stripes").glow(0.22); both([arc(3.0, 0.14), arc(3.65, 0.6)], 26, 1); b.paint(CORAL, "stripes").glow(0.2); both([arc(3.6, 0.85), arc(4.2, 1.4)], 30, 1); b.paint("#5fb0c4", "stripes").glow(0.2); both([arc(4.1, 1.65), arc(4.7, 2.2)], 34, 1);
+    b.paint(WHITE, "plain").glow(0.35); both([arc(3.02, 0.03), arc(3.0, 0.16)], 1, 1); both([arc(3.62, 0.55), arc(3.6, 0.87)], 1, 1); both([arc(4.18, 1.35), arc(4.1, 1.67)], 1, 1); both([arc(4.9, 2.2), arc(4.5, 2.42)], 44, 1); b.paint(CONCRETE, "win_wide").glow(0.15).surface([arc(4.9, 0.04), arc(4.86, 2.25)], 38, 4);
     for (const a of [2.35, 3.5, 4.71, 5.9, 7.07]) { const x = Math.cos(a) * 4.8, z = Math.sin(a) * 4.62; b.paint("#e6ebea", "plain").glow(0.2).box(x, 0, z, 0.09, 3.3, 0.09, { foot: 0 }); b.push().move(x, 3.2, z).turn(Math.atan2(-x, -z)).paint("#fff6dc", "plain").glow(1).box(0, 0, 0, 0.8, 0.36, 0.07, { foot: 0 }).pop(); }
     for (const s of [-1, 1]) { b.push().move(s * 2, 0, 3.6).turn(s * 0.45); b.paint("#4a5a63", "plain"); for (const x of [-0.5, 0.5]) b.box(x, 0, -0.1, 0.06, 0.7, 0.06, { foot: 0 }); b.move(0, 0.55, 0).turn(Math.PI); board(b, 1.5, 0.7, s > 0 ? 0.6 : 0.1); b.pop(); }
     for (let i = 0; i < 9; i++) { const a = 1.0 + i * 0.145; if (i !== 4) fanPalm(b, Math.cos(a) * 4.5, 0.03, Math.sin(a) * 4.4, 0.72, rnd(8, i)); }
@@ -178,9 +176,10 @@ export const THINGS: Partial<Record<PropKind, Draw>> = {
     b.paint("#eddfc4", "paving").prism(ring(1, 30).map(([x, z]) => [x * 2.75, z * 2.6]), 0, 0.09); b.paint("#f0dcb8", "stone").glow(0.15).box(0.1, 0.09, -0.1, 3, 0.7, 2.4, { top: { color: "#e8d8b6", layer: "paving" } }); b.paint(STEEL, "los_angeles_steel").glow(0.12).box(0, 0.79, -0.45, 1.7, 1.15, 1.3, { taper: 0.86, foot: 0 }).box(0.55, 0.79, 0.15, 1.3, 0.7, 1, { taper: 0.9, foot: 0 }).box(-0.85, 0.79, 0.2, 0.9, 0.55, 0.9, { taper: 0.9, foot: 0 });
     const sail = (x: number, z: number, turn: number, w: number, h: number, lean: number, belly: number, rise: number, y = 0.09) => {
       b.push().move(x, y, z).turn(turn); const R = 5, C = 9, rows: V3[][] = Array.from({ length: R + 1 }, (_, j) => { const t = j / R; return Array.from({ length: C + 1 }, (_, i) => { const s = (i / C) * 2 - 1; return [s * (w / 2) * (0.82 + 0.3 * t * t), t * h * (1 + rise * s + 0.1 * Math.sin(s * 3)), belly * (1 - s * s) * (0.35 + 0.9 * t) + lean * t * t + 0.1 * Math.sin(s * 4 + t * 2)] as V3; }); });
-      b.paint(STEEL, "los_angeles_steel").glow(0.24).surface(rows, w * 2.2, h * 2); b.paint("#b9c6d0", "los_angeles_steel").glow(0.12).surface(rows.map((q) => [...q].reverse()), w * 2.2, h * 2); b.paint("#f8fafa", "plain").glow(0.5).tube(rows[R]!, 0.022, 4); b.pop();
+      b.paint(STEEL, "los_angeles_steel").glow(0.24).surface(rows, w * 2.2, h * 2); b.paint("#d3dce2", "los_angeles_steel").glow(0.12).surface(rows.map((q) => [...q].reverse()), w * 2.2, h * 2); b.paint("#f8fafa", "plain").glow(0.5).tube(rows[R]!, 0.022, 4); b.pop();
     };
-    sail(-1.15, 0.75, 0.05, 1.7, 1.75, 0.45, 0.32, -0.3); sail(0.35, 1.0, 0.25, 1.5, 2.25, 0.5, 0.4, 0.28); sail(1.45, 0.45, 0.95, 1.6, 1.65, 0.42, 0.35, 0.24); sail(1.45, -0.85, 1.45, 1.7, 2.3, 0.4, 0.36, 0.3); sail(-1.75, -0.2, -0.4, 1.4, 2.1, 0.25, 0.25, 0.25); sail(0.2, 0.1, 0.4, 1.7, 2.35, 0.35, 0.4, -0.25, 0.79); sail(-0.6, -0.55, -0.1, 1.9, 2.75, 0.3, 0.4, 0.22, 0.79); sail(0.8, -0.8, 0.8, 1.5, 2.6, 0.3, 0.3, -0.2, 0.79);
+    sail(-0.55, -0.7, 0.15, 2.5, 2.5, 0.35, 0.5, 0.2, 0.6); sail(1.0, -0.85, 0.95, 2.0, 2.2, 0.35, 0.45, -0.22, 0.6);
+    sail(-1.35, 0.55, -0.12, 1.9, 1.55, 0.4, 0.4, 0.3); sail(0.55, 0.85, 0.3, 2.0, 1.95, 0.45, 0.5, -0.24); sail(1.65, 0.1, 1.15, 1.9, 1.5, 0.4, 0.42, 0.26); sail(1.45, -1.35, 1.6, 1.6, 1.8, 0.35, 0.36, -0.2);
     b.paint("#ffdf9f", "los_angeles_modern").glow(0.9).box(-0.4, 0.09, 1.28, 1.3, 0.5, 0.35, { floors: 1, bay: 0.33 }); for (let i = 0; i < 4; i++) b.paint("#eadbbd", "plain").box(-0.4, 0, 2.75 - i * 0.13, 1.8, 0.035 + i * 0.02, 0.14, { foot: 0 }); for (const [x, z] of [[-1.9, 1.35], [1.75, 1.55], [2.35, -0.1], [-2.35, 0.7]] as const) fanPalm(b, x, 0.08, z, 0.55, Math.abs(x * z) % 1);
   },
   /** Round tower like a stack of records with a needle on top (3 × 3 units). */

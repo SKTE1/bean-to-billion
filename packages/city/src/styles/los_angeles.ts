@@ -3,19 +3,19 @@ import { CORAL, SUN, TEAL, THINGS, WHITE, board, burst } from "./los_angeles_thi
 import { darken, lighten } from "../mesh";
 
 /** Los Angeles: pastel stucco and flat white roofs, blue pools, tall thin palms, dry golden hills, warm light with a trace of haze. */
-const PASTEL = ["#fbeed6", "#f8cdb4", "#f7e0a8", "#bfe0d6", "#f3b7a6", "#fdf3e0", "#c3d9ea", "#f6d3c8", "#e2dcc0"];
+const PASTEL = ["#fbeed6", "#f6b393", "#f6d07e", "#9fd6c6", "#ef9d8c", "#fdf3e0", "#a5cbe6", "#f3b9b4", "#d8dca6", "#c9b6de"];
 
 export const los_angeles: CityStyle = {
   looks: {
-    old_town: { walls: [...PASTEL, "#ef9f86", "#8fcac4", "#f5c766"], windows: ["los_angeles_deco", "los_angeles_stucco", "los_angeles_modern", "los_angeles_deco"], ground: ["los_angeles_shop", "los_angeles_shop", "doors", "los_angeles_modern"], roof: { flat: 6, terrace: 3, hip: 1.4 } },
-    shopping: { walls: ["#fdf3e0", "#f8cdb4", "#bfe0d6", "#f7e0a8", "#f3b7a6", "#fbeed6"], windows: ["los_angeles_deco", "los_angeles_deco", "los_angeles_stucco", "los_angeles_modern"], ground: ["los_angeles_shop"], roof: { flat: 7, terrace: 3, hip: 0.8 } },
-    business: { walls: ["#fbeed6", "#eee6d6", "#dfe6e2", "#f3dcc0"], windows: ["los_angeles_modern", "bands", "los_angeles_deco"], ground: ["los_angeles_shop", "arcade"], roof: { flat: 7, terrace: 2 } },
-    university: { walls: ["#d99b78", "#e3b08c", "#f3dcb8", "#cf8d6c", "#fbeed6"], windows: ["los_angeles_stucco", "win_arch"], ground: ["arcade", "doors"], roof: { hip: 6, gable: 2, flat: 2 } },
+    old_town: { walls: [...PASTEL, "#ec8a70", "#74c2bb", "#f3bb4e"], windows: ["los_angeles_deco", "los_angeles_stucco", "los_angeles_modern", "los_angeles_deco"], ground: ["los_angeles_shop", "los_angeles_shop", "doors", "los_angeles_modern"], roof: { flat: 6, terrace: 3, hip: 1.4 } },
+    shopping: { walls: ["#fdf3e0", "#f6b393", "#9fd6c6", "#f6d07e", "#ef9d8c", "#fbeed6", "#a5cbe6"], windows: ["los_angeles_deco", "los_angeles_deco", "los_angeles_stucco", "los_angeles_modern"], ground: ["los_angeles_shop"], roof: { flat: 7, terrace: 3, hip: 0.8 } },
+    business: { walls: ["#fbeed6", "#f3c9a4", "#bcdcd6", "#f3dcc0"], windows: ["los_angeles_modern", "bands", "los_angeles_deco"], ground: ["los_angeles_shop", "arcade"], roof: { flat: 7, terrace: 2 } },
+    university: { walls: ["#d99b78", "#e3b08c", "#f3dcb8", "#cf8d6c", "#fbeed6"], windows: ["los_angeles_stucco", "win_arch"], ground: ["arcade", "doors"], roof: { hip: 5, gable: 1, flat: 4 } },
     residential: { walls: PASTEL, windows: ["los_angeles_modern", "los_angeles_stucco", "los_angeles_modern"], ground: ["doors"], roof: { flat: 6, hip: 4, gable: 0.8 } },
   },
   roofs: ["#d9774f", "#cf6a45", "#e08a60", "#c9653f"],
   roofLayer: "tiles",
-  flats: ["#f4ecdc", "#ece2d0", "#f7f0e2", "#e3dccd", "#efe0ca"],
+  flats: ["#f6eedd", "#eccdb2", "#f7f0e2", "#cfdcd0", "#f0dcae", "#e6bda6", "#e9e1d2"],
   towers: { layers: ["glass", "glass_dark", "bands", "grid", "glass_warm"], walls: ["#dcebee", "#f0e3cc", "#c5dfe6", "#ead2b4", "#e9ece6"], crowns: [WHITE, "#efe0c4", "#dfe9ea"] },
   trim: WHITE,
   accents: [CORAL, TEAL, SUN, "#e4688c", "#5a9fc4", "#8a70b4"],

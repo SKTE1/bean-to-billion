@@ -177,23 +177,45 @@ function marina(d: PlanDraft): void {
   put(d, "x_yacht", 47.8, 7, 0, 1.2);
 }
 
+/** Blocks that the freeway or the shore left half empty become parking lots with palms between the rows. */
+function parking(d: PlanDraft): void {
+  const areas = d.areas.map((a) => ({ poly: a.poly, box: polyBox(a.poly) })), curves = d.roads.filter((r) => r.kind !== "street" && r.kind !== "avenue");
+  for (const k of d.blocks) {
+    if (k.pattern === "park" || k.pattern === "plaza" || k.district === "residential" || k.z > -0.5 && k.x > -36 && k.x < 16) continue;
+    const here = d.lots.filter((l) => Math.abs(l.x - k.x) < k.w / 2 && Math.abs(l.z - k.z) < k.d / 2); let built = 0; for (const l of here) built += l.w * l.d;
+    if (built > k.w * k.d * 0.36) continue;
+    const near = curves.filter((r) => lineDist(k.x, k.z, r.pts) < 8), spots: Vec[] = [];
+    for (let z = k.z - k.d / 2 + 0.75; z < k.z + k.d / 2 - 0.5; z += 1.15) for (let x = k.x - k.w / 2 + 0.6; x < k.x + k.w / 2 - 0.4; x += 0.44) {
+      if (d.shore(x, z) < 1 || here.some((l) => Math.abs(l.x - x) < l.w / 2 + 0.35 && Math.abs(l.z - z) < l.d / 2 + 0.5) || near.some((r) => lineDist(x, z, r.pts) < r.width / 2 + 0.75) || areas.some((a) => x > a.box.x0 - 0.3 && x < a.box.x1 + 0.3 && z > a.box.z0 - 0.3 && z < a.box.z1 + 0.3 && inside(x, z, a.poly)) || d.props.some((p) => p.kind.startsWith("x_") && p.kind !== "x_deck" && Math.hypot(p.x - x, p.z - z) < 2.9)) continue;
+      spots.push([x, z]);
+    }
+    if (spots.length < 14) continue;
+    k.ground = "asphalt"; keepOnly(d.props, (p) => p.kind !== "bush" && p.kind !== "tree" || Math.abs(p.x - k.x) > k.w / 2 || Math.abs(p.z - k.z) > k.d / 2);
+    spots.forEach(([x, z], i) => { const q = hash2(Math.round(x * 31), Math.round(z * 37)); if (i % 7 === 3) put(d, "palm", x, z, 0, 0.8); else if (i % 7 !== 2 && i % 7 !== 4 && q < 0.66) put(d, "car", x, z, 0, 1); });
+  }
+}
+
 function finish(d: PlanDraft): void {
+  // Low plain halls become small blocks of shops.
+  for (const l of d.lots) if (l.form === "hall" && l.seed < 0.86) { l.form = "block"; l.floors = l.seed < 0.45 ? 1 : 2; }
   skyline(d); canals(d); freeways(d); hills(d); studio(d); stadium(d); marina(d);
   sight(d, "x_concert", 11.6, -17.2, 2.75, 0);
-  instead(d, "x_disc", 11.4, -24.4, 2.4); instead(d, "x_crown", -4.6, -24.6, 2.4); instead(d, "x_steptower", 3.4, -17, 2.4); instead(d, "x_theatre", -14, -3.4, 2.3); instead(d, "x_space", 40, -14, 2.4);
+  instead(d, "x_disc", 11.4, -24.4, 2.4); instead(d, "x_crown", -6.4, -17, 2.2); instead(d, "x_steptower", -1, -17, 2.2); instead(d, "x_theatre", -14, -3.4, 2.3); instead(d, "x_space", 40, -14, 2.4);
   for (const [x, z] of [[-54, 6], [30, -39], [34, -10]] as const) instead(d, "x_diner", x, z, 2.2);
   for (const [x, z] of [[62, -10], [64.6, -9.4], [66.4, -11.6]] as const) sight(d, "x_pump", x, z, 0.7, 0.4 + z);
   bridgeGaps(d, 2.6);
   onBeach(d); pools(d); palms(d);
+  { const p = d.landmarks.length ? d.areas.find((a) => a.name === "Lake park") : undefined; if (p) { const b = polyBox(p.poly), x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; put(d, i % 3 ? "palm" : "tree", x + Math.cos(a) * (b.x1 - b.x0) * 0.43, z + Math.sin(a) * (b.z1 - b.z0) * 0.43, 0, 0.95); } put(d, "x_duckboat", 26.6, -17.2, 0.6, 0.9); put(d, "x_duckboat", 27.6, -16.7, 2.2, 0.9); } }
+  parking(d);
   for (const k of d.blocks) if (k.ground === "paving" && k.district !== "business") { let built = 0; for (const l of d.lots) if (Math.abs(l.x - k.x) < k.w / 2 && Math.abs(l.z - k.z) < k.d / 2) built += l.w * l.d; if (built < k.w * k.d * 0.34) k.ground = "lawn"; }
-  fillGaps(d, { green: ["palm", "bush", "tree", "bush", "palm", "tree"], paved: ["palm", "bush", "bench", "palm", "tree"], chance: 0.55 });
+  fillGaps(d, { green: ["palm", "bush", "tree", "bush", "palm", "tree"], paved: ["palm", "bush", "bench", "palm", "tree"], chance: 0.72 });
 }
 
 export const los_angeles: CitySpec = {
   city: "los_angeles",
   seed: 7109,
   w: 124, h: 134,
-  start: [-2.4, -4.6],
+  start: [-1.6, -6],
   grid: { x: [6, 7.4], z: [5, 6.2], street: 1.1, avenueEvery: 3, avenue: 2, offset: [7.5, -7] },
   water: [
     { kind: "sea", poly: smooth(line([...COAST, [100, 110], [-78, 110]]), false, 5), smooth: false },
@@ -204,8 +226,8 @@ export const los_angeles: CitySpec = {
   zones: [
     { district: "business", at: g(-0.5, -21), r: 0.95, floors: [8, 24], mix: { towers: 9, plaza: 0.5, plots: 0.4 } },
     { district: "business", at: g(38, -19), r: 1.55, floors: [2, 4], mix: { perimeter: 6, plots: 1.5, rows: 3 } },
-    { district: "old_town", at: g(0, -3), r: 1.05, floors: [1, 2], mix: { perimeter: 8, plots: 0.5, plaza: 0.3 } },
-    { district: "old_town", at: g(30, 0), r: 1.75, floors: [1, 2], mix: { perimeter: 7, plots: 0.7, garden: 1.5, plaza: 0.3 } },
+    { district: "old_town", at: g(0, -3), r: 1.05, floors: [1, 3], mix: { perimeter: 9, plaza: 0.2 } },
+    { district: "old_town", at: g(30, 0), r: 1.75, floors: [1, 2], mix: { perimeter: 9, garden: 0.8, plaza: 0.3 } },
     { district: "shopping", at: g(-14, -2), r: 0.8, floors: [1, 3], mix: { perimeter: 7, plots: 0.7, plaza: 0.4 } },
     { district: "shopping", at: g(-46, 0), r: 1.05, floors: [1, 3], mix: { perimeter: 6, plots: 1, plaza: 0.5, mall: 0.5 } },
     { district: "shopping", at: g(56, -8), r: 1.1, floors: [1, 3], mix: { perimeter: 6, plots: 1, plaza: 0.4, mall: 0.5 } },
