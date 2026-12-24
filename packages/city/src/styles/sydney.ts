@@ -1,18 +1,18 @@
 import type { Prop, PropKind } from "@b2b/plan";
-import { darken, lighten, mix, type MeshBuilder, type P2, type V3 } from "../mesh";
+import { mix, type MeshBuilder, type P2, type V3 } from "../mesh";
 import { curve, flag, hull } from "../monuments/shapes";
 import type { CityStyle } from "./types";
 
 /** Sydney: golden sandstone, white iron lace, red tile roofs in gardens, blue glass, deep blue water, jacaranda and eucalyptus. */
 
-const SAND = "#e6c48c", CREAM = "#fbf3df", LACE = "#f6f0e2", WARM = "#ffdf9f", TIN = "#9fb0ad", FERRY = "#2f7a55", BUFF = "#f3dfa6", GLASS = "#a9cfe0", BRICK = "#b7684f";
+const SAND = "#e6c48c", CREAM = "#fbf3df", LACE = "#f6f0e2", WARM = "#ffdf9f", TIN = "#9fb0ad", FERRY = "#2f7a55", BUFF = "#f3dfa6", BRICK = "#b7684f";
 const GUM: [string, string] = ["#5d8a5e", "#a9c489"], JACARANDA: [string, string] = ["#8a68b8", "#c9a9e6"];
 
 const ring = (r: number, n: number, turn = 0): P2[] => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + turn; return [Math.cos(a) * r, Math.sin(a) * r]; });
 /** Loose crown of leaves in few triangles. */
 function crown(b: MeshBuilder, x: number, y: number, z: number, r: number, c: [string, string], flatness = 0.72): void {
   const at = (a: number): P2 => [Math.cos(a) * r, Math.sin(a) * r * flatness];
-  b.soft(x, y, z).paint("#ffffff", "leaf").sway(0.8).lathe(x, y, z, [at(-1.2), at(-0.15), at(0.7), [0.004, r * flatness]], 7, 1, 1, [mix(c[0], c[1], 0.02), mix(c[0], c[1], 0.35), mix(c[0], c[1], 0.8), c[1]]).soft();
+  b.soft(x, y, z).paint("#ffffff", "leaf").sway(0.8).lathe(x, y, z, [at(-1.1), at(0.05), at(0.8), [0.004, r * flatness]], 6, 1, 1, [mix(c[0], c[1], 0.02), mix(c[0], c[1], 0.35), mix(c[0], c[1], 0.8), c[1]]).soft();
 }
 /** Little boat of the harbour fleet: green hull, cream decks, one funnel. */
 function ferry(b: MeshBuilder, s: number): void {
@@ -34,8 +34,8 @@ const skin = (b: MeshBuilder, rows: readonly (readonly P2[])[], ys: readonly num
 const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: Prop) => void>> = {
   /** Eucalyptus: pale forked trunk, open grey-green clouds of leaves. */
   tree: (b, { s, seed }) => {
-    const c: [string, string] = seed > 0.7 ? ["#3f7d50", "#8dbb68"] : GUM; b.paint("#d9c8b0", "plain").cyl(0, 0, 0, 0.04 * s, 0.62 * s, { seg: 4, cap: false });
-    crown(b, 0.02, 0.74 * s, 0, 0.34 * s, c); crown(b, 0.2 * s, 0.58 * s, 0.14 * s, 0.22 * s, c); if (seed > 0.35) crown(b, -0.12 * s, 0.98 * s, 0.04, 0.2 * s, c);
+    const c: [string, string] = seed > 0.7 ? ["#3f7d50", "#8dbb68"] : GUM; b.paint("#d9c8b0", "plain").cyl(0, 0, 0, 0.04 * s, 0.62 * s, { seg: 3, cap: false });
+    crown(b, 0.02, 0.74 * s, 0, 0.34 * s, c); if (seed > 0.3) crown(b, 0.2 * s, 0.58 * s, 0.14 * s, 0.22 * s, c); if (seed > 0.86) crown(b, -0.12 * s, 0.98 * s, 0.04, 0.2 * s, c);
   },
   /** Jacaranda: a wide purple umbrella and a carpet of petals. */
   tree2: (b, { s }) => {
@@ -63,13 +63,13 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: Prop) => void>> = {
     b.paint("#b59a72", "stone").lathe(0, -0.1, 0, [[2.1, 0], [1.85, 0.16], [1.6, 0.26]], 11); b.paint("#d9c295", "paving").cyl(0, 0.1, 0, 1.62, 0.07, { seg: 11 });
     b.paint(SAND, "stone").glow(0.3).box(-0.35, 0.16, -0.1, 1.9, 0.5, 0.7); b.paint("#d9b577", "stone").glow(0.38).cyl(0.75, 0.16, 0, 0.62, 1.02, { r2: 0.54, seg: 14 }); b.paint(CREAM, "plain").glow(0.3).cyl(0.75, 1.18, 0, 0.6, 0.12, { seg: 14, capColor: "#cdb68c" });
     b.paint("#5b4a3c", "plain"); for (const [x, z] of ring(0.585, 8, 0.2)) b.box(0.75 + x, 0.75, z, 0.09, 0.14, 0.09, { foot: 0 }); b.paint(WARM, "plain").glow(1); for (let i = 0; i < 3; i++) b.box(-1.05 + i * 0.45, 0.32, 0.26, 0.12, 0.18, 0.02, { foot: 0 });
-    flag(b, 0.75, 1.25, 0, 0.75, 0.42, ["#2f5fa8", "#f7f2e4", "#2f5fa8"]); for (const [x, z] of [[-1.2, 0.6], [-0.7, 0.9]] as const) crown(b, x, 0.5, z, 0.2, GUM); b.paint(WARM, "plain").glow(1).box(1.2, 0.17, 0.95, 0.07, 0.24, 0.07, { foot: 0 });
+    flag(b, 0.75, 1.25, 0, 0.75, 0.42, ["#3f9ac4", "#f7f2e4"]); for (const [x, z] of [[-1.2, 0.6], [-0.7, 0.9]] as const) crown(b, x, 0.5, z, 0.2, GUM); b.paint(WARM, "plain").glow(1).box(1.2, 0.17, 0.95, 0.07, 0.24, 0.07, { foot: 0 });
   },
   // ── Beach ──
   x_surf: (b, { s, seed }) => {
     // A curling line of foam, brighter at the crest, its ends running out into the sea.
     const n = 6, L = 1.15 * s, row = (o: number, y: number): V3[] => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * 2 - 1, k = 1 - t * t * 0.85; return [o * k + Math.sin(t * 3 + seed * 6) * 0.1, 0.012 + y * k, t * L]; });
-    const r = [row(-0.26, 0), row(-0.06, 0.05), row(0.08, 0.055), row(0.26, 0)];
+    const r = [row(-0.2, 0), row(-0.05, 0.045), row(0.05, 0.05), row(0.2, 0)];
     b.paint("#dff3f2", "plain").glow(0.12).surface(r, 1, 1, ["#8fd0d2", "#ffffff", "#f4fbf8", "#a9dcd9"]).surface(r.map((q) => [...q].reverse()), 1, 1, ["#8fd0d2", "#ffffff", "#f4fbf8", "#a9dcd9"]);
   },
   x_surfer: (b, { seed }) => { b.paint(["#f0b93e", "#ea6a4c", "#f7f2e4"][Math.floor(seed * 3)]!, "plain").box(0, 0.05, 0, 0.09, 0.02, 0.42, { foot: 0 }); b.paint("#2f3a4a", "plain").box(0, 0.07, 0, 0.05, 0.1, 0.07, { foot: 0 }); b.paint("#d9a27f", "plain").box(0, 0.17, 0, 0.13, 0.05, 0.05, { foot: 0 }).box(0, 0.21, 0, 0.035, 0.04, 0.035, { foot: 0 }); },
@@ -102,15 +102,29 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: Prop) => void>> = {
   x_cathedral: (b) => {
     b.paint("#e6d6b8", "paving").prism([[-1.7, -2.4], [1.7, -2.4], [1.7, 2], [0.9, 2.7], [-0.9, 2.7], [-1.7, 2]], 0, 0.07); b.paint(SAND, "sydney_sandstone").glow(0.1).box(0, 0.07, -0.2, 1.9, 0.75, 4, { floors: 1, bay: 0.5 }).box(0, 0.07, -0.2, 1.05, 1.5, 4.1, { floors: 2, bay: 0.5 }).box(0, 0.07, -0.8, 2.7, 1.45, 0.95, { floors: 2, bay: 0.5 });
     b.paint("#8d9a9c", "slate").gable(0, 1.57, -0.2, 1.05, 4.1, 0.55, { axis: "z", over: 0.04, wall: SAND }).gable(0, 1.52, -0.8, 2.7, 0.95, 0.5, { axis: "x", over: 0.04, wall: SAND });
-    b.paint(SAND, "sydney_sandstone").glow(0.15).box(0, 1.5, -0.8, 0.72, 0.95, 0.72, { floors: 2, bay: 0.36 }); b.paint(CREAM, "plain").glow(0.3).box(0, 2.45, -0.8, 0.78, 0.06, 0.78, { foot: 0 }); for (const x of [-0.33, 0.33]) for (const z of [-1.13, -0.47]) b.cyl(x, 2.5, z, 0.05, 0.24, { r2: 0.005, seg: 4 });
+    b.paint(SAND, "sydney_sandstone").glow(0.15).box(0, 1.5, -0.8, 0.72, 0.95, 0.72, { floors: 2, bay: 0.36 }); b.paint(CREAM, "plain").glow(0.3).box(0, 2.45, -0.8, 0.78, 0.06, 0.78, { foot: 0 }); for (const x of [-0.33, 0.33]) for (const z of [-1.13, -0.47]) b.cyl(x, 2.5, z, 0.05, 0.24, { r2: 0.005, seg: 4 }); b.paint("#8d9a9c", "slate").hip(0, 2.51, -0.8, 0.6, 0.6, 0.42, { over: 0 });
     for (const s of [-1, 1]) { b.push().move(s * 0.68, 0, 1.8); b.paint(SAND, "sydney_sandstone").glow(0.2).box(0, 0.07, 0, 0.62, 2.1, 0.62, { floors: 4, bay: 0.31 }); b.paint(CREAM, "plain").glow(0.3).box(0, 2.17, 0, 0.68, 0.06, 0.68, { foot: 0 }); b.paint("#d8b880", "stone").glow(0.3).cyl(0, 2.23, 0, 0.3, 1.5, { r2: 0.01, seg: 8 }); for (const x of [-0.26, 0.26]) for (const z of [-0.26, 0.26]) b.cyl(x, 2.23, z, 0.05, 0.3, { r2: 0.005, seg: 4 }); b.pop(); }
     b.paint(WARM, "plain").glow(1).cyl(0, 0.07, 1.86, 0.18, 0.5, { seg: 8 }); b.push().move(0, 1.25, 1.87).tilt(Math.PI / 2).paint("#f0b77a", "plain").glow(1).cyl(0, 0, 0, 0.27, 0.03, { seg: 14 }).pop(); for (let i = 0; i < 3; i++) b.paint("#efe0c2", "plain").box(0, 0, 2.2 + i * 0.13, 1.5, 0.16 - i * 0.045, 0.15, { foot: 0 });
   },
   /** The long sandstone market hall with green copper domes (3 × 3 units, scaled to its lot). */
   x_market: (b, { s }) => {
     b.scale(s); b.paint(SAND, "arcade").glow(0.1).box(0, 0, 0, 2.7, 0.42, 2.7, { floors: 1, bay: 0.4 }); b.paint(SAND, "sydney_sandstone").glow(0.08).box(0, 0.42, 0, 2.6, 0.9, 2.6, { floors: 3, bay: 0.4 }); b.paint(CREAM, "plain").glow(0.2).box(0, 0.42, 0, 2.74, 0.05, 2.74, { foot: 0 }).box(0, 1.32, 0, 2.72, 0.09, 2.72, { foot: 0, top: { color: "#cdd3cf", layer: "metal" } });
-    b.paint("#cfe4e6", "glass").glow(0.7).gable(0, 1.4, 0, 0.9, 2.4, 0.4, { axis: "z", over: 0 }); const dome = (x: number, z: number, r: number, y: number) => { b.paint(SAND, "sydney_sandstone").glow(0.3).cyl(x, y, z, r * 0.95, r * 0.8, { seg: 10, floors: 1, bays: 8 }); b.paint("#6fae97", "metal").glow(0.3).dome(x, y + r * 0.8, z, r, r * 1.1, 14, 4); b.paint(CREAM, "plain").glow(0.8).cyl(x, y + r * 1.86, z, r * 0.16, r * 0.4, { seg: 7 }); };
+    b.paint("#cfe4e6", "glass").glow(0.3).gable(0, 1.4, 0, 0.9, 2.4, 0.4, { axis: "z", over: 0 }); const dome = (x: number, z: number, r: number, y: number) => { b.paint(SAND, "sydney_sandstone").glow(0.3).cyl(x, y, z, r * 0.95, r * 0.8, { seg: 10, floors: 1, bays: 8 }); b.paint("#6fae97", "metal").glow(0.3).dome(x, y + r * 0.8, z, r, r * 1.1, 14, 4); b.paint(CREAM, "plain").glow(0.8).cyl(x, y + r * 1.86, z, r * 0.16, r * 0.4, { seg: 7 }); };
     dome(0, 0, 0.62, 1.4); for (const x of [-1.1, 1.1]) for (const z of [-1.1, 1.1]) dome(x, z, 0.24, 1.4); b.paint("#d9583f", "stripes").awning(0, 0.4, 1.35, 2.3, 0.3, 0.1);
+  },
+  /** Cricket oval: striped grass, white fence, a pavilion and two sight screens (4 × 4 units). */
+  x_oval: (b, { s }) => {
+    b.scale(s); b.paint("#b9d98a", "plain").cyl(0, 0, 0, 1.95, 0.035, { seg: 30 }); b.paint("#a8cd78", "plain"); for (const x of [-1.2, -0.4, 0.4, 1.2]) { const l = Math.sqrt(1.85 ** 2 - (Math.abs(x) + 0.2) ** 2); b.box(x, 0.036, 0, 0.4, 0.004, 2 * l, { foot: 0 }); }
+    b.paint("#e6d3a0", "plain").box(0, 0.041, 0, 0.24, 0.006, 0.95, { foot: 0 }); b.paint("#fdf8ec", "plain").tube([...ring(1.93, 30), ring(1.93, 30)[0]!].map(([x, z]) => [x, 0.1, z] as V3), 0.02, 4); for (const z of [-1.75, 1.75]) b.box(0, 0.03, z, 0.5, 0.26, 0.03, { foot: 0 });
+    b.push().move(-1.5, 0, -1.5).turn(Math.PI / 4); b.paint("#fdf8ec", "arcade").box(0, 0, 0, 1.1, 0.36, 0.46, { floors: 1, bay: 0.27 }); b.paint("#d4694a", "tiles").hip(0, 0.36, 0, 1.1, 0.46, 0.26, { over: 0.1 }); b.pop();
+    b.paint("#fdf8ec", "plain"); for (const [x, z] of [[0.5, 0.6], [-0.7, 0.3], [0.9, -0.7], [-0.4, -0.9], [0.05, 0.35], [-0.05, -0.4]] as const) b.box(x, 0.04, z, 0.05, 0.12, 0.05, { foot: 0 });
+  },
+  /** Stadium by the big park: a white bowl with a floating roof ring and masts of light. */
+  x_stadium: (b) => {
+    const el = (k: number, n = 30): P2[] => ring(1, n).map(([x, z]) => [x * (2.05 + k), z * (1.65 + k)] as P2), o = (k: number, y: number): V3[] => [...el(k), el(k)[0]!].map(([x, z]) => [x, y, -z]);
+    b.paint("#e6d6b8", "paving").prism(el(0.75), 0, 0.03); b.paint("#efe4cc", "win_wide").glow(0.2).surface([o(0.5, 0.03), o(0.62, 0.85)], 26, 2); b.paint("#5b93b8", "plain").glow(0.1).surface([o(-0.35, 0.12), o(0.5, 0.8)].map((q) => q), 30, 6);
+    b.paint("#a9d27c", "plain").glow(0.35).flat(el(-0.35), 0.1); b.paint("#b9dd8c", "plain").glow(0.35); for (const x of [-1.05, -0.35, 0.35, 1.05]) b.box(x, 0.1, 0, 0.34, 0.004, 1.9, { foot: 0 }); b.paint("#fbf6ea", "plain").glow(0.4).surface([o(0.72, 0.98), o(0.1, 1.16)], 20, 1); b.surface([o(0.7, 0.88), o(0.72, 0.98)], 20, 1);
+    for (const [x, z] of [[-1.95, -1.5], [1.95, -1.5], [1.95, 1.5], [-1.95, 1.5]] as const) { b.paint("#e6ebea", "plain").glow(0.2).box(x, 0, z, 0.08, 2.1, 0.08, { foot: 0 }); b.paint("#fff6dc", "plain").glow(1).push().move(x, 2.1, z).turn(Math.atan2(-x, -z)).box(0, 0, 0, 0.5, 0.28, 0.06, { foot: 0 }).pop(); }
   },
   // ── Towers of the business quarter (3 × 3 units) ──
   /** Glass leaf that turns as it rises. */
@@ -130,14 +144,14 @@ const PROPS: Partial<Record<PropKind, (b: MeshBuilder, p: Prop) => void>> = {
   },
   /** Round white tower with deep ribs. */
   x_drum: (b, { s }) => {
-    b.scale(s); podium(b, 2.7, 2.7); const H = 8.2; b.paint("#e3eaea", "bands").cyl(0, 0.47, 0, 1.08, H, { seg: 22, floors: 29, bays: 22, cap: false }); b.paint(CREAM, "plain").glow(0.22); for (const [x, z] of ring(1.1, 20)) b.box(x, 0.47, z, 0.06, H, 0.06, { foot: 0 }); for (const y of [H * 0.5, H]) b.cyl(0, 0.4 + y, 0, 1.17, 0.18, { seg: 22, capColor: "#d9d2c2" }); b.paint(WARM, "plain").glow(1).cyl(0, 0.58 + H, 0, 0.8, 0.2, { seg: 18, capColor: "#cfd6d4" });
+    b.scale(s); podium(b, 2.7, 2.7); const H = 8.2; b.paint("#e3eaea", "bands").cyl(0, 0.47, 0, 1.08, H, { seg: 22, floors: 29, bays: 22, cap: false }); b.paint(CREAM, "plain").glow(0.22); for (const [x, z] of ring(1.1, 20)) b.box(x, 0.47, z, 0.06, H, 0.06, { foot: 0 }); for (const y of [H * 0.5, H]) b.cyl(0, 0.4 + y, 0, 1.17, 0.18, { seg: 22, capColor: "#d9d2c2" }); b.paint(WARM, "plain").glow(1).cyl(0, 0.58 + H, 0, 0.8, 0.2, { seg: 18, cap: false }); b.paint("#d9d2c2", "plain").cyl(0, 0.76 + H, 0, 0.84, 0.05, { seg: 18 });
   },
 };
 
 export const sydney: CityStyle = {
   looks: {
     // Terraces with iron lace, now and then a sandstone house.
-    old_town: { walls: ["#f3dcae", "#e9c38f", "#cfdcd6", "#f6ead2", "#e6b79c", "#c8d6c0", "#e3c48e", "#f0cfb4", "#b9cbd4"], windows: ["sydney_lace", "sydney_lace", "sydney_lace", "sydney_lace", "sydney_sandstone"], ground: ["sydney_door", "sydney_door", "sydney_door", "shopfront"], roof: { gable: 9, hip: 1 } },
+    old_town: { walls: ["#f3dcae", "#e9c38f", "#cfdcd6", "#f6ead2", "#e6b79c", "#c8d6c0", "#e3c48e", "#f0cfb4", "#b9cbd4"], windows: ["sydney_lace", "sydney_lace", "sydney_lace", "sydney_lace", "sydney_sandstone"], ground: ["sydney_door", "sydney_door", "sydney_door", "shopfront"], roof: { flat: 6, gable: 5 } },
     shopping: { walls: ["#e8c78f", "#f1dcb2", "#dfb98a", "#f6ead2", "#c97f61", "#d9cdb8"], windows: ["sydney_sandstone", "sydney_sandstone", "win_arch", "win_wide", "sydney_lace"], ground: ["shopfront"], roof: { flat: 5, terrace: 3, hip: 1.5 } },
     business: { walls: ["#e9cd98", "#f3e6cb", "#dfe6e4", "#e2b987", "#cfdadc"], windows: ["sydney_sandstone", "bands", "win_wide", "grid"], ground: ["shopfront", "arcade"], roof: { flat: 6, terrace: 2 } },
     university: { walls: ["#e6c48c", "#eacb98", "#dcb67c", "#f0dcb4", "#c98568"], windows: ["sydney_sandstone"], ground: ["arcade", "sydney_door"], roof: { gable: 6, hip: 3 } },
@@ -164,6 +178,8 @@ export const sydney: CityStyle = {
       // Balconies: a slab, a lace railing, slim posts and a curved tin roof, all across the front.
       const n = lot.floors, z = d / 2, out = 0.2; for (let f = 1; f < n; f++) { const y = 0.36 + (f - 1) * 0.3; b.paint(LACE, "plain").box(0, y - 0.03, z + out / 2, w * 0.96, 0.035, out, { foot: 0 }); b.paint("#5f7f78", "sydney_lace").quad([-w * 0.48, y + 0.005, z + out], [w * 0.48, y + 0.005, z + out], [w * 0.48, y + 0.1, z + out], [-w * 0.48, y + 0.1, z + out], [0, 0.03, Math.round(w / 0.4), 0.34]); }
       const y = 0.36 + (n - 1) * 0.3; if (n > 1) { b.paint(r.pick([TIN, "#c9d3ce", "#a86552", "#7f9b94"]), "stripes").quad([-w * 0.49, y - 0.09, z + out + 0.06], [w * 0.49, y - 0.09, z + out + 0.06], [w * 0.49, y + 0.02, z], [-w * 0.49, y + 0.02, z], [0, 0, Math.round(w * 4), 1]); b.paint(LACE, "plain"); for (const s of [-1, 1]) b.box(s * w * 0.47, 0, z + out, 0.028, y - 0.08, 0.028, { foot: 0 }); }
+      // A scalloped parapet hides the roof of every other house.
+      if (r.chance(0.5)) { b.paint(LACE, "plain").glow(0.05).box(0, h, z - 0.05, w * 0.98, 0.2, 0.08, { foot: 0 }); b.push().move(0, h + 0.2, z - 0.09).tilt(Math.PI / 2).cyl(0, 0, 0, Math.min(0.2, w * 0.28), 0.08, { seg: 8 }).pop(); }
       // Party walls with chimneys between the houses.
       b.paint(BRICK, "plain").box(w / 2 - 0.05, h, -d * 0.1, 0.1, 0.42, 0.34, { foot: 0 }); return;
     }
@@ -172,4 +188,3 @@ export const sydney: CityStyle = {
   props: PROPS,
   vehicles: [{ kind: "car", color: "#f3efe4", weight: 4 }, { kind: "car", color: "#3f86b4", weight: 2 }, { kind: "car", color: "#d9583f", weight: 1.5 }, { kind: "taxi", color: "#f3f1ea", weight: 1.5 }, { kind: "bus", color: "#58aee0", weight: 1.3 }, { kind: "van", color: "#dfe3e0", weight: 1 }],
 };
-void darken; void lighten; void GLASS;

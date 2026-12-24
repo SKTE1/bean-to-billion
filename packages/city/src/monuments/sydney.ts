@@ -17,7 +17,7 @@ function sail(b: MeshBuilder, y: number, s: Sail, glass = true): void {
   };
   for (const side of [1, -1]) {
     const rows = Array.from({ length: V + 1 }, (_, i) => Array.from({ length: R + 1 }, (_, j) => rib(side, side > 0 ? 1 - j / R : j / R, i / V)));
-    b.paint(SAIL, "sydney_sail").glow(0.34).surface(rows, 6, s.h * 1.5);
+    b.paint(SAIL, "sydney_sail").glow(0.5).surface(rows, 6, s.h * 1.5);
     // The inside, seen past the edge of the mouth.
     b.paint("#d9cdb8", "plain").glow(0.42).surface(rows.map((r) => r.map(([x, py, z]): V3 => [x * 0.965, py - 0.03, z]).reverse()), 6, 3);
   }
@@ -32,6 +32,7 @@ function sail(b: MeshBuilder, y: number, s: Sail, glass = true): void {
 
 /** The opera house: two halls of white sails side by side and a small restaurant, on a broad granite base with great steps. */
 const opera: ModelFn = (b) => {
+  b.push().scale(0.96);
   const base = (m: number): P2[] => [[-3.3 - m, -3.9 - m], [3.3 + m, -3.9 - m], [3.45 + m, 1.6], [2.9 + m, 4.2 + m * 0.6], [1.75, 5 + m], [0.4, 4.3 + m], [-0.5, 3.8 + m], [-1.7, 4.2 + m], [-2.7 - m * 0.7, 3.5 + m * 0.5], [-3.45 - m, 1.2]];
   // Forecourt ring and base in three steps: the lowest band stands open as a lit promenade.
   b.paint(PAVE, "paving").prism(base(0.22), 0, 0.12, { foot: 0.1 });
@@ -59,25 +60,26 @@ const opera: ModelFn = (b) => {
   // Lamps along the edge of the terrace and people-sized parasols by the water.
   const rim = base(0.02);
   for (let i = 2; i < rim.length; i++) { const [ax, az] = rim[i]!, [bx, bz] = rim[(i + 1) % rim.length]!, n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.8)); if (i === rim.length - 1) break; for (let k = 0; k < n; k++) { const x = (ax + ((bx - ax) * k) / n) * 0.97, z = (az + ((bz - az) * k) / n) * 0.97; b.paint("#5b5148", "plain").box(x, 0.88, z, 0.025, 0.2, 0.025, { foot: 0 }).paint(WARM, "plain").glow(1).box(x, 1.08, z, 0.07, 0.06, 0.07, { foot: 0 }); } }
+  b.pop();
 };
 
 /** Where the harbour bridge meets the water, measured from its middle; the plan's own arch bridge carries the road. */
-const SPAN = { from: -6.4, to: 6.4 };
-const deckY = (z: number): number => { const t = (z - SPAN.from) / (SPAN.to - SPAN.from); return 0.535 + 0.24 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))); };
+const SPAN = { from: -5.4, to: 5.4 };
+const deckY = (z: number): number => { const t = (z - SPAN.from) / (SPAN.to - SPAN.from); return 0.535 + 0.216 * Math.sin(Math.PI * Math.max(0, Math.min(1, t))); };
 
 /** The great arch: a deep steel truss over the road, four stone pylons, flags on the crown. */
 const bridge: ModelFn = (b) => {
   const STEEL = "#8794a0", LIGHT = "#a3afb8", N = 16, X = 1.08, len = SPAN.to - SPAN.from, rise = Math.min(3.4, 0.5 + len * 0.2);
   const z = (k: number) => SPAN.from - 0.1 + ((len + 0.2) * k) / N;
   const lo = (s: number, k: number): V3 => [s * X, deckY(z(k)) - 0.1 + Math.sin((k / N) * Math.PI) * rise, z(k)];
-  const hi = (s: number, k: number): V3 => { const [x, y] = lo(s, k), q = Math.abs(k / N - 0.5) * 2; return [x, y + 0.72 + 1.15 * q ** 2.4, z(k)]; };
+  const hi = (s: number, k: number): V3 => { const [x, y] = lo(s, k), q = Math.abs(k / N - 0.5) * 2; return [x, y + 0.86 + 1.1 * q ** 2.4, z(k)]; };
   b.detail("main");
   for (const s of [-1, 1]) {
     for (let k = 0; k < N; k++) {
-      b.paint(STEEL, "plain").glow(0.32).beam(lo(s, k), lo(s, k + 1), 0.19).beam(hi(s, k), hi(s, k + 1), 0.17);
-      b.paint(LIGHT, "plain").glow(0.26).beam(k < N / 2 ? hi(s, k) : lo(s, k), k < N / 2 ? lo(s, k + 1) : hi(s, k + 1), 0.075);
+      b.paint(STEEL, "plain").glow(0.5).beam(lo(s, k), lo(s, k + 1), 0.19).beam(hi(s, k), hi(s, k + 1), 0.17);
+      b.paint(LIGHT, "plain").glow(0.42).beam(k < N / 2 ? hi(s, k) : lo(s, k), k < N / 2 ? lo(s, k + 1) : hi(s, k + 1), 0.075);
     }
-    b.paint(LIGHT, "plain").glow(0.26); for (let k = 0; k <= N; k++) b.beam(lo(s, k), hi(s, k), k % N ? 0.08 : 0.17);
+    b.paint(LIGHT, "plain").glow(0.42); for (let k = 0; k <= N; k++) b.beam(lo(s, k), hi(s, k), k % N ? 0.08 : 0.17);
     // Hangers down to the road, and the girder along its edge.
     b.paint(STEEL, "plain").glow(0.2); for (let k = 2; k < N - 1; k++) { const p = lo(s, k); b.beam(p, [p[0], deckY(p[2]), p[2]], 0.05); }
     for (let k = 0; k < N; k++) b.beam([s * (X + 0.06), deckY(z(k)) - 0.1, z(k)], [s * (X + 0.06), deckY(z(k + 1)) - 0.1, z(k + 1)], 0.15);
@@ -88,12 +90,12 @@ const bridge: ModelFn = (b) => {
   b.detail("auto");
   // A string of lamps on the crown and warm lamps under the arch.
   b.paint(WARM, "plain").glow(1); for (const s of [-1, 1]) for (let k = 0; k <= N * 2; k++) { const a = hi(s, Math.floor(k / 2)), e = hi(s, Math.min(N, Math.ceil(k / 2))); b.box((a[0] + e[0]) / 2, (a[1] + e[1]) / 2 + 0.08, (a[2] + e[2]) / 2, 0.06, 0.06, 0.06, { foot: 0 }); }
-  const top = hi(1, N / 2)[1]; flag(b, 0.5, top, 0, 0.95, 0.62, ["#2f5fa8", "#f7f2e4", "#2f5fa8"]); flag(b, -0.6, top, 0.05, 0.95, 0.62, ["#d9573f", "#f0b93e", "#2f3a4a"]);
+  const top = hi(1, N / 2)[1]; flag(b, 0.5, top, 0, 0.95, 0.62, ["#3f9ac4", "#f7f2e4"]); flag(b, -0.6, top, 0.05, 0.95, 0.62, ["#2f7a55", "#f0b93e"]);
   // Pylons: four stone towers, narrower towards the top, with a stepped cap.
   for (const e of [-1, 1]) for (const s of [-1, 1]) {
     b.push().move(s * 1.52, -0.1, e * (len / 2 + 0.55));
-    b.paint("#d8bf98", "stone").glow(0.26).box(0, 0, 0, 0.82, 1.15, 1.16, { taper: 0.94, foot: 0.12 }); b.paint("#efdcb8", "plain").glow(0.3).box(0, 1.15, 0, 0.86, 0.09, 1.2, { foot: 0 });
-    b.paint("#dcc49e", "stone").glow(0.32).box(0, 1.24, 0, 0.7, 2.05, 1, { taper: 0.86, foot: 0.06 }); b.paint("#efdcb8", "plain").glow(0.4).box(0, 3.29, 0, 0.7, 0.1, 0.96, { foot: 0 }); b.paint("#dcc49e", "stone").glow(0.35).box(0, 3.39, 0, 0.5, 0.26, 0.74, { taper: 0.8, foot: 0 });
+    b.paint("#d8bf98", "stone").glow(0.42).box(0, 0, 0, 0.82, 1.15, 1.16, { taper: 0.94, foot: 0.12 }); b.paint("#efdcb8", "plain").glow(0.3).box(0, 1.15, 0, 0.86, 0.09, 1.2, { foot: 0 });
+    b.paint("#dcc49e", "stone").glow(0.5).box(0, 1.24, 0, 0.7, 2.05, 1, { taper: 0.86, foot: 0.06 }); b.paint("#efdcb8", "plain").glow(0.4).box(0, 3.29, 0, 0.7, 0.1, 0.96, { foot: 0 }); b.paint("#dcc49e", "stone").glow(0.35).box(0, 3.39, 0, 0.5, 0.26, 0.74, { taper: 0.8, foot: 0 });
     b.paint("#5d5348", "plain"); for (const y of [1.6, 2.3]) { b.box(0, y, 0.475 - (y - 1.24) * 0.034, 0.1, 0.46, 0.03, { foot: 0 }); b.box(0.335 - (y - 1.24) * 0.024, y, 0, 0.03, 0.46, 0.14, { foot: 0 }); }
     b.paint(WARM, "plain").glow(1).box(0, 0.35, 0.565, 0.18, 0.34, 0.02, { foot: 0 }).box(0.4, 0.35, 0, 0.02, 0.34, 0.2, { foot: 0 }); b.pop();
   }
@@ -101,7 +103,7 @@ const bridge: ModelFn = (b) => {
 
 /** The slim tower: a white shaft in a net of cables, a golden turret above all roofs. */
 const tower: ModelFn = (b) => {
-  const H = 9.6;
+  const H = 8.9;
   b.paint("#e9dcc2", "cobble").cyl(0, 0, 0, 1.95, 0.05, { seg: 30 });
   b.paint("#f1e2c2", "sydney_sandstone").glow(0.1).cyl(0, 0.05, 0, 1.55, 0.72, { seg: 20, floors: 2, bays: 18 }); b.paint("#fbf3e0", "plain").glow(0.4).cyl(0, 0.77, 0, 1.62, 0.07, { seg: 20 }); b.paint("#9cc673", "grass").cyl(0, 0.84, 0, 1.45, 0.03, { seg: 20 });
   b.paint("#cfe4ec", "glass").glow(0.5).cyl(0, 0.84, 0, 0.8, 0.5, { seg: 16, floors: 2, bays: 12, capColor: "#e9e2d2" });
