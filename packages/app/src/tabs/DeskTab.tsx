@@ -44,6 +44,7 @@ export function DeskTab() {
             <span className={(report.group?.netProfit ?? report.netProfit) >= 0 ? "pos" : "neg"}>{(report.group?.netProfit ?? report.netProfit) >= 0 ? "+" : ""}{usd0((report.group?.netProfit ?? report.netProfit))}</span>
           </div>
           {report.warnings.map((w, i) => <p key={i} className="small neg">⚠ {w}</p>)}
+          <button className="btn small" onClick={() => useApp.setState({ showWeekReport: true })}>Read the whole report</button>
           {report.shops.map(({ shopId, name, kpis }) => (
             <div key={shopId} className="kpis">
               <span className="small"><b>{name}</b></span>

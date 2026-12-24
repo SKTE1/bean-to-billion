@@ -1,4 +1,4 @@
-import type { WeekDigest } from "./digest";
+import type { DigestMemo, WeekDigest } from "./digest";
 import type { FeatureDecision } from "./features";
 import type { CafeLook } from "./looks";
 import type { MonumentState } from "./monuments";
@@ -709,6 +709,8 @@ export interface GameState {
   sold?: SoldCompany[];
   buildings?: Record<string, Building>;
   monuments?: MonumentState;
+  /** Last week's result per line, for the week report. */
+  digestMemo?: DigestMemo;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   supply: { roastery: Roastery | null; farms: Plantation[]; greenIndex: number; greenKg: number; coverage: number; ownGreenShare: number };

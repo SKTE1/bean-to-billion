@@ -1,7 +1,556 @@
-import type { GameState, WeekReport } from "./types";
+import type { Cents } from "./money";
+import { CITIES } from "./data/cities";
+import { SEGMENT_IDS } from "./data/segments";
+import { ownPrivate, yourSeats } from "./boards";
+import { ratingOf } from "./credit";
+import { staffGap } from "./duties";
+import { CENTRAL_BANK, RATE_AREA, countryOf } from "./economy";
+import { cashBuffer, covenantAtRisk } from "./execDuties";
+import { EXEC_INFO, EXEC_ROLES } from "./execs";
+import { LISTED_SECTORS, yourShares, type ListedCo } from "./exchange";
+import { INSOLVENCY_WEEKS } from "./finance";
+import { growthWeeklyCost } from "./growth";
+import { KINDS } from "./property";
+import { managerWeeklyCost } from "./managers";
+import { MONUMENTS, type LandmarkId } from "./monuments";
+import { RESEARCH } from "./research";
+import { seasonFactor } from "./shop";
+import type { CityId, Entity, ExecRole, GameState, ReportLine, Shop, WeekReport } from "./types";
 
-/** The richer part of the week report: what moved, what is coming, and how your people did. */
-export interface WeekDigest { week: number }
+/** The richer part of the week report: what moved, what is coming, and how your people and places did. */
+export interface WeekDigest {
+  week: number;
+  result: DigestResult;
+  /** Null as long as there is no exchange. */
+  market: DigestMarket | null;
+  agenda: AgendaItem[];
+  people: PersonWeek[];
+  places: PlaceWeek[];
+}
+
+/** Which page of the game shows more. */
+export type DigestLink =
+  | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string }
+  | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
+  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" }
+  | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
+
+export type Mood = "great" | "good" | "steady" | "down" | "loss";
+export interface Reason { text: string; /** What it did to the result. */ amount: Cents }
+export interface DigestResult {
+  profit: Cents;
+  /** Result of the week before, when it is known. */
+  before: Cents | null;
+  revenue: Cents;
+  mood: Mood;
+  /** The most profitable week of all time (after at least two months). */
+  best: boolean;
+  /** What moved the result most against last week. */
+  reasons: Reason[];
+  /** The last weeks, oldest first. */
+  trend: { week: number; profit: Cents }[];
+}
+
+export interface Mover { id: string; name: string; ticker: string; logo: { icon: string; color: string }; price: Cents; /** 0.05 = up 5%. */ change: number; why: string }
+export interface OwnShares extends Mover { value: Cents; gain: Cents; stake: number; dividend: Cents }
+export interface DigestMarket { change: number; up: Mover[]; down: Mover[]; own: OwnShares[]; /** Your own company, once listed. */ you?: { price: Cents; change: number } }
+
+export interface AgendaItem {
+  week: number;
+  icon: string;
+  title: string;
+  text: string;
+  /** Money that comes in (+) or goes out (−). */
+  amount?: Cents;
+  /** Something you have to do or decide before that week is over. */
+  needsYou?: boolean;
+  link?: DigestLink;
+}
+
+export type Mark = 1 | 2 | 3 | 4 | 5;
+export interface PersonWeek {
+  id: string;
+  name: string;
+  /** For the portrait: "manager", "chef", "cfo"… */
+  role: string;
+  title: string;
+  /** The place they run. */
+  where?: string;
+  city?: CityId;
+  cost: Cents;
+  /** What the week brought, next to what they cost; null when money can't tell. */
+  brought: Cents | null;
+  broughtLabel?: string;
+  mark: Mark;
+  /** Mark of the week before. */
+  before: Mark | null;
+  line: string;
+  link: DigestLink;
+}
+
+export interface PlaceWeek {
+  kind: "cafe" | "restaurant" | "hotel" | "building" | "monument";
+  id: string;
+  name: string;
+  /** Street or district, to tell places with the same name apart. */
+  where: string;
+  city: CityId;
+  revenue: Cents;
+  profit: Cents;
+  before: Cents | null;
+  /** Best week ever, after at least two months. */
+  record: boolean;
+  /** One line that explains the number. */
+  why: string;
+  facts: { label: string; value: string }[];
+  link: DigestLink;
+}
+
+/** Kept in the save: last week's result per line, to say what changed. */
+export interface DigestMemo { week: number; lines: ReportLine[] }
+
+const AHEAD = 13;
+const usd = (c: Cents) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const pct = (x: number) => `${Math.abs(x * 100).toFixed(Math.abs(x) < 0.1 ? 1 : 0)}%`;
+const n = (k: number, one: string, many = `${one}s`) => `${k === 1 ? "one" : k} ${k === 1 ? one : many}`;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const sum = <T,>(xs: readonly T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
+const street = (a: string) => a.replace(/^\d+\s+/, "");
+const toMark = (x: number): Mark => Math.max(1, Math.min(5, Math.round(x))) as Mark;
+const short = (s: GameState, name: string) => name.replace(`${s.companyName} · `, "");
+
+export const digestLines = (r: Pick<WeekReport, "pnl" | "group">): ReportLine[] => r.group?.pnl ?? r.pnl;
 
 /** `prev` = before the week, `state` = after it (week already counted up). Pure. */
-export function weekDigest(_prev: GameState, state: GameState, _report: Omit<WeekReport, "digest">): WeekDigest { return { week: state.week - 1 }; }
+export function weekDigest(prev: GameState, state: GameState, report: Omit<WeekReport, "digest">): WeekDigest {
+  const week = state.week - 1, places = placesOf(state, week);
+  return { week, result: resultOf(prev, state, report, week), market: marketOf(prev, state, report, week), agenda: agendaOf(state), people: peopleOf(prev, state, report, week), places };
+}
+
+// ───────────────────────── The result ─────────────────────────
+
+const LINE_TEXT: Record<string, [more: string, less: string]> = {
+  "Other income": ["More other income", "Less other income"],
+  Ingredients: ["Ingredients cost more", "Ingredients cost less"],
+  Spoilage: ["More food thrown away", "Less food thrown away"],
+  "Wages & payroll tax": ["Higher wages", "Lower wages"],
+  Rent: ["More rent to pay", "Less rent to pay"],
+  "Utilities & insurance": ["Dearer utilities and insurance", "Cheaper utilities and insurance"],
+  Maintenance: ["More repairs", "Fewer repairs"],
+  Marketing: ["More marketing", "Less marketing"],
+  Interest: ["More interest", "Less interest"],
+  Fees: ["One-off fees", "Fewer one-off fees"],
+};
+
+function resultOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, week: number): DigestResult {
+  const profit = r.group?.netProfit ?? r.netProfit, revenue = r.group?.revenue ?? r.revenue ?? 0;
+  const old = (s.stats ?? []).filter((p) => p.week < week), last = old.at(-1), before = last?.week === week - 1 ? last.profit : null;
+  const swing = before === null ? 0 : profit - before, room = Math.max(Math.abs(before ?? 0) * 0.08, revenue * 0.01, 5_000);
+  const best = old.length >= 8 && profit > 0 && old.every((p) => p.profit < profit);
+  return {
+    profit, before, revenue, best,
+    mood: profit < 0 ? "loss" : best ? "great" : swing > room ? "good" : swing < -room ? "down" : "steady",
+    reasons: before === null ? [] : reasonsOf(prev, s, r, week, room * 0.12),
+    trend: [...old.slice(-11).map((p) => ({ week: p.week, profit: p.profit })), { week, profit }],
+  };
+}
+
+/** What moved the result: sales per city and new cafés, and the cost lines. Largest first, at most four. */
+function reasonsOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, week: number, floor: Cents): Reason[] {
+  const out: Reason[] = [], memo = prev.digestMemo, now = digestLines(r);
+  const sales = (l: ReportLine) => l.label.startsWith("Sales");
+  const fresh: Shop[] = [], city = new Map<CityId, number>();
+  let explained = 0;
+  for (const x of Object.values(s.shops)) {
+    const h = x.history.at(-1);
+    if (h?.week !== week) continue;
+    const b = x.history.at(-2);
+    if (b?.week === week - 1) { const d = h.revenueNet - b.revenueNet; city.set(x.city, (city.get(x.city) ?? 0) + d); explained += d; } else { fresh.push(x); explained += h.revenueNet; }
+  }
+  if (fresh.length) out.push({ text: fresh.length === 1 ? `${short(s, fresh[0]!.name)} opened and sold for the first time` : `${cap(n(fresh.length, "new café"))} sold for the first time`, amount: sum(fresh, (x) => x.history.at(-1)!.revenueNet) });
+  for (const [c, d] of city) {
+    // Something in the city that week that points the same way (a strike, a festival, the weather).
+    const m = prev.modifiers.find((k) => k.city === c && !k.shopId && k.kind.startsWith("demand") && (d > 0 ? k.value > 1.02 : k.value < 0.98));
+    out.push({ text: `${d > 0 ? "More" : "Fewer"} sales in ${CITIES[c].name}${m ? ` (${m.label.charAt(0).toLowerCase()}${m.label.slice(1)})` : ""}`, amount: Math.round(d) });
+  }
+  if (memo?.week === week - 1) {
+    const was = (label: string) => memo.lines.find((l) => l.label === label)?.amount ?? 0;
+    const rest = sum(now.filter(sales), (l) => l.amount) - sum(memo.lines.filter(sales), (l) => l.amount) - explained;
+    out.push({ text: `${rest > 0 ? "More" : "Less"} income outside the cafés`, amount: Math.round(rest) });
+    for (const label of Object.keys(LINE_TEXT)) {
+      const d = (now.find((l) => l.label === label)?.amount ?? 0) - was(label), income = label === "Other income";
+      out.push({ text: LINE_TEXT[label]![(income ? d > 0 : d < 0) ? 0 : 1], amount: d });
+    }
+  }
+  return out.filter((x) => Math.abs(x.amount) >= Math.max(floor, 1_000)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 4);
+}
+
+// ───────────────────────── The exchange ─────────────────────────
+
+function marketOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, week: number): DigestMarket | null {
+  const ex = s.exchange;
+  if (!ex) return null;
+  const all = Object.values(ex.companies), was = (c: ListedCo) => prev.exchange?.companies[c.id];
+  const move = (c: ListedCo) => { const p = was(c)?.price ?? c.history.at(-2) ?? c.price; return p ? c.price / p - 1 : 0; };
+  const bySector = new Map<string, number[]>();
+  for (const c of all) bySector.set(c.sector, [...(bySector.get(c.sector) ?? []), move(c)]);
+  const idx = ex.index.length > 1 ? ex.index.at(-1)! / ex.index.at(-2)! - 1 : 0;
+  const why = (c: ListedCo, d: number): string => {
+    const res = c.results.at(-1);
+    if (res?.week === week) {
+      const x = res.expected > 0 ? res.eps / res.expected - 1 : 0;
+      return Math.abs(x) <= 0.02 ? "Quarterly profit as expected" : `${Math.sign(x) === Math.sign(d) ? "Quarterly" : `${d > 0 ? "Rose" : "Fell"} in spite of a`} profit ${pct(x)} ${x > 0 ? "above" : "below"} the forecast`;
+    }
+    const vote = r.news.find((k) => k.story?.listedId === c.id && k.story.kind === "vote")?.story;
+    if (vote) return vote.headline;
+    const peers = bySector.get(c.sector)!, others = (sum(peers, (x) => x) - d) / Math.max(1, peers.length - 1), name = LISTED_SECTORS[c.sector].label;
+    if (peers.length > 1 && Math.sign(others) === Math.sign(d) && Math.abs(others) > 0.015) return `${name} shares ${d > 0 ? "rose" : "fell"} together`;
+    if (Math.sign(idx) === Math.sign(d) && Math.abs(idx) > 0.012) return `The whole market ${d > 0 ? "rose" : "fell"}`;
+    const ago = res ? week - res.week : 99, surprise = res && res.expected > 0 ? res.eps / res.expected - 1 : 0;
+    if (ago <= 4 && Math.sign(surprise) === Math.sign(d) && Math.abs(surprise) > 0.02) return `Still ${d > 0 ? "up on its good" : "down on its weak"} results of ${n(ago, "week")} ago`;
+    return "No news, just trading";
+  };
+  const row = (c: ListedCo): Mover => { const d = move(c); return { id: c.id, name: c.name, ticker: c.ticker, logo: c.logo, price: c.price, change: d, why: why(c, d) }; };
+  const sorted = [...all].sort((a, b) => move(b) - move(a));
+  const own = all.filter((c) => yourShares(s, c) > 0).map((c): OwnShares => {
+    const k = yourShares(s, c), p = was(c)?.price ?? c.price;
+    return { ...row(c), value: Math.round(k * c.price), gain: Math.round(k * (c.price - p)), stake: k / c.shares, dividend: c.yourDividends - (was(c)?.yourDividends ?? 0) };
+  }).sort((a, b) => b.value - a.value);
+  const L = s.ownListing, p0 = prev.ownListing?.price;
+  return {
+    change: idx, own,
+    up: sorted.slice(0, 3).filter((c) => move(c) > 0.001).map(row),
+    down: sorted.slice(-3).reverse().filter((c) => move(c) < -0.001).map(row),
+    ...(L ? { you: { price: L.price, change: p0 ? L.price / p0 - 1 : 0 } } : {}),
+  };
+}
+
+// ───────────────────────── What is coming ─────────────────────────
+
+/** Everything the game already knows about the next quarter, soonest first. */
+function agendaOf(s: GameState): AgendaItem[] {
+  const w = s.week, out: AgendaItem[] = [], co = s.entities[s.mainCompanyId]!;
+  const add = (week: number, icon: string, title: string, text: string, x: Partial<AgendaItem> = {}) => { if (week >= w && week <= w + AHEAD) out.push({ week, icon, title, text, ...x }); };
+  /** Works count down at the end of each week: 1 left = done this coming week. */
+  const done = (left: number) => w + Math.max(1, left) - 1;
+  const inQuarter = (at: number) => w + ((at - (w % 13)) + 13) % 13;
+  const companies = Object.values(s.entities).filter((e) => e.kind === "company" && !e.bankrupt);
+
+  // Openings and works.
+  for (const x of Object.values(s.shops)) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "cup", `${short(s, x.name)} opens`, `A new café in ${CITIES[x.city].name}, on ${street(x.address)}.`, { link: { kind: "shop", shopId: x.id } });
+  for (const x of Object.values(s.restaurants ?? {})) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "dining", `${x.name} opens`, `A new restaurant in ${CITIES[x.city].name}.${x.chef ? "" : " It has no head chef yet."}`, { needsYou: !x.chef && !x.gm && !s.executives?.chro, link: { kind: "restaurant", restaurantId: x.id } });
+  for (const x of Object.values(s.hotels ?? {})) if (x.works) add(done(x.works.weeksLeft), "hotel", x.status === "building" ? `${x.name} opens` : `${x.name}: ${x.works.what.toLowerCase()} ready`, `Building work in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "hotel", hotelId: x.id } });
+  for (const x of Object.values(s.buildings ?? {})) {
+    if (x.works) add(done(x.works.weeksLeft), "building", `${x.name} is ready`, x.works.kind === "build" ? `The new ${x.kind === "retail" ? "building" : KINDS[x.kind].label.toLowerCase()} in ${CITIES[x.city].name} can take tenants.` : `The renovation in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "building", buildingId: x.id } });
+    if (x.forSale) add(done(x.forSale.weeksLeft), "tag", `A buyer for ${x.name}`, "The sale should be signed around this week.", { link: { kind: "building", buildingId: x.id } });
+  }
+  for (const [id, x] of Object.entries(s.monuments?.owned ?? {}) as [LandmarkId, { works?: number; until: number }][]) {
+    if (x.works) add(done(x.works), "monument", `${MONUMENTS[id].name} restored`, "The scaffolding goes, and more people come to see it.", { link: { kind: "monument", id } });
+    add(x.until - 1, "monument", `${MONUMENTS[id].name} goes back to the city`, "Your concession ends.", { link: { kind: "monument", id } });
+  }
+  for (const x of s.ai?.datacenters ?? []) if (x.status === "building") add(done(x.weeksLeft), "chip", `Datacenter in ${CITIES[x.city].name} online`, `${x.gpus.toLocaleString("en-US")} chips of your own.`, { ...(x.toPay ? { amount: -x.toPay } : {}), link: { kind: "ai" } });
+  const res = s.research?.current;
+  if (res) add(done(res.weeksLeft), "flask", `${RESEARCH[res.id].label} is ready`, "Your research project is finished.", { amount: -Math.max(0, RESEARCH[res.id].cost - res.spent), link: { kind: "office", dept: "rnd" } });
+
+  // Money.
+  for (const e of companies) {
+    if (e.weeksInsolvent > 0) add(w + Math.max(0, INSOLVENCY_WEEKS - e.weeksInsolvent - 1), "warning", `Last week for ${e.name} to clear its debt`, "Get the account above zero, or the bank closes it.", { amount: e.ledger.cash, needsYou: true, link: { kind: "bank" } });
+    const pay = sum(e.loans, (l) => Math.min(l.weeklyPayment, l.balance));
+    if (pay > 0) add(w, "bank", companies.length > 1 ? `Loan payment, ${e.name}` : "Loan payment", `${e.loans.length === 1 ? "One loan" : `${e.loans.length} loans`}, paid every week.`, { amount: -pay, link: { kind: "bank" } });
+    for (const l of e.loans) add(done(l.weeksLeft), "party", `${e.name} pays off a loan`, `That saves ${usd(l.weeklyPayment)} a week from then on.`, { link: { kind: "bank" } });
+  }
+  const debt = companies.some((e) => e.loans.length > 0 || (e.creditLine?.drawn ?? 0) > 0);
+  if (co.credit?.covenant.firstBorrowWeek != null && co.loans.length) add(inQuarter(12), "clipboard", "The bank checks your debt", covenantAtRisk(co) ? "You are close to the limit. Pay some of it back in time." : "The quarterly test. You are well inside the limit.", { needsYou: covenantAtRisk(co), link: { kind: "bank" } });
+  if (debt || Object.keys(s.shops).length > 2) {
+    const areas = [...new Set(s.cities.map((c) => RATE_AREA[countryOf(c)]!))], next = w + ((5 - (w % 6)) + 6) % 6;
+    if (areas.length === 1) add(next, "bank", `${CENTRAL_BANK[areas[0]!]} meets`, `The rate is ${(s.economy.rates[areas[0]!] * 100).toFixed(2)}%. It decides what new loans cost.`, { link: { kind: "bank" } });
+    else add(next, "bank", "Central banks meet", areas.map((a) => `${a} ${(s.economy.rates[a] * 100).toFixed(2)}%`).join(" · "), { link: { kind: "bank" } });
+  }
+
+  // Boards, results and investors.
+  const boards = [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active").map((x) => x.board), ...Object.values(s.exchange?.companies ?? {}).map((x) => x.board)];
+  for (const b of boards) {
+    const st = s.startups?.[b.companyId], lc = s.exchange?.companies[b.companyId], e = s.entities[b.companyId];
+    if ((st || lc) && yourSeats(s, b.companyId) === 0) continue;
+    const name = st?.name ?? lc?.name ?? e?.name;
+    if (!name) continue;
+    const link: DigestLink = st ? { kind: "startup", startupId: st.id } : lc ? { kind: "listed", listedId: lc.id } : { kind: "office", dept: "owners" };
+    if (b.meeting) add(done(b.meeting.weeksLeft), "vote", `Vote for ${name}`, `${cap(n(b.meeting.decisions.length, "decision"))} on the table. After this week it goes without you.`, { needsYou: !b.autoVote, link });
+    else if (!ownPrivate(s, b.companyId)) add(b.nextMeetingWeek, "vote", `Board meeting of ${name}`, b.autoVote ? "Management votes for you." : "Your vote counts.", { link });
+  }
+  for (const c of Object.values(s.exchange?.companies ?? {})) if (yourShares(s, c) > 0) add(inQuarter(c.reportsAt), "chart", `${c.name} reports its results`, `The market expects ${usd(c.expectedEps * c.shares)} of profit.`, { link: { kind: "listed", listedId: c.id } });
+  if (s.ownListing) add(inQuarter(s.ownListing.reportsAt), "chart", "You report your quarter", `The market expects a profit of ${usd(s.ownListing.expectedQ)}.`, { link: { kind: "office", dept: "owners" } });
+  for (const x of Object.values(s.startups ?? {})) if (x.status === "active" && x.round && (x.shareholders[s.mainCompanyId] ?? x.shareholders[s.holdingId] ?? 0) > 0) add(x.round.closesWeek, "bulb", `${x.name} closes its round`, `Last chance to put in more at a value of ${usd(x.round.preMoney)}.`, { link: { kind: "startup", startupId: x.id } });
+  for (const f of Object.values(s.funds ?? {})) {
+    if (f.phase === "investing") add(f.investUntil, "fund", `${f.name} stops buying`, "From then on it sells its stakes and pays its investors.", { link: { kind: "funds" } });
+    if (f.phase !== "closed") add(f.closeBy, "fund", `${f.name} closes`, "Everything left is sold and paid out.", { link: { kind: "funds" } });
+  }
+  for (const o of s.ownership?.offers ?? []) add(done(o.weeksLeft), "handshake", `Offer of ${o.name} runs out`, `For ${pct(o.stake)} of ${co.name}.`, { amount: o.amount, needsYou: true, link: { kind: "office", dept: "owners" } });
+  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: "office", dept: "owners" } });
+
+  // People, law and contracts.
+  for (const o of s.poachOffers ?? []) add(done(o.weeksLeft), "mail", `${o.chainName} wants ${o.managerName}`, s.executives?.chro ? "Your people officer answers this." : `Match ${Math.round(o.raise * 100)}% more pay, or they leave.`, { needsYou: !s.executives?.chro, link: { kind: "shop", shopId: o.shopId } });
+  for (const x of s.legal?.suits ?? []) {
+    if (x.status === "open") add(x.answerBy, "law", `Answer due: ${x.title}`, s.executives?.gc ? "Your lawyer answers this." : `${x.plaintiff} wants money. Settle or fight.`, { amount: -x.claim, needsYou: !s.executives?.gc, link: { kind: "law" } });
+    if (x.status === "court" && x.verdictWeek !== undefined) add(Math.max(w, x.verdictWeek), "law", `Verdict: ${x.title}`, "The judge decides. This is what you could lose.", { amount: -x.claim, link: { kind: "law" } });
+  }
+  for (const x of s.ai?.deals ?? []) {
+    if (x.status === "offer") add(x.expires, "handshake", `Contract offer of ${x.client}`, `${n(x.weeks, "week")} of work for your AI lab, paid per week.`, { amount: x.perWeek, needsYou: true, link: { kind: "ai" } });
+    if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
+  }
+  const go = s.growthOfficer;
+  if (go && (s.proposals ?? []).length < 3) add(Math.max(w, go.nextProposalWeek), "bulb", `${go.name} brings a new plan`, "A place to grow, worked out for you.", { link: { kind: "office", dept: "growth" } });
+  return out.sort((a, b) => a.week - b.week || Number(!!b.needsYou) - Number(!!a.needsYou) || Math.abs(b.amount ?? 0) - Math.abs(a.amount ?? 0));
+}
+
+// ───────────────────────── People ─────────────────────────
+
+/** One thing that made the week better (+) or worse (−), in marks. */
+type Point = [weight: number, text: string];
+/** Starts at 3 and adds the points; the heaviest one explains the mark. */
+function judge(points: Point[], calm: string): { mark: Mark; line: string } {
+  const mark = toMark(3 + sum(points, (p) => p[0])), way = mark > 3 ? 1 : mark < 3 ? -1 : 0;
+  const top = points.filter((p) => way === 0 || Math.sign(p[0]) === way).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])).slice(0, 2).filter((p, i) => i === 0 || Math.abs(p[0]) >= 0.5);
+  return { mark, line: top.length ? cap(top.map((p) => p[1]).join(way === 0 && top.length === 2 && Math.sign(top[0]![0]) !== Math.sign(top[1]![0]) ? ", but " : ", ")) : calm };
+}
+type Week = { profit: Cents; revenueNet: Cents };
+/** How a place made money: its margin, and against its own last month. */
+function moneyPoints(h: readonly Week[], fresh: boolean): Point[] {
+  const k = h.at(-1)!, old = h.slice(-5, -1), out: Point[] = [], m = k.revenueNet > 0 ? k.profit / k.revenueNet : -1;
+  if (fresh) return k.profit < 0 ? [[-0.25, `still building up, ${usd(-k.profit)} short`]] : [[1, `already makes ${usd(k.profit)} while still new`]];
+  if (m < 0) out.push([m < -0.12 ? -1.75 : -1, `lost ${usd(-k.profit)}`]);
+  else out.push([m >= 0.32 ? 1 : m >= 0.22 ? 0.4 : m >= 0.12 ? 0 : -0.75, m >= 0.12 ? `kept ${Math.round(m * 100)} cents of every dollar sold` : "hardly anything left after costs"]);
+  if (old.length >= 3) {
+    const avg = sum(old, (x) => x.profit) / old.length, d = (k.profit - avg) / Math.max(Math.abs(avg), k.revenueNet * 0.08, 1);
+    if (d > 0.12) out.push([0.5, `${usd(k.profit - avg)} better than the last month`]);
+    if (d < -0.18) out.push([d < -0.5 ? -1 : -0.5, `${usd(avg - k.profit)} less than the last month`]);
+  }
+  return out;
+}
+
+function cafeJudge(x: Shop, upTo: number, week: number, gap: number) {
+  const h = x.history.slice(Math.max(0, x.history.length - 6 - upTo), x.history.length - upTo), k = h.at(-1);
+  if (!k) return null;
+  const p = moneyPoints(h, x.openedWeek !== null && week - upTo - x.openedWeek < 10), lost = k.lostCustomers / Math.max(1, k.visits + k.lostCustomers);
+  if (k.stockoutRate > 0.03) p.push([-1, `ran out of stock on ${Math.round(k.stockoutRate * 100)}% of the orders`]);
+  if (lost > 0.03) p.push([lost > 0.1 ? -1 : -0.5, `${Math.round(k.lostCustomers / 7)} guests a day walked out of the queue`]);
+  if (gap > 8) p.push([gap > 30 ? -1 : -0.5, `${gap} staff hours short`]);
+  if (k.satisfaction >= 0.82) p.push([0.5, "very happy guests"]);
+  if (k.satisfaction < 0.66) p.push([-0.5, "guests are not happy"]);
+  return judge(p, "a normal week");
+}
+
+function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, week: number): PersonWeek[] {
+  const out: PersonWeek[] = [];
+  const cafes = Object.values(s.shops).filter((x) => x.status === "open" && x.history.at(-1)?.week === week && x.ownerId === s.mainCompanyId);
+  for (const role of EXEC_ROLES) { const e = execWeek(prev, s, r, week, role, cafes); if (e) out.push(e); }
+
+  const go = s.growthOfficer;
+  if (go) {
+    const fresh = (s.proposals ?? []).filter((p) => p.week === week), best = [...fresh].sort((a, b) => b.estWeeklyProfit - a.estWeeklyProfit)[0], due = go.nextProposalWeek - s.week;
+    const had = (prev.proposals ?? []).some((p) => p.week === week - 1), judgePlan = (pay: number | null | undefined): Mark => (pay == null ? 3 : pay <= 78 ? 5 : pay <= 156 ? 4 : 3);
+    const full = (s.proposals ?? []).length >= 3;
+    out.push({
+      id: go.id, name: go.name, role: "growth", title: "Growth", cost: growthWeeklyCost(s, go.tier), brought: best && best.estWeeklyProfit > 0 ? best.estWeeklyProfit : null, broughtLabel: "plan, a week",
+      mark: best ? judgePlan(best.estPaybackWeeks) : 3, before: go.hiredWeek < week ? (had ? judgePlan(prev.proposals.find((p) => p.week === week - 1)!.estPaybackWeeks) : 3) : null,
+      line: best ? `New plan: ${best.title ?? "a new place"}${best.estPaybackWeeks ? `, earns itself back in ${best.estPaybackWeeks > 104 ? `${Math.round(best.estPaybackWeeks / 52)} years` : `${best.estPaybackWeeks} weeks`}` : ""}` : full ? "Waits for your answer on three plans" : `Looks for places, next plan ${due <= 0 ? "this week" : due === 1 ? "next week" : `in ${due} weeks`}`,
+      link: { kind: "office", dept: "growth" },
+    });
+  }
+  const sci = s.ai?.scientist;
+  if (sci) {
+    const k = s.ai!.history.at(-1), b = s.ai!.history.at(-2), made = s.ai!.models.filter((m) => m.week === week)[0];
+    const j = (h: typeof k, model: boolean) => judge([...(model ? [[1.5, "finished a new model"] as Point] : []), ...(h ? [h.profit > 0 ? [0.75, `the lab made ${usd(h.profit)}`] as Point : [-0.5, `the lab cost ${usd(-h.profit)}`] as Point] : [])], "works on the next model");
+    const a = j(k, !!made);
+    out.push({ id: sci.id, name: sci.name, role: "scientist", title: "Chief Scientist", where: s.entities[s.ai!.companyId]?.name, cost: sci.salaryWeek, brought: k?.profit ?? null, broughtLabel: "lab result", mark: a.mark, before: b ? j(b, false).mark : null, line: a.line, link: { kind: "ai" } });
+  }
+
+  for (const x of Object.values(s.restaurants ?? {})) {
+    const k = x.history.at(-1), b = x.history.at(-2);
+    if (x.status !== "open" || k?.week !== week) continue;
+    const link: DigestLink = { kind: "restaurant", restaurantId: x.id }, fresh = x.openedWeek !== null && week - x.openedWeek < 10;
+    const kitchen = (h: typeof k): Point[] => [...(h.quality >= 0.72 ? [[1, "the food is excellent"] as Point] : h.quality < 0.45 ? [[-1, "the food is below par"] as Point] : []), ...(h.stars >= 4.4 ? [[0.75, `guests give ${h.stars.toFixed(1)} stars`] as Point] : h.stars < 3.5 ? [[-0.75, `only ${h.stars.toFixed(1)} stars from guests`] as Point] : []), ...(h.foodCostPct > 0.38 ? [[-0.5, `${Math.round(h.foodCostPct * 100)}% of sales went into ingredients`] as Point] : [])];
+    const floor = (h: typeof k, i: number): Point[] => [...moneyPoints(x.history.slice(0, x.history.length - i).slice(-6), fresh), ...(h.lostCovers > h.covers * 0.08 ? [[-0.5, `${Math.round(h.lostCovers)} guests found no table`] as Point] : []), ...(h.occupancy > 0.8 ? [[0.5, "nearly every table taken"] as Point] : [])];
+    if (x.gm) { const a = judge(floor(k, 0), "a normal week"); out.push({ id: x.gm.id ?? `gm:${x.id}`, name: x.gm.name, role: "manager", title: "Restaurant manager", where: x.name, city: x.city, cost: x.gm.salaryWeek, brought: k.profit, broughtLabel: "result", mark: a.mark, before: b && (x.gm.weeks ?? 9) > 1 ? judge(floor(b, 1), "").mark : null, line: a.line, link }); }
+    if (x.chef?.name) { const a = judge(kitchen(k), "solid cooking, no surprises"); out.push({ id: x.chef.id, name: x.chef.name, role: "chef", title: "Head chef", where: x.name, city: x.city, cost: x.chef.salaryWeek, brought: null, mark: a.mark, before: b ? judge(kitchen(b), "").mark : null, line: a.line, link }); }
+  }
+  for (const x of Object.values(s.hotels ?? {})) {
+    const k = x.history.at(-1), b = x.history.at(-2);
+    if (x.status !== "open" || k?.week !== week || !x.gm) continue;
+    const pts = (h: typeof k, i: number): Point[] => [...moneyPoints(x.history.slice(0, x.history.length - i).slice(-6), x.openedWeek !== undefined && week - x.openedWeek < 16), ...(h.occupancy > 0.82 ? [[0.5, `${Math.round(h.occupancy * 100)}% of the rooms taken`] as Point] : h.occupancy < 0.5 ? [[-0.75, `only ${Math.round(h.occupancy * 100)}% of the rooms taken`] as Point] : [])];
+    const a = judge(pts(k, 0), "a normal week");
+    out.push({ id: x.gm.id ?? `hgm:${x.id}`, name: x.gm.name, role: "manager", title: "Hotel manager", where: x.name, city: x.city, cost: x.gm.salaryWeek, brought: k.profit, broughtLabel: "result", mark: a.mark, before: b && (x.gm.weeks ?? 9) > 1 ? judge(pts(b, 1), "").mark : null, line: a.line, link: { kind: "hotel", hotelId: x.id } });
+  }
+  const label = labeller(s);
+  for (const x of cafes) {
+    const m = x.manager;
+    if (!m) continue;
+    const a = cafeJudge(x, 0, week, staffGap(x))!, old = prev.shops[x.id];
+    out.push({
+      id: m.id, name: m.name, role: "manager", title: "Café manager", where: label(x), city: x.city, cost: managerWeeklyCost(x), brought: x.history.at(-1)!.profit, broughtLabel: "result",
+      mark: a.mark, before: m.weeksEmployed > 1 && old?.history.at(-1)?.week === week - 1 ? cafeJudge(old, 0, week - 1, staffGap(old))!.mark : null, line: a.line, link: { kind: "shop", shopId: x.id },
+    });
+  }
+  return out;
+}
+
+const EXEC_TITLE: Record<ExecRole, string> = { cfo: "Finance", coo: "Operations", cmo: "Marketing", chro: "People", gc: "Legal" };
+const crew = (xs: Shop[]) => xs.flatMap((x) => x.staff);
+const lostSales = (xs: Shop[], back: number) => sum(xs, (x) => { const k = x.history.at(-1 - back); return k ? k.lostCustomers * k.avgTicket : 0; });
+
+/** What an executive did this week. The same reading of the week before gives the earlier mark. */
+function execWeek(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, week: number, role: ExecRole, cafes: Shop[]): PersonWeek | null {
+  const e = s.executives?.[role];
+  if (!e) return null;
+  const info = EXEC_INFO[role], co = s.entities[s.mainCompanyId]!, was = prev.entities[s.mainCompanyId]!;
+  const both = cafes.filter((x) => x.history.at(-2)?.week === week - 1), had = e.hiredWeek < week;
+  /** What the news says they did. */
+  const deeds = r.news.filter((k) => k.text.includes(`${e.name} (${info.short})`)).length;
+  let brought: Cents | null = null, broughtLabel: string | undefined, now: { mark: Mark; line: string }, before: Mark | null = null;
+  switch (role) {
+    case "cfo": {
+      // Interest a week that is gone since last week: loans paid early or made cheaper.
+      const cost = (x: Entity) => sum(x.loans, (l) => (l.balance * l.annualRate) / 52) + ((x.creditLine?.drawn ?? 0) * (x.creditLine?.annualRate ?? 0)) / 52;
+      const saved = Math.round(cost(was) - cost(co));
+      brought = saved; broughtLabel = "less interest a week";
+      const pts = (g: GameState, x: Entity): Point[] => {
+        const buf = cashBuffer(g), weeks = buf > 0 ? x.ledger.cash / (buf / Math.max(1, g.execPolicy?.cfoBufferWeeks ?? 4)) : 99, rating = ratingOf(x), bad = x.credit?.covenant.status;
+        return [
+          ...(x.ledger.cash < 0 ? [[-2, "let the account go below zero"] as Point] : x.ledger.cash < buf ? [[-0.75, `only ${Math.max(1, Math.round(weeks))} weeks of costs in cash`] as Point] : [[0.75, weeks > 52 ? "enough cash for more than a year of costs" : `cash for ${Math.round(weeks)} weeks of costs`] as Point]),
+          ...(bad && bad !== "ok" ? [[-1.25, "broke the agreement with the bank"] as Point] : covenantAtRisk(x) ? [[-0.5, "debt is close to the limit"] as Point] : []),
+          ...(/^A/.test(rating) ? [[0.5, `the bank rates you ${rating}`] as Point] : /^(CCC|D)$/.test(rating) ? [[-0.75, `the bank rates you only ${rating}`] as Point] : []),
+        ];
+      };
+      const did: Point[] = saved > 500 ? [[1, `cut interest by ${usd(saved)} a week`]] : saved < -500 ? [[-0.25, `interest went up ${usd(-saved)} a week`]] : [];
+      now = judge([...pts(s, co), ...did], "kept the books in order");
+      before = judge(pts(prev, was), "").mark;
+      break;
+    }
+    case "coo": {
+      brought = Math.round(lostSales(both, 1) - lostSales(both, 0)); broughtLabel = brought < 0 ? "more sales lost to queues" : "sales won back";
+      const pts = (i: number): Point[] => {
+        const k = both.map((x) => x.history.at(-1 - i)!), full = k.filter((h) => h.lostCustomers > (h.visits + h.lostCustomers) * 0.03).length, out = k.filter((h) => h.stockoutRate > 0.03).length, red = k.filter((h) => h.profit < 0).length, N = Math.max(1, k.length);
+        return [
+          full ? [-Math.min(1.5, 0.25 + (full / N) * 3), `${n(full, "café")} ${full === 1 ? "has" : "have"} queues that are too long`] : [0.75, "no long queues anywhere"],
+          out ? [-Math.min(1, 0.25 + (out / N) * 3), `${n(out, "café")} ran out of stock`] : [0.5, "every café had enough in stock"],
+          ...(red ? [[-Math.min(1.25, (red / N) * 3), `${n(red, "café")} ${red === 1 ? "runs" : "run"} at a loss`] as Point] : [[0.5, "no café runs at a loss"] as Point]),
+        ];
+      };
+      now = judge([...pts(0), ...(brought > 5_000 ? [[0.5, `won back ${usd(brought)} of lost sales`] as Point] : [])], "kept things running");
+      before = judge(pts(1), "").mark;
+      break;
+    }
+    case "cmo": {
+      const rev = (i: number) => sum(both, (x) => x.history.at(-1 - i)?.revenueNet ?? 0), raw = rev(0) - rev(1);
+      // What the time of year does by itself is not their work.
+      const season = sum(both, (x) => { const c = CITIES[x.city], f = (w: number) => sum(SEGMENT_IDS, (g) => seasonFactor(c, w, g)) / SEGMENT_IDS.length; return x.history.at(-2)!.revenueNet * (f(week) / f(week - 1) - 1); });
+      brought = Math.round(raw - season); broughtLabel = brought < 0 ? "fewer sales, season aside" : "more sales, season aside";
+      const d = rev(1) > 0 ? brought / rev(1) : 0, brand = (g: GameState) => sum(g.cities, (c) => g.brand[c] ?? 0) / Math.max(1, g.cities.length), db = brand(s) - brand(prev);
+      const spent = sum(both, (x) => x.marketingPerWeek);
+      now = judge([
+        d > 0.005 ? [Math.min(1.5, d * 40), `the same cafés sold ${pct(d)} more`] : d < -0.005 ? [Math.max(-1.5, d * 40), `the same cafés sold ${pct(d)} less`] : [0, `sales held steady on ${usd(spent)} of marketing`],
+        ...(db > 0.002 ? [[0.75, "your name got better known"] as Point] : db < -0.002 ? [[-0.5, "your name is slipping"] as Point] : []),
+        ...(deeds ? [[0.25, "changed menus or ran a campaign"] as Point] : []),
+      ], "kept your name out there");
+      const r1 = rev(1), r2 = sum(both, (x) => x.history.at(-3)?.revenueNet ?? x.history.at(-2)?.revenueNet ?? 0), d1 = r2 > 0 ? r1 / r2 - 1 : 0;
+      before = toMark(3 + Math.max(-1.5, Math.min(1.5, Math.abs(d1) > 0.005 ? d1 * 40 : 0)));
+      break;
+    }
+    case "chro": {
+      const pts = (g: GameState): Point[] => {
+        const open = Object.values(g.shops).filter((x) => x.status === "open"), gap = open.filter((x) => staffGap(x) > 8).length, none = open.filter((x) => !x.manager && x.founderHours <= 0).length, all = crew(open), mood = all.length ? sum(all, (b) => b.morale) / all.length : 0.7, N = Math.max(1, open.length);
+        return [
+          gap ? [-Math.min(1.5, 0.5 + (gap / N) * 3), `${n(gap, "café")} ${gap === 1 ? "is" : "are"} short of staff`] : [0.75, "every café has enough staff"],
+          ...(none ? [[-0.5, `${n(none, "café")} ${none === 1 ? "has" : "have"} no manager`] as Point] : []),
+          mood >= 0.72 ? [0.75, "the teams are in a good mood"] : mood < 0.55 ? [-1, "the mood in the teams is low"] : [0, "the mood is all right"],
+        ];
+      };
+      const ids = new Set(Object.values(s.shops).flatMap((x) => x.staff.map((b) => b.id))), gone = crew(Object.values(prev.shops)).filter((b) => !ids.has(b.id)).length, size = Math.max(1, ids.size), quits = gone / size;
+      now = judge([...pts(s), ...(gone ? [[quits > 0.03 ? -0.75 : -0.25, `${n(gone, "person", "people")} left`] as Point] : [])], "kept everyone at work");
+      before = judge(pts(prev), "").mark;
+      break;
+    }
+    case "gc": {
+      const old = new Map((prev.legal?.suits ?? []).map((x) => [x.id, x])), over = (s.legal?.suits ?? []).filter((x) => ["settled", "won", "lost"].includes(x.status) && !["settled", "won", "lost"].includes(old.get(x.id)?.status ?? "open"));
+      const live = (s.legal?.suits ?? []).filter((x) => x.status === "open" || x.status === "court").length, saved = sum(over, (x) => x.claim - x.paid + x.insured), lost = over.filter((x) => x.status === "lost").length;
+      brought = over.length ? saved : null; broughtLabel = "kept off your bill";
+      now = judge([
+        ...(lost ? [[-1.25, `lost ${n(lost, "case")} in court`] as Point] : []),
+        ...(over.length > lost ? [[saved > e.salaryWeek ? 1.5 : 0.5, `closed ${n(over.length - lost, "case")}, ${usd(saved)} under the claim`] as Point] : []),
+        ...(Object.keys(s.insurance?.policies ?? {}).length ? [] : [[-0.5, "you are not insured"] as Point]),
+      ], live ? `${cap(n(live, "case"))} still running` : "A quiet week, no cases");
+      before = 3;
+      break;
+    }
+  }
+  return { id: e.id, name: e.name, role, title: EXEC_TITLE[role], cost: e.salaryWeek, brought, broughtLabel, mark: now.mark, before: had ? before : null, line: now.line, link: { kind: "office", dept: "csuite" } };
+}
+
+// ───────────────────────── Places ─────────────────────────
+
+/** A name you can tell apart: many cafés have the same one, then the street helps, then the district, then the number. */
+function labeller(s: GameState): (x: { name: string; address: string; districtId: string }) => string {
+  const names = new Map<string, number>(), streets = new Map<string, number>(), up = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const x of Object.values(s.shops)) if (x.status !== "closed") { up(names, x.name); up(streets, street(x.address)); up(streets, `${street(x.address)}|${x.districtId}`); }
+  return (x) => {
+    const st = street(x.address), d = s.districts[x.districtId]?.name;
+    return (names.get(x.name) ?? 0) <= 1 ? short(s, x.name) : (streets.get(`${st}|${x.districtId}`) ?? 0) > 1 ? x.address : (streets.get(st) ?? 0) > 1 && d ? `${st}, ${d}` : st;
+  };
+}
+
+function placesOf(s: GameState, week: number): PlaceWeek[] {
+  const out: PlaceWeek[] = [], label = labeller(s);
+  /** Result, the week before, and whether it is a record. */
+  const line = <T extends { week: number }>(h: readonly T[], f: (x: T) => Cents) => {
+    const k = h.at(-1);
+    if (k?.week !== week) return null;
+    const b = h.at(-2), v = f(k);
+    let top = -Infinity;
+    for (let i = 0; i < h.length - 1; i++) top = Math.max(top, f(h[i]!));
+    return { k, v, before: b?.week === week - 1 ? f(b) : null, record: h.length > 8 && v > 0 && v > top };
+  };
+  const district = (id: string, city: CityId) => s.districts[id]?.name ?? CITIES[city].name;
+  for (const x of Object.values(s.shops)) {
+    const l = line(x.history, (h) => h.profit);
+    if (!l || x.status === "closed") continue;
+    const k = l.k, lost = Math.round(k.lostCustomers / 7), guests = Math.round(k.visits / 7);
+    const why = x.openedWeek !== null && week - x.openedWeek < 6 ? "Just open, people still have to find it"
+      : k.stockoutRate > 0.03 ? "Ran out of stock" : k.lostCustomers > (k.visits + k.lostCustomers) * 0.03 ? `Busy: ${lost} guests a day gave up waiting`
+      : k.profit < 0 ? (k.utilization < 0.5 ? `Too quiet: ${guests} guests a day` : "Costs are too high for its sales")
+      : k.utilization > 0.8 ? `Nearly full all day, ${guests} guests` : `${guests} guests a day, ${k.stars.toFixed(1)} stars`;
+    out.push({ kind: "cafe", id: x.id, name: label(x), where: district(x.districtId, x.city), city: x.city, revenue: k.revenueNet, profit: l.v, before: l.before, record: l.record, why, link: { kind: "shop", shopId: x.id },
+      facts: [{ label: "sales", value: usd(k.revenueNet) }, { label: "guests a day", value: String(guests) }, { label: "stars", value: k.stars.toFixed(1) }, { label: "lost a day", value: String(lost) }] });
+  }
+  for (const x of Object.values(s.restaurants ?? {})) {
+    const l = line(x.history, (h) => h.profit);
+    if (!l || x.status !== "open") continue;
+    const k = l.k;
+    out.push({ kind: "restaurant", id: x.id, name: x.name, where: district(x.districtId, x.city), city: x.city, revenue: k.revenueNet, profit: l.v, before: l.before, record: l.record, link: { kind: "restaurant", restaurantId: x.id },
+      why: k.lostCovers > k.covers * 0.08 ? `${Math.round(k.lostCovers)} guests found no table` : k.occupancy < 0.45 ? `Only ${Math.round(k.occupancy * 100)}% of the tables taken` : `${Math.round(k.occupancy * 100)}% of the tables taken, ${k.stars.toFixed(1)} stars`,
+      facts: [{ label: "sales", value: usd(k.revenueNet) }, { label: "guests", value: String(k.covers) }, { label: "stars", value: k.stars.toFixed(1) }, { label: "tables taken", value: `${Math.round(k.occupancy * 100)}%` }] });
+  }
+  for (const x of Object.values(s.hotels ?? {})) {
+    const l = line(x.history, (h) => h.profit);
+    if (!l || x.status !== "open") continue;
+    const k = l.k;
+    out.push({ kind: "hotel", id: x.id, name: x.name, where: district(x.districtId, x.city), city: x.city, revenue: k.revenueNet, profit: l.v, before: l.before, record: l.record, link: { kind: "hotel", hotelId: x.id },
+      why: `${Math.round(k.occupancy * 100)}% of the rooms taken at ${usd(k.adr)} a night`,
+      facts: [{ label: "sales", value: usd(k.revenueNet) }, { label: "rooms taken", value: `${Math.round(k.occupancy * 100)}%` }, { label: "a night", value: usd(k.adr) }, { label: "stars", value: k.stars.toFixed(1) }] });
+  }
+  for (const x of Object.values(s.buildings ?? {})) {
+    const l = line(x.history, (h) => h.noi);
+    if (!l || (x.status !== "let" && x.status !== "premises")) continue;
+    const k = l.k;
+    out.push({ kind: "building", id: x.id, name: x.name, where: district(x.districtId, x.city), city: x.city, revenue: k.rent, profit: l.v, before: l.before, record: false, link: { kind: "building", buildingId: x.id },
+      why: x.status === "premises" ? "Home of your own business" : k.occupancy < 0.7 ? `Only ${Math.round(k.occupancy * 100)}% let` : `${Math.round(k.occupancy * 100)}% let`,
+      facts: [{ label: "rent", value: usd(k.rent) }, { label: "let", value: `${Math.round(k.occupancy * 100)}%` }] });
+  }
+  for (const [id, x] of Object.entries(s.monuments?.owned ?? {}) as [LandmarkId, { history: { week: number; visitors: number; revenue: Cents; result: Cents }[] }][]) {
+    const l = line(x.history, (h) => h.result), m = MONUMENTS[id];
+    if (!l) continue;
+    const visitors = Math.round(l.k.visitors / 7);
+    out.push({ kind: "monument", id, name: m.name, where: CITIES[m.city].name, city: m.city, revenue: l.k.revenue, profit: l.v, before: l.before, record: l.record, link: { kind: "monument", id }, why: `${visitors.toLocaleString("en-US")} visitors a day`,
+      facts: [{ label: "tickets", value: usd(l.k.revenue) }, { label: "visitors a day", value: visitors.toLocaleString("en-US") }] });
+  }
+  return out;
+}
