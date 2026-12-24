@@ -37,7 +37,7 @@ function finish(d: PlanDraft): void {
   keepOnly(d.lots, (l) => { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]] as const) if (lineDist(l.x + (a * l.w) / 2, l.z + (b * l.d) / 2, curve) < 2.75) return false; return true; });
   for (const side of [-1, 1]) along(curve, side * 1.95, 1.42, (x, z, dir) => {
     if (street.some((q) => segDist(x, z, q.pts[0]!, q.pts[1]!).d < q.width / 2 + 0.72)) return;
-    clear(d, x, z, 0.72); put(d, "x_terrace", x, z, dir + (side > 0 ? -Math.PI / 2 : Math.PI / 2));
+    clear(d, x, z, 0.72); put(d, "x_terrace", x, z, dir + (side > 0 ? Math.PI / 2 : -Math.PI / 2));
   });
   const lights = take(d, -11.4, -6.6, 1.2); put(d, "x_lights", lights.x, lights.z, 0, Math.min(1.5, Math.min(lights.w, lights.d) / 1.7));
 
@@ -65,7 +65,7 @@ export const london: CitySpec = {
   city: "london",
   seed: 7108,
   w: 124, h: 142,
-  start: at(-4.2, 17.6),
+  start: at(-4.2, 15.6),
   // The first line of each direction runs exactly onto the bascule bridge and past the clock tower.
   grid: { x: [5.2, 7.8], z: [4.8, 6.8], street: 0.95, avenueEvery: 4, avenue: 1.6, offset: [38, 22.5] },
   water: [
@@ -91,6 +91,7 @@ export const london: CitySpec = {
     { district: "residential", at: at(-8, -62), r: 1.1, floors: [2, 4], mix: { perimeter: 4, garden: 3, park: 0.8, plots: 0.8 } },
     { district: "residential", at: at(33, -48), r: 1.15, floors: [2, 4], mix: { perimeter: 5, garden: 2.4, park: 0.9, plots: 0.8, estate: 0.5 } },
     { district: "residential", at: at(14, 48), r: 1.15, floors: [2, 3], mix: { perimeter: 4, garden: 3.4, park: 0.7, plots: 0.8, estate: 0.5 } },
+    { district: "residential", at: at(74, 14), r: 1.1, floors: [2, 4], mix: { perimeter: 5, garden: 2, park: 0.8, plots: 0.8 } },
   ],
   parks: [
     { at: at(-42, 1), w: 31, d: 17, trees: 30, species: ["tree", "tree2", "tree"], name: "Big park", paths: [[at(-57, 6), at(-49, 5), at(-43, 7.6), at(-36, 8.4), at(-27, 3)], [at(-57, -6), at(-49, 0.4), at(-45, 6), at(-43, 9.4)], [at(-41, -7.4), at(-37, -1), at(-33, 1.6), at(-27, 1)], [at(-30, -7.4), at(-31, 0), at(-28, 9.4)]],
