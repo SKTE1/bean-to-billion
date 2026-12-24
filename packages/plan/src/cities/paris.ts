@@ -139,7 +139,7 @@ function finish(d: PlanDraft): void {
     d.bridges.push({ a: vertical ? [line, a] : [a, line], b: vertical ? [line, b] : [b, line], width, style: "stone" });
   };
   for (const x of [-1, 7.2, 53.0]) span(true, x, 1);
-  for (const z of [15.5, 23.4, 30.4, 37.8, 53.1]) span(false, z, -12.6);
+  for (const z of [15.5, 23.4, 30.4, 37.8, 53.1]) span(false, z, z > 45 ? -9.5 : -12.6);
   for (const x of [22.7, 30.1, 38.4]) { span(true, x, -2.9, QUAY, 0.9); span(true, x, 5.9, 0.9, QUAY); d.roads.push({ pts: [[x, -0.7], [x, 3.7]], width: 0.95, kind: "street" }); }
   span(false, 1.5, 34.7, 0.9, 0.9, 1);
   bridgeGaps(d, 7.4);

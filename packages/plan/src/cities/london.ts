@@ -66,7 +66,7 @@ export const london: CitySpec = {
   city: "london",
   seed: 7108,
   w: 124, h: 142,
-  start: at(-4.2, 15.6),
+  start: at(-4.5, 15.9),
   // The first line of each direction runs exactly onto the bascule bridge and past the clock tower.
   grid: { x: [5.2, 7.8], z: [4.8, 6.8], street: 0.95, avenueEvery: 4, avenue: 1.6, offset: [38, 22.5] },
   water: [
@@ -114,16 +114,16 @@ export const london: CitySpec = {
   areas: [{ poly: Array.from({ length: 10 }, (_, i) => at(10.1 + Math.cos((i / 5) * Math.PI) * 2.3, 17.2 + Math.sin((i / 5) * Math.PI) * 4)), smooth: true, ground: "lawn", lift: 0.065, name: "Wheel garden" }],
   boulevards: [{ pts: CURVE, width: 1.5 }],
   bridges: [
-    { a: at(-34, 38.6), b: at(-34, 49.6), width: 1.3, style: "stone", snap: true }, { a: at(-20, 41.6), b: at(-20, 52.8), width: 1.3, style: "arch", snap: true },
+    { a: at(-34, 38.6), b: at(-34, 50.9), width: 1.3, style: "stone", snap: true }, { a: at(-20, 41.6), b: at(-20, 52.8), width: 1.3, style: "arch", snap: true },
     { a: at(-5.4, 39.4), b: at(6, 39.4), width: 1.3, style: "flat", snap: true }, { a: at(-3, 22.5), b: at(6.4, 22.5), width: 1.6, style: "stone", name: "Clock bridge" },
-    { a: at(7.6, 1), b: at(7.6, 14), width: 1.3, style: "stone", snap: true }, { a: at(23.4, -2.4), b: at(23.4, 9.8), width: 1.5, style: "flat", snap: true },
+    { a: at(23.4, -2.4), b: at(23.4, 9.8), width: 1.5, style: "flat", snap: true },
     // The monument stands on an ordinary bridge, so that the traffic can use it.
     { a: at(38, -2.6), b: at(38, 11.6), width: 1.5, style: "flat", name: "Bascule bridge" },
   ],
   landmarks: [
     { id: "clock_tower", at: at(-5.3, 29.8), rot: Math.PI / 2, w: 11.6, d: 4.2, ground: "lawn", margin: 0.45 },
     { id: "tower_bridge", at: at(38, 4.5), rot: Math.PI / 2, w: 14.6, d: 3.2, margin: 0.1, onWater: true },
-    { id: "river_wheel", at: at(7.1, 16.7), rot: 1.36, w: 7.4, d: 4, margin: 0.2, onWater: true },
+    { id: "river_wheel", at: at(5.7, 18.2), rot: 1.36, w: 7.4, d: 4, margin: 0.2, onWater: true },
   ],
   streetTree: "tree",
   boatLanes: [river(1.5), river(-1.5).reverse()],
