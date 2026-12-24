@@ -44,3 +44,4 @@ Bank + teams merged and pushed. Running: office (a5441381c302331d4), pages (wt/p
 Lawsuit cap (15% of value) committed: seeds 3 and 9 went bankrupt by a trademark claim, not by café builder/teams. Re-measuring 12 seeds in wt/balance → bal_law.txt.
 OWNER FEEDBACK (office): the 12 tiles + city chips are too much, crammed; he likes the drawn building of the teams page. Office agent told: the building itself is the way in (about six floors, tap = open), no grid inside departments, one city button. First picture: out/office/entry.png → show to the owner at once.
 Balance after lawsuit cap: 0 of 12 bankrupt, mean 105M at y5 (81M before the update), median 103 vs 98. Good, no more changes.
+Office merged, pushed and shown to the owner. Running: pages (afca1968d3e63cd19) → show both pictures. Then final round. Notes: Flat out roastery text '0% covers' odd; same-name cafés in HR; steppers under 44 px.
