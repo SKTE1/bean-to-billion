@@ -1,10 +1,11 @@
-import { START_NEED, groupMoney, groupCovers, mayManagersSpend } from "./groupCash";
+import { START_NEED, groupMoney, groupCovers, mayManagersSpend, safeCash } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { trailing } from "./credit";
-import { debtOf } from "./ownership";
+import { execLevel } from "./execs";
+import { debtOf, valuation } from "./ownership";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -24,6 +25,9 @@ export interface EnterpriseDeal { id: string; client: string; perWeek: Cents; we
 
 export interface AiKpis { week: number; apiRevenue: Cents; dealRevenue: Cents; licenseRevenue: Cents; share: number; demandUsed: number; profit: Cents; gpus: number; servingGpus: number; trainingGpus: number }
 
+/** What the chief last changed in the team. */
+export interface TeamMove { week: number; came: { name: string; skill: number }; left?: { name: string; skill: number } }
+
 export interface AiState {
   companyId: string;
   founded: number;
@@ -36,6 +40,12 @@ export interface AiState {
   candidates: Researcher[];
   candWeek: number;
   scientist?: Researcher | null; // Chief Scientist: runs the lab day to day
+  chiefs?: Researcher[]; // people from outside for that chair; their pay is that of a chief
+  chiefWeek?: number;
+  chiefTeam?: boolean; // the chief hires and replaces researchers; not set = yes
+  lastMove?: TeamMove;
+  chiefChips?: boolean; // the chief rents the chips and divides them; not set = yes
+  lastChips?: { week: number; from: number; to: number };
   researchPoints: number; // since the last model
   models: AiModel[];
   training?: TrainingRun | null;
@@ -45,7 +55,7 @@ export interface AiState {
   history: AiKpis[];
 }
 
-export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPrice" | "focus" | "license">>;
+export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPrice" | "focus" | "license" | "chiefTeam" | "chiefChips">>;
 
 // ───────────────────────── Data ─────────────────────────
 
@@ -130,6 +140,7 @@ export function foundAi(s: GameState, name: string, capital: Cents, coValue: Cen
     researchers: [], candidates: [], candWeek: -99, scientist: null, researchPoints: 0, models: [], training: null, datacenters: [],
     rivals: RIVALS.map((r) => ({ ...r, score: Math.round((r.score + Math.max(0, s.week - 26) * 0.05) * 10) / 10 })), deals: [], history: [],
   };
+  fillChiefs(s);
   say(`🤖 ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", {
     headline: `${co.name} launches an AI lab`, body: `${e.name} looks for researchers and computers. The big labs have a head start.`, company: e.name,
     logo: { icon: "🤖", color: "#5b3fb0" }, tag: "AI", badge: "you", section: "coffee", importance: 92, kind: "other",
@@ -161,39 +172,118 @@ export function setAi(s: GameState, p: AiPatch): string | null {
   const a = s.ai;
   if (!a) return "Found an AI lab first.";
   if (p.gpusRented !== undefined) a.gpusRented = clamp(Math.round(p.gpusRented / 100) * 100, 0, 100_000);
-  if (p.trainShare !== undefined) a.trainShare = clamp(Math.round(p.trainShare * 20) / 20, 0, 1);
+  if (p.trainShare !== undefined) a.trainShare = clamp(Math.round(p.trainShare * 100) / 100, 0, 1);
   if (p.apiPrice !== undefined) a.apiPrice = clamp(Math.round(p.apiPrice * 20) / 20, 0.4, 2.5);
   if (p.focus && FOCI[p.focus]) a.focus = p.focus;
   if (p.license !== undefined) a.license = p.license;
+  if (p.chiefTeam !== undefined) a.chiefTeam = p.chiefTeam;
+  if (p.chiefChips !== undefined) a.chiefChips = p.chiefChips;
   return null;
 }
 
 // ───────────────────────── Researchers ─────────────────────────
 
+/** So often there are new names. */
+export const NEW_NAMES_WEEKS = 6;
+/** A chief runs the lab, and asks half more than as one of the team. */
+export const CHIEF_PAY = 1.5;
+/** The ideas of a chief count for this many researchers. */
+export const CHIEF_IDEAS = 2;
+/** So much better the chief and the whole team get with every model they finish. */
+export const LEARN = 0.02;
+const LAB_FULL = 60;
+const askingPay = (skill: number, star: boolean, rng: Rng): Cents => Math.round((4_000_00 + 30_000_00 * skill * skill + (star ? 25_000_00 : 0)) * rng.range(0.9, 1.1));
+
+const SMALL_LAB: Cents = 20_000_000_00, TOP_LAB: Cents = 1_000_000_000_00;
+/**
+ * How good the researchers are who want to work here, 0 to 1. A new lab has to take who it can get; the more the lab
+ * is worth, the better they are, up to 80 at least and 90 usually once it is worth $1 billion.
+ */
+export function researchLevel(s: GameState): { least: number; usual: number } {
+  const t = clamp(Math.log(Math.max(1, aiValue(s)) / SMALL_LAB) / Math.log(TOP_LAB / SMALL_LAB), 0, 1);
+  return { least: Math.round((0.3 + 0.5 * t) * 100) / 100, usual: 0.55 + 0.35 * t };
+}
+function makeResearcher(id: string, rng: Rng, { least, usual }: ReturnType<typeof researchLevel>): Researcher {
+  const star = rng.chance(0.1), skill = Math.round((star ? rng.range(Math.max(0.85, usual), 0.98) : clamp(rng.normal(usual, (usual - least) * 0.6), least, 0.97)) * 100) / 100;
+  return { id, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, specialty: rng.pick(FOCUS_IDS), star: star || undefined, salaryWeek: askingPay(skill, star, rng) };
+}
+
+/** So many ideas a week fill a model in half a year; more people would add nothing. */
+export const ENOUGH_IDEAS = 16;
+/** Sales a week, over the last month. */
+const recentSales = (a: AiState): Cents => { const h = a.history.slice(-4); return h.reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, h.length); };
+/** The chief spends at most this a week on the team: a part of the sales, and to begin with a small part of the money the group can miss. */
+export const teamBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(150_000_00, Math.min(300_000_00, (groupMoney(s) - safeCash(s)) / 100), 0.1 * recentSales(a)));
+export const chiefBuilds = (a: AiState): boolean => !!a.scientist && a.chiefTeam !== false;
+
+/** One change a week: swap someone who is below the level of the lab by now, or add one while the team has too few ideas. */
+function buildTeam(s: GameState, a: AiState, say: Say): void {
+  const sc = a.scientist;
+  if (!sc || !chiefBuilds(a)) return;
+  const base = researchLevel(s), pull = (sc.skill - 0.6) * 0.2, level = { least: base.least + pull, usual: base.usual + pull }; // good people like to work for a good chief
+  const rng = Rng.fromSeed(s.seed, `aiteam:${s.week}`), names = new Set([sc, ...a.researchers].map((x) => x.name));
+  const weakest = [...a.researchers].sort((x, y) => x.skill - y.skill)[0], out = weakest && weakest.skill < level.least ? weakest : undefined;
+  if (!out && (researchPerWeek(a) >= ENOUGH_IDEAS || a.researchers.length >= LAB_FULL)) return;
+  // A better chief talks to more people before choosing one.
+  const found = Array.from({ length: 1 + Math.round(sc.skill * 2) }, (_, i) => makeResearcher(`team${s.week}${i}`, rng, level)).filter((x) => !names.has(x.name)).sort((x, y) => y.skill - x.skill)[0];
+  if (!found || (out && found.skill <= out.skill)) return;
+  const pay = a.researchers.reduce((x, r) => x + r.salaryWeek, 0) - (out?.salaryWeek ?? 0) + found.salaryWeek;
+  if (pay > teamBudget(s, a) || !mayManagersSpend(s, found.salaryWeek * 12)) return;
+  a.researchers = [...a.researchers.filter((x) => x !== out), found];
+  a.lastMove = { week: s.week, came: { name: found.name, skill: found.skill }, left: out && { name: out.name, skill: out.skill } };
+  say(`🧪 ${sc.name} hired ${found.name} (${pts(found.skill)})${out ? ` and let ${out.name} (${pts(out.skill)}) go` : ""}.`, "neutral");
+}
+const pts = (skill: number) => Math.round(skill * 100);
+
+/** The headhunter always has three people for the chair of Chief Scientist, as good as the worth of the group brings. */
+export function fillChiefs(s: GameState): void {
+  const a = s.ai;
+  if (!a?.researchers) return;
+  if (s.week - (a.chiefWeek ?? -99) >= NEW_NAMES_WEEKS) { a.chiefWeek = s.week; a.chiefs = []; }
+  const list = (a.chiefs ??= []), rng = Rng.fromSeed(s.seed, `aichief:${s.week}`), { least, usual } = execLevel(valuation(s).equity);
+  const known = [...list, ...a.researchers, ...a.candidates, ...(a.scientist ? [a.scientist] : [])], names = new Set(known.map((x) => x.name)), ids = new Set(known.map((x) => x.id));
+  for (let i = 0; list.length < 3 && i < 40; i++) {
+    const id = `chief${s.week}_${i}`, name = `${rng.pick(FIRST)} ${rng.pick(LAST)}`, star = rng.chance(0.1), skill = Math.round(Math.min(0.99, Math.max(least, rng.normal(usual, (usual - least) * 0.6))) * 100) / 100, specialty = rng.pick(FOCUS_IDS), pay = askingPay(skill, star, rng);
+    if (names.has(name) || ids.has(id)) continue;
+    names.add(name);
+    list.push({ id, name, skill, specialty, star: star || undefined, salaryWeek: Math.round(pay * CHIEF_PAY) });
+  }
+}
+
 /** Researchers on the market (refreshed every 6 weeks). */
 export function aiCandidates(s: GameState): Researcher[] {
   const a = s.ai;
   if (!a) return [];
-  if (s.week - a.candWeek >= 6) {
+  if (s.week - a.candWeek >= NEW_NAMES_WEEKS) {
     a.candWeek = s.week;
-    const rng = Rng.fromSeed(s.seed, `airesearch:${s.week}`);
-    a.candidates = Array.from({ length: 5 }, (_, i) => {
-      const star = rng.chance(0.1);
-      const skill = Math.round((star ? rng.range(0.85, 0.98) : clamp(rng.normal(0.55, 0.15), 0.25, 0.88)) * 100) / 100;
-      return { id: `res${s.week}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, specialty: rng.pick(FOCUS_IDS), star: star || undefined,
-        salaryWeek: Math.round((4_000_00 + 30_000_00 * skill * skill + (star ? 25_000_00 : 0)) * rng.range(0.9, 1.1)) };
-    });
+    const rng = Rng.fromSeed(s.seed, `airesearch:${s.week}`), level = researchLevel(s);
+    a.candidates = Array.from({ length: 5 }, (_, i) => makeResearcher(`res${s.week}${i}`, rng, level));
   }
   return a.candidates;
 }
 
+/** Hires someone from the market. As chief it can also be one of the headhunter's people, or someone of your own team. */
 export function hireResearcher(s: GameState, candidateId: string, asScientist = false): string | null {
   const a = s.ai;
   if (!a) return "Found an AI lab first.";
+  if (asScientist) return nameChief(s, a, candidateId);
   const c = aiCandidates(s).find((x) => x.id === candidateId);
   if (!c) return "That researcher has taken another job.";
-  if (asScientist) a.scientist = { ...c, salaryWeek: Math.round(c.salaryWeek * 1.5) };
-  else { if (a.researchers.length >= 60) return "The lab is full: 60 researchers at most."; a.researchers.push(c); }
+  if (a.researchers.length >= LAB_FULL) return "The lab is full: 60 researchers at most.";
+  a.researchers.push(c);
+  a.candidates = a.candidates.filter((x) => x !== c);
+  return null;
+}
+
+/** Puts someone in the chair. Whoever sat there goes back to the team, for the pay of a researcher. */
+function nameChief(s: GameState, a: AiState, id: string): string | null {
+  const hunted = a.chiefs?.find((x) => x.id === id), c = hunted ?? a.researchers.find((x) => x.id === id) ?? aiCandidates(s).find((x) => x.id === id);
+  if (!c) return "That researcher has taken another job.";
+  const team = a.researchers.filter((x) => x !== c), old = a.scientist;
+  if (old && team.length >= LAB_FULL) return "The lab is full: 60 researchers at most.";
+  a.researchers = old ? [...team, { ...old, salaryWeek: Math.round(old.salaryWeek / CHIEF_PAY) }] : team;
+  a.scientist = { ...c, salaryWeek: hunted ? c.salaryWeek : Math.round(c.salaryWeek * CHIEF_PAY) };
+  a.chiefs = a.chiefs?.filter((x) => x !== c);
   a.candidates = a.candidates.filter((x) => x !== c);
   return null;
 }
@@ -207,7 +297,7 @@ export function fireResearcher(s: GameState, id: string | "scientist"): string |
 }
 
 export const researchPerWeek = (a: AiState) =>
-  a.researchers.reduce((x, r) => x + r.skill * (r.specialty === a.focus ? 1.3 : 1), 0) + (a.scientist ? a.scientist.skill * 2 : 0);
+  a.researchers.reduce((x, r) => x + r.skill * (r.specialty === a.focus ? 1.3 : 1), 0) + (a.scientist ? a.scientist.skill * CHIEF_IDEAS : 0);
 export const researchCost = (a: AiState): Cents => a.researchers.reduce((x, r) => x + r.salaryWeek, 0) + (a.scientist?.salaryWeek ?? 0);
 
 // ───────────────────────── Compute ─────────────────────────
@@ -278,6 +368,24 @@ export function apiShare(s: GameState, score = bestModel(s)?.score ?? 0, price =
 /** API revenue one serving GPU can carry in a week. */
 export const revenuePerGpu = (a: AiState, model?: AiModel): Cents => cents(900 * a.apiPrice * (model?.efficiency ?? 1));
 
+/** What one more rented chip for customers earns a week after its rent, while customers wait. */
+const chipGain = (a: AiState, m?: AiModel): Cents => revenuePerGpu(a, m) - GPU_RENT_WEEK;
+export interface ChipNeed { customers: number; contracts: number; training: number; have: number; advice: "train" | "more" | "less" | "enough"; chips: number; gain: Cents }
+/**
+ * How many chips the lab can use: customers who want to pay, contracts, and the training that goes on now.
+ * `advice` says what to do with the rented ones, `chips` how many, and `gain` what that brings a week.
+ */
+export function chipNeed(s: GameState): ChipNeed {
+  const a = s.ai!, m = bestModel(s), w = aiWeek(s), round = (x: number) => Math.ceil(x / 100) * 100, serving = servingGpus(a), training = trainingGpus(a);
+  const customers = m ? round(w.demand / Math.max(1, revenuePerGpu(a, m))) : 0, base = { customers, contracts: dealGpus(a), training, have: totalGpus(a) };
+  const none = { ...base, advice: "enough" as const, chips: 0, gain: 0 };
+  if (!m) return a.training && serving >= 100 && a.trainShare < 1 ? { ...base, advice: "train", chips: serving, gain: 0 } : none;
+  const short = customers - serving, spare = Math.min(a.gpusRented, Math.floor(-short / 100) * 100);
+  if (short >= 100 && short > serving * 0.05 && chipGain(a, m) > 0) return { ...base, advice: "more", chips: short, gain: Math.round(w.demand - w.apiRevenue - short * GPU_RENT_WEEK) };
+  if (spare >= 100 && spare > serving * 0.15 && !a.training) return { ...base, advice: "less", chips: spare, gain: spare * GPU_RENT_WEEK };
+  return none;
+}
+
 export interface AiWeek { apiRevenue: Cents; share: number; demand: Cents; capacity: Cents }
 export function aiWeek(s: GameState): AiWeek {
   const a = s.ai!;
@@ -328,6 +436,37 @@ export function applyAiBoost(s: GameState, targets: { e: Entity; pnl: Pnl }[], l
 
 // ───────────────────────── The week ─────────────────────────
 
+export const chiefRents = (a: AiState): boolean => !!a.scientist && a.chiefChips !== false;
+/** A run takes at least this long; more chips than that would only stand in line. */
+const FASTEST_RUN = 10;
+/**
+ * What the chief may spend a week on rented chips: a part of the sales, and to begin with a small part of the money the group can miss.
+ * This brings a lab to a strong model; for the very top the player has to build datacenters.
+ */
+export const CHIP_PART = 0.4;
+export const chipBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(170_000_00, Math.min(500_000_00, (groupMoney(s) - safeCash(s)) / 100), CHIP_PART * recentSales(a)));
+/** The chief rents what customers and the next model need, as far as the budget goes, and gives the rest back. */
+function runChips(s: GameState, a: AiState, say: Say): void {
+  const sc = a.scientist, m = bestModel(s);
+  if (!sc || !chiefRents(a)) return;
+  const up = (x: number) => Math.ceil(x / 100) * 100, own = Math.max(0, ownGpus(a) - dealGpus(a)), deals = Math.max(0, dealGpus(a) - ownGpus(a));
+  const most = own + Math.max(0, Math.floor(chipBudget(s, a) / GPU_RENT_WEEK / 100) * 100 - deals);
+  const customers = up(chipNeed(s).customers * (1.02 + 0.4 * (1 - sc.skill))); // a weaker chief rents too many
+  // Chips for training: only for a run that goes on, or for one that would beat the best model.
+  const early = !!m && m.score < Math.max(...a.rivals.map((r) => r.score)) - 20; // far behind, the next model matters more than the customers of today
+  const room = Math.max((m ? (early ? 0.6 : 0.35) : 1) * most, most - customers), run = a.training ? RUNS[a.training.size] : biggestRun(a, room, m?.score ?? 0);
+  const training = run ? Math.min(Math.floor(room / 100) * 100, up(run.gpuWeeks / FASTEST_RUN)) : 0, serving = Math.min(customers, most - training);
+  const from = a.gpusRented, to = clamp(up(Math.max(0, training + serving - own) + deals), 0, 100_000);
+  if (to > from && !mayManagersSpend(s, (to - from) * GPU_RENT_WEEK * 12)) return;
+  if (training) a.trainShare = Math.min(1, Math.ceil((training / Math.max(1, to + ownGpus(a) - dealGpus(a))) * 100) / 100);
+  if (to === from) return;
+  a.gpusRented = to;
+  a.lastChips = { week: s.week, from, to };
+  if (Math.abs(to - from) >= Math.max(500, from / 4)) say(`🖥️ ${sc.name} rents ${to.toLocaleString("en-US")} chips now (it was ${from.toLocaleString("en-US")}).`, "neutral");
+}
+/** The biggest run these chips finish in half a year that would beat the best model. */
+const biggestRun = (a: AiState, gpus: number, best: number) => { const id = gpus > 0 ? [...RUN_IDS].reverse().find((r) => RUNS[r].gpuWeeks / gpus <= 26 && expectedScore(a, r) > best + 1) : undefined; return id && { ...RUNS[id], id }; };
+
 function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   const sc = a.scientist;
   if (!sc) return;
@@ -342,7 +481,7 @@ function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   // Training: the biggest run the fleet can finish in about half a year, if cash allows.
   if (!a.training) {
     const gpus = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare);
-    const size = [...RUN_IDS].reverse().find((r) => gpus > 0 && RUNS[r].gpuWeeks / gpus <= 26 && expectedScore(a, r) > best + 1);
+    const size = biggestRun(a, gpus, best)?.id;
     if (size && mayManagersSpend(s, aiWeeklyCosts(s) * 6)) {
       startTraining(s, size, () => {});
       say(`🧪 ${sc.name} (Chief Scientist) started a ${RUNS[size].label.toLowerCase()} training run.`, "neutral");
@@ -358,7 +497,11 @@ function releaseModel(s: GameState, a: AiState, e: Entity, rng: Rng, say: Say): 
   const model: AiModel = { id: `m${s.nextId++}`, name, score, week: s.week, efficiency: 1 + (t.focus === "efficiency" ? 0.35 : 0) + Math.min(0.3, a.models.length * 0.04), safety: t.focus === "safety" ? 1 : 0.5 };
   a.models = [...a.models, model];
   a.training = null;
-  a.researchPoints = 0;
+  a.researchPoints = Math.max(0, a.researchPoints - t.research); // ideas from during the run are for the next model
+  // Everyone learns from a finished model.
+  const learn = <T extends Researcher>(r: T): T => ({ ...r, skill: Math.max(r.skill, Math.min(0.97, Math.round((r.skill + LEARN) * 100) / 100)) });
+  a.researchers = a.researchers.map(learn);
+  if (a.scientist) a.scientist = learn(a.scientist);
   const rank = 1 + a.rivals.filter((r) => r.score > score).length;
   say(`🤖 ${e.name} releases ${name}: benchmark ${score.toFixed(1)}, #${rank} of ${a.rivals.length + 1}.`, rank === 1 ? "good" : "neutral", {
     headline: `${name} ${rank === 1 ? "tops the AI leaderboard" : `enters the leaderboard at #${rank}`}`, body: `${e.name}'s new model scores ${score.toFixed(1)}. ${rank === 1 ? "The big labs are behind for now." : `${a.rivals.filter((r) => r.score > score).map((r) => r.name).join(", ")} still lead.`}`,
@@ -375,7 +518,10 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
   for (const r of a.rivals) {
     r.score = Math.round((r.score + 0.025 + (rng.chance(0.012) ? rng.range(1.5, 3.5) : 0)) * 10) / 10;
   }
+  runChips(s, a, say);
   runScientist(s, a, e, say);
+  buildTeam(s, a, say);
+  fillChiefs(s);
   // Datacenters under construction.
   for (const d of a.datacenters) {
     if (d.status !== "building") continue;

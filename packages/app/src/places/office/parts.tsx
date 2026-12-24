@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { type CityId, type GameState, type Shop } from "@b2b/engine";
 import { Icon, IconTile, type Tone } from "../../ui/Icon";
+import { Portrait } from "../../ui/Portrait";
 
 export { brief, change, Fold, minus, Section, signed, signedShort, tone, WeekBars } from "../../components/report/parts";
 
@@ -35,6 +36,23 @@ export function Locked({ text, action, onClick }: { text: ReactNode; action?: st
 
 export const Bar = ({ v, tone }: { v: number; tone?: string }) => <span className="meter"><span style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%`, background: tone }} /></span>;
 
+/** Candidates for one chair, side by side. */
+export function Compare({ people, role, onHire }: { people: { id: string; name: string; skill: number; facts: [value: string, label: string][]; note?: string; off?: boolean }[]; role: string; onHire: (id: string) => void }) {
+  return (
+    <div className="of-compare" style={{ gridTemplateColumns: `repeat(${people.length}, minmax(0, 1fr))` }}>
+      {people.map((c) => (
+        <div key={c.id}>
+          <Portrait name={c.name} role={role} size={58} /><b>{c.name}</b>
+          <span className="of-skill"><Bar v={c.skill} /><b>{Math.round(c.skill * 100)}</b></span>
+          {c.facts.map(([v, l]) => <span key={l}><strong>{v}</strong><small>{l}</small></span>)}
+          <button className="mini dark" disabled={c.off} aria-label={`Hire ${c.name}`} onClick={() => onHire(c.id)}>Hire</button>
+          {c.note && <small>{c.note}</small>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Cafés per city, the biggest group first. */
 export function byCity(shops: Shop[]): { city: CityId; list: Shop[] }[] {
   const m = new Map<CityId, Shop[]>();
@@ -42,7 +60,7 @@ export function byCity(shops: Shop[]): { city: CityId; list: Shop[] }[] {
   return [...m].map(([city, list]) => ({ city, list })).sort((a, b) => b.list.length - a.list.length);
 }
 
-/** How sure the advisor is of a plan. */
 /** How long a plan needs to earn its money back: "7 months", "1.8 years". */
 export const payback = (w: number | null | undefined) => (!w ? "never" : w > 78 ? `${(w / 52).toFixed(1)} years` : plural(Math.max(1, Math.round(w / 4.3)), "month"));
+/** How sure the advisor is of a plan. */
 export const Sure = ({ c }: { c: "low" | "medium" | "high" }) => <span className="of-sure" data-c={c}><i /><i /><i /><small>{c === "high" ? "sure" : c === "medium" ? "fairly sure" : "a guess"}</small></span>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { CHIEF_PAY, CHIP_PART, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -29,6 +29,71 @@ describe("AI lab", () => {
     const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "Bean" });
     expect(aiBlocked(s, valuation(s).equity)).toMatch(/worth/);
     expect(aiBlocked(rich(), valuation(rich()).equity)).toBeNull();
+  });
+
+  it("always has someone for the chair of Chief Scientist, also when you hired the whole list as researchers", () => {
+    let s = applyInstant(rich(), [{ type: "foundAi", name: "Bean AI", capital: 300_000_000_00 }]).state;
+    s = applyInstant(s, aiCandidates(s).map((c) => ({ type: "hireResearcher" as const, candidateId: c.id }))).state;
+    // A game from before the headhunter looked for chiefs.
+    delete s.ai!.chiefs; delete s.ai!.chiefWeek;
+    s = migrateState(s);
+    expect(aiCandidates(s)).toEqual([]);
+    const { least } = execLevel(valuation(s).equity), chiefs = s.ai!.chiefs!;
+    expect(chiefs.length).toBe(3);
+    expect(new Set(chiefs.map((c) => c.name)).size).toBe(3);
+    for (const c of chiefs) expect(c.skill).toBeGreaterThanOrEqual(least);
+    // Someone from the own team, for half more pay.
+    const own = s.ai!.researchers[2]!;
+    s = applyInstant(s, [{ type: "hireResearcher", candidateId: own.id, scientist: true }]).state;
+    expect(s.ai!.scientist).toMatchObject({ id: own.id, salaryWeek: Math.round(own.salaryWeek * CHIEF_PAY) });
+    expect(s.ai!.researchers.length).toBe(4);
+    // Someone from outside instead: the old chief goes back to the team for the old pay.
+    s = applyInstant(s, [{ type: "hireResearcher", candidateId: chiefs[0]!.id, scientist: true }]).state;
+    expect(s.ai!.scientist).toMatchObject({ id: chiefs[0]!.id, salaryWeek: chiefs[0]!.salaryWeek });
+    expect(Math.abs(s.ai!.researchers.find((r) => r.id === own.id)!.salaryWeek - own.salaryWeek)).toBeLessThanOrEqual(1);
+    expect(s.ai!.chiefs!.length).toBe(2);
+    s = resolveWeek(s, []).state;
+    expect(s.ai!.chiefs!.length).toBe(3);
+  });
+
+  /** A lab with a chief and four people, half a year on. */
+  function led(patch: { chiefTeam?: boolean; chiefChips?: boolean }, weeks = 26) {
+    let s = applyInstant(rich(), [{ type: "foundAi", name: "Bean AI" }]).state;
+    s = applyInstant(s, [{ type: "hireResearcher", candidateId: s.ai!.chiefs![0]!.id, scientist: true }, ...aiCandidates(s).slice(0, 4).map((c) => ({ type: "hireResearcher" as const, candidateId: c.id })), { type: "setAi", patch: { gpusRented: 500, ...patch } }]).state;
+    const team = s.ai!.researchers.map((r) => r.id);
+    for (let i = 0; i < weeks; i++) {
+      s = resolveWeek(s, []).state;
+      if (chiefRents(s.ai!)) expect(s.ai!.gpusRented * GPU_RENT_WEEK).toBeLessThanOrEqual(Math.max(500_000_00, CHIP_PART * Math.max(...s.ai!.history.map((k) => k.apiRevenue + k.dealRevenue))));
+    }
+    return { s, a: s.ai!, team };
+  }
+
+  it("lets the chief build the team and rent the chips, within a budget, and leaves both alone when you switch it off", () => {
+    const on = led({}), off = led({ chiefTeam: false, chiefChips: false });
+    expect(on.a.researchers.length).toBeGreaterThan(4);
+    expect(on.a.researchers.reduce((x, r) => x + r.salaryWeek, 0)).toBeLessThanOrEqual(teamBudget(on.s, on.a));
+    expect(on.a.gpusRented).not.toBe(500);
+    expect(on.a.models.length).toBeGreaterThan(0);
+    expect(off.a.researchers.map((r) => r.id)).toEqual(off.team);
+    expect(off.a.gpusRented).toBe(500);
+    expect(off.a.lastMove ?? off.a.lastChips).toBeUndefined();
+    expect(sum(on.s)).toBe(0);
+  });
+
+  it("draws better people as the lab is worth more, and says when you need more chips", () => {
+    const { s, a } = led({ chiefTeam: false, chiefChips: false }, 5), small = researchLevel(s);
+    a.history = Array.from({ length: 8 }, (_, i) => ({ week: i, apiRevenue: 10_000_000_00, dealRevenue: 0, licenseRevenue: 0, share: 0.1, demandUsed: 1, profit: 0, gpus: 500, servingGpus: 500, trainingGpus: 0 }));
+    expect(aiValue(s)).toBeGreaterThan(200_000_000_00);
+    expect(researchLevel(s).least).toBeGreaterThan(small.least + 0.2);
+    // No model: chips for customers do nothing, so train with all of them.
+    a.training = { size: "small", gpuWeeks: 5000, done: 0, spent: 0, started: 0, focus: "scale", research: 0 }; a.trainShare = 0.6;
+    expect(chipNeed(s)).toMatchObject({ advice: "train", chips: 200 });
+    // A good model: more customers than 500 chips can serve. Exactly the advice is enough, far more is too much.
+    a.training = null; a.models = [{ id: "m", name: "M", score: 80, week: 0, efficiency: 1, safety: 0.5 }];
+    const need = chipNeed(s);
+    expect(need.advice).toBe("more"); expect(need.gain).toBeGreaterThan(0);
+    a.gpusRented += need.chips; expect(chipNeed(s).advice).toBe("enough");
+    a.gpusRented *= 2; expect(chipNeed(s).advice).toBe("less");
   });
 
   it("hires, trains, releases, sells API access, licenses to the group and can be sold", () => {

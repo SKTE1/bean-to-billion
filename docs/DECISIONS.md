@@ -534,6 +534,22 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.35.0 — The Chief Scientist runs the lab
+
+The player had to watch chips, people and an empty list of candidates. Now a chief does the daily work, and the player decides the big things: contracts, datacenters, who the chief is.
+
+- **Builds the team** (`buildTeam`, switch `ai.chiefTeam`): one change a week. Someone below the level of the lab is swapped, or one person is added while the team has fewer than 16 ideas a week. Pay of the team at most 10% of the sales (`teamBudget`).
+- **Rents the chips** (`runChips`, switch `ai.chiefChips`): what customers and training need, the rest goes back. Rent at most 40% of the sales (`chipBudget`). A weaker chief rents too many. Both budgets have a small start that depends on the money of the group.
+- **People follow the lab** (`researchLevel`): 55 on average for a new lab, 90 when it is worth $1 billion. Everyone gets 2 points better with each finished model.
+- **Ideas from during a training are kept** for the next model. They were lost when the model came out.
+- **"Do I need more chips?"** (`chipNeed`): one answer with a button for whoever does it without the chief: train with all, rent more, give back, or enough.
+- Without a limit on the rent a lab grew to $20 billion in a year and a half by itself. With 40% it gets a strong model; for the very top the player has to build datacenters.
+- **There is always someone for the chair.** Whoever hired all five names had an empty list for six weeks. Now three people from outside (`ai.chiefs`, `fillChiefs`), as good as the worth of the group brings (`execLevel`, the rule of the C-suite). New ones every six weeks, filled up every week and when an old game is opened.
+- **Anyone of the own team can be picked**, for half more pay. "Choose another" swaps; the old chief goes back to the team for the old pay.
+- The card says what the chief does and what stays with you.
+- The list of researchers stays on the page when it is empty and says when new names come.
+- The candidates side by side are one component now (`Compare`), shared by the C-suite and the lab.
+
 ## v0.34.0 — A newspaper you can read at a glance
 
 The paper was two narrow columns of text in one size, with tabs on top, and news about your own shares stood somewhere in between.
