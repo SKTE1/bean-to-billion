@@ -2,6 +2,7 @@ import { mulRate, type Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { post, preTaxProfitOf, expense } from "./ledger";
 import { baseRate } from "./economy";
+import { ownBankCut } from "./banking";
 import { loanPayment, ratingOf, ratingTerms } from "./credit";
 import type { Account, Entity, GameState, Loan } from "./types";
 
@@ -49,10 +50,11 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
 }
 
 export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5): number {
-  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - (hasDept(state, "finance") ? 0.005 : 0));
+  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - 0.005 * teamPower(state, "finance") - ownBankCut(state));
 }
 
 import { hasDept } from "./office";
+import { teamPower } from "./teams";
 export { hasDept };
 
 // ───────────────────────── Credit line (kaskrediet) ─────────────────────────
@@ -64,12 +66,12 @@ export const CREDIT_COMMITMENT_FEE = 0.005;
 export function creditLineMax(state: GameState): Cents {
   const co = state.entities[state.mainCompanyId];
   const mult = co ? ratingTerms(co).creditLine : 1;
-  return Math.round((CREDIT_LINE_MAX * mult) / 100_000) * 100_000 + (hasDept(state, "finance") ? 1_000_000 : 0);
+  return Math.round((CREDIT_LINE_MAX * mult) / 100_000) * 100_000 + Math.round(10 * teamPower(state, "finance")) * 100_000;
 }
 
 /** Variable rate on the credit line: central bank + spread + rating. */
 export function creditLineRate(state: GameState, entity: Entity): number {
-  return Math.max(0.02, baseRate(state, entity.hqCity) + CREDIT_LINE_SPREAD + ratingTerms(entity).spread);
+  return Math.max(0.02, baseRate(state, entity.hqCity) + CREDIT_LINE_SPREAD + ratingTerms(entity).spread - ownBankCut(state));
 }
 
 export function openCreditLine(state: GameState, entity: Entity, limit: Cents): string | null {
@@ -127,7 +129,7 @@ export function takeLoan(state: GameState, entity: Entity, amount: Cents, years:
   if (ratingOf(entity) === "D") return "The bank won't lend to a company in default.";
   if (entity.credit?.covenant.status === "breach") return "The bank won't lend more until you meet your loan covenant again.";
   const offer = loanOffer(entity, years as LoanTerm);
-  if (amount > offer) return `For a ${years}-year loan the bank lends at most ${(offer / 100).toLocaleString("en-US")} — borrowed money may be at most half of your assets.`;
+  if (amount > offer) return `For a ${years}-year loan the bank lends you at most $${(offer / 100).toLocaleString("en-US")} now.`;
   const rate = loanRate(state, entity, years as LoanTerm);
   const weeks = Math.round(years * 52);
   const loan: Loan = {
@@ -138,6 +140,7 @@ export function takeLoan(state: GameState, entity: Entity, amount: Cents, years:
     weeklyPayment: annuityWeeklyPayment(amount, rate, weeks),
     weeksLeft: weeks,
   };
+  if (ownBankCut(state)) loan.bankCut = ownBankCut(state);
   entity.loans.push(loan);
   post(entity, [["cash", amount], ["loans", -amount]]);
   if (entity.credit && entity.credit.covenant.firstBorrowWeek === null) entity.credit.covenant.firstBorrowWeek = state.week;
@@ -223,6 +226,7 @@ export function refinanceLoan(state: GameState, entity: Entity, loanId: string):
   if (entity.ledger.cash < fee) return "Not enough cash for the 1% refinancing fee.";
   expense(entity, "fees", fee);
   loan.annualRate = rate;
+  if (ownBankCut(state)) loan.bankCut = ownBankCut(state); else delete loan.bankCut;
   loan.weeklyPayment = loanPayment(loan);
   return rate;
 }

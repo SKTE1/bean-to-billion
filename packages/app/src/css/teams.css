@@ -1,1 +1,17 @@
 /* Styles of office floors and their teams. */
+.tower { --of-wall: #f7ead6; --of-empty: #e9ddcb; --of-side: #dcb78f; --of-line: #a97e58; --of-frame: #fffaf1; --of-sky: #a9d8ec; --of-sky2: #e2f1ee; --of-ground: #b99772; --of-wood: #a8744a; --of-chair: #6f5a4c; --of-screen: #3f4a5c; --of-paper: #fffaf0; --of-ghost: #b9a68e; --of-glass: #9fcbd8; margin-top: 4px; }
+:root[data-theme="dark"] .tower { --of-wall: #4a4152; --of-empty: #232a3f; --of-side: #3d4662; --of-line: #59648a; --of-frame: #6b7396; --of-sky: #18213f; --of-sky2: #33406b; --of-ground: #525c80; --of-wood: #8f6748; --of-chair: #a3a7bd; --of-screen: #cfe6ff; --of-paper: #e9dcc6; --of-ghost: #4d5877; --of-glass: #f0c987; }
+.tower-roof, .tower-lobby { display: block; width: 100%; } .tower-lobby { margin-top: -1px; }
+.tower-body { margin: -1px 2.2% 0; padding: 0 7px; background: var(--of-side); }
+.tower-floor { border-top: 7px solid var(--of-side); } .tower-floor:last-child { border-bottom: 5px solid var(--of-side); }
+.tower-floor > button { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
+.office-floor { display: block; width: 100%; } .of-light { fill: var(--butter); opacity: .1; } :root[data-theme="dark"] .of-light { opacity: .17; }
+.tower-floor .portrait { position: absolute; left: 8px; top: 10px; box-shadow: 0 0 0 3px var(--surface); }
+.tower-tag { display: flex; align-items: baseline; gap: 8px; min-height: 38px; padding: 9px 10px; } .tower-tag b { font: 750 15px/1.3 var(--round); } .tower-tag small { flex: 1; font-size: 13px; color: var(--muted); } .tower-tag em { font-style: normal; font-weight: 700; color: var(--neg); }
+.tower-tag .ico { align-self: center; color: var(--muted); transition: transform .2s; } .tower-floor.open .tower-tag .ico { transform: rotate(90deg); }
+.tower-panel { display: flex; flex-direction: column; gap: 12px; padding: 4px 11px 13px; margin-top: -3px; background: var(--surface); border-radius: 0 0 4px 4px; animation: pageIn .2s ease-out; }
+.tower-panel .kv > b { text-align: right; } .tower-panel .seg button { font-size: 12.5px; } .tower-panel .seg.small button { min-height: 46px; }
+.team-power { display: flex; flex-direction: column; gap: 5px; } .team-power > small { font-size: 12.5px; color: var(--muted); }
+.team-bar { position: relative; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text) 10%, var(--surface)); } .team-bar i { display: block; height: 100%; border-radius: 5px; background: var(--teal); transition: width .25s ease; }
+.team-bar u { position: absolute; top: -3px; width: 3px; height: 16px; margin-left: -1.5px; border-radius: 2px; background: var(--text); }
+.chips button small { font-size: 11px; opacity: .75; }
