@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { KINDS, MONUMENTS, chainDef, designCost, hotelDesignCost, monumentsIn, urgentCount, type Cents, type CityId, type GameState } from "@b2b/engine";
+import { KINDS, MONUMENTS, casesToAnswer, chainDef, designCost, hotelDesignCost, monumentsIn, suitsToAnswer, urgentCount, type Cents, type CityId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -111,7 +111,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   if (seat) site("property", { icon: "property", own: !!game.property || undefined, badge: bids("property") || undefined, name: game.property ? "Properties" : "Property", place: { kind: "property" } });
   if (seat) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
   if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
-  if (seat) site("law", { icon: "law", badge: (game.legal?.suits ?? []).filter((s) => s.status === "open").length || undefined, name: "Law", place: { kind: "law" } });
+  if (seat) site("law", { icon: "law", badge: suitsToAnswer(game).length + casesToAnswer(game).length || undefined, name: "Law", place: { kind: "law" } });
   const roast = game.supply?.roastery;
   if ((roast?.city ?? hq) === city) site("roastery", { icon: "roastery", own: !!roast || undefined, name: roast ? "Your roastery" : "Roastery", place: { kind: "office", dept: "supply" } });
   for (const m of monumentsIn(city)) pins.push({ key: `sight:${m.id}`, at: { landmark: m.id }, kind: "sight", icon: "monument", own: !!game.monuments?.owned[m.id] || undefined, name: m.name, place: { kind: "monument", id: m.id } });

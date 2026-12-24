@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, GOALS, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
+  ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, restAfterPlan, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -13,7 +13,8 @@ describe("growth officer", () => {
     s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "senior" }]).state;
     expect(s.growthOfficer?.tier).toBe("senior");
     expect(s.entities.co1!.ledger.cash).toBe(cash - growthWeeklyCost(s, "senior") * 2);
-    for (let i = 0; i < 6; i++) s = resolveWeek(s, []).state;
+    // A plan goes away when someone else takes the place, so stop at the first one.
+    for (let i = 0; i < 12 && !s.proposals.length; i++) s = resolveWeek(s, []).state;
     expect(s.proposals.length).toBeGreaterThan(0);
     const p = s.proposals[0]!;
     expect(p.estWeeklyProfit).toBeGreaterThan(0);
@@ -255,5 +256,34 @@ describe("CEO inbox", () => {
     const items = inboxItems(s);
     expect(items[0]!.priority).toBe("urgent");
     expect(items[0]!.link).toEqual({ kind: "bank" });
+  });
+});
+
+describe("a calm desk", () => {
+  it("even the best advisor brings one plan a month, and waits a month after a yes", () => {
+    for (const t of Object.values(GROWTH_TIERS)) expect(t.every).toBeGreaterThanOrEqual(4);
+    let s = structuredClone(play(40).state) as GameState;
+    const co = s.entities[s.mainCompanyId]!;
+    co.ledger.cash += 2_000_000_00; co.ledger.equity_capital -= 2_000_000_00;
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
+    const weeks: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      s = resolveWeek(s, []).state;
+      for (const p of s.proposals) if (p.week === s.week - 1) weeks.push(p.week);
+      s.proposals = [];
+    }
+    expect(weeks.length).toBeGreaterThan(2);
+    for (let i = 1; i < weeks.length; i++) expect(weeks[i]! - weeks[i - 1]!).toBeGreaterThanOrEqual(4);
+    restAfterPlan(s);
+    expect(s.growthOfficer!.nextProposalWeek).toBeGreaterThanOrEqual(s.week + 4);
+  });
+
+  it("prime spots leave the desk once you have twenty places", () => {
+    const s = structuredClone(play(20).state) as GameState, one = Object.values(s.shops)[0]!;
+    s.listings[0]!.prime = true;
+    const spots = () => inboxItems(s).filter((x) => x.id.startsWith("prime:")).length;
+    expect(spots()).toBeGreaterThan(0);
+    for (let i = 1; i < MANY_PLACES; i++) s.shops[`copy${i}`] = { ...structuredClone(one), id: `copy${i}` };
+    expect(spots()).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, adviseSettle, claimLoad, courtFeesPerWeek, legal, loseChance, policyBlocked, premium, settleOffer, totalPremium, weekToDate,
+  COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, adviseSettle, casesToAnswer, claimLoad, courtFeesPerWeek, legal, liveCases, loseChance, myCases, policyBlocked, premium, settleOffer, totalPremium, weekToDate,
   type Counsel, type Deductible, type LawKind, type Lawsuit, type PolicyId,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -9,6 +9,7 @@ import { Toggle } from "../components/ShopCards";
 import { usd0 } from "../lib/format";
 import { Icon, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { CaseCard, PastCase } from "./CaseCard";
 import { Alerts, Empty, Facts, Glance, Head, Item, Picks, Seg, Tabs, goodBad, plural, usdShort } from "./parts";
 
 const STATUS: Record<Lawsuit["status"], string> = { open: "Waits for your answer", court: "In court", settled: "Settled", won: "Won", lost: "Lost" };
@@ -54,16 +55,36 @@ function SuitCard({ x }: { x: Lawsuit }) {
   );
 }
 
+function Lawyers() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), counsel: Counsel = game.legal?.counsel ?? "none";
+  return (
+    <div className="card"><Head icon="suitcase" tone="blue">Your lawyers</Head>
+      <Picks<Counsel> value={counsel} onPick={(c) => act({ type: "setCounsel", counsel: c })} options={(Object.keys(COUNSEL) as Counsel[]).map((c) => ({ id: c, label: c === "none" ? "None" : c === "firm" ? "Law firm" : "Top firm", sub: <>{COUNSEL[c].perWeek ? `$${COUNSEL[c].perWeek.toLocaleString("en-US")} a week` : "free"}<br />{COUNSEL[c].edge ? `+${Math.round(COUNSEL[c].edge * 100)}% to win` : "by the hour"}</> }))} />
+      <p className="small muted">{COUNSEL[counsel].text}</p></div>
+  );
+}
+
+/** People who wronged you: sue them, or not. */
+function YouSue() {
+  const game = useApp((s) => s.game)!, live = [...liveCases(game)].sort((a, b) => Number(b.status === "new" || b.offer !== undefined) - Number(a.status === "new" || a.offer !== undefined)), past = myCases(game).filter((x) => !live.includes(x)).reverse();
+  return (
+    <section className="stack">
+      {live.map((x) => <CaseCard key={x.id} x={x} />)}
+      {!live.length && <Empty icon="gavel" title="Nobody to sue right now">When someone cheats you, copies you or lies about you, it shows here. Then you choose: let it go, or fight.</Empty>}
+      <Lawyers />
+      {past.length > 0 && <><h3>Earlier cases</h3><div className="card lines">{past.slice(0, 12).map((x) => <PastCase key={x.id} x={x} />)}</div></>}
+    </section>
+  );
+}
+
 function Lawsuits() {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), suits = game.legal?.suits ?? [], counsel: Counsel = game.legal?.counsel ?? "none";
+  const game = useApp((s) => s.game)!, suits = game.legal?.suits ?? [];
   const live = suits.filter((x) => x.status === "open" || x.status === "court"), past = suits.filter((x) => x.status !== "open" && x.status !== "court").reverse();
   return (
     <section className="stack">
       {live.map((x) => <SuitCard key={x.id} x={x} />)}
       {!live.length && <Empty icon="law" title="Nobody is suing you">The bigger you grow, the more often it happens: guests, staff, suppliers, rivals.</Empty>}
-      <div className="card"><Head icon="suitcase" tone="blue">Your lawyers</Head>
-        <Picks<Counsel> value={counsel} onPick={(c) => act({ type: "setCounsel", counsel: c })} options={(Object.keys(COUNSEL) as Counsel[]).map((c) => ({ id: c, label: c === "none" ? "None" : c === "firm" ? "Law firm" : "Top firm", sub: <>{COUNSEL[c].perWeek ? `$${COUNSEL[c].perWeek.toLocaleString("en-US")} a week` : "free"}<br />{COUNSEL[c].edge ? `+${Math.round(COUNSEL[c].edge * 100)}% to win` : "by the hour"}</> }))} />
-        <p className="small muted">{COUNSEL[counsel].text}</p></div>
+      <Lawyers />
       {past.length > 0 && <><h3>Earlier cases</h3><div className="card lines">{past.slice(0, 12).map((x) => { const cost = x.paid - x.insured; return <Item key={x.id} {...SUIT[x.kind]} title={x.title} sub={`${x.plaintiff} · ${weekToDate(x.filed)}`} right={usd0(cost)} note={STATUS[x.status]} noteTone={x.status === "won" ? "pos" : x.status === "lost" ? "neg" : "muted"} />; })}</div></>}
     </section>
   );
@@ -71,14 +92,14 @@ function Lawsuits() {
 
 /** Law and insurance: what protects you, what it costs, and who is after you. */
 export function LawPlace() {
-  const game = useApp((s) => s.game)!, suits = game.legal?.suits ?? [], waiting = suits.filter((x) => x.status === "open"), live = suits.filter((x) => x.status === "open" || x.status === "court"), ins = game.insurance;
-  const [tab, setTab] = useState<"insurance" | "legal">(waiting.length ? "legal" : "insurance"), can = POLICY_IDS.filter((id) => ins?.policies[id] || !policyBlocked(game, id)), held = can.filter((id) => ins?.policies[id]), open_ = can.filter((id) => !ins?.policies[id]);
+  const game = useApp((s) => s.game)!, suits = game.legal?.suits ?? [], waiting = suits.filter((x) => x.status === "open"), live = suits.filter((x) => x.status === "open" || x.status === "court"), ins = game.insurance, mine = liveCases(game), decide = casesToAnswer(game).length;
+  const [tab, setTab] = useState<"insurance" | "legal" | "sue">(waiting.length ? "legal" : decide || mine.length ? "sue" : "insurance"), can = POLICY_IDS.filter((id) => ins?.policies[id] || !policyBlocked(game, id)), held = can.filter((id) => ins?.policies[id]), open_ = can.filter((id) => !ins?.policies[id]);
   return (
     <PlaceFrame title="Law and insurance" subtitle="So one bad day stays one bad day" icon="law">
-      <Glance tone={open_.length ? "gold" : "green"} items={[{ label: "Insured", value: `${held.length} of ${can.length}`, sub: `${usd0(totalPremium(game))} a week` }, { label: "Insurance paid", value: usdShort(ins?.paidOut ?? 0), sub: `you paid ${usdShort(ins?.premiumsPaid ?? 0)}` }, { label: "Cases", value: live.length || "None", tone: waiting.length ? "neg" : "", sub: live.length ? `${usdShort(live.reduce((a, x) => a + x.claim, 0))} asked` : "all quiet" }]} />
-      <Tabs value={tab} onPick={setTab} options={[["insurance", "Insurance"], ["legal", waiting.length ? `Court · ${waiting.length} new` : "Court"]]} />
+      <Glance tone={open_.length ? "gold" : "green"} items={[{ label: "Insured", value: `${held.length} of ${can.length}`, sub: `${usd0(totalPremium(game))} a week` }, { label: "Insurance paid", value: usdShort(ins?.paidOut ?? 0), sub: `you paid ${usdShort(ins?.premiumsPaid ?? 0)}` }, { label: "Cases", value: live.length + mine.length || "None", tone: waiting.length ? "neg" : "", sub: waiting.length + decide ? `${waiting.length + decide} to decide` : live.length + mine.length ? "running" : "all quiet" }]} />
+      <Tabs value={tab} onPick={setTab} options={[["insurance", "Insurance"], ["legal", waiting.length ? `Against you · ${waiting.length}` : "Against you"], ["sue", decide ? `You sue · ${decide}` : "You sue"]]} />
       {tab === "insurance" && open_.length > 0 && <Alerts list={[{ icon: "shield", tone: "gold", title: "Not insured yet", sub: open_.map((id) => POLICY[id].name.toLowerCase()).join(", ") }]} />}
-      {tab === "insurance" ? <Insurance /> : <Lawsuits />}
+      {tab === "insurance" ? <Insurance /> : tab === "legal" ? <Lawsuits /> : <YouSue />}
     </PlaceFrame>
   );
 }

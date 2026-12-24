@@ -4,6 +4,7 @@ import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { hqCity } from "./office";
 import { valuation } from "./ownership";
+import type { MyCase } from "./cases";
 import type { CityId, GameState, NewsItem, Shop, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -133,7 +134,16 @@ export interface Lawsuit {
   policy: PolicyId | null;
 }
 
-export interface LegalState { counsel: Counsel; suits: Lawsuit[]; nextId: number }
+export interface LegalState {
+  counsel: Counsel;
+  suits: Lawsuit[];
+  nextId: number;
+  /** People you can sue, or are suing. */
+  cases?: MyCase[];
+  /** Week the last of those came up, and which scenarios you had lately. */
+  lastCase?: number;
+  seenCases?: string[];
+}
 
 export const COUNSEL: Record<Counsel, { label: string; perWeek: number; edge: number; settle: number; feeRate: number; text: string }> = {
   none: { label: "No lawyers", perWeek: 0, edge: 0, settle: 1, feeRate: 0.02, text: "You hire someone by the hour when a case comes in. Expensive per case; nobody answers for you." },
@@ -162,7 +172,9 @@ const gcSkill = (s: GameState) => s.executives?.gc?.skill ?? 0;
 const gcSettle = (s: GameState) => (s.executives?.gc ? 0.95 - 0.15 * gcSkill(s) : 1);
 const gcEdge = (s: GameState) => (s.executives?.gc ? 0.04 + 0.08 * gcSkill(s) : 0);
 export const settleOffer = (s: GameState, x: Lawsuit): Cents => Math.round(x.claim * (0.15 + x.merit * 0.6) * COUNSEL[legal(s).counsel].settle * gcSettle(s));
-export const loseChance = (s: GameState, x: Lawsuit) => Math.max(0.05, Math.min(0.95, x.merit - COUNSEL[legal(s).counsel].edge - gcEdge(s)));
+export const loseChance = (s: GameState, x: Lawsuit) => Math.max(0.05, Math.min(0.95, x.merit - counselEdge(s)));
+/** What your lawyers add to your chance in any case: the firm you pay and your own General Counsel. */
+export const counselEdge = (s: GameState) => COUNSEL[s.legal?.counsel ?? "none"].edge + gcEdge(s);
 
 /** Settle when that's cheaper than the expected cost of a trial (what a lawyer would advise). */
 const courtCost = (s: GameState, x: Lawsuit) => loseChance(s, x) * x.claim + courtFeesPerWeek(s, x) * 12;

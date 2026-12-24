@@ -33,8 +33,23 @@ describe("C-suite", () => {
     expect(sum(resolveWeek(s, []).state)).toBe(0);
   });
 
-  it("CFO keeps a cash buffer with the credit line, and repays it later", () => {
-    const s = structuredClone(play(20).state) as GameState;
+  it("CFO does not borrow to have cash in the account, unless you ask; below zero the bank still covers it", () => {
+    const s = structuredClone(play(20).state) as GameState, co = s.entities.co1!, before = co.creditLine?.drawn ?? 0;
+    s.executives.cfo = exec("cfo");
+    co.ledger.fixed_assets += co.ledger.cash - 3_000_00; co.ledger.cash = 3_000_00;
+    expect(cashBuffer(s)).toBeGreaterThan(3_000_00);
+    const off = resolveWeek(s, []).state.entities.co1!, on = resolveWeek(applyInstant(s, [{ type: "setExecPolicy", cfoBorrow: true }]).state, []).state.entities.co1!;
+    expect(on.creditLine!.drawn).toBeGreaterThan(before);
+    expect(off.creditLine?.drawn ?? 0).toBeLessThan(on.creditLine!.drawn);
+    const short = structuredClone(s);
+    short.entities.co1!.ledger.fixed_assets += 20_000_00; short.entities.co1!.ledger.cash -= 20_000_00;
+    const saved = resolveWeek(short, []).state.entities.co1!;
+    expect(saved.creditLine!.drawn).toBeGreaterThan(0);
+    expect(saved.ledger.cash).toBeGreaterThanOrEqual(0);
+  });
+
+  it("CFO keeps a cash buffer with the credit line when asked, and repays it later", () => {
+    const s = applyInstant(structuredClone(play(20).state) as GameState, [{ type: "setExecPolicy", cfoBorrow: true }]).state;
     s.executives.cfo = exec("cfo");
     const co = s.entities.co1!;
     co.ledger.fixed_assets += co.ledger.cash - 10_000; co.ledger.cash = 10_000; // nearly broke

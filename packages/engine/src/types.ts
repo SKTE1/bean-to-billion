@@ -5,6 +5,7 @@ import type { MonumentState } from "./monuments";
 import type { Exchange, ListedBump, ListedCo, TradeKind } from "./exchange";
 import type { OwnListing } from "./ipo";
 import type { Fund, FundSettings } from "./funds";
+import type { CaseAnswer } from "./cases";
 import type { Counsel, Deductible, InsuranceState, LegalState, PolicyId } from "./legal";
 import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
@@ -673,7 +674,7 @@ export interface GameState {
   /** Share of revenue the CMO spends on marketing. */
   cmoBudgetPct: number;
   /** Your instructions to the C-suite. */
-  execPolicy: { cfoBufferWeeks: number; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
+  execPolicy: { cfoBufferWeeks: number; /** The CFO borrows on the credit line to keep that much cash. */ cfoBorrow?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
   ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; dividendsPaid: Cents };
   /** Board per company with outside shareholders (your own company always has one). */
@@ -853,6 +854,8 @@ export type Decision =
   | { type: "answerDeal"; dealId: string; accept: boolean }
   | { type: "answerBid"; bidId: string; accept: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
+  /** Someone did you wrong: what do you do about it? */
+  | { type: "answerCase"; caseId: string; how: CaseAnswer }
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }
@@ -861,7 +864,7 @@ export type Decision =
   | { type: "setRoasterySurplus"; on: boolean }
   | { type: "buyPlantation"; origin: Origin }
   | { type: "sellPlantation"; farmId: string }
-  | { type: "setExecPolicy"; cfoBufferWeeks?: number; cooBudgetQuarter?: Cents };
+  | { type: "setExecPolicy"; cfoBufferWeeks?: number; cfoBorrow?: boolean; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
   label: string;

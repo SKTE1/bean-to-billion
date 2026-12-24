@@ -2,7 +2,7 @@ import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, cashBuffer, execLocked, execPayroll, type ExecCandidate, type ExecRole } from "@b2b/engine";
 import { useApp } from "../store";
-import { Stepper } from "../components/ShopCards";
+import { Stepper, Toggle } from "../components/ShopCards";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
@@ -45,6 +45,7 @@ function Boss({ role }: { role: ExecRole }) {
       <div className="of-skill"><span>Skill</span><Bar v={e.skill} /><b>{Math.round(e.skill * 100)}</b></div>
       {role === "cmo" && <Setting name="Marketing budget" note="part of all sales"><Stepper value={Math.round((game.cmoBudgetPct ?? 0.04) * 100)} step={1} min={0} max={15} format={(v) => `${v}%`} onChange={(v) => act({ type: "setCmoBudget", pct: v / 100 })} /></Setting>}
       {role === "cfo" && <Setting name="Cash to keep" note={`${usd0(cashBuffer(game))}, in weeks of costs`}><Stepper value={game.execPolicy?.cfoBufferWeeks ?? 4} step={1} min={1} max={13} format={(v) => `${v} wk`} onChange={(v) => act({ type: "setExecPolicy", cfoBufferWeeks: v })} /></Setting>}
+      {role === "cfo" && <Setting name="Borrow to keep it" note={game.execPolicy?.cfoBorrow ? "tops it up from the credit line" : "only borrows when cash runs out"}><Toggle on={!!game.execPolicy?.cfoBorrow} onChange={(v) => act({ type: "setExecPolicy", cfoBorrow: v })} /></Setting>}
       {role === "coo" && <Setting name="Machines, each quarter" note={`${usd0(game.execPolicy?.cooSpent ?? 0)} used so far`}><Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => brief(v)} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} /></Setting>}
       <KV k="Salary" v={`${usd0(e.salaryWeek)} a week`} />
       <button className="mini of-end" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${bye}.`)) act({ type: "fireExecutive", role }); }}>Let go, pay {bye}</button>

@@ -1,4 +1,6 @@
+import { casesToAnswer, winChance } from "./cases";
 import { refinanceRate } from "./finance";
+import { hasManyPlaces } from "./market";
 import { GOALS } from "./goals";
 import { execLocked } from "./execs";
 import { RESEARCH, RESEARCH_IDS } from "./research";
@@ -60,6 +62,15 @@ export function inboxItems(s: GameState): InboxItem[] {
     const left = x.answerBy - s.week;
     out.push({ id: `law:${x.id}`, priority: "urgent", icon: "⚖️", title: x.title, text: `${x.plaintiff} wants ${Math.round(x.claim / 100).toLocaleString("en-US")}. ${left <= 0 ? "Settle or fight this week." : `Settle or fight within ${left} week${left === 1 ? "" : "s"}.`}`, link: { kind: "law" } });
   }
+  // Suing someone is your own choice, also with a General Counsel.
+  for (const x of casesToAnswer(s)) {
+    const left = x.answerBy - s.week, usd = (v: number) => `$${Math.round(v / 100).toLocaleString("en-US")}`;
+    out.push({
+      id: `case:${x.id}`, priority: "opportunity", icon: "⚖️", title: x.title, link: { kind: "law" },
+      text: x.offer !== undefined ? `${x.against} offers ${usd(x.offer)} to stop the case.`
+        : `You can sue ${x.against} for about ${usd(x.award)}, ${Math.round(winChance(s, x) * 100)}% to win. ${left <= 0 ? "Decide this week." : `Decide within ${left} week${left === 1 ? "" : "s"}.`}`,
+    });
+  }
   const sites = [
     ...Object.values(s.buildings ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "building" as const, buildingId: x.id } })),
     ...Object.values(s.hotels ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "hotel" as const, hotelId: x.id } })),
@@ -104,7 +115,7 @@ export function inboxItems(s: GameState): InboxItem[] {
       out.push({ id: `star:${c.id}`, priority: "opportunity", icon: "⭐", title: `Star manager available: ${c.name}`, text: `${c.bio ?? ""} Only here for ${c.weeksLeft} week${c.weeksLeft === 1 ? "" : "s"}.`, link: { kind: "shop", shopId: target.id } });
     }
   }
-  for (const l of s.listings) {
+  if (!hasManyPlaces(s)) for (const l of s.listings) {
     if (l.prime && s.cities.includes(l.city)) {
       out.push({ id: `prime:${l.id}`, priority: "opportunity", icon: "🔑", title: "Prime spot for lease", text: `${l.address} — corners like this go fast.`, link: { kind: "lease", listingId: l.id } });
     }

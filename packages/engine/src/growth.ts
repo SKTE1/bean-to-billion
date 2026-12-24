@@ -17,7 +17,7 @@ export interface GrowthTierDef {
   label: string;
   /** Weekly salary as a multiple of 40 h of the local barista wage. */
   wageMult: number;
-  /** Weeks between proposals. */
+  /** Weeks between proposals, and after a yes: money should have time to come back in. */
   every: number;
   /** Everyday error of an estimate (share of the profit scale). */
   error: number;
@@ -28,13 +28,19 @@ export interface GrowthTierDef {
 }
 
 export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
-  junior: { label: "Junior scout", wageMult: 2.5, every: 4, error: 0.15, miss: 0.3, scope: "all", pitch: "Cheap. One idea a month across the group, and about one in three is badly off. Double-check the numbers." },
-  senior: { label: "Senior expansion manager", wageMult: 5, every: 2, error: 0.08, miss: 0.12, scope: "all", pitch: "A plan every two weeks across every company and city. Usually right; now and then a dud." },
-  partner: { label: "Chief Growth Officer", wageMult: 9, every: 1, error: 0.03, miss: 0.04, scope: "all", pitch: "Weekly plans across the whole group, near-exact forecasts, first pick of prime spots. Rarely wrong, but not never." },
+  junior: { label: "Junior scout", wageMult: 2.5, every: 8, error: 0.15, miss: 0.3, scope: "all", pitch: "Cheap. One idea every two months across the group, and about one in three is badly off. Double-check the numbers." },
+  senior: { label: "Senior expansion manager", wageMult: 5, every: 6, error: 0.08, miss: 0.12, scope: "all", pitch: "A plan every six weeks across every company and city. Usually right; now and then a dud." },
+  partner: { label: "Chief Growth Officer", wageMult: 9, every: 4, error: 0.03, miss: 0.04, scope: "all", pitch: "One well-chosen plan a month across the whole group, near-exact forecasts, first pick of prime spots. Rarely wrong, but not never." },
 };
 
 const NAMES = ["Camille Laurent", "Diego Ferreira", "Hannah Weiss", "Kofi Mensah", "Lucía Ortega", "Mika Tanaka", "Noah Brennan", "Sana Iqbal", "Theo Vasquez", "Zara Ahmed"];
 const MAX_OPEN_PROPOSALS = 3;
+
+/** You said yes to a plan: the advisor lets the money recover before the next one. */
+export function restAfterPlan(s: GameState): void {
+  const go = s.growthOfficer;
+  if (go) go.nextProposalWeek = Math.max(go.nextProposalWeek, s.week + GROWTH_TIERS[go.tier].every);
+}
 
 export const growthHqCity = (s: GameState): CityId => s.hqCity ?? s.startCity;
 
@@ -312,6 +318,7 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   if (!best) {
     // Nothing the group can pay for: look again next week instead of bringing a dream.
     if (tooBig) { go.tooBig = true; go.nextProposalWeek = state.week + 1; }
+    else go.nextProposalWeek = state.week + 2; // found nothing good: the long pause is for after a plan
     return;
   }
   const p: Proposal = { ...best.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low" };

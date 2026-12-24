@@ -3,6 +3,7 @@ import { valuation } from "./ownership";
 import { hqCity } from "./office";
 import { buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
 import { endInvesting, launchFund, runFunds, setFundSettings } from "./funds";
+import { answerCase, runCases } from "./cases";
 import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./legal";
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
@@ -27,7 +28,7 @@ import { modProduct, tickModifiers } from "./mods";
 import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
-import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
+import { dropTooBig, hireGrowthOfficer, payGrowthOfficer, pruneProposals, restAfterPlan, tickGrowth } from "./growth";
 import { raiseCash, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals } from "./goals";
@@ -47,7 +48,7 @@ import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
   INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, quarterEnd, updateCreditLine, settleTaxes, repayCredit, repayLoan,
-  serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
+  coverOverdraft, serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
 } from "./finance";
 import {
   refPrice, reorderStock, requiredStaffHours, unitCosts, revalueInventory, simulateShopWeek, staffHours,
@@ -637,6 +638,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerBid": { const err = answerBid(state, d.bidId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
+    case "answerCase": { const err = answerCase(state, d.caseId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerSuit": { const err = answerSuit(state, d.suitId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundSettings": { const err = setFundSettings(state, d.fundId, d.settings); if (err) warn(err); return; }
     case "endFundInvesting": { const err = endInvesting(state, d.fundId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
@@ -668,6 +670,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "setExecPolicy": {
       state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
       if (d.cfoBufferWeeks !== undefined) state.execPolicy.cfoBufferWeeks = Math.min(13, Math.max(1, Math.round(d.cfoBufferWeeks)));
+      if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
       return;
     }
@@ -747,7 +750,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id) && (!plot || x.address === plot.address));
         if (h) { applyDecision(state, { type: "buildHotel", hotelId: h.id, ...p.hotel }, warn, news); done = true; }
       }
-      if (done) state.proposals = state.proposals.filter((x) => x !== p);
+      if (done) { state.proposals = state.proposals.filter((x) => x !== p); restAfterPlan(state); }
       return;
     }
     case "dismissProposal": { state.proposals = state.proposals.filter((x) => x.id !== d.proposalId); return; }
@@ -906,6 +909,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
   payPremiums(state, weekPnl);
   runLegal(state, weekPnl, (t, tone, x) => news(t, tone, x));
+  runCases(state, (t, tone, x) => news(t, tone, x));
   runCfo(state, company, (t, tone) => news(t, tone));
 
   const endOfQuarter = (state.week + 1) % 13 === 0;
@@ -924,6 +928,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
   settleGroup(state, (t) => news(t, "neutral"));
+  // Premiums, lawyers and taxes come after the bank's round: a few dollars short is no reason for a warning.
+  for (const e of Object.values(state.entities)) if (e.kind === "company") coverOverdraft(e);
   // Solvency
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;

@@ -2,6 +2,7 @@ import type { Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { SEGMENT_IDS } from "./data/segments";
 import { ownPrivate, yourSeats } from "./boards";
+import { liveCases, myCases } from "./cases";
 import { ratingOf } from "./credit";
 import { staffGap } from "./duties";
 import { CENTRAL_BANK, RATE_AREA, countryOf } from "./economy";
@@ -294,6 +295,10 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (x.status === "open") add(x.answerBy, "law", `Answer due: ${x.title}`, s.executives?.gc ? "Your lawyer answers this." : `${x.plaintiff} wants money. Settle or fight.`, { amount: -x.claim, needsYou: !s.executives?.gc, link: { kind: "law" } });
     if (x.status === "court" && x.verdictWeek !== undefined) add(Math.max(w, x.verdictWeek), "law", `Verdict: ${x.title}`, "The judge decides. This is what you could lose.", { amount: -x.claim, link: { kind: "law" } });
   }
+  for (const x of liveCases(s)) {
+    if (x.status === "new") add(x.answerBy, "law", `Sue or not: ${x.title}`, `${x.against} did you wrong. What do you do?`, { amount: x.award, needsYou: true, link: { kind: "law" } });
+    if (x.status === "court" && x.dueWeek !== undefined) add(Math.max(w, x.dueWeek), "law", `Verdict: ${x.title}`, `Your case against ${x.against}. This is what you could win.`, { amount: x.award, needsYou: x.offer !== undefined, link: { kind: "law" } });
+  }
   for (const x of s.ai?.deals ?? []) {
     if (x.status === "offer") add(x.expires, "handshake", `Contract offer of ${x.client}`, `${n(x.weeks, "week")} of work for your AI lab, paid per week.`, { amount: x.perWeek, needsYou: true, link: { kind: "ai" } });
     if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
@@ -472,10 +477,14 @@ function execWeek(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
     }
     case "gc": {
       const old = new Map((prev.legal?.suits ?? []).map((x) => [x.id, x])), over = (s.legal?.suits ?? []).filter((x) => ["settled", "won", "lost"].includes(x.status) && !["settled", "won", "lost"].includes(old.get(x.id)?.status ?? "open"));
-      const live = (s.legal?.suits ?? []).filter((x) => x.status === "open" || x.status === "court").length, saved = sum(over, (x) => x.claim - x.paid + x.insured), lost = over.filter((x) => x.status === "lost").length;
-      brought = over.length ? saved : null; broughtLabel = "kept off your bill";
+      const live = (s.legal?.suits ?? []).filter((x) => x.status === "open" || x.status === "court").length + liveCases(s).filter((x) => x.status !== "new").length, saved = sum(over, (x) => x.claim - x.paid + x.insured), lost = over.filter((x) => x.status === "lost").length;
+      const was = new Map(myCases(prev).map((x) => [x.id, x.status])), ended = myCases(s).filter((x) => ["won", "lost", "settled"].includes(x.status) && !["won", "lost", "settled"].includes(was.get(x.id) ?? "new"));
+      const earned = sum(ended, (x) => x.got - x.paid), beaten = ended.filter((x) => x.status === "lost").length;
+      brought = over.length || ended.length ? saved + earned : null; broughtLabel = over.length || !ended.length ? "kept off your bill" : "from people you sued";
       now = judge([
         ...(lost ? [[-1.25, `lost ${n(lost, "case")} in court`] as Point] : []),
+        ...(beaten ? [[-0.5, `lost ${n(beaten, "case")} you started`] as Point] : []),
+        ...(ended.length > beaten ? [[1.25, `got ${usd(sum(ended, (x) => x.got))} from people you sued`] as Point] : []),
         ...(over.length > lost ? [[saved > e.salaryWeek ? 1.5 : 0.5, `closed ${n(over.length - lost, "case")}, ${usd(saved)} under the claim`] as Point] : []),
         ...(Object.keys(s.insurance?.policies ?? {}).length ? [] : [[-0.5, "you are not insured"] as Point]),
       ], live ? `${cap(n(live, "case"))} still running` : "A quiet week, no cases");
