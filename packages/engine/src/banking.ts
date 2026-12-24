@@ -1,10 +1,10 @@
 import { loanPayment } from "./credit";
 import { RATE_AREA, WORLD_BETA, countryOf, rateMove, rateTarget } from "./economy";
-import { stakeCap, yourStake } from "./exchange";
+import { stakeCap, yourStake, type ListedCo } from "./exchange";
 import type { FeatureCtx, Say } from "./features";
 import { expense } from "./ledger";
 import { mulRate, type Cents } from "./money";
-import type { CityId, Entity, GameState, ListedCo, RateArea } from "./types";
+import type { CityId, Entity, GameState, RateArea } from "./types";
 
 /** Interest rates over time per central bank, and what owning a bank does for you. */
 export type BankDecision = { type: "bankPerk"; on: boolean };
@@ -22,7 +22,7 @@ export interface BankingState {
 // ───────────────────────── Rates over time ─────────────────────────
 
 export const RATE_AREAS: RateArea[] = ["EUR", "GBP", "AED", "JPY", "AUD", "USD"];
-export const MEETING_EVERY = 6;
+export const RATE_MEETING_EVERY = 6;
 const KEEP = 105;
 const r4 = (x: number) => Math.round(x * 10000) / 10000, r2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -31,7 +31,7 @@ export const areaOf = (city: CityId): RateArea => RATE_AREA[countryOf(city)] ?? 
 /** Your cities where this central bank sets the rate. */
 export const areaCities = (s: GameState, a: RateArea): CityId[] => s.cities.filter((c) => areaOf(c) === a);
 /** Weeks until the next meeting; 0 = at the end of this week. */
-export const weeksToMeeting = (week: number) => (MEETING_EVERY - 1 - (week % MEETING_EVERY) + MEETING_EVERY) % MEETING_EVERY;
+export const weeksToMeeting = (week: number) => (RATE_MEETING_EVERY - 1 - (week % RATE_MEETING_EVERY) + RATE_MEETING_EVERY) % RATE_MEETING_EVERY;
 
 /** A believable past for games that did not keep one: the central bank's own rule along the world economy we do know. */
 function pastOf(s: GameState): BankingState {
@@ -43,7 +43,7 @@ function pastOf(s: GameState): BankingState {
     const own = areaCountries(a), gap = (i: number) => own.reduce((sum, c) => sum + (gaps[c]?.[i] ?? 0), 0) / own.length;
     let r = e.history.length ? rateTarget(a, gap(0)) : e.rates[a];
     const line = weeks.map((w, i) => {
-      if (e.history.length && ((w % MEETING_EVERY) + MEETING_EVERY) % MEETING_EVERY === MEETING_EVERY - 1) r += rateMove(a, r, gap(i));
+      if (e.history.length && ((w % RATE_MEETING_EVERY) + RATE_MEETING_EVERY) % RATE_MEETING_EVERY === RATE_MEETING_EVERY - 1) r += rateMove(a, r, gap(i));
       return r;
     });
     // Shift the line so that it ends at the rate of today.
@@ -91,9 +91,9 @@ export function rateOutlook(s: GameState, a: RateArea): RateOutlook {
 
 /** What a stake in the bank brings: cheaper loans, against the work of the supervisor who watches loans to owners. */
 export const OWN_BANK_STEPS = [
-  { stake: 0.1, cut: 0.003, audit: 200_000, label: "Preferred client" },
-  { stake: 0.25, cut: 0.007, audit: 500_000, label: "House bank" },
-  { stake: 0.51, cut: 0.012, audit: 1_200_000, label: "Your own bank" },
+  { stake: 0.1, cut: 0.003, audit: 50_000, label: "Preferred client" },
+  { stake: 0.25, cut: 0.007, audit: 120_000, label: "House bank" },
+  { stake: 0.51, cut: 0.012, audit: 300_000, label: "Your own bank" },
 ] as const;
 /** One-off cost of moving your loans, as a part of what you owe. */
 export const MOVE_FEE = 0.005;

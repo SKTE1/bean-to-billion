@@ -8,7 +8,7 @@ const fresh = () => newGame({ seed: 5, startCity: "lisbon", playerName: "T", com
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const rich = () => {
   const s = fresh(), co = s.entities[s.mainCompanyId]!;
-  post(co, [["cash", 50_000_000_00], ["share_capital", -50_000_000_00]]);
+  post(co, [["cash", 50_000_000_00], ["equity_capital", -50_000_000_00]]);
   co.credit!.rating = "A";
   return s;
 };
@@ -90,7 +90,7 @@ describe("a bank of your own", () => {
     hold(s, 0.1);
     expect(ownBank(s)!.yearNow).toBeLessThan(0);
     const step = ownBank(s)!.step!;
-    expect(ownBank(s)!.breakEven(step)).toBeGreaterThan(10_000_000_00);
+    expect(ownBank(s)!.breakEven(step)).toBeGreaterThan(5_000_000_00);
     expect(borrowingCapacity(s.entities[s.mainCompanyId]!)).toBeGreaterThan(ownBank(s)!.breakEven(step));
   });
 });

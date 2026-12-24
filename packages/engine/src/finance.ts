@@ -128,7 +128,7 @@ export function takeLoan(state: GameState, entity: Entity, amount: Cents, years:
   if (ratingOf(entity) === "D") return "The bank won't lend to a company in default.";
   if (entity.credit?.covenant.status === "breach") return "The bank won't lend more until you meet your loan covenant again.";
   const offer = loanOffer(entity, years as LoanTerm);
-  if (amount > offer) return `For a ${years}-year loan the bank lends at most ${(offer / 100).toLocaleString("en-US")} — borrowed money may be at most half of your assets.`;
+  if (amount > offer) return `For a ${years}-year loan the bank lends you at most $${(offer / 100).toLocaleString("en-US")} now.`;
   const rate = loanRate(state, entity, years as LoanTerm);
   const weeks = Math.round(years * 52);
   const loan: Loan = {
