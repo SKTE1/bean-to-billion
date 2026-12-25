@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.44.0 — A big AI lab can reach the top again
+
+A player with 100,000 chips was stuck at a model of 95 while the rivals stood at 105 to 117, and the chief started nothing. Two mistakes of the game:
+
+- **There was a hidden ceiling.** The biggest run took 200,000 GPU-weeks, ideas counted for 14 points at most and earlier models for 9: about 95 in all. The rivals had no ceiling. After about ten years nobody could become number one, whatever they bought.
+- **And the page said "build a datacenter".** With 9,300 chips in use of 100,000. The Chips page called the rest "serving customers".
+- **Two bigger runs:** Giant (700,000) and Record (2,000,000 GPU-weeks, half a year for 80,000 chips). A very big run may take a year on chips of your own, and then the chief rents nothing for it.
+- **Knowledge keeps growing.** After six models only one that beats all those before it counts, for one point, so small quick runs teach nothing. Above 14 points, four times as many ideas add three more. Waiting makes the next model better, so a lab never stands still for good.
+- **Staying on top takes work.** A rival behind you brings out a better model three times as often.
+- **The page says what is going on:** the model to beat, what the next one would score with these chips and ideas, and what it waits for (`nextModel`). Chips without work show as "Nothing to do" (`idleChips`), and the card for a datacenter says when more chips bring nothing.
+- **Not a gold mine.** With only the ceiling gone the lab went from $1.4B to $15 to $20B in a year. So a low price brings a big lab less and less, because the rivals lower theirs too (small labs keep it all), and the worth of a lab counts the wear of its own chips. Measured on that game, three runs of 91 weeks: a first model of 107 to 108 within half a year, 114 to 120 later on, number one in none of them yet, the lab worth $2.6B to $4.9B. A lab of 6,000 chips in another game: nearly the same as before.
+
 ## v0.43.0 — Datacenters are paid like every other building
 
 A datacenter took 30 to 52 weeks and the whole bill had to be paid before the first chip worked: $1.8M a week for 30 weeks for the smallest one.

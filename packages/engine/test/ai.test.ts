@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { apiShare, idleChips, nextModel, researchPerWeek, weeksToFinish } from "../src/ai";
 import { CHIEF_PAY, CHIP_PART, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -152,3 +153,65 @@ describe("AI lab", () => {
     s = resolveWeek(s, []).state;
   });
 });
+
+describe("a very big lab", () => {
+  const ALL = 100_000;
+  /** A lab with nine models of its own, rivals far ahead, a chief and a hundred thousand own chips. */
+  function big(gpus = ALL, researchPoints = 100): GameState {
+    let s = applyInstant(rich(), [{ type: "foundAi", name: "Bean AI" }]).state;
+    s = applyInstant(s, [{ type: "hireResearcher", candidateId: s.ai!.chiefs![0]!.id, scientist: true }, ...aiCandidates(s).slice(0, 4).map((c) => ({ type: "hireResearcher" as const, candidateId: c.id }))]).state;
+    const a = s.ai!;
+    a.models = [57, 68, 73, 74.5, 76, 81, 88, 94, 95].map((score, i) => ({ id: `m${i}`, name: `B-${i}`, score, week: i, efficiency: 1.2, safety: 0.5 }));
+    [117, 108, 110, 105].forEach((x, i) => { a.rivals[i]!.score = x; });
+    a.datacenters = [{ id: "dc1", city: "lisbon", gpus, status: "online", cost: 0, depreciated: 0 }];
+    Object.assign(a, { researchPoints, training: null, gpusRented: 0, focus: "reasoning", apiPrice: 0.5 });
+    return s;
+  }
+
+  it("is not stuck under a ceiling: bigger runs, more ideas and every record make a better model", () => {
+    const a = big().ai!;
+    expect(expectedScore(a, "frontier")).toBeLessThan(95);
+    expect(expectedScore(a, "giant")).toBeGreaterThan(98);
+    expect(expectedScore(a, "record")).toBeGreaterThan(105);
+    expect(expectedScore(a, "record", "reasoning", 1600)).toBeGreaterThan(expectedScore(a, "record", "reasoning", 400) + 2);
+    const more = structuredClone(a), farm = structuredClone(a);
+    more.models.push({ ...a.models[8]!, id: "x", score: 100 });
+    for (let i = 0; i < 20; i++) farm.models.push({ ...a.models[0]!, id: `f${i}`, score: 60 });
+    expect(expectedScore(more, "record")).toBeCloseTo(expectedScore(a, "record") + 1, 5);
+    expect(expectedScore(farm, "record")).toBe(expectedScore(a, "record"));
+  });
+
+  it("lets the chief start the biggest run on its own chips, without renting more", () => {
+    let s = big();
+    expect(nextModel(s)).toMatchObject({ size: "record", waits: "no", beat: 95 });
+    expect(idleChips(s)).toBeGreaterThan(80_000);
+    s = resolveWeek(s, []).state;
+    expect(s.ai!.training?.size).toBe("record");
+    expect(s.ai!.gpusRented).toBe(0);
+    expect(nextModel(s)).toBeNull();
+    expect(weeksToFinish(s.ai!)).toBeLessThan(26);
+  });
+
+  it("says what the next model waits for", () => {
+    const small = nextModel(big(3000))!;
+    expect(small.waits).toBe("ideas");
+    expect(small.score).toBeLessThan(small.beat + 1);
+    expect(small.bigger).toMatchObject({ size: "giant", chips: 27_000 });
+    const top = big(); top.ai!.models.push({ ...top.ai!.models[8]!, id: "x", score: 112 });
+    const wait = nextModel(top)!;
+    expect(wait.waits).toBe("ideas");
+    expect(wait.bigger).toBeUndefined();
+    expect(wait.weeks).toBeGreaterThan(0);
+    const later = structuredClone(top); later.ai!.researchPoints += wait.weeks! * researchPerWeek(later.ai!);
+    expect(nextModel(later)!.waits).not.toBe("ideas");
+  });
+
+  it("wins less with a low price as it gets bigger, but never fewer customers with a better model", () => {
+    const s = big(), gain = (score: number) => apiShare(s, score, 0.5) / apiShare(s, score, 1);
+    expect(gain(80)).toBeGreaterThan(2.8);
+    expect(gain(118)).toBeLessThan(1.4);
+    let last = 0;
+    for (let score = 60; score <= 140; score += 0.5) { const x = apiShare(s, score, 0.5); expect(x).toBeGreaterThanOrEqual(last); last = x; }
+  });
+});
+
