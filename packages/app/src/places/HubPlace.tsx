@@ -125,8 +125,14 @@ function Row({ st, sub, right, note, noteTone = "muted", todo, go }: { st: Start
 
 type Tab = "rounds" | "yours";
 type Order = "board" | "worth" | "result";
-/** Where you were in the hub when you opened a startup: "back" brings you to the same tab and the same line. */
-let cameFrom: { tab: Tab; order: Order; id: string } | null = null, goingBack = false;
+/**
+ * Where you were in the hub when you opened a startup: "back" brings you to the same tab, and to the same line while the startup
+ * still stands in that long list. After a vote, a sale or a purchase it stands somewhere else, and you start at the top.
+ */
+let cameFrom: { tab: Tab; order: Order; id: string; list: string | null } | null = null, goingBack = false;
+const listOf = (s: GameState, st: Startup | undefined, tab: Tab): string | null =>
+  !st ? null : tab === "rounds" ? (st.status !== "active" || !st.round ? null : packagesLeft(st).length ? "sale" : "full")
+  : st.status !== "active" ? "over" : st.listing || (startupSeats(s, st) > 0 && waitsForYou(s, st.board)) ? null : "live";
 
 const END = { bust: "Shut down", sold: "Sold", listed: "On the exchange" } as Record<string, string>;
 export function HubPlace() {
@@ -137,13 +143,13 @@ export function HubPlace() {
   const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => waitsForYou(game, x.st.board)), held = live.reduce((a, x) => a + x.value, 0);
   const listing = live.filter((x) => x.st.listing).sort((a, b) => a.st.listing!.week - b.st.listing!.week), asks = listing.filter((x) => listingWaits(game, x.st)).length;
   const [back] = useState(() => (goingBack ? cameFrom : null)), [tab, setTab] = useState<Tab>(back?.tab ?? (!asks && (sale.length || !live.length) ? "rounds" : "yours")), [order, setOrder] = useState<Order>(back?.order ?? "board");
-  useEffect(() => { goingBack = false; if (back) document.getElementById(`hub-${back.id}`)?.scrollIntoView({ block: "center" }); }, [back]);
+  useEffect(() => { goingBack = false; if (back?.list && listOf(game, game.startups?.[back.id], back.tab) === back.list) document.getElementById(`hub-${back.id}`)?.scrollIntoView({ block: "center" }); }, [back]);
   const poor = live.filter(({ st }) => netBurn(st) > 0 && runwayWeeks(st) < 12).sort((a, b) => runwayWeeks(a.st) - runwayWeeks(b.st))[0];
   // Soonest board meeting first; those without a seat last.
   const meetIn = (st: Startup) => (startupSeats(game, st) === 0 ? 1e5 : 0) + (st.board.meeting && startupSeats(game, st) > 0 ? -1 : st.board.nextMeetingWeek - game.week);
   const sorted = live.filter((x) => !waiting.includes(x) && !x.st.listing).sort((a, b) => (order === "worth" ? b.value - a.value : order === "result" ? b.value - b.st.yourCost - (a.value - a.st.yourCost) : meetIn(a.st) - meetIn(b.st)));
   const auto = !!game.hub?.autoVote, nowOpen = seated.filter((x) => x.st.board.meeting && !waitsForYou(game, x.st.board)).length, own = seated.filter((x) => !x.st.board.autoVote).map((x) => x.st.name);
-  const go = (st: Startup) => { cameFrom = { tab, order, id: st.id }; open({ kind: "startup", startupId: st.id }); };
+  const go = (st: Startup) => { cameFrom = { tab, order, id: st.id, list: listOf(game, st, tab) }; open({ kind: "startup", startupId: st.id }); };
   const meeting = (st: Startup) => { const w = Math.max(0, st.board.nextMeetingWeek - game.week); return !startupSeats(game, st) ? "no seat" : st.board.meeting ? "board this week" : w ? `board in ${plural(w, "week")}` : "board this week"; };
   return (
     <PlaceFrame title="Startup hub" subtitle={`${usdShort(wallet)} to invest · ${demo.toLowerCase()}`} icon="hub">

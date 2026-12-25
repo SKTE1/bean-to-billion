@@ -1,3 +1,4 @@
+import { CHIP_LOAN_YEARS, buildBankBlocked, buildPay, openSite, type SiteWorks } from "./buildPay";
 import { START_NEED, groupMoney, groupCovers, mayManagersSpend, safeCash } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -19,7 +20,7 @@ export type RunSize = "small" | "medium" | "large" | "frontier";
 export interface Researcher { id: string; name: string; skill: number; salaryWeek: Cents; specialty: AiFocus; star?: boolean }
 export interface AiModel { id: string; name: string; score: number; week: number; efficiency: number; safety: number }
 export interface TrainingRun { size: RunSize; gpuWeeks: number; done: number; spent: Cents; started: number; focus: AiFocus; research: number }
-export interface Datacenter { id: string; city: CityId; gpus: number; status: "building" | "online"; weeksLeft: number; cost: Cents; depreciated: Cents; toPay?: Cents }
+export interface Datacenter { id: string; city: CityId; gpus: number; status: "building" | "online"; cost: Cents; depreciated: Cents; /** While it goes up; see `buildPay`. */ works?: SiteWorks }
 export interface RivalLab { id: string; name: string; score: number; icon: string }
 export interface EnterpriseDeal { id: string; client: string; perWeek: Cents; weeks: number; gpus: number; expires: number; status: "offer" | "active" | "done"; weeksLeft: number }
 
@@ -302,21 +303,22 @@ export const researchCost = (a: AiState): Cents => a.researchers.reduce((x, r) =
 
 // ───────────────────────── Compute ─────────────────────────
 
-export function buildDatacenter(s: GameState, city: CityId, gpus: number, say: Say): string | null {
+/** Paid like every new building: a part now, a part while it goes up, and the rest once it runs. The bank can pay that last part. */
+export function buildDatacenter(s: GameState, city: CityId, gpus: number, say: Say, bank = false): string | null {
   const a = s.ai;
   const e = aiCo(s);
   if (!a || !e) return "Found an AI lab first.";
   if (!(DC_SIZES as readonly number[]).includes(gpus)) return "Pick a datacenter size.";
-  const cost = datacenterCost(city, gpus);
-  const first = Math.round(cost * 0.25);
-  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a quarter of ${fmt(cost)}).`;
+  const cost = datacenterCost(city, gpus), weeks = datacenterWeeks(gpus), { first, during, perWeek, later } = buildPay(s, cost, weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
+  if (no) return no;
+  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
-  a.datacenters.push({ id: `dc${s.nextId++}`, city, gpus, status: "building", weeksLeft: datacenterWeeks(gpus), cost, depreciated: 0, toPay: cost - first });
+  a.datacenters.push({ id: `dc${s.nextId++}`, city, gpus, status: "building", cost, depreciated: 0, works: { weeksLeft: weeks, toPay: during, perWeek, later, ...(bank ? { bank } : {}) } });
   say(`🏗️ ${e.name} starts a ${gpus.toLocaleString("en-US")}-GPU datacenter in ${CITIES[city].name} (${fmt(cost)}).`, "good");
   return null;
 }
 export const datacenterCost = (city: CityId, gpus: number): Cents => Math.round(gpus * GPU_OWN_COST * (0.85 + 0.15 * CITIES[city].constructionIndex) * (gpus >= 25000 ? 0.9 : gpus >= 8000 ? 0.95 : 1));
-export const datacenterWeeks = (gpus: number) => (gpus >= 25000 ? 52 : gpus >= 8000 ? 40 : 30);
+export const datacenterWeeks = (gpus: number) => (gpus >= 25000 ? 28 : gpus >= 8000 ? 22 : 16);
 
 // ───────────────────────── Training ─────────────────────────
 
@@ -397,12 +399,12 @@ export function aiWeek(s: GameState): AiWeek {
   return { apiRevenue: Math.min(demand, capacity), share, demand, capacity };
 }
 
-/** Weekly running costs before revenue: researchers, rented and own GPUs. */
+/** Weekly costs before revenue: researchers, rented and own GPUs, loans and the builders. */
 export function aiWeeklyCosts(s: GameState): Cents {
   const a = s.ai;
   const e = aiCo(s);
   if (!a || !e) return 0;
-  return researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN + e.loans.reduce((x, l) => x + l.weeklyPayment, 0);
+  return researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN + e.loans.reduce((x, l) => x + l.weeklyPayment, 0) + a.datacenters.reduce((x, d) => x + (d.works?.perWeek ?? 0), 0);
 }
 export const aiReserve = (s: GameState): Cents => Math.max(2_000_000_00, aiWeeklyCosts(s) * 8);
 
@@ -524,12 +526,20 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
   fillChiefs(s);
   // Datacenters under construction.
   for (const d of a.datacenters) {
-    if (d.status !== "building") continue;
-    const x = d;
-    const pay = Math.min(x.toPay ?? 0, Math.ceil((x.toPay ?? 0) / Math.max(1, d.weeksLeft)));
-    if (pay > 0) { if (!groupCovers(s, e, pay)) continue; post(e, [["fixed_assets", pay], ["cash", -pay]]); x.toPay = (x.toPay ?? 0) - pay; }
-    d.weeksLeft -= 1;
-    if (d.weeksLeft <= 0) { d.status = "online"; delete x.toPay; say(`🖥️ Datacenter in ${CITIES[d.city].name} is online: ${d.gpus.toLocaleString("en-US")} GPUs.`, "good"); }
+    const w = d.works;
+    if (d.status !== "building" || !w) continue;
+    const pay = Math.min(w.toPay, w.weeksLeft <= 1 ? w.toPay : w.perWeek);
+    if (pay > 0) {
+      if (!groupCovers(s, e, pay)) { if (!w.paused) say(`⛔ Works at the datacenter in ${CITIES[d.city].name} have stopped: your companies can't pay the builders.`, "bad"); w.paused = true; continue; }
+      post(e, [["fixed_assets", pay], ["cash", -pay]]);
+      w.toPay -= pay;
+    }
+    delete w.paused;
+    w.weeksLeft -= 1;
+    if (w.weeksLeft > 0) continue;
+    d.status = "online";
+    delete d.works;
+    say(`🖥️ Datacenter in ${CITIES[d.city].name} is online: ${d.gpus.toLocaleString("en-US")} chips.${openSite(s, e, d.id, w, CHIP_LOAN_YEARS)}`, "good");
   }
   // Costs.
   expense(e, "wages", researchCost(a), pnl);

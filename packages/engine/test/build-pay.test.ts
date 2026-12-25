@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, BUILD_SOLD_RATE, BUILD_STAKE, applyInstant, bankBuilds, bankBuildsPrice, bankCo, bankTakes, buildBankRoom, buildPay, designCost, hotelDesignCost, migrateState, moneyRows, newGame, post, resolveWeek, siteLoan, valuation,
+  ACCOUNTS, CHIP_LOAN_YEARS, datacenterCost, datacenterWeeks, inboxItems, ownGpus, BUILD_SOLD_RATE, BUILD_STAKE, applyInstant, bankBuilds, bankBuildsPrice, bankCo, bankTakes, buildBankRoom, buildPay, designCost, hotelDesignCost, migrateState, moneyRows, newGame, post, resolveWeek, siteLoan, valuation,
   type Building, type Design, type GameState, type Hotel, type HotelDesign,
 } from "../src/index";
 
@@ -130,5 +130,63 @@ describe("an older game", () => {
     s.schemaVersion = 42;
     const w = migrateState(structuredClone(s)).hotels!.h1!.works!;
     expect(w).toMatchObject({ weeksLeft: 61, perWeek: 10_000_00, toPay: 610_000_00, later: 600_000_00 });
+  });
+});
+
+describe("a datacenter is paid like every other new building", () => {
+  const lab = (cash?: number) => act(rich(cash), { type: "foundAi", name: "Lab" }).state;
+  it("runs after half the time, for the same amount a week, and the rest comes once it works", () => {
+    let s = lab();
+    const cost = datacenterCost("lisbon", 2000), weeks = datacenterWeeks(2000);
+    s = act(s, { type: "buildDatacenter", city: "lisbon", gpus: 2000 }).state;
+    const w = s.ai!.datacenters[0]!.works!;
+    expect(w.weeksLeft).toBe(weeks);
+    // It was a quarter first and the rest in 30 weeks.
+    expect(w.perWeek).toBeLessThanOrEqual(Math.ceil((cost * 0.75) / 30));
+    expect(Math.round(cost * 0.2) + w.toPay + w.later!).toBe(cost);
+    s = run(s, weeks);
+    const d = s.ai!.datacenters[0]!, l = siteLoan(s, d.id)!.l;
+    expect(d).toMatchObject({ status: "online" });
+    expect(d.works).toBeUndefined();
+    expect(ownGpus(s.ai!)).toBe(2000);
+    expect(l).toMatchObject({ builder: true, annualRate: 0 });
+    s = run(s, weeks + 1);
+    expect(siteLoan(s, d.id)).toBeNull();
+  }, 60_000);
+
+  it("lets the bank pay the last part, for owners, over five years", () => {
+    const poor = act(lab(), { type: "buildDatacenter", city: "lisbon", gpus: 2000, bank: true });
+    expect(poor.state.ai!.datacenters).toHaveLength(0);
+    let s = act(buyBank(lab()), { type: "buildDatacenter", city: "lisbon", gpus: 2000, bank: true }, { type: "buildDatacenter", city: "lisbon", gpus: 2000 }).state;
+    const [a, b] = s.ai!.datacenters as [NonNullable<GameState["ai"]>["datacenters"][0], NonNullable<GameState["ai"]>["datacenters"][0]];
+    expect(a.works!.perWeek).toBeLessThan(b.works!.perWeek * 0.55);
+    // The one you pay yourself can go to the bank later on.
+    const offer = bankTakes(s, b.id)!;
+    s = act(s, { type: "bankSite", siteId: b.id }).state;
+    expect(s.ai!.datacenters[1]!.works).toMatchObject({ bank: true, later: offer.later });
+    s = run(s, datacenterWeeks(2000));
+    for (const x of [a, b]) expect(siteLoan(s, x.id)!.l.weeksLeft).toBe(CHIP_LOAN_YEARS * 52);
+    s = act(s, { type: "repaySiteLoan", siteId: a.id, amount: 1e15 }).state;
+    expect(siteLoan(s, a.id)).toBeNull();
+    books(s);
+  }, 60_000);
+
+  it("waits, and says so, when the group cannot pay the builders", () => {
+    let s = act(lab(), { type: "buildDatacenter", city: "lisbon", gpus: 8000 }).state;
+    for (const e of Object.values(s.entities)) if (e.kind === "company" && e.ledger.cash > 0) post(e, [["equity_capital", e.ledger.cash], ["cash", -e.ledger.cash]]);
+    const before = s.ai!.datacenters[0]!.works!.weeksLeft;
+    s = resolveWeek(s, []).state;
+    expect(s.ai!.datacenters[0]!.works).toMatchObject({ paused: true, weeksLeft: before });
+    expect(inboxItems(s).some((x) => x.id === `works:${s.ai!.datacenters[0]!.id}`)).toBe(true);
+  });
+
+  it("halves the weeks of one that was going up already", () => {
+    const s = act(lab(), { type: "buildDatacenter", city: "lisbon", gpus: 2000 }).state, d = s.ai!.datacenters[0]! as unknown as Record<string, unknown>;
+    delete d.works; d.weeksLeft = 21; d.toPay = 21_000_000_00;
+    s.schemaVersion = 43;
+    const x = migrateState(structuredClone(s)).ai!.datacenters[0]!;
+    expect(x.works).toMatchObject({ weeksLeft: 11, perWeek: 1_000_000_00, toPay: 11_000_000_00, later: 10_000_000_00 });
+    expect(x).not.toHaveProperty("weeksLeft");
+    expect(x).not.toHaveProperty("toPay");
   });
 });

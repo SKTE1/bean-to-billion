@@ -274,7 +274,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (x.works) add(done(x.works), "monument", `${MONUMENTS[id].name} restored`, "The scaffolding goes, and more people come to see it.", { link: { kind: "monument", id } });
     add(x.until - 1, "monument", `${MONUMENTS[id].name} goes back to the city`, "Your concession ends.", { link: { kind: "monument", id } });
   }
-  for (const x of s.ai?.datacenters ?? []) if (x.status === "building") add(done(x.weeksLeft), "chip", `Datacenter in ${CITIES[x.city].name} online`, `${x.gpus.toLocaleString("en-US")} chips of your own.`, { ...(x.toPay ? { amount: -x.toPay } : {}), link: { kind: "ai" } });
+  for (const x of s.ai?.datacenters ?? []) if (x.works) add(done(x.works.weeksLeft), "chip", `Datacenter in ${CITIES[x.city].name} online`, `${x.gpus.toLocaleString("en-US")} chips of your own.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "ai" } });
   const res = s.research?.current;
   if (res) add(done(res.weeksLeft), "flask", `${RESEARCH[res.id].label} is ready`, "Your research project is finished.", { amount: -Math.max(0, RESEARCH[res.id].cost - res.spent), link: { kind: "office", dept: "rnd" } });
 
