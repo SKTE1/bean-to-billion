@@ -47,6 +47,7 @@ function BuyButtons({ st }: { st: Startup }) {
   return (
     <div className="hub-buys">
       {bought.length > 0 && <p className="hub-got"><Icon name="check" size={16} />{pct1(bought.reduce((a, x) => a + x, 0))} bought{!open.length && ", nothing left to buy"}</p>}
+      {!!r.fundPaid && <p className="tiny muted hub-first">Your fund went first with {usdShort(r.fundPaid)}.</p>}
       {open.map((p) => {
         // The last package can be larger than what the round still sells: then you buy the rest.
         const price = packageNow(r, p), rest = price < packagePrice(r, p), short = price - wallet;

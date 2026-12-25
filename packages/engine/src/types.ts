@@ -20,7 +20,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 39;
+export const SCHEMA_VERSION = 40;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -713,6 +713,8 @@ export interface GameState {
   /** Your restaurant company (a subsidiary of the coffee company). */
   dining?: DiningState;
   property?: PropertyState;
+  /** Only in games from before version 0.36: the last week with the old, lower rents. */
+  rentsUpWeek?: number;
   hotelGroup?: HotelState;
   hotels?: Record<string, Hotel>;
   ai?: AiState;

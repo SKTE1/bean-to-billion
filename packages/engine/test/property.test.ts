@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, buildingValue, buildings, designForecast, mortgageRoom, newGame, post, premisesPrice, propertyBlocked, propertyCo, propertyValue, resolveWeek, valuation, type GameState,
+  ACCOUNTS, applyInstant, bestDesign, buildingValue, buildings, demandFor, designForecast, isHotelLand, migrateState, mortgageRoom, newGame, post, premisesPrice, propertyBlocked, propertyCo, propertyValue, resolveWeek, valuation, type GameState,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -55,6 +55,35 @@ describe("property company", () => {
     expect(s.buildings![id]!.status).toBe("sold");
     expect(propertyValue(s)).toBeGreaterThan(0);
     expect(sum(s)).toBe(0);
+  });
+
+  it("pays a good building back in under ten years, and rewards demand", () => {
+    for (const city of ["lisbon", "paris", "new_york"] as const) {
+      const s = rich(city), plots = s.landPlots.filter((p) => p.city === city && !isHotelLand(p));
+      const years = plots.map((p) => Math.min(...(["residential", "office", "mall"] as const).map((k) => bestDesign(s, { ...p, price: p.price * 1.06 }, k).f.paybackYears)));
+      expect(Math.min(...years)).toBeLessThan(10);
+      expect(Math.min(...years)).toBeGreaterThan(3.5);
+    }
+    // The same building and price in a street everyone wants and in one few want.
+    const s = rich("new_york"), [quiet, busy] = Object.values(s.districts).filter((d) => d.city === "new_york").sort((a, b) => demandFor(s, a.id, "mall").score - demandFor(s, b.id, "mall").score).filter((_, i, l) => i === 0 || i === l.length - 1);
+    const at = (districtId: string) => designForecast(s, { city: "new_york", districtId, sizeM2: 1000, price: 10_000_000_00 }, { kind: "mall", tier: 3, floors: 3, modules: [] }).profitYear;
+    expect(at(busy!.id)).toBeGreaterThan(at(quiet!.id) * 1.5);
+  });
+
+  it("keeps what an older game's buildings are worth when the rents go up", () => {
+    let s = applyInstant(rich(), [{ type: "foundProperty", name: "Bean Properties", capital: 40_000_000_00 }]).state;
+    const plot = { ...s.landPlots[0]!, id: "plotX", sizeM2: 1000, bestUse: "residential" as const };
+    s.landPlots.push(plot);
+    s = applyInstant(s, [{ type: "buyLand", plotId: "plotX" }]).state;
+    s = applyInstant(s, [{ type: "develop", buildingId: Object.keys(s.buildings!)[0]!, kind: "residential", tier: 2, floors: 6, modules: ["lift"] }]).state;
+    for (let i = 0; i < 110; i++) s = resolveWeek(s, []).state;
+    const id = Object.keys(s.buildings!)[0]!, now = buildingValue(s, s.buildings![id]!);
+    // As it stood in a game from before: half the rent every week.
+    for (const w of s.buildings![id]!.history) w.noi = Math.round(w.noi / 2.1);
+    s.schemaVersion = 39;
+    s = migrateState(s);
+    expect(s.rentsUpWeek).toBe(s.week);
+    expect(Math.abs(buildingValue(s, s.buildings![id]!) / now - 1)).toBeLessThan(0.01);
   });
 
   it("buys your own café's building: the rent stays in the group", () => {

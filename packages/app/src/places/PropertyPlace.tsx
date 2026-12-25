@@ -1,8 +1,8 @@
 import { START_NEED } from "@b2b/engine";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
-  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
+  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, bestDesign, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
   type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
 } from "@b2b/engine";
@@ -133,20 +133,28 @@ export function DemandCard({ districtId, only }: { districtId: string; only?: Bu
   );
 }
 
+/** "Luxury studios, 12 floors". */
+export const designName = (d: { tier: BuildingTier; layout: Layout; floors: number }) => `${TIERS[d.tier].label} ${LAYOUTS[d.layout].label.toLowerCase()}, ${d.floors} floors`;
+export const yearsBack = (years: number) => (Number.isFinite(years) && years < 50 ? `back in ${plural(Math.max(1, Math.round(years)), "year")}` : "never paid back");
+
 function Designer({ b }: { b: Building }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), e = propertyCo(game)!, best = (k: BuildingKind) => bestLayout(game, b.districtId, k);
   const kind0 = KIND_IDS.map((k) => ({ k, sc: best(k).dem.score })).sort((x, y) => y.sc - x.sc)[0]!.k;
   const [kind, setKindRaw] = useState<BuildingKind>(kind0), [layoutRaw, setLayout] = useState<Layout>(best(kind0).l), [tier, setTier] = useState<BuildingTier>(2), [floorsWanted, setFloors] = useState(6), [mods, setMods] = useState<ModuleId[]>(["lift"]);
   const setKind = (k: BuildingKind) => { setKindRaw(k); setLayout(best(k).l); };
   const layout = LAYOUTS_FOR[kind].includes(layoutRaw) ? layoutRaw : LAYOUTS_FOR[kind][0]!, lay = LAYOUTS[layout], floors = Math.min(KINDS[kind].maxFloors, floorsWanted), modules = mods.filter((m) => KINDS[kind].modules.includes(m));
+  // The best design of every kind, so the choice is about what the money brings, not only about demand.
+  const plans = useMemo(() => Object.fromEntries(KIND_IDS.map((k) => [k, bestDesign(game, { city: b.city, districtId: b.districtId, lot: b.lot, sizeM2: b.landM2, price: b.landCost }, k)])) as Record<BuildingKind, ReturnType<typeof bestDesign>>, [game, b]);
+  const plan = KIND_IDS.map((k) => plans[k]).reduce((x, y) => (y.f.paybackYears < x.f.paybackYears ? y : x));
   const needLift = kind !== "mall" && floors > 4 && !modules.includes("lift");
   const f = designForecast(game, { city: b.city, districtId: b.districtId, lot: b.lot, sizeM2: b.landM2, price: b.landCost }, { kind, tier, floors, modules, layout });
   const first = Math.round(f.total * 0.2), all = f.total + b.landCost, index = CITIES[b.city].constructionIndex;
   return (
     <section className="stack">
       <div className="pg-sticky"><BuildingDrawing kind={kind} floors={floors} level={tier} extras={modules}><span>{plural(f.units, lay.unit)}</span><span>{usdShort(f.total)}</span><span className={goodBad(f.profitYear)}>{usdShort(weekly(f.profitYear))} a week</span></BuildingDrawing></div>
+      {f.paybackYears > plan.f.paybackYears + 0.05 && <div className="card lines"><Item icon="bulb" tone="gold" title="Best plan for this land" sub={<>{designName(plan.d)}<br />{usdShort(weekly(plan.f.profitYear))} a week, {yearsBack(plan.f.paybackYears)}</>}><button className="mini" onClick={() => { setKindRaw(plan.d.kind); setLayout(plan.d.layout); setTier(plan.d.tier); setFloors(plan.d.floors); setMods(plan.d.modules); }}>Use it</button></Item></div>}
       <h3>What to build</h3>
-      <Picks value={kind} onPick={setKind} options={KIND_IDS.map((k) => { const d = best(k).dem; return { id: k, label: k === "mall" ? "Mall" : KINDS[k].label, ...KIND_LOOK[k], sub: `${d.label.toLowerCase()} demand`, subTone: DEMAND_TONE[d.label] }; })} />
+      <Picks value={kind} onPick={setKind} options={KIND_IDS.map((k) => { const d = best(k).dem; return { id: k, label: k === "mall" ? "Mall" : KINDS[k].label, ...KIND_LOOK[k], sub: <>{d.label.toLowerCase()} demand<br /><span className="muted">{yearsBack(plans[k].f.paybackYears)}</span></>, subTone: DEMAND_TONE[d.label] }; })} />
       <p className="small muted">{KINDS[kind].text}</p>
       <h3>For whom</h3>
       <Picks value={layout} onPick={setLayout} options={LAYOUTS_FOR[kind].map((l) => { const d = demandFor(game, b.districtId, kind, l); return { id: l, label: LAYOUTS[l].label, sub: `${d.label.toLowerCase()} demand`, subTone: DEMAND_TONE[d.label] }; })} />
@@ -160,9 +168,9 @@ function Designer({ b }: { b: Building }) {
           <IconTile name={MODULE_ICON[m]} tone={on ? "accent" : "muted"} size={36} /><b>{M.label}</b><small>{usdShort(Math.round((M.fixed + M.perM2 * f.m2) * index) * 100)}</small><small className="pos">rent +{Math.round(M.rent * 100)}%</small></button>); })}</div>
       {needLift && <div className="bank-warn"><Icon name="warning" size={18} /><span>More than 4 floors need lifts.</span></div>}
       <DemandCard districtId={b.districtId} />
-      <ForecastCard profit={weekly(f.profitYear)} yieldPct={f.yieldPct} good={0.055} low={0.04} payback={f.paybackYears} curve={f.curve} note="At today's rents and economy, with a managing agent and without a mortgage."
+      <ForecastCard profit={weekly(f.profitYear)} yieldPct={f.yieldPct} good={0.1} low={0.07} payback={f.paybackYears} curve={f.curve} note="At today's rents and economy, with a managing agent and without a mortgage."
         rows={[[`Rent, ${pct(f.occupancy)} let`, usd0(weekly(f.rentYear))], ["Running costs and upkeep", usd0(-weekly(f.costsYear))], ["Wear of the building", usd0(-weekly(f.depreciationYear))], ["Tax", usd0(-weekly(f.taxYear))], [<b key="p">Profit</b>, usd0(weekly(f.profitYear)), goodBad(f.profitYear)]]} />
-      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.modules > 0 && ["Extras", usdShort(f.modules)], [<b key="t">To build</b>, usd0(f.total)], ["Takes", `${f.weeks} weeks, then some months to let`], ["Worth once let", <>{usdShort(f.value)} <small className={goodBad(f.value - all)}>{f.value >= all ? "+" : "−"}{Math.abs(Math.round((f.value / all - 1) * 100))}%</small></>]]} /></div>
+      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.modules > 0 && ["Extras", usdShort(f.modules)], [<b key="t">To build</b>, usd0(f.total)], ["Land, already paid", usdShort(b.landCost)], [<b key="a">All together</b>, usdShort(all)], ["Takes", `${f.weeks} weeks, then some months to let`], ["Worth once let", <>{usdShort(f.value)} <small className={goodBad(f.value - all)}>{f.value >= all ? "+" : "−"}{Math.abs(Math.round((f.value / all - 1) * 100))}%</small></>]]} /></div>
       <button className="btn primary" disabled={needLift || groupMoney(game) < first} onClick={() => act({ type: "develop", buildingId: b.id, kind, tier, floors, modules, layout })}>
         Build it: {usdShort(first)} now<span className="btn-sub">{groupMoney(game) < first ? `You have only ${usdShort(groupMoney(game))}` : `The other ${usdShort(f.total - first)} week by week from ${e.name}`}</span></button>
     </section>

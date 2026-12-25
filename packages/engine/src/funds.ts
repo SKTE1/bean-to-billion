@@ -196,15 +196,20 @@ export const fundSharesIn = (s: GameState, holders: Record<string, number>) => a
 /** Money this fund still wants to put to work. */
 const room = (f: Fund) => Math.max(0, Math.min(f.cash, Math.round(f.size * f.settings.deploy) - f.invested));
 
-/** Called when a startup round fills: the fund takes its slice. Returns the amount it puts in. */
-export function fundJoinRound(s: GameState, st: Startup, open: Cents, pricePerShare: number, say: Say): Cents {
+/** A company you own a part of yourself: the fund looks there first, and asks a little less of it. */
+const yoursToo = (s: GameState, holders: Record<string, number>) => (holders[s.holdingId] ?? 0) > 0;
+const YOURS_MORE = 1.6;
+
+/** The fund takes its slice of a round of `open`, never more than what is `left`. Returns the amount it puts in. */
+export function fundJoinRound(s: GameState, st: Startup, open: Cents, pricePerShare: number, say: Say, left = open): Cents {
   const f = investingFund(s);
   if (!f || f.settings.target === "listed" || open <= 0) return 0;
+  const mine = yoursToo(s, st.shareholders);
   if (f.settings.risk === "safer" && st.stage < 1) return 0;
-  if (f.settings.risk === "balanced" && score(st) < roundBar(st.stage) + 3) return 0;
-  const want = Math.round(open * FUND_ROUND_SHARE[f.settings.risk]);
-  const budget = Math.round(room(f) * (f.settings.target === "both" ? 0.5 : 1) * SPEED[f.settings.speed] * 4);
-  const amount = Math.min(want, budget);
+  if (f.settings.risk === "balanced" && score(st) < roundBar(st.stage) - (mine ? 10 : 5)) return 0; // from 5 under the bar a round fills at least half
+  const want = Math.round(open * FUND_ROUND_SHARE[f.settings.risk] * (mine ? YOURS_MORE : 1));
+  const budget = Math.round(room(f) * (f.settings.target === "both" ? 0.5 : 1) * SPEED[f.settings.speed] * 4 * (mine ? YOURS_MORE : 1));
+  const amount = Math.min(want, budget, left);
   if (amount < 50_000_00) return 0;
   const sh = Math.round(amount / pricePerShare);
   st.shareholders[f.id] = (st.shareholders[f.id] ?? 0) + sh;
@@ -223,14 +228,17 @@ function buyListed(s: GameState, f: Fund, rng: Rng, say: Say): void {
   if (budget < 100_000_00) return;
   const minYield = f.settings.risk === "safer" ? 0.025 : 0;
   const cands = Object.values(s.exchange?.companies ?? {}).filter((c) => c.story?.kind !== "bid" && c.story?.kind !== "rescue")
-    .map((c) => ({ c, value: numbersPrice(s, c) / Math.max(1, c.price) }))
-    .filter(({ c, value }) => value > (f.settings.risk === "risky" ? 0.98 : 1.02) && (c.lastDps * 4) / c.price >= minYield)
-    .sort((a, b) => (f.settings.risk === "risky" ? b.c.growth - a.c.growth : b.value - a.value))
-    .slice(0, 3);
-  for (const { c } of cands) {
+    .map((c) => {
+      const mine = yourShares(s, c), has = c.holders[f.id] ?? 0;
+      const cap = Math.min(Math.floor(c.shares * FUND_LISTED_CAP) - has, Math.floor(c.shares * (c.seated ? 1 : NO_SEAT_CAP)) - mine - has, c.holders.public ?? 0);
+      return { c, cap, yours: mine > 0, value: numbersPrice(s, c) / Math.max(1, c.price) };
+    })
+    .filter(({ c, cap, yours, value }) => cap > 0 && value > (f.settings.risk === "risky" ? 0.98 : 1.02) - (yours ? 0.06 : 0) && (c.lastDps * 4) / c.price >= minYield)
+    .sort((a, b) => (f.settings.risk === "risky" ? b.c.growth - a.c.growth : b.value - a.value));
+  // Up to two of the three are companies you own shares of; there is always room for one you do not.
+  const picks = [...cands.filter((x) => x.yours).slice(0, 2), ...cands.filter((x) => !x.yours)].slice(0, 3);
+  for (const { c, cap } of picks) {
     if (budget <= 0) break;
-    const mine = yourShares(s, c) + (c.holders[f.id] ?? 0);
-    const cap = Math.min(Math.floor(c.shares * FUND_LISTED_CAP) - (c.holders[f.id] ?? 0), Math.floor(c.shares * (c.seated ? 1 : NO_SEAT_CAP)) - mine, (c.holders.public ?? 0));
     const n = Math.min(cap, Math.floor(budget / 3 / c.price));
     if (n <= 0) continue;
     const cost = n * c.price;

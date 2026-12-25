@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, KINDS, LAYOUTS, LAYOUTS_FOR, TRANSFER_TAX, demandFor, designForecast, hotelCo, hotelDemand, isHotelLand, propertyCo, type BestUse, type BuildingKind, type LandPlot } from "@b2b/engine";
+import { CITIES, KINDS, TRANSFER_TAX, bestDesign, hotelCo, hotelDemand, isHotelLand, propertyCo, type BestUse, type BuildingKind, type LandPlot } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { SightNote } from "../components/SightNote";
 import { usd0, weekly } from "../lib/format";
 import { Icon, type Tone } from "../ui/Icon";
 import { BuyHotelLand, hotelIdeas } from "./HotelPlace";
-import { DemandCard, KIND_LOOK } from "./PropertyPlace";
-import { DemandBar, Empty, Glance, Head, Item, Seg, goodBad, plural, sentence, usdShort } from "./parts";
+import { DemandCard, KIND_LOOK, designName, yearsBack } from "./PropertyPlace";
+import { DEMAND_TONE, DemandBar, Empty, Glance, Head, Item, Seg, goodBad, plural, sentence, usdShort } from "./parts";
 
 const USE: Record<BestUse, { label: string; icon: string; tone: Tone }> = { office: { label: "Offices", ...KIND_LOOK.office }, residential: { label: "Homes", ...KIND_LOOK.residential }, mall: { label: "Shops", ...KIND_LOOK.mall }, hotel: { label: "Hotel", icon: "hotel", tone: "violet" } };
 const people = (n: number) => `${(n / 1000).toFixed(1)}k`;
@@ -29,22 +29,21 @@ export function PlotPlace({ plotId }: { plotId: string }) {
   );
 }
 
-/** What a simple project would earn here, best first: an idea before you buy. Only what this land is for. */
+/** What the best project of each kind would earn here, fastest back first: an idea before you buy. Only what this land is for. */
 function Ideas({ plot }: { plot: LandPlot }) {
   const game = useApp((s) => s.game)!, price = plot.price + Math.round(plot.price * TRANSFER_TAX);
-  const hotel = isHotelLand(plot), ideas = (hotel
-    ? hotelIdeas(game, plot).map(({ stars, f }) => ({ icon: "hotel", tone: "violet" as Tone, name: `${stars} stars`, sub: `${f.rooms} rooms, ${usdShort(f.total)} to build`, profit: f.profitYear, y: f.yieldPct }))
+  const hotel = isHotelLand(plot), ideas = useMemo(() => (hotel
+    ? hotelIdeas(game, plot).map(({ stars, f }) => ({ icon: "hotel", tone: "violet" as Tone, name: `${stars} stars`, sub: `${f.rooms} rooms, ${usdShort(f.total)} to build` as ReactNode, profit: f.profitYear, back: f.paybackYears }))
     : (Object.keys(KINDS) as BuildingKind[]).map((kind) => {
-      const layout = LAYOUTS_FOR[kind].map((l) => ({ l, sc: demandFor(game, plot.districtId, kind, l).score })).sort((x, y) => y.sc - x.sc)[0]!.l;
-      const f = designForecast(game, { ...plot, price }, { kind, tier: 2, floors: kind === "mall" ? 2 : 6, modules: kind === "mall" ? [] : ["lift"], layout });
-      return { ...KIND_LOOK[kind], name: LAYOUTS[layout].label, sub: `${plural(f.units, LAYOUTS[layout].unit)}, ${usdShort(f.total)} to build`, profit: f.profitYear, y: f.yieldPct };
+      const { d, f } = bestDesign(game, { ...plot, price }, kind);
+      return { ...KIND_LOOK[kind], name: designName(d), sub: <><span className={DEMAND_TONE[f.demand.label]}>{f.demand.label} demand</span><br />{usdShort(f.total)} to build</>, profit: f.profitYear, back: f.paybackYears };
     })
-  ).sort((a, b) => b.y - a.y);
+  ).sort((a, b) => a.back - b.back), [game, plot, hotel, price]);
   return (
     <div className="card">
       <Head icon="bulb" tone="gold">What it could earn a week</Head>
-      <div className="lines pg-in">{ideas.map((x, i) => <Item key={x.name} icon={x.icon} tone={x.tone} title={<>{x.name}{i === 0 && x.profit > 0 && <> <span className="badge good">Best</span></>}</>} sub={x.sub} right={<span className={goodBad(x.profit)}>{usdShort(weekly(x.profit))}</span>} note={`${(x.y * 100).toFixed(1)}% yield`} />)}</div>
-      <p className="tiny muted">Yield is the profit of a year as a part of all you pay. {hotel ? "Simple designs of 7 floors" : "Simple designs of 6 floors, malls 2"}; you draw your own after buying.</p>
+      <div className="lines pg-in">{ideas.map((x, i) => <Item key={x.name} icon={x.icon} tone={x.tone} title={<>{x.name}{i === 0 && x.profit > 0 && <> <span className="badge good">Best</span></>}</>} sub={x.sub} right={<span className={goodBad(x.profit)}>{usdShort(weekly(x.profit))}</span>} note={yearsBack(x.back)} />)}</div>
+      <p className="tiny muted">{hotel ? "Simple designs of 7 floors" : "The best design of each kind"}, land included. You draw your own after buying.</p>
     </div>
   );
 }
