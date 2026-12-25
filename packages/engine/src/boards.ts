@@ -15,6 +15,7 @@ import { MIN_CONTROL, debtOf, distributable, payDividend, stakeOf, valuation } f
 import { openCity } from "./game";
 import { applyStartupDecision, bump as applyBump, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
 import { LISTED_SEATS, LISTED_SEAT_FROM, buildListedDecision, listedAgenda, listedEffect, listedMeetingKinds, listedOf, listedSeats, listedSituation, listedStakes, marketCap, yourStake, priceIn } from "./exchange";
+import { optionWorth, repVotes, yourPart } from "./rep";
 import type { BeanTier, BoardOutcome, PendingEffect, CityId, Entity, ExecRole, GameState, NewsItem, Shop, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -49,6 +50,8 @@ export interface CompanyBoard {
   /** The item you added for the next meeting. */
   requested: string | null;
   autoVote: boolean;
+  /** You vote here yourself, although you have a board representative. */
+  self?: boolean;
   votes: number;
   passed: number;
   log: { week: number; text: string }[];
@@ -707,8 +710,15 @@ export function openMeeting(s: GameState, board: CompanyBoard, special = false):
   return m;
 }
 
-/** Vote on every decision of the open meeting. `choices` null = the board decides without you. */
-export function voteMeeting(s: GameState, companyId: string, choices: number[] | null, say: Say): string | null {
+/** What the representative votes for: the best option that can win, seen the sharper the better they are. */
+export function repChoice(s: GameState, companyId: string, d: BoardDecision): number {
+  const skill = s.executives.rep?.skill ?? 0, rng = Rng.fromSeed(s.seed, `rep:${companyId}:${d.id}`);
+  const worth = optionWorth(s, companyId, d, (tags) => timing(s, companyId, tags)).map((x) => x + rng.normal(0, (1 - skill) * 0.12));
+  return worth.reduce((best, x, i) => ((i === d.pick || tally(s, companyId, d, i).passed) && x > worth[best]! ? i : best), d.pick);
+}
+
+/** Vote on every decision of the open meeting. `choices` null = the board decides without you. `rep`: your representative votes. */
+export function voteMeeting(s: GameState, companyId: string, choices: number[] | null, say: Say, rep = false): string | null {
   const board = boardOf(s, companyId);
   const m = board?.meeting;
   if (!board || !m) return "No meeting is open.";
@@ -727,8 +737,10 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
     const fit = situationFit(s, companyId, d.options[chosen]?.tags ?? [], Rng.fromSeed(s.seed, `fit:${companyId}:${d.id}`));
     const effect: PendingEffect = {
       releaseWeek: s.week + (listedCompany(s, companyId) ? Rng.fromSeed(s.seed, `lag:${d.id}`).int(1, 2) : 1),
-      companyId, question: d.question, choice: d.options[chosen]!.label, fit, voted: !!choices, outvoted: !!choices && mine !== chosen,
+      companyId, question: d.question, choice: d.options[chosen]!.label, fit, voted: !!choices, outvoted: !!choices && mine !== chosen, ...(rep ? { rep } : {}),
     };
+    const record = rep && s.executives.rep ? (s.executives.rep.record ??= { votes: 0, turned: 0, gain: 0, sold: 0 }) : null;
+    if (record) { record.votes++; if (chosen !== d.pick) record.turned++; }
     if (st) {
       const b = applyStartupDecision(s, st, d, chosen, say, fit);
       if (b) effect.bump = b;
@@ -739,11 +751,11 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
       DEFS[d.kind as DecisionKind].apply(s, co!, d, chosen, say);
       effect.mood = fit * 0.05;
     }
-    if (st && st.status !== "active") effect.bump = undefined;
+    if (st && st.status !== "active") { effect.bump = undefined; if (record) record.sold++; }
     (s.boardPending ??= []).push(effect);
     if (ownPrivate(s, companyId)) (board.decided ??= {})[d.kind] = s.week;
-    if (show) recordOutcome(s, companyId, d, chosen, fit, t, !!choices, mine);
-    lines.push(`${titleOf(s, companyId, d.kind)}: "${d.options[chosen]!.label}"${choices && !t.passed ? " (you were outvoted)" : ""}`);
+    if (show) recordOutcome(s, companyId, d, chosen, fit, t, !!choices, mine, rep);
+    lines.push(`${titleOf(s, companyId, d.kind)}: "${d.options[chosen]!.label}"${choices && mine !== chosen ? " (you were outvoted)" : ""}`);
   });
   const text = `${m.title} — ${lines.join("; ")}.`;
   board.log.unshift({ week: s.week, text });
@@ -759,7 +771,9 @@ export function voteMeeting(s: GameState, companyId: string, choices: number[] |
  * How well an option suits the company right now, about −1 (bad timing) to +1 (a great call).
  * Growth helps when there's room and demand; saving helps when cash is tight; payouts hurt then.
  */
-export function situationFit(s: GameState, companyId: string, tags: Tag[], rng: Rng): number {
+export const situationFit = (s: GameState, companyId: string, tags: Tag[], rng: Rng): number => Math.max(-1, Math.min(1, timing(s, companyId, tags) + rng.normal(0, 0.3)));
+/** The same without the luck: what a good reader of the numbers can know. */
+export function timing(s: GameState, companyId: string, tags: Tag[]): number {
   const st = startupOf(s, companyId);
   let tight: boolean, room: boolean, people: boolean, demand: boolean;
   const lc = listedOf(s, companyId);
@@ -779,8 +793,7 @@ export function situationFit(s: GameState, companyId: string, tags: Tag[], rng: 
     else if (t === "payout") f += room ? 0.25 : tight ? -0.55 : -0.05;
     else if (t === "people") f += people ? 0.4 : -0.05;
   }
-  f = tags.length ? f / Math.sqrt(tags.length) : (tight ? -0.1 : 0);
-  return Math.max(-1, Math.min(1, f + rng.normal(0, 0.3)));
+  return tags.length ? f / Math.sqrt(tags.length) : (tight ? -0.1 : 0);
 }
 
 export function companyValue(s: GameState, companyId: string): Cents {
@@ -803,7 +816,7 @@ function listedCompany(s: GameState, companyId: string): boolean {
 const verdict = (fit: number): BoardOutcome["direction"] => (fit > 0.25 ? "up" : fit < -0.25 ? "down" : "flat");
 
 /** Right after the vote you only learn whether it looked like a good call. */
-function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen: number, fit: number, t: VoteResult, voted: boolean, mine: number): void {
+function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen: number, fit: number, t: VoteResult, voted: boolean, mine: number, rep = false): void {
   const st = startupOf(s, companyId);
   const name = boardName(s, companyId);
   const label = d.options[chosen]!.label;
@@ -820,7 +833,7 @@ function recordOutcome(s: GameState, companyId: string, d: BoardDecision, chosen
   const o: BoardOutcome = {
     week: s.week, companyId, company: name, logo: companyLogo(s, companyId), question: d.question, choice: label,
     headline, body: `${body} What it does shows in next week's paper.`,
-    votes: ownPrivate(s, companyId) ? "Your decision as the owner." : `${t.passed ? t.forSeats : seatsOf(s, companyId) - t.forSeats} of ${seatsOf(s, companyId)} votes.`, voted, outvoted, valueBefore: value, valueAfter: value, direction,
+    votes: ownPrivate(s, companyId) ? "Your decision as the owner." : `${t.passed ? t.forSeats : seatsOf(s, companyId) - t.forSeats} of ${seatsOf(s, companyId)} votes.${rep ? ` ${s.executives.rep!.name} voted for you.` : ""}`, voted, outvoted, ...(rep ? { rep } : {}), valueBefore: value, valueAfter: value, direction,
   };
   (s.boardResults ??= []).push(o);
 }
@@ -835,7 +848,7 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     if (st && st.status !== "active") continue;
     const board = boardOf(s, p.companyId);
     if (!board) continue;
-    const before = companyValue(s, p.companyId);
+    const before = companyValue(s, p.companyId), partBefore = yourPart(s, p.companyId);
     const metersBefore = st ? (startupMeters(st) as unknown as Record<string, number>) : null;
     const lc = listedOf(s, p.companyId);
     if (st && p.bump) applyBump(st, p.bump);
@@ -843,6 +856,7 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     if (lc && p.listed && lc.story?.kind !== "bid") priceIn(s, lc, p.listed);
     if (!st && !lc && p.mood) board.mood = Math.max(-0.2, Math.min(0.2, (board.mood ?? 0) + p.mood));
     const after = companyValue(s, p.companyId);
+    if (p.rep && s.executives.rep) (s.executives.rep.record ??= { votes: 0, turned: 0, gain: 0, sold: 0 }).gain += yourPart(s, p.companyId) - partBefore;
     const held = st ? (st.shareholders[s.holdingId] ?? 0) > 0 : lc ? (lc.holders[s.holdingId] ?? 0) > 0 : true;
     if (!held) continue;
     const name = boardName(s, p.companyId);
@@ -861,7 +875,7 @@ export function releaseBoardEffects(s: GameState, say: Say): void {
     lc?.news.unshift({ week: s.week, text: headline, move: change });
     say(`🏛️ ${headline}. ${reaction}`, dir === "down" ? "bad" : dir === "up" ? "good" : "neutral", {
       headline, body: [`${p.question}`, reaction, ...moved].join(" "), company: name, logo: companyLogo(s, p.companyId), tag: st ? undefined : "Your company",
-      kind: "vote", badge: p.voted ? "vote" : "hold", move: change, section: st ? "startups" : lc ? "markets" : "coffee", importance: (p.voted ? 55 : 30) + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
+      kind: "vote", badge: p.voted && !p.rep ? "vote" : "hold", move: change, section: st ? "startups" : lc ? "markets" : "coffee", importance: (p.voted && !p.rep ? 55 : 30) + Math.min(25, Math.abs(change) * 200), ...(st ? { startupId: st.id } : {}), ...(lc ? { listedId: lc.id, tag: lc.ticker } : {}),
     });
   }
 }
@@ -902,12 +916,14 @@ export function requestItem(s: GameState, companyId: string, kind: string): stri
 }
 
 /** Does an open meeting wait for your vote? Selling a whole company is always yours to decide, also when other meetings go on without you. */
-export const waitsForYou = (b: CompanyBoard): boolean => !!b.meeting && (!b.autoVote || b.meeting.decisions.some((d) => d.kind === "buyout"));
+export const waitsForYou = (s: GameState, b: CompanyBoard): boolean => !!b.meeting && !repVotes(s, b) && (!b.autoVote || b.meeting.decisions.some((d) => d.kind === "buyout"));
 
 /** Weekly: open meetings when due, let late ones decide without you. */
 export function allBoards(s: GameState): CompanyBoard[] {
   return [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active").map((x) => x.board), ...Object.values(s.exchange?.companies ?? {}).map((x) => x.board)];
 }
+
+const repMeeting = (s: GameState, b: CompanyBoard, say: Say) => voteMeeting(s, b.companyId, b.meeting!.decisions.map((d) => repChoice(s, b.companyId, d)), say, true);
 
 export function runBoards(s: GameState, say: Say): void {
   releaseBoardEffects(s, say);
@@ -925,7 +941,8 @@ export function runBoards(s: GameState, say: Say): void {
     const absent = (!!st || !!lcb) && yourSeats(s, board.companyId) === 0;
     if (board.meeting) {
       board.meeting.weeksLeft -= 1;
-      if (absent || !waitsForYou(board) || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
+      if (!absent && repVotes(s, board)) repMeeting(s, board, say);
+      else if (absent || !waitsForYou(s, board) || board.meeting.weeksLeft <= 0) voteMeeting(s, board.companyId, null, say);
       continue;
     }
     if (ownPrivate(s, board.companyId)) continue;
@@ -933,7 +950,8 @@ export function runBoards(s: GameState, say: Say): void {
       board.nextMeetingWeek = s.week + MEETING_EVERY;
       const m = openMeeting(s, board);
       if (board.meeting) {
-        if (absent || board.autoVote) voteMeeting(s, board.companyId, null, say);
+        if (!absent && repVotes(s, board)) repMeeting(s, board, say);
+        else if (absent || board.autoVote) voteMeeting(s, board.companyId, null, say);
         else say(`🏛️ ${m.title} of ${boardName(s, board.companyId)}: ${m.decisions.length} decision${m.decisions.length === 1 ? "" : "s"} wait${m.decisions.length === 1 ? "s" : ""} for your vote (${m.weeksLeft} weeks).`, "neutral");
       }
     }

@@ -17,7 +17,7 @@ import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { ForecastCard } from "./HotelPlace";
 import { BuildingDrawing } from "./drawing";
-import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
+import { Alerts, Bar, By, DEMAND_TONE, DemandBar, Empty, Facts, Glance, Head, Item, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, yearsBack, type Alert } from "./parts";
 
 const KIND_IDS = Object.keys(KINDS) as BuildingKind[], TIER_IDS = [1, 2, 3, 4] as BuildingTier[];
 export const KIND_LOOK: Record<BuildingKind, { icon: string; tone: Tone }> = { residential: { icon: "homes", tone: "rose" }, office: { icon: "building", tone: "teal" }, mall: { icon: "mall", tone: "gold" } };
@@ -135,7 +135,6 @@ export function DemandCard({ districtId, only }: { districtId: string; only?: Bu
 
 /** "Luxury studios, 12 floors". */
 export const designName = (d: { tier: BuildingTier; layout: Layout; floors: number }) => `${TIERS[d.tier].label} ${LAYOUTS[d.layout].label.toLowerCase()}, ${d.floors} floors`;
-export const yearsBack = (years: number) => (Number.isFinite(years) && years < 50 ? `back in ${plural(Math.max(1, Math.round(years)), "year")}` : "never paid back");
 
 function Designer({ b }: { b: Building }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), e = propertyCo(game)!, best = (k: BuildingKind) => bestLayout(game, b.districtId, k);

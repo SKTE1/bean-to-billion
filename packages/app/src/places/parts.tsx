@@ -119,6 +119,7 @@ export const Bar = ({ label, value, word, tone, color }: { label: ReactNode; /**
   <div className="pg-bar"><span>{label}</span><i><u style={{ width: `${Math.max(3, Math.min(100, value * 100))}%`, background: color }} /></i><b className={tone}>{word}</b></div>
 );
 
+export const yearsBack = (years: number) => (Number.isFinite(years) && years < 50 ? `back in ${plural(Math.max(1, Math.round(years)), "year")}` : "never paid back");
 export const DEMAND_TONE = { "Very high": "pos", High: "pos", Medium: "warn-text", Low: "neg" } as const;
 const DEMAND_FILL = { "Very high": "var(--pos)", High: "var(--pos)", Medium: "var(--caramel)", Low: "var(--neg)" } as const;
 export const DemandBar = ({ label, d }: { label: ReactNode; d: { score: number; label: keyof typeof DEMAND_TONE } }) => <Bar label={label} value={d.score / 1.5} word={d.label} tone={DEMAND_TONE[d.label]} color={DEMAND_FILL[d.label]} />;

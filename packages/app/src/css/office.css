@@ -41,7 +41,7 @@
 .of-look.t-accent { --tone: var(--accent); }
 
 /* ───── C-suite ───── */
-.of-chairs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.of-chairs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; }
 .of-chairs button { min-width: 0; border: 0; background: none; color: var(--text); font: inherit; padding: 9px 1px 8px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 1px; transition: background-color .18s; } .of-chairs .on { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 2px var(--accent); }
 .of-chairs b { font: 720 13.5px/1.3 var(--round); margin-top: 5px; } .of-chairs small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--muted); }
 .of-empty-chair { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); border: 2px dashed color-mix(in srgb, var(--muted) 45%, transparent); }

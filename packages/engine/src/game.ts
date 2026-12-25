@@ -36,7 +36,7 @@ import { tickGoals, tickParty } from "./goals";
 import { tickRich } from "./richlist";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
-import { newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
+import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups } from "./startups";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
@@ -381,6 +381,7 @@ export function migrateState(s: GameState): GameState {
     }
     s.schemaVersion = 40;
   }
+  if (s.schemaVersion === 40) { if (s.hotelGroup) s.hotelsUpWeek = s.week; s.schemaVersion = 41; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -682,7 +683,9 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "mergeCompany": { const err = mergeIntoGroup(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); if (!ownPrivate(state, d.companyId)) news("🏛️ Added to the board's agenda."); return; }
     case "setStartupsAutoVote": { state.hub.autoVote = d.on; for (const x of Object.values(state.startups)) x.board.autoVote = d.on; return; }
-    case "setBoardAutoVote": { const b = state.boards[d.companyId] ?? state.startups?.[d.companyId]?.board; if (b) b.autoVote = d.on; return; }
+    case "setBoardAutoVote": { const b = boardOf(state, d.companyId); if (b) b.autoVote = d.on; return; }
+    // Voting yourself again also means that management does not do it.
+    case "setBoardSelf": { const b = boardOf(state, d.companyId); if (b) { b.self = d.on || undefined; if (d.on) b.autoVote = false; } return; }
     case "tradeShares": { const err = tradeShares(state, d.companyId, d.trade, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "investStartup": { const err = investInStartup(state, d.startupId, d.how, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "startResearch": {
@@ -714,6 +717,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
       if (d.cfoRepay !== undefined) state.execPolicy.cfoRepay = d.cfoRepay;
       if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
+      if (d.repAsks !== undefined) state.execPolicy.repAsks = d.repAsks;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
       return;
     }

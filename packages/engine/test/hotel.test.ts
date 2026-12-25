@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, hotelCo, hotelForecast, hotelGmsFor, hotelsBlocked, hotelsValue, newGame, post, resolveWeek, valuation, type GameState, type HotelDesign,
+  ACCOUNTS, STAR_IDS, applyInstant, bestHotel, hotelCo, hotelForecast, hotelGmsFor, hotelsBlocked, hotelsValue, newGame, post, resolveWeek, valuation, type GameState, type HotelDesign,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -63,4 +63,27 @@ describe("hotel company", () => {
     expect(sum(s)).toBe(0);
   });
 
+  it("pays a well-drawn hotel back in 4 to 12 years, and the plan it proposes is the fastest", () => {
+    for (const city of ["lisbon", "new_york"] as const) {
+      const s = rich(city), d = Object.values(s.districts).find((x) => x.city === city && x.kind === "old_town")!, p = s.landPlots.find((x) => x.districtId === d.id) ?? s.landPlots.find((x) => x.city === city)!;
+      const site = { city, districtId: d.id, landM2: 900, landCost: Math.round((p.price / p.sizeM2) * 900) };
+      for (const stars of STAR_IDS) {
+        const best = bestHotel(s, site, stars);
+        expect(best.f.paybackYears, `${city} ${stars}`).toBeGreaterThan(4);
+        expect(best.f.paybackYears, `${city} ${stars}`).toBeLessThan(12);
+        expect(best.f.paybackYears).toBeLessThanOrEqual(hotelForecast(s, site, { ...best.d, floors: 7 }).paybackYears);
+      }
+    }
+  });
+
+  it("does not make the hotels of an older game worth more overnight", () => {
+    const s = rich(); s.hotelGroup = { companyId: s.mainCompanyId, founded: 1 };
+    const e = s.entities[s.mainCompanyId]!; e.credit = { ...e.credit!, weekly: Array.from({ length: 52 }, () => ({ revenue: 5e9, ebitda: 2e9, interest: 0, negCash: false })) as never };
+    s.week = 100;
+    const fresh = hotelsValue(s); s.hotelsUpWeek = 99;
+    const old = hotelsValue(s); // a full year of old prices: the old 9 years of profit
+    expect(old).toBeGreaterThan(fresh * 1.3);
+    s.hotelsUpWeek = 40;
+    expect(hotelsValue(s)).toBe(fresh);
+  });
 });

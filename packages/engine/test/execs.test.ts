@@ -23,7 +23,10 @@ describe("C-suite", () => {
 
   it("headhunters shortlist candidates; hire and fire with signing bonus and severance", () => {
     let s = resolveWeek(chainWithHq(), []).state;
-    for (const r of ["cfo", "coo", "cmo", "chro"]) expect(s.execCandidates.filter((c) => c.role === r).length).toBe(3);
+    for (const r of ["cfo", "coo", "cmo", "chro", "rep"]) expect(s.execCandidates.filter((c) => c.role === r).length).toBe(3);
+    // A game from before a new chair gets people for it when it loads.
+    const older = structuredClone(s); older.execCandidates = older.execCandidates.filter((c) => c.role !== "rep");
+    expect(migrateState(older).execCandidates.filter((c) => c.role === "rep").length).toBe(3);
     const cfo = s.execCandidates.find((c) => c.role === "cfo")!;
     s = applyInstant(s, [{ type: "hireExecutive", candidateId: cfo.id }]).state;
     expect(s.executives.cfo?.name).toBe(cfo.name);
@@ -142,6 +145,6 @@ describe("the headhunter", () => {
       expect(new Set(list.map((c) => c.bio)).size).toBe(3);
     }
     expect(after.execCandidates.some((c) => c.id === "C")).toBe(true);
-    expect(new Set(after.execCandidates.map((c) => c.name)).size).toBe(15);
+    expect(new Set(after.execCandidates.map((c) => c.name)).size).toBe(EXEC_ROLES.length * 3);
   });
 });

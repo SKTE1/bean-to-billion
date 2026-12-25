@@ -1,11 +1,11 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { groupMoney, waitsForYou } from "@b2b/engine";
+import { fundAtHub, fundWants, groupMoney, investingFund, waitsForYou, type GameState } from "@b2b/engine";
 import {
   DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, packagesLeft, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
   score, stakeIn, startupSeats, startupStakes, startupValue, weekToDate, type MeterId, type Startup, type StartupSector,
 } from "@b2b/engine";
 import { useApp } from "../store";
-import { BoardCard } from "../components/BoardSheets";
+import { BoardCard, RepRow } from "../components/BoardSheets";
 import { MeterBars } from "../components/MeterBars";
 import { Toggle } from "../components/ShopCards";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -13,7 +13,7 @@ import { usd0 } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { HUE, StartupScene } from "./hub/scenes";
-import { Alerts, Bar, Empty, Facts, Glance, Head, Ring, Seg, Tabs, goodBad, plural, signed, usdShort } from "./parts";
+import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Ring, Seg, Tabs, goodBad, plural, signed, usdShort } from "./parts";
 
 const pct1 = (x: number) => `${+(x * 100).toFixed(1)}%`;
 const SECTOR: Record<StartupSector, { icon: string; tone: Tone }> = {
@@ -40,14 +40,33 @@ function Banner({ st, go }: { st: Startup; go?: () => void }) {
   return go ? <button className="hub-top" onClick={go}>{inside}</button> : <div className="hub-top">{inside}</div>;
 }
 
+const PASS = { weak: "the score is too low", early: "too early for a careful fund", big: "too much for the money it has left" };
+/** Why your fund leaves a round alone, while it does buy here. */
+function fundPasses(game: GameState, st: Startup): string | null {
+  const f = investingFund(game);
+  if (!f || st.round!.fundPaid || fundAtHub(game) !== "buys") return null;
+  const a = fundWants(game, f, st);
+  return "pass" in a ? `Your fund passes: ${PASS[a.pass]}.` : null;
+}
+
+/** Your fund goes first at the hub. When it does not, this says why. */
+function FundRow() {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), how = fundAtHub(game);
+  if (!how || how === "buys") return null;
+  const [title, sub] = { sells: ["Your fund no longer buys startups", "It is selling now. Start a new one to buy along here"], paused: ["Your fund is paused", "Turn buying on and it goes first here again"], listed: ["Your fund only buys on the exchange", "Let it buy startups too and it goes first here"], spent: ["Your fund has used its money", "What it holds stays, but it buys no more here"] }[how];
+  return <div className="card lines"><Item icon="bank" tone="blue" title={title} sub={sub} onClick={() => open({ kind: "funds" })} /></div>;
+}
+
 /** What you can buy now, as big buttons; what you already took is only a note. */
 function BuyButtons({ st }: { st: Startup }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = Math.max(0, groupMoney(game));
-  const open = packagesLeft(st), bought = r.packages.map((p, i) => r.parts?.[i] ?? p);
+  const passes = fundPasses(game, st), open = packagesLeft(st), bought = r.packages.map((p, i) => r.parts?.[i] ?? p);
   return (
     <div className="hub-buys">
       {bought.length > 0 && <p className="hub-got"><Icon name="check" size={16} />{pct1(bought.reduce((a, x) => a + x, 0))} bought{!open.length && ", nothing left to buy"}</p>}
-      {!!r.fundPaid && <p className="tiny muted hub-first">Your fund went first with {usdShort(r.fundPaid)}.</p>}
+      {!!r.fundPaid && !r.fundPackage && <p className="tiny muted hub-first">Your fund went first with {usdShort(r.fundPaid)}.</p>}
+      {!!passes && open.length > 0 && <p className="tiny muted hub-first">{passes}</p>}
+      {!!r.fundPackage && <span className="hub-taken"><b><Icon name="bank" size={16} />{pct1(r.fundPackage)}</b><small>bought by your fund</small></span>}
       {open.map((p) => {
         // The last package can be larger than what the round still sells: then you buy the rest.
         const price = packageNow(r, p), rest = price < packagePrice(r, p), short = price - wallet;
@@ -114,14 +133,14 @@ export function HubPlace() {
   const wallet = groupMoney(game), demoIn = Math.max(0, (game.hub?.nextDemoWeek ?? 0) - game.week), demo = demoIn ? `Next pitch day in ${plural(demoIn, "week")}` : "Pitch day is this week";
   const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round).sort((a, b) => a.round!.closesWeek - b.round!.closesWeek);
   const sale = rounds.filter((x) => packagesLeft(x).length > 0), full = rounds.filter((x) => !packagesLeft(x).length);
-  const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => waitsForYou(x.st.board)), held = live.reduce((a, x) => a + x.value, 0);
+  const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => waitsForYou(game, x.st.board)), held = live.reduce((a, x) => a + x.value, 0);
   const [back] = useState(() => (goingBack ? cameFrom : null)), [tab, setTab] = useState<Tab>(back?.tab ?? (sale.length || !live.length ? "rounds" : "yours")), [order, setOrder] = useState<Order>(back?.order ?? "board");
   useEffect(() => { goingBack = false; if (back) document.getElementById(`hub-${back.id}`)?.scrollIntoView({ block: "center" }); }, [back]);
   const poor = live.filter(({ st }) => netBurn(st) > 0 && runwayWeeks(st) < 12).sort((a, b) => runwayWeeks(a.st) - runwayWeeks(b.st))[0];
   // Soonest board meeting first; those without a seat last.
   const meetIn = (st: Startup) => (startupSeats(game, st) === 0 ? 1e5 : 0) + (st.board.meeting && startupSeats(game, st) > 0 ? -1 : st.board.nextMeetingWeek - game.week);
   const sorted = live.filter((x) => !waiting.includes(x)).sort((a, b) => (order === "worth" ? b.value - a.value : order === "result" ? b.value - b.st.yourCost - (a.value - a.st.yourCost) : meetIn(a.st) - meetIn(b.st)));
-  const auto = !!game.hub?.autoVote, nowOpen = seated.filter((x) => x.st.board.meeting && !waitsForYou(x.st.board)).length, own = seated.filter((x) => !x.st.board.autoVote).map((x) => x.st.name);
+  const auto = !!game.hub?.autoVote, nowOpen = seated.filter((x) => x.st.board.meeting && !waitsForYou(game, x.st.board)).length, own = seated.filter((x) => !x.st.board.autoVote).map((x) => x.st.name);
   const go = (st: Startup) => { cameFrom = { tab, order, id: st.id }; open({ kind: "startup", startupId: st.id }); };
   const meeting = (st: Startup) => { const w = Math.max(0, st.board.nextMeetingWeek - game.week); return !startupSeats(game, st) ? "no seat" : st.board.meeting ? "board this week" : w ? `board in ${plural(w, "week")}` : "board this week"; };
   return (
@@ -129,6 +148,7 @@ export function HubPlace() {
       <Tabs value={tab} onPick={setTab} options={[["rounds", "Buy shares", sale.length ? `${plural(sale.length, "startup")} for sale` : "nothing now"], ["yours", "Yours", waiting.length ? `${live.length} · ${plural(waiting.length, "meeting")}` : plural(live.length, "startup")]]} />
       {tab === "rounds" ? <section className="stack">
         {!stakes.length && <p className="small muted">Buy a part of a young company. When it is sold or goes to the exchange, your part pays out; until then the money is locked, and some never make it.</p>}
+        {rounds.length > 0 && <FundRow />}
         {sale.map((st) => <RoundCard key={st.id} st={st} go={() => go(st)} />)}
         {!sale.length && <Empty icon="calendar" title={demo}>{full.length ? "You bought all there was. " : ""}Founders pitch here every {DEMO_EVERY} weeks.</Empty>}
         {full.length > 0 && <><h3>Bought, round still open</h3><div className="card lines">{full.map((st) => { const w = Math.max(0, st.round!.closesWeek - game.week), [word, tone] = chance(Math.round(score(st)), need(st)); return (
@@ -138,7 +158,7 @@ export function HubPlace() {
         {stakes.length > 0 && <Glance tone="violet" items={[{ label: "Worth now", value: usdShort(held), sub: plural(live.length, "startup") }, { label: "Put in", value: usdShort(game.hub?.invested ?? 0), sub: "so far" }, { label: "Paid out", value: usdShort(game.hub?.returned ?? 0), sub: "sold or listed" }]} />}
         {waiting.length > 0 && <><h3>Your vote is needed</h3><div className="card lines">{waiting.map(({ st }) => <Row key={st.id} st={st} go={() => go(st)} sub={`${pct1(stakeIn(st, game.holdingId))} · board meeting`} todo="Vote" />)}</div></>}
         <Alerts list={[!!poor && { icon: "hourglass", tone: "neg", title: `${poor.st.name} is running out of money`, sub: `Money for ${plural(runwayWeeks(poor.st), "week")}`, go: () => go(poor.st) }]} />
-        {live.length > 0 && <div className="card lines"><div className="set-row"><IconTile name="vote" tone="violet" /><span className="grow"><b>Meetings go on without me</b><small>{!auto ? "Your seats then follow management, at all your startups." : own.length ? `Management decides, but you still vote at ${own.join(" and ")}.` : nowOpen ? `Management decides. ${nowOpen === 1 ? "The open meeting goes" : `The ${nowOpen} open meetings go`} ahead this week. You still vote on a sale.` : "Management decides. Only when someone wants to buy a whole startup, you still vote."}</small></span><Toggle on={auto} onChange={(on) => act({ type: "setStartupsAutoVote", on })} /></div></div>}
+        {live.length > 0 && <RepRow><div className="set-row"><IconTile name="vote" tone="violet" /><span className="grow"><b>Meetings go on without me</b><small>{!auto ? "Your seats then follow management, at all your startups." : own.length ? `Management decides, but you still vote at ${own.join(" and ")}.` : nowOpen ? `Management decides. ${nowOpen === 1 ? "The open meeting goes" : `The ${nowOpen} open meetings go`} ahead this week. You still vote on a sale.` : "Management decides. Only when someone wants to buy a whole startup, you still vote."}</small></span><Toggle on={auto} onChange={(on) => act({ type: "setStartupsAutoVote", on })} /></div></RepRow>}
         {sorted.length > 0 && <>
           {waiting.length > 0 && <h3>Your other startups</h3>}
           {sorted.length > 2 && <Seg label="Show first" value={order} onPick={setOrder} options={[["board", "Next meeting"], ["worth", "Most worth"], ["result", "Best result"]]} />}

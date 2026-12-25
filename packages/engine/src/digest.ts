@@ -2,6 +2,7 @@ import type { Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { SEGMENT_IDS } from "./data/segments";
 import { ownPrivate, waitsForYou, yourSeats } from "./boards";
+import { repVotes } from "./rep";
 import { liveCases, myCases } from "./cases";
 import { ratingOf } from "./credit";
 import { staffGap } from "./duties";
@@ -299,8 +300,8 @@ function agendaOf(s: GameState): AgendaItem[] {
     const name = st?.name ?? lc?.name ?? e?.name;
     if (!name) continue;
     const link: DigestLink = st ? { kind: "startup", startupId: st.id } : lc ? { kind: "listed", listedId: lc.id } : { kind: "office", dept: "owners" };
-    if (b.meeting) add(done(b.meeting.weeksLeft), "vote", `Vote for ${name}`, `${cap(n(b.meeting.decisions.length, "decision"))} on the table. After this week it goes without you.`, { needsYou: waitsForYou(b), link });
-    else if (!ownPrivate(s, b.companyId)) add(b.nextMeetingWeek, "vote", `Board meeting of ${name}`, b.autoVote ? "Management votes for you." : "Your vote counts.", { link });
+    if (b.meeting) add(done(b.meeting.weeksLeft), "vote", `Vote for ${name}`, `${cap(n(b.meeting.decisions.length, "decision"))} on the table. After this week it goes without you.`, { needsYou: waitsForYou(s, b), link });
+    else if (!ownPrivate(s, b.companyId)) add(b.nextMeetingWeek, "vote", `Board meeting of ${name}`, repVotes(s, b) ? `${s.executives.rep!.name} votes for you.` : b.autoVote ? "Management votes for you." : "Your vote counts.", { link });
   }
   // Your shares: their results, and stories that end soon.
   for (const x of comingUp(s)) if (x.yours) add(x.week, x.icon, x.title, x.text, { link: { kind: "listed", listedId: x.listedId! } });
@@ -422,7 +423,7 @@ function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
   return out;
 }
 
-const EXEC_TITLE: Record<ExecRole, string> = { cfo: "Finance", coo: "Operations", cmo: "Marketing", chro: "People", gc: "Legal" };
+const EXEC_TITLE: Record<ExecRole, string> = { cfo: "Finance", coo: "Operations", cmo: "Marketing", chro: "People", gc: "Legal", rep: "Boards" };
 const crew = (xs: Shop[]) => xs.flatMap((x) => x.staff);
 const lostSales = (xs: Shop[], back: number) => sum(xs, (x) => { const k = x.history.at(-1 - back); return k ? k.lostCustomers * k.avgTicket : 0; });
 
@@ -511,6 +512,18 @@ function execWeek(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
         ...(over.length > lost ? [[saved > e.salaryWeek ? 1.5 : 0.5, `closed ${n(over.length - lost, "case")}, ${usd(saved)} under the claim`] as Point] : []),
         ...(Object.keys(s.insurance?.policies ?? {}).length ? [] : [[-0.5, "you are not insured"] as Point]),
       ], live ? `${cap(n(live, "case"))} still running` : "A quiet week, no cases");
+      before = 3;
+      break;
+    }
+    case "rep": {
+      const mine = (r.meetings ?? []).filter((x) => x.rep), at = new Set(mine.map((x) => x.companyId)).size, good = mine.filter((x) => x.direction === "up").length, bad = mine.filter((x) => x.direction === "down").length;
+      const gain = (e.record?.gain ?? 0) - (had ? prev.executives?.rep?.record?.gain ?? 0 : 0);
+      brought = gain ? gain : null; broughtLabel = gain < 0 ? "off your shares after the votes" : "on your shares after the votes";
+      now = judge([
+        ...(at ? [[0.5, `voted for you at ${n(at, "meeting")}`] as Point] : []),
+        ...(good > bad ? [[0.5, `${good === mine.length ? "every" : good} good call${good === 1 || good === mine.length ? "" : "s"}`] as Point] : bad > good ? [[-0.5, `${n(bad, "vote")} came at a bad moment`] as Point] : []),
+        ...(gain > e.salaryWeek ? [[0.75, `your shares gained ${usd(gain)}`] as Point] : gain < -e.salaryWeek ? [[-0.75, `your shares lost ${usd(-gain)}`] as Point] : []),
+      ], "No meetings this week");
       before = 3;
       break;
     }

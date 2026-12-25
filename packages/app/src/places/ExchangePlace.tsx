@@ -6,7 +6,7 @@ import {
   comingUp, marketMood, range52, weekChange, weekToDate, yourShares, yourStake, TAKEOVER_FROM, TAKEOVER_PREMIUM, buyRestQuote, publicShares, type Headline, type ListedCo, type ListedSector, type Upcoming,
 } from "@b2b/engine";
 import { useApp } from "../store";
-import { BoardCard } from "../components/BoardSheets";
+import { BoardCard, RepRow } from "../components/BoardSheets";
 import { MoveSlider } from "../components/MoveSlider";
 import { Logo } from "../components/OutcomeSheet";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -119,7 +119,8 @@ export function ExchangePlace() {
       </section> : <section className="stack">
         {own && <div className="card lines"><Item icon="cup" tone="gold" title={co.name} sub={`Your own company, you have ${share((co.shareholders[game.holdingId] ?? 0) / co.sharesOutstanding)}. Buy shares back here`} right={usdShort(own.price * (co.shareholders[game.holdingId] ?? 0))} onClick={() => open({ kind: "office", dept: "owners" })} /></div>}
         {stakes.length ? <><Glance tone="teal" items={[{ label: "Worth", value: usdShort(value), sub: plural(stakes.length, "company", "companies") }, { label: "Result", value: signed(gain), tone: goodBad(gain), sub: "against what you paid" }, { label: "Dividends", value: usdShort(divs), sub: "received so far" }]} />
-          <div className="card lines">{[...stakes].sort((a, b) => b.value - a.value).map(({ c }) => <Row key={c.id} c={c} mine />)}</div></>
+          <div className="card lines">{[...stakes].sort((a, b) => b.value - a.value).map(({ c }) => <Row key={c.id} c={c} mine />)}</div>
+          <RepRow /></>
           : <><Empty icon="exchange" title={own ? "No shares of other companies" : "No shares yet"}>A share is a small part of a company: you get part of its profit, and it can be worth more later.</Empty><button className="btn primary" onClick={() => setTab("market")}>Look at the market</button></>}
       </section>}
     </PlaceFrame>
