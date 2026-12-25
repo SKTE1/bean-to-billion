@@ -50,8 +50,8 @@ export const stadium: ModelFn = (b, c) => {
     if (!court2) b.paint(st.ground.lawn).lathe(0, 0.034, 0, [ring(lo, 0.002), ring(0.001, 0.003)], seg);
   });
   const px = rx * 0.78, pz = rz * 0.62;
-  if (court2) { deck(b, 0, 0.05, z, rx * 1.02, rz * 0.96, "#d9a566", "wood"); deck(b, 0, 0.056, z, px * 0.95, pz * 1.15, "#e4b87c", "wood"); }
-  else for (let i = 0; i < 6; i++) deck(b, ((i + 0.5) / 6 - 0.5) * px, 0.05, z, px / 6 + 0.002, pz, i % 2 ? "#6fb14e" : "#7fc05a", "plain");
+  lit(b, () => { if (court2) { deck(b, 0, 0.05, z, rx * 1.02, rz * 0.96, "#d9a566", "wood"); deck(b, 0, 0.056, z, px * 0.95, pz * 1.15, "#e4b87c", "wood"); }
+  else for (let i = 0; i < 6; i++) deck(b, ((i + 0.5) / 6 - 0.5) * px, 0.05, z, px / 6 + 0.002, pz, i % 2 ? "#6fb14e" : "#7fc05a", "plain"); });
   const line = (x: number, zz: number, lw: number, ld: number) => deck(b, x, 0.06, z + zz, lw, ld, "#ffffff", "plain"), t = 0.018;
   for (const s of [-1, 1]) { line(0, s * (pz / 2 - 0.03), px - 0.06, t); line(s * (px / 2 - 0.03), 0, t, pz - 0.06); line(s * (px / 2 - px * 0.13), 0, t, pz * 0.5); for (const q of [-1, 1]) line(s * (px / 2 - px * 0.08), q * pz * 0.25, px * 0.1, t); }
   line(0, 0, t, pz - 0.06); b.push().move(0, 0.061, z).paint("#ffffff").lathe(0, 0, 0, [ring(pz * 0.16, 0), ring(pz * 0.13, 0.001)], 18).pop();

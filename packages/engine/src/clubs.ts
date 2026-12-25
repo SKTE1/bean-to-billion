@@ -42,19 +42,19 @@ const LEAGUES: Record<string, League> = Object.fromEntries(([
   ["football:brussels", "Lion League", 60, ["KV Leieland", "RC Ardennes", "Scheldt SK", "Union Haspengouw", "KFC Polder", "RFC Meuse", "SK Kempen", "Royal Dyle", "KV Westhoek", "Sambre FC"]],
   ["football:paris", "Ligue Tricolore", 160, ["FC Garonne", "Olympique Calanques", "Stade du Nord", "AS Loire", "RC Vosges", "US Bretagne", "FC Dauphiné", "Étoile du Rhône", "AC Picardie", "Stade Azur"]],
   ["football:london", "Crown League", 270, ["Merseyvale", "Pennine Rovers", "Tyneholm FC", "Severn Athletic", "Blackmoor Town", "Kingsferry", "Dalesborough", "Solent Wanderers", "Oakhampton Albion", "Trentside FC"]],
-  ["football:osaka", "Rising League", 65, ["Tokai Swordfish", "SC Hokuto", "Setouchi FC", "Musashi Eleven", "Aso Volcanics", "Shinano FC", "Nagara SC", "Hyuga Waves", "Tohoku Stars", "Izumo FC"]],
-  ["football:dubai", "Gulf Stars League", 60, ["Al Bahar Club", "Oasis FC", "Al Noor Sporting", "Palm Coast SC", "Falaj United", "Hajar Mountains FC", "Al Reem Club", "Liwa FC", "Pearl Divers", "Al Sahra SC"]],
+  ["football:osaka", "Rising League", 65, ["Tokai Swordfish", "SC Hokuto", "Setouchi FC", "Musashi Eleven", "Aso Volcanics", "Shinano FC", "Nagara SC", "Hyuga Waves", "Tohoku Stars", "Izumo FC", "Kiso Rangers"]],
+  ["football:dubai", "Gulf Stars League", 60, ["Al Bahar Club", "Oasis FC", "Al Noor Sporting", "Palm Coast SC", "Falaj United", "Hajar Mountains FC", "Al Reem Club", "Liwa FC", "Pearl Divers", "Al Sahra SC", "Wadi Rovers"]],
   ["basketball:eu", "Continental Hoops League", 70, ["Aegean Tritons", "Bosphorus Lions", "Adriatic Sharks", "Baltic Amber", "Danube Giants", "Rhine Towers", "Milano Navigli", "Vistula Bears", "Cretan Bulls", "Marmara Stars"]],
   ["basketball:us", "National Hoops League", 290, ["Chicago Gales", "Boston Harbors", "Miami Tropics", "Seattle Orcas", "Denver Summits", "Dallas Mustards", "Atlanta Peaches", "Portland Pines", "Detroit Gears", "Phoenix Embers"]],
-  ["basketball:asia", "Pacific Hoops League", 55, ["Manila Jeepneys", "Seoul Tigersharks", "Taipei Lanterns", "Bangkok Garudas", "Riyadh Sands", "Doha Pearls", "Nagoya Shachi", "Jakarta Komodos", "Kobe Steamers", "Mumbai Kites"]],
+  ["basketball:asia", "Pacific Hoops League", 55, ["Manila Jeepneys", "Seoul Tigersharks", "Taipei Lanterns", "Bangkok Garudas", "Riyadh Sands", "Doha Pearls", "Nagoya Shachi", "Jakarta Komodos", "Kobe Steamers", "Mumbai Kites", "Hanoi Dragonflies"]],
   ["gridiron:us", "American Gridiron League", 420, ["Chicago Foundry", "Dallas Wranglers", "Seattle Tides", "Denver Peaks", "Miami Mangroves", "Boston Minutes", "Kansas Prairie", "Atlanta Embers", "Detroit Pistonworks", "New Orleans Krewe"]],
   ["baseball:us", "Grand Baseball League", 260, ["Chicago Windmills", "Boston Clippers", "St. Louis Arches", "Houston Orbits", "Seattle Ferries", "Cleveland Foghorns", "Detroit Motors", "Atlanta Oaks", "Denver Altitude", "Miami Flamingos"]],
-  ["baseball:osaka", "Sakura Baseball League", 120, ["Tokyo Cormorants", "Yokohama Anchors", "Nagoya Koi", "Sapporo Snowcats", "Fukuoka Kites", "Hiroshima Maples", "Sendai Falcons", "Chiba Surf", "Saitama Herons", "Kyoto Monks"]],
+  ["baseball:osaka", "Sakura Baseball League", 120, ["Tokyo Cormorants", "Yokohama Anchors", "Nagoya Koi", "Sapporo Snowcats", "Fukuoka Kites", "Hiroshima Maples", "Sendai Falcons", "Chiba Surf", "Saitama Herons", "Kyoto Monks", "Okayama Peaches"]],
   ["rugby:eu", "Channel Rugby League", 65, ["Munster Glens", "Leicester Vale", "Basque Rams", "Toulouse Bricks", "Cardiff Slates", "Edinburgh Thistles", "Catalan Suns", "Bath Romans", "Dublin Harps", "Bordeaux Vignes"]],
-  ["rugby:sydney", "Southern Rugby League", 50, ["Auckland Sails", "Brisbane River", "Canberra Hills", "Wellington Winds", "Fiji Drums", "Perth Sandgropers", "Melbourne Trams", "Otago Peaks", "Suva Reefs", "Newcastle Colliers"]],
-  ["cricket:dubai", "Desert Cricket League", 85, ["Karachi Corals", "Mumbai Monsoons", "Colombo Cinnamons", "Dhaka Rivers", "Doha Dhows", "Muscat Mariners", "Lahore Kites", "Delhi Peacocks", "Kabul Passes", "Jaipur Rubies"]],
-  ["cricket:sydney", "Summer Cricket League", 60, ["Melbourne Tramways", "Brisbane Jacarandas", "Perth Quokkas", "Adelaide Vines", "Hobart Lighthouses", "Canberra Gumtrees", "Darwin Crocs", "Geelong Bay", "Newcastle Coals", "Gold Coast Boards"]],
-  ["aussie:sydney", "Southern Footy League", 75, ["Melbourne Tramcars", "Geelong Woolsheds", "Adelaide Hills", "Perth Sandpipers", "Hobart Harbours", "Brisbane Floodplains", "Ballarat Diggers", "Fremantle Ropes", "Darwin Buffalo", "Bendigo Goldies"]],
+  ["rugby:sydney", "Southern Rugby League", 50, ["Auckland Sails", "Brisbane River", "Canberra Hills", "Wellington Winds", "Fiji Drums", "Perth Sandgropers", "Melbourne Trams", "Otago Peaks", "Suva Reefs", "Newcastle Colliers", "Tonga Tides"]],
+  ["cricket:dubai", "Desert Cricket League", 85, ["Karachi Corals", "Mumbai Monsoons", "Colombo Cinnamons", "Dhaka Rivers", "Doha Dhows", "Muscat Mariners", "Lahore Kites", "Delhi Peacocks", "Kabul Passes", "Jaipur Rubies", "Chittagong Harbours"]],
+  ["cricket:sydney", "Summer Cricket League", 60, ["Melbourne Tramways", "Brisbane Jacarandas", "Perth Quokkas", "Adelaide Vines", "Hobart Lighthouses", "Canberra Gumtrees", "Darwin Crocs", "Geelong Bay", "Newcastle Coals", "Gold Coast Boards", "Launceston Mills"]],
+  ["aussie:sydney", "Southern Footy League", 75, ["Melbourne Tramcars", "Geelong Woolsheds", "Adelaide Hills", "Perth Sandpipers", "Hobart Harbours", "Brisbane Floodplains", "Ballarat Diggers", "Fremantle Ropes", "Darwin Buffalo", "Bendigo Goldies", "Cairns Reefs"]],
 ] as const).map(([id, name, money, teams]) => [id, { id, name, money, teams }]));
 
 /** The clubs of every city: name, sport, competition and size (1 = a normal club). */
@@ -131,7 +131,7 @@ export function ensureClubs(s: GameState): void {
     const id = `${city}-club${i + 1}`, rng = Rng.fromSeed(s.seed, `club:${id}`), level = Math.round(clamp(NORMAL + (size - 1) * 8 + rng.range(-6, 5), 50, 74) * 10) / 10, base = { league, size, sport };
     s.clubs![id] = {
       id, city, sport, league, name, size, color, level, fans: Math.round(rng.range(0.36, 0.56) * 100) / 100, seats: Math.round((normalSeats(base) * rng.range(0.85, 1.05)) / 500) * 500, academy: rng.chance(0.35) ? 1 : 0, place: placeFor(level),
-      mark: Math.round(rng.range(0.92, 1.1) * 100) / 100, ...(rng.chance(0.3) ? { eager: s.week + rng.int(12, 40) } : {}), budget: "fair", tickets: "fair", stars: [], purse: true, titles: [], history: [], districtId: `${city}:${i === 0 ? "residential" : i === 1 ? "university" : "business"}`,
+      mark: Math.round(rng.range(0.92, 1.1) * 100) / 100, ...(rng.chance(0.3) ? { eager: s.week + rng.int(12, 40) } : {}), budget: "fair", tickets: "fair", stars: [], purse: true, titles: [], history: [], districtId: `${city}:${i === 1 ? "university" : "residential"}`,
     };
   });
 }
@@ -221,11 +221,11 @@ const afterTax = (city: CityId, x: number) => x - Math.max(0, x) * CITIES[city].
 /** Per week, after tax: as it runs today, and after about two seasons with a good chair and an academy. */
 export function clubForecast(s: GameState, c: Club) {
   const now = clubYear(s, c), today = Math.round(cents(afterTax(c.city, now.sales - now.costs + prizeFor(c, c.place) / 100) / 52)), skill = Math.max(0.7, c.chair?.skill ?? 0), academy = Math.max(2, c.academy);
-  const later = (["low", "fair", "big"] as const).map((budget) => {
-    const level = levelGoal(c, { budget, academy, skill }), place = usualPlace(level), fans = fansGoal(s, c, { place, academy, skill }), y = clubYear(s, c, { budget, academy, skill, place, fans, strength: level }), year = y.sales - y.costs + prizeFor(c, Math.round(place)) / 100;
-    return { budget, week: Math.round(cents(afterTax(c.city, year) / 52)), worth: worthOf(y.sales, fans), place: Math.round(place) };
+  const later = (["low", "fair", "big"] as const).flatMap((budget) => (["fair", "high"] as const).map((tickets) => ({ budget, tickets }))).map((t) => {
+    const level = levelGoal(c, { ...t, academy, skill }), place = usualPlace(level), fans = fansGoal(s, c, { ...t, place, academy, skill }), y = clubYear(s, c, { ...t, academy, skill, place, fans, strength: level }), year = y.sales - y.costs + prizeFor(c, Math.round(place)) / 100;
+    return { week: Math.round(cents(afterTax(c.city, year) / 52)), worth: worthOf(y.sales, fans), place: Math.round(place) };
   });
-  const best = later.reduce((a, x) => (x.week * 52 * 5 + x.worth > a.week * 52 * 5 + a.worth ? x : a)), ask = clubAsk(s, c);
+  const best = later.reduce((a, x) => (x.week * 52 * 10 + x.worth > a.week * 52 * 10 + a.worth ? x : a)), ask = clubAsk(s, c);
   let fix = 0; for (let a = c.academy; a < academy; a++) fix += buildCost(c, "academy", a);
   return { today, later: best.week, worthLater: best.worth, placeLater: best.place, total: ask + Math.round(ask * CLUB_TAX), fix };
 }

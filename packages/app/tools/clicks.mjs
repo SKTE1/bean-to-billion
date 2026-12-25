@@ -33,7 +33,7 @@ try {
   const places = await page.evaluate(() => {
     const s = window.__app.getState().game, first = (o, f = () => true) => Object.values(o ?? {}).filter(f);
     const out = ["today", "desk", "chain", "csuite", "growth", "rnd", "supply", "owners", "market", "finance", "marketing", "hr", "floors", "franchise"].map((dept) => ({ kind: "office", dept }));
-    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "dining", "property", "hotels", "stores", "ai", "hub"]) out.push({ kind });
+    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "dining", "property", "hotels", "stores", "sports", "ai", "hub"]) out.push({ kind });
     const add = (kind, key, list) => { for (const x of list) if (x?.id) out.push({ kind, [key]: x.id }); };
     const shops = first(s.shops);
     add("shop", "shopId", [shops.find((x) => x.status === "open"), shops.find((x) => x.status !== "open" && x.status !== "closed")]); add("restyle", "shopId", [shops.find((x) => x.status === "open")]);
@@ -43,6 +43,7 @@ try {
     const oneEach = (x) => flat(x).filter((y, i, l) => l.findIndex((z) => z.status === y.status) === i);
     add("restaurant", "restaurantId", oneEach(s.restaurants)); add("hotel", "hotelId", oneEach(s.hotels)); add("building", "buildingId", oneEach(s.buildings));
     const ch = Object.values(s.chains ?? {}); add("chain", "chainId", [ch.find((x) => x.since !== undefined), ch.find((x) => x.since === undefined && s.cities.includes(x.city))]);
+    const cl = Object.values(s.clubs ?? {}); add("club", "clubId", [cl.find((x) => x.since !== undefined), cl.find((x) => x.since === undefined && s.cities.includes(x.city))]);
     // For sale: a loose hotel, one out of a package, and a package of each kind.
     add("hotelListing", "listingId", [false, true].map((pack) => flat(s.brokers?.hotels).find((x) => !!x.pack === pack))); add("buildingListing", "listingId", [false, true].map((pack) => flat(s.property?.listings).find((x) => !!x.pack === pack)));
     add("package", "packId", flat(s.brokers?.packages));

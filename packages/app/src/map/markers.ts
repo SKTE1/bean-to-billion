@@ -7,12 +7,12 @@ import type { MapPin, PinKind } from "./scene";
  * zoom and the filter only, never on where the map is, so nothing has to be worked out while the map moves.
  * All positions are pixels at zoom 1, measured from the middle of the world; multiply by the zoom.
  */
-export type Filter = "all" | "mine" | "cafes" | "restaurants" | "hotels" | "buildings" | "stores" | "rent" | "buy" | "land" | "rivals" | "sights" | `site:${SiteId}`;
+export type Filter = "all" | "mine" | "cafes" | "restaurants" | "hotels" | "buildings" | "stores" | "clubs" | "rent" | "buy" | "land" | "rivals" | "sights" | `site:${SiteId}`;
 export interface FilterDef { id: Filter; label: string; icon: IconName }
 /** Kinds of places. The fixed buildings of the town come from the map itself: each is a choice of its own. */
 export const YOURS: readonly FilterDef[] = [
   { id: "mine", label: "All yours", icon: "pin" }, { id: "cafes", label: "Cafés", icon: "cup" }, { id: "restaurants", label: "Restaurants", icon: "restaurant" },
-  { id: "hotels", label: "Hotels", icon: "hotel" }, { id: "buildings", label: "Buildings", icon: "homes" }, { id: "stores", label: "Stores", icon: "cart" },
+  { id: "hotels", label: "Hotels", icon: "hotel" }, { id: "buildings", label: "Buildings", icon: "homes" }, { id: "stores", label: "Stores", icon: "cart" }, { id: "clubs", label: "Clubs", icon: "trophy" },
 ];
 export const AROUND: readonly FilterDef[] = [
   { id: "rent", label: "To rent", icon: "key" }, { id: "buy", label: "For sale", icon: "tag" }, { id: "land", label: "Land", icon: "land" },
@@ -34,6 +34,7 @@ export function inFilter(p: MapPin, f: Filter): boolean {
     case "hotels": return p.kind === "mine" && p.place.kind === "hotel";
     case "buildings": return p.kind === "mine" && p.place.kind === "building";
     case "stores": return p.kind === "mine" && p.place.kind === "chain";
+    case "clubs": return p.kind === "mine" && p.place.kind === "club";
     case "rivals": return p.kind === "rival";
     case "sights": return p.kind === "sight";
     case "rent": case "buy": case "land": return p.kind === f;

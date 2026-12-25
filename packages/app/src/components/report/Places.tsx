@@ -4,8 +4,8 @@ import type { Place } from "../../store";
 import { Icon, IconTile, type Tone } from "../../ui/Icon";
 import { brief, Fold, Section, signedShort, tone, useGoTo } from "./parts";
 
-const KIND: Record<PlaceWeek["kind"], [icon: string, tone: Tone, one: string, many: string]> = { cafe: ["cup", "accent", "café", "cafés"], restaurant: ["dining", "rose", "restaurant", "restaurants"], hotel: ["hotel", "violet", "hotel", "hotels"], building: ["building", "blue", "building", "buildings"], monument: ["monument", "gold", "monument", "monuments"], chain: ["cart", "rose", "chain", "chains"] };
-const COMPANY: Record<string, [string, Tone, Place]> = { "☕": ["cup", "accent", { kind: "office", dept: "today" }], "🍽️": ["dining", "rose", { kind: "dining" }], "🏢": ["building", "blue", { kind: "property" }], "🏨": ["hotel", "violet", { kind: "hotels" }], "🤖": ["ai", "teal", { kind: "ai" }], "🛍️": ["cart", "rose", { kind: "stores" }] };
+const KIND: Record<PlaceWeek["kind"], [icon: string, tone: Tone, one: string, many: string]> = { cafe: ["cup", "accent", "café", "cafés"], restaurant: ["dining", "rose", "restaurant", "restaurants"], hotel: ["hotel", "violet", "hotel", "hotels"], building: ["building", "blue", "building", "buildings"], monument: ["monument", "gold", "monument", "monuments"], chain: ["cart", "rose", "chain", "chains"], club: ["trophy", "blue", "club", "clubs"] };
+const COMPANY: Record<string, [string, Tone, Place]> = { "☕": ["cup", "accent", { kind: "office", dept: "today" }], "🍽️": ["dining", "rose", { kind: "dining" }], "🏢": ["building", "blue", { kind: "property" }], "🏨": ["hotel", "violet", { kind: "hotels" }], "🤖": ["ai", "teal", { kind: "ai" }], "🛍️": ["cart", "rose", { kind: "stores" }], "🏟️": ["trophy", "blue", { kind: "sports" }] };
 
 const Diff = ({ v }: { v: number | null }) => (v === null || Math.abs(v) < 100 ? <small className="muted">{v === null ? "new" : "same"}</small> : <small className={tone(v)}><Icon name={v < 0 ? "down" : "up"} size={11} /> {brief(Math.abs(v))}</small>);
 

@@ -57,13 +57,13 @@ function Totals({ all }: { all: CityFacts[] }) {
   return (
     <div className="card ct-total">
       <div className="ct-two"><div><small>Worth in all cities</small><b>{usdShort(sum((f) => f.value))}</b></div><div><small>Last week</small><b className={tone(profit)}>{signed(profit)}</b></div></div>
-      <Counts f={{ cafes: sum((f) => f.cafes), restaurants: sum((f) => f.restaurants), hotels: sum((f) => f.hotels), buildings: sum((f) => f.buildings), chains: sum((f) => f.chains), monuments: sum((f) => f.monuments) }} />
+      <Counts f={{ cafes: sum((f) => f.cafes), restaurants: sum((f) => f.restaurants), hotels: sum((f) => f.hotels), buildings: sum((f) => f.buildings), chains: sum((f) => f.chains), clubs: sum((f) => f.clubs), monuments: sum((f) => f.monuments) }} />
       {needs > 0 && <div className="ct-needs"><Icon name="bell" size={17} />{many(needs, "place needs", "places need")} you</div>}
     </div>
   );
 }
 
-const KINDS = [["cafes", "cup", "café"], ["restaurants", "restaurant", "restaurant"], ["hotels", "hotel", "hotel"], ["buildings", "building", "building"], ["chains", "cart", "chain"], ["monuments", "monument", "monument"]] as const;
+const KINDS = [["cafes", "cup", "café"], ["restaurants", "restaurant", "restaurant"], ["hotels", "hotel", "hotel"], ["buildings", "building", "building"], ["chains", "cart", "chain"], ["clubs", "trophy", "club"], ["monuments", "monument", "monument"]] as const;
 /** What you own, as small icons with numbers. */
 function Counts({ f }: { f: Pick<CityFacts, (typeof KINDS)[number][0]> }) {
   const has = KINDS.filter(([k]) => f[k] > 0);

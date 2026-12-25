@@ -9,7 +9,7 @@ import { Fold, Section, signedShort, tone, useGoTo } from "./parts";
 interface Item { icon: string; tone: Tone; title: string; text: string; amount?: number; to?: Place }
 /** Everyday things that are in the full list only. */
 const EVERYDAY = /hired|raised \d|quit |matched |added |dropped |proposes|sick|Quarter closed|tightened/;
-const ICON = { cafe: "cup", restaurant: "dining", hotel: "hotel", building: "building", monument: "monument", chain: "cart" } as const;
+const ICON = { cafe: "cup", restaurant: "dining", hotel: "hotel", building: "building", monument: "monument", chain: "cart", club: "trophy" } as const;
 const clean = (game: GameState, t: string) => t.replaceAll(`${game.companyName} · `, "");
 
 /** The few things of this week you would tell a friend. */

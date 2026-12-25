@@ -1,4 +1,5 @@
 import type { Cents } from "./money";
+import { SPORTS, leagueOf, myClubs, seasonWeek } from "./clubs";
 import { myChains } from "./stores";
 import { CITIES } from "./data/cities";
 import { SEGMENT_IDS } from "./data/segments";
@@ -36,9 +37,9 @@ export interface WeekDigest {
 
 /** Which page of the game shows more. */
 export type DigestLink =
-  | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string }
+  | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "club"; clubId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
-  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" }
+  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
 
 export type Mood = "great" | "good" | "steady" | "down" | "loss";
@@ -97,7 +98,7 @@ export interface PersonWeek {
 }
 
 export interface PlaceWeek {
-  kind: "cafe" | "restaurant" | "hotel" | "building" | "monument" | "chain";
+  kind: "cafe" | "restaurant" | "hotel" | "building" | "monument" | "chain" | "club";
   id: string;
   name: string;
   /** Street or district, to tell places with the same name apart. */
@@ -266,6 +267,12 @@ function agendaOf(s: GameState): AgendaItem[] {
   // Openings and works.
   for (const x of Object.values(s.shops)) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "cup", `${short(s, x.name)} opens`, `A new café in ${CITIES[x.city].name}, on ${street(x.address)}.`, { link: { kind: "shop", shopId: x.id } });
   for (const x of Object.values(s.restaurants ?? {})) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "dining", `${x.name} opens`, `A new restaurant in ${CITIES[x.city].name}.${x.chef ? "" : " It has no head chef yet."}`, { needsYou: !x.chef && !x.gm && !s.executives?.chro, link: { kind: "restaurant", restaurantId: x.id } });
+  for (const x of myClubs(s)) {
+    const link = { link: { kind: "club" as const, clubId: x.id } }, S = SPORTS[x.sport], left = seasonWeek(x, w) === null ? (((S.start - w) % 52) + 52) % 52 : null;
+    if (x.works) add(done(x.works.weeksLeft), "crane", x.works.what === "seats" ? `The bigger stadium of ${x.name} opens` : `The academy of ${x.name} opens`, `In ${CITIES[x.city].name}`, link);
+    if (left !== null) add(w + left, "trophy", `The season of ${x.name} starts`, leagueOf(x).name, link);
+    else if (x.season) add(w + S.weeks - x.season.played - 1, "trophy", `Last match of ${x.name}`, `The ${leagueOf(x).name} ends`, link);
+  }
   for (const x of myChains(s)) {
     if (x.refit) add(done(x.refit.weeksLeft), "brush", `${x.name} looks new`, `${x.stores} stores in ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
     if (x.opening) add(done(x.opening.weeksLeft), "cart", `${x.name} opens ${x.opening.stores} stores`, `In ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
@@ -322,7 +329,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (f.phase !== "closed") add(f.closeBy, "fund", `${f.name} closes`, "Everything left is sold and paid out.", { link: { kind: "funds" } });
   }
   for (const o of s.ownership?.offers ?? []) add(done(o.weeksLeft), "handshake", `Offer of ${o.name} runs out`, `For ${pct(o.stake)} of ${co.name}.`, { amount: o.amount, needsYou: true, link: { kind: "office", dept: "owners" } });
-  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab", stores: "stores", sports: "sports clubs" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: b.kind === "sports" ? { kind: "office", dept: "desk" } : { kind: b.kind } });
+  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab", stores: "stores", sports: "sports clubs" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: b.kind } });
 
   // People, law and contracts.
   for (const o of s.poachOffers ?? []) add(done(o.weeksLeft), "mail", `${o.chainName} wants ${o.managerName}`, s.executives?.chro ? "Your people officer answers this." : `Match ${Math.round(o.raise * 100)}% more pay, or they leave.`, { needsYou: !s.executives?.chro, link: { kind: "shop", shopId: o.shopId } });
@@ -591,6 +598,14 @@ function placesOf(s: GameState, week: number): PlaceWeek[] {
     out.push({ kind: "hotel", id: x.id, name: x.name, where: district(x.districtId, x.city), city: x.city, revenue: k.revenueNet, profit: l.v, before: l.before, record: l.record, link: { kind: "hotel", hotelId: x.id },
       why: `${Math.round(k.occupancy * 100)}% of the rooms taken at ${usd(k.adr)} a night`,
       facts: [{ label: "sales", value: usd(k.revenueNet) }, { label: "rooms taken", value: `${Math.round(k.occupancy * 100)}%` }, { label: "a night", value: usd(k.adr) }, { label: "stars", value: k.stars.toFixed(1) }] });
+  }
+  for (const x of myClubs(s)) {
+    const l = line(x.history, (h) => h.profit), m = x.season?.last.at(-1);
+    if (!l) continue;
+    const k = l.k, now = m?.week === week ? m : undefined;
+    out.push({ kind: "club", id: x.id, name: x.name, where: CITIES[x.city].name, city: x.city, revenue: k.sales, profit: l.v, before: l.before, record: false, link: { kind: "club", clubId: x.id },
+      why: now ? `${now.us > now.them ? "Won" : now.us < now.them ? "Lost" : "Drew"} ${now.us}–${now.them} against ${now.vs}` : "No matches now, so no tickets",
+      facts: [{ label: "sales", value: usd(k.sales) }, { label: "place", value: String(k.place) }, { label: "fans", value: `${Math.round(k.fans * 100)}%` }, { label: "stars", value: String(x.stars.length) }] });
   }
   for (const x of myChains(s)) {
     const l = line(x.history, (h) => h.profit);
