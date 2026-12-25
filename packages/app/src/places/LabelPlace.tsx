@@ -1,0 +1,213 @@
+import { useState } from "react";
+import {
+  CEO_STYLES, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, askCityCost, askText, branchGain, branchIn, branches, ceoChoices, ceoPlan, chainWorth, changeCost, convertCost, convertGain, firstStoreRange, fitOf, gripLoss,
+  groupMoney, labelFor, labelOf, myChains, opinions, roomFor, storeCost, storesOf, waveOf, type Cents, type Ceo, type CeoStyle, type ChainKind, type CityId, type Dim, type Formula, type Opinion, type Pace, type StoreChain, type StoreLabel,
+} from "@b2b/engine";
+import { useApp } from "../store";
+import { Toggle } from "../components/ShopCards";
+import { PlaceFrame } from "../components/PlaceFrame";
+import { Icon } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
+import { StoreFront } from "../ui/StoreFront";
+import { LineChart } from "../ui/LineChart";
+import { CHAIN_LOOK } from "./StoresPlace";
+import { Alerts, Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, Tabs, Works, goodBad, plural, signed, usdShort, yearsBack } from "./parts";
+import "../css/stores.css";
+
+const DIM_ICON: Record<Dim, string> = { price: "tag", service: "person", range: "box", feel: "brush" };
+const WAY_ICON: Record<CeoStyle, string> = { grower: "up", maker: "star", trader: "coins" };
+const match = (fit: number) => (fit >= 0.76 ? ["Great match", "pos"] : fit >= 0.6 ? ["Good match", "pos"] : fit >= 0.42 ? ["So-so", "warn-text"] : ["Not for them", "neg"]) as [string, string];
+const years = (cost: number, week: number) => (week > 0 ? cost / (week * 52) : Infinity);
+const profitOf = (list: StoreChain[]) => list.reduce((a, c) => a + (c.history.at(-1)?.profit ?? 0), 0);
+const formulaOf = (l: StoreLabel): Formula => ({ price: l.price, service: l.service, range: l.range, feel: l.feel });
+
+/** One of your own chains in the list: its front, and how it does. */
+export function OwnCard({ l }: { l: StoreLabel }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), list = branches(game, l), n = storesOf(game, l), p = profitOf(list), first = list.find((c) => c.opening);
+  return (
+    <button className="card st-own" onClick={() => open({ kind: "label", labelId: l.id })}>
+      <StoreFront name={l.name} kind={l.kind} color={l.color} formula={formulaOf(l)} />
+      <span className="st-own-line"><span className="grow"><b>{l.name}</b><small className="muted">{n ? `${plural(n, "store")} in ${plural(list.filter((c) => c.stores > 0).length, "city", "cities")}` : `Opens in ${plural(first?.opening?.weeksLeft ?? 1, "week")}`}</small></span>
+        {l.ask ? <span className="badge">Your decision</span> : n > 0 && <span className="right"><b className={goodBad(p)}>{usdShort(p)}</b><small className="muted">a week</small></span>}<Icon name="next" size={16} className="chev" /></span>
+    </button>
+  );
+}
+
+// ───────────────────────── Thinking up a store ─────────────────────────
+
+export function NewLabelPlace() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), free = CHAIN_KIND_IDS.filter((k) => !labelFor(game, k)), here = useApp((s) => s.viewCity);
+  const [step, setStep] = useState(0), [kind, setKind] = useState<ChainKind>(free.includes("beauty") ? "beauty" : free[0] ?? "beauty"), [city, setCity] = useState<CityId>(here && game.cities.includes(here) ? here : game.cities[0]!), [name, setName] = useState(""), [color, setColor] = useState(LABEL_COLORS[0]!), [f, setF] = useState<Formula>({ price: "fair", service: "friendly", range: "wide", feel: "warm" });
+  const cost = storeCost(kind, city, f), money = groupMoney(game), range = firstStoreRange(game, kind, city, f), back = () => (step ? setStep(step - 1) : open({ kind: "stores" }));
+  const pick = (dim: Dim) => <Picks value={f[dim]} onPick={(v) => setF({ ...f, [dim]: v } as Formula)} options={FORMULA[dim].options.map((o) => ({ id: o.id, label: o.label, sub: o.sub }))} />;
+  const start = () => { if (!act({ type: "startLabel", kind, city, name: name.trim(), color, formula: f })) return; const l = labelFor(useApp.getState().game!, kind); open(l ? { kind: "label", labelId: l.id } : { kind: "stores" }); };
+  if (!free.length) return <PlaceFrame title="Your own chain" icon="cart" onBack={() => open({ kind: "stores" })}><Empty icon="cart" title="You already have one of every kind" /></PlaceFrame>;
+  return (
+    <PlaceFrame title={["What will you sell?", "How does it look?", "What is it like inside?"][step]!} subtitle={`Step ${step + 1} of 3`} icon={CHAIN_LOOK[kind].icon} onBack={back} hero={<StoreFront name={name} kind={kind} color={color} formula={f} />}
+      footer={step < 2 ? <button className="btn primary" disabled={step === 1 && !name.trim()} onClick={() => setStep(step + 1)}>{step === 1 && !name.trim() ? "Give it a name first" : "Next"}</button>
+        : cost > money ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>You are {usdShort(cost - money)} short<span className="btn-sub">Borrow at the bank first</span></button>
+        : <button className="btn primary" onClick={start}>Open the first store for {usdShort(cost)}<span className="btn-sub">In {CITIES[city].name}, {LABEL_WEEKS} weeks of building</span></button>}>
+      <section className="stack"><div className="st-steps" aria-hidden>{[0, 1, 2].map((i) => <i key={i} className={i <= step ? "on" : ""} />)}</div>
+        {step === 0 && <>
+          <div className="card"><Picks<ChainKind> value={kind} onPick={setKind} options={CHAIN_KIND_IDS.map((k) => ({ id: k, label: k === "food" ? "Food" : k === "beauty" ? "Beauty" : "Home", ...CHAIN_LOOK[k], off: !free.includes(k) }))} /><p className="small muted">{CHAIN_KINDS[kind].text}.</p></div>
+          <div className="card"><Head icon="pin" tone="blue">Where does it start?</Head><Picks<CityId> cols={game.cities.length > 2 ? 3 : 2} value={city} onPick={setCity} options={game.cities.map((c) => ({ id: c, label: CITIES[c].name, sub: usdShort(storeCost(kind, c, f)) }))} /><p className="small muted">Every city wants something else. Start where you want to learn.</p></div>
+        </>}
+        {step === 1 && <>
+          <div className="card"><label className="field">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="What is on the front?" /></label>
+            <div className="st-dots">{LABEL_COLORS.map((c) => <button key={c} className={c === color ? "on" : ""} style={{ background: c }} aria-label={`Colour ${c}`} aria-pressed={c === color} onClick={() => setColor(c)} />)}</div></div>
+          <div className="card"><Head icon="brush" tone="gold">The look</Head>{pick("feel")}</div>
+        </>}
+        {step === 2 && <>
+          {(["range", "service", "price"] as Dim[]).map((d) => <div key={d} className="card"><Head icon={DIM_ICON[d]} tone={d === "range" ? "accent" : d === "service" ? "blue" : "gold"}>{FORMULA[d].label}</Head>{pick(d)}</div>)}
+          <div className="card"><Head icon="bulb" tone="gold">What you can expect</Head>
+            <div className="facts"><div className="fact"><small>If people don't like it</small><b className={goodBad(range.low)}>{signed(range.low)}</b><small>a week</small></div><div className="fact"><small>If they love it</small><b className={goodBad(range.high)}>{signed(range.high)}</b><small>a week</small></div></div>
+            <p className="small muted">Nobody knows yet what people in {CITIES[city].name} want. They tell you in the first weeks, and with one store it is cheap to change.</p></div>
+        </>}
+      </section>
+    </PlaceFrame>
+  );
+}
+
+// ───────────────────────── Your chain ─────────────────────────
+
+type LTab = "store" | "grow" | "cities";
+export function LabelPlace({ labelId, city: start }: { labelId: string; city?: CityId }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), l = labelOf(game, labelId), [tab, setTab] = useState<LTab>("store"), back = () => open({ kind: "stores" });
+  if (!l) return <PlaceFrame title="Stores" onBack={back}><Empty icon="cart" title="Not found" /></PlaceFrame>;
+  const list = branches(game, l), n = storesOf(game, l), p = profitOf(list) - (l.ceo?.salaryWeek ?? 0), sales = list.reduce((a, c) => a + (c.history.at(-1)?.sales ?? 0), 0), cities = list.filter((c) => c.stores > 0).length;
+  return (
+    <PlaceFrame title={l.name} subtitle={`${CHAIN_KINDS[l.kind].label}, your own chain`} icon={CHAIN_LOOK[l.kind].icon} onBack={back} hero={<StoreFront name={l.name} kind={l.kind} color={l.color} formula={formulaOf(l)} />}>
+      <Glance tone={CHAIN_LOOK[l.kind].tone} items={[{ label: "Profit last week", value: sales ? usdShort(p) : "–", tone: sales ? goodBad(p) : "", sub: sales ? `of ${usdShort(sales)} sales` : "not open yet" }, { label: "Stores", value: n, sub: n ? `in ${plural(cities, "city", "cities")}` : "being built" }, { label: "Quality", value: `${Math.round(l.grip * 100)}%`, tone: l.grip > 0.75 ? "pos" : l.grip > 0.55 ? "warn-text" : "neg", sub: l.grip > 0.75 ? "as good as the first" : l.grip > 0.55 ? "not every store is good" : "grew too fast" }]} />
+      {l.ask && <div className="stack"><AskCard l={l} /></div>}
+      <Tabs value={tab} onPick={setTab} options={[["store", "The store", heard(game, l)], ["grow", "Growing", l.ceo ? "a CEO" : "just you"], ["cities", "Cities", cities]]} />
+      {tab === "store" && <StoreTab l={l} start={start} />}{tab === "grow" && <GrowTab l={l} />}{tab === "cities" && <CitiesTab l={l} />}
+    </PlaceFrame>
+  );
+}
+const heard = (game: Parameters<typeof opinions>[0], l: StoreLabel) => { const c = branchIn(game, l, l.home) ?? branches(game, l)[0], o = c ? opinions(game, l, c).filter((x) => x.mood) : []; return o.length ? `${o.filter((x) => x.mood === "love").length} of 4 loved` : "no word yet"; };
+
+/** Something came up, and it is your call. */
+function AskCard({ l }: { l: StoreLabel }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = l.ask!, t = askText(game, l, a), money = groupMoney(game), left = a.until - game.week;
+  return (
+    <div className="card st-ask"><Head icon={t.icon} tone="accent" end={<small className="muted">{left <= 1 ? "this week" : `${left} weeks`}</small>}>{t.title}</Head>
+      <p>{t.text}</p>
+      {t.options.map((o, i) => <button key={o.label} className="st-ask-opt" disabled={(o.cost ?? 0) > money} onClick={() => act({ type: "answerLabel", labelId: l.id, pick: i })}><span className="grow"><b>{o.label}</b><small className="muted">{o.sub}</small></span>{!!o.cost && <b>{usdShort(o.cost)}</b>}</button>)}
+      {l.ceo && <small className="muted">Say nothing, and {l.ceo.name} decides.</small>}</div>
+  );
+}
+
+const FACE: Record<"love" | "fine" | "no", string> = { love: "heart", fine: "smile", no: "frown" };
+function StoreTab({ l, start }: { l: StoreLabel; start?: CityId }) {
+  const game = useApp((s) => s.game)!, list = branches(game, l).filter((c) => c.stores > 0).sort((a, b) => b.stores - a.stores), [city, setCity] = useState<CityId>(start && list.some((c) => c.city === start) ? start : list[0]?.city ?? l.home), [dim, setDim] = useState<Dim | null>(null);
+  const c = branchIn(game, l, city), says = c ? opinions(game, l, c) : [], hist = (branchIn(game, l, city)?.history ?? []);
+  return (
+    <section className="stack">
+      {!list.length && <Alerts list={[{ icon: "crane", tone: "gold", title: "The first store is being built", sub: `It opens in ${plural(branches(game, l)[0]?.opening?.weeksLeft ?? 1, "week")}. Then shoppers start to talk.` }]} />}
+      <div className="card"><Head icon="heart" tone="rose">What shoppers say</Head>
+        {list.length > 1 && <Seg<CityId> value={city} onPick={setCity} options={list.slice(0, 4).map((x) => [x.city, CITIES[x.city].name])} />}
+        {says.map((o) => <Say key={o.dim} l={l} o={o} open={dim === o.dim} onOpen={() => setDim(dim === o.dim ? null : o.dim)} />)}
+        <p className="tiny muted">{storesOf(game, l) > 1 ? "A change goes for all your stores, so it gets dearer as you grow." : "Tap one to change it. With one store that is cheap."}</p></div>
+      {c && c.stores > 0 && <div className="card"><Head icon="pin" tone="green">In {CITIES[city].name}</Head>
+        <Bar label="People know it" value={c.known ?? 1} word={(c.known ?? 1) > 0.9 ? "Everybody" : (c.known ?? 1) > 0.6 ? "Many" : "A few"} tone={(c.known ?? 1) > 0.6 ? "pos" : "warn-text"} /><Bar label="Liked here" value={c.liked} word={c.liked > 0.7 ? "Love it" : c.liked > 0.55 ? "Like it" : c.liked > 0.4 ? "It's all right" : "Not really"} tone={c.liked > 0.55 ? "pos" : c.liked > 0.4 ? "warn-text" : "neg"} />
+        {hist.length > 3 && <LineChart height={110} from={0} series={[{ name: "Profit", color: "var(--teal)", points: hist.map((h) => [h.week, h.profit] as const) }]} format={usdShort} label={(x) => `week ${Math.round(x) + 1}`} />}</div>}
+      <LastCard l={l} />
+    </section>
+  );
+}
+
+function Say({ l, o, open, onOpen }: { l: StoreLabel; o: Opinion; open: boolean; onOpen: () => void }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), F = FORMULA[o.dim], now = F.options.find((x) => x.id === l[o.dim])!, money = groupMoney(game), [to, setTo] = useState<string | null>(null), cost = to ? changeCost(game, l, o.dim, to) : 0;
+  return (
+    <>
+      <button className={`st-say ${o.mood ? "" : "quiet"}`} aria-expanded={open} onClick={() => { setTo(null); onOpen(); }}>
+        <span className="st-say-top"><span className={`st-face ${o.mood ?? ""}`}><Icon name={o.mood ? FACE[o.mood] : DIM_ICON[o.dim]} size={22} /></span>
+          <span className="grow"><small className="muted">{F.label}: <b>{now.label}</b></small>{o.mood ? <q>{o.quote}</q> : <small className="muted">{o.inWeeks > 0 ? `You hear more in ${plural(o.inWeeks, "week")}` : "No word yet"}</small>}</span>
+          <Icon name={open ? "minus" : "edit"} size={16} className="chev" /></span></button>
+      {open && <div className="st-more"><Picks value={to ?? l[o.dim]} onPick={(v) => setTo(v === l[o.dim] ? null : String(v))} options={F.options.map((x) => ({ id: x.id, label: x.label, sub: x.sub }))} />
+        {to && <button className="btn small primary" style={{ marginTop: 9, width: "100%" }} disabled={cost > money} onClick={() => { if (act({ type: "setFormula", labelId: l.id, dim: o.dim, to })) onOpen(); }}>{cost > money ? "Too little money" : cost ? `Change it for ${usdShort(cost)}` : "Change it, for free"}</button>}</div>}
+    </>
+  );
+}
+
+/** What is still going on, and the way out. */
+function LastCard({ l }: { l: StoreLabel }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), [sure, setSure] = useState(false), list = branches(game, l), worth = list.reduce((a, c) => a + chainWorth(game, c), 0), paid = list.reduce((a, c) => a + (c.paid ?? 0), 0), mods = (l.mods ?? []).filter((m) => m.until > game.week);
+  return (
+    <div className="card lines">{mods.map((m) => { const good = (m.sales ?? 0) + (m.margin ?? 0) - (m.costs ?? 0) > 0; return <Item key={m.what + m.until} icon={good ? "up" : "down"} tone={good ? "green" : "muted"} title={m.what} sub={`${plural(m.until - game.week, "more week")}`} right={<span className={good ? "pos" : "neg"}>{m.sales ? `${m.sales > 0 ? "+" : ""}${Math.round(m.sales * 100)}%` : m.costs ? `+${Math.round(m.costs * 100)}%` : `${m.margin! > 0 ? "+" : ""}${(m.margin! * 100).toFixed(1)}%`}</span>} note={m.sales ? "sales" : m.costs ? "costs" : "margin"} />; })}
+      <Item icon="money" tone="muted" title={`Sell ${l.name}`} sub={`A buyer pays about ${usdShort(worth)}; you put in ${usdShort(paid)}`}><button className="btn small ghost" onClick={() => (sure ? act({ type: "stopLabel", labelId: l.id }) && open({ kind: "stores" }) : setSure(true))}>{sure ? "Yes, sell all" : "Sell"}</button></Item></div>
+  );
+}
+
+function CeoCard({ l }: { l: StoreLabel }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [look, setLook] = useState(false), [sure, setSure] = useState(false), b = l.ceo, way = (x: Ceo) => <span className="sp-style st-way"><Icon name={WAY_ICON[x.style]} size={15} />&nbsp;{CEO_STYLES[x.style].label}</span>, plan = b && ceoPlan(game, l), n = storesOf(game, l), p = profitOf(branches(game, l));
+  return (
+    <div className="card"><Head icon="suit" tone="blue">{b ? "Your CEO" : "Hire a CEO"}</Head>
+      {b && <><div className="pg-person"><Portrait name={b.name} role="suit" size={46} /><span className="grow"><b>{b.name}</b>{way(b)}<small className="muted">{usdShort(b.salaryWeek)} a week</small></span><Ring value={b.skill * 100} size={38} /></div>
+        <p className={`small ${plan!.tone === "pos" ? "pos" : plan!.tone === "warn" ? "warn-text" : "muted"}`}>{plan!.text}.</p>
+        <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><button className="btn small ghost" onClick={() => (sure ? (setSure(false), act({ type: "fireCeo", labelId: l.id })) : setSure(true))}>{sure ? `Yes, pay ${usdShort(b.salaryWeek * 8)}` : "Let go"}</button></div></>}
+      {!b && <p className="small muted">{n < 1 ? "First your store has to open." : "You can watch three stores yourself. A CEO opens the rest, where you want them and as fast as you want."}</p>}
+      {(!b && n > 0 || look) && ceoChoices(game, l).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{way(x)}<small className="muted">{CEO_STYLES[x.style].text}</small></span><Ring value={x.skill * 100} size={38} />
+        <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireCeo", labelId: l.id, bossId: x.id }); }}>Hire for {usdShort(x.salaryWeek)} a week</button></div></div>)}
+      {!b && n > 0 && p < ceoChoices(game, l)[0]!.salaryWeek && <p className="small warn-text">Your stores earn {usdShort(p)} a week. A CEO costs more than that for now.</p>}
+    </div>
+  );
+}
+
+function GrowTab({ l }: { l: StoreLabel }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), n = storesOf(game, l), set = (x: { pace?: Pace; grow?: boolean; extra?: Cents }) => act({ type: "setLabel", labelId: l.id, ...x });
+  return (
+    <section className="stack">
+      <CeoCard l={l} />
+      {l.ceo ? <>
+        <div className="card"><Head icon="up" tone="green">How fast?</Head>
+          <Picks<Pace> value={l.pace} onPick={(pace) => set({ pace })} options={(Object.keys(PACES) as Pace[]).map((id) => ({ id, label: PACES[id].label, sub: `${plural(waveOf(game, l, id), "store")} at a time` }))} />
+          <Bar label="Quality" value={l.grip} word={`${Math.round(l.grip * 100)}%`} tone={l.grip > 0.75 ? "pos" : l.grip > 0.55 ? "warn-text" : "neg"} />
+          <p className="tiny muted">Every round of new stores costs quality, and that costs sales everywhere. It comes back slowly.</p></div>
+        <div className="card"><Head icon="wallet" tone="gold" end={<small className="muted">{usdShort(l.kitty)} ready</small>}>With what money?</Head>
+          <Setting title="What the stores earn" sub={l.grow ? "Goes into new stores" : "Goes to your group"}><Seg<"y" | "n"> value={l.grow ? "y" : "n"} onPick={(v) => set({ grow: v === "y" })} options={[["y", "Yes"], ["n", "No"]]} /></Setting>
+          <small className="muted">And every week from your group</small>
+          <Picks<number> cols={3} value={l.extra} onPick={(extra) => set({ extra })} options={EXTRAS.map((x) => ({ id: x, label: x ? usdShort(x) : "Nothing" }))} />
+          <p className="tiny muted">Only spent when a store is built, and never borrowed.</p></div>
+      </> : n > 0 && <MoreStores l={l} />}
+      <Bought l={l} />
+    </section>
+  );
+}
+
+/** Without a CEO you open every store yourself. */
+function MoreStores({ l }: { l: StoreLabel }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), n = storesOf(game, l), c = branchIn(game, l, l.home) ?? branches(game, l)[0]!, cost = storeCost(l.kind, c.city, l), gain = branchGain(game, l, c.city, 1), full = c.stores >= roomFor(c).most;
+  return (
+    <div className="card lines"><Item icon="crane" tone="gold" title={c.opening ? "A store is being built" : `Another store in ${CITIES[c.city].name}`} sub={c.opening ? <Works word="Opens" weeksLeft={c.opening.weeksLeft} /> : full ? "No room left in this city" : `${usdShort(cost)}: ${gain > 0 ? `+${usdShort(gain)} a week, ${yearsBack(years(cost, gain))}` : "does not pay like this"}`}>
+      {!c.opening && !full && <button className="btn small" disabled={cost > groupMoney(game)} onClick={() => act({ type: "openLabel", labelId: l.id, city: c.city, n: 1 })}>{cost > groupMoney(game) ? "Too little money" : "Build"}</button>}</Item>
+      {n >= KEEP_AN_EYE && <Item icon="warning" tone="gold" title="This is as much as you can watch" sub="Without a CEO, quality drops with every store more" />}</div>
+  );
+}
+
+/** Chains you took over can become part of your own. */
+function Bought({ l }: { l: StoreLabel }) {
+  const list = myChains(useApp((s) => s.game)!).filter((c) => !c.label && c.kind === l.kind);
+  return list.length ? <div className="card lines">{list.map((c) => <Convert key={c.id} l={l} c={c} />)}</div> : null;
+}
+export function Convert({ l, c }: { l: StoreLabel; c: StoreChain }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [sure, setSure] = useState(false), cost = convertCost(l, c), gain = convertGain(game, l, c), money = groupMoney(game), drop = gripLoss(game, l, c.stores), busy = c.refit?.to === l.id;
+  return <Item icon="refresh" tone="violet" title={`Turn ${c.name} into ${l.name}`} sub={busy ? <Works word="Being rebuilt" weeksLeft={c.refit!.weeksLeft} /> : <>{plural(c.stores, "store")} in {CITIES[c.city].name} for {usdShort(cost)}, {CONVERT_WEEKS} weeks. <span className={goodBad(gain)}>{signed(gain)} a week</span>{drop > 0.1 && <span className="warn-text">, quality −{Math.round(drop * 100)}%</span>}</>}>
+    {!busy && <button className="btn small" disabled={cost > money || !!c.refit || !!c.opening} onClick={() => (sure ? act({ type: "convertChain", chainId: c.id }) : setSure(true))}>{cost > money ? "Too little money" : c.refit || c.opening ? "Builders busy" : sure ? "Yes, do it" : "Rebuild"}</button>}</Item>;
+}
+
+function CitiesTab({ l }: { l: StoreLabel }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), money = groupMoney(game);
+  const rows = game.cities.map((city) => { const c = branchIn(game, l, city), known = l.asked?.includes(city) || (c?.opened !== undefined && game.week - c.opened >= 4); return { city, c, known, fit: fitOf(game, l.kind, city, l) }; }).sort((a, b) => (b.c?.stores ?? 0) - (a.c?.stores ?? 0) || Number(b.known) - Number(a.known) || (a.known && b.known ? b.fit - a.fit : 0));
+  return (
+    <section className="stack">
+      <div className="card lines">{rows.map(({ city, c, known, fit }) => { const [word, tone] = match(fit), k = c?.history.at(-1), on = l.cities.includes(city), room = c ? roomFor(c).most : 0; return (
+        <Item key={city} pic={<span className="st-flag" aria-hidden>{CITIES[city].flag}</span>} title={CITIES[city].name} sub={<>{known ? <span className={tone}>{word}</span> : <span>Will it fit?</span>}{c && c.stores > 0 && <> · {c.stores} of {room} stores</>}{c?.opening && <Works word={c.stores ? `${c.opening.stores} more` : "Opens"} weeksLeft={c.opening.weeksLeft} />}</>}
+          {...(k ? { right: <span className={goodBad(k.profit)}>{usdShort(k.profit)}</span>, note: "a week" } : {})}>
+          {!known && !c && <button className="btn small ghost" disabled={askCityCost(city) > money} onClick={() => act({ type: "askCity", labelId: l.id, city })}>Ask for {usdShort(askCityCost(city))}</button>}
+          {l.ceo ? <Toggle on={on} onChange={() => act({ type: "setLabel", labelId: l.id, city })} />
+            : !c && known && <button className="btn small" disabled={storeCost(l.kind, city, l) > money} onClick={() => act({ type: "openLabel", labelId: l.id, city, n: 1 })}>Open for {usdShort(storeCost(l.kind, city, l))}</button>}</Item>); })}</div>
+      <p className="tiny muted">{l.ceo ? `The switch says where ${l.ceo.name} may open stores. ` : ""}Asking shoppers tells you if your store fits a city before you build there.</p>
+    </section>
+  );
+}

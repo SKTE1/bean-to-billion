@@ -22,7 +22,7 @@ import { buyBackQuote, buyRestQuote } from "./ipo";
  * Pages must use `groupMoney`, never the cash of one company, to say what is affordable.
  */
 /** What must be on the balance to start a company. It stays yours: the new company pays from the same balance. */
-export const START_NEED: Record<GroupSector, Cents> = { dining: 250_000_00, property: 1_000_000_00, hotels: 5_000_000_00, ai: 20_000_000_00, stores: 10_000_000_00, sports: 20_000_000_00 };
+export const START_NEED: Record<GroupSector, Cents> = { dining: 250_000_00, property: 1_000_000_00, hotels: 5_000_000_00, ai: 20_000_000_00, stores: 4_000_000_00, sports: 20_000_000_00 };
 
 type Sub = { id: string; fund: (s: GameState, amount: Cents) => string | null };
 
@@ -119,7 +119,7 @@ type Unpaid =
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "sellClub" | "sellStar" | "setClub" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
-  | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
+  | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setLabel" | "fireCeo" | "stopLabel" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
   | "setFranchise" | "setHotel" | "setHours" | "setInsurance" | "setListing" | "setMarketing" | "setMenuItem" | "setMonument" | "setPolicy" | "setPrice" | "setRestaurant" | "setStartupsAutoVote" | "setTemplate" | "startTraining" | "takeLoan"
   | "takeMortgage" | "tidyUp" | "tradeShares";
 
@@ -134,7 +134,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "buyHotel": case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;
     case "buildDatacenter": return s.ai?.companyId;
     case "buyClub": case "buildClub": case "buyStar": case "hireChair": return s.sportGroup?.companyId;
-    case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": return s.storeGroup?.companyId;
+    case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": case "startLabel": case "setFormula": case "openLabel": case "askCity": case "hireCeo": case "answerLabel": case "convertChain": return s.storeGroup?.companyId;
     default: d.type satisfies Unpaid; return undefined;
   }
 }
