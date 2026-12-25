@@ -134,6 +134,11 @@ type Candidate = { score: number; p: Omit<Proposal, "id" | "week" | "confidence"
 const oursThere = (state: GameState, kind: "cafe" | "restaurant", districtId: string): number =>
   Object.values(kind === "cafe" ? state.shops : state.restaurants ?? {}).filter((x) => x.districtId === districtId && x.status !== "closed").length;
 
+/** Fine dining earns well almost everywhere, so the officer keeps it special: looked at in some weeks only, and one in a neighbourhood. */
+const FINE_WEEKS = 0.4;
+const fineThere = (state: GameState, districtId: string): boolean =>
+  Object.values(state.restaurants ?? {}).some((x) => x.districtId === districtId && x.status !== "closed" && x.concept === "fine");
+
 /** What a plan for a café or restaurant brings the whole group: its own profit, minus what your places nearby lose by it. */
 function netOf(state: GameState, p: Pick<Proposal, "kind" | "listingId" | "fitout" | "restaurant">): { weekly: Cents; upfront: Cents; near: number } | null {
   const l = state.listings.find((x) => x.id === p.listingId);
@@ -152,7 +157,8 @@ function dropCrowded(state: GameState, say: (t: string, tone: NewsItem["tone"]) 
     const kind = p.kind ?? "cafe";
     if (kind !== "cafe" && kind !== "restaurant") return true;
     const n = netOf(state, p);
-    if (!n || n.near === 0 || n.weekly > 0 && n.upfront / n.weekly <= HURDLE_WEEKS[kind] * LET_GO) return true;
+    const second = p.restaurant?.concept === "fine" && fineThere(state, state.listings.find((l) => l.id === p.listingId)?.districtId ?? "");
+    if (!n || n.near === 0 || !second && n.weekly > 0 && n.upfront / n.weekly <= HURDLE_WEEKS[kind] * LET_GO) return true;
     if (state.growthOfficer) say(`${state.growthOfficer.name} takes back a plan: you have enough ${kind === "cafe" ? "cafés" : "restaurants"} around ${p.title?.split(" · ")[1] ?? "there"} already.`, "neutral");
     return false;
   });
@@ -204,12 +210,14 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
   // Restaurants, if you run a restaurant group.
   const dining = diningCo(state);
   if (dining) {
+    const special = Rng.fromSeed(state.seed, `fine:${go.id}:${state.week}`).chance(FINE_WEEKS);
     for (const l of state.listings) {
       if (!state.cities.includes(l.city) || taken.has(l.id) || l.sizeM2 < RESTAURANT_MIN_M2 || l.weeksLeft < 1 || planned.has(`restaurant:${l.districtId}`)) continue;
-      for (const concept of ["bistro", "brasserie"] as Concept[]) {
+      for (const concept of ["bistro", "brasserie", "fine"] as Concept[]) {
+        if (concept === "fine" && (!special || fineThere(state, l.districtId))) continue;
         const seats = Math.round(maxRestaurantSeats(l.sizeM2, concept) * 0.9);
         const setup = { concept, cuisine: "local" as Cuisine, kitchen: 2 as const, decor: 2 as const, seats };
-        const e = restaurantEstimate(state, l, setup), net = e.weeklyProfit - e.takes;
+        const e = restaurantEstimate(state, l, setup, HURDLE_WEEKS.restaurant * GROWTH_TIERS[go.tier].slack), net = e.weeklyProfit - e.takes;
         out.push({ kind: "restaurant", key: `${l.id}:${concept}`, near: oursThere(state, "restaurant", l.districtId), trueWeekly: net, upfront: e.upfront, scale: Math.max(Math.abs(net), cafeScale(l.city) * 3),
           p: { kind: "restaurant", listingId: l.id, city: l.city, fitout: proposalFitout(state, l, go.tier), payerId: dining.id, restaurant: setup, estVisitsPerDay: e.covers,
             title: `${CONCEPTS[concept].label} · ${l.address}`, note: `${CONCEPTS[concept].label}, ${seats} seats at ${l.address}, ${state.districts[l.districtId]?.name ?? ""} · ${l.sizeM2} m²` } });

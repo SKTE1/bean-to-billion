@@ -534,6 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.42.0 — The growth officer sees every restaurant for what it is
+
+A player had restaurants everywhere but in London and Sydney: the officer never proposed one there. The cities were fine, the officer was not.
+
+- **The estimate was two to three times too low.** It kept the opening prices and hours. With a CMO or a CHRO in the team it now settles the way they run your other places: their price, their marketing, lunch and a seventh day where there are guests (`settle` in `restaurant.ts`, with the same rules they use every week). Over 14 new brasseries: $5.1K a week estimated, $5.8K earned (it was $2.6K before for a place that earned $7.5K). The page where you open a restaurant yourself shows the same number.
+- **Fine dining is a plan too.** Before he only looked at bistros and brasseries, the weakest kinds where wages are high.
+- **But it stays special.** He looks at it in two weeks out of five, and never proposes a second one in a neighbourhood. In a big space it earns itself back in 20 to 45 weeks almost everywhere (a small one takes one to two years), so without a limit nothing else would come by. You can still open more yourself.
+- **Wages and taxes in London and Sydney did not change.** It is good that one kind of restaurant does not work in every city.
+- **More plans, not an easier game.** The rhythm of weeks with none, one, two or three plans is the same, but he finds something far more often. Saying yes to every café and restaurant plan for 45 weeks, one run per game: 49 plans instead of 10 in the biggest game, 10 instead of 6 and 7 instead of 5 in two others. The restaurants then earn 15 to 28% more a week. The groups were worth $3.76B (was $3.84B), $1.65B (was $1.95B) and $395M (was $386M), so not richer. Why the second one ended lower was not looked into.
+
 ## v0.41.0 — Building goes twice as fast, and a bank that pays with you
 
 A player's big hotels took over a hundred weeks and cost one to two million a week all that time. Realistic, but no fun.

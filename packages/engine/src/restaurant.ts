@@ -248,26 +248,43 @@ export function ordinaryProfit(s: GameState, r: Restaurant, near: number): Cents
 /**
  * What a restaurant would earn a week once established (known to 70% of the area, a decent
  * head chef, staffed to the advice), for planning. Runs one quiet week on a scratch copy.
+ * With a CMO or a CHRO it is run the way they run your other places: their prices, their marketing.
  * Your own places nearby count too, also the ones still being built, and `takes` is what those
  * places would earn less because of the new one.
  */
-export function restaurantEstimate(s: GameState, l: Listing, x: Omit<RestaurantSetup, "listingId" | "name">): { weeklyProfit: Cents; covers: number; upfront: Cents; takes: Cents } {
-  const cost = restaurantCost(l, x.concept, x.kitchen, x.decor);
+export function restaurantEstimate(s: GameState, l: Listing, x: Omit<RestaurantSetup, "listingId" | "name">, /** Leave out what others lose when it would take longer than this to earn back: then it is no plan anyway. */ within = Infinity): { weeklyProfit: Cents; covers: number; upfront: Cents; takes: Cents } {
+  const cost = restaurantCost(l, x.concept, x.kitchen, x.decor), chefSkill = x.concept === "fine" || s.executives?.chro ? 0.65 : 0.55;
   const r: Restaurant = {
     id: "estimate", ownerId: "estimate", name: "", city: l.city, districtId: l.districtId, lot: l.lot, address: l.address, sizeM2: l.sizeM2, visibility: l.visibility,
     rentPerWeek: l.rentPerWeek, deposit: cost.deposit, status: "open", weeksUntilOpen: 0, openedWeek: s.week - 52, concept: x.concept, cuisine: x.cuisine,
     seats: x.seats, kitchen: x.kitchen, decor: x.decor, priceLevel: 1, menuSize: "medium", produce: "fresh", lunch: x.concept !== "fine", dinner: true, daysOpen: 6,
-    chef: { id: "c", name: "", skill: 0.55, style: x.cuisine, salaryWeek: chefSalary(l.city, 0.55), fame: 0 }, gm: null, cooks: 1, waiters: 1,
+    chef: { id: "c", name: "", skill: chefSkill, style: x.cuisine, salaryWeek: chefSalary(l.city, chefSkill), fame: 0 }, gm: null, cooks: 1, waiters: 1,
     marketingPerWeek: 0, capex: cost.total, depreciated: 0, awareness: 0.7, rating: 4.1, reviewCount: 60, guideStars: 0, history: [],
   };
   const street = Object.values(s.restaurants ?? {}).filter((y) => y.districtId === l.districtId && y.status !== "closed"), near = nearIn(street, r);
-  const need = recommendedStaff(r, expectedCovers(r, s, near));
-  r.cooks = need.cooks; r.waiters = need.waiters;
   const scratch = { ledger: emptyLedger(), quarterPnl: {} } as unknown as Entity;
+  const staff = () => { const need = recommendedStaff(r, expectedCovers(r, s, near)); r.cooks = need.cooks; r.waiters = need.waiters; };
+  staff();
+  settle(s, r, near, staff);
   const k = simulateRestaurantWeek(s, r, scratch, Rng.fromSeed(s.seed, `rest-est:${l.id}`), {}, near);
-  const takes = street.reduce((a, y) => a + Math.max(0, ordinaryProfit(s, y, nearIn(street, y)) - ordinaryProfit(s, y, nearIn([...street, r], y))), 0);
+  const takes = within < Infinity && k.profit * within < cost.grandTotal ? 0 : street.reduce((a, y) => a + Math.max(0, ordinaryProfit(s, y, nearIn(street, y)) - ordinaryProfit(s, y, nearIn([...street, r], y))), 0);
   return { weeklyProfit: k.profit, covers: Math.round(k.covers / 7), upfront: cost.grandTotal, takes };
 }
+
+/** What your people make of a new place in its first year: they find its price and its hours, and tell the city about it. Without a CMO or a CHRO (who hires the managers) it stays as it opened. */
+function settle(s: GameState, r: Restaurant, near: number, staff: () => void): void {
+  const cmo = s.executives?.cmo;
+  if (!cmo && !s.executives?.chro) return;
+  for (let i = 0; i < SETTLE_ROUNDS; i++) {
+    const x: Restaurant = { ...r, chef: { ...r.chef! } }, k = simulateRestaurantWeek(s, x, { ledger: emptyLedger(), quarterPnl: {} } as unknown as Entity, CALM, {}, near);
+    r.priceLevel = cmo ? round05(cmoPrice(r, k)) : round05(clamp(r.priceLevel + gmNudge(r, k), 0.8, 1.5));
+    r.marketingPerWeek = Math.round((k.revenueNet * (cmo ? CMO_MARKETING : 0.01)) / 1000) * 1000;
+    r.awareness = mostKnown(r);
+    if (s.executives?.chro) { r.lunch = wantsLunch(s, r, near); if (k.occupancy > 0.8) r.daysOpen = 7; }
+    staff();
+  }
+}
+const SETTLE_ROUNDS = 4;
 
 export interface RestaurantSetup { listingId: string; name: string; concept: Concept; cuisine: Cuisine; kitchen: Tier; decor: Tier; seats: number }
 
@@ -479,6 +496,10 @@ export function weeklyStaffCost(r: Restaurant): Cents {
   return mulRate(Math.round((r.cooks * w * 1.3 + r.waiters * w * 1.05) * fine), 1 + city.employerPayrollTax) + (r.chef?.salaryWeek ?? 0) + (r.gm?.salaryWeek ?? 0);
 }
 
+const marketingPower = (r: Restaurant) => r.marketingPerWeek / 100 / (150 * level(r.city));
+/** How known a place can get: by its spot, its marketing and its stars. */
+const mostKnown = (r: Restaurant) => Math.min(0.95, 0.5 + 0.3 * r.visibility + 0.12 * Math.min(1, Math.log1p(marketingPower(r))) + 0.05 * r.guideStars);
+
 export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, rng: Rng, pnl: Pnl, near?: number): RestaurantKpis {
   const city = CITIES[r.city];
   const c = CONCEPTS[r.concept];
@@ -521,8 +542,7 @@ export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, r
   const newReviews = covers * 0.02;
   const eff = Math.min(r.reviewCount, 300);
   if (newReviews > 0) { r.rating = (r.rating * eff + weekStars * newReviews) / (eff + newReviews); r.reviewCount += newReviews; }
-  const mkt = r.marketingPerWeek / 100 / (150 * level(r.city));
-  const ceiling = Math.min(0.95, 0.5 + 0.3 * r.visibility + 0.12 * Math.min(1, Math.log1p(mkt)) + 0.05 * r.guideStars);
+  const mkt = marketingPower(r), ceiling = mostKnown(r);
   const k = 0.03 + 0.05 * r.visibility + 0.06 * Math.log1p(mkt) + (r.reviewCount > 10 ? (r.rating - 3.6) * 0.04 : 0);
   r.awareness = clamp(r.awareness + (ceiling - r.awareness) * Math.max(-0.05, k), 0, 1);
   // Chefs learn a little.
@@ -661,18 +681,19 @@ function gmKeepsChef(s: GameState, r: Restaurant, say: Say): void {
   }
 }
 
+/** Lunch is worth it when enough seats fill, and stays a little longer than it takes to begin. */
+function wantsLunch(s: GameState, r: Restaurant, near?: number): boolean {
+  const seats = r.seats * CONCEPTS[r.concept].turnsLunch, fill = seats > 0 ? (demandPerService(s, r, "lunch", near) * Math.max(0.3, r.awareness)) / seats : 0;
+  return r.lunch ? fill >= 0.22 : fill > 0.38;
+}
+
 /**
  * Every four weeks the manager sets the opening: lunch only where enough guests come for it,
  * and five to seven days on how full the dinner room is.
  */
 function gmSetsHours(s: GameState, r: Restaurant): void {
   if (s.week % 4 !== 0) return;
-  const c = CONCEPTS[r.concept];
-  const lunchSeats = r.seats * c.turnsLunch;
-  const lunchDemand = demandPerService(s, r, "lunch") * Math.max(0.3, r.awareness);
-  const fill = lunchSeats > 0 ? lunchDemand / lunchSeats : 0;
-  if (r.lunch && fill < 0.22) r.lunch = false;
-  else if (!r.lunch && fill > 0.38) r.lunch = true;
+  r.lunch = wantsLunch(s, r);
   r.dinner = true;
   const last = r.history.slice(-4);
   if (last.length < 2) return;
@@ -710,16 +731,25 @@ export function manageRestaurant(s: GameState, r: Restaurant, say: Say = () => {
   if (s.executives?.cmo) return;
   const last = r.history.at(-1);
   if (last) {
-    let nudge = 0;
-    if (last.occupancy > 0.9 || last.lostCovers > last.covers * 0.1) nudge = 0.05;
-    else if (last.occupancy < 0.4 && r.awareness > 0.5) nudge = -0.05;
-    r.priceLevel = round05(clamp(r.priceLevel + nudge * (0.5 + m.skill), 0.8, 1.5));
+    r.priceLevel = round05(clamp(r.priceLevel + gmNudge(r, last) * (0.5 + m.skill), 0.8, 1.5));
   }
   const pct = r.awareness < 0.5 ? 0.04 : r.awareness < 0.75 ? 0.02 : 0.01;
   r.marketingPerWeek = Math.round((lastRev(r) * pct) / 1000) * 1000;
 }
 
 const round05 = (x: number) => Math.round(x * 20) / 20;
+type Week = Pick<RestaurantKpis, "occupancy" | "lostCovers" | "covers">;
+/** The part of the sales the CMO spends on telling people. */
+const CMO_MARKETING = 0.025;
+/** The price the CMO aims for: by the food, the stars and the reviews, and by how full it is. */
+function cmoPrice(r: Restaurant, last?: Week): number {
+  let target = 1 + 0.6 * (restaurantQuality(r) - 0.55) + 0.08 * r.guideStars + 0.1 * (r.rating - 4);
+  if (last && (last.occupancy > 0.92 || last.lostCovers > last.covers * 0.1)) target += 0.05;
+  if (last && last.occupancy < 0.4) target -= 0.05;
+  return clamp(target, 0.85, 1.5);
+}
+/** A manager asks a little more when it is full, and a little less when it is quiet. */
+const gmNudge = (r: Restaurant, last: Week): number => (last.occupancy > 0.9 || last.lostCovers > last.covers * 0.1 ? 0.05 : last.occupancy < 0.4 && r.awareness > 0.5 ? -0.05 : 0);
 
 /** Weekly cash the restaurant company needs: rent, staff and loan payments. */
 export function diningWeeklyCosts(s: GameState): Cents {
@@ -780,15 +810,11 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
     const open = live.filter((r) => r.status === "open");
     for (const r of open) {
       const last = r.history.at(-1);
-      let target = 1 + 0.6 * (restaurantQuality(r) - 0.55) + 0.08 * r.guideStars + 0.1 * (r.rating - 4);
-      if (last && (last.occupancy > 0.92 || last.lostCovers > last.covers * 0.1)) target += 0.05;
-      if (last && last.occupancy < 0.4) target -= 0.05;
-      target = clamp(target, 0.85, 1.5);
-      r.priceLevel = round05(r.priceLevel + (target - r.priceLevel) * (0.5 + 0.5 * cmo.skill));
+      r.priceLevel = round05(r.priceLevel + (cmoPrice(r, last) - r.priceLevel) * (0.5 + 0.5 * cmo.skill));
     }
     for (const city of new Set(open.map((r) => r.city))) {
       const here = open.filter((r) => r.city === city);
-      const budget = here.reduce((a, r) => a + lastRev(r), 0) * 0.025;
+      const budget = here.reduce((a, r) => a + lastRev(r), 0) * CMO_MARKETING;
       const w = here.map((r) => 1.3 - r.awareness);
       const tw = w.reduce((a, b) => a + b, 0);
       here.forEach((r, i) => { r.marketingPerWeek = Math.round((budget * w[i]!) / tw / 1000) * 1000; });
