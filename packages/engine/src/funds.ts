@@ -3,7 +3,7 @@ import { Rng } from "./rng";
 import { post } from "./ledger";
 import { valuation } from "./ownership";
 import { LISTED_SECTORS, NO_SEAT_CAP, numbersPrice, yourShares, type ListedCo } from "./exchange";
-import { roundBar, score, stakeIn, startupValue, type Startup } from "./startups";
+import { packagePrice, packagesLeft, roundBar, roundLeft, score, stakeIn, startupValue, type Startup } from "./startups";
 import type { CityId, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -200,17 +200,38 @@ const room = (f: Fund) => Math.max(0, Math.min(f.cash, Math.round(f.size * f.set
 const yoursToo = (s: GameState, holders: Record<string, number>) => (holders[s.holdingId] ?? 0) > 0;
 const YOURS_MORE = 1.6;
 
-/** The fund takes its slice of a round of `open`, never more than what is `left`. Returns the amount it puts in. */
-export function fundJoinRound(s: GameState, st: Startup, open: Cents, pricePerShare: number, say: Say, left = open): Cents {
-  const f = investingFund(s);
-  if (!f || f.settings.target === "listed" || open <= 0) return 0;
-  const mine = yoursToo(s, st.shareholders);
-  if (f.settings.risk === "safer" && st.stage < 1) return 0;
-  if (f.settings.risk === "balanced" && score(st) < roundBar(st.stage) - (mine ? 10 : 5)) return 0; // from 5 under the bar a round fills at least half
-  const want = Math.round(open * FUND_ROUND_SHARE[f.settings.risk] * (mine ? YOURS_MORE : 1));
-  const budget = Math.round(room(f) * (f.settings.target === "both" ? 0.5 : 1) * SPEED[f.settings.speed] * 4 * (mine ? YOURS_MORE : 1));
-  const amount = Math.min(want, budget, left);
-  if (amount < 50_000_00) return 0;
+/** What a fund may put in one round: a part of its money, more when it buys fast and at the startups you own too. */
+const roundBudget = (f: Fund, mine: boolean): Cents => Math.round(room(f) * (f.settings.target === "both" ? 0.5 : 1) * SPEED[f.settings.speed] * 4 * (mine ? YOURS_MORE : 1));
+/** How far under the score that investors want a fund still buys. From 5 under, a round fills at least half. */
+const SCORE_SLACK: Record<FundRisk, number> = { risky: 12, balanced: 5, safer: 2 };
+const LEAST_BUY: Cents = 50_000_00;
+
+function refuses(s: GameState, f: Fund, st: Startup): "early" | "weak" | null {
+  if (f.settings.risk === "safer" && st.stage < 1) return "early";
+  return score(st) < roundBar(st.stage) - SCORE_SLACK[f.settings.risk] - (yoursToo(s, st.shareholders) ? 5 : 0) ? "weak" : null;
+}
+
+/** What your fund does with an open round: the package it takes, or why it passes. */
+export type FundAnswer = { pct: number } | { pass: "early" | "weak" | "big" };
+export function fundWants(s: GameState, f: Fund, st: Startup): FundAnswer {
+  const r = st.round!, no = refuses(s, f, st), mine = yoursToo(s, st.shareholders);
+  if (no) return { pass: no };
+  const left = packagesLeft(st).filter((p) => packagePrice(r, p) <= Math.min(roundBudget(f, mine), roundLeft(r))).sort((a, b) => a - b), small = left[0], big = left.at(-1);
+  if (small === undefined || big === undefined) return { pass: "big" };
+  // The larger one at your own startups and where the score is strong, as long as the other package stays whole for you.
+  const eager = f.settings.risk !== "safer" && (mine || f.settings.risk === "risky" || f.settings.target === "startups" || score(st) >= roundBar(st.stage) + 8);
+  const whole = packagesLeft(st).reduce((a, p) => a + packagePrice(r, p), 0) <= roundLeft(r);
+  return { pct: eager && whole ? big : small };
+}
+
+/** Does your fund buy at the startup hub, and if not, why? Null without a fund. */
+export function fundAtHub(s: GameState): "buys" | "paused" | "listed" | "spent" | "sells" | null {
+  const all = activeFunds(s), f = all.find((x) => x.phase === "investing");
+  if (!f) return all.length ? "sells" : null;
+  return !f.settings.on ? "paused" : f.settings.target === "listed" ? "listed" : room(f) < LEAST_BUY ? "spent" : "buys";
+}
+
+function putIn(f: Fund, st: Startup, amount: Cents, pricePerShare: number, say: Say): void {
   const sh = Math.round(amount / pricePerShare);
   st.shareholders[f.id] = (st.shareholders[f.id] ?? 0) + sh;
   st.sharesOutstanding += sh;
@@ -219,6 +240,27 @@ export function fundJoinRound(s: GameState, st: Startup, open: Cents, pricePerSh
   f.invested += amount;
   f.costs[`su:${st.id}`] = (f.costs[`su:${st.id}`] ?? 0) + amount;
   say(`🏦 ${f.name} puts ${fmt(amount)} into ${st.name}.`, "neutral");
+}
+
+/** Your fund goes first: it takes one of the two packages of an open round, and you choose from what is left. */
+export function fundTakesPackage(s: GameState, st: Startup, say: Say): void {
+  const f = investingFund(s), r = st.round;
+  if (!f || !r || r.fundPaid || f.settings.target === "listed") return;
+  const a = fundWants(s, f, st);
+  if (!("pct" in a)) return;
+  const amount = packagePrice(r, a.pct);
+  putIn(f, st, amount, r.preMoney / r.sharesBefore, say);
+  r.fundPaid = amount;
+  r.fundPackage = a.pct;
+}
+
+/** When a round closes and the fund is not in yet: a slice of what is still `open`. Returns the amount it puts in. */
+export function fundJoinRound(s: GameState, st: Startup, open: Cents, pricePerShare: number, say: Say): Cents {
+  const f = investingFund(s);
+  if (!f || f.settings.target === "listed" || open <= 0 || refuses(s, f, st)) return 0;
+  const mine = yoursToo(s, st.shareholders), amount = Math.min(Math.round(open * FUND_ROUND_SHARE[f.settings.risk] * (mine ? YOURS_MORE : 1)), roundBudget(f, mine), open);
+  if (amount < LEAST_BUY) return 0;
+  putIn(f, st, amount, pricePerShare, say);
   return amount;
 }
 

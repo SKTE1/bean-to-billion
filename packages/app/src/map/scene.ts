@@ -105,7 +105,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   site("office", { icon: "building", own: rented || undefined, badge: city === hq ? game.pendingEvents.length + urgentCount(game) + (game.proposals?.length ?? 0) || undefined : undefined, name: city === hq ? (rented ? "Head office" : "Your office") : rented ? "Office" : "Offices to let", place: { kind: "office", dept: city === hq ? "desk" : "floors" } });
   site("bank", { icon: "bank", name: "Bank", place: { kind: "bank" } });
   site("exchange", { icon: "exchange", name: "Exchange", place: { kind: "exchange" } });
-  site("hub", { icon: "hub", name: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && waitsForYou(x.board) && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length + startupsForSale(game).length || undefined, place: { kind: "hub" } });
+  site("hub", { icon: "hub", name: "Startup hub", badge: Object.values(game.startups ?? {}).filter((x) => x.status === "active" && waitsForYou(game, x.board) && (x.shareholders[game.holdingId] ?? 0) / x.sharesOutstanding >= 0.1).length + startupsForSale(game).length || undefined, place: { kind: "hub" } });
   if (seat) site("fund", { icon: "fund", own: !!game.fundHouse || undefined, name: game.fundHouse ? "Fund house" : "Funds", place: { kind: "funds" } });
   if (seat) site("dining", { icon: "dining", own: !!game.dining || undefined, badge: bids("dining") || undefined, name: game.dining ? "Restaurant group" : "Restaurants", place: { kind: "dining" } });
   if (seat) site("property", { icon: "property", own: !!game.property || undefined, badge: bids("property") || undefined, name: game.property ? "Properties" : "Property", place: { kind: "property" } });

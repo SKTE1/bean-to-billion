@@ -41,6 +41,7 @@ export * from "./data/rivals";
 export * from "./ipo";
 export * from "./funds";
 export * from "./legal";
+export * from "./rep";
 export * from "./cases";
 export { CASES, type CaseDef, type CaseTarget, type Turn } from "./data/cases";
 export * from "./stats";

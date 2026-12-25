@@ -1,10 +1,10 @@
 import { START_NEED } from "@b2b/engine";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
-  CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, facilityCost, hotelCo, hotelDemand, hotelForecast, isHotelLand,
+  CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, bestHotel, facilityCost, hotelCo, hotelDemand, hotelForecast, isHotelLand,
   hotelGmsFor, hotelQuality, hotelWhoDoes, hotels, hotelsBlocked, hotelsValue, recommendedHotelStaff, valuation, weekToDate, weeklyHotelStaffCost,
-  type CityId, type FacilityId, type Hotel, type HotelPatch, type HotelStars, type LandPlot,
+  type CityId, type FacilityId, type Hotel, type HotelDesign, type HotelPatch, type HotelStars, type LandPlot,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
@@ -15,7 +15,7 @@ import { pct, usd0, weekly } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { BuildingDrawing } from "./drawing";
-import { crewCount, Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, type Alert } from "./parts";
+import { crewCount, Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, yearsBack, type Alert } from "./parts";
 
 const FACILITY_ICON: Record<FacilityId, string> = { restaurant: "restaurant", bar: "wine", spa: "spa", pool: "pool", gym: "gym", meeting: "mic", parking: "car", cafe: "cup" };
 const perCent = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -87,10 +87,10 @@ export function BuyHotelLand({ plot }: { plot: LandPlot }) {
   return <button className="btn primary" onClick={() => { const id = `hotel${game.nextId}`; if (act({ type: "buyHotelLand", plotId: plot.id })) open({ kind: "hotel", hotelId: id }); }}>Buy the land for {usdShort(total)}<span className="btn-sub">With {Math.round(HOTEL_TRANSFER_TAX * 100)}% transfer tax, paid by {e.name}</span></button>;
 }
 
-/** What a hotel would earn on a plot. */
+/** The best hotel of every star level on a plot. */
 export function hotelIdeas(game: ReturnType<typeof useApp.getState>["game"] & object, plot: LandPlot) {
   const site = { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + Math.round(plot.price * HOTEL_TRANSFER_TAX) };
-  return STAR_IDS.map((stars) => ({ stars, f: hotelForecast(game, site, { stars, floors: 7, suitePct: stars >= 4 ? 0.1 : 0, facilities: [...STARS[stars].expects] }) }));
+  return STAR_IDS.map((stars) => bestHotel(game, site, stars));
 }
 
 /** What a project would bring: the three numbers that count, the cash over twelve years, and the sums. */
@@ -111,9 +111,12 @@ export function ForecastCard({ profit, yieldPct, good, low, payback, curve, rows
   );
 }
 
+const bestYears = (y: number) => (y < 50 ? `${plural(Math.round(y), "year")} at best` : "never paid back");
+const hotelName = (d: HotelDesign) => `${d.stars} stars, ${plural(d.floors, "floor")}, ${Math.round(d.suitePct * 100)}% suites`;
+
 function Designer({ h }: { h: Hotel }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), e = hotelCo(game)!;
-  const [best] = useState(() => STAR_IDS.map((st) => ({ st, f: hotelForecast(game, h, { stars: st, floors: 6, suitePct: 0, facilities: STARS[st].expects }) })).sort((a, b) => b.f.yieldPct - a.f.yieldPct)[0]!.st);
+  const plans = useMemo(() => STAR_IDS.map((st) => bestHotel(game, h, st)), [game, h]), plan = plans.reduce((x, y) => (y.f.paybackYears < x.f.paybackYears ? y : x)), best = plan.d.stars;
   const [stars, setStarsRaw] = useState<HotelStars>(best), [floors, setFloors] = useState(6), [suites, setSuites] = useState(0), [fac, setFac] = useState<FacilityId[]>([...STARS[best].expects]), [name, setName] = useState(h.name);
   const setStars = (st: HotelStars) => { setStarsRaw(st); setFac([...new Set([...fac.filter((x) => FACILITIES[x].minStars <= st), ...STARS[st].expects])]); };
   const facilities = fac.filter((x) => FACILITIES[x].minStars <= stars), f = hotelForecast(game, h, { stars, floors, suitePct: suites / 100, facilities });
@@ -121,8 +124,9 @@ function Designer({ h }: { h: Hotel }) {
   return (
     <section className="stack">
       <div className="pg-sticky"><BuildingDrawing kind="hotel" floors={floors} level={stars - 1} extras={facilities} stars={stars}><span>{f.rooms} rooms</span><span>{usdShort(f.total)}</span><span className={goodBad(f.profitYear)}>{usdShort(weekly(f.profitYear))} a week</span></BuildingDrawing></div>
+      {f.paybackYears > plan.f.paybackYears + 0.05 && <div className="card lines"><Item icon="bulb" tone="gold" title="Best plan for this land" sub={<>{hotelName(plan.d)}<br />{usdShort(weekly(plan.f.profitYear))} a week, {yearsBack(plan.f.paybackYears)}</>}><button className="mini" onClick={() => { setStarsRaw(plan.d.stars); setFloors(plan.d.floors); setSuites(Math.round(plan.d.suitePct * 100)); setFac([...plan.d.facilities]); }}>Use it</button></Item></div>}
       <h3>Stars</h3>
-      <Picks value={stars} onPick={setStars} options={STAR_IDS.map((st) => ({ id: st, label: STARS[st].label.replace(/^.★ /, ""), sub: <><Stars n={st} size={11} /><br />{usd0(baseAdr({ ...h, stars: st }, game))} a night{st === best ? <><br /><b className="pos">best here</b></> : null}</> }))} />
+      <Picks value={stars} onPick={setStars} options={STAR_IDS.map((st) => ({ id: st, label: STARS[st].label.replace(/^.★ /, ""), sub: <><Stars n={st} size={11} /><br />{usd0(baseAdr({ ...h, stars: st }, game))} a night<br />{bestYears(plans.find((p) => p.d.stars === st)!.f.paybackYears)}</> }))} />
       <p className="small muted">{STARS[stars].text}</p>
       <div className="card">
         <Setting icon="building" title="Floors" sub={`${f.gfa.toLocaleString("en-US")} m² in total`}><Stepper value={floors} min={1} max={HOTEL_MAX_FLOORS} step={1} onChange={setFloors} /></Setting>
@@ -137,9 +141,9 @@ function Designer({ h }: { h: Hotel }) {
         <DemandBar label="Demand" d={f.demand} /><p className="tiny muted">{sentence(f.demand.why)}</p>
         <div className="sharebar"><i style={{ width: pct(f.demand.leisure), background: "var(--rose)" }} /><i style={{ width: pct(f.demand.business), background: "var(--blue)" }} /></div>
         <div className="share-legend small"><span><i style={{ background: "var(--rose)" }} />Visitors {pct(f.demand.leisure)}: pool, bar, spa</span><span><i style={{ background: "var(--blue)" }} />Business {pct(f.demand.business)}: gym, meetings</span></div></div>
-      <ForecastCard profit={weekly(f.profitYear)} yieldPct={f.yieldPct} good={0.065} low={0.04} payback={f.paybackYears} curve={f.curve} note="An average week at today's demand, without loans. The first year is quieter."
+      <ForecastCard profit={weekly(f.profitYear)} yieldPct={f.yieldPct} good={0.1} low={0.07} payback={f.paybackYears} curve={f.curve} note="An average week at today's demand, without loans. The first year is quieter."
         rows={[[`Rooms, ${pct(f.occupancy)} full at ${usd0(f.adr)}`, usd0(weekly(f.roomRevenueYear))], ["Restaurant, bar, spa", usd0(weekly(f.extraYear))], [`About ${f.staff} staff, upkeep, fees`, usd0(-weekly(f.costsYear))], ["Wear of the building", usd0(-weekly(f.depreciationYear))], ["Tax", usd0(-weekly(f.taxYear))], [<b key="p">Profit</b>, usd0(weekly(f.profitYear)), goodBad(f.profitYear)]]} />
-      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.facilities > 0 && ["Facilities", usdShort(f.facilities)], [<b key="t">To build</b>, usd0(f.total)], ["Takes", `about ${f.weeks} weeks`], ["The land did cost", usdShort(h.landCost)]]} />
+      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.facilities > 0 && ["Facilities", usdShort(f.facilities)], [<b key="t">To build</b>, usd0(f.total)], ["Land, already paid", usdShort(h.landCost)], [<b key="a">All together</b>, usdShort(f.total + h.landCost)], ["Takes", `${f.weeks} weeks`]]} />
         <label className="field">Name<input value={name} onChange={(ev) => setName(ev.target.value)} maxLength={40} /></label></div>
       {f.rooms < 10 && <div className="bank-warn"><Icon name="warning" size={18} /><span>Too small for a hotel: add floors.</span></div>}
       <button className="btn primary" disabled={f.rooms < 10 || groupMoney(game) < first} onClick={() => act({ type: "buildHotel", hotelId: h.id, name, stars, floors, suitePct: suites / 100, facilities })}>

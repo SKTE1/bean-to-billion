@@ -7,7 +7,7 @@ import { valuation } from "./ownership";
 import { START_NEED, groupMoney } from "./groupCash";
 import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeats, restaurantEstimate, type Concept, type Cuisine } from "./restaurant";
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
-import { HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelForecast, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
+import { HOTEL_TRANSFER_TAX, STARS, bestHotel, hotelCo, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
 import { aiBlocked } from "./ai";
 import { isHotelLand } from "./market";
 import { expense } from "./ledger";
@@ -233,8 +233,7 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
     for (const plot of state.landPlots.filter((x) => isHotelLand(x) && state.cities.includes(x.city) && !taken.has(x.id)).slice(0, 6)) {
       const tax = Math.round(plot.price * HOTEL_TRANSFER_TAX);
       const stars = (state.districts[plot.districtId]?.kind === "old_town" ? 4 : 3) as HotelStars;
-      const design: HotelDesign = { stars, floors: stars === 4 ? 9 : 7, suitePct: stars === 4 ? 0.1 : 0.05, facilities: [...STARS[stars].expects] };
-      const f = hotelForecast(state, { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + tax }, design);
+      const { d: design, f } = bestHotel(state, { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + tax }, stars, growthReach(state) - plot.price - tax);
       const weekly = Math.round((f.gopYear - f.taxYear) / 52);
       out.push({ kind: "hotel", key: plot.id, trueWeekly: weekly, upfront: plot.price + tax + f.total, scale: Math.max(Math.abs(weekly), Math.round((plot.price + f.total) * 0.0006)),
         p: { kind: "hotel", listingId: "", plotId: plot.id, hotel: design, city: plot.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: hotelsCo.id,

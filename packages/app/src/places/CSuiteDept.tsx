@@ -6,9 +6,10 @@ import { Stepper, Toggle } from "../components/ShopCards";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
+import { goodBad, signed } from "./parts";
 import { Bar, brief, Compare, KV, Locked, Look, plural, Section, Setting, weeks } from "./office/parts";
 
-/** The C-suite: five chairs. Tap one to see who sits there, or who could. */
+/** The C-suite: six chairs. Tap one to see who sits there, or who could. */
 export function CSuiteDept() {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
   const locked = execLocked(game), payroll = execPayroll(game), filled = EXEC_ROLES.filter((r) => game.executives?.[r]), wanted = EXEC_ROLES.find((r) => !game.executives?.[r] && game.execCandidates.some((c) => c.role === r));
@@ -47,6 +48,12 @@ function Boss({ role }: { role: ExecRole }) {
       {role === "cfo" && <Setting name="Pay debt back early" note={game.execPolicy?.cfoRepay ? "and keeps 4 weeks of costs for your bills" : "off: you decide at the bank"}><Toggle on={!!game.execPolicy?.cfoRepay} onChange={(v) => act({ type: "setExecPolicy", cfoRepay: v })} /></Setting>}
       {role === "cfo" && <Setting name="Take credit when short" note={game.execPolicy?.cfoBorrow ? "only for bills, never for a purchase" : "off: you borrow at the bank yourself"}><Toggle on={!!game.execPolicy?.cfoBorrow} onChange={(v) => act({ type: "setExecPolicy", cfoBorrow: v })} /></Setting>}
       {role === "coo" && <Setting name="Machines, each quarter" note={`${usd0(game.execPolicy?.cooSpent ?? 0)} used so far`}><Stepper value={game.execPolicy?.cooBudgetQuarter ?? 2_500_000} step={500_000} min={0} max={50_000_000} format={(v) => brief(v)} onChange={(v) => act({ type: "setExecPolicy", cooBudgetQuarter: v })} /></Setting>}
+      {role === "rep" && <><div className="facts rep-facts">
+        <div className="fact"><small>Decisions voted</small><b>{e.record?.votes ?? 0}</b></div>
+        <div className="fact"><small>Boards turned</small><b>{e.record?.turned ?? 0}</b></div>
+        <div className="fact"><small>On your shares</small><b className={goodBad(e.record?.gain ?? 0)}>{signed(e.record?.gain ?? 0)}</b></div></div>
+        <p className="tiny muted">Turned: the board did something else than management wanted. On your shares: what they rose or fell right after the votes.</p>
+        <Setting name="Ask me before a startup is sold" note={game.execPolicy?.repAsks ? "a buyer's offer waits for your vote" : "off: they answer the buyer"}><Toggle on={!!game.execPolicy?.repAsks} onChange={(v) => act({ type: "setExecPolicy", repAsks: v })} /></Setting></>}
       <KV k="Salary" v={`${usd0(e.salaryWeek)} a week`} />
       <button className="mini of-end" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${bye}.`)) act({ type: "fireExecutive", role }); }}>Let go, pay {bye}</button>
     </div>

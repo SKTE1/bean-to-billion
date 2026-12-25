@@ -20,7 +20,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 40;
+export const SCHEMA_VERSION = 41;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -282,7 +282,7 @@ export interface GrowthOfficer {
   tooBig?: boolean;
 }
 
-export type ExecRole = "cfo" | "coo" | "cmo" | "chro" | "gc";
+export type ExecRole = "cfo" | "coo" | "cmo" | "chro" | "gc" | "rep";
 
 export type InvestorKind = "angel" | "family_office" | "vc";
 
@@ -341,6 +341,8 @@ export interface Executive {
   salaryWeek: Cents;
   bio: string;
   hiredWeek: number;
+  /** The board representative: decisions voted on, how often the board went another way than management wanted, and what the votes did to your shares. */
+  record?: { votes: number; turned: number; gain: Cents; sold: number };
 }
 
 export interface ExecCandidate {
@@ -631,6 +633,8 @@ export interface PendingEffect {
   fit: number;
   voted: boolean;
   outvoted: boolean;
+  /** Your board representative voted for you. */
+  rep?: boolean;
   bump?: Partial<Record<"team" | "product" | "market" | "traction", number>> & { burn?: number; cashWeeks?: number; price?: number; dilute?: number };
   mood?: number;
   listed?: ListedBump;
@@ -649,6 +653,8 @@ export interface BoardOutcome {
   votes: string;
   voted: boolean;
   outvoted: boolean;
+  /** Your board representative voted for you. */
+  rep?: boolean;
   valueBefore: Cents;
   valueAfter: Cents;
   refLabel?: string;
@@ -680,7 +686,7 @@ export interface GameState {
   /** Share of revenue the CMO spends on marketing. */
   cmoBudgetPct: number;
   /** Your instructions to the C-suite. */
-  execPolicy: { /** The CFO pays credit and loans back early, and leaves four weeks of costs. Off unless you ask: it is your balance. */ cfoRepay?: boolean; /** The CFO draws credit when the balance falls below zero. Off unless you ask. */ cfoBorrow?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
+  execPolicy: { /** The CFO pays credit and loans back early, and leaves four weeks of costs. Off unless you ask: it is your balance. */ cfoRepay?: boolean; /** The CFO draws credit when the balance falls below zero. Off unless you ask. */ cfoBorrow?: boolean; /** The board representative brings the sale of a whole startup to you first. */ repAsks?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
   ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; dividendsPaid: Cents };
   /** Board per company with outside shareholders (your own company always has one). */
@@ -715,6 +721,8 @@ export interface GameState {
   property?: PropertyState;
   /** Only in games from before version 0.36: the last week with the old, lower rents. */
   rentsUpWeek?: number;
+  /** Only in games from before version 0.37: the last week with the old, lower room prices. */
+  hotelsUpWeek?: number;
   hotelGroup?: HotelState;
   hotels?: Record<string, Hotel>;
   ai?: AiState;
@@ -881,6 +889,7 @@ export type Decision =
   | { type: "investStartup"; startupId: string; how: InvestKind }
   | { type: "tradeShares"; companyId: string; trade: TradeKind }
   | { type: "setBoardAutoVote"; companyId: string; on: boolean }
+  | { type: "setBoardSelf"; companyId: string; on: boolean }
   /** The same for every startup at once, now and later. */
   | { type: "setStartupsAutoVote"; on: boolean }
   | { type: "startResearch"; id: ResearchId }
@@ -888,7 +897,7 @@ export type Decision =
   | { type: "upgradeRoastery"; track: RoastTrack }
   | { type: "buyPlantation"; offerId: string }
   | { type: "sellPlantation"; farmId: string }
-  | { type: "setExecPolicy"; cfoRepay?: boolean; cfoBorrow?: boolean; cooBudgetQuarter?: Cents };
+  | { type: "setExecPolicy"; cfoRepay?: boolean; cfoBorrow?: boolean; repAsks?: boolean; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
   label: string;

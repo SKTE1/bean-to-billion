@@ -534,6 +534,24 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.37.0 — A board representative, hotels that pay, and a fund that takes a package
+
+**Board representative** (user idea). A sixth chair in the C-suite. They vote at every startup and listed company where you have a seat, in the week the meeting opens, so no meeting waits for you.
+- They work out for every option what your shares would be worth after it (`optionWorth` in `rep.ts`), and pick the best one that can still win the vote. More skill means a sharper eye. They do not know the luck in the outcome.
+- Measured over 130 weeks in four games, with 25% of ten startups: management alone leaves $41M, a representative of 50, 70 and 92 leaves $56M, $59M and $62M. At listed companies the gain is small and mostly lost in the ordinary moves of the market.
+- They also answer buyers who want a whole startup. A switch brings that one back to you. At each company you can also turn them off and vote yourself. The board of your own company always stays yours.
+- The C-suite page keeps their record: decisions, boards turned against management, and what your shares did right after the votes.
+- Fixed on the way: "Let the board vote without me" did nothing at listed companies.
+
+**Hotels.** Same complaint as with buildings: 27 years to get the money back in New York.
+- Room prices are 25% higher; costs stay the same, so profit is about 1.45 times what it was. The years of profit a hotel company is worth went down by as much, so it does not jump in value (`PROFIT_PACE`, `hotelsUpWeek`, schema 41). In three saved games the hotel company is worth at most 3% more after a year than under the old rules.
+- Most of the 27 years came from the example of 7 floors on dear land. The plot page and the designer now show the best hotel of each star level (`bestHotel`), with demand and "back in N years", and one button to use it. 78 Bleecker St: 9 to 10 years. The growth officer proposes the best design your money allows, no longer a fixed one of 7 or 9 floors.
+- Best per city: Dubai 4, Lisbon 6 to 7, Paris 7 to 8, Brussels 7 to 10, New York 8 to 9, London 10 to 11.
+
+**The fund goes first, second try.** In 0.36 it did buy first, but only a slice of the round: both packages stayed on the shelf (in 65 rounds a package was gone twice), so it looked as if it did nothing.
+- It now takes one of the two packages. The card shows "bought by your fund" and you choose from what is left. It takes the larger one at startups you own too and where the score is strong, if the other package stays whole for you.
+- A balanced fund takes a package in about half of the rounds, a risky one in about nine of ten. When it passes, the card says why. When it no longer buys at all (selling, paused, exchange only, money used), the hub says so with a way to the fund.
+
 ## v0.36.0 — Buildings that pay, and a fund that goes first
 
 **Property.** A maxed-out mall on a $22M plot in New York earned $47K a week: 20 years and more to get the money back. The sums were right, the rents were set too low, and demand hardly counted.

@@ -108,6 +108,10 @@ const LAND_COVER = 0.6;
 const EFFICIENCY = 0.7; // rooms take 70% of the floor area; the rest is corridors, lobby and back of house
 const SUITE_PRICE = 2.2;
 const SUITE_SIZE = 2;
+/** Rooms cost this much more than before version 0.37, when a hotel took 10 to 18 years to pay back. Building one costs the same. */
+const ROOM_PACE = 1.25;
+/** A hotel is worth this many years of its profit before wear and tax. It was 9 with the old room prices, which earned about 1.45 times less: what a hotel is worth stays the same. */
+const OLD_YEARS = 9, PROFIT_PACE = 1.45;
 const ONLINE_FEES = 0.09; // booking sites and cards, on room revenue
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -326,7 +330,7 @@ export function hotelWhoDoes(s: GameState, h: Hotel, duty: "staff" | "prices" | 
 export const baseAdr = (h: Pick<Hotel, "city" | "districtId" | "stars">, s: GameState): Cents => {
   const d = s.districts[h.districtId];
   const loc = d ? Math.pow(DISTRICT_TEMPLATES[d.kind].rentMultiplier, 0.35) : 1;
-  return cents(STARS[h.stars].adr * Math.pow(level(h.city), 0.75) * (0.85 + 0.3 * CITIES[h.city].tourism) * loc);
+  return cents(ROOM_PACE * STARS[h.stars].adr * Math.pow(level(h.city), 0.75) * (0.85 + 0.3 * CITIES[h.city].tourism) * loc);
 };
 
 export interface HotelDemand { score: number; label: "Very high" | "High" | "Medium" | "Low"; business: number; leisure: number; why: string; rooms: number }
@@ -446,8 +450,15 @@ export function hotelForecast(s: GameState, site: { city: CityId; districtId: st
   return {
     ...c, occupancy: sold / Math.max(1, nights), adr: sold ? Math.round(roomRev / sold) : 0, revenueYear, roomRevenueYear: Math.round(roomRev / (1 + tax)), extraYear: Math.round(extra / (1 + tax)),
     costsYear, gopYear, depreciationYear, taxYear, profitYear, yieldPct, paybackYears, curve, staff: h.staff,
-    demand: hotelDemand(s, site.districtId, d.stars), value: Math.max(0, Math.round(gopYear / 0.075)),
+    demand: hotelDemand(s, site.districtId, d.stars), value: Math.max(invest, Math.round((gopYear * OLD_YEARS) / PROFIT_PACE)),
   };
+}
+
+/** The design of this many stars that pays its land and building back fastest; with `most`, among those that cost no more to build. */
+export function bestHotel(s: GameState, site: Parameters<typeof hotelForecast>[1], stars: HotelStars, most = Infinity) {
+  const all = [[...STARS[stars].expects], FACILITY_IDS.filter((f) => FACILITIES[f].minStars <= stars)];
+  return [HOTEL_MAX_FLOORS / 2, HOTEL_MAX_FLOORS].flatMap((floors) => [0.2, 0.4].flatMap((suitePct) => all.map((facilities) => ({ stars, floors, suitePct, facilities }))))
+    .map((d) => ({ d, f: hotelForecast(s, site, d) })).reduce((a, x) => (x.f.total <= most === a.f.total <= most ? x.f.paybackYears < a.f.paybackYears : x.f.total <= most) ? x : a);
 }
 
 // ───────────────────────── The week ─────────────────────────
@@ -593,14 +604,16 @@ export function runHotels(s: GameState, rng: Rng, say: Say): Pnl {
   return pnl;
 }
 
-/** What the hotel company is worth: established hotels at 9× EBITDA, at least the books; minus debt, plus cash. */
+/** What the hotel company is worth: a few years of profit, at least the books; minus debt, plus cash. */
 export function hotelsValue(s: GameState): Cents {
   const e = hotelCo(s);
   if (!e) return 0;
   const t = trailing(e);
   const l = e.ledger;
   const assets = l.fixed_assets + l.accum_depreciation + l.deposits + l.inventory;
-  const ev = Math.max(assets, t.weeks >= 13 ? t.ebitda * 9 : 0);
+  // In an older game the past year still holds weeks with the old room prices.
+  const fresh = s.hotelsUpWeek === undefined ? 1 : Math.min(1, Math.max(0, s.week - 1 - s.hotelsUpWeek) / 52);
+  const ev = Math.max(assets, t.weeks >= 13 ? (t.ebitda * OLD_YEARS) / (1 + (PROFIT_PACE - 1) * fresh) : 0);
   return Math.max(0, ev - debtOf(e) + Math.max(0, l.cash));
 }
 

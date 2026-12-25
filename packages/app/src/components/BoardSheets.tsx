@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { SheetBar } from "./SheetBar";
-import { LEANING_TEXT, MEETING_EVERY, agendaOptions, ownPrivate, seatsOf, boardName, boardOf, directorsOf, tally, yourSeats, type BoardDecision, type GameState } from "@b2b/engine";
+import { EXEC_INFO, LEANING_TEXT, MEETING_EVERY, agendaOptions, ownPrivate, seatsOf, boardName, boardOf, directorsOf, tally, yourSeats, type BoardDecision, type GameState } from "@b2b/engine";
 
 const stakeOfAny = (g: GameState, id: string) => { const lc = g.exchange?.companies[id]; if (lc) return (lc.holders[g.holdingId] ?? 0) / lc.shares; const st = g.startups?.[id]; const sh = st ? st.shareholders : g.entities[id]!.shareholders; const n = st ? st.sharesOutstanding : g.entities[id]!.sharesOutstanding; return (sh[g.holdingId] ?? 0) / n; };
 import { useApp } from "../store";
@@ -9,6 +9,13 @@ import { MeterBars } from "./MeterBars";
 import { Icon, IconTile } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 
+/** Who sits in for you at the meetings of startups and listed companies, or how to get someone. */
+export function RepRow({ children }: { children?: ReactNode }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), e = game.executives?.rep, go = () => open({ kind: "office", dept: "csuite" });
+  if (!e) return <div className="card lines">{children}<button className="line rep-row" onClick={go}><IconTile name={EXEC_INFO.rep.icon} tone="gold" /><span className="grow"><b>Send someone in your place</b><small className="muted">A board representative votes for what your shares gain by most</small></span><Icon name="next" size={16} className="chev" /></button></div>;
+  return <div className="card lines"><button className="line rep-row" onClick={go}><Portrait name={e.name} role="rep" size={44} /><span className="grow"><b>{e.name} votes for you</b><small className="muted">{e.record ? `${e.record.votes} ${e.record.votes === 1 ? "decision" : "decisions"} so far` : "from the next meeting on"}</small></span><Icon name="next" size={16} className="chev" /></button></div>;
+}
+
 /** The board card on a company page: next meeting, open meeting, your seats and directors. */
 export function BoardCard({ companyId }: { companyId: string }) {
   const game = useApp((s) => s.game)!;
@@ -16,7 +23,7 @@ export function BoardCard({ companyId }: { companyId: string }) {
   const setSheet = useApp((s) => s.setSheet);
   const b = boardOf(game, companyId);
   if (!b) return null;
-  const isStartup = !!game.startups?.[companyId];
+  const isStartup = !!game.startups?.[companyId], rep = isStartup || game.exchange?.companies[companyId] ? game.executives?.rep : undefined;
   const seats = yourSeats(game, companyId);
   const dirs = directorsOf(game, companyId);
   const m = b.meeting;
@@ -41,7 +48,8 @@ export function BoardCard({ companyId }: { companyId: string }) {
       <div className="row">
         <button className="mini dark" onClick={() => setSheet({ kind: "agenda", companyId })}>Set the agenda</button>
       </div>
-      <div className="row between small"><span>Let the board vote without me<br /><small className="muted">Your seats follow management. The sale of a whole startup still comes to you.</small></span><Toggle on={b.autoVote} onChange={(on) => act({ type: "setBoardAutoVote", companyId, on })} /></div>
+      {rep ? <div className="row between small"><span>{rep.name} votes here<br /><small className="muted">{b.self ? "Off: you vote at this company yourself." : "For what your shares gain by most."}</small></span><Toggle on={!b.self} onChange={(on) => act({ type: "setBoardSelf", companyId, on: !on })} /></div>
+        : <div className="row between small"><span>Let the board vote without me<br /><small className="muted">Your seats follow management.{isStartup && " The sale of a whole startup still comes to you."}</small></span><Toggle on={b.autoVote} onChange={(on) => act({ type: "setBoardAutoVote", companyId, on })} /></div>}
       {dirs.map((d) => <div key={d.id} className="line"><Portrait name={d.name} role="director" size={36} /><span className="grow"><b>{d.name}</b><small className="muted">{[d.note.replace(/\.$/, ""), LEANING_TEXT[d.leaning]].filter(Boolean).join(" · ")}</small></span></div>)}
       {b.log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">W{(l.week % 52) + 1}: {l.text}</p>)}
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, fundBlocked, fundHoldings, launchQuote, migrateState, netWorthParts, packagesLeft, post, resolveWeek, ROUND_WEEKS, roundLeft, runFunds, type FundSettings, type GameState,
+  ACCOUNTS, applyInstant, fundBlocked, fundHoldings, launchQuote, migrateState, netWorthParts, packagesLeft, fundAtHub, fundWants, post, resolveWeek, ROUND_WEEKS, roundLeft, runFunds, type FundSettings, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -49,8 +49,8 @@ describe("fund manager", () => {
 
   const steer = (s: GameState, x: Partial<FundSettings>) => applyInstant(s, [{ type: "launchFund", commit: 0.1, settings: { ...SET, ...x } }]).state;
 
-  it("joins a startup round before you can buy, and only once", () => {
-    let s = steer(rich(), { target: "startups", risk: "risky" }), seen = 0;
+  it("takes one of the two packages of a round before you can buy, and only once", () => {
+    let s = steer(rich(), { target: "startups", risk: "risky" }), seen = 0, whole = 0;
     const f = Object.keys(s.funds!)[0]!;
     for (let i = 0; i < 16; i++) {
       s = resolveWeek(s, []).state;
@@ -60,7 +60,12 @@ describe("fund manager", () => {
         if (r.closesWeek - s.week === ROUND_WEEKS - 1) seen++;
         expect(st.shareholders[f]).toBeGreaterThan(0);
         expect(roundLeft(r)).toBe(r.raise - r.youPaid - r.fundPaid);
-        // Buy everything that is left: the round is then exactly full.
+        // That package is gone, for you too; the other one is still whole.
+        if (r.fundPackage) {
+          whole++;
+          expect(packagesLeft(st)).not.toContain(r.fundPackage);
+          expect(applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct: r.fundPackage } }]).state.startups[st.id]!.round!.youPaid).toBe(r.youPaid);
+        }
         for (const pct of packagesLeft(st)) s = applyInstant(s, [{ type: "investStartup", startupId: st.id, how: { kind: "package", pct } }]).state;
         const now = s.startups[st.id]!.round!;
         expect(now.youPaid + now.fundPaid!).toBeLessThanOrEqual(now.raise);
@@ -68,6 +73,21 @@ describe("fund manager", () => {
       expect(sum(s)).toBe(0);
     }
     expect(seen).toBeGreaterThan(0);
+    expect(whole).toBeGreaterThan(3);
+  });
+
+  it("says why it leaves a round alone", () => {
+    let s = steer(rich(), { target: "both", risk: "safer" });
+    for (let i = 0; i < 6; i++) s = resolveWeek(s, []).state;
+    const f = Object.values(s.funds!)[0]!, st = Object.values(s.startups).find((x) => x.round && !x.round.fundPaid && x.stage === 0)!;
+    expect(fundAtHub(s)).toBe("buys");
+    expect(fundWants(s, f, st)).toEqual({ pass: "early" });
+    f.settings.risk = "balanced"; st.team = st.product = st.market = st.traction = 5;
+    expect(fundWants(s, f, st)).toEqual({ pass: "weak" });
+    f.settings.target = "listed"; expect(fundAtHub(s)).toBe("listed");
+    f.settings.on = false; expect(fundAtHub(s)).toBe("paused");
+    f.phase = "harvest"; expect(fundAtHub(s)).toBe("sells");
+    s.funds = {}; expect(fundAtHub(s)).toBeNull();
   });
 
   it("keeps the startups only the fund is in, and an older game gets the lost money back", () => {

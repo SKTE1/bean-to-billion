@@ -38,7 +38,7 @@ const SHORT = ["crop", "part", "quiff", "curls", "crop", "part", "mop", "afro", 
 type Outfit = "shirt" | "chef" | "apron" | "suit" | "robe" | "coat" | "blazer" | "roll" | "hoodie" | "jacket" | "shawl";
 /** Clothes and colour of the backdrop by job; unknown jobs get everyday clothes. */
 const ROLES: Record<string, [Outfit, string]> = {
-  manager: ["shirt", "gold"], staff: ["apron", "caramel"], barista: ["apron", "caramel"], chef: ["chef", "rose"], banker: ["suit", "blue"], lawyer: ["robe", "violet"], counsel: ["robe", "violet"], gc: ["robe", "violet"],
+  manager: ["shirt", "gold"], staff: ["apron", "caramel"], barista: ["apron", "caramel"], chef: ["chef", "rose"], banker: ["suit", "blue"], lawyer: ["robe", "violet"], counsel: ["robe", "violet"], gc: ["robe", "violet"], rep: ["blazer", "violet"],
   scientist: ["coat", "teal"], researcher: ["coat", "teal"], executive: ["blazer", "gold"], cfo: ["blazer", "blue"], coo: ["blazer", "teal"], cmo: ["blazer", "rose"], chro: ["blazer", "green"], cto: ["blazer", "violet"], director: ["blazer", "gold"],
   growth: ["blazer", "green"], investor: ["roll", "green"], founder: ["hoodie", "violet"], player: ["jacket", "accent"], mentor: ["shawl", "butter"],
 };

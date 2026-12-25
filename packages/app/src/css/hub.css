@@ -14,4 +14,6 @@
 .hub-row { scroll-margin: 90px; } .hub-dot { flex: 0 0 auto; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: var(--c); color: #fff; --ico-soft: rgba(255, 255, 255, .34); }
 .hub-todo { flex: none; padding: 9px 17px; border-radius: 13px; background: var(--accent); color: var(--accent-text); font: 750 15px/1.2 var(--round); }
 /* Too expensive now: still a button you can read, but quiet. */
+.rep-row { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; } .rep-row b, .rep-row small { display: block; } .rep-facts { margin-top: 12px; } .rep-facts + p { margin: 8px 0 4px; }
+.hub-taken { flex: 1 1 0; min-width: 128px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 16px; border: 1.5px dashed color-mix(in srgb, var(--blue) 45%, transparent); color: var(--blue); } .hub-taken b { display: flex; align-items: center; gap: 5px; font: 750 17px/1.2 var(--round); } .hub-taken small { font-size: 12px; color: var(--muted); }
 .hub-buys .btn:disabled { opacity: 1; padding-inline: 3px; background: var(--surface-2); color: var(--muted); } .hub-buys .btn:disabled .btn-sub { opacity: 1; }

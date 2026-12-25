@@ -6,7 +6,7 @@ import { hqCity, officeIn } from "./office";
 import { valuation } from "./ownership";
 import type { Account, Entity, ExecCandidate, ExecRole, GameState } from "./types";
 
-export const EXEC_ROLES: ExecRole[] = ["cfo", "coo", "cmo", "chro", "gc"];
+export const EXEC_ROLES: ExecRole[] = ["cfo", "coo", "cmo", "chro", "gc", "rep"];
 export const EXEC_MIN_CAFES = 3;
 
 /**
@@ -71,6 +71,16 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
       "Tells you when it pays to sue someone and raises your chance to win; the choice stays yours, and they send a letter if you forget",
     ],
   },
+  rep: {
+    title: "Board Representative", short: "Boards", icon: "🗳️",
+    does: "Sits in for you at the board meetings of your startups and listed companies.",
+    duties: [
+      "Votes at every meeting where you have a seat, the week it opens",
+      "Picks what your shares gain by most, and counts which votes can be won",
+      "Answers buyers: sells when the offer beats keeping it, asks for more when it can",
+      "Leaves the board of your own company to you",
+    ],
+  },
 };
 
 /** Skill of the executive in this role, or 0 if the seat is empty. */
@@ -98,6 +108,7 @@ const BIOS: Record<ExecRole, string[]> = {
   cmo: ["Launched a sneaker brand across Europe.", "Ex-agency creative director with three big campaign awards.", "Grew a juice bar into a household name in five years."],
   chro: ["Known for the lowest staff turnover in hospitality.", "Rebuilt the culture of a struggling hotel group.", "Ran hiring for 4,000 store staff at a retail chain."],
   gc: ["Former litigation partner who rarely lost a case.", "Ran the legal team of a 2,000-outlet franchise.", "Ex-regulator who knows how the other side thinks."],
+  rep: ["Sat on the boards of six family firms.", "Ran the investments of a small pension fund.", "Former startup founder who sold twice."],
 };
 
 /** People who already ran something as large as you. */
@@ -107,6 +118,7 @@ const TOP_BIOS: Record<ExecRole, string[]> = {
   cmo: ["Made a small soda the best known drink in the world.", "Built three brands worth a billion each.", "Ran the marketing of a global sports label."],
   chro: ["Led the people side of a group of 90,000.", "Every leader in the industry once worked for this one.", "Kept a merger of two giants without a single strike."],
   gc: ["Won the largest food case of the decade.", "Defended a global chain in 30 countries.", "Wrote half of the rules the industry works by."],
+  rep: ["Sat on the boards of four of the largest companies in the world.", "Turned three failing boards around.", "Ran the holdings of one of the richest families in Europe."],
 };
 
 /** The company's worth at which every door opens, and where it starts. */

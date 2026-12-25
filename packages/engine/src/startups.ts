@@ -1,5 +1,6 @@
 import { cents, type Cents } from "./money";
-import { fundBust, fundExit, fundJoinRound, fundSharesIn } from "./funds";
+import { repVotes } from "./rep";
+import { fundBust, fundExit, fundJoinRound, fundSharesIn, fundTakesPackage } from "./funds";
 import { Rng } from "./rng";
 import { post } from "./ledger";
 import { payTaxNow } from "./finance";
@@ -25,6 +26,8 @@ export interface Round {
   youPaid: Cents;
   /** What your fund put in: it takes its part as soon as the round opens, before you can buy. */
   fundPaid?: Cents;
+  /** The package it took: that one is no longer for sale. */
+  fundPackage?: number;
   packages: number[];
   /** The part of the company each of those packages really was: the last one can be smaller, when the round is almost full. */
   parts?: number[];
@@ -248,7 +251,7 @@ export const roundLeft = (r: Round): Cents => Math.max(0, r.raise - r.youPaid - 
 export const packageNow = (r: Round, pct: number): Cents => Math.min(packagePrice(r, pct), roundLeft(r));
 /** The packages of the open round that you have not taken yet; none when the round is full. */
 export const packagesLeft = (st: Startup): number[] =>
-  st.status === "active" && st.round && roundLeft(st.round) > 0 ? packageOptions(st).filter((p) => !st.round!.packages.includes(p)) : [];
+  st.status === "active" && st.round && roundLeft(st.round) > 0 ? packageOptions(st).filter((p) => !st.round!.packages.includes(p) && st.round!.fundPackage !== p) : [];
 /** The startups the hub calls you for: shares still for sale, whether you have the money now or not. */
 export const startupsForSale = (s: GameState): Startup[] => Object.values(s.startups ?? {}).filter((st) => packagesLeft(st).length > 0);
 /** Cost to keep your current stake through this round (×2 if you lead). */
@@ -275,6 +278,7 @@ export function investInStartup(s: GameState, startupId: string, how: InvestKind
   if (how.kind === "package") {
     if (!packageOptions(st).includes(how.pct)) return `Pick a ${packageOptions(st).map(pctTxt).join(", ")} package.`;
     if (r.packages.includes(how.pct)) return "You already took that package.";
+    if (r.fundPackage === how.pct) return "Your fund took that package.";
     price = packageNow(r, how.pct);
   } else {
     if (r.proRata) return "You already kept your share in this round.";
@@ -428,11 +432,8 @@ export function runStartups(s: GameState, say: Say): void {
     for (const x of fresh) say(`🎤 Demo day: ${x.name} pitches at the startup hub.`, "neutral",
       storyOf(s, x, { headline: `${x.name} pitches at demo day`, body: `${x.pitch} Raising ${fmt(x.round!.raise)} at ${fmt(x.round!.preMoney)}.`, importance: 22 }));
   }
-  // Your fund goes first, at your own startups before the others: what it wants is taken before you see the packages. Later in a round it still may, when a score has risen.
-  for (const st of Object.values(s.startups).sort((a, b) => +held(s, b) - +held(s, a))) {
-    const r = st.round;
-    if (st.status === "active" && r && !r.fundPaid) r.fundPaid = fundJoinRound(s, st, r.raise, r.preMoney / r.sharesBefore, say, roundLeft(r)) || undefined;
-  }
+  // Your fund goes first, at your own startups before the others: the package it wants is gone before you see the round. Later in a round it still may, when a score has risen.
+  for (const st of Object.values(s.startups).sort((a, b) => +held(s, b) - +held(s, a))) if (st.status === "active") fundTakesPackage(s, st, say);
   // Filler for the paper: what moves among startups you don't hold.
   if (s.week % 2 === 0) {
     const hot = SECTOR_IDS.slice().sort((a, b) => s.hub.heat[b] - s.hub.heat[a])[0]!;
@@ -623,9 +624,9 @@ export function buildStartupDecision(s: GameState, st: Startup, kind: string, yo
  * Run the decision's immediate part (e.g. open a round, sell) and return its effect on the meters,
  * scaled by how well it fits the moment. The caller applies that effect later (it shows up in next week's paper).
  */
-export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision, option: number, say: Say, fit = 0): Bump | null {
-  const def = startupDef(d.kind);
-  const effect = def.options[option]?.[3];
+/** What an option does to the marks and the money of a startup; `fit` is how well it suits the moment. */
+export function startupEffect(kind: string, option: number, fit: number): Bump | null {
+  const effect = startupDef(kind).options[option]?.[3];
   let out: Bump | null = null;
   if (effect) {
     // The same choice works better or worse depending on the moment.
@@ -637,10 +638,14 @@ export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision
       any = true;
       b[k] = Math.round(v > 0 ? v * (1 + fit * 0.7) : v * (1 - fit * 0.4));
     }
-    if (!any && d.kind !== "buyout") b.traction = Math.round(fit * 4);
+    if (!any && kind !== "buyout") b.traction = Math.round(fit * 4);
     out = b;
   }
-  def.after?.(s, st, option, say, d);
+  return out;
+}
+export function applyStartupDecision(s: GameState, st: Startup, d: BoardDecision, option: number, say: Say, fit = 0): Bump | null {
+  const out = startupEffect(d.kind, option, fit);
+  startupDef(d.kind).after?.(s, st, option, say, d);
   return out;
 }
 
@@ -672,8 +677,9 @@ function buyoutMeeting(s: GameState, st: Startup, rng: Rng, say: Say): void {
   d.facts = [{ label: "The offer", value: fmt(offer), tone: "good" }, { label: "Last round", value: fmt(st.lastRoundPost) }, ...d.facts];
   d.pick = offer >= st.lastRoundPost * 1.5 ? 0 : 1;
   st.board.meeting = { id: `mt${s.nextId++}`, special: true, title: "Special meeting", quarter: 0, decisions: [d], weeksLeft: 2, openedWeek: s.week };
-  if (held(s, st)) say(`📞 A buyer offers ${fmt(offer)} for ${st.name}. ${startupSeats(s, st) ? "You have two weeks to vote." : "The board will decide."}`, "good",
-    storyOf(s, st, { kind: "sale", headline: `A buyer wants ${st.name}`, body: `The offer: ${fmt(offer)}, against ${fmt(st.lastRoundPost)} at its last round. ${startupSeats(s, st) ? "You have two weeks to vote." : "The board will decide."}`, chip: { label: "Offer", amount: offer }, importance: 85 }));
+  const next = !startupSeats(s, st) ? "The board will decide." : repVotes(s, st.board) ? `${s.executives.rep!.name} answers for you.` : "You have two weeks to vote.";
+  if (held(s, st)) say(`📞 A buyer offers ${fmt(offer)} for ${st.name}. ${next}`, "good",
+    storyOf(s, st, { kind: "sale", headline: `A buyer wants ${st.name}`, body: `The offer: ${fmt(offer)}, against ${fmt(st.lastRoundPost)} at its last round. ${next}`, chip: { label: "Offer", amount: offer }, importance: 85 }));
 }
 
 /** Value of every active startup stake you hold. */
