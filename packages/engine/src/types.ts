@@ -382,6 +382,8 @@ export interface Proposal {
   restaurant?: { concept: import("./restaurant").Concept; cuisine: import("./restaurant").Cuisine; kitchen: 1 | 2 | 3; decor: 1 | 2 | 3; seats: number };
   buildingListingId?: string;
   plotId?: string;
+  /** For kind "hotel": one that already runs, instead of a plot. */
+  hotelListingId?: string;
   /** For kind "upgrade": your cafés that get better, and how. */
   upgrades?: import("./refit").ShopUpgrade[];
   hotel?: import("./hotel").HotelDesign;
@@ -731,6 +733,8 @@ export interface GameState {
   /** Only in games from before version 0.37: the last week with the old, lower room prices. */
   hotelsUpWeek?: number;
   hotelGroup?: HotelState;
+  /** Hotels and packages for sale, and how well the brokers know you. */
+  brokers?: import("./brokers").BrokerState;
   hotels?: Record<string, Hotel>;
   ai?: AiState;
   /** Only in games from before version 0.30.3 with an AI lab: the world market it had, which stays. */
@@ -871,6 +875,8 @@ export type Decision =
   | { type: "bankSite"; siteId: string }
   | { type: "repaySiteLoan"; siteId: string; amount: Cents }
   | { type: "buyBuilding"; listingId: string }
+  | { type: "buyHotel"; listingId: string }
+  | { type: "buyPackage"; packId: string }
   | { type: "buyPremises"; kind: "shop" | "restaurant"; id: string }
   | { type: "setBuilding"; buildingId: string; patch: BuildingPatch }
   | { type: "renovate"; buildingId: string; module?: ModuleId; tier?: BuildingTier }

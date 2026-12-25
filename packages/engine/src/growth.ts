@@ -1,3 +1,4 @@
+import { hotelListingForecast } from "./brokers";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
@@ -7,7 +8,7 @@ import { valuation } from "./ownership";
 import { START_NEED, groupMoney } from "./groupCash";
 import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeats, restaurantEstimate, type Concept, type Cuisine } from "./restaurant";
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
-import { HOTEL_TRANSFER_TAX, STARS, bestHotel, hotelCo, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
+import { FACILITIES, HOTEL_TRANSFER_TAX, STARS, bestHotel, hotelCo, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
 import { aiBlocked } from "./ai";
 import { isHotelLand } from "./market";
 import { expense } from "./ledger";
@@ -167,7 +168,7 @@ function dropCrowded(state: GameState, say: (t: string, tone: NewsItem["tone"]) 
 /** Opportunities the advisor can see this week, across the group, with their real numbers. */
 function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: string; trueWeekly: Cents; upfront: Cents; scale: Cents; /** Places of yours of the same kind in that district. */ near?: number; p: Omit<Proposal, "id" | "week" | "confidence" | "estWeeklyProfit" | "estPaybackWeeks" | "upfront"> }[] {
   const out: ReturnType<typeof scout> = [];
-  const taken = new Set(state.proposals.flatMap((p) => [p.listingId, p.plotId, p.buildingListingId, p.kind === "city" ? `city:${p.city}` : "", p.sector ? `found:${p.sector}` : "", ...(p.upgrades ?? []).map((u) => u.shopId)]).filter(Boolean) as string[]);
+  const taken = new Set(state.proposals.flatMap((p) => [p.listingId, p.plotId, p.buildingListingId, p.hotelListingId, p.kind === "city" ? `city:${p.city}` : "", p.sector ? `found:${p.sector}` : "", ...(p.upgrades ?? []).map((u) => u.shopId)]).filter(Boolean) as string[]);
   const cafeScale = (city: CityId) => cents(300 * (CITIES[city].cappuccinoPrice / 4));
   const main = state.mainCompanyId;
   // One plan at a time for a district: two of a kind there would take each other's guests.
@@ -228,7 +229,7 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
   const prop = propertyCo(state);
   if (prop) {
     for (const l of state.property!.listings) {
-      if (taken.has(l.id)) continue;
+      if (taken.has(l.id) || l.pack) continue;
       const f = listingForecast(state, l);
       out.push({ kind: "building", key: l.id, trueWeekly: Math.round(f.noiYear / 52), upfront: f.upfront, scale: Math.max(Math.abs(Math.round(f.noiYear / 52)), Math.round(f.upfront * 0.0006)),
         p: { kind: "building", listingId: "", buildingListingId: l.id, city: l.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: prop.id,
@@ -238,7 +239,15 @@ function scout(state: GameState, go: GrowthOfficer): { kind: ProposalKind; key: 
   // Hotels on land, if you run a hotel company.
   const hotelsCo = hotelCo(state);
   if (hotelsCo) {
-    for (const plot of state.landPlots.filter((x) => isHotelLand(x) && state.cities.includes(x.city) && !taken.has(x.id)).slice(0, 6)) {
+    // Hotels that already run: what one earns once your people run it.
+    for (const l of (state.brokers?.hotels ?? []).filter((x) => !x.pack && !taken.has(x.id))) {
+      const f = hotelListingForecast(state, l), upfront = f.total + f.fix, weekly = f.later.profitWeek;
+      out.push({ kind: "hotel", key: l.id, trueWeekly: weekly, upfront, scale: Math.max(Math.abs(weekly), Math.round(upfront * 0.0006)),
+        p: { kind: "hotel", listingId: "", hotelListingId: l.id, city: l.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: hotelsCo.id,
+          title: `Buy ${l.name}`, estVisitsPerDay: 0, note: `A running ${STARS[l.stars].label} hotel with ${l.rooms} rooms at ${l.address}, ${state.districts[l.districtId]?.name ?? ""}${f.lacks.length ? `; it still needs a ${f.lacks.map((x) => FACILITIES[x].label.toLowerCase()).join(" and a ")}` : ""}` } });
+    }
+    const plots = state.landPlots.filter((x) => isHotelLand(x) && state.cities.includes(x.city) && !taken.has(x.id)), pick = Rng.fromSeed(state.seed, `hotel-plots:${go.id}:${state.week}`);
+    for (const plot of plots.length <= 6 ? plots : Array.from({ length: 6 }, () => plots.splice(pick.int(0, plots.length - 1), 1)[0]!)) {
       const tax = Math.round(plot.price * HOTEL_TRANSFER_TAX);
       const stars = (state.districts[plot.districtId]?.kind === "old_town" ? 4 : 3) as HotelStars;
       const { d: design, f } = bestHotel(state, { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + tax }, stars, growthReach(state) - plot.price - tax);
@@ -319,7 +328,7 @@ export function pruneProposals(state: GameState): void {
       case "upgrade": return !!p.upgrades?.length;
       case "city": return !state.cities.includes(p.city);
       case "building": return !!state.property?.listings.some((l) => l.id === p.buildingListingId);
-      case "hotel": return !!state.hotelGroup && state.landPlots.some((l) => l.id === p.plotId);
+      case "hotel": return !!state.hotelGroup && (p.hotelListingId ? !!state.brokers?.hotels.some((l) => l.id === p.hotelListingId) : state.landPlots.some((l) => l.id === p.plotId));
       case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : !state.ai;
     }
   });

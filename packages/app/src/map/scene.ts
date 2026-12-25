@@ -87,6 +87,8 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   }
   for (const l of game.property?.listings ?? []) if (l.city === city) put({ id: l.id, lot: l.lot, model: "for_sale", look: l.kind, floors: l.floors },
     { kind: "buy", icon: "tag", name: money(l.price), note: `${KINDS[l.kind].label}, ${many(l.floors, "floor")}`, place: { kind: "buildingListing", listingId: l.id } });
+  for (const l of game.brokers?.hotels ?? []) if (l.city === city) put({ id: l.id, lot: l.lot, model: "hotel", look: `${l.stars}`, floors: l.floors },
+    { kind: "buy", icon: "hotel", name: money(l.price), note: `${l.name}, ${many(l.rooms, "room")}`, place: { kind: "hotelListing", listingId: l.id } });
   for (const l of game.listings) if (l.city === city) put({ id: l.id, lot: l.lot, model: "to_let" },
     { kind: "rent", icon: "key", prime: l.prime || undefined, name: `${money(l.rentPerWeek)} a week`, note: `${l.sizeM2} m²${l.prime ? ", prime spot" : " to rent"}`, place: { kind: "lease", listingId: l.id } });
   for (const p of game.landPlots) if (p.city === city) put({ id: p.id, lot: p.lot, model: "land" },
@@ -145,6 +147,8 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "building": return lot(place.buildingId, game.buildings?.[place.buildingId]);
     case "lease": case "newRestaurant": return lot(place.listingId, game.listings.find((l) => l.id === place.listingId));
     case "buildingListing": return lot(place.listingId, game.property?.listings.find((l) => l.id === place.listingId));
+    case "hotelListing": return lot(place.listingId, game.brokers?.hotels.find((l) => l.id === place.listingId));
+    case "package": return site(game.brokers?.packages.find((p) => p.id === place.packId)?.kind === "hotels" ? "hotels" : "property", hq);
     case "plot": return lot(place.plotId, game.landPlots.find((l) => l.id === place.plotId));
     case "monument": return { key: `sight:${place.id}`, city: MONUMENTS[place.id].city, at: { landmark: place.id } };
     case "office": if (place.dept === "supply") return site("roastery", viewCity === hq ? hq : game.supply?.roastery?.city ?? hq);

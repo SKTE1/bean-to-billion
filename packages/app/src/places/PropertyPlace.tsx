@@ -1,3 +1,4 @@
+import { BuildingsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
 import { useMemo, useState } from "react";
 import { groupMoney } from "@b2b/engine";
@@ -48,7 +49,7 @@ export function PropertyPlace() {
   const list = buildings(game), week = (b: Building) => b.history.at(-1), rent = list.reduce((a, b) => a + (week(b)?.rent ?? 0), 0), noi = list.reduce((a, b) => a + (week(b)?.noi ?? 0), 0);
   const let_ = list.filter((b) => b.status === "let"), space = let_.reduce((a, b) => a + b.m2, 0), full = space ? let_.reduce((a, b) => a + b.occupancy * b.m2, 0) / space : 0;
   const debt = e.loans.reduce((a, l) => a + (l.site ? 0 : l.balance), 0), onNew = e.loans.reduce((a, l) => a + (l.site ? l.balance : 0), 0), room = Math.floor(mortgageRoom(game) / 100_000_00) * 100_000_00, borrow = Math.min(room, loan || Math.round(room / 200_000_00) * 100_000_00);
-  const forSale = (game.property!.listings ?? []).filter((l) => l.city === city), plots = game.landPlots.filter((p) => p.city === city && !isHotelLand(p));
+  const forSale = (game.property!.listings ?? []).filter((l) => l.city === city && !l.pack), plots = game.landPlots.filter((p) => p.city === city && !isHotelLand(p));
   const go = (b: Building) => open({ kind: "building", buildingId: b.id }), land = list.find((b) => b.status === "land"), busy = list.filter((b) => b.works && b.status === "let" && !b.works.paused).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft), next = list.filter((b) => b.works && b.status === "building" && !b.works.paused).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], empty = let_.filter((b) => b.occupancy < 0.75 && !b.works).sort((a, b) => a.occupancy - b.occupancy)[0];
   const stopped = list.find((b) => b.works?.paused);
   const alerts: (Alert | false)[] = [
@@ -75,8 +76,8 @@ export function PropertyPlace() {
         <OwnedSights />
       </section>}
       {tab === "buy" && <section className="stack">
-        <h3>Buildings in {CITIES[city].name}</h3>
-        {forSale.length ? <div className="card lines">{forSale.map((l) => <Item key={l.id} {...KIND_LOOK[l.kind]} title={l.address} sub={`${TIERS[l.tier].label} ${KINDS[l.kind].label.toLowerCase()} · ${m2(l.m2)}, ${pct(l.occupancy)} let`} right={usdShort(l.price)} note={`${l.weeksLeft} wk left`} onClick={() => open({ kind: "buildingListing", listingId: l.id })} />)}</div> : <p className="small muted">None right now. New ones come up every few weeks.</p>}
+        <PackageCards kind="buildings" />
+        <BuildingsForSale city={city} />
         <h3>Land to build on in {CITIES[city].name}</h3>
         {plots.length ? <div className="card lines">{plots.map((p) => <Item key={p.id} icon="land" tone="green" title={p.address} sub={`${game.districts[p.districtId]?.name} · ${m2(p.sizeM2)}`} right={usdShort(p.price)} note={`${p.weeksLeft} wk left`} onClick={() => open({ kind: "plot", plotId: p.id })} />)}</div> : <p className="small muted">No plots right now.</p>}
       </section>}
@@ -99,7 +100,8 @@ export function BuildingListingPlace({ listingId }: { listingId: string }) {
   const rentYear = potentialRentWeek(game, b) * 52 * l.occupancy;
   return (
     <PlaceFrame title={l.address} subtitle={`${game.districts[l.districtId]?.name} · ${l.age} years old`} icon={KIND_LOOK[l.kind].icon} onBack={back}
-      footer={!e ? <button className="btn ghost" onClick={back}>Start a property company first</button>
+      footer={l.pack ? <button className="btn primary" onClick={() => open({ kind: "package", packId: l.pack! })}>See the whole package<span className="btn-sub">This one is only sold together with the others</span></button>
+        : !e ? <button className="btn ghost" onClick={back}>Start a property company first</button>
         : enough ? <button className="btn primary" onClick={() => { if (act({ type: "buyBuilding", listingId: l.id })) back(); }}>Buy it for {usd0(total)}<span className="btn-sub">With {Math.round(TRANSFER_TAX * 100)}% transfer tax, paid by {e.name}</span></button>
         : <button className="btn ghost" onClick={back}>You are {usdShort(total - groupMoney(game))} short<span className="btn-sub">Take a mortgage or a loan first</span></button>}>
       <Glance tone={KIND_LOOK[l.kind].tone} items={[{ label: "Price", value: usdShort(l.price), sub: `${usd0(Math.round(l.price / l.m2))} a m²` }, { label: "Rent a week", value: usdShort(weekly(rentYear)), sub: `${((rentYear / l.price) * 100).toFixed(1)}% of the price` }, { label: "Let", value: pct(l.occupancy), sub: `of ${m2(l.m2)}` }]} />

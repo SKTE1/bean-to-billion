@@ -27,6 +27,8 @@ export type Place =
   | { kind: "ai" }
   | { kind: "building"; buildingId: string }
   | { kind: "buildingListing"; listingId: string }
+  | { kind: "hotelListing"; listingId: string }
+  | { kind: "package"; packId: string }
   | { kind: "restaurant"; restaurantId: string }
   | { kind: "newRestaurant"; listingId: string }
   | { kind: "listed"; listedId: string }

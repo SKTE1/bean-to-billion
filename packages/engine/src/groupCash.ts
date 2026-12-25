@@ -7,6 +7,7 @@ import { siteLoan } from "./buildPay";
 import { fundProperty, propertyWeeklyCosts, securedDebt } from "./property";
 import { fundHotels, hotelWeeklyCosts } from "./hotel";
 import { aiWeeklyCosts, fundAi } from "./ai";
+import { packageTotal } from "./brokers";
 import { buyoutPrice } from "./ownership";
 import { launchQuote } from "./funds";
 import { buyBackQuote, buyRestQuote } from "./ipo";
@@ -109,7 +110,7 @@ export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): 
  * does not compile until it stands here or in `buyerOf`, so nobody can forget where its money comes from.
  */
 type Unpaid =
-  | "acceptInvestment" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyRest" | "cancelTraining"
+  | "acceptInvestment" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyPackage" | "buyRest" | "cancelTraining"
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
@@ -125,7 +126,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "startFranchise": case "helpPartner": case "fillShelf": return s.mainCompanyId;
     case "openRestaurant": return s.dining?.companyId;
     case "buyLand": case "develop": case "buyBuilding": case "buyPremises": case "renovate": return s.property?.companyId;
-    case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;
+    case "buyHotel": case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;
     case "buildDatacenter": return s.ai?.companyId;
     default: d.type satisfies Unpaid; return undefined;
   }
@@ -145,6 +146,7 @@ function priceOf(s: GameState, d: Decision): [payer: string, amount: Cents] | nu
     case "buyOutInvestor": return [main.id, buyoutPrice(s, d.investorId)];
     case "launchFund": return [main.id, launchQuote(s, d.commit).yourCommit];
     case "buyBackOwn": return [main.id, buyBackQuote(s, d.shares).cost];
+    case "buyPackage": { const p = s.brokers?.packages.find((x) => x.id === d.packId), id = p && (p.kind === "hotels" ? s.hotelGroup : s.property)?.companyId; return p && id ? [id, packageTotal(p)] : null; }
     case "buyRest": { const c = s.exchange?.companies[d.companyId]; return c ? [main.id, buyRestQuote(s, c).cost] : null; }
     default: return null;
   }

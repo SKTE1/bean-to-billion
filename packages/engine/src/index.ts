@@ -48,6 +48,7 @@ export * from "./stats";
 export * from "./restaurant";
 export * from "./property";
 export * from "./hotel";
+export * from "./brokers";
 export * from "./ai";
 export * from "./bids";
 export * from "./groupCash";

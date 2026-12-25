@@ -42,6 +42,9 @@ try {
     // One of every state: land, going up, open.
     const oneEach = (x) => flat(x).filter((y, i, l) => l.findIndex((z) => z.status === y.status) === i);
     add("restaurant", "restaurantId", oneEach(s.restaurants)); add("hotel", "hotelId", oneEach(s.hotels)); add("building", "buildingId", oneEach(s.buildings));
+    // For sale: a loose hotel, one out of a package, and a package of each kind.
+    add("hotelListing", "listingId", [false, true].map((pack) => flat(s.brokers?.hotels).find((x) => !!x.pack === pack))); add("buildingListing", "listingId", [false, true].map((pack) => flat(s.property?.listings).find((x) => !!x.pack === pack)));
+    add("package", "packId", flat(s.brokers?.packages));
     for (const id of ["atomium", "castle_hill"]) out.push({ kind: "monument", id });
     // Sheets lie over the map; their buttons are pressed the same way.
     for (const sheet of ["networth", "money", "rich", "stats"]) out.push({ kind: "sheet", sheet });

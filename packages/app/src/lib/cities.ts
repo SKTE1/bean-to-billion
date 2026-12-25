@@ -40,7 +40,7 @@ export function cityFacts(game: GameState, id: CityId): CityFacts {
     value: Math.round(value), profit: [...shops, ...rest, ...hotels, ...builds, ...sights].some((x) => x.history.length) ? profit : null,
     economy: { ...economyMood(gap), gap },
     rivals: Object.values(game.districts).filter((d) => d.city === id).reduce((a, d) => a + rivalCount(game, d.id), 0),
-    toRent: game.listings.filter((l) => l.city === id).length, plots: game.landPlots.filter((l) => l.city === id).length, forSale: (game.property?.listings ?? []).filter((l) => l.city === id).length,
+    toRent: game.listings.filter((l) => l.city === id).length, plots: game.landPlots.filter((l) => l.city === id).length, forSale: [...(game.property?.listings ?? []), ...(game.brokers?.hotels ?? [])].filter((l) => l.city === id).length,
     needs: mapScene(game, id).pins.filter((p) => p.kind === "mine" && p.badge).length,
   };
 }

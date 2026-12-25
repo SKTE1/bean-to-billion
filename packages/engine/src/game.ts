@@ -1,4 +1,5 @@
 import { copyState } from "./copy";
+import { buyHotel, buyPackage, tickBrokers } from "./brokers";
 import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
 import { closeMoneyWeek, moneyFromBefore, moneyLog, rememberDeed } from "./moneyLog";
 import { cents, mulRate, type Cents } from "./money";
@@ -12,7 +13,7 @@ import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, setOnSale, tickBids } from "./bids";
 import { type Datacenter, oldAiMarket, aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
-import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
+import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
@@ -675,6 +676,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
     case "foundHotels": { const err = foundHotels(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "hotels", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundHotels": { const err = fundHotels(state, d.amount); if (err) warn(err); return; }
+    case "buyHotel": { const err = buyHotel(state, d.listingId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "buyPackage": { const err = buyPackage(state, d.packId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyHotelLand": { const err = buyHotelLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buildHotel": { const err = buildHotel(state, d.hotelId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setHotel": { const err = setHotel(state, d.hotelId, d.patch); if (err) warn(err); return; }
@@ -808,6 +811,14 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         const before = Object.keys(state.buildings ?? {}).length;
         applyDecision(state, { type: "buyBuilding", listingId: p.buildingListingId }, warn, news);
         done = (Object.keys(state.buildings ?? {}).length) > before;
+      } else if (kind === "hotel" && p.hotelListingId) {
+        const l = state.brokers?.hotels.find((x) => x.id === p.hotelListingId), before = new Set(Object.keys(state.hotels ?? {}));
+        applyDecision(state, { type: "buyHotel", listingId: p.hotelListingId }, warn, news);
+        const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id));
+        // What guests expect and miss comes first; the builders do one thing at a time.
+        const lack = l && h ? STARS[l.stars].expects.find((f) => !h.facilities.includes(f)) : undefined;
+        if (h && lack) applyDecision(state, { type: "addFacility", hotelId: h.id, facility: lack }, () => {}, news);
+        done = !!h;
       } else if (kind === "hotel" && p.plotId && p.hotel) {
         const plot = state.landPlots.find((x) => x.id === p.plotId);
         const before = new Set(Object.keys(state.hotels ?? {}));
@@ -1079,6 +1090,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);
   tickLand(state, cities, rng.market);
+  tickBrokers(state, (t, tone, x) => news(t, tone, x));
   tickMarket(state, cities);
   tickChains(state, cities, rng.rivals);
   tickRivals(state, cities, rng.rivals);

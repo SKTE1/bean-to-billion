@@ -68,13 +68,13 @@ function Plan({ p }: { p: Proposal }) {
   const listing = game.listings.find((x) => x.id === p.listingId);
   const gone = (kind === "cafe" || kind === "restaurant") && !listing
     || kind === "building" && !game.property?.listings.some((x) => x.id === p.buildingListingId)
-    || kind === "hotel" && !game.landPlots.some((x) => x.id === p.plotId);
+    || kind === "hotel" && !(p.hotelListingId ? game.brokers?.hotels.some((x) => x.id === p.hotelListingId) : game.landPlots.some((x) => x.id === p.plotId));
   const look = ((): Place | null => {
     switch (kind) {
       case "cafe": return listing ? { kind: "lease", listingId: listing.id } : null;
       case "restaurant": return listing ? { kind: "newRestaurant", listingId: listing.id } : null;
       case "building": return p.buildingListingId ? { kind: "buildingListing", listingId: p.buildingListingId } : null;
-      case "hotel": return p.plotId ? { kind: "plot", plotId: p.plotId } : null;
+      case "hotel": return p.hotelListingId ? { kind: "hotelListing", listingId: p.hotelListingId } : p.plotId ? { kind: "plot", plotId: p.plotId } : null;
       case "upgrade": return p.upgrades?.length === 1 ? { kind: "shop", shopId: p.upgrades[0]!.shopId } : null;
       case "city": return { kind: "agency" };
       case "found": return { kind: p.sector === "dining" ? "dining" : p.sector === "property" ? "property" : p.sector === "hotels" ? "hotels" : "ai" };

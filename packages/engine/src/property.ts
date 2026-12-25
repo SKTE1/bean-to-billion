@@ -59,6 +59,8 @@ export interface Building {
   depreciated: Cents;
   /** For premises: the café or restaurant inside. */
   tenant?: { kind: "shop" | "restaurant"; id: string };
+  /** It stood there with tenants before you bought it, so it adds no new space to the district. */
+  bought?: true;
   /** For sale: weeks until a buyer signs. */
   forSale?: { weeksLeft: number };
   history: BuildingWeek[];
@@ -66,7 +68,7 @@ export interface Building {
 
 export interface BuildingListing {
   id: string; city: CityId; districtId: string; /** Lot on the city plan. */ lot?: string; address: string; kind: BuildingKind; tier: BuildingTier;
-  landM2: number; floors: number; m2: number; modules: ModuleId[]; occupancy: number; price: Cents; weeksLeft: number; age: number; layout?: Layout;
+  landM2: number; floors: number; m2: number; modules: ModuleId[]; occupancy: number; price: Cents; weeksLeft: number; age: number; layout?: Layout; /** Only sold together with others: the package. */ pack?: string;
 }
 
 export interface PropertyState {
@@ -149,7 +151,7 @@ export function demandFor(s: GameState, districtId: string, kind: BuildingKind, 
   const seg: SegmentId = kind === "office" ? "office" : kind === "residential" ? "families" : "tourists";
   const econ = clamp(economyDemand(s, d.city, seg), 0.8, 1.15);
   const crowd = d.footfall / 15000;
-  const supplyM2 = buildings(s).filter((b) => b.id !== exclude && b.districtId === districtId && b.kind === kind && b.status !== "land").reduce((a, b) => a + b.m2, 0);
+  const supplyM2 = buildings(s).filter((b) => b.id !== exclude && b.districtId === districtId && b.kind === kind && b.status !== "land" && !b.bought).reduce((a, b) => a + b.m2, 0);
   const room = 20000 * CITIES[d.city].sizeFactor;
   const supply = 1 / (1 + supplyM2 / room);
   let score: number;
@@ -440,13 +442,15 @@ export function develop(s: GameState, buildingId: string, d: Design & { name?: s
   return null;
 }
 
-function makeBuildingListing(s: GameState, city: CityId, rng: Rng): BuildingListing {
+/** `level`: how well the brokers know you. They bring bigger buildings, next to the small ones. */
+export function makeBuildingListing(s: GameState, city: CityId, rng: Rng, level = 0): BuildingListing {
+  const big = level ? rng.range(0, level) / 3 : 0;
   const d = rng.pick(Object.values(s.districts).filter((x) => x.city === city));
   const kinds = (Object.keys(KINDS) as BuildingKind[]).sort((a, b) => FIT[d.kind][b] - FIT[d.kind][a]);
   const kind = rng.chance(0.65) ? kinds[0]! : rng.pick(kinds);
   const tier = rng.pick([1, 2, 2, 3, 3, 4]) as BuildingTier;
-  const landM2 = Math.round(rng.range(400, 1800) / 50) * 50;
-  const floors = kind === "mall" ? rng.int(1, 3) : rng.int(3, Math.min(10, KINDS[kind].maxFloors));
+  const landM2 = Math.round((rng.range(400, 1800) * (1 + big)) / 50) * 50;
+  const floors = Math.min(KINDS[kind].maxFloors, (kind === "mall" ? rng.int(1, 3) : rng.int(3, Math.min(10, KINDS[kind].maxFloors))) + Math.round(big * (kind === "mall" ? 1 : 6)));
   const modules = KINDS[kind].modules.filter((m) => (m === "lift" && floors > 4) || rng.chance(0.3));
   const { m2 } = floorArea(landM2, kind, floors);
   const layout = rng.pick(LAYOUTS_FOR[kind]);
@@ -461,10 +465,11 @@ function makeBuildingListing(s: GameState, city: CityId, rng: Rng): BuildingList
 }
 
 /** Buy a let building off the market (price plus transfer tax). */
-export function buyBuilding(s: GameState, listingId: string, say: Say): string | null {
+export function buyBuilding(s: GameState, listingId: string, say: Say, inPack = false): string | null {
   const e = propertyCo(s);
   const l = s.property?.listings.find((x) => x.id === listingId);
   if (!e || !l) return "This building has been sold.";
+  if (l.pack && !inPack) return "This building is only sold together with the others in its package.";
   const tax = Math.round(l.price * TRANSFER_TAX);
   if (e.ledger.cash < l.price + tax) return `${e.name} needs ${fmt(l.price + tax)} (price plus ${Math.round(TRANSFER_TAX * 100)}% transfer tax).`;
   post(e, [["fixed_assets", l.price + tax], ["cash", -(l.price + tax)]]);
@@ -472,7 +477,7 @@ export function buyBuilding(s: GameState, listingId: string, say: Say): string |
   const landShare = 0.3;
   newBuilding(s, e, {
     name: l.address, city: l.city, districtId: l.districtId, lot: l.lot, address: l.address, status: "let", kind: l.kind, tier: l.tier, landM2: l.landM2, floors: l.floors,
-    m2: l.m2, modules: [...l.modules], layout: l.layout, occupancy: l.occupancy, landCost: Math.round((l.price + tax) * landShare), buildCost: Math.round((l.price + tax) * (1 - landShare)), completedWeek: s.week - 52,
+    m2: l.m2, modules: [...l.modules], layout: l.layout, occupancy: l.occupancy, landCost: Math.round((l.price + tax) * landShare), buildCost: Math.round((l.price + tax) * (1 - landShare)), completedWeek: s.week - 52, bought: true,
   });
   say(`🏢 ${e.name} bought ${l.address} (${KINDS[l.kind].label.toLowerCase()}, ${l.m2.toLocaleString("en-US")} m², ${Math.round(l.occupancy * 100)}% let) for ${fmt(l.price)}.`, "good");
   return null;
@@ -723,8 +728,8 @@ function sale(s: GameState, e: Entity, b: Building, pnl: Pnl, rng: Rng, say: Say
 
 function tickBuildingListings(s: GameState, rng: Rng): void {
   const P = s.property!;
-  P.listings = P.listings.filter((l) => (l.weeksLeft -= 1) > 0 || !rng.chance(0.6));
-  for (const l of P.listings) if (l.weeksLeft <= 0) { l.price = Math.round(l.price * 0.97); l.weeksLeft = rng.int(2, 5); }
+  P.listings = P.listings.filter((l) => l.pack || (l.weeksLeft -= 1) > 0 || !rng.chance(0.6));
+  for (const l of P.listings) if (!l.pack && l.weeksLeft <= 0) { l.price = Math.round(l.price * 0.97); l.weeksLeft = rng.int(2, 5); }
   const cities = new Set([...Object.values(s.shops).filter((x) => x.status !== "closed").map((x) => x.city), ...buildings(s).map((b) => b.city)]);
   for (const city of cities) if (P.listings.filter((l) => l.city === city).length < 2 && rng.chance(0.35)) P.listings.push(makeBuildingListing(s, city, rng));
 }
