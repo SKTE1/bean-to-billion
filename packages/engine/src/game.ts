@@ -1,4 +1,5 @@
 import { copyState } from "./copy";
+import { applyClubs, ensureClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
 import { buyHotel, buyPackage, tickBrokers } from "./brokers";
 import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
@@ -205,6 +206,7 @@ export function openCity(state: GameState, city: CityId): void {
   for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, city, rng));
   if (!state.cities.includes(city)) state.cities.push(city);
   ensureChains(state);
+  ensureClubs(state);
   ensureLots(state);
 }
 
@@ -402,6 +404,8 @@ export function migrateState(s: GameState): GameState {
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
+  ensureChains(s);
+  ensureClubs(s);
   ensureFeatures(s);
   updateCreditLine(s);
   dropTooBig(s);
@@ -676,6 +680,11 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
+    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "buyStar": case "sellStar": case "hireChair": case "fireChair": {
+      const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
+      if (err) warn(err);
+      return;
+    }
     case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": {
       const err = applyStores(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "stores", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
@@ -903,7 +912,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const propCashStart = state.property ? state.entities[state.property.companyId]?.ledger.cash ?? 0 : 0;
   const hotelCashStart = state.hotelGroup ? state.entities[state.hotelGroup.companyId]?.ledger.cash ?? 0 : 0;
   const aiCashStart = state.ai ? state.entities[state.ai.companyId]?.ledger.cash ?? 0 : 0;
-  const storeCashStart = storeCo(state)?.ledger.cash ?? 0;
+  const storeCashStart = storeCo(state)?.ledger.cash ?? 0, sportCashStart = sportCo(state)?.ledger.cash ?? 0;
   const walletStart = state.entities[state.holdingId]?.ledger.cash ?? 0;
   const prevNetProfit = company.credit?.weekly.at(-1)?.profit ?? 0;
   const warnings: string[] = [];
@@ -966,6 +975,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const { pnl: propPnl, intraRent } = runProperties(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const hotelPnl = runHotels(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const storePnl = runStores(state, (t, tone, x) => news(t, tone, x));
+  const sportPnl = runClubs(state, (t, tone, x) => news(t, tone, x));
   const aiPnl = runAiLab(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const aiLicense = applyAiBoost(state, [
     { e: company, pnl: weekPnl },
@@ -973,7 +983,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     ...(state.hotelGroup ? [{ e: state.entities[state.hotelGroup.companyId]!, pnl: hotelPnl }] : []),
   ].filter((x) => x.e), aiPnl);
   tickBids(state, Rng.fromSeed(state.seed, `bids:${state.week}`), (t, tone, x) => news(t, tone, x));
-  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.storeGroup?.companyId ? storePnl : e.id === state.ai?.companyId ? aiPnl : {});
+  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.storeGroup?.companyId ? storePnl : e.id === state.sportGroup?.companyId ? sportPnl : e.id === state.ai?.companyId ? aiPnl : {});
   // End of week: restaff, restock, revalue.
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
@@ -1020,7 +1030,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }
   }
-  if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); storesUpstream(state); }
+  if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); storesUpstream(state); sportsUpstream(state); }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
   settleGroup(state);
@@ -1070,7 +1080,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       const pre = preTaxProfitOf(aiPnl);
       updateCredit(aco, state.week, { revenue: -((aiPnl.revenue ?? 0) + (aiPnl.other_income ?? 0)), ebitda: pre + (aiPnl.interest ?? 0) + (aiPnl.depreciation ?? 0), interest: aiPnl.interest ?? 0, negCash: aco.ledger.cash < 0, profit: profitOf(aiPnl) }, () => {});
     }
-    for (const [e, pnl] of [[storeCo(state), storePnl]] as const) if (e) {
+    for (const [e, pnl] of [[storeCo(state), storePnl], [sportCo(state), sportPnl]] as const) if (e) {
       const pre = preTaxProfitOf(pnl);
       updateCredit(e, state.week, { revenue: -((pnl.revenue ?? 0) + (pnl.other_income ?? 0)), ebitda: pre + (pnl.interest ?? 0) + (pnl.depreciation ?? 0), interest: pnl.interest ?? 0, negCash: e.ledger.cash < 0, profit: profitOf(pnl) }, () => {});
     }
@@ -1120,6 +1130,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
   ensureChains(state);
+  ensureClubs(state);
   ensureLots(state);
   const reportWeek = state.week;
   recordNetWorth(state);
@@ -1136,6 +1147,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     { e: state.hotelGroup ? state.entities[state.hotelGroup.companyId] : undefined, pnl: hotelPnl, start: hotelCashStart, icon: "🏨" },
     { e: state.ai ? state.entities[state.ai.companyId] : undefined, pnl: aiPnl, start: aiCashStart, icon: "🤖" },
     { e: storeCo(state), pnl: storePnl, start: storeCashStart, icon: "🛍️" },
+    { e: sportCo(state), pnl: sportPnl, start: sportCashStart, icon: "🏟️" },
   ].filter((x): x is { e: Entity; pnl: Partial<Record<Account, Cents>>; start: Cents; icon: string } => !!x.e);
   let group: WeekReport["group"];
   if (subs.length) {

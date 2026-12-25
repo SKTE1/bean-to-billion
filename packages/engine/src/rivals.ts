@@ -1,3 +1,4 @@
+import { clubFame } from "./clubs";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
@@ -187,7 +188,7 @@ function tickBrand(state: GameState, city: CityId): void {
   const avgAw = open.reduce((a, s) => a + s.awareness, 0) / open.length;
   const priceLevel = CITIES[city].cappuccinoPrice / 4;
   const mkt = open.reduce((a, s) => a + s.marketingPerWeek, 0) / 100 / (100 * priceLevel);
-  const target = Math.min(0.92, avgAw * (1 - Math.exp(-open.length / 2.5)) + 0.12 * Math.min(1, Math.log1p(mkt) / 3) + (state.supply?.shelves?.[city] ? 0.05 : 0)); // your bags in every supermarket help a little
+  const target = Math.min(0.92, avgAw * (1 - Math.exp(-open.length / 2.5)) + 0.12 * Math.min(1, Math.log1p(mkt) / 3) + (state.supply?.shelves?.[city] ? 0.05 : 0) + clubFame(state, city)); // your bags in every supermarket help a little
   state.brand[city] = Math.round((cur + (target - cur) * 0.08) * 1000) / 1000;
 }
 

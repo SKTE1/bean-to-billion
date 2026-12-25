@@ -736,6 +736,9 @@ export interface GameState {
   /** Chains of stores: your company for them, and the three chains of every city. */
   storeGroup?: import("./stores").StoreGroup;
   chains?: Record<string, import("./stores").StoreChain>;
+  /** Sports: your company for them, and the three clubs of every city. */
+  sportGroup?: import("./clubs").SportGroup;
+  clubs?: Record<string, import("./clubs").Club>;
   /** Hotels and packages for sale, and how well the brokers know you. */
   brokers?: import("./brokers").BrokerState;
   hotels?: Record<string, Hotel>;
@@ -887,6 +890,7 @@ export type Decision =
   | { type: "takeMortgage"; amount: Cents }
   | { type: "repayMortgage"; amount: Cents }
   | import("./stores").StoreDecision
+  | import("./clubs").ClubDecision
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
   | { type: "buyHotelLand"; plotId: string }
