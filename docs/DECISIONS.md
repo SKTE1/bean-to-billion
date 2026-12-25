@@ -551,6 +551,7 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **A boss runs all of them** and may spend only what the stores earned in the past year.
 - **Your own supermarket** gives your coffee the best shelf for free, also before the city knows you well.
 - **Owners who want to sell** ask the normal price; the others 20% more. Prices from about $35M to $630M, back in 5 to 9 years in good hands. Two years of buying chains ended about as rich as two years of buying hotels.
+- **The growth officer** proposes a chain when its owner wants to sell and it pays itself back in five and a half years; approving buys it and makes tired stores new. Clubs are never proposed: they earn less, and buying one is a wish, not a plan.
 - Both new companies share their base (`sisters.ts`): starting, moving money, worth, and people who want the job.
 
 ## v0.45.0 — More for sale the more you own, running hotels, packages, and a lighter tap
