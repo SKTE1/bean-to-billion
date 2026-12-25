@@ -39,7 +39,9 @@ try {
     add("shop", "shopId", [shops.find((x) => x.status === "open"), shops.find((x) => x.status !== "open" && x.status !== "closed")]); add("restyle", "shopId", [shops.find((x) => x.status === "open")]);
     const flat = (v) => (Array.isArray(v) ? v : Object.values(v ?? {})).flat();
     add("lease", "listingId", flat(s.listings).slice(0, 1)); add("startup", "startupId", flat(s.startups?.companies ?? s.startups).slice(0, 1));
-    add("restaurant", "restaurantId", flat(s.dining?.restaurants).slice(0, 1)); add("hotel", "hotelId", flat(s.hotelGroup?.hotels).slice(0, 1)); add("building", "buildingId", flat(s.property?.buildings).slice(0, 1));
+    // One of every state: land, going up, open.
+    const oneEach = (x) => flat(x).filter((y, i, l) => l.findIndex((z) => z.status === y.status) === i);
+    add("restaurant", "restaurantId", oneEach(s.restaurants)); add("hotel", "hotelId", oneEach(s.hotels)); add("building", "buildingId", oneEach(s.buildings));
     for (const id of ["atomium", "castle_hill"]) out.push({ kind: "monument", id });
     // Sheets lie over the map; their buttons are pressed the same way.
     for (const sheet of ["networth", "money", "rich", "stats"]) out.push({ kind: "sheet", sheet });
