@@ -3,8 +3,8 @@ import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import {
   AI_MIN_VALUE, CHIEF_IDEAS, CHIEF_PAY, CHIP_LOAN_YEARS, CHIP_PART, CITIES, NEW_NAMES_WEEKS, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT,
-  aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiValue, aiWeek, apiShare, bestModel, boostStrength, buildBankBlocked, buildPay, chiefBuilds, chiefRents, chipBudget, chipNeed, datacenterCost, datacenterWeeks, dealGpus,
-  expectedScore, ownGpus, researchCost, researchLevel, researchPerWeek, revenuePerGpu, servingGpus, siteLoan, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish,
+  aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiValue, aiWeek, apiShare, bestModel, boostStrength, buildBankBlocked, buildPay, chiefBuilds, chiefRents, chipBudget, chipNeed, chipsFor, datacenterCost, datacenterWeeks, dealGpus,
+  expectedScore, idleChips, nextModel, ownGpus, researchCost, researchLevel, researchPerWeek, revenuePerGpu, servingGpus, siteLoan, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish,
   type AiFocus, type AiPatch, type CityId, type RunSize,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -40,7 +40,7 @@ export function AiLabPlace() {
     );
   }
   const set = (patch: AiPatch) => act({ type: "setAi", patch }), m = bestModel(game), w = aiWeek(game), k = a.history.at(-1), sc = a.scientist, run = a.training, tg = trainingGpus(a), cands = aiCandidates(game), fresh = a.candWeek + NEW_NAMES_WEEKS - game.week, boost = boostStrength(game);
-  const paid = a.datacenters.filter((d) => !d.works && !siteLoan(game, d.id));
+  const idle = idleChips(game), paid = a.datacenters.filter((d) => !d.works && !siteLoan(game, d.id));
   const rents = chiefRents(a), builds = chiefBuilds(a), first = sc?.name.split(" ")[0];
   const board = [...a.rivals.map((r) => ({ name: r.name, icon: r.icon, score: r.score, you: false })), ...(m ? [{ name: m.name, icon: "ai", score: m.score, you: true }] : [])].sort((x, y) => y.score - x.score), place = board.findIndex((x) => x.you) + 1;
   const offers = a.deals.filter((d) => d.status === "offer"), active = a.deals.filter((d) => d.status === "active"), bids = bidsFor(game, "ai").length, news = offers.length + bids;
@@ -67,22 +67,22 @@ export function AiLabPlace() {
             <div className="pg-run"><span>{RUNS[run.size].label} model, <Icon name={FOCUS_ICON[run.focus]} size={15} /> {FOCI[run.focus].label.toLowerCase()}</span><b>{pct(done)}</b><i><u style={{ width: `${Math.max(2, done * 100)}%` }} /></i></div>
             <Facts rows={[["Ready in", Number.isFinite(weeksToFinish(a)) ? plural(weeksToFinish(a), "week") : "never: no chips"], ["Chips at work", n(tg)], ["Expected score", `about ${expectedScore(a, run.size, run.focus, run.research).toFixed(1)}`]]} />
             {!sc && <button className="btn small ghost" onClick={() => act({ type: "cancelTraining" })}>Stop this training</button>}
-          </> : sc ? <p className="small muted">{m && a.researchPoints > 400 ? `The next model has to beat ${m.score.toFixed(1)}. That takes more chips: build a datacenter.` : `${sc.name} starts the next model as soon as there are enough ideas and chips.`}</p> : <>
-            <Picks value={size} onPick={setSize} options={RUN_IDS.map((r) => ({ id: r, label: RUNS[r].label, sub: `score ${expectedScore(a, r).toFixed(0)}` }))} />
+          </> : sc ? <NextModelCard name={first!} /> : <>
+            <Picks cols={3} value={size} onPick={setSize} options={RUN_IDS.map((r) => ({ id: r, label: RUNS[r].label, sub: `score ${expectedScore(a, r).toFixed(0)}` }))} />
             <p className="small muted">{RUNS[size].text}</p>
             <Facts rows={[["Takes", Number.isFinite(weeks) ? `about ${plural(weeks, "week")} on ${n(gpus)} chips` : "rent chips first"], ["Expected score", `about ${expectedScore(a, size).toFixed(1)}`], ["Ideas of your team in it", `${Math.round(a.researchPoints)} points`]]} />
             <button className="btn primary" disabled={!Number.isFinite(weeks)} onClick={() => act({ type: "startTraining", size })}>Train a {RUNS[size].label.toLowerCase()} model</button></>}
           <p className="tiny muted">A model gets better with more training, more ideas from your team, and every model before it.</p>
         </div>
         <div className="card"><Head icon="trophy" tone="gold">The best models in the world</Head>
-          <div className="pg-board">{board.map((r, i) => <div key={r.name} className={r.you ? "you" : ""}><span className="rank">{i + 1}</span><b><Icon name={r.icon} size={16} /> {r.name}</b><i><u style={{ width: `${Math.min(100, r.score)}%` }} /></i><em>{r.score.toFixed(1)}</em></div>)}</div>
+          <div className="pg-board">{board.map((r, i) => <div key={r.name} className={r.you ? "you" : ""}><span className="rank">{i + 1}</span><b><Icon name={r.icon} size={16} /> {r.name}</b><i><u style={{ width: `${(100 * r.score) / Math.max(100, board[0]!.score)}%` }} /></i><em>{r.score.toFixed(1)}</em></div>)}</div>
           {!m && <p className="tiny muted">Train your first model to join them and start selling.</p>}</div>
         {a.models.length > 0 && <div className="card lines">{[...a.models].reverse().slice(0, 5).map((x) => <Item key={x.id} icon="box" tone="violet" title={x.name} sub={`${weekToDate(x.week)}${x.efficiency > 1.2 ? " · cheap to run" : ""}${x.safety >= 1 ? " · extra safe" : ""}`} right={x.score.toFixed(1)} />)}</div>}
       </section>}
 
       {tab === "compute" && <section className="stack">
-        <div className="card"><Head icon="server" tone="blue" end={rents && by}>{n(totalGpus(a))} chips at work</Head>
-          {(() => { const parts = [["Training", tg, "var(--violet)"], ["Serving customers", servingGpus(a), "var(--green)"], ["For contracts", dealGpus(a), "var(--gold)"]] as const, sum = Math.max(1, parts.reduce((x, p) => x + p[1], 0)); return <><div className="sharebar">{parts.map(([t, v, c]) => <i key={t} style={{ width: `${(v / sum) * 100}%`, background: c }} />)}</div><div className="share-legend small">{parts.map(([t, v, c]) => <span key={t}><i style={{ background: c }} />{t} {n(v)}</span>)}</div></>; })()}
+        <div className="card"><Head icon="server" tone="blue" end={rents && by}>{idle ? `${n(totalGpus(a) - idle)} of ${n(totalGpus(a))}` : n(totalGpus(a))} chips at work</Head>
+          {(() => { const parts = [["Training", tg, "var(--violet)"], ["Serving customers", servingGpus(a) - idle, "var(--green)"], ["For contracts", dealGpus(a), "var(--gold)"], ...(idle ? [["Nothing to do", idle, "#a79c93"] as const] : [])] as const, sum = Math.max(1, parts.reduce((x, p) => x + p[1], 0)); return <><div className="sharebar">{parts.map(([t, v, c]) => <i key={t} style={{ width: `${(v / sum) * 100}%`, background: c }} />)}</div><div className="share-legend small">{parts.map(([t, v, c]) => <span key={t}><i style={{ background: c }} />{t} {n(v)}</span>)}</div></>; })()}
           {rents ? <><Facts rows={[["Rented", `${n(a.gpusRented)} for ${usdShort(a.gpusRented * GPU_RENT_WEEK)} a week`], !!a.lastChips && ["Last change", `${a.lastChips.to > a.lastChips.from ? "+" : "−"}${n(Math.abs(a.lastChips.to - a.lastChips.from))}, ${weekToDate(a.lastChips.week)}`], ["May spend", `${usdShort(chipBudget(game, a))} a week`]]} />
             <p className="tiny muted">{first} rents what customers and training need. Rent takes at most {Math.round(CHIP_PART * 100)}% of the sales; a new lab gets a bit to start.</p></> : <>
           <ChipAdvice />
@@ -176,15 +176,37 @@ function DatacenterPlan() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, [gpus, setGpus] = useState<number>(DC_SIZES[0]), [city, setCity] = useState<CityId>(game.startCity), [bankPays, setBank] = useState(false);
   const cost = datacenterCost(city, gpus), weeks = datacenterWeeks(gpus), bank = bankPays && !buildBankBlocked(game, buildPay(game, cost, weeks, true, CHIP_LOAN_YEARS).later), first = buildPay(game, cost, weeks, bank, CHIP_LOAN_YEARS).first;
   const mine = a.datacenters.reduce((x, d) => x + d.gpus, 0), wanted = bestModel(game) ? chipNeed(game).customers + dealGpus(a) : 0;
+  const spare = Math.max(0, mine - wanted), bigger = RUN_IDS.find((r) => chipsFor(r) > spare), full = !bigger, soon = a.datacenters.some((d) => d.works) ? "will soon own" : "own";
   return (
     <div className="card">
       <Head icon="crane" tone="gold">Build a datacenter</Head>
       <Picks value={gpus} onPick={setGpus} options={DC_SIZES.map((g) => ({ id: g, label: `${n(g)} chips`, sub: usdShort(datacenterCost(city, g)) }))} />
       <div className="chips pg-chips">{game.cities.map((c) => <button key={c} className={city === c ? "on" : ""} onClick={() => setCity(c)}>{CITIES[c].name}</button>)}</div>
       <Facts rows={[["Ready in", plural(weeks, "week")], ["To run them", `${usdShort(gpus * GPU_OWN_RUN)} a week`], ["The same chips rented", `${usdShort(gpus * GPU_RENT_WEEK)} a week`]]} />
-      {mine >= wanted && <p className="small muted">Your customers need {n(wanted)} chips, and you {a.datacenters.some((d) => d.works) ? "will soon own" : "own"} {n(mine)}. More chips help you train better models.</p>}
+      {mine >= wanted && <p className={`small ${full ? "neg" : "muted"}`}>{full
+        ? `Better not: you ${soon} ${n(mine)} chips. That is enough for all your customers and the biggest model there is, so new ones would stand idle.`
+        : `Your customers need ${n(wanted)} chips, and you ${soon} ${n(mine)}. The rest trains new models: ${bigger ? `a ${RUNS[bigger].label.toLowerCase()} one takes ${n(chipsFor(bigger))} chips half a year.` : "with more of them it goes faster."}`}</p>}
       <PayPlan total={cost} weeks={weeks} bank={bank} onBank={setBank} lend={CHIP_LOAN_YEARS} open="Once it runs" />
       <button className="btn primary" disabled={groupMoney(game) < first} onClick={() => act({ type: "buildDatacenter", city, gpus, ...(bank ? { bank } : {}) })}>Build it: {usdShort(first)} now</button>
     </div>
+  );
+}
+
+const LADDER = { no: ["check", "green"], money: ["wallet", "gold"], ideas: ["bulb", "violet"] } as const;
+/** While nothing trains and a chief runs the lab: what the next model would be, and what it waits for. */
+function NextModelCard({ name }: { name: string }) {
+  const game = useApp((s) => s.game)!, x = nextModel(game), ideas = game.ai!.researchPoints;
+  if (!x) return <p className="small muted">{name} starts your first model as soon as there are enough chips.</p>;
+  const [icon, tone] = LADDER[x.waits], label = (r: RunSize) => RUNS[r].label.toLowerCase();
+  return (
+    <>
+      <div className="facts">
+        <div className="fact"><small>Your best model</small><b>{x.beat.toFixed(1)}</b><small>to beat</small></div>
+        <div className="fact"><small>The next one</small><b className={x.score > x.beat + 1 ? "pos" : "neg"}>{x.score.toFixed(1)}</b><small>{label(x.size)}, now</small></div>
+        <div className="fact"><small>Ideas</small><b>{Math.round(ideas)}</b><small>+{Math.round(researchPerWeek(game.ai!))} a week</small></div>
+      </div>
+      <Item icon={icon} tone={tone} title={x.waits === "no" ? `${name} starts it next week` : x.waits === "money" ? "Waiting for money" : x.weeks ? `More ideas first, about ${plural(x.weeks, "week")}` : "Your team is at its limit"}
+        sub={x.waits === "no" ? `A ${label(x.size)} model, the biggest your chips can train` : x.waits === "money" ? "It starts as soon as your group has enough for the weekly bills" : x.bigger ? `Or go bigger: with ${n(x.bigger.chips)} chips free for training, a ${label(x.bigger.size)} model scores about ${x.bigger.score.toFixed(0)}` : "This is the biggest model there is. More chips do not help now"} />
+    </>
   );
 }

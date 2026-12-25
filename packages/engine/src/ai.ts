@@ -15,7 +15,7 @@ type Pnl = Partial<Record<Account, Cents>>;
 // ───────────────────────── Types ─────────────────────────
 
 export type AiFocus = "scale" | "reasoning" | "efficiency" | "safety";
-export type RunSize = "small" | "medium" | "large" | "frontier";
+export type RunSize = "small" | "medium" | "large" | "frontier" | "giant" | "record";
 
 export interface Researcher { id: string; name: string; skill: number; salaryWeek: Cents; specialty: AiFocus; star?: boolean }
 export interface AiModel { id: string; name: string; score: number; week: number; efficiency: number; safety: number }
@@ -71,7 +71,9 @@ export const RUNS: Record<RunSize, { label: string; gpuWeeks: number; text: stri
   small: { label: "Small", gpuWeeks: 5_000, text: "A quick update: cheap, a modest model." },
   medium: { label: "Medium", gpuWeeks: 20_000, text: "A solid model for everyday tasks." },
   large: { label: "Large", gpuWeeks: 60_000, text: "Competes with the big labs' mid-range." },
-  frontier: { label: "Frontier", gpuWeeks: 200_000, text: "Aims for the top of the leaderboard. Months of your whole fleet." },
+  frontier: { label: "Frontier", gpuWeeks: 200_000, text: "A top model while the market is young. Months of a big fleet." },
+  giant: { label: "Giant", gpuWeeks: 700_000, text: "For labs with tens of thousands of chips of their own." },
+  record: { label: "Record", gpuWeeks: 2_000_000, text: "The biggest there is. Takes a fleet of 80,000 chips half a year." },
 };
 export const RUN_IDS = Object.keys(RUNS) as RunSize[];
 
@@ -322,14 +324,22 @@ export const datacenterWeeks = (gpus: number) => (gpus >= 25000 ? 28 : gpus >= 8
 
 // ───────────────────────── Training ─────────────────────────
 
+/** The chance a week that a rival behind you comes with a better model; ahead of you it is 1.2%. */
+const RIVAL_HURRY = 0.035;
+
 /** The benchmark score a run would give (before luck). */
 export function expectedScore(a: AiState, size: RunSize, focus = a.focus, research = a.researchPoints): number {
   const gw = RUNS[size].gpuWeeks * (focus === "scale" ? 1.35 : 1);
   const base = 30 + 16 * Math.log10(gw / 500);
-  const res = Math.min(14, Math.sqrt(research) * (focus === "reasoning" ? 1.0 : 0.7));
-  const gen = Math.min(9, a.models.length * 1.5);
+  // The first ideas count most; after that every four times as many still add three points.
+  const x = Math.sqrt(research) * (focus === "reasoning" ? 1.0 : 0.7), res = x <= FULL_IDEAS ? x : FULL_IDEAS + 3 * Math.log2(x / FULL_IDEAS);
+  // You learn from every model; later on only from one that beat all those before it, so small quick models teach nothing new.
+  const gen = Math.min(9, a.models.length * 1.5) + Math.max(0, records(a) - 6) * RECORD_STEP;
   return Math.round((base + res + gen) * 10) / 10;
 }
+const FULL_IDEAS = 14, RECORD_STEP = 1;
+/** How many of your models were the best you had. */
+const records = (a: AiState): number => { let best = 0, k = 0; for (const m of a.models) if (m.score > best) { best = m.score; k++; } return k; };
 
 export function startTraining(s: GameState, size: RunSize, say: Say): string | null {
   const a = s.ai;
@@ -362,9 +372,11 @@ export function apiShare(s: GameState, score = bestModel(s)?.score ?? 0, price =
   const a = s.ai;
   if (!a || score <= 0) return 0;
   const w = (x: number) => Math.exp(x / 7);
-  const mine = w(score) / Math.pow(price, 1.6);
-  const total = mine + a.rivals.reduce((t, r) => t + w(r.score), 0);
-  return mine / total;
+  const others = a.rivals.reduce((t, r) => t + w(r.score), 0), even = w(score) / (w(score) + others);
+  // A low price brings a small lab customers. A big one pulls the rivals along: they lower theirs too, and it wins less and less.
+  const pull = price < 1 ? 1.6 * (1 - clamp((even - 0.1) / 0.3, 0, 1)) : 1.6;
+  const mine = w(score) / Math.pow(price, pull);
+  return mine / (mine + others);
 }
 
 /** API revenue one serving GPU can carry in a week. */
@@ -456,8 +468,10 @@ function runChips(s: GameState, a: AiState, say: Say): void {
   const customers = up(chipNeed(s).customers * (1.02 + 0.4 * (1 - sc.skill))); // a weaker chief rents too many
   // Chips for training: only for a run that goes on, or for one that would beat the best model.
   const early = !!m && m.score < Math.max(...a.rivals.map((r) => r.score)) - 20; // far behind, the next model matters more than the customers of today
-  const room = Math.max((m ? (early ? 0.6 : 0.35) : 1) * most, most - customers), run = a.training ? RUNS[a.training.size] : biggestRun(a, room, m?.score ?? 0);
-  const training = run ? Math.min(Math.floor(room / 100) * 100, up(run.gpuWeeks / FASTEST_RUN)) : 0, serving = Math.min(customers, most - training);
+  const room = Math.max((m ? (early ? 0.6 : 0.35) : 1) * most, most - customers), free = Math.max(0, own - customers), run = a.training ? RUNS[a.training.size] : biggestRun(a, room, m?.score ?? 0, free);
+  // A very big run goes on your own chips if they manage it in a year: renting tens of thousands to be a bit sooner costs more than it brings.
+  const alone = !!run && run.gpuWeeks > RUNS.frontier.gpuWeeks && free * OWN_RUN_WEEKS >= run.gpuWeeks;
+  const training = run ? Math.min(Math.floor((alone ? free : room) / 100) * 100, up(run.gpuWeeks / FASTEST_RUN)) : 0, serving = Math.min(customers, most - training);
   const from = a.gpusRented, to = clamp(up(Math.max(0, training + serving - own) + deals), 0, 100_000);
   if (to > from && !mayManagersSpend(s, (to - from) * GPU_RENT_WEEK * 12)) return;
   if (training) a.trainShare = Math.min(1, Math.ceil((training / Math.max(1, to + ownGpus(a) - dealGpus(a))) * 100) / 100);
@@ -466,8 +480,41 @@ function runChips(s: GameState, a: AiState, say: Say): void {
   a.lastChips = { week: s.week, from, to };
   if (Math.abs(to - from) >= Math.max(500, from / 4)) say(`🖥️ ${sc.name} rents ${to.toLocaleString("en-US")} chips now (it was ${from.toLocaleString("en-US")}).`, "neutral");
 }
-/** The biggest run these chips finish in half a year that would beat the best model. */
-const biggestRun = (a: AiState, gpus: number, best: number) => { const id = gpus > 0 ? [...RUN_IDS].reverse().find((r) => RUNS[r].gpuWeeks / gpus <= 26 && expectedScore(a, r) > best + 1) : undefined; return id && { ...RUNS[id], id }; };
+/** A run may take half a year, and a very big one a year on chips of your own. */
+const RUN_WEEKS = 26, OWN_RUN_WEEKS = 52;
+const fits = (r: RunSize, gpus: number, mine: number) => gpus > 0 && (RUNS[r].gpuWeeks <= gpus * RUN_WEEKS || (RUNS[r].gpuWeeks > RUNS.frontier.gpuWeeks && RUNS[r].gpuWeeks <= mine * OWN_RUN_WEEKS));
+/** The biggest run these chips finish in time that would beat the best model. */
+const biggestRun = (a: AiState, gpus: number, best: number, mine = 0) => { const id = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine) && expectedScore(a, r) > best + 1); return id && { ...RUNS[id], id }; };
+
+export interface NextModel {
+  /** The biggest model the chips can train now, what it would score, and what it has to beat. */
+  size: RunSize; score: number; beat: number;
+  /** Why it does not start yet: nothing (it starts next week), not enough money, or it would not be better. */
+  waits: "no" | "money" | "ideas";
+  /** Weeks until the team has ideas enough, if that is within three years. */
+  weeks?: number;
+  /** The first bigger model that would be better, and the chips of your own it takes. */
+  bigger?: { size: RunSize; chips: number; score: number };
+}
+/** What stands between the lab and its next model, while nothing trains. */
+export function nextModel(s: GameState): NextModel | null {
+  const a = s.ai, m = a && bestModel(s);
+  if (!a || !m || a.training) return null;
+  const all = totalGpus(a) - dealGpus(a), mine = Math.max(0, ownGpus(a) - dealGpus(a) - chipNeed(s).customers), gpus = Math.max(mine, Math.floor(all * a.trainShare));
+  const size = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine)) ?? "small", score = expectedScore(a, size), beat = m.score, good = (r: RunSize, ideas = a.researchPoints) => expectedScore(a, r, a.focus, ideas) > beat + 1;
+  if (RUN_IDS.some((r) => fits(r, gpus, mine) && good(r))) return { size, score, beat, waits: mayManagersSpend(s, aiWeeklyCosts(s) * 6) ? "no" : "money" };
+  const perWeek = researchPerWeek(a), weeks = Array.from({ length: 156 }, (_, i) => i + 1).find((w) => good(size, a.researchPoints + w * perWeek)), next = RUN_IDS.slice(RUN_IDS.indexOf(size) + 1).find((r) => good(r));
+  return { size, score, beat, waits: "ideas", weeks, bigger: next && { size: next, chips: chipsFor(next), score: expectedScore(a, next) } };
+}
+/** Chips that finish a run in half a year. */
+export const chipsFor = (r: RunSize): number => Math.ceil(RUNS[r].gpuWeeks / RUN_WEEKS / 100) * 100;
+/** Chips that have nothing to do: no customer asks for them, and nothing trains. */
+export function idleChips(s: GameState): number {
+  const a = s.ai;
+  if (!a || !bestModel(s)) return 0;
+  const idle = servingGpus(a) - chipNeed(s).customers;
+  return idle >= Math.max(200, totalGpus(a) * 0.05) ? idle : 0;
+}
 
 function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   const sc = a.scientist;
@@ -483,7 +530,7 @@ function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   // Training: the biggest run the fleet can finish in about half a year, if cash allows.
   if (!a.training) {
     const gpus = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare);
-    const size = biggestRun(a, gpus, best)?.id;
+    const size = biggestRun(a, gpus, best, Math.min(gpus, ownGpus(a) - dealGpus(a)))?.id;
     if (size && mayManagersSpend(s, aiWeeklyCosts(s) * 6)) {
       startTraining(s, size, () => {});
       say(`🧪 ${sc.name} (Chief Scientist) started a ${RUNS[size].label.toLowerCase()} training run.`, "neutral");
@@ -516,9 +563,10 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
   const e = aiCo(s);
   const pnl: Pnl = {};
   if (!a || !e) return pnl;
-  // Rivals keep improving, with the odd big release.
+  // Rivals keep improving, with the odd big release. Those behind you hurry: staying ahead takes new models.
+  const lead = bestModel(s)?.score ?? 0;
   for (const r of a.rivals) {
-    r.score = Math.round((r.score + 0.025 + (rng.chance(0.012) ? rng.range(1.5, 3.5) : 0)) * 10) / 10;
+    r.score = Math.round((r.score + 0.025 + (rng.chance(r.score < lead ? RIVAL_HURRY : 0.012) ? rng.range(1.5, 3.5) : 0)) * 10) / 10;
   }
   runChips(s, a, say);
   runScientist(s, a, e, say);
@@ -598,6 +646,7 @@ export function answerDeal(s: GameState, dealId: string, accept: boolean, say: S
 /**
  * What the lab is worth: a year of sales × a multiple that grows with your model's rank, at least its assets.
  * Sales bought with too many chips count for less: never more than 20 years of profit after tax, or twice the sales.
+ * Your own chips have to be replaced one day, so what they lose in worth counts as a cost too.
  */
 export function aiValue(s: GameState): Cents {
   const e = aiCo(s);
@@ -609,8 +658,9 @@ export function aiValue(s: GameState): Cents {
   const m = bestModel(s);
   const top = Math.max(...a.rivals.map((r) => r.score));
   const mult = m ? clamp(3.5 + (m.score - top + 10) * 0.35, 2, 8) : 3;
+  const wear = a.datacenters.reduce((x, d) => x + (d.status === "online" ? d.cost / OWN_DEPRECIATION_WEEKS : 0), 0);
   const run = (a.history.slice(-8).reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, Math.min(8, a.history.length))) * 52;
-  const profit = (run - (researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN) * 52) * 0.75;
+  const profit = (run - (researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN + wear) * 52) * 0.75;
   const ev = Math.max(assets, t.weeks >= 4 ? Math.min(run * mult, Math.max(run * 2, profit * 20)) : 0);
   return Math.max(0, ev - debtOf(e) + Math.max(0, l.cash));
 }
