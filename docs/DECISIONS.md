@@ -534,6 +534,10 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.38.1 — The second factory on the map
+- The roastery was only on the map in the city where it was built. After moving the head office there was none to be found there. The head office city now always has one: "Second factory to buy", and "Your second factory" once you have it. It opens the Supply page.
+- The best step for the roastery stands at the top of the Supply page and takes you to its button.
+
 ## v0.38.0 — A roastery that can grow on
 - A company with a full Coffee factory and ten supermarkets got ten urgent calls to "make the roastery bigger" while that was no longer possible, and all ten supermarkets would have stopped in the same week.
 - Two more sizes: **Two factories** (40,000 kg, $2.6M) and **Coffee campus** (75,000 kg, $6.5M). Farms for sale grow with them.

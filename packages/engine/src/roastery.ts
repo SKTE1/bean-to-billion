@@ -27,6 +27,8 @@ export const ROAST_SIZE: (Level & { kg: number; /** Energy, bags and work per ki
   { name: "Two factories", cost: 2_600_000, week: 22_000, kg: 40_000, perKg: 0.62 },
   { name: "Coffee campus", cost: 6_500_000, week: 34_000, kg: 75_000, perKg: 0.54 },
 ];
+/** From this size on there are two factories. */
+export const SECOND_FACTORY = 6;
 export const ROAST_TASTE: (Level & { /** Added to the coffee quality (0..1) of a café that gets all its beans from you. */ quality: number })[] = [
   { name: "Standard roast", cost: 0, week: 0, quality: 0 },
   { name: "Master roaster", cost: 40_000, week: 1_100, quality: 0.015 },
