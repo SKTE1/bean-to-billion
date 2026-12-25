@@ -1,3 +1,4 @@
+import { watchSiteLoans } from "./buildPay";
 import { loanPayment } from "./credit";
 import { RATE_AREA, WORLD_BETA, countryOf, rateMove, rateTarget } from "./economy";
 import { stakeCap, yourStake, type ListedCo } from "./exchange";
@@ -101,7 +102,7 @@ export const MOVE_FEE = 0.005;
 export const OWNER_COVENANT = 3;
 
 export const bankCo = (s: GameState): ListedCo | undefined => Object.values(s.exchange?.companies ?? {}).find((c) => c.ticker === "ASHB");
-const bankStake = (s: GameState) => { const c = bankCo(s); return c ? yourStake(s, c) : 0; };
+export const bankStake = (s: GameState) => { const c = bankCo(s); return c ? yourStake(s, c) : 0; };
 export function bankStep(s: GameState): (typeof OWN_BANK_STEPS)[number] | null {
   const x = bankStake(s) + 1e-9;
   return [...OWN_BANK_STEPS].reverse().find((t) => x >= t.stake) ?? null;
@@ -113,11 +114,14 @@ const groupCos = (s: GameState): Entity[] => Object.values(s.entities).filter((e
 /** What your companies owe: loans, mortgages and used credit lines. */
 export const groupDebt = (s: GameState): Cents => groupCos(s).reduce((a, e) => a + e.loans.reduce((x, l) => x + l.balance, 0) + (e.creditLine?.drawn ?? 0), 0);
 
+/** The same without what you owe your builders: only a bank asks interest. */
+const bankDebt = (s: GameState): Cents => groupDebt(s) - groupCos(s).reduce((a, e) => a + e.loans.reduce((x, l) => x + (l.builder ? l.balance : 0), 0), 0);
+
 /** Where you stand with your own bank, and what the next step brings. */
 export function ownBank(s: GameState) {
   const co = bankCo(s);
   if (!co || !s.banking) return null;
-  const stake = bankStake(s), step = bankStep(s), next = OWN_BANK_STEPS.find((t) => stake + 1e-9 < t.stake) ?? null, debt = groupDebt(s);
+  const stake = bankStake(s), step = bankStep(s), next = OWN_BANK_STEPS.find((t) => stake + 1e-9 < t.stake) ?? null, debt = bankDebt(s);
   const yearly = (t: { cut: number; audit: Cents }) => mulRate(debt, t.cut) - t.audit * 52;
   return {
     co, stake, step, next, debt, on: s.banking.own.on, since: s.banking.own.since, saved: s.banking.own.saved, costs: s.banking.own.costs,
@@ -133,6 +137,7 @@ function syncLoans(s: GameState): void {
   const cut = ownBankCut(s);
   for (const e of groupCos(s)) {
     for (const l of e.loans) {
+      if (l.builder) continue;
       const had = l.bankCut ?? 0;
       if (had === cut) continue;
       l.annualRate = Math.max(0.005, Math.round((l.annualRate + had - cut) * 1e6) / 1e6);
@@ -151,7 +156,7 @@ export function applyBank(s: GameState, d: BankDecision, say: Say): string | nul
     const step = bankStep(s);
     if (!step) return `You need at least ${OWN_BANK_STEPS[0].stake * 100}% of ${co.name}.`;
     if (me.credit && me.credit.covenant.status !== "ok") return "Not while a loan covenant is broken.";
-    const fee = mulRate(groupDebt(s), MOVE_FEE);
+    const fee = mulRate(bankDebt(s), MOVE_FEE);
     if (me.ledger.cash < fee) return "Not enough cash for the costs of moving your loans.";
     if (fee > 0) expense(me, "fees", fee);
     b.own = { ...b.own, on: true, since: s.week };
@@ -167,6 +172,7 @@ export function applyBank(s: GameState, d: BankDecision, say: Say): string | nul
 /** Every week: the supervisor's audits, and the discount goes when your stake gets too small. */
 export function runBanking(s: GameState, c: FeatureCtx): void {
   const b = s.banking, me = s.entities[s.mainCompanyId];
+  watchSiteLoans(s, c.say);
   if (!b?.own.on || !me) return;
   const step = bankStep(s);
   if (!step) {

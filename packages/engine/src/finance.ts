@@ -147,6 +147,7 @@ export function takeLoan(state: GameState, entity: Entity, amount: Cents, years:
 export function serviceLoans(entity: Entity, weekPnl: Partial<Record<Account, Cents>>): void {
   for (const loan of entity.loans) {
     if (loan.balance <= 0) continue;
+    if (loan.fresh) { delete loan.fresh; continue; }
     const interest = mulRate(loan.balance, (loan.annualRate + (loan.penalty ?? 0)) / 52);
     let principalPart = Math.min(loan.balance, loan.weeklyPayment - interest);
     if (loan.weeksLeft <= 1) principalPart = loan.balance;

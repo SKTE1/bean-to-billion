@@ -1,3 +1,4 @@
+import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
 import { closeMoneyWeek, moneyFromBefore, moneyLog, rememberDeed } from "./moneyLog";
 import { cents, mulRate, type Cents } from "./money";
 import { valuation } from "./ownership";
@@ -384,6 +385,7 @@ export function migrateState(s: GameState): GameState {
   }
   if (s.schemaVersion === 40) { if (s.hotelGroup) s.hotelsUpWeek = s.week; s.schemaVersion = 41; }
   if (s.schemaVersion === 41) { moneyFromBefore(s); s.schemaVersion = 42; }
+  if (s.schemaVersion === 42) { speedUpWorks(s); s.schemaVersion = 43; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -651,6 +653,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "foundProperty": { const err = foundProperty(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "property", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundProperty": { const err = fundProperty(state, d.amount); if (err) warn(err); return; }
     case "buyLand": { const err = buyLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "bankSite": { const err = bankSite(state, d.siteId, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "repaySiteLoan": { const err = repaySiteLoan(state, d.siteId, d.amount); if (err) warn(err); return; }
     case "develop": { const err = develop(state, d.buildingId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyBuilding": { const err = buyBuilding(state, d.listingId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyPremises": { const err = buyPremises(state, d.kind, d.id, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
@@ -1150,16 +1154,23 @@ function cashBridge(prev: Pick<GameState, "entities" | "mainCompanyId">, compani
   const moved = (list: readonly Entity[], ...ks: Account[]) => list.reduce((t, e) => t + ks.reduce((q, k) => q + e.ledger[k] - (prev.entities[e.id]?.ledger[k] ?? 0), 0), 0);
   const d = (...ks: Account[]) => moved(companies, ...ks), builds = companies.filter((e) => BUILDERS_FOR.includes(e.sector)), others = companies.filter((e) => !builds.includes(e));
   const vat = -d("vat_payable");
+  // What is left to pay on the day a building opens becomes a debt: that money never comes past your balance. And paying the builders off is still building.
+  let direct = 0, builders = 0;
+  for (const e of companies) {
+    const before = prev.entities[e.id]?.loans ?? [];
+    for (const l of e.loans) if (l.site && !before.some((x) => x.id === l.id)) { direct += l.principal; if (l.builder) builders += l.principal - l.balance; }
+    for (const l of before) if (l.builder) builders += l.balance - (e.loans.find((x) => x.id === l.id)?.balance ?? 0);
+  }
   const lines: ReportLine[] = [
     { label: "Result this week", amount: profit },
     { label: "Depreciation (costs no cash)", amount: -d("accum_depreciation") },
     { label: vat >= 0 ? "Sales tax still to pay" : "Sales tax paid to the tax office", amount: vat },
     { label: "Stock bought vs stock used", amount: -d("inventory") },
-    { label: "Buildings you build or buy", amount: -moved(builds, "fixed_assets") },
+    { label: "Buildings you build or buy", amount: direct - builders - moved(builds, "fixed_assets") },
     { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") },
     { label: "Shares and startups", amount: -d("investments") - moved(companies.slice(1), "equity_capital") },
     { label: "Your own shares", amount: companies[0]?.id === prev.mainCompanyId ? -moved(companies.slice(0, 1), "equity_capital") : 0 },
-    { label: "Loans and credit line", amount: -d("loans", "credit_line") },
+    { label: "Loans and credit line", amount: builders - direct - d("loans", "credit_line") },
   ];
   const cash = d("cash");
   const other = cash - lines.reduce((t, l) => t + l.amount, 0);

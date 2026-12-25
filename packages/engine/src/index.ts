@@ -62,3 +62,4 @@ export * from "./refit";
 export * from "./banking";
 export * from "./digest";
 export * from "./features";
+export * from "./buildPay";

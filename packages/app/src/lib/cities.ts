@@ -30,7 +30,7 @@ export function cityFacts(game: GameState, id: CityId): CityFacts {
   const years = Math.max(4, valuation(game).multiple);
   const place = (x: { capex: Cents; depreciated: Cents; history: readonly { profit: Cents }[] }) => Math.max(0, x.capex - x.depreciated, year(x.history) * years);
   const value = [...shops, ...rest].reduce((a, x) => a + place(x), 0) + builds.reduce((a, b) => a + buildingValue(game, b), 0) + sights.reduce((a, o) => a + concessionValue(o), 0)
-    + hotels.reduce((a, h) => a + Math.max(0, h.landCost + h.buildCost - (h.works?.toPay ?? 0) - h.depreciated, year(h.history) * 9), 0);
+    + hotels.reduce((a, h) => a + Math.max(0, h.landCost + h.buildCost - (h.works?.toPay ?? 0) - (h.works?.later ?? 0) - h.depreciated, year(h.history) * 9), 0);
   const profit = [...shops, ...rest, ...hotels].reduce((a, x) => a + last(x.history, (k: { profit: Cents }) => k.profit), 0)
     + builds.reduce((a, b) => a + last(b.history, (k: { noi: Cents }) => k.noi), 0) + sights.reduce((a, o) => a + last(o.history, (k: { result: Cents }) => k.result), 0);
   const gap = gapOf(game, id);

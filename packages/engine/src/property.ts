@@ -1,3 +1,4 @@
+import { buildBankBlocked, buildPay, openSite, repaySiteLoan } from "./buildPay";
 import { noteMoney } from "./moneyNotes";
 import { isHotelLand } from "./market";
 import { START_NEED, groupMoney, groupCovers } from "./groupCash";
@@ -53,7 +54,7 @@ export interface Building {
   landCost: Cents;
   buildCost: Cents;
   /** Construction or renovation still to pay, and weeks to go. */
-  works: { kind: "build" | "renovate"; weeksLeft: number; toPay: Cents; perWeek: Cents; what: string; /** The group could not pay last week, so the builders wait. */ paused?: boolean } | null;
+  works: { kind: "build" | "renovate"; weeksLeft: number; toPay: Cents; perWeek: Cents; what: string; /** What is left on the day it opens, and whether the bank pays that; see `buildPay`. */ later?: Cents; bank?: boolean; /** The group could not pay last week, so the builders wait. */ paused?: boolean } | null;
   completedWeek: number | null;
   depreciated: Cents;
   /** For premises: the café or restaurant inside. */
@@ -244,7 +245,7 @@ export function designCost(city: CityId, landM2: number, d: Design) {
   const soft = Math.round(hard * 0.18);
   const mods = d.modules.reduce((a, m) => a + moduleCost(city, m, m2), 0);
   const total = hard + soft + mods;
-  const weeks = 30 + d.floors * 3 + (d.tier - 1) * 4 + (d.kind === "mall" ? 8 : 0);
+  const weeks = Math.round((30 + d.floors * 3 + (d.tier - 1) * 4 + (d.kind === "mall" ? 8 : 0)) / 2);
   return { gfa, m2, hard, soft, modules: mods, total, weeks };
 }
 
@@ -253,7 +254,7 @@ export function designCost(city: CityId, landM2: number, d: Design) {
  * depreciation, tax, profit), how long it takes to pay back, and the
  * cumulative cash over 12 years: building, letting up, then running.
  */
-export function designForecast(s: GameState, plot: { city: CityId; districtId: string; lot?: string; sizeM2: number; price?: Cents }, d: Design) {
+export function designForecast(s: GameState, plot: { city: CityId; districtId: string; lot?: string; sizeM2: number; price?: Cents }, d: Design, bank = false) {
   const cost = designCost(plot.city, plot.sizeM2, d);
   const layout = d.layout ?? layoutOf({ kind: d.kind, layout: undefined })!;
   const b = { ...blank(), city: plot.city, districtId: plot.districtId, lot: plot.lot, kind: d.kind, tier: d.tier, modules: d.modules, layout, floors: d.floors, m2: cost.m2, buildCost: cost.total, landCost: plot.price ?? 0, rentLevel: 1, agent: true } as Building;
@@ -269,11 +270,12 @@ export function designForecast(s: GameState, plot: { city: CityId; districtId: s
   const invest = cost.total + (plot.price ?? 0);
   // Cash, quarter by quarter: building costs (a fifth up front), then letting up with the agent.
   const curve: number[] = [];
+  const pay = buildPay(s, cost.total, cost.weeks, bank);
   let cash = -(plot.price ?? 0), o = 0.05;
   for (let w = 0; w < 52 * 12; w++) {
-    if (w === 0) cash -= Math.round(cost.total * 0.2);
-    if (w < cost.weeks) cash -= Math.round((cost.total * 0.8) / cost.weeks);
-    else { o = Math.min(occ, o + 0.06); cash += (potential / 52) * o - costs / 52 - Math.max(0, ((potential / 52) * o - costs / 52 - dep / 52) * CITIES[plot.city].corporateTax); }
+    if (w === 0) cash -= pay.first;
+    if (w < cost.weeks) cash -= Math.round(pay.during / cost.weeks);
+    else { if (w < cost.weeks + pay.backWeeks) cash -= pay.backPerWeek; o = Math.min(occ, o + 0.06); cash += (potential / 52) * o - costs / 52 - Math.max(0, ((potential / 52) * o - costs / 52 - dep / 52) * CITIES[plot.city].corporateTax); }
     if (w % 13 === 12) curve.push(Math.round(cash));
   }
   const paybackYears = noi - tax > 0 ? invest / (noi - tax) : Infinity;
@@ -324,7 +326,7 @@ function yearlyCosts(b: Building, potentialYear: number): number {
  */
 export function buildingValue(s: GameState, b: Building): Cents {
   if (b.status === "sold") return 0;
-  const cost = b.landCost + b.buildCost - (b.works?.toPay ?? 0);
+  const cost = b.landCost + b.buildCost - (b.works ? b.works.toPay + (b.works.later ?? 0) : 0);
   if (b.status === "land" || b.status === "building" || b.completedWeek === null) return Math.max(0, cost);
   const h = b.history.slice(-52);
   if (b.status !== "premises" && (s.week - b.completedWeek < 26 || h.length < 13)) return cost;
@@ -418,21 +420,21 @@ export function buyLand(s: GameState, plotId: string, say: Say): string | null {
   return null;
 }
 
-/** Start building on owned land. A fifth is paid up front, the rest week by week. */
-export function develop(s: GameState, buildingId: string, d: Design & { name?: string }, say: Say): string | null {
+/** Start building on owned land. A fifth is paid up front; see `buildPay` for the rest. */
+export function develop(s: GameState, buildingId: string, d: Design & { name?: string; bank?: boolean }, say: Say): string | null {
   const e = propertyCo(s);
   const b = s.buildings?.[buildingId];
   if (!e || !b || b.status !== "land") return "You don't own this plot.";
   if (d.floors < 1 || d.floors > KINDS[d.kind].maxFloors) return `${KINDS[d.kind].label}: 1 to ${KINDS[d.kind].maxFloors} floors.`;
   if (d.modules.some((m) => !KINDS[d.kind].modules.includes(m))) return "That option isn't available for this kind of building.";
   if (d.kind !== "mall" && d.floors > 4 && !d.modules.includes("lift")) return "Buildings over 4 floors need lifts.";
-  const c = designCost(b.city, b.landM2, d);
-  const first = Math.round(c.total * 0.2);
+  const c = designCost(b.city, b.landM2, d), { first, during, perWeek, later } = buildPay(s, c.total, c.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
+  if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(c.total)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
   Object.assign(b, {
     status: "building", kind: d.kind, tier: d.tier, floors: d.floors, m2: c.m2, modules: [...d.modules], layout: d.layout ?? layoutOf({ kind: d.kind, layout: undefined })!, name: d.name?.trim() || b.name,
-    buildCost: c.total, works: { kind: "build", weeksLeft: c.weeks, toPay: c.total - first, perWeek: Math.ceil((c.total - first) / c.weeks), what: `${KINDS[d.kind].label}` },
+    buildCost: c.total, works: { kind: "build", weeksLeft: c.weeks, toPay: during, perWeek, what: `${KINDS[d.kind].label}`, later, ...(d.bank ? { bank: true } : {}) },
   });
   say(`🏗️ Building starts at ${b.address}: ${TIERS[d.tier].label.toLowerCase()} ${KINDS[d.kind].label.toLowerCase()}, ${d.floors} floors, ready in about ${c.weeks} weeks.`, "good");
   return null;
@@ -676,7 +678,8 @@ function finishWorks(s: GameState, b: Building, say: Say): void {
     b.status = "let";
     b.completedWeek = s.week;
     b.occupancy = 0.05;
-    say(`🎉 ${b.name} is finished: ${b.m2.toLocaleString("en-US")} m² of ${KINDS[b.kind as BuildingKind].label.toLowerCase()} to let.`, "good");
+    const e = propertyCo(s), rest = e ? openSite(s, e, b.id, w) : "";
+    say(`🎉 ${b.name} is finished: ${b.m2.toLocaleString("en-US")} m² of ${KINDS[b.kind as BuildingKind].label.toLowerCase()} to let.${rest}`, "good");
     return;
   }
   if (w.what.startsWith("module:")) b.modules.push(w.what.slice(7) as ModuleId);
@@ -695,12 +698,14 @@ function sale(s: GameState, e: Entity, b: Building, pnl: Pnl, rng: Rng, say: Say
   const gain = price - fees - (book - accum);
   post(e, [["cash", price - fees], ["fixed_assets", -book], ["accum_depreciation", accum], ["other_income", -gain]], pnl);
   noteMoney(s, `${b.name} is sold`, price - fees, { gain, line: "Buildings you build or buy" });
-  // Mortgage on it (its share of the secured debt) is paid off from the sale.
-  const sec = securedDebt(e);
+  // Its own loan goes first, then its share of the mortgages: paid off from the sale.
+  const own = e.loans.find((l) => l.site === b.id);
+  if (own) repaySiteLoan(s, b.id, Math.min(own.balance, Math.max(0, e.ledger.cash)));
+  const mortgages = e.loans.filter((x) => x.secured && !x.site), sec = mortgages.reduce((a, l) => a + l.balance, 0);
   if (sec > 0) {
     const totalV = buildings(s).filter((x) => x.status === "let" || x.status === "premises").reduce((a, x) => a + buildingValue(s, x), 0) || 1;
     let payoff = Math.min(sec, Math.round((sec * value) / totalV), e.ledger.cash);
-    for (const l of e.loans.filter((x) => x.secured)) {
+    for (const l of mortgages) {
       const p = Math.min(payoff, l.balance);
       if (p <= 0) break;
       post(e, [["loans", p], ["cash", -p]]);

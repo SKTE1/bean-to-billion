@@ -63,7 +63,7 @@ export function FinanceTab() {
       </Section>
 
       {co.loans.length > 0 && <Section title="Loans" note={usd0(co.loans.reduce((a, x) => a + x.balance, 0))} i={5}>
-        <div className="wr-card">{co.loans.map((x) => <div key={x.id} className="wr-row"><Icon name="bank" size={24} /><span className="wr-mid"><b>{usd0(x.balance)} at {(x.annualRate * 100).toFixed(1)}%</b><small>{weeks(x.weeksLeft)} left</small></span><span className="wr-side"><b>{usd(x.weeklyPayment)}</b><small>a week</small></span></div>)}</div>
+        <div className="wr-card">{co.loans.map((x) => <div key={x.id} className="wr-row"><Icon name="bank" size={24} /><span className="wr-mid"><b>{x.builder ? `${usd0(x.balance)} to the builders` : `${usd0(x.balance)} at ${(x.annualRate * 100).toFixed(1)}%`}</b><small>{weeks(x.weeksLeft)} left</small></span><span className="wr-side"><b>{usd(x.weeklyPayment)}</b><small>a week</small></span></div>)}</div>
       </Section>}
       <button className="btn ghost" onClick={() => open({ kind: "bank" })}><Icon name="bank" size={20} />Go to the bank</button>
     </section>

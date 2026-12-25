@@ -534,6 +534,19 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.41.0 — Building goes twice as fast, and a bank that pays with you
+
+A player's big hotels took over a hundred weeks and cost one to two million a week all that time. Realistic, but no fun.
+
+- **Half the weeks.** Hotels take 20 to 75 weeks (40 to 150 before), buildings 17 to 49. Renovations and datacenters are unchanged.
+- **Not more a week.** Half the time would have doubled the weekly bill, so half of what is left is paid after the opening: the same amount a week, to the builders, without interest (`buildPay.ts`). The price stays the same.
+- **A luxury: the bank pays 60%.** For owners of 1% of the listed bank. A fifth at the start, a fifth while it goes up, and the bank pays the rest on the day it opens; you pay it back in ten years. The rate is a point above the five-year loan. It lends at most half of what the group is worth, for all buildings together.
+- **Why 1% and not 0.3%.** For a rich group 0.3% costs less than a few weeks of its building sites. 1% is at least $8M in a young game and grows with the bank, so it is something to work towards. The shares stay an investment.
+- **You have to stay an owner.** Below 1% these loans cost two points more a year, until you own enough again. Otherwise you could buy the shares, sign, and sell them.
+- **Only when you ask.** Nothing is borrowed by itself: plans of the growth officer are paid to the builders. A button on every site lets the bank take over what is left, also for buildings already going up or just opened.
+- **In the books.** On the opening day the last part becomes a debt (`Loan.site`, `Loan.builder` for the builders), without passing the balance. The first payment is a week later. In the money of the week, paying off the builders counts as building. When you sell the building, its own debt is paid first.
+- **Older games (schema 43).** Half the weeks left, the same amount a week.
+
 ## v0.40.0 — A startup goes to the exchange: sell or keep?
 - Until now a listing sold all your shares on the spot, without a word before. Now it is announced two weeks ahead at a fixed price, and you choose: **sell everything, sell half, or keep everything**. The card shows what each brings, in money after tax and in shares.
 - What you keep is a normal holding on the exchange from the first day: with what you paid for it, your seat on the board (from 5%) and dividends. The startup's own page links to it.

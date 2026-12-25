@@ -21,7 +21,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 42;
+export const SCHEMA_VERSION = 43;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -101,6 +101,12 @@ export interface Loan {
   penalty?: number;
   /** A mortgage on buildings: outside the debt covenant, limited by loan-to-value instead. */
   secured?: boolean;
+  /** The building or hotel this was for: what was left to pay on the day it opened. */
+  site?: string;
+  /** Owed to the builders instead of the bank: no interest. */
+  builder?: boolean;
+  /** Made this week, when the builders were paid already: the first payment is next week. */
+  fresh?: boolean;
   /** Discount that is already in `annualRate` because you own a part of the bank. */
   bankCut?: number;
 }
@@ -860,7 +866,10 @@ export type Decision =
   | { type: "foundProperty"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundProperty"; amount: Cents }
   | { type: "buyLand"; plotId: string }
-  | ({ type: "develop"; buildingId: string; name?: string } & Design)
+  /** `bank`: the bank pays the last part at the opening, for owners of a part of it. */
+  | ({ type: "develop"; buildingId: string; name?: string; bank?: boolean } & Design)
+  | { type: "bankSite"; siteId: string }
+  | { type: "repaySiteLoan"; siteId: string; amount: Cents }
   | { type: "buyBuilding"; listingId: string }
   | { type: "buyPremises"; kind: "shop" | "restaurant"; id: string }
   | { type: "setBuilding"; buildingId: string; patch: BuildingPatch }
@@ -871,7 +880,7 @@ export type Decision =
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
   | { type: "buyHotelLand"; plotId: string }
-  | ({ type: "buildHotel"; hotelId: string; name?: string } & HotelDesign)
+  | ({ type: "buildHotel"; hotelId: string; name?: string; bank?: boolean } & HotelDesign)
   | { type: "setHotel"; hotelId: string; patch: HotelPatch }
   | { type: "hireHotelGm"; hotelId: string; candidateId: string | null }
   | { type: "addFacility"; hotelId: string; facility: FacilityId }
