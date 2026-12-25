@@ -542,7 +542,7 @@ A player had restaurants everywhere but in London and Sydney: the officer never 
 - **Fine dining is a plan too.** Before he only looked at bistros and brasseries, the weakest kinds where wages are high.
 - **But it stays special.** He looks at it in two weeks out of five, and never proposes a second one in a neighbourhood. In a big space it earns itself back in 20 to 45 weeks almost everywhere (a small one takes one to two years), so without a limit nothing else would come by. You can still open more yourself.
 - **Wages and taxes in London and Sydney did not change.** It is good that one kind of restaurant does not work in every city.
-- **Not easier.** Saying yes to every plan for 45 weeks brings the restaurants about a fifth more profit a week, and the group ends up worth no more than before within the noise of the exchange. How often he comes by did not change.
+- **More plans, not an easier game.** The rhythm of weeks with none, one, two or three plans is the same, but he finds something far more often. Saying yes to every café and restaurant plan for 45 weeks, one run per game: 49 plans instead of 10 in the biggest game, 10 instead of 6 and 7 instead of 5 in two others. The restaurants then earn 15 to 28% more a week. The groups were worth $3.76B (was $3.84B), $1.65B (was $1.95B) and $395M (was $386M), so not richer. Why the second one ended lower was not looked into.
 
 ## v0.41.0 — Building goes twice as fast, and a bank that pays with you
 
