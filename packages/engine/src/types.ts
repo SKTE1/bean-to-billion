@@ -892,6 +892,7 @@ export type Decision =
   | { type: "takeMortgage"; amount: Cents }
   | { type: "repayMortgage"; amount: Cents }
   | import("./stores").StoreDecision
+  | import("./labels").LabelDecision
   | import("./clubs").ClubDecision
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
