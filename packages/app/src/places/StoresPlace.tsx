@@ -28,7 +28,7 @@ export function StoresPlace() {
         <StartCompany icon="cart" tone="rose" headline="Think up your own store, and make it big" why={storesBlocked(game, value)} need={START_NEED.stores} suffix="Stores"
           promises={[["brush", "Your name on the front", "You choose the look, the shelves and the prices, and shoppers say what they think"], ["suit", "A CEO makes it big", "One city after the other, as fast as you want"], ["cart", "Or take over a chain", "Three in every city, and you can turn them into your own"]]}
           needs={[{ label: "Worth of your company", have: value, want: STORES_MIN_VALUE, show: usdShort }]}
-          hint="A first store costs about $1M to $6M. A whole chain costs $30M or more." onStart={(name) => act({ type: "foundStores", name })} />
+          hint="A first store costs about $1M to $9M. A whole chain costs $30M or more." onStart={(name) => act({ type: "foundStores", name })} />
       </PlaceFrame>
     );
   }
@@ -36,7 +36,7 @@ export function StoresPlace() {
   const shabby = list.filter((c) => c.look < 0.5 && !c.refit).sort((a, b) => a.look - b.look)[0], loss = list.find((c) => (c.history.at(-1)?.profit ?? 0) < 0);
   const alerts: (Alert | false)[] = [
     !!loss && { icon: "trend_down", tone: "neg", title: `${loss.name} loses money`, sub: CITIES[loss.city].name, go: () => go(loss) },
-    list.length > 0 && !G.boss && { icon: "suit", tone: "blue", title: "Nobody runs your stores", sub: "A boss makes people like them more", go: () => setTab("boss") },
+    list.length > 0 && !G.boss && { icon: "suit", tone: "blue", title: "Nobody runs the chains you took over", sub: "A boss makes people like them more", go: () => setTab("boss") },
     !!shabby && (!G.boss || G.purse === "none") && { icon: "brush", tone: "gold", title: `${shabby.name} looks old`, sub: `New stores for ${usdShort(chainRefitCost(shabby))}`, go: () => go(shabby) },
   ];
   return (
@@ -44,8 +44,6 @@ export function StoresPlace() {
       <Glance tone="rose" items={[{ label: "Worth", value: usdShort(storesValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.sales)} sales` }, { label: "Supplies", value: `-${(buyingPower(game) * 100).toFixed(1)}%`, sub: "for buying big" }]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", own.length + list.length], ["buy", "Take over", chains(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).length], ["boss", "Who runs it", G.boss ? "a boss" : "just you"]]} />
       {tab === "mine" && <section className="stack">
-        <SaleCard kind="stores" />
-        <Alerts list={alerts} />
         {own.map((l) => <OwnCard key={l.id} l={l} />)}
         {own.length < CHAIN_KIND_IDS.length && <div className={`card lines ${own.length ? "" : "highlight"}`}><Item icon="brush" tone="rose" title={own.length ? "Start another chain of your own" : "Start your own chain"} sub={own.length ? `You can still do ${CHAIN_KIND_IDS.filter((k) => !labelFor(game, k)).map((k) => (k === "food" ? "food" : k)).join(" and ")}` : "Think up a store, open the first one, and let a CEO make it big"} onClick={() => open({ kind: "newLabel" })} /></div>}
         {own.length > 0 && list.length > 0 && <h3>Taken over</h3>}
@@ -53,6 +51,8 @@ export function StoresPlace() {
           <Item key={c.id} {...CHAIN_LOOK[c.kind]} title={c.name} onClick={() => go(c)} sub={<>{CITIES[c.city].name} · {plural(c.stores, "store")}{(c.refit || c.opening) && <Works word={c.refit ? "New look" : `${STORE_STEP} more stores`} weeksLeft={(c.refit ?? c.opening)!.weeksLeft} />}</>}
             right={k ? <span className={goodBad(k.profit)}>{usdShort(k.profit)}</span> : "New"} note={k ? "a week" : "this week"} />); })}</div>
           : <div className="card lines"><Item icon="cart" tone="green" title="Or take over a chain" sub="Dear, but big at once. You can turn it into your own later" onClick={() => setTab("buy")} /></div>}
+        <Alerts list={alerts} />
+        <SaleCard kind="stores" />
       </section>}
       {tab === "buy" && <ToTakeOver />}
       {tab === "boss" && <section className="stack">

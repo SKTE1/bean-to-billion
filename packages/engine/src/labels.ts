@@ -25,20 +25,20 @@ export const FORMULA: Record<Dim, { label: string; weight: number; /** Part of t
   price: { label: "Prices", weight: 0.3, change: 0, after: 1, options: [
     { id: "sharp", label: "Low", sub: "many small sales", margin: -0.018, wish: "I look at the price first, and I left again.", happy: "Nobody here is cheaper." },
     { id: "fair", label: "Normal", sub: "like the others", wish: "A normal price for a good thing, that is all I ask.", happy: "Good value, I come back for that." },
-    { id: "dear", label: "High", sub: "more on every sale", margin: 0.02, wish: "It looks cheap, so I don't trust it.", happy: "I gladly pay a bit more here." },
+    { id: "dear", label: "High", sub: "more on every sale", margin: 0.02, wish: "Such a price? Then it can't be any good.", happy: "I gladly pay a bit more here." },
   ] },
   service: { label: "Service", weight: 0.22, change: 0.006, after: 2, options: [
     { id: "self", label: "Help yourself", sub: "few staff", fixed: 0.9, wish: "Someone keeps asking if I need help. Let me look!", happy: "In and out in five minutes." },
-    { id: "friendly", label: "Friendly", sub: "a hand if you need it", wish: "I would like someone who says hello.", happy: "They know my name here." },
+    { id: "friendly", label: "Friendly", sub: "a hand if you need it", wish: "I miss a kind face in here.", happy: "They know my name here." },
     { id: "expert", label: "Experts", sub: "real advice, more wages", fixed: 1.12, wish: "I had a question and nobody knew the answer.", happy: "They really know what they sell." },
   ] },
   range: { label: "On the shelves", weight: 0.26, change: 0.04, after: 3, options: [
-    { id: "picked", label: "Well picked", sub: "less, but good", margin: 0.008, fixed: 0.97, wish: "Forty kinds of the same. I can't choose.", happy: "Whatever I take here is good." },
+    { id: "picked", label: "Well picked", sub: "less, but good", margin: 0.008, fixed: 0.97, wish: "There is too much here. I can't choose.", happy: "Whatever I take here is good." },
     { id: "wide", label: "Everything", sub: "bigger stock", fixed: 1.05, wish: "They never have what I need.", happy: "One stop and I have it all." },
     { id: "special", label: "Nowhere else", sub: "special finds", margin: 0.012, fixed: 1.04, wish: "I can buy all of this around the corner.", happy: "I always find something I've never seen." },
   ] },
   feel: { label: "The look", weight: 0.22, change: 0.1, after: 4, options: [
-    { id: "warm", label: "Warm", sub: "wood and plants", wish: "It feels like a hospital in here.", happy: "It's so cosy, I stay too long." },
+    { id: "warm", label: "Warm", sub: "wood and plants", wish: "It's cold in here. I don't want to stay.", happy: "It's so cosy, I stay too long." },
     { id: "modern", label: "Modern", sub: "light and clean", build: 1.04, wish: "It's dark and old-fashioned inside.", happy: "So light and calm. Lovely." },
     { id: "grand", label: "Grand", sub: "marble and gold", build: 1.15, wish: "For something special I go somewhere nicer.", happy: "I feel like a star when I walk in." },
   ] },
@@ -104,14 +104,14 @@ export const likesIt = (s: GameState, kind: ChainKind, city: CityId, dim: Dim, i
 /** How well a formula fits the shoppers of a city, 0..1. */
 export const fitOf = (s: GameState, kind: ChainKind, city: CityId, f: Formula): number => DIMS.reduce((a, d) => a + FORMULA[d].weight * likesIt(s, kind, city, d, f[d]), 0);
 
-export interface Opinion { dim: Dim; /** Still unknown: weeks until they say something. */ inWeeks: number; mood: "love" | "fine" | "no" | null; quote: string }
+export interface Opinion { dim: Dim; /** What they would like even better, or miss. */ rather?: string; /** Still unknown: weeks until they say something. */ inWeeks: number; mood: "love" | "fine" | "no" | null; quote: string }
 /** What shoppers in one city say, a new thing nearly every week after something opened or changed. */
 export function opinions(s: GameState, l: StoreLabel, c: StoreChain): Opinion[] {
   return DIMS.map((dim) => {
     const since = c.opened === undefined ? s.week : Math.max(c.opened, l.changed[dim]), inWeeks = Math.max(c.opened === undefined ? 1 : 0, FORMULA[dim].after - (s.week - since)), t = taste(s, l.kind, c.city, dim), at = indexOf(dim, l[dim]), best = t.indexOf(Math.max(...t));
     if (inWeeks > 0) return { dim, inWeeks, mood: null, quote: "" };
     const mood = at === best ? "love" : t[at]! >= 0.55 ? "fine" : "no";
-    return { dim, inWeeks: 0, mood, quote: mood === "love" ? option(dim, l[dim]).happy : FORMULA[dim].options[best]!.wish };
+    return { dim, inWeeks: 0, mood, ...(mood !== "love" ? { rather: FORMULA[dim].options[best]!.label } : {}), quote: mood === "love" ? option(dim, l[dim]).happy : mood === "fine" ? "It's all right here." : FORMULA[dim].options[best]!.wish };
   });
 }
 
@@ -398,6 +398,8 @@ function spots(s: GameState, l: StoreLabel, eye: () => number = () => 1): Spot[]
     return { city, c, room, cost, back: room > 0 ? cost / Math.max(1, branchGain(s, l, city, 1) * eye()) : Infinity };
   }).filter((x) => x.back < 52 * 8).sort((a, b) => a.back - b.back);
 }
+/** Would the CEO open a store here at all? Only where it pays itself back within eight years. */
+export const cityPays = (s: GameState, l: StoreLabel, city: CityId): boolean => storeCost(l.kind, city, l) < 52 * 8 * branchGain(s, l, city, 1);
 /** How many stores the CEO opens in one round. */
 export const waveOf = (s: GameState, l: StoreLabel, pace: Pace = l.pace): number => Math.max(1, Math.round(Math.max(storesOf(s, l) * PACES[pace].share, PACES[pace].least) * (l.ceo ? CEO_STYLES[l.ceo.style].speed : 1)));
 const purse = (s: GameState, l: StoreLabel) => Math.min(l.kitty, groupMoney(s) * 0.4);

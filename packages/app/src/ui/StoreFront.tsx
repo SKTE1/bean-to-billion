@@ -51,12 +51,12 @@ function AtTheDoor({ service, color }: { service: Formula["service"]; color: str
 }
 
 /** A store you thought up: the look, the shelves, the people at the door and the prices, all as you chose them. */
-export function StoreFront({ name, kind, color, formula: f, className = "" }: { name: string; kind: ChainKind; color: string; formula: Formula; className?: string }) {
+export function StoreFront({ name, kind, color, formula: f, crop }: { name: string; kind: ChainKind; color: string; formula: Formula; /** Only the sign and the windows, for in a list. */ crop?: boolean }) {
   const warm = f.feel === "warm", modern = f.feel === "modern", grand = f.feel === "grand", wall = warm ? "#e9d2ae" : modern ? "#f1f2f0" : "#e8dfd0", dark = shade(color, -0.32), long = name.length > 13;
   const sign = <text x="200" y={grand ? 90 : 88} textAnchor="middle" {...(long ? { textLength: 186, lengthAdjust: "spacingAndGlyphs" as const } : {})} className={`sf-name ${f.feel}`} fontSize={long ? 19 : 23} fill={modern ? dark : grand ? "#f3d38a" : "#fff8ea"}>{name || "Your name"}</text>;
   const glass = (x: number) => <g key={x}><rect x={x - 50} y="116" width="100" height="92" rx={warm ? 9 : 2} fill={modern ? "#3d4756" : grand ? "#b68d44" : "#83562f"} /><rect className="sf-glass" x={x - 45} y="121" width="90" height="82" rx={warm ? 5 : 1} /><path d={`M${x - 45} 160l39-39h16l-55 55z`} fill="#fff" opacity=".28" /><Window x={x} y={203} kind={kind} range={f.range} color={color} /></g>;
   return (
-    <svg className={`storefront ${className}`} viewBox="0 0 400 250" preserveAspectRatio="xMidYMax slice" role="img" aria-label={`The front of ${name || "your store"}`}>
+    <svg className="storefront" viewBox={crop ? "14 44 372 158" : "0 0 400 250"} preserveAspectRatio={crop ? "xMidYMid slice" : "xMidYMax slice"} role="img" aria-label={`The front of ${name || "your store"}`}>
       <rect className="sf-sky" width="400" height="250" /><circle className="sf-sun" cx="336" cy="38" r="19" />
       <g className="sf-cloud"><ellipse cx="70" cy="42" rx="26" ry="9" /><ellipse cx="88" cy="35" rx="17" ry="10" /><ellipse cx="262" cy="26" rx="22" ry="7" /></g>
       <g className="sf-far"><rect x="-10" y="86" width="70" height="140" /><rect x="342" y="72" width="80" height="154" />{[100, 128, 156, 184].map((y) => <g key={y} className="sf-far-win"><rect x="8" y={y} width="13" height="16" rx="1.500" /><rect x="352" y={y} width="13" height="16" rx="1.500" /><rect x="376" y={y} width="13" height="16" rx="1.500" /></g>)}</g>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  CEO_STYLES, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, askCityCost, askText, branchGain, branchIn, branches, ceoChoices, ceoPlan, chainWorth, changeCost, convertCost, convertGain, firstStoreRange, fitOf, gripLoss,
+  CEO_STYLES, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, askCityCost, askText, branchGain, branchIn, branches, ceoChoices, ceoPlan, chainWorth, cityPays, changeCost, convertCost, convertGain, firstStoreRange, fitOf, gripLoss,
   groupMoney, labelFor, labelOf, myChains, opinions, roomFor, storeCost, storesOf, waveOf, type Cents, type Ceo, type CeoStyle, type ChainKind, type CityId, type Dim, type Formula, type Opinion, type Pace, type StoreChain, type StoreLabel,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -26,7 +26,7 @@ export function OwnCard({ l }: { l: StoreLabel }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), list = branches(game, l), n = storesOf(game, l), p = profitOf(list), first = list.find((c) => c.opening);
   return (
     <button className="card st-own" onClick={() => open({ kind: "label", labelId: l.id })}>
-      <StoreFront name={l.name} kind={l.kind} color={l.color} formula={formulaOf(l)} />
+      <StoreFront crop name={l.name} kind={l.kind} color={l.color} formula={formulaOf(l)} />
       <span className="st-own-line"><span className="grow"><b>{l.name}</b><small className="muted">{n ? `${plural(n, "store")} in ${plural(list.filter((c) => c.stores > 0).length, "city", "cities")}` : `Opens in ${plural(first?.opening?.weeksLeft ?? 1, "week")}`}</small></span>
         {l.ask ? <span className="badge">Your decision</span> : n > 0 && <span className="right"><b className={goodBad(p)}>{usdShort(p)}</b><small className="muted">a week</small></span>}<Icon name="next" size={16} className="chev" /></span>
     </button>
@@ -78,7 +78,7 @@ export function LabelPlace({ labelId, city: start }: { labelId: string; city?: C
   return (
     <PlaceFrame title={l.name} subtitle={`${CHAIN_KINDS[l.kind].label}, your own chain`} icon={CHAIN_LOOK[l.kind].icon} onBack={back} hero={<StoreFront name={l.name} kind={l.kind} color={l.color} formula={formulaOf(l)} />}>
       <Glance tone={CHAIN_LOOK[l.kind].tone} items={[{ label: "Profit last week", value: sales ? usdShort(p) : "–", tone: sales ? goodBad(p) : "", sub: sales ? `of ${usdShort(sales)} sales` : "not open yet" }, { label: "Stores", value: n, sub: n ? `in ${plural(cities, "city", "cities")}` : "being built" }, { label: "Quality", value: `${Math.round(l.grip * 100)}%`, tone: l.grip > 0.75 ? "pos" : l.grip > 0.55 ? "warn-text" : "neg", sub: l.grip > 0.75 ? "as good as the first" : l.grip > 0.55 ? "not every store is good" : "grew too fast" }]} />
-      {l.ask && <div className="stack"><AskCard l={l} /></div>}
+      {l.ask && <AskCard l={l} />}
       <Tabs value={tab} onPick={setTab} options={[["store", "The store", heard(game, l)], ["grow", "Growing", l.ceo ? "a CEO" : "just you"], ["cities", "Cities", cities]]} />
       {tab === "store" && <StoreTab l={l} start={start} />}{tab === "grow" && <GrowTab l={l} />}{tab === "cities" && <CitiesTab l={l} />}
     </PlaceFrame>
@@ -122,7 +122,7 @@ function Say({ l, o, open, onOpen }: { l: StoreLabel; o: Opinion; open: boolean;
     <>
       <button className={`st-say ${o.mood ? "" : "quiet"}`} aria-expanded={open} onClick={() => { setTo(null); onOpen(); }}>
         <span className="st-say-top"><span className={`st-face ${o.mood ?? ""}`}><Icon name={o.mood ? FACE[o.mood] : DIM_ICON[o.dim]} size={22} /></span>
-          <span className="grow"><small className="muted">{F.label}: <b>{now.label}</b></small>{o.mood ? <q>{o.quote}</q> : <small className="muted">{o.inWeeks > 0 ? `You hear more in ${plural(o.inWeeks, "week")}` : "No word yet"}</small>}</span>
+          <span className="grow"><small className="muted">{F.label}: <b>{now.label}</b></small>{o.mood ? <><q>{o.quote}</q>{o.mood === "fine" && <small className="muted">Some would like it better: {o.rather}</small>}</> : <small className="muted">{o.inWeeks > 0 ? `You hear more in ${plural(o.inWeeks, "week")}` : "No word yet"}</small>}</span>
           <Icon name={open ? "minus" : "edit"} size={16} className="chev" /></span></button>
       {open && <div className="st-more"><Picks value={to ?? l[o.dim]} onPick={(v) => setTo(v === l[o.dim] ? null : String(v))} options={F.options.map((x) => ({ id: x.id, label: x.label, sub: x.sub }))} />
         {to && <button className="btn small primary" style={{ marginTop: 9, width: "100%" }} disabled={cost > money} onClick={() => { if (act({ type: "setFormula", labelId: l.id, dim: o.dim, to })) onOpen(); }}>{cost > money ? "Too little money" : cost ? `Change it for ${usdShort(cost)}` : "Change it, for free"}</button>}</div>}
@@ -192,7 +192,7 @@ function Bought({ l }: { l: StoreLabel }) {
 }
 export function Convert({ l, c }: { l: StoreLabel; c: StoreChain }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [sure, setSure] = useState(false), cost = convertCost(l, c), gain = convertGain(game, l, c), money = groupMoney(game), drop = gripLoss(game, l, c.stores), busy = c.refit?.to === l.id;
-  return <Item icon="refresh" tone="violet" title={`Turn ${c.name} into ${l.name}`} sub={busy ? <Works word="Being rebuilt" weeksLeft={c.refit!.weeksLeft} /> : <>{plural(c.stores, "store")} in {CITIES[c.city].name} for {usdShort(cost)}, {CONVERT_WEEKS} weeks. <span className={goodBad(gain)}>{signed(gain)} a week</span>{drop > 0.1 && <span className="warn-text">, quality −{Math.round(drop * 100)}%</span>}</>}>
+  return <Item icon="refresh" tone="violet" title={`Turn ${c.name} into ${l.name}`} sub={busy ? <Works word="Being rebuilt" weeksLeft={c.refit!.weeksLeft} /> : <>{plural(c.stores, "store")} in {CITIES[c.city].name} for {usdShort(cost)}, {CONVERT_WEEKS} weeks. <span className={goodBad(gain)}>{signed(gain)} a week after a year</span>{drop > 0.1 && <span className="warn-text">, quality −{Math.round(drop * 100)}%</span>}</>}>
     {!busy && <button className="btn small" disabled={cost > money || !!c.refit || !!c.opening} onClick={() => (sure ? act({ type: "convertChain", chainId: c.id }) : setSure(true))}>{cost > money ? "Too little money" : c.refit || c.opening ? "Builders busy" : sure ? "Yes, do it" : "Rebuild"}</button>}</Item>;
 }
 
@@ -201,8 +201,8 @@ function CitiesTab({ l }: { l: StoreLabel }) {
   const rows = game.cities.map((city) => { const c = branchIn(game, l, city), known = l.asked?.includes(city) || (c?.opened !== undefined && game.week - c.opened >= 4); return { city, c, known, fit: fitOf(game, l.kind, city, l) }; }).sort((a, b) => (b.c?.stores ?? 0) - (a.c?.stores ?? 0) || Number(b.known) - Number(a.known) || (a.known && b.known ? b.fit - a.fit : 0));
   return (
     <section className="stack">
-      <div className="card lines">{rows.map(({ city, c, known, fit }) => { const [word, tone] = match(fit), k = c?.history.at(-1), on = l.cities.includes(city), room = c ? roomFor(c).most : 0; return (
-        <Item key={city} pic={<span className="st-flag" aria-hidden>{CITIES[city].flag}</span>} title={CITIES[city].name} sub={<>{known ? <span className={tone}>{word}</span> : <span>Will it fit?</span>}{c && c.stores > 0 && <> · {c.stores} of {room} stores</>}{c?.opening && <Works word={c.stores ? `${c.opening.stores} more` : "Opens"} weeksLeft={c.opening.weeksLeft} />}</>}
+      <div className="card lines">{rows.map(({ city, c, known, fit }) => { const [word, tone] = match(fit), k = c?.history.at(-1), on = l.cities.includes(city), shy = !!l.ceo && on && !c && !cityPays(game, l, city), room = c ? roomFor(c).most : 0; return (
+        <Item key={city} pic={<span className="st-flag" aria-hidden>{CITIES[city].flag}</span>} title={CITIES[city].name} sub={<>{shy ? <span className="warn-text">The CEO sees no profit here</span> : known ? <span className={tone}>{word}</span> : <span>Will it fit?</span>}{c && c.stores > 0 && <> · {c.stores} of {room}</>}{c?.opening && <Works word={c.stores ? `${c.opening.stores} more` : "Opens"} weeksLeft={c.opening.weeksLeft} />}</>}
           {...(k ? { right: <span className={goodBad(k.profit)}>{usdShort(k.profit)}</span>, note: "a week" } : {})}>
           {!known && !c && <button className="btn small ghost" disabled={askCityCost(city) > money} onClick={() => act({ type: "askCity", labelId: l.id, city })}>Ask for {usdShort(askCityCost(city))}</button>}
           {l.ceo ? <Toggle on={on} onChange={() => act({ type: "setLabel", labelId: l.id, city })} />
