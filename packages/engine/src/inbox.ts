@@ -13,6 +13,7 @@ import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
 import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
 import { waitsForYou } from "./boards";
+import { listingWaits } from "./startups";
 import { groupMoney, pursesOf } from "./groupCash";
 import type { GameState } from "./types";
 
@@ -130,6 +131,11 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (!ex.coo && weeksOpen > 20 && recent.length === 8 && recent.every((h) => h.profit < 0)) {
       out.push({ id: `loss:${shop.id}`, priority: "urgent", icon: "📉", title: `${name} keeps losing money`, text: "Eight weeks in the red. Check its diagnosis card.", link: { kind: "shop", shopId: shop.id } });
     }
+  }
+
+  for (const st of Object.values(s.startups ?? {})) if (listingWaits(s, st)) {
+    const w = st.listing!.week - s.week + 1;
+    out.push({ id: `list:${st.id}`, priority: "urgent", icon: "🔔", title: `${st.name} goes to the exchange`, text: `Sell your shares or keep some? You have ${w} week${w === 1 ? "" : "s"}. Without a choice all of them are sold.`, link: { kind: "startup", startupId: st.id } });
   }
 
   // ── Opportunities ──

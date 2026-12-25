@@ -895,6 +895,8 @@ export type Decision =
   | { type: "setBoardSelf"; companyId: string; on: boolean }
   /** The same for every startup at once, now and later. */
   | { type: "setStartupsAutoVote"; on: boolean }
+  /** A startup goes to the exchange: the share of your part you sell (1, 0.5 or 0), and whether you always do that. */
+  | { type: "setListing"; startupId: string; sell: number; always?: boolean }
   | { type: "startResearch"; id: ResearchId }
   | { type: "buildRoastery"; city: CityId }
   | { type: "upgradeRoastery"; track: RoastTrack }

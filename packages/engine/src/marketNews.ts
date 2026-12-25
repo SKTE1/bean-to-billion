@@ -4,11 +4,12 @@ import { CITIES } from "./data/cities";
 import { ACTIVISTS, BUYOUT_FIRMS, LATER, LISTED, LISTED_SECTORS, LISTED_SECTOR_IDS, NEW_KINDS, NEW_NAMES, SHORT_SELLERS, type CoInfo, type ListedSector } from "./data/listed";
 import { ARCS, COMPANY_NEWS, MACRO_NEWS, MARKET_DATES, type ArcDef, type ArcEnd, type NewsDef, type SectorMoves } from "./data/marketNews";
 import { CENTRAL_BANK, gapOf } from "./economy";
-import { CEOS, fairPrice, fmtListed as fmt, makeListed, marketCap, shock, storyOf, yourShares, yourStake, type CoStory, type Exchange, type ListedCo } from "./exchange";
+import { CEOS, LISTED_SEAT_FROM, fairPrice, fmtListed as fmt, makeListed, marketCap, shock, storyOf, yourShares, yourStake, type CoStory, type Exchange, type ListedCo } from "./exchange";
 import { payTaxNow } from "./finance";
 import { fundSellAll } from "./funds";
 import { post } from "./ledger";
 import { Rng } from "./rng";
+import type { Startup } from "./startups";
 import type { EconomyPhase, GameState, NewsItem, RateArea, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -379,18 +380,31 @@ function firstDay(s: GameState, c: ListedCo, rng: Rng, say: Say, body: string): 
   tell(s, say, c, `${c.name} is on the exchange: ${jump > 0.12 ? "a flying start" : jump > 0 ? "a good first day" : "a bad first day"}`, `${body} The first shares cost ${fmt(offer)}, by the evening ${fmt(c.price)}.`, jump, 9, true, { icon: "🔔" });
 }
 
+/** A startup gets its page on the exchange. What you keep of it goes along: your shares, what you paid, and your seat. */
+export function floatStartup(s: GameState, st: Startup, say: Say, yours: { part: number; cost: Cents } | null, rng = Rng.fromSeed(s.seed, `float:${st.id}`)): ListedCo | null {
+  const ex = s.exchange!, kind = STARTUP_SECTOR[st.sector]!, no = st.id.replace(/\D/g, "");
+  let ticker = letters(st.name).slice(0, 3) + no.slice(-2);
+  if (ex.used.includes(ticker)) { if (!yours) return null; ticker = letters(st.name).slice(0, 3) + no; while (ex.used.includes(ticker)) ticker += "X"; }
+  ex.used.push(ticker);
+  const c = add(s, [kind[0], ticker, st.name, st.pitch, kind[1]], st.exit!.value);
+  if (yours) {
+    const n = Math.min(c.shares, Math.round(c.shares * yours.part)), rest = c.shares - n, free = Math.round(rest * 0.7), funds = Math.round(rest * 0.2);
+    c.holders = { public: free, funds, founders: rest - free - funds, [s.holdingId]: n };
+    c.yourCost = yours.cost;
+    c.seated = yours.part >= LISTED_SEAT_FROM;
+    c.board.autoVote = st.board.autoVote;
+    if (st.board.self) c.board.self = true;
+  }
+  firstDay(s, c, rng, say, st.pitch);
+  return c;
+}
+
 function listings(s: GameState, rng: Rng, say: Say): void {
   const ex = s.exchange!;
   for (const x of ex.coming.filter((k) => k.due <= s.week)) firstDay(s, add(s, x.info, x.cap), rng, say, x.info[3]);
   ex.coming = ex.coming.filter((k) => k.due > s.week);
   // A startup that went public last week or this one can be bought by anyone from now on.
-  for (const st of Object.values(s.startups ?? {})) {
-    if (st.status !== "listed" || !st.exit || st.exit.week < s.week - 1) continue;
-    const ticker = letters(st.name).slice(0, 3) + st.id.replace(/\D/g, "").slice(-2), kind = STARTUP_SECTOR[st.sector];
-    if (!kind || ex.used.includes(ticker) || st.exit.value < 5e9) continue;
-    ex.used.push(ticker);
-    firstDay(s, add(s, [kind[0], ticker, st.name, st.pitch, kind[1]], st.exit.value), rng, say, st.pitch);
-  }
+  for (const st of Object.values(s.startups ?? {})) if (st.status === "listed" && st.exit && st.exit.week >= s.week - 1 && !st.exit.kept && st.exit.value >= 5e9) floatStartup(s, st, say, null, rng);
   const missing = LISTED_TARGET - all(s).length - ex.coming.length;
   if (ex.coming.length < 2 && rng.chance(clamp(0.03 + missing * 0.06, 0.006, 0.4))) {
     const info = nextInfo(ex, rng);

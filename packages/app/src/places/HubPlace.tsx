@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { fundAtHub, fundWants, groupMoney, investingFund, waitsForYou, type GameState } from "@b2b/engine";
+import { fundAtHub, fundWants, groupMoney, investingFund, listingSells, listingWaits, waitsForYou, type GameState } from "@b2b/engine";
 import {
   DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, packagesLeft, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
   score, stakeIn, startupSeats, startupStakes, startupValue, weekToDate, type MeterId, type Startup, type StartupSector,
@@ -12,6 +12,7 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { usd0 } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { ListingCard, listingPlan, listingWeeks } from "./hub/ListingCard";
 import { HUE, StartupScene } from "./hub/scenes";
 import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Ring, Seg, Tabs, goodBad, plural, signed, usdShort } from "./parts";
 
@@ -134,18 +135,19 @@ export function HubPlace() {
   const rounds = Object.values(game.startups ?? {}).filter((x) => x.status === "active" && x.round).sort((a, b) => a.round!.closesWeek - b.round!.closesWeek);
   const sale = rounds.filter((x) => packagesLeft(x).length > 0), full = rounds.filter((x) => !packagesLeft(x).length);
   const live = stakes.filter((x) => x.st.status === "active"), over = stakes.filter((x) => x.st.status !== "active"), seated = live.filter((x) => startupSeats(game, x.st) > 0), waiting = seated.filter((x) => waitsForYou(game, x.st.board)), held = live.reduce((a, x) => a + x.value, 0);
-  const [back] = useState(() => (goingBack ? cameFrom : null)), [tab, setTab] = useState<Tab>(back?.tab ?? (sale.length || !live.length ? "rounds" : "yours")), [order, setOrder] = useState<Order>(back?.order ?? "board");
+  const listing = live.filter((x) => x.st.listing).sort((a, b) => a.st.listing!.week - b.st.listing!.week), asks = listing.filter((x) => listingWaits(game, x.st)).length;
+  const [back] = useState(() => (goingBack ? cameFrom : null)), [tab, setTab] = useState<Tab>(back?.tab ?? (!asks && (sale.length || !live.length) ? "rounds" : "yours")), [order, setOrder] = useState<Order>(back?.order ?? "board");
   useEffect(() => { goingBack = false; if (back) document.getElementById(`hub-${back.id}`)?.scrollIntoView({ block: "center" }); }, [back]);
   const poor = live.filter(({ st }) => netBurn(st) > 0 && runwayWeeks(st) < 12).sort((a, b) => runwayWeeks(a.st) - runwayWeeks(b.st))[0];
   // Soonest board meeting first; those without a seat last.
   const meetIn = (st: Startup) => (startupSeats(game, st) === 0 ? 1e5 : 0) + (st.board.meeting && startupSeats(game, st) > 0 ? -1 : st.board.nextMeetingWeek - game.week);
-  const sorted = live.filter((x) => !waiting.includes(x)).sort((a, b) => (order === "worth" ? b.value - a.value : order === "result" ? b.value - b.st.yourCost - (a.value - a.st.yourCost) : meetIn(a.st) - meetIn(b.st)));
+  const sorted = live.filter((x) => !waiting.includes(x) && !x.st.listing).sort((a, b) => (order === "worth" ? b.value - a.value : order === "result" ? b.value - b.st.yourCost - (a.value - a.st.yourCost) : meetIn(a.st) - meetIn(b.st)));
   const auto = !!game.hub?.autoVote, nowOpen = seated.filter((x) => x.st.board.meeting && !waitsForYou(game, x.st.board)).length, own = seated.filter((x) => !x.st.board.autoVote).map((x) => x.st.name);
   const go = (st: Startup) => { cameFrom = { tab, order, id: st.id }; open({ kind: "startup", startupId: st.id }); };
   const meeting = (st: Startup) => { const w = Math.max(0, st.board.nextMeetingWeek - game.week); return !startupSeats(game, st) ? "no seat" : st.board.meeting ? "board this week" : w ? `board in ${plural(w, "week")}` : "board this week"; };
   return (
     <PlaceFrame title="Startup hub" subtitle={`${usdShort(wallet)} to invest · ${demo.toLowerCase()}`} icon="hub">
-      <Tabs value={tab} onPick={setTab} options={[["rounds", "Buy shares", sale.length ? `${plural(sale.length, "startup")} for sale` : "nothing now"], ["yours", "Yours", waiting.length ? `${live.length} · ${plural(waiting.length, "meeting")}` : plural(live.length, "startup")]]} />
+      <Tabs value={tab} onPick={setTab} options={[["rounds", "Buy shares", sale.length ? `${plural(sale.length, "startup")} for sale` : "nothing now"], ["yours", "Yours", asks ? `${live.length} · ${plural(asks, "choice")}` : waiting.length ? `${live.length} · ${plural(waiting.length, "meeting")}` : plural(live.length, "startup")]]} />
       {tab === "rounds" ? <section className="stack">
         {!stakes.length && <p className="small muted">Buy a part of a young company. When it is sold or goes to the exchange, your part pays out; until then the money is locked, and some never make it.</p>}
         {rounds.length > 0 && <FundRow />}
@@ -156,15 +158,16 @@ export function HubPlace() {
         {sale.length > 0 && <p className="tiny muted">The ring is the score out of 100. A round only fills when investors like the score, and a better score makes the startup worth more.</p>}
       </section> : <section className="stack">
         {stakes.length > 0 && <Glance tone="violet" items={[{ label: "Worth now", value: usdShort(held), sub: plural(live.length, "startup") }, { label: "Put in", value: usdShort(game.hub?.invested ?? 0), sub: "so far" }, { label: "Paid out", value: usdShort(game.hub?.returned ?? 0), sub: "sold or listed" }]} />}
+        {listing.length > 0 && <><h3>To the exchange</h3><div className="card lines">{listing.map(({ st }) => { const k = stakeIn(st, game.holdingId); return <Row key={st.id} st={st} go={() => go(st)} sub={<>{pct1(k)} · {listingWeeks(st.listing!.week, game.week)}</>} right={usdShort(st.listing!.value * k)} note={listingPlan(listingSells(game, st))} todo={listingWaits(game, st) ? "Choose" : undefined} />; })}</div></>}
         {waiting.length > 0 && <><h3>Your vote is needed</h3><div className="card lines">{waiting.map(({ st }) => <Row key={st.id} st={st} go={() => go(st)} sub={`${pct1(stakeIn(st, game.holdingId))} · board meeting`} todo="Vote" />)}</div></>}
         <Alerts list={[!!poor && { icon: "hourglass", tone: "neg", title: `${poor.st.name} is running out of money`, sub: `Money for ${plural(runwayWeeks(poor.st), "week")}`, go: () => go(poor.st) }]} />
         {live.length > 0 && <RepRow><div className="set-row"><IconTile name="vote" tone="violet" /><span className="grow"><b>Meetings go on without me</b><small>{!auto ? "Your seats then follow management, at all your startups." : own.length ? `Management decides, but you still vote at ${own.join(" and ")}.` : nowOpen ? `Management decides. ${nowOpen === 1 ? "The open meeting goes" : `The ${nowOpen} open meetings go`} ahead this week. You still vote on a sale.` : "Management decides. Only when someone wants to buy a whole startup, you still vote."}</small></span><Toggle on={auto} onChange={(on) => act({ type: "setStartupsAutoVote", on })} /></div></RepRow>}
         {sorted.length > 0 && <>
-          {waiting.length > 0 && <h3>Your other startups</h3>}
+          {waiting.length + listing.length > 0 && <h3>Your other startups</h3>}
           {sorted.length > 2 && <Seg label="Show first" value={order} onPick={setOrder} options={[["board", "Next meeting"], ["worth", "Most worth"], ["result", "Best result"]]} />}
           <div className="card lines">{sorted.map(({ st, value }) => { const gain = value - st.yourCost; return (
             <Row key={st.id} st={st} go={() => go(st)} sub={<>{pct1(stakeIn(st, game.holdingId))} · {STAGES[Math.min(st.stage, STAGES.length - 1)]}<br />{meeting(st)}</>} right={usdShort(value)} note={signed(gain)} noteTone={goodBad(gain)} />); })}</div></>}
-        {over.length > 0 && <><h3>How the others ended</h3><div className="card lines">{over.map(({ st }) => { const got = st.exit?.yours ?? 0; return <Row key={st.id} st={st} go={() => go(st)} sub={END[st.status]} right={usdShort(got)} note={signed(got - st.yourCost)} noteTone={goodBad(got - st.yourCost)} />; })}</div></>}
+        {over.length > 0 && <><h3>How the others ended</h3><div className="card lines">{over.map(({ st }) => { const got = st.exit?.yours ?? 0; return <Row key={st.id} st={st} go={() => go(st)} sub={st.exit?.kept ? `On the exchange, you kept ${pct1(st.exit.kept)}` : END[st.status]} right={usdShort(got)} note={signed(got - st.yourCost)} noteTone={goodBad(got - st.yourCost)} />; })}</div></>}
         {!stakes.length && <Empty icon="hub" title="No startups yet">Buy 10% or more of one and you also get a seat on its board.</Empty>}
       </section>}
     </PlaceFrame>
@@ -189,22 +192,24 @@ function Radar({ st }: { st: Startup }) {
 export function StartupPlace({ startupId }: { startupId: string }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), st = game.startups?.[startupId], back = () => { goingBack = true; open({ kind: "hub" }); };
   if (!st) return <PlaceFrame title="Startup" onBack={back}><Empty icon="hub" title="Not here any more">This startup found its money somewhere else.</Empty></PlaceFrame>;
-  const S = SECTOR[st.sector], k = stakeIn(st, game.holdingId), value = startupValue(st), seats = startupSeats(game, st), sc = Math.round(score(st)), want = need(st), active = st.status === "active", mine = Math.round(value * k), since = st.lastRoundPost ? value / st.lastRoundPost - 1 : null;
+  const S = SECTOR[st.sector], k = stakeIn(st, game.holdingId), value = startupValue(st), seats = startupSeats(game, st), sc = Math.round(score(st)), want = need(st), active = st.status === "active", goes = active && !!st.listing && k > 0, mine = Math.round(value * k), since = st.lastRoundPost ? value / st.lastRoundPost - 1 : null;
   const holders = Object.entries(st.shareholders).sort((a, b) => b[1] - a[1]).slice(0, 6), COLORS = ["var(--gold)", "var(--blue)", "var(--violet)", "var(--teal)", "var(--green)", "var(--rose)"];
   const holderName = (h: string) => (h === game.holdingId ? "You" : h === "founder" ? st.founder : h === "angels" ? "First investors" : h === "team" ? "The team" : h.startsWith("round") ? `${STAGES[Number(h.slice(5))]} investors` : game.funds?.[h]?.name ?? h);
   return (
     <PlaceFrame title={st.name} subtitle={`${SECTORS[st.sector].label} · ${STAGES[Math.min(st.stage, STAGES.length - 1)]}`} icon={S.icon} onBack={back} footer={active && packagesLeft(st).length > 0 ? <BuyButtons st={st} /> : undefined}>
       <div className="hub-card alone" style={{ "--c": HUE[st.sector] } as CSSProperties}><Banner st={st} />
-        <div className="pg-quote"><Portrait name={st.founder} role="founder" size={46} /><p>{st.founder}<small>Founder · {st.risk === "moonshot" ? "goes for all or nothing" : "builds it up step by step"}</small></p></div></div>
+        {!goes && <div className="pg-quote"><Portrait name={st.founder} role="founder" size={46} /><p>{st.founder}<small>Founder · {st.risk === "moonshot" ? "goes for all or nothing" : "builds it up step by step"}</small></p></div>}</div>
+      {goes && <ListingCard st={st} />}
       {active && <Glance tone={S.tone} items={k > 0 ? [{ label: "Your part", value: pct1(k), sub: seats ? `${seats} of 5 seats` : "no seat yet" }, { label: "Worth", value: usdShort(mine), sub: `paid ${usdShort(st.yourCost)}` }, { label: "Result", value: signed(mine - st.yourCost), tone: goodBad(mine - st.yourCost), sub: "locked for now" }]
         : [{ label: "Worth", value: usdShort(value), sub: since === null ? "first round" : `${since >= 0 ? "+" : "−"}${Math.abs(Math.round(since * 100))}% since last round` }, { label: "Sales a week", value: usdShort(revenueWeek(st)) }, { label: "Score", value: sc, sub: `needs ${want}` }]} />}
       <section className="stack">
-        {!active && <div className="card lines"><div className="line"><IconTile name={st.status === "bust" ? "heartbreak" : st.status === "sold" ? "handshake" : "bell"} tone={st.status === "bust" ? "neg" : "gold"} /><span className="grow"><b>{END[st.status]}</b><small className="muted">{st.exit ? `For ${usdShort(st.exit.value)} in all; you paid ${usdShort(st.yourCost)}` : `You paid ${usdShort(st.yourCost)}`}</small></span><span className="right"><b>{usd0(st.exit?.yours ?? 0)}</b><small className="muted">for you</small></span></div></div>}
+        {!active && <div className="card lines"><div className="line"><IconTile name={st.status === "bust" ? "heartbreak" : st.status === "sold" ? "handshake" : "bell"} tone={st.status === "bust" ? "neg" : "gold"} /><span className="grow"><b>{END[st.status]}</b><small className="muted">{st.exit ? `For ${usdShort(st.exit.value)} in all; you paid ${usdShort(st.yourCost)}` : `You paid ${usdShort(st.yourCost)}`}</small></span><span className="right"><b>{usd0(st.exit?.yours ?? 0)}</b><small className="muted">for you</small></span></div>
+          {!!st.exit?.kept && !!st.exit.listedId && !!game.exchange?.companies[st.exit.listedId] && <Item icon="exchange" tone="blue" title="Your shares on the exchange" sub={`You kept ${pct1(st.exit.kept)} that day`} onClick={() => open({ kind: "listed", listedId: st.exit!.listedId! })} />}</div>}
         {st.round && active && <div className="card highlight">
           <Head icon="money" tone="gold" end={<small className="muted">closes {closes(Math.max(0, st.round.closesWeek - game.week))}</small>}>{STAGES[st.round.stage]} round</Head>
           <Facts rows={[["They ask for", usdShort(st.round.raise)], ["Worth with that money", usdShort(postMoney(st.round))], ["Will it fill?", chance(sc, want)[0], chance(sc, want)[1]]]} />
           {!packagesLeft(st).length && <BuyButtons st={st} />}<KeepPart st={st} /></div>}
-        {active && seats > 0 && <BoardCard companyId={st.id} />}
+        {active && seats > 0 && !st.listing && <BoardCard companyId={st.id} />}
         <div className="card">
           <Head icon="chart" tone="violet" end={<Ring value={sc} tone={sc >= want ? "var(--pos)" : "var(--caramel)"} />}>How it is doing</Head>
           <Radar st={st} /><MeterBars st={st} />
