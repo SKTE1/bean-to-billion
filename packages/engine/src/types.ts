@@ -1,3 +1,4 @@
+import type { MoneyLog } from "./moneyNotes";
 import type { DigestMemo, WeekDigest } from "./digest";
 import type { FeatureDecision } from "./features";
 import type { CafeLook } from "./looks";
@@ -20,7 +21,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 41;
+export const SCHEMA_VERSION = 42;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -740,6 +741,8 @@ export interface GameState {
   monuments?: MonumentState;
   /** Last week's result per line, for the week report. */
   digestMemo?: DigestMemo;
+  /** Why your balance changed: the last weeks, with every big sum by name. */
+  money?: MoneyLog;
   restaurants?: Record<string, Restaurant>;
   research: { done: Partial<Record<ResearchId, number>>; current: { id: ResearchId; weeksLeft: number; spent: Cents } | null };
   /** Others who run cafés under your name. */

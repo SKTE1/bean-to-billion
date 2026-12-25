@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import type { Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { ACTIVISTS, BUYOUT_FIRMS, LATER, LISTED, LISTED_SECTORS, LISTED_SECTOR_IDS, NEW_KINDS, NEW_NAMES, SHORT_SELLERS, type CoInfo, type ListedSector } from "./data/listed";
@@ -188,7 +189,7 @@ function companyNews(s: GameState, rng: Rng, say: Say): void {
       // Paid out of the company's cash, so each share is worth that much less.
       const each = Math.round(c.price * def.extra), mine = yourShares(s, c), got = Math.round(each * mine);
       c.cash -= each * c.shares;
-      if (got > 0) { post(s.entities[s.mainCompanyId]!, [["cash", got], ["other_income", -got]]); c.yourDividends += got; body += ` You get ${fmt(got)}.`; chip = { label: "Dividend", amount: got }; }
+      if (got > 0) { post(s.entities[s.mainCompanyId]!, [["cash", got], ["other_income", -got]]); c.yourDividends += got; noteMoney(s, "Dividends from your shares", got); body += ` You get ${fmt(got)}.`; chip = { label: "Dividend", amount: got }; }
     }
     shock(s, c, jump, def.bump, def.fades);
     if (def.newBoss) newBoss(c, rng);
@@ -308,6 +309,7 @@ function endBid(s: GameState, c: ListedCo, st: CoStory, rng: Rng, say: Say): voi
     const co = s.entities[s.mainCompanyId]!;
     post(co, [["cash", got], ["investments", -c.yourCost], ["other_income", c.yourCost - got]]);
     const tax = payTaxNow(co);
+    noteMoney(s, `${c.name} was bought: your shares`, got - tax);
     paid = ` You get ${fmt(got)} for your ${share >= 0.001 ? `${(share * 100).toFixed(1)}%` : "shares"}, ${gain >= 0 ? `${fmt(gain)} more` : `${fmt(-gain)} less`} than you paid.${tax ? ` ${fmt(tax)} of that goes to tax.` : ""}`;
   }
   fundSellAll(s, c, offer);

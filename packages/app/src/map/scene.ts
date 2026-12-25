@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { KINDS, MONUMENTS, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, monumentsIn, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type CityId, type GameState } from "@b2b/engine";
+import { KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, monumentsIn, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type CityId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -112,8 +112,9 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   if (seat) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
   if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
   if (seat) site("law", { icon: "law", badge: suitsToAnswer(game).length + casesToAnswer(game).length || undefined, name: "Law", place: { kind: "law" } });
-  const roast = game.supply?.roastery;
-  if ((roast?.city ?? hq) === city) site("roastery", { icon: "roastery", own: !!roast || undefined, name: roast ? "Your roastery" : "Roastery", place: { kind: "office", dept: "supply" } });
+  // The roastery stays where you built it. When the head office moved on, the second factory stands there.
+  const roast = game.supply?.roastery, second = !!roast && roast.city !== city, has = !!roast && (!second || roast.size >= SECOND_FACTORY);
+  if (seat || roast?.city === city) site("roastery", { icon: "roastery", own: has || undefined, name: !roast ? "Roastery" : !second ? "Your roastery" : has ? "Your second factory" : roast.size === SECOND_FACTORY - 1 ? "Second factory to buy" : "Roastery", place: { kind: "office", dept: "supply" } });
   for (const m of monumentsIn(city)) pins.push({ key: `sight:${m.id}`, at: { landmark: m.id }, kind: "sight", icon: "monument", own: !!game.monuments?.owned[m.id] || undefined, name: m.name, place: { kind: "monument", id: m.id } });
   return { objects, pins };
 }
@@ -146,7 +147,7 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "buildingListing": return lot(place.listingId, game.property?.listings.find((l) => l.id === place.listingId));
     case "plot": return lot(place.plotId, game.landPlots.find((l) => l.id === place.plotId));
     case "monument": return { key: `sight:${place.id}`, city: MONUMENTS[place.id].city, at: { landmark: place.id } };
-    case "office": if (place.dept === "supply") return site("roastery", game.supply?.roastery?.city ?? hq);
+    case "office": if (place.dept === "supply") return site("roastery", viewCity === hq ? hq : game.supply?.roastery?.city ?? hq);
     // falls through
     case "bank": case "exchange": case "hub": case "law": return site(place.kind);
     case "listed": return site("exchange");

@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -88,6 +89,7 @@ function payClaim(s: GameState, policy: PolicyId, loss: Cents, text: string, cit
   if (paid > 0) {
     post(s.entities[s.mainCompanyId]!, [["cash", paid], ["other_income", -paid]]);
     s.insurance!.paidOut += paid;
+    noteMoney(s, `Your insurance paid for: ${text}`, paid);
     say(`🛡️ ${POLICIES[policy].label} insurance pays ${fmt(paid)} for "${text}".`, "good");
   }
   return paid;
@@ -209,6 +211,7 @@ function bill(s: GameState, x: Lawsuit, amount: Cents, say: (t: string, tone: Ne
   if (amount <= 0) return;
   expense(s.entities[s.mainCompanyId]!, "fees", amount);
   x.paid += amount;
+  noteMoney(s, `Court case: ${x.title}`, -amount);
   if (x.policy) x.insured += payClaim(s, x.policy, amount, x.title, x.city, say);
 }
 

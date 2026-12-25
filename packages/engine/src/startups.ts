@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { repVotes } from "./rep";
 import { fundBust, fundExit, fundJoinRound, fundSharesIn, fundTakesPackage } from "./funds";
@@ -344,6 +345,8 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
 
 // ───────────────────────── Exits ─────────────────────────
 
+/** A listing sells your whole part at once: you keep no shares on the exchange. */
+export const exitText = (name: string, kind: string): string => `${name} ${kind === "sold" ? "was bought" : "went to the exchange"}: your shares were sold`;
 export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", value: Cents, say: Say): void {
   const holding = s.entities[s.mainCompanyId]!;
   const k = stakeIn(st, s.holdingId);
@@ -358,6 +361,7 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
     post(holding, [["cash", yours], ["investments", -st.yourCost], ["other_income", st.yourCost - yours]]);
     const tax = payTaxNow(holding);
     s.hub.returned += yours;
+    noteMoney(s, exitText(st.name, kind), yours - tax);
     const mult = st.yourCost > 0 ? yours / st.yourCost : 0;
     say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} goes to your company${bonus ? ` (incl. +${Math.round(bonus * 100)}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.${tax ? ` Tax on the profit: ${fmt(tax)}.` : ""}`, mult >= 1 ? "good" : "bad",
       storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your company gets ${fmt(yours)} for ${(k * 100).toFixed(1)}%${bonus ? `, including a backer bonus of +${Math.round(bonus * 100)}%` : ""}: ${mult.toFixed(1)}× your money.`, badge: "hold", kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 95 }));

@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { eventHandler, execChoice } from "./execDuties";
 import { Rng } from "./rng";
@@ -138,6 +139,7 @@ function applyEffects(state: GameState, effects: Effect[], target: EventTarget, 
         break;
       case "cash": {
         const amount: Cents = cents(e.dollars * priceLevel(city));
+        noteMoney(state, label, amount);
         if (amount < 0) { expense(company, e.account ?? "fees", -amount); claimEventCost(state, defId, -amount, city, label, news); }
         else if (amount > 0) post(company, [["cash", amount], [e.account ?? "other_income", -amount]]);
         break;

@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { type Cents } from "./money";
 import { Rng } from "./rng";
 import { post } from "./ledger";
@@ -386,6 +387,7 @@ function distribute(s: GameState, f: Fund, amount: Cents, say: Say): void {
   const costLeft = Math.min(yours, Math.max(0, f.yourCommit - (f.yourBack - yours)));
   const income = yours - costLeft + carry;
   post(co, [["cash", yours + carry], ["investments", -costLeft], ["other_income", -income]]);
+  noteMoney(s, `${f.name} pays out`, yours + carry);
   if (amount >= f.size * 0.05) say(`🏦 ${f.name} pays out ${fmt(amount)}${carry ? `, incl. ${fmt(carry)} carry for your company` : ""}.`, "good", {
     headline: `${f.name} pays its investors ${fmt(amount)}`, body: `${fmt(f.distributed)} paid back so far on ${fmt(f.size)}.${carry ? ` Your company keeps ${fmt(carry)} as its share of the gains.` : ""}`,
     company: f.name, logo: { icon: "🏦", color: "#2f6fdf" }, tag: "Your fund", badge: "you", kind: "sale", section: "markets", importance: 62, chip: { label: "Payout", amount },
@@ -404,6 +406,7 @@ export function runFunds(s: GameState, say: Say): void {
       f.cash -= fee;
       f.feesEarned += fee;
       post(co, [["cash", fee], ["other_income", -fee]]);
+      noteMoney(s, `Fee for running ${f.name}`, fee);
     }
     if (f.phase === "investing" && s.week >= f.investUntil) {
       f.phase = "harvest";

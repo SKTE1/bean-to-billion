@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { type Cents } from "./money";
 import { fundSellAll } from "./funds";
 import { Rng } from "./rng";
@@ -247,6 +248,7 @@ export function runGroup(s: GameState, say: Say): void {
     c.history = [...c.history, c.price].slice(-52);
     if (profit !== 0) post(s.entities[s.mainCompanyId]!, [["cash", profit], ["other_income", -profit]]);
     c.yourDividends += profit;
+    noteMoney(s, `${c.name}: ${profit >= 0 ? "profit" : "loss"} of the quarter`, profit);
     say(`🏢 ${c.name} ${profit >= 0 ? "adds" : "costs"} ${fmt(Math.abs(profit))} this quarter.`, profit >= 0 ? "good" : "bad", {
       headline: `${c.name} ${profit >= 0 ? "adds" : "costs"} ${fmt(Math.abs(profit))} to the group`, body: `${fmt(c.revenueQ)} of sales at a ${pct(c.margin)} margin.`,
       company: c.name, logo: c.logo, tag: "Your group", badge: "you", kind: "market", section: "markets", importance: 55,

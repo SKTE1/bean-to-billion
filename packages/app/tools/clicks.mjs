@@ -42,7 +42,7 @@ try {
     add("restaurant", "restaurantId", flat(s.dining?.restaurants).slice(0, 1)); add("hotel", "hotelId", flat(s.hotelGroup?.hotels).slice(0, 1)); add("building", "buildingId", flat(s.property?.buildings).slice(0, 1));
     for (const id of ["atomium", "castle_hill"]) out.push({ kind: "monument", id });
     // Sheets lie over the map; their buttons are pressed the same way.
-    for (const sheet of ["networth", "rich", "stats"]) out.push({ kind: "sheet", sheet });
+    for (const sheet of ["networth", "money", "rich", "stats"]) out.push({ kind: "sheet", sheet });
     return out;
   });
   for (const p of places) {

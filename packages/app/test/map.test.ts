@@ -126,6 +126,16 @@ describe("what stands on the map", () => {
     expect(keys).toContain("site:law"); expect(paris).not.toContain("site:law"); expect(keys).toContain("site:roastery"); expect(paris).not.toContain("site:roastery"); expect(paris).toContain("site:bank");
     expect(new Set(keys).size).toBe(keys.length);
   });
+  it("the roastery stays where it is, and the second factory stands with the head office", () => {
+    const at = (size: number, c: "lisbon" | "new_york") => {
+      const g = { ...game, hqCity: "new_york" as const, supply: { ...game.supply, roastery: { size, taste: 0, sales: 0, city: "lisbon" as const, builtWeek: 1, spent: 0, earned: 0, history: [] } } };
+      return mapScene(g, c).pins.find((p) => p.key === "site:roastery");
+    };
+    expect(at(5, "lisbon")).toMatchObject({ own: true, name: "Your roastery" });
+    expect(at(5, "new_york")).toMatchObject({ own: undefined, name: "Second factory to buy", place: { kind: "office", dept: "supply" } });
+    expect(at(6, "new_york")).toMatchObject({ own: true, name: "Your second factory" });
+    expect(at(2, "new_york")!.own).toBeUndefined();
+  });
   it("the seats of your companies stand with the head office and move along with it", () => {
     const seats = ["fund", "dining", "property", "hotels", "ai", "law"].map((s) => `site:${s}`);
     const co = { ...game.entities[game.mainCompanyId]!, id: "prop1", hqCity: "lisbon" as const };

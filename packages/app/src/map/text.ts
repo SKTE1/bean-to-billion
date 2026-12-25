@@ -20,6 +20,8 @@ export function groupCash(game: GameState, report: WeekReport | null): { cash: C
   // The report of the week just played knows it exactly. After loading a save the results of that week have to do.
   const r = report?.group ?? report;
   if (r) return { cash, group, change: r.cashEnd - r.cashStart };
+  const last = game.money?.weeks.at(-1);
+  if (last) return { cash, group, change: last.end - last.mid };
   const results = all.flatMap((e) => e.credit?.weekly.at(-1)?.profit ?? []);
   return { cash, group, change: results.length ? results.reduce((a, x) => a + x, 0) : null };
 }

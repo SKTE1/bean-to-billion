@@ -88,6 +88,7 @@ export function NetWorthSheet() {
         </div>
         {hist.length >= 3 && <div className="card"><span className="small muted">The last {Math.min(hist.length, 104)} weeks</span><Sparkline values={hist.map((h) => h.total)} /></div>}
         <RichList />
+        <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "money" })}><IconTile name="wallet" tone="teal" /><span className="wr-mid"><b>Your money, week by week</b><small>What came in and went out, five weeks back</small></span><Icon name="next" size={18} className="chev" /></button>
         <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "stats" })}><IconTile name="chart" tone="blue" /><b className="grow">Statistics and timeline</b><Icon name="next" size={18} className="chev" /></button>
 
         <h3>Your companies</h3>

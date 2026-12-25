@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -174,8 +175,8 @@ function sueBack(s: GameState, x: MyCase, say: Say): void {
 
 // ───────────────────────── Your answer ─────────────────────────
 
-const pay = (s: GameState, x: MyCase, amount: Cents) => { if (amount > 0) { expense(s.entities[s.mainCompanyId]!, "fees", amount); x.paid += amount; } };
-const receive = (s: GameState, x: MyCase, amount: Cents) => { post(s.entities[s.mainCompanyId]!, [["cash", amount], ["other_income", -amount]]); x.got += amount; };
+const pay = (s: GameState, x: MyCase, amount: Cents) => { if (amount > 0) { expense(s.entities[s.mainCompanyId]!, "fees", amount); x.paid += amount; noteMoney(s, `Court case against ${x.against}`, -amount); } };
+const receive = (s: GameState, x: MyCase, amount: Cents) => { post(s.entities[s.mainCompanyId]!, [["cash", amount], ["other_income", -amount]]); x.got += amount; noteMoney(s, `Court case against ${x.against}`, amount); };
 
 export function answerCase(s: GameState, caseId: string, how: CaseAnswer, say: Say): string | null {
   const x = s.legal?.cases?.find((y) => y.id === caseId);

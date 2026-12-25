@@ -1,4 +1,4 @@
-import { CITIES, ROAST_SALES, ROAST_SIZE, ROAST_TASTE, ROAST_TRACKS, bestRoastUpgrade, groupMoney, roastLevel, roastTop, roastUpgrade, roasteryWeek, type RoastTrack, type RoasteryWeek } from "@b2b/engine";
+import { CITIES, ROAST_SALES, ROAST_SIZE, ROAST_TASTE, ROAST_TRACKS, SECOND_FACTORY, bestRoastUpgrade, groupMoney, roastLevel, roastTop, roastUpgrade, roasteryWeek, type RoastTrack, type RoasteryWeek } from "@b2b/engine";
 import { useApp } from "../../store";
 import { Icon, IconTile } from "../../ui/Icon";
 import { usd, usd0, usdShort } from "../../lib/format";
@@ -13,14 +13,16 @@ export function RoasteryCards() {
   const game = useApp((s) => s.game)!, r = game.supply.roastery!;
   // Just built or upgraded: show what we expect until the first week has run.
   const step = r.step, ran = !!step && !!r.last && r.last.week >= step.week, seen = !step || ran ? r.last : undefined, w = seen ?? roasteryWeek(game, r);
-  const names = step?.tracks.map((t) => roastLevel(t, r[t]).name).join(" and "), left = r.spent - r.earned;
+  const names = step?.tracks.map((t) => roastLevel(t, r[t]).name).join(" and "), left = r.spent - r.earned, best = bestRoastUpgrade(game), home = game.hqCity ?? game.startCity;
+  const where = r.size >= SECOND_FACTORY && home !== r.city ? `Your factories in ${CITIES[r.city].name} and ${CITIES[home].name}` : `Your roastery in ${CITIES[r.city].name}`;
   return (
     <>
-      <Look tone={w.net < 0 ? "neg" : "gold"} icon="roastery" label={`Your roastery in ${CITIES[r.city].name}${seen ? "" : ", what we expect"}`} value={<>{signed(w.net)} <small>{seen ? "last week" : "a week"}</small></>}
+      <Look tone={w.net < 0 ? "neg" : "gold"} icon="roastery" label={`${where}${seen ? "" : ", what we expect"}`} value={<>{signed(w.net)} <small>{seen ? "last week" : "a week"}</small></>}
         note={left <= 0 ? <>It has paid for itself. You put in {usdShort(r.spent)}, it brought {usdShort(r.earned)}.</> : r.earned > 0 ? <>It has earned back {usdShort(r.earned)} of the {usdShort(r.spent)} you put in{w.net > 0 && <>. {weeks(Math.ceil(left / w.net))} to go</>}.</> : <>You put in {usdShort(r.spent)}. From now on it earns that back.</>}>
         {left > 0 && <Bar v={r.earned / r.spent} tone="var(--tone)" />}
         {step && <div className={`ro-step ${ran && w.net < step.before ? "down" : ""}`}><Icon name={ran ? (w.net < step.before ? "down" : "up") : "hourglass"} size={20} />
           {ran ? <span><b>{names}</b><small>Before {signed(step.before)} a week, now {signed(w.net)}</small></span> : <span><b>{names}</b><small>Starts this week. It brought {signed(step.before)} a week until now.</small></span>}</div>}
+        {best && <button className="ro-go" onClick={() => document.getElementById(`ro-${best.track}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}><Icon name={TRACK[best.track].icon} size={20} /><span className="wr-mid"><b>{roastLevel(best.track, best.level).name}</b><small>Best step: {signed(best.gain)} a week</small></span><b>{usdShort(best.cost)}</b><Icon name="down" size={18} /></button>}
         <WeekBars points={r.history.slice(-26).map((h) => ({ week: h.week, profit: h.net }))} />
       </Look>
       <Beans w={w} />
@@ -69,7 +71,7 @@ function Upgrades() {
     <div className="ro-ups">{ROAST_TRACKS.map((t) => {
       const d = TRACK[t], level = r[t], u = roastUpgrade(game, t), good = !!u && u.gain > 0, first = best?.track === t;
       return (
-        <div key={t} className={`wr-card ro-up ${first ? "best" : ""}`}>
+        <div key={t} id={`ro-${t}`} className={`wr-card ro-up ${first ? "best" : ""}`}>
           <div className="ro-top"><IconTile name={d.icon} tone={first ? "gold" : "muted"} size={46} /><span className="wr-mid"><small>{d.name}</small><b>{roastLevel(t, level).name}</b><small>{d.does(level)}</small></span>
             <span className="ro-dots" role="img" aria-label={`Level ${level + 1} of ${roastTop(t) + 1}`}>{Array.from({ length: roastTop(t) + 1 }, (_, i) => <i key={i} className={i <= level ? "on" : ""} />)}</span></div>
           {!u ? <p className="ro-done"><Icon name="check" size={17} />This is as good as it gets.</p> : <>
