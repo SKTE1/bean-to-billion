@@ -81,14 +81,18 @@ export const SALE_FEES = 0.02;
 export const MAX_LTV = 0.6;
 export const MORTGAGE_YEARS = 20;
 const DEPRECIATION_WEEKS = 2600;
+/** Rents of homes, offices and malls run at the pace of the game: a good building pays itself back in six to nine years, not in twenty. */
+const RENT_PACE = 2;
+/** Buyers count with the same pace, so land, buildings for sale and what you own keep their prices. */
+const CAP_PACE = 2.1;
 
 export const KINDS: Record<BuildingKind, {
   label: string; icon: string; text: string; rentVsRetail: number; buildM2: number; maxFloors: number; coverage: number;
   occupancy: number; opex: number; capRate: number; elasticity: number; modules: ModuleId[];
 }> = {
-  residential: { label: "Apartments", icon: "🏘️", text: "Homes to rent: steady demand, low vacancy, modest rents.", rentVsRetail: 0.58, buildM2: 1900, maxFloors: 12, coverage: 0.55, occupancy: 0.96, opex: 0.22, capRate: 0.05, elasticity: 1.2, modules: ["lift", "gym", "parking", "concierge", "green_roof"] },
-  office: { label: "Offices", icon: "🏢", text: "Desks for companies: higher rents, but empty floors when the economy turns.", rentVsRetail: 0.7, buildM2: 2200, maxFloors: 20, coverage: 0.6, occupancy: 0.9, opex: 0.18, capRate: 0.06, elasticity: 1.6, modules: ["lift", "parking", "conference", "gym", "green_roof"] },
-  mall: { label: "Shopping mall", icon: "🛍️", text: "Shop units around a crowd: the best rents, the highest running costs.", rentVsRetail: 0.8, buildM2: 2000, maxFloors: 4, coverage: 0.75, occupancy: 0.9, opex: 0.28, capRate: 0.065, elasticity: 1.4, modules: ["parking", "food_court", "cinema", "green_roof"] },
+  residential: { label: "Apartments", icon: "🏘️", text: "Homes to rent: steady demand, low vacancy, modest rents.", rentVsRetail: 0.62, buildM2: 1900, maxFloors: 12, coverage: 0.55, occupancy: 0.96, opex: 0.22, capRate: 0.05, elasticity: 1.2, modules: ["lift", "gym", "parking", "concierge", "green_roof"] },
+  office: { label: "Offices", icon: "🏢", text: "Desks for companies: higher rents, but empty floors when the economy turns.", rentVsRetail: 0.6, buildM2: 2200, maxFloors: 20, coverage: 0.6, occupancy: 0.9, opex: 0.18, capRate: 0.06, elasticity: 1.6, modules: ["lift", "parking", "conference", "gym", "green_roof"] },
+  mall: { label: "Shopping mall", icon: "🛍️", text: "Shop units around a crowd: the best rents, the highest running costs.", rentVsRetail: 0.9, buildM2: 2000, maxFloors: 4, coverage: 0.75, occupancy: 0.9, opex: 0.28, capRate: 0.065, elasticity: 1.4, modules: ["parking", "food_court", "cinema", "green_roof"] },
 };
 
 export const TIERS: Record<BuildingTier, { label: string; cost: number; rent: number; occupancy: number }> = {
@@ -180,11 +184,14 @@ const fmt = (c: Cents) => {
 const fitOf = (s: GameState, b: Pick<Building, "districtId" | "kind">) =>
   b.kind === "retail" ? 0.8 : FIT[s.districts[b.districtId]?.kind ?? "residential"][b.kind];
 
+/** What demand does to the rent: a third less where few want to be, a sixth more where everyone does. */
+const demandRent = (score: number) => 0.4 + 0.55 * Math.min(1.4, score);
+
 /** Going rent per lettable m² per month (dollars) for a kind and tier in a district. */
 export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId" | "kind" | "tier" | "modules" | "layout"> & { id?: string; floors?: number; lot?: string }): number {
   const c = CITIES[b.city];
   const d = s.districts[b.districtId];
-  const base = b.kind === "retail" ? c.retailRentM2Month : c.retailRentM2Month * KINDS[b.kind].rentVsRetail;
+  const base = b.kind === "retail" ? c.retailRentM2Month : c.retailRentM2Month * KINDS[b.kind].rentVsRetail * RENT_PACE;
   const mods = b.modules.reduce((a, m) => a + MODULES[m].rent, 0);
   // Shops feel a famous sight nearby most, homes and offices a little.
   const sight = 1 + (sightsRent(s, b) - 1) * (b.kind === "retail" || b.kind === "mall" ? 1 : 0.4);
@@ -195,7 +202,7 @@ export function rentM2Month(s: GameState, b: Pick<Building, "city" | "districtId
   const local = Math.pow(d?.rentMultiplier ?? 1, b.kind === "residential" ? 0.3 : b.kind === "office" ? 0.5 : 0.8);
   // Shoppers thin out on each floor up.
   const upstairs = b.kind === "mall" && b.floors ? Array.from({ length: b.floors }, (_, i) => Math.pow(0.85, i)).reduce((a, x) => a + x, 0) / b.floors : 1;
-  return sight * base * local * upstairs * TIERS[b.tier].rent * LAYOUTS[lay].rent * (0.7 + 0.3 * Math.min(1.4, dem)) * (1 + mods);
+  return sight * base * local * upstairs * TIERS[b.tier].rent * LAYOUTS[lay].rent * demandRent(dem) * (1 + mods);
 }
 
 /** Rent the whole building would bring in a week, fully let. */
@@ -215,7 +222,7 @@ export function targetOccupancy(s: GameState, b: Building): number {
 }
 
 const capRate = (b: Pick<Building, "city" | "kind">) =>
-  (b.kind === "retail" ? 0.06 : KINDS[b.kind].capRate) - (CITIES[b.city].purchasingPower - 0.6) * 0.012;
+  ((b.kind === "retail" ? 0.06 : KINDS[b.kind].capRate) - (CITIES[b.city].purchasingPower - 0.6) * 0.012) * (b.kind === "retail" ? 1 : CAP_PACE);
 
 /** Gross floor area and lettable m² for a design. */
 export const floorArea = (landM2: number, kind: BuildingKind, floors: number) => {
@@ -277,6 +284,13 @@ export function designForecast(s: GameState, plot: { city: CityId; districtId: s
   };
 }
 
+/** The design of one kind that pays itself back fastest on a plot: tried in every layout, finish and height. */
+export function bestDesign(s: GameState, plot: Parameters<typeof designForecast>[1], kind: BuildingKind) {
+  const top = KINDS[kind].maxFloors, all = LAYOUTS_FOR[kind].flatMap((layout) => ([2, 3, 4] as BuildingTier[]).flatMap((tier) => [top / 2, top].flatMap((floors) =>
+    [KINDS[kind].modules, KINDS[kind].modules.filter((m) => m === "lift")].map((modules) => ({ kind, layout, tier, floors, modules })))));
+  return all.map((d) => ({ d, f: designForecast(s, plot, d) })).reduce((a, x) => (x.f.paybackYears < a.f.paybackYears ? x : a));
+}
+
 /** What an existing building on the market earns a year once you own it (at today's rents and occupancy). */
 export function listingForecast(s: GameState, l: BuildingListing) {
   const b = { ...blank(), city: l.city, districtId: l.districtId, lot: l.lot, kind: l.kind, tier: l.tier, modules: l.modules, layout: l.layout, floors: l.floors, m2: l.m2, landM2: l.landM2, occupancy: l.occupancy, status: "let", rentLevel: 1, agent: true } as Building;
@@ -313,7 +327,9 @@ export function buildingValue(s: GameState, b: Building): Cents {
   if (b.status === "land" || b.status === "building" || b.completedWeek === null) return Math.max(0, cost);
   const h = b.history.slice(-52);
   if (b.status !== "premises" && (s.week - b.completedWeek < 26 || h.length < 13)) return cost;
-  const noiYear = b.status === "premises" ? tenantRent(s, b) * 52 * 0.92 : (h.reduce((a, x) => a + x.noi, 0) / h.length) * 52;
+  // Weeks from before the rents went up count at the pace of today, so the worth of an older game does not dip.
+  const pace = (week: number) => (b.kind !== "retail" && week <= (s.rentsUpWeek ?? -1) ? CAP_PACE : 1);
+  const noiYear = b.status === "premises" ? tenantRent(s, b) * 52 * 0.92 : (h.reduce((a, x) => a + x.noi * pace(x.week), 0) / h.length) * 52;
   const replace = (b.landCost + b.buildCost) * 1.2;
   return Math.round(Math.max(b.landCost, Math.min(replace, noiYear / capRate(b))));
 }

@@ -534,6 +534,21 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.36.0 — Buildings that pay, and a fund that goes first
+
+**Property.** A maxed-out mall on a $22M plot in New York earned $47K a week: 20 years and more to get the money back. The sums were right, the rents were set too low, and demand hardly counted.
+- Rents of homes, offices and malls are about twice as high. Prices of land and buildings, building costs and what a building is worth stay the same (`RENT_PACE` and `CAP_PACE` in `property.ts`), so a company does not jump in value. Weeks from before the change count with the old rents (`rentsUpWeek`, schema 40).
+- Demand counts much more: rent goes from 0.4 to 1.17 times the normal rent, it was 0.7 to 1.12.
+- Measured, best design per plot, land included. New York shopping street: mall with very high demand 5.8 years ($152K a week), studios with medium demand 8.6, offices with low demand 9.7. Best per city: Dubai 4, London 6, New York 6 to 7, Paris 6 to 8, Lisbon 7 to 9, Brussels 9 to 12.
+- Every kind shows "back in N years", both before you buy land and while you draw. "Best plan for this land" has one button to use it. "What you pay" now counts the land too.
+- Hotels are as slow as buildings were. Left alone until asked.
+
+**The fund.** It joined a startup round only when it closed, so a player who bought everything first left it nothing.
+- It now takes its part when the round opens, before the player sees the packages; the card says how much. Later in the same round it can still step in once, if anything is left.
+- It looks first at companies you own a part of: up to two of its three share purchases a week, a bigger slice of your startups' rounds, and it asks a little less of them. It always keeps room for others. Measured after 1 and 2 years: 42 to 89% of its money sits in companies you own too.
+- A share purchase that hit its limit no longer blocks a place: before, a fund with three full favourites bought nothing.
+- Fixed: a startup only the fund was in vanished as soon as its round was over, with the fund's money. Such startups now live on, with new rounds you can join, and an older game gets the lost money back. The fund's result stays about the same: 1.8 to 2.3 times the money (it was 1.2 to 2.2).
+
 ## v0.35.0 — The Chief Scientist runs the lab
 
 The player had to watch chips, people and an empty list of candidates. Now a chief does the daily work, and the player decides the big things: contracts, datacenters, who the chief is.

@@ -371,6 +371,16 @@ export function migrateState(s: GameState): GameState {
   // Plans for restaurants from before did not count what your own places nearby lose.
   const crowded = s.schemaVersion === 38;
   if (crowded) { s.proposals = (s.proposals ?? []).filter((p) => p.kind !== "restaurant"); s.schemaVersion = 39; }
+  // Rents of homes, offices and malls went up; `buildingValue` counts older weeks at the new pace.
+  if (s.schemaVersion === 39) {
+    if (s.property) s.rentsUpWeek = s.week;
+    // Startups only the fund was in vanished after their round, with its money. It gets that money back.
+    for (const f of Object.values(s.funds ?? {})) for (const [key, cost] of Object.entries(f.costs)) {
+      if (f.phase === "closed" || !key.startsWith("su:") || s.startups?.[key.slice(3)]) continue;
+      f.cash += cost; f.invested -= cost; delete f.costs[key];
+    }
+    s.schemaVersion = 40;
+  }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];

@@ -23,6 +23,8 @@ export interface Round {
   closesWeek: number;
   /** What you bought in this round (cents) and which packages. */
   youPaid: Cents;
+  /** What your fund put in: it takes its part as soon as the round opens, before you can buy. */
+  fundPaid?: Cents;
   packages: number[];
   /** The part of the company each of those packages really was: the last one can be smaller, when the round is almost full. */
   parts?: number[];
@@ -152,8 +154,9 @@ export const meterReading = (st: Startup, id: MeterId) => {
   return `${METERS.find((m) => m.id === id)!.label}: ${v} of 100 (${grade(v)}).`;
 };
 
-/** Your seats on its board of 5. */
+/** Your seats on its board of 5: your fund's shares count along with yours. Where only the fund is in, it leaves the voting to management. */
 export function startupSeats(s: GameState, st: Startup): number {
+  if (!st.shareholders[s.holdingId]) return 0;
   const k = ((st.shareholders[s.holdingId] ?? 0) + fundSharesIn(s, st.shareholders)) / st.sharesOutstanding;
   return k < SEAT_FROM ? 0 : Math.max(1, Math.min(5, Math.round(k * 5)));
 }
@@ -240,7 +243,7 @@ export const postMoney = (r: Round) => r.preMoney + r.raise;
 /** Price of a package of `pct` of the company after the round. */
 export const packagePrice = (r: Round, pct: number): Cents => Math.round(postMoney(r) * pct);
 /** What is still for sale in this round. */
-export const roundLeft = (r: Round): Cents => Math.max(0, r.raise - r.youPaid);
+export const roundLeft = (r: Round): Cents => Math.max(0, r.raise - r.youPaid - (r.fundPaid ?? 0));
 /** What you pay for a package now: when less than that is left, you buy the rest of the round. */
 export const packageNow = (r: Round, pct: number): Cents => Math.min(packagePrice(r, pct), roundLeft(r));
 /** The packages of the open round that you have not taken yet; none when the round is full. */
@@ -306,8 +309,8 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
   const need = roundBar(r.stage);
   const fill = sc >= need ? 1 : sc >= need - 10 ? (sc - need + 10) / 10 : 0;
   const pricePerShare = r.preMoney / r.sharesBefore;
-  const open = Math.max(0, Math.round((r.raise - r.youPaid) * fill));
-  const fundIn = fill >= 0.5 ? fundJoinRound(s, st, open, pricePerShare, say) : 0;
+  const open = Math.max(0, Math.round(roundLeft(r) * fill));
+  const fundIn = fill >= 0.5 && !r.fundPaid ? fundJoinRound(s, st, open, pricePerShare, say) : 0;
   const rest = open - fundIn;
   const others = `round${r.stage}`;
   if (rest > 0) {
@@ -316,7 +319,7 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
     st.sharesOutstanding += sh;
     st.cash += rest;
   }
-  const raised = r.youPaid + rest + fundIn;
+  const raised = r.youPaid + (r.fundPaid ?? 0) + rest + fundIn;
   const mine = st.shareholders[s.holdingId] ?? 0;
   if (fill < 0.5) {
     st.raised += raised;
@@ -376,6 +379,8 @@ function bust(s: GameState, st: Startup, say: Say): void {
 // ───────────────────────── Weekly ─────────────────────────
 
 const held = (s: GameState, st: Startup) => (st.shareholders[s.holdingId] ?? 0) > 0;
+/** Yours or your fund's: such a startup lives on when its round is over. */
+const kept = (s: GameState, st: Startup) => held(s, st) || fundSharesIn(s, st.shareholders) > 0;
 
 export function runStartups(s: GameState, say: Say): void {
   if (!s.hub) return;
@@ -397,7 +402,7 @@ export function runStartups(s: GameState, say: Say): void {
 
     if (st.round && s.week >= st.round.closesWeek) closeRound(s, st, say);
     if (st.status !== "active") continue;
-    if (!held(s, st) && !st.round) { delete s.startups[st.id]; continue; }
+    if (!kept(s, st) && !st.round) { delete s.startups[st.id]; continue; }
     if (st.cash <= 0) { bust(s, st, say); continue; }
     if (!st.round && st.stage < STAGES.length - 1 && runwayWeeks(st) < 20 && s.week >= (st.retryWeek ?? 0)) {
       openRound(s, st);
@@ -416,12 +421,17 @@ export function runStartups(s: GameState, say: Say): void {
 
   if (s.week >= s.hub.nextDemoWeek) {
     s.hub.nextDemoWeek = s.week + DEMO_EVERY;
-    const open = Object.values(s.startups).filter((x) => x.status === "active" && x.round && !held(s, x)).length;
+    const open = Object.values(s.startups).filter((x) => x.status === "active" && x.round && !kept(s, x)).length;
     const n = Math.max(0, Math.min(hr.int(2, 3), 8 - open));
     const fresh = Array.from({ length: n }, () => makeStartup(s, hr));
     for (const st of fresh) s.startups[st.id] = st;
     for (const x of fresh) say(`🎤 Demo day: ${x.name} pitches at the startup hub.`, "neutral",
       storyOf(s, x, { headline: `${x.name} pitches at demo day`, body: `${x.pitch} Raising ${fmt(x.round!.raise)} at ${fmt(x.round!.preMoney)}.`, importance: 22 }));
+  }
+  // Your fund goes first, at your own startups before the others: what it wants is taken before you see the packages. Later in a round it still may, when a score has risen.
+  for (const st of Object.values(s.startups).sort((a, b) => +held(s, b) - +held(s, a))) {
+    const r = st.round;
+    if (st.status === "active" && r && !r.fundPaid) r.fundPaid = fundJoinRound(s, st, r.raise, r.preMoney / r.sharesBefore, say, roundLeft(r)) || undefined;
   }
   // Filler for the paper: what moves among startups you don't hold.
   if (s.week % 2 === 0) {
