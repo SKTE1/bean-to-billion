@@ -362,7 +362,7 @@ export interface ExecCandidate {
   weeksLeft: number;
 }
 
-export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "found";
+export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "chain" | "found";
 export type GroupSector = "dining" | "property" | "hotels" | "ai" | "stores" | "sports";
 
 /** A ready-to-sign expansion plan from the Growth Officer: anywhere in the group. */
@@ -384,6 +384,8 @@ export interface Proposal {
   plotId?: string;
   /** For kind "hotel": one that already runs, instead of a plot. */
   hotelListingId?: string;
+  /** For kind "chain": the chain of stores to take over. */
+  chainId?: string;
   /** For kind "upgrade": your cafés that get better, and how. */
   upgrades?: import("./refit").ShopUpgrade[];
   hotel?: import("./hotel").HotelDesign;

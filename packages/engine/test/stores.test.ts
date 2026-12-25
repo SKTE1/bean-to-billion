@@ -65,4 +65,10 @@ describe("chains of stores", () => {
     expect(r.warnings).toEqual([]); expect(groupMoney(r.state)).toBeGreaterThan(m); expect(myChains(r.state)).toEqual([]); expect(sum(r.state)).toBe(0);
     expect(groupMoney(r.state) - m).toBeLessThan(s.chains!["madrid-home"]!.paid!);
   });
+  it("can be proposed by the growth officer: approving buys it and makes the stores new", () => {
+    const s = started(), c = s.chains!["madrid-home"]!; c.eager = s.week + 20; c.look = 0.5;
+    s.proposals.push({ id: "p-chain", week: s.week, kind: "chain", listingId: "", chainId: c.id, city: c.city, upfront: 0, estWeeklyProfit: 0, estVisitsPerDay: 0, estPaybackWeeks: null, confidence: "high", note: "" } as unknown as GameState["proposals"][number]);
+    const r = act(s, { type: "approveProposal", proposalId: "p-chain" });
+    expect(r.warnings).toEqual([]); expect(myChains(r.state).map((x) => x.id)).toEqual([c.id]); expect(r.state.chains![c.id]!.refit).toBeTruthy(); expect(r.state.proposals.some((p) => p.id === "p-chain")).toBe(false); expect(sum(r.state)).toBe(0);
+  });
 });

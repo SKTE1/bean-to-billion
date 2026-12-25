@@ -827,6 +827,11 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         const before = Object.keys(state.buildings ?? {}).length;
         applyDecision(state, { type: "buyBuilding", listingId: p.buildingListingId }, warn, news);
         done = (Object.keys(state.buildings ?? {}).length) > before;
+      } else if (kind === "chain" && p.chainId) {
+        applyDecision(state, { type: "buyChain", chainId: p.chainId }, warn, news);
+        const c = state.chains?.[p.chainId];
+        done = c?.since !== undefined;
+        if (c && done && c.look < 0.8) applyDecision(state, { type: "refitChain", chainId: c.id }, () => {}, news);
       } else if (kind === "hotel" && p.hotelListingId) {
         const l = state.brokers?.hotels.find((x) => x.id === p.hotelListingId), before = new Set(Object.keys(state.hotels ?? {}));
         applyDecision(state, { type: "buyHotel", listingId: p.hotelListingId }, warn, news);

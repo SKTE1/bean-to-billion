@@ -219,7 +219,7 @@ export type IconName = keyof typeof ART;
 
 /** Emoji in the texts and labels of the engine, and the icon we draw for them. */
 export const EMOJI: Record<string, IconName> = {
-  "☕": "cup", "🍽": "restaurant", "🍴": "restaurant", "🏨": "hotel", "🏢": "building", "🏘": "homes", "🛍": "mall", "🏗": "crane", "🪧": "land", "🔑": "key", "🏷": "tag", "🏛": "hall", "🎟": "ticket", "📷": "camera",
+  "☕": "cup", "🍽": "restaurant", "🍴": "restaurant", "🏨": "hotel", "🏢": "building", "🏘": "homes", "🛍": "mall", "🏟": "stadium", "🤕": "health", "🏬": "mall", "🧺": "cart", "🏗": "crane", "🪧": "land", "🔑": "key", "🏷": "tag", "🏛": "hall", "🎟": "ticket", "📷": "camera",
   "🏦": "bank", "📈": "exchange", "🚀": "hub", "💼": "fund", "⚖": "law", "🤖": "ai", "🌱": "farm", "🖥": "server",
   "💰": "money", "💶": "money", "👛": "wallet", "💲": "price", "💸": "spend", "🧾": "receipt", "📊": "chart", "🔺": "up", "🔻": "down", "📉": "trend_down",
   "⭐": "star", "🌟": "star", "🏆": "trophy", "🎯": "target", "✨": "spark", "🎉": "party", "⚡": "bolt", "🔥": "fire", "💥": "burst", "❤": "heart", "💔": "heartbreak", "🩺": "health",
