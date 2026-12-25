@@ -1,0 +1,43 @@
+import type { Cents } from "./money";
+import type { GameState, ReportLine } from "./types";
+
+/**
+ * Why did my balance change? For the last weeks the game remembers every big sum by name: what you did
+ * between two weeks, and what came in or went out during the week. See `moneyLog.ts` for the week itself.
+ */
+export interface MoneyNote {
+  text: string;
+  amount: Cents;
+  /** The part of it that is already in the result of the week. */
+  gain?: Cents;
+  /** The line of the cash overview it belongs to; without one: shares, startups and other. */
+  line?: string;
+}
+export interface MoneyWeek {
+  week: number;
+  /** The balance when the week before ended, after what you did yourself, and at the end of this week. */
+  start: Cents; mid: Cents; end: Cents;
+  revenue: Cents; profit: Cents;
+  did: MoneyNote[]; came: MoneyNote[];
+  flow: ReportLine[]; pnl: ReportLine[];
+  /** Only in weeks from before version 0.39: not every sum has a name, but this was in the news. */
+  said?: string[];
+}
+export interface MoneyLog {
+  /** The balance when the last week ended. */
+  from: Cents;
+  did: MoneyNote[]; came: MoneyNote[];
+  weeks: MoneyWeek[];
+}
+
+const add = (list: MoneyNote[], n: MoneyNote): void => {
+  const old = list.find((x) => x.text === n.text && x.line === n.line);
+  if (!old) { list.push(n); return; }
+  old.amount += n.amount;
+  if (n.gain) old.gain = (old.gain ?? 0) + n.gain;
+};
+/** Something with a name that moved the balance during the week. The same thing twice becomes one line. */
+export function noteMoney(s: GameState, text: string, amount: Cents, more: Pick<MoneyNote, "gain" | "line"> = {}): void {
+  if (s.money && amount !== 0) add(s.money.came, { text, amount, ...more });
+}
+export const noteDeed = (log: MoneyLog, text: string, amount: Cents): void => { if (amount !== 0) add(log.did, { text, amount }); };

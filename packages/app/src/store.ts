@@ -35,7 +35,7 @@ export type Place =
   | { kind: "hub" }
   | { kind: "startup"; startupId: string };
 
-export type Sheet = { kind: "networth" } | { kind: "rich" } | { kind: "stats" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string } | { kind: "outcomes"; items: BoardOutcome[] };
+export type Sheet = { kind: "networth" } | { kind: "money" } | { kind: "rich" } | { kind: "stats" } | { kind: "meeting"; companyId: string } | { kind: "agenda"; companyId: string } | { kind: "outcomes"; items: BoardOutcome[] };
 
 export const AUTOSAVE_SLOT = "autosave";
 

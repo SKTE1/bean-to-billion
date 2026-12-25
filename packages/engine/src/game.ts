@@ -1,3 +1,4 @@
+import { closeMoneyWeek, moneyFromBefore, moneyLog, rememberDeed } from "./moneyLog";
 import { cents, mulRate, type Cents } from "./money";
 import { valuation } from "./ownership";
 import { hqCity } from "./office";
@@ -382,6 +383,7 @@ export function migrateState(s: GameState): GameState {
     s.schemaVersion = 40;
   }
   if (s.schemaVersion === 40) { if (s.hotelGroup) s.hotelsUpWeek = s.week; s.schemaVersion = 41; }
+  if (s.schemaVersion === 41) { moneyFromBefore(s); s.schemaVersion = 42; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -839,10 +841,11 @@ export function applyInstant(prev: GameState, decisions: Decision[]): { state: G
   const warnings: string[] = [];
   const news: string[] = [];
   for (const d of decisions) {
-    applyDecision(state, d, (t) => warnings.push(t), (t, tone = "neutral", story) => {
+    const said = news.length;
+    rememberDeed(state, d, () => applyDecision(state, d, (t) => warnings.push(t), (t, tone = "neutral", story) => {
       news.push(t);
       state.news.push({ week: state.week, text: t, tone, scope: "company", ...(story ? { story } : {}) });
-    });
+    }), () => news[said]);
   }
   // The last word on money: nothing you do may cost more than the balance in the top bar.
   const over = overspent(prev, state, decisions);
@@ -880,7 +883,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     return { state, report: { week: state.week, cashStart, cashEnd: cashStart, pnl: [], netProfit: 0, shops: [], news: [], warnings: ["The game is over."] } };
   }
 
-  for (const d of decisions) applyDecision(state, d, (t) => warnings.push(t), news);
+  for (const d of decisions) { const said = weekNews.length; rememberDeed(state, d, () => applyDecision(state, d, (t) => warnings.push(t), news), () => weekNews[said]?.text); }
+  // From here on the week itself moves the balance.
+  moneyLog(state);
+  const mid = groupMoney(state), books = { mainCompanyId: state.mainCompanyId, entities: structuredClone(state.entities) };
   const eventNews = (text: string, tone: NewsItem["tone"], scope: NewsItem["scope"]) => weekNews.push({ week: state.week, text, tone, scope });
   const answers = new Map(decisions.flatMap((d) => (d.type === "resolveEvent" ? [[d.eventId, d.choice] as const] : [])));
   resolvePendingEvents(state, answers, rng.events, eventNews);
@@ -1127,6 +1133,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   };
   report.digest = weekDigest(prev, state, report);
   state.digestMemo = { week: reportWeek, lines: digestLines(report) };
+  const whole = group ?? report;
+  closeMoneyWeek(state, { week: reportWeek, mid, revenue: whole.revenue ?? 0, profit: whole.netProfit, pnl: whole.pnl, flow: cashBridge(books, [company, ...subs.map((x) => x.e)], whole.netProfit) });
   return { state, report };
 }
 
@@ -1137,7 +1145,7 @@ const BUILDERS_FOR: readonly Entity["sector"][] = ["property", "hotels", "ai"];
  * Explain the cash change since `prev`: result plus the items that move cash but not profit (or the other way round).
  * The first company owns the others: money it puts into them stays in the family and is not shown.
  */
-function cashBridge(prev: GameState, companies: readonly Entity[], profit: Cents): ReportLine[] {
+function cashBridge(prev: Pick<GameState, "entities" | "mainCompanyId">, companies: readonly Entity[], profit: Cents): ReportLine[] {
   const moved = (list: readonly Entity[], ...ks: Account[]) => list.reduce((t, e) => t + ks.reduce((q, k) => q + e.ledger[k] - (prev.entities[e.id]?.ledger[k] ?? 0), 0), 0);
   const d = (...ks: Account[]) => moved(companies, ...ks), builds = companies.filter((e) => BUILDERS_FOR.includes(e.sector)), others = companies.filter((e) => !builds.includes(e));
   const vat = -d("vat_payable");

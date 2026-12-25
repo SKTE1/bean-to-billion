@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { fundDividends, fundSharesIn } from "./funds";
 import { payTaxNow } from "./finance";
@@ -363,6 +364,7 @@ function report(s: GameState, c: ListedCo, rng: Rng, say: Say): void {
     const paid = Math.round(dps * mine);
     post(s.entities[s.mainCompanyId]!, [["cash", paid], ["other_income", -paid]]);
     c.yourDividends += paid;
+    noteMoney(s, "Dividends from your shares", paid);
   }
   fundDividends(s, c, dps);
   const kind = surprise > 0.02 ? "beat" : surprise < -0.02 ? "miss" : "even";

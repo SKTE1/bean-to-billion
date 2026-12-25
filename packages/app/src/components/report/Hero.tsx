@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { GameState, WeekReport } from "@b2b/engine";
+import { moneyRows, type GameState, type WeekReport } from "@b2b/engine";
+import { useApp } from "../../store";
 import { usd0 } from "../../lib/format";
 import { Icon } from "../../ui/Icon";
 import { CountUp } from "../CountUp";
@@ -8,6 +9,8 @@ import { brief, Fold, WeekBars, minus, signed, signedShort, tone } from "./parts
 
 export function Hero({ game, report }: { game: GameState; report: WeekReport }) {
   const [more, setMore] = useState(false);
+  // By name: "AtlasLabs went to the exchange", not "shares and startups".
+  const week = game.money?.weeks.find((w) => w.week === report.week), big = week ? moneyRows(week).filter((r) => !r.profit && !r.paper && !r.you && Math.abs(r.amount) >= Math.max(5_000_00, Math.abs(report.group?.netProfit ?? report.netProfit) * 0.1)).slice(0, 3) : [];
   const d = report.digest, g = report.group, f = feeling(game, report, d);
   const profit = g?.netProfit ?? report.netProfit, revenue = g?.revenue ?? report.revenue ?? 0, cash = g?.cashEnd ?? report.cashEnd, moved = cash - (g?.cashStart ?? report.cashStart);
   const swing = d?.result.before == null ? null : profit - d.result.before, wallet = (report.walletEnd ?? 0) - (report.walletStart ?? 0);
@@ -28,9 +31,9 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
         <div><small>Cash{g ? " of the group" : ""}</small><b className={cash < 0 ? "neg" : ""}><CountUp value={cash} format={minus} duration={550} /></b></div>
         <div><small>Cash change</small><b className={tone(moved)}><CountUp value={moved} format={signedShort} duration={550} /></b></div>
       </div>
-      {!!d?.result.cash?.length && (
+      {big.length > 0 && (
         <div className="wr-why"><small>What else moved your cash</small>
-          {d.result.cash.slice(0, 3).map((r) => <div key={r.text}><Icon name="wallet" size={15} className="muted" /><span>{r.text}</span><b>{signedShort(r.amount)}</b></div>)}
+          {big.map((r) => <div key={r.text}><Icon name="wallet" size={15} className="muted" /><span>{r.text}</span><b>{signedShort(r.amount)}</b></div>)}
         </div>
       )}
       {!!d?.result.reasons.length && (
@@ -38,6 +41,7 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
           {d.result.reasons.slice(0, more ? 4 : 2).map((r) => <div key={r.text}><Icon name={r.amount < 0 ? "down" : "up"} size={15} className={tone(r.amount)} /><span>{r.text}</span><b className={tone(r.amount)}>{signedShort(r.amount)}</b></div>)}
         </div>
       )}
+      <button className="wr-fold" onClick={() => { useApp.getState().closeWeekReport(); useApp.getState().setSheet({ kind: "money" }); }}><span>Your money, week by week</span><Icon name="next" size={17} /></button>
       <Fold open={more} onClick={() => setMore(!more)}>{more ? "Less detail" : "All the numbers"}</Fold>
       {more && <div className="wr-books">
         <h4>Sales and costs</h4>

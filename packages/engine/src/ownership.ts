@@ -1,3 +1,4 @@
+import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { diningValue } from "./restaurant";
 import { propertyValue } from "./property";
@@ -151,6 +152,7 @@ export function payDividend(s: GameState, amount: Cents, say: Say): string | nul
   if (amount > distributable(co)) return `You can only pay out profits: at most ${fmt(distributable(co))}.`;
   if (amount > co.ledger.cash) return "Not enough cash.";
   post(co, [["retained_earnings", amount], ["cash", -amount]]);
+  noteMoney(s, "Dividend to your shareholders", -amount);
   const toHolding = Math.round(amount * stakeOf(co, s.holdingId));
   post(holding, [["cash", toHolding], ["other_income", -toHolding]]);
   for (const inv of s.ownership.investors) inv.dividends += Math.round(amount * stakeOf(co, inv.id));

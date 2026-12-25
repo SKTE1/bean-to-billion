@@ -1,3 +1,4 @@
+import { MoneySheet } from "../components/MoneySheet";
 import { Component, createRef, useEffect, useState, type ReactNode } from "react";
 import { HotelPlace, HotelsPlace } from "../places/HotelPlace";
 import { AiLabPlace } from "../places/AiLabPlace";
@@ -65,6 +66,7 @@ export function GameShell() {
       {citySheet && <CitySheet />}
       <PageSlide open={!!place} still={covered}>{place && <PlaceView place={place} />}</PageSlide>
       {sheet?.kind === "networth" && <NetWorthSheet />}
+      {sheet?.kind === "money" && <MoneySheet />}
       {sheet?.kind === "rich" && <RichSheet />}
       {sheet?.kind === "stats" && <StatsSheet />}
       {sheet?.kind === "meeting" && <MeetingSheet key={sheet.companyId} companyId={sheet.companyId} />}
@@ -152,7 +154,7 @@ function TopBar() {
           <Portrait name={game.playerName || "You"} size={46} role="player" />
           {meetings > 0 && <i className="dot-badge">{meetings}</i>}
         </button>
-        <button className="purse-cash" onClick={() => open(hasDept(game, "finance") ? { kind: "office", dept: "finance" } : { kind: "bank" })}>
+        <button className="purse-cash" aria-label={`${usdShort(cash)}. See where your money came from`} onClick={() => setSheet({ kind: "money" })}>
           <small>{game.companyName}{group ? " group" : ""}</small>
           <span><b className={cash < 0 ? "neg" : ""} key={game.week}>{usdShort(cash)}</b>{change !== null && <em className={change < 0 ? "neg" : "pos"} aria-label={`${signed(change)} last week`}>{signed(change)}</em>}</span>
         </button>
