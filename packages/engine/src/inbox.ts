@@ -1,3 +1,4 @@
+import { CITIES } from "./data/cities";
 import { casesToAnswer, winChance } from "./cases";
 import { refinanceRate } from "./finance";
 import { hasManyPlaces } from "./market";
@@ -106,6 +107,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   const sites = [
     ...Object.values(s.buildings ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "building" as const, buildingId: x.id } })),
     ...Object.values(s.hotels ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "hotel" as const, hotelId: x.id } })),
+    ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, name: `the datacenter in ${CITIES[x.city].name}`, works: x.works, link: { kind: "ai" as const } })),
   ];
   for (const x of sites) {
     if (x.works?.paused) out.push({ id: `works:${x.id}`, priority: "urgent", icon: "🚧", title: `Works at ${x.name} have stopped`, text: `The builders need $${Math.round(x.works.perWeek / 100).toLocaleString("en-US")} a week. They go on as soon as your companies have it.`, link: x.link });

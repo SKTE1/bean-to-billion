@@ -534,6 +534,17 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.43.0 — Datacenters are paid like every other building
+
+A datacenter took 30 to 52 weeks and the whole bill had to be paid before the first chip worked: $1.8M a week for 30 weeks for the smallest one.
+
+- **Half the weeks, the same amount a week.** 16, 22 and 28 weeks. A fifth now, a part while it goes up, and the rest once it runs, without interest (`buildPay`). Datacenters that were going up get half the weeks that were left (save version 44).
+- **The bank pays 60% for owners of 1% of the bank**, as for hotels and buildings, also for one that is going up already. But over five years, not ten: chips grow old faster than walls. $0.9M a week while it goes up and $0.2M a week after, for the smallest one. It counts for the same limit of half the group's worth.
+- **The card helps to choose.** Size, city, what the same chips cost to rent, and how many chips the customers need now. A player who owns enough reads that more chips only help to train better models.
+- **The bill of the builders counts as a weekly cost of the group**, so your people keep enough cash for it. It was missing. And when the works stop because the group cannot pay, you hear it.
+- **Measured** on a big game, one run each, two years: 8,000 chips with the bank ends at $5.5B against $4.9B before, 25,000 chips at $5.3B against $6.2B. The runs differ in which model came out when, so read them as "no jump", not as a ranking.
+- **The Startup hub starts at the top after a meeting.** Going back jumped to the line of the startup you came from. A startup that was just sold stands far down, under "How the others ended". Now it only goes back to a line in a long list when the startup still stands in that list.
+
 ## v0.42.0 — The growth officer sees every restaurant for what it is
 
 A player had restaurants everywhere but in London and Sydney: the officer never proposed one there. The cities were fine, the officer was not.

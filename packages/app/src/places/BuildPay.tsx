@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { BUILD_LOAN_YEARS, BUILD_SOLD_RATE, BUILD_STAKE, bankBuilds, bankBuildsPrice, bankCo, bankStake, bankTakes, buildBankBlocked, buildBankRoom, buildPay, buildings, groupMoney, hotels, siteLoan, type Cents, type GameState } from "@b2b/engine";
+import { BUILD_LOAN_YEARS, BUILD_SOLD_RATE, BUILD_STAKE, bankBuilds, bankBuildsPrice, bankCo, bankStake, bankTakes, buildBankBlocked, buildBankRoom, buildPay, buildings, groupMoney, hotels, siteLoan, siteOf, type Cents, type GameState } from "@b2b/engine";
 import { useApp } from "../store";
 import { Head, Item, Picks, plural, usdShort, type Alert } from "./parts";
 
-const NEED = `${BUILD_STAKE * 100}%`, years = `${BUILD_LOAN_YEARS} years`, pc = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
+const NEED = `${BUILD_STAKE * 100}%`, pc = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
 const Fact = ({ label, value, sub }: { label: string; value: ReactNode; sub: ReactNode }) => <div className="fact"><small>{label}</small><b>{value}</b><small>{sub}</small></div>;
 
 /** What owners of a piece of the bank get, and how far you are. */
@@ -16,8 +16,8 @@ export function BankPerk({ title }: { title: string }) {
 }
 
 /** On a design: the three moments you pay, and who pays the last part. */
-export function PayPlan({ total, weeks, bank, onBank }: { total: Cents; weeks: number; bank: boolean; onBank: (on: boolean) => void }) {
-  const game = useApp((s) => s.game)!, [asked, ask] = useState(false), c = bankCo(game), may = bankBuilds(game), theirs = buildPay(game, total, weeks, true), p = bank ? theirs : buildPay(game, total, weeks), no = may ? buildBankBlocked(game, theirs.later) : null;
+export function PayPlan({ total, weeks, bank, onBank, lend = BUILD_LOAN_YEARS, open = "Once it is open" }: { total: Cents; weeks: number; bank: boolean; onBank: (on: boolean) => void; /** How many years the bank lends for it. */ lend?: number; open?: string }) {
+  const game = useApp((s) => s.game)!, [asked, ask] = useState(false), c = bankCo(game), may = bankBuilds(game), years = `${lend} years`, theirs = buildPay(game, total, weeks, true, lend), p = bank ? theirs : buildPay(game, total, weeks), no = may ? buildBankBlocked(game, theirs.later) : null;
   return (
     <>
       <h3>How you pay</h3>
@@ -28,7 +28,7 @@ export function PayPlan({ total, weeks, bank, onBank }: { total: Cents; weeks: n
       <div className="facts">
         <Fact label="Now" value={usdShort(p.first)} sub="to start" />
         <Fact label="While it goes up" value={usdShort(p.perWeek)} sub={`a week, ${weeks} weeks`} />
-        <Fact label="Once it is open" value={usdShort(p.backPerWeek)} sub={p.bank ? `a week, ${years}` : `a week, ${p.backWeeks} weeks`} />
+        <Fact label={open} value={usdShort(p.backPerWeek)} sub={p.bank ? `a week, ${years}` : `a week, ${p.backWeeks} weeks`} />
       </div>
       {bank && <p className="tiny muted">{pc(p.rate)} interest a year. Sell your part of the bank and it becomes {pc(p.rate + BUILD_SOLD_RATE)}.</p>}
     </>
@@ -36,25 +36,25 @@ export function PayPlan({ total, weeks, bank, onBank }: { total: Cents; weeks: n
 }
 
 /** On a building site, and after the opening while something is still owed. */
-export function SitePay({ siteId }: { siteId: string }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), site = game.hotels?.[siteId] ?? game.buildings?.[siteId], l = siteLoan(game, siteId)?.l, c = bankCo(game);
-  const w = site?.status === "building" ? site.works : null, offer = bankTakes(game, siteId);
+export function SitePay({ siteId, named, open = "it is open", until = "it opens" }: { siteId: string; /** Put its name and this line above it, where more than one stands on a page. */ named?: string; open?: string; until?: string }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), site = siteOf(game, siteId), l = siteLoan(game, siteId)?.l, c = bankCo(game);
+  const years = `${site?.years} years`, w = site?.status === "building" ? site.works : null, offer = bankTakes(game, siteId);
   if (!site || (!w && !l)) return null;
-  const later = w?.later ?? 0, back = w?.bank ? buildPay(game, site.buildCost, w.weeksLeft, true) : null, per = back ? Math.round((back.backPerWeek * later) / Math.max(1, back.later)) : w?.perWeek ?? 0;
+  const later = w?.later ?? 0, back = w?.bank ? buildPay(game, site.buildCost, w.weeksLeft, true, site.years) : null, per = back ? Math.round((back.backPerWeek * later) / Math.max(1, back.later)) : w?.perWeek ?? 0;
   const no = offer && bankBuilds(game) ? buildBankBlocked(game, offer.later) : null;
   return (
     <div className="card">
-      <Head icon={l && !l.builder ? "bank" : "hammer"} tone="gold">{l ? (l.builder ? "You still owe the builders" : `Loan from ${c?.name ?? "the bank"}`) : "How it is paid"}</Head>
+      <Head icon={l && !l.builder ? "bank" : "hammer"} tone="gold" end={named && (w ? <span className="right"><b>{plural(w.weeksLeft, "week")}</b><small className={w.paused ? "neg" : "muted"}>{w.paused ? "builders stopped" : "to go"}</small></span> : <span className="pos">running</span>)}>{named ? <>{site.name}<small className="muted sub">{named}</small></> : l ? (l.builder ? "You still owe the builders" : `Loan from ${c?.name ?? "the bank"}`) : "How it is paid"}</Head>
       {w ? <div className="facts">
-        <Fact label="Until it opens" value={usdShort(w.toPay > 0 ? w.perWeek : 0)} sub="a week" />
-        {later > 0 && <Fact label="Once it is open" value={usdShort(per)} sub={w.bank ? `a week, ${years}` : `a week, ${plural(Math.ceil(later / Math.max(1, w.perWeek)), "week")}`} />}
+        <Fact label={`Until ${until}`} value={usdShort(w.toPay > 0 ? w.perWeek : 0)} sub="a week" />
+        {later > 0 && <Fact label={`Once ${open}`} value={usdShort(per)} sub={w.bank ? `a week, ${years}` : `a week, ${plural(Math.ceil(later / Math.max(1, w.perWeek)), "week")}`} />}
       </div> : <div className="facts">
-        <Fact label="Still to pay" value={usdShort(l!.balance)} sub={l!.builder ? "without interest" : `${pc(l!.annualRate + (l!.penalty ?? 0))} a year`} />
+        <Fact label="Still to pay" value={usdShort(l!.balance)} sub={l!.builder ? "to the builders, no interest" : `${pc(l!.annualRate + (l!.penalty ?? 0))} a year`} />
         <Fact label="You pay" value={usdShort(Math.min(l!.weeklyPayment, l!.balance))} sub={`a week, ${plural(l!.weeksLeft, "week")}`} />
       </div>}
       {!!l?.penalty && <p className="tiny neg">You own less than {NEED} of {c?.name}, so this costs {pc(l.penalty)} more.</p>}
       {offer && <div className="lines">{bankBuilds(game)
-        ? <Item icon="bank" tone="gold" title={`Let ${c!.name} pay the rest`} sub={no ?? `${w ? `${usdShort(offer.perWeek)} a week until it opens, then ` : ""}${usdShort(offer.backPerWeek)} a week for ${years}, ${pc(offer.rate)} interest`}>{!no && <button className="mini" onClick={() => act({ type: "bankSite", siteId })}>Do it</button>}</Item>
+        ? <Item icon="bank" tone="gold" title={`Let ${c!.name} pay the rest`} sub={no ?? `${w ? `${usdShort(offer.perWeek)} a week until ${until}, then ` : ""}${usdShort(offer.backPerWeek)} a week for ${years}, ${pc(offer.rate)} interest`}>{!no && <button className="mini" onClick={() => act({ type: "bankSite", siteId })}>Do it</button>}</Item>
         : <BankPerk title="The bank can pay the rest" />}</div>}
       {l && groupMoney(game) >= l.balance && <button className="btn small" onClick={() => act({ type: "repaySiteLoan", siteId, amount: l.balance })}>Pay it off now: {usdShort(l.balance)}</button>}
     </div>
