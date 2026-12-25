@@ -1,3 +1,7 @@
+import { copyState } from "./copy";
+import { applyClubs, ensureClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
+import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
+import { buyHotel, buyPackage, tickBrokers } from "./brokers";
 import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
 import { closeMoneyWeek, moneyFromBefore, moneyLog, rememberDeed } from "./moneyLog";
 import { cents, mulRate, type Cents } from "./money";
@@ -11,7 +15,7 @@ import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, setOnSale, tickBids } from "./bids";
 import { type Datacenter, oldAiMarket, aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
-import { addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
+import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
@@ -201,6 +205,8 @@ export function openCity(state: GameState, city: CityId): void {
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
   for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, city, rng));
   if (!state.cities.includes(city)) state.cities.push(city);
+  ensureChains(state);
+  ensureClubs(state);
   ensureLots(state);
 }
 
@@ -398,6 +404,8 @@ export function migrateState(s: GameState): GameState {
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
+  ensureChains(s);
+  ensureClubs(s);
   ensureFeatures(s);
   updateCreditLine(s);
   dropTooBig(s);
@@ -672,8 +680,20 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
+    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "buyStar": case "sellStar": case "hireChair": case "fireChair": {
+      const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
+      if (err) warn(err);
+      return;
+    }
+    case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": {
+      const err = applyStores(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "stores", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
+      if (err) warn(err);
+      return;
+    }
     case "foundHotels": { const err = foundHotels(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "hotels", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundHotels": { const err = fundHotels(state, d.amount); if (err) warn(err); return; }
+    case "buyHotel": { const err = buyHotel(state, d.listingId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "buyPackage": { const err = buyPackage(state, d.packId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyHotelLand": { const err = buyHotelLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buildHotel": { const err = buildHotel(state, d.hotelId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setHotel": { const err = setHotel(state, d.hotelId, d.patch); if (err) warn(err); return; }
@@ -807,6 +827,19 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         const before = Object.keys(state.buildings ?? {}).length;
         applyDecision(state, { type: "buyBuilding", listingId: p.buildingListingId }, warn, news);
         done = (Object.keys(state.buildings ?? {}).length) > before;
+      } else if (kind === "chain" && p.chainId) {
+        applyDecision(state, { type: "buyChain", chainId: p.chainId }, warn, news);
+        const c = state.chains?.[p.chainId];
+        done = c?.since !== undefined;
+        if (c && done && c.look < 0.8) applyDecision(state, { type: "refitChain", chainId: c.id }, () => {}, news);
+      } else if (kind === "hotel" && p.hotelListingId) {
+        const l = state.brokers?.hotels.find((x) => x.id === p.hotelListingId), before = new Set(Object.keys(state.hotels ?? {}));
+        applyDecision(state, { type: "buyHotel", listingId: p.hotelListingId }, warn, news);
+        const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id));
+        // What guests expect and miss comes first; the builders do one thing at a time.
+        const lack = l && h ? STARS[l.stars].expects.find((f) => !h.facilities.includes(f)) : undefined;
+        if (h && lack) applyDecision(state, { type: "addFacility", hotelId: h.id, facility: lack }, () => {}, news);
+        done = !!h;
       } else if (kind === "hotel" && p.plotId && p.hotel) {
         const plot = state.landPlots.find((x) => x.id === p.plotId);
         const before = new Set(Object.keys(state.hotels ?? {}));
@@ -851,7 +884,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
  * Pure: returns a new state plus any warnings/news.
  */
 export function applyInstant(prev: GameState, decisions: Decision[]): { state: GameState; warnings: string[]; news: string[] } {
-  const state: GameState = structuredClone(prev);
+  const state: GameState = copyState(prev);
   const warnings: string[] = [];
   const news: string[] = [];
   for (const d of decisions) {
@@ -877,13 +910,14 @@ const PNL_LABELS: [Account, string][] = [
 
 /** Pure: never mutates the input state. */
 export function resolveWeek(prev: GameState, decisions: Decision[]): { state: GameState; report: WeekReport } {
-  const state: GameState = structuredClone(prev);
+  const state: GameState = copyState(prev);
   const company = state.entities[state.mainCompanyId]!;
   const cashStart = company.ledger.cash;
   const diningCashStart = state.dining ? state.entities[state.dining.companyId]?.ledger.cash ?? 0 : 0;
   const propCashStart = state.property ? state.entities[state.property.companyId]?.ledger.cash ?? 0 : 0;
   const hotelCashStart = state.hotelGroup ? state.entities[state.hotelGroup.companyId]?.ledger.cash ?? 0 : 0;
   const aiCashStart = state.ai ? state.entities[state.ai.companyId]?.ledger.cash ?? 0 : 0;
+  const storeCashStart = storeCo(state)?.ledger.cash ?? 0, sportCashStart = sportCo(state)?.ledger.cash ?? 0;
   const walletStart = state.entities[state.holdingId]?.ledger.cash ?? 0;
   const prevNetProfit = company.credit?.weekly.at(-1)?.profit ?? 0;
   const warnings: string[] = [];
@@ -945,6 +979,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const diningPnl = runRestaurants(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const { pnl: propPnl, intraRent } = runProperties(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const hotelPnl = runHotels(state, rng.demand, (t, tone, x) => news(t, tone, x));
+  const storePnl = runStores(state, (t, tone, x) => news(t, tone, x));
+  const sportPnl = runClubs(state, (t, tone, x) => news(t, tone, x));
   const aiPnl = runAiLab(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const aiLicense = applyAiBoost(state, [
     { e: company, pnl: weekPnl },
@@ -952,7 +988,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     ...(state.hotelGroup ? [{ e: state.entities[state.hotelGroup.companyId]!, pnl: hotelPnl }] : []),
   ].filter((x) => x.e), aiPnl);
   tickBids(state, Rng.fromSeed(state.seed, `bids:${state.week}`), (t, tone, x) => news(t, tone, x));
-  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.ai?.companyId ? aiPnl : {});
+  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.storeGroup?.companyId ? storePnl : e.id === state.sportGroup?.companyId ? sportPnl : e.id === state.ai?.companyId ? aiPnl : {});
   // End of week: restaff, restock, revalue.
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
@@ -999,7 +1035,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }
   }
-  if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); }
+  if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); storesUpstream(state); sportsUpstream(state); }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
   settleGroup(state);
@@ -1049,6 +1085,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       const pre = preTaxProfitOf(aiPnl);
       updateCredit(aco, state.week, { revenue: -((aiPnl.revenue ?? 0) + (aiPnl.other_income ?? 0)), ebitda: pre + (aiPnl.interest ?? 0) + (aiPnl.depreciation ?? 0), interest: aiPnl.interest ?? 0, negCash: aco.ledger.cash < 0, profit: profitOf(aiPnl) }, () => {});
     }
+    for (const [e, pnl] of [[storeCo(state), storePnl], [sportCo(state), sportPnl]] as const) if (e) {
+      const pre = preTaxProfitOf(pnl);
+      updateCredit(e, state.week, { revenue: -((pnl.revenue ?? 0) + (pnl.other_income ?? 0)), ebitda: pre + (pnl.interest ?? 0) + (pnl.depreciation ?? 0), interest: pnl.interest ?? 0, negCash: e.ledger.cash < 0, profit: profitOf(pnl) }, () => {});
+    }
     const hco = state.hotelGroup ? state.entities[state.hotelGroup.companyId] : undefined;
     if (hco) {
       const pre = preTaxProfitOf(hotelPnl);
@@ -1078,6 +1118,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   rollEvents(state, cities, rng.events, eventNews);
   tickListings(state, cities, rng.market);
   tickLand(state, cities, rng.market);
+  tickBrokers(state, (t, tone, x) => news(t, tone, x));
   tickMarket(state, cities);
   tickChains(state, cities, rng.rivals);
   tickRivals(state, cities, rng.rivals);
@@ -1093,6 +1134,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   recordStats(state, -(weekPnl.revenue ?? 0) - (diningPnl.revenue ?? 0) - (propPnl.revenue ?? 0) - (hotelPnl.revenue ?? 0) - (aiPnl.revenue ?? 0) - aiLicense - intraRent, profitOf(weekPnl) + profitOf(diningPnl) + profitOf(propPnl) + profitOf(hotelPnl) + profitOf(aiPnl), weekNews);
 
   for (const s of RNG_STREAMS) state.rng[s] = rng[s].state;
+  ensureChains(state);
+  ensureClubs(state);
   ensureLots(state);
   const reportWeek = state.week;
   recordNetWorth(state);
@@ -1108,6 +1151,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     { e: state.property ? state.entities[state.property.companyId] : undefined, pnl: propPnl, start: propCashStart, icon: "🏢" },
     { e: state.hotelGroup ? state.entities[state.hotelGroup.companyId] : undefined, pnl: hotelPnl, start: hotelCashStart, icon: "🏨" },
     { e: state.ai ? state.entities[state.ai.companyId] : undefined, pnl: aiPnl, start: aiCashStart, icon: "🤖" },
+    { e: storeCo(state), pnl: storePnl, start: storeCashStart, icon: "🛍️" },
+    { e: sportCo(state), pnl: sportPnl, start: sportCashStart, icon: "🏟️" },
   ].filter((x): x is { e: Entity; pnl: Partial<Record<Account, Cents>>; start: Cents; icon: string } => !!x.e);
   let group: WeekReport["group"];
   if (subs.length) {
@@ -1153,7 +1198,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 }
 
 /** Companies whose fixed assets are buildings, not the machines of a café. */
-const BUILDERS_FOR: readonly Entity["sector"][] = ["property", "hotels", "ai"];
+const BUILDERS_FOR: readonly Entity["sector"][] = ["property", "hotels", "ai", "stores", "sports"];
 
 /**
  * Explain the cash change since `prev`: result plus the items that move cash but not profit (or the other way round).

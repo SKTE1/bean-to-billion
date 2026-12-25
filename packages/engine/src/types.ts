@@ -65,7 +65,7 @@ export interface Entity {
   id: EntityId;
   name: string;
   kind: "holding" | "company";
-  sector: "holding" | "coffee" | "dining" | "property" | "hotels" | "ai";
+  sector: "holding" | "coffee" | "dining" | "property" | "hotels" | "ai" | "stores" | "sports";
   hqCity: CityId;
   /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
@@ -362,8 +362,8 @@ export interface ExecCandidate {
   weeksLeft: number;
 }
 
-export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "found";
-export type GroupSector = "dining" | "property" | "hotels" | "ai";
+export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "chain" | "found";
+export type GroupSector = "dining" | "property" | "hotels" | "ai" | "stores" | "sports";
 
 /** A ready-to-sign expansion plan from the Growth Officer: anywhere in the group. */
 export interface Proposal {
@@ -382,6 +382,10 @@ export interface Proposal {
   restaurant?: { concept: import("./restaurant").Concept; cuisine: import("./restaurant").Cuisine; kitchen: 1 | 2 | 3; decor: 1 | 2 | 3; seats: number };
   buildingListingId?: string;
   plotId?: string;
+  /** For kind "hotel": one that already runs, instead of a plot. */
+  hotelListingId?: string;
+  /** For kind "chain": the chain of stores to take over. */
+  chainId?: string;
   /** For kind "upgrade": your cafés that get better, and how. */
   upgrades?: import("./refit").ShopUpgrade[];
   hotel?: import("./hotel").HotelDesign;
@@ -731,6 +735,14 @@ export interface GameState {
   /** Only in games from before version 0.37: the last week with the old, lower room prices. */
   hotelsUpWeek?: number;
   hotelGroup?: HotelState;
+  /** Chains of stores: your company for them, and the three chains of every city. */
+  storeGroup?: import("./stores").StoreGroup;
+  chains?: Record<string, import("./stores").StoreChain>;
+  /** Sports: your company for them, and the three clubs of every city. */
+  sportGroup?: import("./clubs").SportGroup;
+  clubs?: Record<string, import("./clubs").Club>;
+  /** Hotels and packages for sale, and how well the brokers know you. */
+  brokers?: import("./brokers").BrokerState;
   hotels?: Record<string, Hotel>;
   ai?: AiState;
   /** Only in games from before version 0.30.3 with an AI lab: the world market it had, which stays. */
@@ -871,12 +883,16 @@ export type Decision =
   | { type: "bankSite"; siteId: string }
   | { type: "repaySiteLoan"; siteId: string; amount: Cents }
   | { type: "buyBuilding"; listingId: string }
+  | { type: "buyHotel"; listingId: string }
+  | { type: "buyPackage"; packId: string }
   | { type: "buyPremises"; kind: "shop" | "restaurant"; id: string }
   | { type: "setBuilding"; buildingId: string; patch: BuildingPatch }
   | { type: "renovate"; buildingId: string; module?: ModuleId; tier?: BuildingTier }
   | { type: "sellBuilding"; buildingId: string; on: boolean }
   | { type: "takeMortgage"; amount: Cents }
   | { type: "repayMortgage"; amount: Cents }
+  | import("./stores").StoreDecision
+  | import("./clubs").ClubDecision
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
   | { type: "buyHotelLand"; plotId: string }

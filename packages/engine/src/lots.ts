@@ -9,7 +9,7 @@ import type { CityId, GameState } from "./types";
 export interface Placed { id: string; city: CityId; districtId: string; lot?: string }
 
 /** What the place needs: a shop unit in a street or a plot of its own. */
-type Need = "unit" | "big_unit" | "plot";
+type Need = "unit" | "big_unit" | "plot" | "ground";
 interface Spot { p: Placed; need: Need; /** How central it should be, 0..1. */ want: number }
 
 const unit = (m2: number): Need => (m2 > 145 ? "big_unit" : "unit");
@@ -23,6 +23,9 @@ export function* spots(s: GameState): Generator<Spot> {
   for (const x of s.listings) yield { p: x, need: unit(x.sizeM2), want: x.visibility };
   for (const x of s.landPlots) yield { p: x, need: "plot", want: 0.4 };
   for (const x of s.property?.listings ?? []) yield { p: x, need: "plot", want: 0.5 };
+  for (const x of Object.values(s.chains ?? {})) if (x.since !== undefined) yield { p: x, need: "plot", want: 0.8 };
+  for (const x of Object.values(s.clubs ?? {})) if (x.since !== undefined) yield { p: x, need: "ground", want: 0.3 };
+  for (const x of s.brokers?.hotels ?? []) yield { p: x, need: "plot", want: 0.6 };
   for (const c of Object.values(s.rivalChains)) if (c.status === "active") for (const x of c.stores) yield { p: x, need: "unit", want: 0.6 };
 }
 
@@ -34,7 +37,7 @@ export function usedLots(s: GameState, city: CityId): Set<string> {
 
 const text = (t: string) => { let h = 7; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; return h & 0xffffff; };
 const MISMATCH: Record<Need, Record<Lot["size"], number>> = {
-  unit: { s: 0, m: 0.1, l: 1.2 }, big_unit: { m: 0, l: 0.3, s: 0.8 }, plot: { l: 0, m: 0.7, s: 2 },
+  unit: { s: 0, m: 0.1, l: 1.2 }, big_unit: { m: 0, l: 0.3, s: 0.8 }, plot: { l: 0, m: 0.7, s: 2 }, ground: { l: 0, m: 5, s: 9 },
 };
 
 /** Pick a free lot that suits the place. The same place in the same town always gets the same one. */
@@ -46,7 +49,7 @@ export function findLot(s: GameState, p: Placed, need: Need, want: number, used:
     if (l.site || used.has(l.id)) continue;
     // Never leave the district while it has room; a back street, or a spot beyond the edge of
     // the map, only when nothing else is left.
-    const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5;
+    const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5 + (need === "ground" ? Math.max(0, 5 - Math.min(l.w, l.d)) * 1.6 : 0);
     if (v < score) { score = v; best = l.id; }
   }
   return best;

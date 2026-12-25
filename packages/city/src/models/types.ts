@@ -21,4 +21,4 @@ export type ModelFn = (b: MeshBuilder, c: ModelCtx) => void;
 
 /** Everything the game can put on a lot. */
 export type ModelId =
-  | SiteId | "cafe" | "restaurant" | "rival" | "to_let" | "land" | "for_sale" | "building" | "hotel" | "roastery" | "datacenter" | "construction";
+  | SiteId | "cafe" | "restaurant" | "rival" | "to_let" | "land" | "for_sale" | "building" | "hotel" | "roastery" | "datacenter" | "stadium" | "construction";

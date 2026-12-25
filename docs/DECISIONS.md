@@ -534,6 +534,37 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.47.0 — Sports clubs: take one over, and let a chair run it
+
+- **Three clubs in every city, in the sports people love there.** Two football clubs and a basketball or rugby club in Europe, basketball, American football and baseball in the US, baseball, football and basketball in Osaka, cricket in Dubai, Australian football, rugby and cricket in Sydney. All clubs, rivals and competitions are made up (`clubs.ts`).
+- **One club per competition.** Nobody may own two clubs that play each other. It is a real rule, and it keeps you from buying the same thing thirty times: every next club is another city or another sport.
+- **A season that is played.** One match a week with a score, a table of twelve teams, prize money for the top five, and months without matches. Tickets only come in during the season; the page shows an ordinary week over the whole year, so the number you steer on is steady.
+- **A chair per club, with a way of their own.** One wants trophies (big budget, stars), one builds (academy, stadium, young talent), one watches the money (small budget, sells stars at their best). They never spend more than what the club earned, and nothing at all when you say no.
+- **Stars, academy, stadium, tickets, budget** are yours to decide without a chair. Stars get older: talents grow until 23, from 29 they are worth less every season, and sometimes one is hurt.
+- **Your own name on the shirts** costs almost half of the sponsors and makes the city know your company better: more bags and bottles sold, and new cafés start fuller.
+- **Honest numbers.** A club pays back slower than a hotel or a chain (4 to 10% a year), but one that wins gets worth more. Four years, five clubs, three games each: with a building chair the clubs earned 0.76 to 1.3 times what their page had said (13% more together), and were worth 10 to 31% more than all the money put in. Without anyone in charge they were worth 10 to 39% less than the price. Putting all your money in clubs for two years ended as rich as leaving it on the bank; it is the fun way to spend it, not the fast way. That was one middle-sized game. In a very big game with an AI lab, a year and a half of putting everything in chains or clubs ended 30 to 35% poorer than buying nothing, because the lab had no money left for its next big model; without the lab's worth, chains were 7% ahead and clubs 2%. Keep money for the lab first.
+
+## v0.46.0 — Whole chains of stores
+
+- **You take over a chain, not a shop.** Every city has a supermarket, a beauty and a home chain (`stores.ts`). One page per chain with three choices: prices, your own brand, and money for fresh or new stores. Running stores one by one would have been the cafés again.
+- **Three kinds that feel different.** Supermarkets: huge sales, a thin margin, steady in bad times. Beauty: small stores with the best margin and a peak at Christmas. Home: good margin, but people wait in bad times.
+- **A boss runs all of them** and may spend only what the stores earned in the past year.
+- **Your own supermarket** gives your coffee the best shelf for free, also before the city knows you well.
+- **Owners who want to sell** ask the normal price; the others 20% more. Prices from about $35M to $630M, back in 5 to 9 years in good hands. Two years of buying chains ended about as rich as two years of buying hotels.
+- **The growth officer** proposes a chain when its owner wants to sell and it pays itself back in five and a half years; approving buys it and makes tired stores new. Clubs are never proposed: they earn less, and buying one is a wish, not a plan.
+- Both new companies share their base (`sisters.ts`): starting, moving money, worth, and people who want the job.
+
+## v0.45.0 — More for sale the more you own, running hotels, packages, and a lighter tap
+
+- **Brokers know your name.** `brokers.ts` has four levels by what your land, buildings and hotels are worth ($25M, $150M, $750M). Each level puts more land, hotel land, buildings and hotels up for sale in every city, and bigger ones next to the small ones. A level is only lost well below its mark, so one bad week does not empty the market. All of it uses its own random stream, so nothing else in a game changes.
+- **Hotels that already run are for sale.** You buy one with its staff, guests and reviews; it is open the day you sign. Buyers pay 6 to 7.4 times a year's profit (never under a third or over 135% of building it new). Tired ones (bad reviews, no bar) are the bargain: the page shows what it earns today and what it earns in good hands. Bought in a run of 80 weeks, 15 hotels earned on average what the page had said.
+- **Packages.** From the third level one seller now and then offers three to six hotels or buildings together, 5 to 9% cheaper and about as big as you can pay. They stand on the map, but can only be bought as a whole.
+- **Bought is not built.** A hotel or building that was already there adds no rooms or space to the city, so it takes no guests from your others. What you build still does.
+- **A young hotel counts for what it cost.** The hotel company was valued on last year's profit, so every hotel you built or bought first made you poorer on paper. Now it counts for what you paid, less every week, until it has a year of its own.
+- **Measured, not easier.** Four games with every plan accepted for 52 to 104 weeks, before and after: two ended equally rich, one richer, one poorer, and the luck of the AI lab made most of that difference. The money now lies in hotels that pay back in five to eight years instead of on the bank.
+- The growth officer looks at running hotels too, and at hotel land in all your cities instead of the first six plots.
+- **A tap is about seven times lighter in a big game.** Past weeks of shops, restaurants, hotels and buildings are shared between two states instead of copied (`copy.ts`), and saving waits half a second for the last tap (`saveStore.ts`), or happens at once when the app goes to the background.
+
 ## v0.44.0 — A big AI lab can reach the top again
 
 A player with 100,000 chips was stuck at a model of 95 while the rivals stood at 105 to 117, and the chief started nothing. Two mistakes of the game:

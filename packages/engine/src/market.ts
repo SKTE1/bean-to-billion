@@ -104,12 +104,12 @@ const LAND_TARGET_PER_CITY = 3, HOTEL_LAND_PER_CITY = 2;
 export const isHotelLand = (p: Pick<LandPlot, "bestUse">): boolean => p.bestUse === "hotel";
 
 /** Hotels go where travellers sleep: the three districts with most visitors and business people. */
-function hotelDistricts(state: GameState, city: CityId): DistrictState[] {
+export function hotelDistricts(state: GameState, city: CityId): DistrictState[] {
   const pull = (d: DistrictState) => { const m = DISTRICT_TEMPLATES[d.kind].segmentMix; return m.tourists * (0.9 + CITIES[city].tourism) + m.snobs * 0.4 + m.office * 0.9; };
   return Object.values(state.districts).filter((x) => x.city === city).sort((a, b) => pull(b) - pull(a)).slice(0, 3);
 }
 
-function makeLandPlot(state: GameState, city: CityId, rng: Rng, hotel = false): LandPlot {
+export function makeLandPlot(state: GameState, city: CityId, rng: Rng, hotel = false): LandPlot {
   const c = CITIES[city];
   const d = rng.pick(hotel ? hotelDistricts(state, city) : Object.values(state.districts).filter((x) => x.city === city));
   const sizeM2 = Math.round(rng.range(hotel ? 600 : 400, 2400) / 50) * 50;

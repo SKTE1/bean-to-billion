@@ -3,7 +3,7 @@ import { SPECS, generate, inside, planFor, uv, type PlanCity, type PlanDistrict,
 
 const CITIES = Object.keys(SPECS) as PlanCity[];
 const DISTRICTS: PlanDistrict[] = ["old_town", "business", "university", "residential", "shopping"];
-const SITES: SiteId[] = ["office", "bank", "exchange", "hub", "fund", "law", "dining", "property", "hotels", "ai", "roastery"];
+const SITES: SiteId[] = ["office", "bank", "exchange", "hub", "fund", "law", "dining", "property", "hotels", "ai", "roastery", "stores", "sports"];
 
 describe.each(CITIES)("city plan of %s", (city) => {
   const p = planFor(city);

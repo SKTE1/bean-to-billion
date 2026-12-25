@@ -1,0 +1,284 @@
+import { Rng } from "./rng";
+import { cents, type Cents } from "./money";
+import { expense, post } from "./ledger";
+import { CITIES } from "./data/cities";
+import { SUPERMARKETS } from "./shelves";
+import { gapOf } from "./economy";
+import { groupMoney } from "./groupCash";
+import { payTaxNow } from "./finance";
+import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, stillYoung, type Boss, type MakeEntity } from "./sisters";
+import type { Say } from "./features";
+import type { Account, CityId, Entity, GameState } from "./types";
+
+/**
+ * Chains of stores. Every city has three that others built: the supermarket that may already sell your coffee, a beauty chain
+ * and one for the home. You take over a whole chain, not a store. Then you choose how it sells, and a boss does the rest.
+ */
+export type ChainKind = "food" | "beauty" | "home";
+export type ChainPrice = "sharp" | "fair" | "dear";
+type Pnl = Partial<Record<Account, Cents>>;
+
+export const CHAIN_KINDS: Record<ChainKind, {
+  label: string; one: string; text: string; /** Sales of one store in a week, in dollars, for a normal city. */ sales: number; /** What is left of a dollar of sales after buying the goods. */ gross: number;
+  /** Costs of a store: the part that is always there and the part that goes with sales. */ fixed: number; moves: number; /** How much people save on it in bad times. */ economy: number;
+  /** How much people look at prices here, 1 = normal. */ care: number; /** What a full own-brand range adds to the margin. */ own: number; refit: number; open: number;
+}> = {
+  food: { label: "Supermarkets", one: "supermarket", text: "Huge sales, a small margin, steady in bad times", sales: 120_000, gross: 0.25, fixed: 0.12, moves: 0.08, economy: 0.3, care: 1.35, own: 0.045, refit: 350_000, open: 2_800_000 },
+  beauty: { label: "Perfume and beauty", one: "beauty store", text: "Small stores, the best margin", sales: 40_000, gross: 0.47, fixed: 0.19, moves: 0.145, economy: 0.9, care: 0.62, own: 0.07, refit: 110_000, open: 1_300_000 },
+  home: { label: "Home and living", one: "home store", text: "Good margin, but people wait in bad times", sales: 105_000, gross: 0.42, fixed: 0.19, moves: 0.125, economy: 1.7, care: 0.85, own: 0.07, refit: 320_000, open: 3_400_000 },
+};
+export const CHAIN_KIND_IDS = Object.keys(CHAIN_KINDS) as ChainKind[];
+/** Prices: what they do to the margin and to how much people like it there. */
+export const CHAIN_PRICES: Record<ChainPrice, { label: string; margin: number; liked: number }> = {
+  sharp: { label: "Low", margin: -0.014, liked: 0.14 }, fair: { label: "Normal", margin: 0, liked: 0 }, dear: { label: "High", margin: 0.015, liked: -0.14 },
+};
+
+const NAMES: Record<CityId, Record<"beauty" | "home", string>> = {
+  lisbon: { beauty: "Flor & Sal", home: "Casa Azulejo" }, madrid: { beauty: "Azahar", home: "Hogar Prado" }, brussels: { beauty: "Maison Lila", home: "Huis & Haard" }, paris: { beauty: "Rose Minuit", home: "Atelier Logis" }, london: { beauty: "Primrose & Co.", home: "Hearthwick" },
+  new_york: { beauty: "Velvet Avenue", home: "Loft & Lantern" }, los_angeles: { beauty: "Sunset Glow", home: "Canyon Home" }, osaka: { beauty: "Hanami Beauty", home: "Kurashi House" }, dubai: { beauty: "Oud Atelier", home: "Dune Living" }, sydney: { beauty: "Wattle & Rose", home: "Southern Nest" },
+};
+
+export interface ChainWeek { week: number; sales: Cents; profit: Cents; liked: number }
+export interface StoreChain {
+  id: string; city: CityId; kind: ChainKind; name: string; stores: number;
+  /** 0..1: how fresh the stores look, and how much people like to shop there. */
+  look: number; liked: number;
+  /** Part of the sales that is your own label. */
+  ownBrand: number;
+  /** Years of profit the owners ask, and whether they are looking for a buyer. */
+  years: number; eager?: number;
+  /** Yours since this week, and what you put into it. */
+  since?: number; paid?: Cents; price: ChainPrice; goal: number;
+  refit?: { weeksLeft: number; from: number }; opening?: { stores: number; weeksLeft: number };
+  history: ChainWeek[];
+  /** The flagship on the map. */
+  districtId: string; lot?: string;
+}
+export type StorePurse = "none" | "profit";
+export interface StoreGroup { companyId: string; founded: number; boss?: Boss | null; /** What the boss may spend on works without asking. */ purse: StorePurse; /** Spent on works, per week, for the past year. */ spent?: { week: number; cost: Cents }[] }
+
+export type StoreDecision =
+  | { type: "foundStores"; name: string } | { type: "buyChain"; chainId: string } | { type: "sellChain"; chainId: string } | { type: "setChain"; chainId: string; price?: ChainPrice; goal?: number }
+  | { type: "refitChain"; chainId: string } | { type: "openStores"; chainId: string } | { type: "hireStoreBoss"; bossId: string } | { type: "fireStoreBoss" } | { type: "setStorePurse"; purse: StorePurse };
+
+export const STORES_MIN_VALUE: Cents = cents(50_000_000);
+export const STORE_STEP = 5, CHAIN_REFIT_WEEKS = 10, OPEN_WEEKS = 14, CHAIN_TAX = 0.02;
+const OWN_LABEL_WEEK = 0.004, WEAR = 0.0021, YEARS_WORTH = 7.5;
+
+export const chains = (s: GameState): StoreChain[] => Object.values(s.chains ?? {});
+export const myChains = (s: GameState): StoreChain[] => chains(s).filter((c) => c.since !== undefined);
+export const storeCo = (s: GameState): Entity | undefined => (s.storeGroup ? s.entities[s.storeGroup.companyId] : undefined);
+/** Your own supermarket chain in this city, if you have it. */
+export const ownMarket = (s: GameState, city: CityId): StoreChain | undefined => { const c = s.chains?.[`${city}-food`]; return c?.since !== undefined ? c : undefined; };
+
+/** How many stores a city has room for before they take each other's customers, and the most it will ever hold. */
+export const roomFor = (c: Pick<StoreChain, "city" | "kind">): { best: number; most: number } => {
+  const best = c.kind === "food" ? SUPERMARKETS[c.city].stores : Math.round(c.kind === "beauty" ? 14 + 18 * CITIES[c.city].sizeFactor : 6 + 10 * CITIES[c.city].sizeFactor);
+  return { best, most: Math.round((best * 1.5) / STORE_STEP) * STORE_STEP };
+};
+
+/** The three chains of every city, the same for the same game. */
+export function ensureChains(s: GameState): void {
+  if (s.chains) return;
+  s.chains = {};
+  for (const city of Object.keys(CITIES) as CityId[]) for (const kind of CHAIN_KIND_IDS) {
+    const rng = Rng.fromSeed(s.seed, `chain:${city}:${kind}`), look = Math.round(rng.range(0.42, 0.75) * 100) / 100, id = `${city}-${kind}`;
+    s.chains[id] = {
+      id, city, kind, name: kind === "food" ? SUPERMARKETS[city].name : NAMES[city][kind], stores: Math.round(roomFor({ city, kind }).best * rng.range(0.7, 0.95)), look, liked: Math.round((0.18 + 0.45 * look + rng.range(-0.06, 0.06)) * 100) / 100,
+      ownBrand: Math.round(rng.range(0.03, 0.14) * 100) / 100, years: Math.round(rng.range(6.6, 8.4) * 10) / 10, ...(rng.chance(0.3) ? { eager: s.week + rng.int(12, 40) } : {}), price: "fair", goal: 0, history: [], districtId: `${city}:shopping`,
+    };
+  }
+}
+
+// ───────────────────────── What a chain earns ─────────────────────────
+
+const level = (city: CityId) => (CITIES[city].cappuccinoPrice / 3.5) * (0.75 + 0.4 * CITIES[city].purchasingPower);
+/** Christmas for perfume and gifts, autumn for the home; food hardly moves. */
+const season = (kind: ChainKind, week: number) => { const w = ((week % 52) + 52) % 52; return kind === "food" ? (w >= 49 ? 1.12 : 1) : kind === "beauty" ? (w >= 47 ? 1.55 : w >= 5 && w <= 7 ? 1.15 : 0.955) : w >= 38 && w <= 50 ? 1.16 : 0.95; };
+/** What suppliers give a big buyer: all your chains together. */
+export const buyingPower = (s: GameState): number => { const sales = myChains(s).reduce((a, c) => a + (c.history.at(-1)?.sales ?? 0), 0) / 100; return 0.014 * (sales / (sales + 12e6)); };
+
+type Try = Partial<Pick<StoreChain, "stores" | "liked" | "ownBrand" | "price">> & { boss?: number };
+/** One week, before the boss is paid: sales, goods, costs and what is left. `luck` and the season are 1 in a forecast. */
+export function chainWeek(s: GameState, c: StoreChain, t: Try = {}, luck = 1, seasonal = 1) {
+  const K = CHAIN_KINDS[c.kind], n = t.stores ?? c.stores, { best } = roomFor(c), ref = K.sales * level(c.city), boss = t.boss ?? (c.since !== undefined ? s.storeGroup?.boss?.skill ?? 0 : 0.35);
+  const crowd = Math.pow(best / Math.max(1, n), n > best ? 0.34 : 0.1), mood = clamp(1 + 0.05 * gapOf(s, c.city) * K.economy, 0.8, 1.12);
+  const sales = ref * n * crowd * (0.77 + 0.48 * (t.liked ?? c.liked)) * mood * luck * seasonal;
+  const gross = K.gross + K.own * ((t.ownBrand ?? c.ownBrand) / 0.5) + CHAIN_PRICES[t.price ?? c.price].margin + (c.since !== undefined ? buyingPower(s) : 0.003);
+  const costs = ref * n * K.fixed * (1 - 0.05 * boss) + sales * K.moves;
+  return { sales: cents(sales), goods: cents(sales * (1 - gross)), costs: cents(costs), profit: cents(sales * gross - costs) };
+}
+
+/** How much shoppers here look at prices: more in a poor city and in bad times. */
+export const priceCare = (s: GameState, c: Pick<StoreChain, "city" | "kind">): number => CHAIN_KINDS[c.kind].care * clamp(1.32 - 0.45 * CITIES[c.city].purchasingPower - 0.35 * gapOf(s, c.city), 0.5, 1.8);
+
+/** Where the liking of shoppers goes with this way of selling. */
+export function likedGoal(s: GameState, c: StoreChain, t: { look?: number; price?: ChainPrice; ownBrand?: number; boss?: number } = {}): number {
+  const own = t.ownBrand ?? c.ownBrand, boss = t.boss ?? s.storeGroup?.boss?.skill ?? 0;
+  return clamp(0.14 + 0.45 * (t.look ?? c.look) + 0.17 * boss + CHAIN_PRICES[t.price ?? c.price].liked * priceCare(s, c) - 0.6 * Math.max(0, own - 0.3) + 0.08 * (s.brand?.[c.city] ?? 0) + (c.kind === "food" && s.supply.shelves?.[c.city] ? 0.03 : 0), 0.05, 0.97);
+}
+
+const afterTax = (city: CityId, x: Cents) => Math.round(x - Math.max(0, x) * CITIES[city].corporateTax);
+/** What it earns a week after tax: as it runs today, and once fresh stores, an own brand and a good boss have done their work. */
+export function chainForecast(s: GameState, c: StoreChain) {
+  const boss = Math.max(0.7, s.storeGroup?.boss?.skill ?? 0), best = (Object.keys(CHAIN_PRICES) as ChainPrice[]).map((price) => chainWeek(s, c, { price, boss, ownBrand: 0.3, liked: likedGoal(s, c, { look: 0.9, price, ownBrand: 0.3, boss }) }).profit).reduce((a, b) => Math.max(a, b));
+  const total = chainAsk(s, c) + Math.round(chainAsk(s, c) * CHAIN_TAX), fix = chainRefitCost(c);
+  return { today: afterTax(c.city, chainWeek(s, c).profit), later: afterTax(c.city, best), total, fix };
+}
+/** What the owners want: years of profit, more when they are not looking for a buyer. */
+export function chainAsk(s: GameState, c: StoreChain): Cents {
+  const year = chainWeek(s, c).profit * 52, floor = cents(CHAIN_KINDS[c.kind].open * c.stores * 0.3 * CITIES[c.city].constructionIndex);
+  return Math.round((Math.max(floor, year * c.years) * (c.eager !== undefined ? 1 : 1.2)) / 100_000_00) * 100_000_00;
+}
+/** What a buyer pays you for one of yours. */
+export const chainWorth = (s: GameState, c: StoreChain): Cents => Math.round(Math.max(cents(CHAIN_KINDS[c.kind].open * c.stores * 0.25 * CITIES[c.city].constructionIndex), chainWeek(s, c).profit * 52 * YEARS_WORTH) / 100_000_00) * 100_000_00;
+export const chainRefitCost = (c: StoreChain): Cents => cents(CHAIN_KINDS[c.kind].refit * CITIES[c.city].constructionIndex * c.stores * clamp(1.05 - c.look, 0.1, 1));
+export const openCost = (c: StoreChain): Cents => cents(CHAIN_KINDS[c.kind].open * CITIES[c.city].constructionIndex * STORE_STEP);
+/** What five more stores add a week after tax, with what they take from the others. */
+export const openGain = (s: GameState, c: StoreChain): Cents => afterTax(c.city, chainWeek(s, c, { stores: c.stores + (c.opening?.stores ?? 0) + STORE_STEP }).profit - chainWeek(s, c, { stores: c.stores + (c.opening?.stores ?? 0) }).profit);
+
+export const storesValue = (s: GameState): Cents => sisterValue(storeCo(s), YEARS_WORTH, myChains(s).reduce((a, c) => a + stillYoung(s, c.paid ?? 0, c.since!), 0));
+
+// ───────────────────────── What you can do ─────────────────────────
+
+export function storesBlocked(s: GameState, coValue: Cents): string | null {
+  if (s.storeGroup) return "You already run a store company.";
+  return coValue < STORES_MIN_VALUE ? `Your company needs to be worth ${fmtM(STORES_MIN_VALUE)} (now ${fmtM(coValue)}).` : null;
+}
+const bossPay = (skill: number) => 6_000 + 26_000 * skill * skill;
+export const storeBosses = (s: GameState): Boss[] => bossChoices(s, "stores", bossPay, s.storeGroup?.boss ? [s.storeGroup.boss.id] : []);
+
+const logo = { icon: "🛍️", color: "#b5543c" };
+export function applyStores(s: GameState, d: StoreDecision, coValue: Cents, make: MakeEntity, say: Say): string | null {
+  const co = s.entities[s.mainCompanyId]!;
+  ensureChains(s);
+  if (d.type === "foundStores") {
+    const why = storesBlocked(s, coValue);
+    if (why) return why;
+    const e = foundSister(s, "stores", d.name || `${co.name.replace(/[.\s]+$/, "")} Stores`, make);
+    s.storeGroup = { companyId: e.id, founded: s.week, purse: "profit" };
+    say(`🛍️ ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", { headline: `${co.name} goes shopping`, body: `${e.name} wants to take over chains of stores.`, company: e.name, logo, tag: "Stores", badge: "you", section: "coffee", importance: 88, kind: "other" });
+    return null;
+  }
+  const G = s.storeGroup, e = storeCo(s);
+  if (!G || !e) return "Start a store company first.";
+  if (d.type === "setStorePurse") { G.purse = d.purse; return null; }
+  if (d.type === "fireStoreBoss") {
+    if (!G.boss) return "Nobody runs your stores.";
+    say(`👋 ${G.boss.name} leaves ${e.name}.`, "neutral");
+    expense(e, "wages", G.boss.salaryWeek * 8); G.boss = null;
+    return null;
+  }
+  if (d.type === "hireStoreBoss") {
+    const b = storeBosses(s).find((x) => x.id === d.bossId);
+    if (!b) return "This candidate took another job.";
+    if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
+    expense(e, "fees", b.salaryWeek * 4);
+    G.boss = { ...b, since: s.week };
+    say(`🤝 ${b.name} now runs ${e.name}.`, "good");
+    return null;
+  }
+  const c = s.chains![d.chainId];
+  if (!c) return "Chain not found.";
+  if (d.type === "buyChain") {
+    if (c.since !== undefined) return `${c.name} is already yours.`;
+    if (!s.cities.includes(c.city)) return `Open a café in ${CITIES[c.city].name} first.`;
+    const ask = chainAsk(s, c), total = ask + Math.round(ask * CHAIN_TAX);
+    if (e.ledger.cash < total) return `${e.name} needs ${fmtM(total)}.`;
+    post(e, [["fixed_assets", total], ["cash", -total]]);
+    c.since = s.week; c.paid = total; delete c.eager; c.history = []; c.goal = c.ownBrand;
+    say(`🛍️ ${e.name} takes over ${c.name}: ${c.stores} stores in ${CITIES[c.city].name} for ${fmtM(ask)}.`, "good", { headline: `${c.name} has a new owner`, body: `${e.name} takes over all ${c.stores} stores in ${CITIES[c.city].name} for ${fmtM(ask)}.`, company: c.name, logo, tag: "Takeover", badge: "you", section: "coffee", importance: 86, kind: "sale" });
+    return null;
+  }
+  if (c.since === undefined) return `${c.name} is not yours.`;
+  if (d.type === "setChain") {
+    if (d.price && CHAIN_PRICES[d.price]) c.price = d.price;
+    if (d.goal !== undefined && Number.isFinite(d.goal)) c.goal = clamp(d.goal, 0, 0.5);
+    return null;
+  }
+  if (d.type === "refitChain") return startRefit(s, e, c, say);
+  if (d.type === "openStores") return startOpening(s, e, c, say);
+  // Selling: what is left over the books is profit, and taxed.
+  const price = chainWorth(s, c), book = Math.min(c.paid ?? 0, Math.max(0, e.ledger.fixed_assets + e.ledger.accum_depreciation));
+  post(e, [["cash", price], ["fixed_assets", -book], ["other_income", -(price - book)]]);
+  const tax = payTaxNow(e);
+  Object.assign(c, { years: 8.2, price: "fair", history: [], refit: undefined, opening: undefined }); delete c.since; delete c.paid; delete c.refit; delete c.opening;
+  say(`💰 ${e.name} sells ${c.name} for ${fmtM(price)}${tax ? `, with ${fmtM(tax)} of tax on the profit` : ""}.`, "neutral", { headline: `${c.name} sold`, body: `A new owner pays ${fmtM(price)} for the ${c.stores} stores.`, company: c.name, logo, tag: "Sale", badge: "you", section: "coffee", importance: 74, kind: "sale" });
+  return null;
+}
+
+function works(s: GameState, e: Entity, c: StoreChain, cost: Cents): string | null {
+  if (e.ledger.cash < cost) return `${e.name} needs ${fmtM(cost)}.`;
+  post(e, [["fixed_assets", cost], ["cash", -cost]]);
+  c.paid = (c.paid ?? 0) + cost;
+  s.storeGroup!.spent = [...(s.storeGroup!.spent ?? []).filter((x) => x.week > s.week - 52), { week: s.week, cost }];
+  return null;
+}
+function startRefit(s: GameState, e: Entity, c: StoreChain, say: Say): string | null {
+  if (c.refit) return "The builders are already at work.";
+  const cost = chainRefitCost(c), no = works(s, e, c, cost);
+  if (no) return no;
+  c.refit = { weeksLeft: CHAIN_REFIT_WEEKS, from: c.look };
+  say(`🔨 ${c.name} gets new stores for ${fmtM(cost)}, ready in ${CHAIN_REFIT_WEEKS} weeks.`, "good");
+  return null;
+}
+function startOpening(s: GameState, e: Entity, c: StoreChain, say: Say): string | null {
+  if (c.opening) return "New stores are already on their way.";
+  if (c.stores + STORE_STEP > roomFor(c).most) return `${CITIES[c.city].name} has no room for more.`;
+  const cost = openCost(c), no = works(s, e, c, cost);
+  if (no) return no;
+  c.opening = { stores: STORE_STEP, weeksLeft: OPEN_WEEKS };
+  say(`🏗️ ${c.name} builds ${STORE_STEP} more stores for ${fmtM(cost)}.`, "good");
+  return null;
+}
+
+// ───────────────────────── The week ─────────────────────────
+
+/** The boss sets prices and the own brand, keeps the stores fresh and opens more where it pays, from what the stores earn. */
+function bossWorks(s: GameState, e: Entity, G: StoreGroup, say: Say): void {
+  const b = G.boss!, year = myChains(s).reduce((a, c) => a + c.history.slice(-52).reduce((x, h) => x + h.profit, 0), 0), spent = (G.spent ?? []).reduce((a, x) => a + x.cost, 0);
+  let budget = G.purse === "profit" ? Math.min(year - spent, groupMoney(s) * 0.4) : 0;
+  const pays = (cost: Cents) => { if (cost > budget) return false; budget -= cost; return true; };
+  for (const c of myChains(s)) {
+    if (s.week % 4 === 0) {
+      c.goal = 0.3;
+      c.price = (Object.keys(CHAIN_PRICES) as ChainPrice[]).map((price) => ({ price, x: chainWeek(s, c, { price, liked: likedGoal(s, c, { price }) }).profit })).reduce((a, x) => (x.x > a.x ? x : a)).price;
+    }
+    if (!c.refit && c.look < 0.62 + 0.15 * b.skill && pays(chainRefitCost(c)) && groupMoney(s) > chainRefitCost(c)) startRefit(s, e, c, say);
+    const gain = openGain(s, c), cost = openCost(c);
+    if (!c.opening && c.look > 0.7 && c.stores + STORE_STEP <= roomFor(c).most && gain > 0 && cost / gain < 52 * 6 && groupMoney(s) > cost && pays(cost)) startOpening(s, e, c, say);
+  }
+}
+
+export function runStores(s: GameState, say: Say): Pnl {
+  const pnl: Pnl = {}, G = s.storeGroup, e = storeCo(s);
+  if (!s.chains) return pnl;
+  const rng = Rng.fromSeed(s.seed, `stores:${s.week}`);
+  // The chains of others live on: they wear, get painted, and their owners change their minds.
+  for (const c of chains(s)) {
+    if (c.since !== undefined) continue;
+    c.look = clamp(c.look - WEAR + (rng.chance(0.012) ? 0.25 : 0), 0.35, 0.85);
+    c.liked = clamp(c.liked + (0.18 + 0.45 * c.look - c.liked) * 0.04 + rng.normal(0, 0.006), 0.1, 0.8);
+    if (c.eager !== undefined && s.week >= c.eager) delete c.eager;
+    else if (c.eager === undefined && rng.chance(0.008)) c.eager = s.week + rng.int(16, 40);
+  }
+  if (!G || !e || e.bankrupt) return pnl;
+  if (G.boss) { expense(e, "wages", G.boss.salaryWeek, pnl); bossWorks(s, e, G, say); }
+  for (const c of myChains(s)) {
+    if (c.refit && (c.refit.weeksLeft -= 1) <= 0) { c.look = 1; delete c.refit; say(`✨ All stores of ${c.name} look new.`, "good"); }
+    if (c.opening && (c.opening.weeksLeft -= 1) <= 0) { c.stores += c.opening.stores; delete c.opening; say(`🎉 ${c.name} opens ${STORE_STEP} new stores in ${CITIES[c.city].name}, ${c.stores} in all.`, "good"); }
+    const x = chainWeek(s, c, {}, clamp(rng.normal(1, 0.025), 0.92, 1.08), season(c.kind, s.week)), p: Pnl = {};
+    post(e, [["cash", x.sales], ["revenue", -x.sales]], p);
+    expense(e, "cogs", x.goods, p);
+    const wages = Math.round(x.costs * 0.58), rent = Math.round(x.costs * 0.24), light = Math.round(x.costs * 0.1);
+    expense(e, "wages", wages, p); expense(e, "rent", rent, p); expense(e, "utilities", light, p); expense(e, "marketing", x.costs - wages - rent - light, p);
+    for (const [k, v] of Object.entries(p)) pnl[k as Account] = (pnl[k as Account] ?? 0) + (v ?? 0);
+    if (!c.refit) c.look = clamp(c.look - WEAR, 0.2, 1);
+    c.ownBrand = clamp(c.ownBrand + clamp(c.goal - c.ownBrand, -OWN_LABEL_WEEK, OWN_LABEL_WEEK), 0, 0.5);
+    c.liked = clamp(c.liked + (likedGoal(s, c) - c.liked) * 0.05, 0.05, 0.97);
+    c.history = [...c.history, { week: s.week, sales: x.sales, profit: x.profit, liked: Math.round(c.liked * 100) / 100 }].slice(-104);
+  }
+  return pnl;
+}
+
+export const storesUpstream = (s: GameState): Cents => sisterUpstream(s, storeCo(s), Math.max(1_000_000_00, myChains(s).reduce((a, c) => a + chainWeek(s, c).costs, 0) * 2));

@@ -1,11 +1,11 @@
 import {
-  CITIES, buildingValue, concessionOf, concessionValue, economyMood, gapOf, monumentsIn, rivalCount, valuation, type CityDef, type CityId, type Cents, type GameState,
+  CITIES, buildingValue, chainWorth, clubWorth, concessionOf, concessionValue, economyMood, gapOf, monumentsIn, myChains, myClubs, rivalCount, valuation, type CityDef, type CityId, type Cents, type GameState,
 } from "@b2b/engine";
 import { mapScene } from "../map/scene";
 
 export interface CityFacts {
   id: CityId;
-  cafes: number; restaurants: number; hotels: number; buildings: number; monuments: number;
+  cafes: number; restaurants: number; hotels: number; buildings: number; chains: number; clubs: number; monuments: number;
   /** Head office here, or rented floors. */
   seat: "hq" | "office" | null;
   /** What you own here is worth about this. */
@@ -24,23 +24,26 @@ export function cityFacts(game: GameState, id: CityId): CityFacts {
   const here = <T extends { city: CityId; status: string }>(xs: Record<string, T> | undefined, gone = "closed") => Object.values(xs ?? {}).filter((x) => x.city === id && x.status !== gone);
   const shops = here(game.shops), rest = here(game.restaurants), hotels = here(game.hotels), builds = here(game.buildings, "sold");
   const sights = monumentsIn(id).flatMap((m) => concessionOf(game, m.id) ?? []);
+  const stores = myChains(game).filter((c) => c.city === id);
+  const teams = myClubs(game).filter((c) => c.city === id);
   const last = (h: readonly { week: number }[], pick: (k: never) => Cents) => { const k = h.at(-1); return k && k.week >= game.week - 1 ? pick(k as never) : 0; };
   const year = (h: readonly { profit: Cents }[]) => { const w = h.slice(-52); return w.length ? (w.reduce((a, k) => a + k.profit, 0) / w.length) * 52 : 0; };
   // A café is worth its fit-out, or some years of profit when it does well: as many as buyers pay for your company.
   const years = Math.max(4, valuation(game).multiple);
   const place = (x: { capex: Cents; depreciated: Cents; history: readonly { profit: Cents }[] }) => Math.max(0, x.capex - x.depreciated, year(x.history) * years);
   const value = [...shops, ...rest].reduce((a, x) => a + place(x), 0) + builds.reduce((a, b) => a + buildingValue(game, b), 0) + sights.reduce((a, o) => a + concessionValue(o), 0)
+    + stores.reduce((a, c) => a + chainWorth(game, c), 0) + teams.reduce((a, c) => a + clubWorth(game, c), 0)
     + hotels.reduce((a, h) => a + Math.max(0, h.landCost + h.buildCost - (h.works?.toPay ?? 0) - (h.works?.later ?? 0) - h.depreciated, year(h.history) * 9), 0);
-  const profit = [...shops, ...rest, ...hotels].reduce((a, x) => a + last(x.history, (k: { profit: Cents }) => k.profit), 0)
+  const profit = [...shops, ...rest, ...hotels, ...stores, ...teams].reduce((a, x) => a + last(x.history, (k: { profit: Cents }) => k.profit), 0)
     + builds.reduce((a, b) => a + last(b.history, (k: { noi: Cents }) => k.noi), 0) + sights.reduce((a, o) => a + last(o.history, (k: { result: Cents }) => k.result), 0);
   const gap = gapOf(game, id);
   return {
-    id, cafes: shops.length, restaurants: rest.length, hotels: hotels.length, buildings: builds.length, monuments: sights.length,
+    id, cafes: shops.length, restaurants: rest.length, hotels: hotels.length, buildings: builds.length, chains: stores.length, clubs: teams.length, monuments: sights.length,
     seat: id === (game.hqCity ?? game.startCity) ? "hq" : game.offices?.[id]?.floors.length ? "office" : null,
-    value: Math.round(value), profit: [...shops, ...rest, ...hotels, ...builds, ...sights].some((x) => x.history.length) ? profit : null,
+    value: Math.round(value), profit: [...shops, ...rest, ...hotels, ...stores, ...teams, ...builds, ...sights].some((x) => x.history.length) ? profit : null,
     economy: { ...economyMood(gap), gap },
     rivals: Object.values(game.districts).filter((d) => d.city === id).reduce((a, d) => a + rivalCount(game, d.id), 0),
-    toRent: game.listings.filter((l) => l.city === id).length, plots: game.landPlots.filter((l) => l.city === id).length, forSale: (game.property?.listings ?? []).filter((l) => l.city === id).length,
+    toRent: game.listings.filter((l) => l.city === id).length, plots: game.landPlots.filter((l) => l.city === id).length, forSale: [...(game.property?.listings ?? []), ...(game.brokers?.hotels ?? [])].filter((l) => l.city === id).length,
     needs: mapScene(game, id).pins.filter((p) => p.kind === "mine" && p.badge).length,
   };
 }

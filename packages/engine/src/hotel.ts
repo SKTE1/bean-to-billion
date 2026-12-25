@@ -64,6 +64,8 @@ export interface Hotel {
   rating: number;
   reviewCount: number;
   openedWeek?: number;
+  /** It was there before you bought it, so it adds no new rooms to the city. */
+  bought?: true;
   history: HotelKpis[];
 }
 
@@ -345,7 +347,7 @@ export function hotelDemand(s: GameState, districtId: string, stars: HotelStars,
   const season = seasonFactor(city, week, "tourists");
   const leisure = (mix.tourists * 1.6 + mix.snobs * (stars >= 4 ? 0.9 : 0.3) + mix.families * 0.25) * (0.55 + 0.75 * city.tourism) * season;
   const business = (mix.office * 1.25 + mix.snobs * 0.2) * clamp(economyDemand(s, d.city, "office"), 0.75, 1.2) * (0.7 + 0.5 * city.purchasingPower);
-  const own = hotels(s).filter((h) => h.id !== exclude && h.city === d.city && (h.status === "open" || h.status === "building")).reduce((a, h) => a + h.rooms * (h.districtId === districtId ? 1 : 0.25), 0);
+  const own = hotels(s).filter((h) => h.id !== exclude && !h.bought && h.city === d.city && (h.status === "open" || h.status === "building")).reduce((a, h) => a + h.rooms * (h.districtId === districtId ? 1 : 0.25), 0);
   const room = 900 * city.sizeFactor;
   const supply = 1 / (1 + own / room);
   const score = clamp((leisure + business) * 1.25 * supply, 0.15, 1.5);
@@ -607,6 +609,13 @@ export function runHotels(s: GameState, rng: Rng, say: Say): Pnl {
   return pnl;
 }
 
+/** A hotel you build or bought lately has no year of profit to show yet. Until then it counts for what you paid, less every week. */
+function notYetEarned(s: GameState, h: Hotel): Cents {
+  if (h.status === "closed") return 0;
+  const toPay = h.status === "building" ? (h.works?.toPay ?? 0) + (h.works?.later ?? 0) : 0, paid = h.landCost + Math.max(0, h.buildCost - h.depreciated - toPay);
+  return Math.round(paid * (h.status === "open" ? Math.max(0, 1 - (s.week - (h.openedWeek ?? 0)) / 52) : 1));
+}
+
 /** What the hotel company is worth: a few years of profit, at least the books; minus debt, plus cash. */
 export function hotelsValue(s: GameState): Cents {
   const e = hotelCo(s);
@@ -616,7 +625,7 @@ export function hotelsValue(s: GameState): Cents {
   const assets = l.fixed_assets + l.accum_depreciation + l.deposits + l.inventory;
   // In an older game the past year still holds weeks with the old room prices.
   const fresh = s.hotelsUpWeek === undefined ? 1 : Math.min(1, Math.max(0, s.week - 1 - s.hotelsUpWeek) / 52);
-  const ev = Math.max(assets, t.weeks >= 13 ? (t.ebitda * OLD_YEARS) / (1 + (PROFIT_PACE - 1) * fresh) : 0);
+  const ev = Math.max(assets, t.weeks >= 13 ? (t.ebitda * OLD_YEARS) / (1 + (PROFIT_PACE - 1) * fresh) + hotels(s).reduce((x, h) => x + notYetEarned(s, h), 0) : 0);
   return Math.max(0, ev - debtOf(e) + Math.max(0, l.cash));
 }
 

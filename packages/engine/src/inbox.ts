@@ -27,6 +27,7 @@ export type InboxLink =
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" }
+  | { kind: "package"; packId: string }
   | { kind: GroupKind }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
 
@@ -90,6 +91,7 @@ export function inboxItems(s: GameState): InboxItem[] {
     const bids = bidsFor(s, k), e = s.entities[groupCompanyId(s, k) ?? ""], left = Math.max(0, Math.min(...bids.map((b) => b.expires)) - s.week);
     if (bids.length && e) out.push({ id: `bid:${k}`, priority: "urgent", icon: "💰", title: `${bids.length > 1 ? `${bids.length} buyers want` : `${bids[0]!.buyer} wants`} ${e.name}`, text: `The ${bids.length > 1 ? "best offer" : "offer"} is ${(bids[0]!.price / 1e8).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 1 })}M. Sell or say no ${left < 1 ? "this week" : `within ${left} week${left === 1 ? "" : "s"}`}.`, link: { kind: k } });
   }
+  for (const p of s.brokers?.packages ?? []) out.push({ id: p.id, priority: "opportunity", icon: p.kind === "hotels" ? "🏨" : "🏢", title: `${p.ids.length} ${p.kind} for sale in one go`, text: `${p.name}, ${Math.round((1 - p.price / p.apart) * 100)}% cheaper than one by one. ${p.weeksLeft} week${p.weeksLeft === 1 ? "" : "s"} left.`, link: { kind: "package", packId: p.id } });
   // Every country got its own bean: tell the people who already had farms.
   if ((s.supply?.farms ?? []).some((f) => (f.fullPriceUntil ?? 0) - s.week > 20)) out.push({ id: "beans", priority: "opportunity", icon: "🌱", title: "Every country now grows its own bean", text: "Your farms only help with the kind they grow. For now you can sell them for what you paid.", link: { kind: "office", dept: "supply" } });
   // What is possible now and was not before.

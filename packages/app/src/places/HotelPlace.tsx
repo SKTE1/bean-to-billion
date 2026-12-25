@@ -1,3 +1,4 @@
+import { HotelsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
 import { useMemo, useState } from "react";
 import { groupMoney } from "@b2b/engine";
@@ -23,7 +24,7 @@ const perCent = (x: number) => `${(x * 100).toFixed(1)}%`;
 /** Little gold stars. */
 export const Stars = ({ n, size = 13 }: { n: number; size?: number }) => <span className="pg-stars" aria-label={`${n} stars`}>{Array.from({ length: n }, (_, i) => <Icon key={i} name="star" size={size} />)}</span>;
 
-type OTab = "mine" | "land" | "money";
+type OTab = "mine" | "buy" | "money";
 /** The hotel company's office: hotels, land to build on, and money. */
 export function HotelsPlace() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
@@ -57,7 +58,7 @@ export function HotelsPlace() {
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(live.length, "hotel")} open, ${plural(rooms, "room")}`} icon="hotel">
       <Glance tone="violet" items={[{ label: "Worth", value: usdShort(hotelsValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.rev)} sales` }, { label: "Rooms full", value: live.length ? pct(full) : "–", sub: "last week" }]} />
-      <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["land", "Buy land", plural(plots.length, "plot")], ["money", "Who runs it", crewCount(game.executives, ["cmo", "chro"])]]} />
+      <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["buy", "For sale", (game.brokers?.hotels.filter((l) => l.city === city && !l.pack).length ?? 0) + plots.length], ["money", "Who runs it", crewCount(game.executives, ["cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
         <SaleCard kind="hotels" />
         <Alerts list={alerts} />
@@ -65,9 +66,11 @@ export function HotelsPlace() {
           <Item key={h.id} icon={h.status === "land" ? "land" : h.status === "building" ? "crane" : "hotel"} tone={h.status === "open" ? "violet" : "gold"} title={<>{h.name} {h.status !== "land" && <Stars n={h.stars} />}</>}
             sub={<>{`${CITIES[h.city].name} · ${h.status === "land" ? `${h.landM2.toLocaleString("en-US")} m² of land` : `${h.rooms} rooms${k ? `, ${pct(k.occupancy)} full` : ""}`}`}{h.works && h.status === "open" && <Works word={h.works.what} weeksLeft={h.works.weeksLeft} paused={h.works.paused} />}</>} onClick={() => go(h)}
             right={k ? <span className={goodBad(k.profit)}>{usdShort(k.profit)}</span> : h.status === "land" ? "Design" : `${h.works?.weeksLeft ?? 0} wk`} note={k ? "a week" : h.status === "land" ? "it now" : "to go"} />); })}</div>
-          : <><Empty icon="hotel" title="No hotels yet">Buy a plot, then draw your first one.</Empty><button className="btn primary" onClick={() => setTab("land")}>See the land in {CITIES[city].name}</button></>}
+          : <><Empty icon="hotel" title="No hotels yet">Buy a running one, or a plot to draw your own.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See what is for sale in {CITIES[city].name}</button></>}
       </section>}
-      {tab === "land" && <section className="stack">
+      {tab === "buy" && <section className="stack">
+        <PackageCards kind="hotels" />
+        <HotelsForSale city={city} />
         <h3>Hotel land in {CITIES[city].name}</h3>
         {plots.length ? <div className="card lines">{plots.map(({ p, d }) => <Item key={p.id} icon="land" tone="violet" title={p.address} sub={`${game.districts[p.districtId]?.name} · ${p.sizeM2.toLocaleString("en-US")} m²`} right={usdShort(p.price)} note={`${d.label.toLowerCase()} demand`} noteTone={d.label === "Low" ? "neg" : d.label === "Medium" ? "muted" : "pos"} onClick={() => open({ kind: "plot", plotId: p.id })} />)}</div>
           : <Empty icon="land" title="No land for sale here">New plots come up every few weeks; other cities have their own.</Empty>}

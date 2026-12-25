@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import {
+  ACCOUNTS, CHAIN_TAX, STORES_MIN_VALUE, STORE_STEP, applyInstant, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, post, resolveWeek, storeBosses, storeCo, storesValue, valuation, type Decision, type GameState,
+} from "../src/index";
+
+/** A game with money to spend. */
+function rich(money = 900_000_000_00): GameState {
+  let s = newGame({ seed: 11, startCity: "madrid", playerName: "T", companyName: "Bean" });
+  s = resolveWeek(s, []).state;
+  post(s.entities[s.mainCompanyId]!, [["cash", money], ["equity_capital", -money]]);
+  return s;
+}
+const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
+const act = (s: GameState, ...d: Decision[]) => { const r = applyInstant(s, d); return r; };
+const started = () => { const r = act(rich(), { type: "foundStores", name: "Test Stores" }); expect(r.warnings).toEqual([]); return r.state; };
+
+describe("chains of stores", () => {
+  it("needs a big company, and every city has three chains", () => {
+    const poor = resolveWeek(newGame({ seed: 11, startCity: "madrid", playerName: "T", companyName: "Bean" }), []).state;
+    expect(valuation(poor).equity).toBeLessThan(STORES_MIN_VALUE);
+    expect(act(poor, { type: "foundStores", name: "x" }).warnings.length).toBe(1);
+    const s = started();
+    expect(chains(s).filter((c) => c.city === "madrid").map((c) => c.kind).sort()).toEqual(["beauty", "food", "home"]);
+  });
+  it("is paid once, for the price on the page", () => {
+    const s = started(), c = chains(s).find((x) => x.city === "madrid" && x.kind === "beauty")!, ask = chainAsk(s, c), before = groupMoney(s);
+    const r = act(s, { type: "buyChain", chainId: c.id });
+    expect(r.warnings).toEqual([]);
+    expect(before - groupMoney(r.state)).toBe(ask + Math.round(ask * CHAIN_TAX));
+    expect(myChains(r.state).map((x) => x.id)).toEqual([c.id]); expect(sum(r.state)).toBe(0);
+    expect(act(r.state, { type: "buyChain", chainId: c.id }).warnings.length).toBe(1);
+    // It counts for what you paid, not for less, right after the deal.
+    expect(storesValue(r.state)).toBeGreaterThan(ask * 0.9);
+  });
+  it("refuses what is not in your cities or too dear", () => {
+    const s = started(), away = chains(s).find((x) => x.city === "london")!;
+    expect(act(s, { type: "buyChain", chainId: away.id }).warnings.length).toBe(1);
+    const e = storeCo(s)!; for (const x of [s.entities[s.mainCompanyId]!, e]) post(x, [["cash", 100 - x.ledger.cash], ["equity_capital", x.ledger.cash - 100]]);
+    expect(act(s, { type: "buyChain", chainId: chains(s).find((x) => x.city === "madrid")!.id }).warnings.length).toBe(1);
+  });
+  it("earns about what was promised, and refits and new stores do their work", () => {
+    let s = started(); const id = "madrid-beauty"; s = act(s, { type: "buyChain", chainId: id }).state;
+    const today = chainForecast(s, s.chains![id]!).today, look = s.chains![id]!.look, stores = s.chains![id]!.stores;
+    s = resolveWeek(s, []).state;
+    expect(Math.abs(s.chains![id]!.history.at(-1)!.profit * 0.75 - today)).toBeLessThan(Math.abs(today) * 0.6);
+    const m = groupMoney(s), fix = chainRefitCost(s.chains![id]!), r = act(s, { type: "refitChain", chainId: id }); expect(r.warnings).toEqual([]);
+    expect(m - groupMoney(r.state)).toBe(fix); s = r.state;
+    const n = groupMoney(s), o = act(s, { type: "openStores", chainId: id }); expect(o.warnings).toEqual([]); expect(n - groupMoney(o.state)).toBe(openCost(s.chains![id]!)); s = o.state;
+    for (let i = 0; i < 15; i++) s = resolveWeek(s, []).state;
+    expect(s.chains![id]!.look).toBeGreaterThan(look + 0.1); expect(s.chains![id]!.stores).toBe(stores + STORE_STEP);
+    expect(sum(s)).toBe(0);
+  });
+  it("has a boss who spends only what the stores earned", () => {
+    let s = started(); for (const id of ["madrid-beauty", "madrid-home"]) s = act(s, { type: "buyChain", chainId: id }).state;
+    s = act(s, { type: "hireStoreBoss", bossId: storeBosses(s)[0]!.id }, { type: "setStorePurse", purse: "profit" }).state;
+    expect(s.storeGroup!.boss).toBeTruthy();
+    let earned = 0; for (let i = 0; i < 60; i++) { s = resolveWeek(s, []).state; for (const c of myChains(s)) earned += c.history.at(-1)!.profit; }
+    expect(myChains(s).some((c) => c.ownBrand > 0.2)).toBe(true); expect(earned).toBeGreaterThan(0);
+    // With "No, I decide" nothing is built any more.
+    s = act(s, { type: "setStorePurse", purse: "none" }).state; for (let i = 0; i < 16; i++) s = resolveWeek(s, []).state;
+    expect(myChains(s).every((c) => !c.refit && !c.opening)).toBe(true);
+  });
+  it("can be sold again, for less than a chain in good shape", () => {
+    let s = started(); s = act(s, { type: "buyChain", chainId: "madrid-home" }).state; const m = groupMoney(s), r = act(s, { type: "sellChain", chainId: "madrid-home" });
+    expect(r.warnings).toEqual([]); expect(groupMoney(r.state)).toBeGreaterThan(m); expect(myChains(r.state)).toEqual([]); expect(sum(r.state)).toBe(0);
+    expect(groupMoney(r.state) - m).toBeLessThan(s.chains!["madrid-home"]!.paid!);
+  });
+  it("can be proposed by the growth officer: approving buys it and makes the stores new", () => {
+    const s = started(), c = s.chains!["madrid-home"]!; c.eager = s.week + 20; c.look = 0.5;
+    s.proposals.push({ id: "p-chain", week: s.week, kind: "chain", listingId: "", chainId: c.id, city: c.city, upfront: 0, estWeeklyProfit: 0, estVisitsPerDay: 0, estPaybackWeeks: null, confidence: "high", note: "" } as unknown as GameState["proposals"][number]);
+    const r = act(s, { type: "approveProposal", proposalId: "p-chain" });
+    expect(r.warnings).toEqual([]); expect(myChains(r.state).map((x) => x.id)).toEqual([c.id]); expect(r.state.chains![c.id]!.refit).toBeTruthy(); expect(r.state.proposals.some((p) => p.id === "p-chain")).toBe(false); expect(sum(r.state)).toBe(0);
+  });
+});
