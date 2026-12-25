@@ -45,13 +45,15 @@ export const stadium: ModelFn = (b, c) => {
     b.paint(own).glow(0.15).lathe(0, 0.03, 0, [ring(1.004, H * 0.76), ring(1.004, H * 0.9)], seg);
     // Rows of seats down to the pitch, in the colours of the club.
     const lo = 0.56, rows = 7;
-    for (let i = 0; i < rows; i++) { const a = i / rows, e = (i + 1) / rows, r1 = 0.99 - (0.99 - lo) * a, r2 = 0.99 - (0.99 - lo) * e, y1 = H * (1 - a * 0.9), y2 = H * (1 - e * 0.9); b.paint(i === 3 ? lighten(own, 0.75) : i % 2 ? own : lighten(own, 0.18)).lathe(0, 0.03, 0, [ring(r1, y1), ring(r2, y2)], seg); }
+    for (let i = 0; i < rows; i++) { const a = i / rows, e = (i + 1) / rows, r1 = 0.99 - (0.99 - lo) * a, r2 = 0.99 - (0.99 - lo) * e, y1 = H * (1 - a * 0.9), y2 = H * (1 - e * 0.9); b.paint(i === 3 ? lighten(own, 0.75) : i % 2 ? own : lighten(own, 0.18)).glow(0.2).lathe(0, 0.03, 0, [ring(r1, y1), ring(r2, y2)], seg); }
     b.paint(stone).lathe(0, 0.03, 0, [ring(lo, H * 0.1), ring(lo, 0.01)], seg);
     if (!court2) b.paint(st.ground.lawn).lathe(0, 0.034, 0, [ring(lo, 0.002), ring(0.001, 0.003)], seg);
   });
   const px = rx * 0.78, pz = rz * 0.62;
-  lit(b, () => { if (court2) { deck(b, 0, 0.05, z, rx * 1.02, rz * 0.96, "#d9a566", "wood"); deck(b, 0, 0.056, z, px * 0.95, pz * 1.15, "#e4b87c", "wood"); }
-  else for (let i = 0; i < 6; i++) deck(b, ((i + 0.5) / 6 - 0.5) * px, 0.05, z, px / 6 + 0.002, pz, i % 2 ? "#6fb14e" : "#7fc05a", "plain"); });
+  // Under the floodlights the field shines at night.
+  const field = (x: number, y: number, fw: number, fd: number, color: string, layer: "wood" | "plain") => b.paint(color, layer).glow(0.45).quad([x - fw / 2, y, z + fd / 2], [x + fw / 2, y, z + fd / 2], [x + fw / 2, y, z - fd / 2], [x - fw / 2, y, z - fd / 2], [0, 0, fw, fd]);
+  if (court2) { field(0, 0.05, rx * 1.02, rz * 0.96, "#d9a566", "wood"); field(0, 0.056, px * 0.95, pz * 1.15, "#e4b87c", "wood"); }
+  else for (let i = 0; i < 6; i++) field(((i + 0.5) / 6 - 0.5) * px, 0.05, px / 6 + 0.002, pz, i % 2 ? "#6fb14e" : "#7fc05a", "plain");
   const line = (x: number, zz: number, lw: number, ld: number) => deck(b, x, 0.06, z + zz, lw, ld, "#ffffff", "plain"), t = 0.018;
   for (const s of [-1, 1]) { line(0, s * (pz / 2 - 0.03), px - 0.06, t); line(s * (px / 2 - 0.03), 0, t, pz - 0.06); line(s * (px / 2 - px * 0.13), 0, t, pz * 0.5); for (const q of [-1, 1]) line(s * (px / 2 - px * 0.08), q * pz * 0.25, px * 0.1, t); }
   line(0, 0, t, pz - 0.06); b.push().move(0, 0.061, z).paint("#ffffff").lathe(0, 0, 0, [ring(pz * 0.16, 0), ring(pz * 0.13, 0.001)], 18).pop();

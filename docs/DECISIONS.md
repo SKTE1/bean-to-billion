@@ -534,6 +534,25 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.47.0 — Sports clubs: take one over, and let a chair run it
+
+- **Three clubs in every city, in the sports people love there.** Two football clubs and a basketball or rugby club in Europe, basketball, American football and baseball in the US, baseball, football and basketball in Osaka, cricket in Dubai, Australian football, rugby and cricket in Sydney. All clubs, rivals and competitions are made up (`clubs.ts`).
+- **One club per competition.** Nobody may own two clubs that play each other. It is a real rule, and it keeps you from buying the same thing thirty times: every next club is another city or another sport.
+- **A season that is played.** One match a week with a score, a table of twelve teams, prize money for the top five, and months without matches. Tickets only come in during the season; the page shows an ordinary week over the whole year, so the number you steer on is steady.
+- **A chair per club, with a way of their own.** One wants trophies (big budget, stars), one builds (academy, stadium, young talent), one watches the money (small budget, sells stars at their best). They never spend more than what the club earned, and nothing at all when you say no.
+- **Stars, academy, stadium, tickets, budget** are yours to decide without a chair. Stars get older: talents grow until 23, from 29 they are worth less every season, and sometimes one is hurt.
+- **Your own name on the shirts** costs almost half of the sponsors and makes the city know your company better: more bags and bottles sold, and new cafés start fuller.
+- **Honest numbers.** A club pays back slower than a hotel or a chain (4 to 10% a year), but one that wins gets worth more. Four years, five clubs, three games each: with a building chair the clubs earned 0.8 to 1.9 times what their page had said, and were worth 15 to 65% more than the price. Without anyone in charge they lost value. Putting all your money in clubs for two years ended as rich as leaving it on the bank; it is the fun way to spend it, not the fast way.
+
+## v0.46.0 — Whole chains of stores
+
+- **You take over a chain, not a shop.** Every city has a supermarket, a beauty and a home chain (`stores.ts`). One page per chain with three choices: prices, your own brand, and money for fresh or new stores. Running stores one by one would have been the cafés again.
+- **Three kinds that feel different.** Supermarkets: huge sales, a thin margin, steady in bad times. Beauty: small stores with the best margin and a peak at Christmas. Home: good margin, but people wait in bad times.
+- **A boss runs all of them** and may spend only what the stores earned in the past year.
+- **Your own supermarket** gives your coffee the best shelf for free, also before the city knows you well.
+- **Owners who want to sell** ask the normal price; the others 20% more. Prices from about $35M to $630M, back in 5 to 9 years in good hands. Two years of buying chains ended about as rich as two years of buying hotels.
+- Both new companies share their base (`sisters.ts`): starting, moving money, worth, and people who want the job.
+
 ## v0.45.0 — More for sale the more you own, running hotels, packages, and a lighter tap
 
 - **Brokers know your name.** `brokers.ts` has four levels by what your land, buildings and hotels are worth ($25M, $150M, $750M). Each level puts more land, hotel land, buildings and hotels up for sale in every city, and bigger ones next to the small ones. A level is only lost well below its mark, so one bad week does not empty the market. All of it uses its own random stream, so nothing else in a game changes.
