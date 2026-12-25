@@ -6,7 +6,7 @@ import { PARTNER_KG, partnerCafes } from "./franchise";
 import { modProduct } from "./mods";
 import { researched } from "./research";
 import { tasteLift } from "./shop";
-import { PACKS, PACK_COST, SUPERMARKETS, checkShelves, shelfFee, shelfGrown, shelfWantsKg, type PackId, type Shelf, type Shelves } from "./shelves";
+import { FILLED, PACKS, PACK_COST, SHELF_PATIENCE, SUPERMARKETS, checkShelves, shelfFee, shelfGrown, shelfWantsKg, type PackId, type Shelf, type Shelves } from "./shelves";
 import type { Say } from "./features";
 import { FARM_SHIP, perBean } from "./farms";
 import { ROAST_LOSS, SHIPPING_PER_KG, greenPrice } from "./supply";
@@ -24,6 +24,8 @@ export const ROAST_SIZE: (Level & { kg: number; /** Energy, bags and work per ki
   { name: "Roasting hall", cost: 420_000, week: 4_800, kg: 5_000, perKg: 0.9 },
   { name: "Coffee works", cost: 800_000, week: 9_000, kg: 10_000, perKg: 0.8 },
   { name: "Coffee factory", cost: 2_000_000, week: 18_000, kg: 25_000, perKg: 0.72 },
+  { name: "Two factories", cost: 2_600_000, week: 22_000, kg: 40_000, perKg: 0.62 },
+  { name: "Coffee campus", cost: 6_500_000, week: 34_000, kg: 75_000, perKg: 0.54 },
 ];
 export const ROAST_TASTE: (Level & { /** Added to the coffee quality (0..1) of a café that gets all its beans from you. */ quality: number })[] = [
   { name: "Standard roast", cost: 0, week: 0, quality: 0 },
@@ -145,9 +147,17 @@ export function roasteryWeek(s: GameState, p: Plan, shelves: Shelves = s.supply?
   const sackPrice = BEAN_TIERS.specialty.costPerKg * ROAST_SALES[p.sales]!.price;
   const sells = sackPrice > roastPerKg(s, p, "specialty", p.city, green("specialty", use.specialty + left)), soldKg = sells ? left : 0;
   const asked = (Object.entries(shelves) as [CityId, Shelf][]).map(([city, x]) => ({ city, x, wants: shelfWantsKg(s, city, x, p.taste, grown ? 1 : shelfGrown(s, x)) }));
-  const wantsKg = asked.reduce((a, x) => a + x.wants, 0), shelfKg = Math.min(canKg - bottlesKg - cafesKg - soldKg, wantsKg), fill = wantsKg > 0 ? shelfKg / wantsKg : 0;
+  const wantsKg = asked.reduce((a, x) => a + x.wants, 0);
   use.specialty += soldKg;
-  for (const x of asked) use[PACKS[x.x.pack].tier] += x.wants * fill;
+  // Best payers first: each gets enough to stay content, then what is left fills the shelves up. With too little, only the last ones run short, never all at once.
+  const full = { ...use };
+  for (const x of asked) full[PACKS[x.x.pack].tier] += x.wants;
+  const pays = ({ city, x }: (typeof asked)[number]) => { const t = PACKS[x.pack].tier; return PACKS[x.pack].pays - PACK_COST - roastPerKg(s, p, t, city, green(t, full[t])); };
+  let room = Math.max(0, canKg - bottlesKg - cafesKg - soldKg);
+  const sent: Partial<Record<CityId, number>> = {};
+  const order = asked.map((x) => ({ ...x, per: pays(x) })).sort((a, b) => b.per - a.per);
+  for (const part of [FILLED + 0.02, 1]) for (const x of order) { const have = sent[x.city] ?? 0, kg = Math.min(room, Math.max(0, x.wants * part - have)); sent[x.city] = have + kg; room -= kg; use[PACKS[x.x.pack].tier] += kg; }
+  const shelfKg = Object.values(sent).reduce((a, x) => a + x!, 0);
   const own = perBean((t) => green(t, use[t])), unit = roastPerKg(s, p, "specialty", p.city, own.specialty);
   let beans = 0, taste = 0;
   const bonus = ROAST_TASTE[p.taste]!.quality * cover;
@@ -157,7 +167,7 @@ export function roasteryWeek(s: GameState, p: Plan, shelves: Shelves = s.supply?
     if (bonus > 0) taste += tasteLift(s, x, bonus);
   }
   const got: RoasteryWeek["shelves"] = {};
-  for (const { city, x, wants } of asked) got[city] = { kg: wants * fill, wants, net: cents(wants * fill * (PACKS[x.pack].pays - PACK_COST - roastPerKg(s, p, PACKS[x.pack].tier, city, own[PACKS[x.pack].tier]))) };
+  for (const { city, x, wants } of asked) got[city] = { kg: sent[city]!, wants, net: cents(sent[city]! * (PACKS[x.pack].pays - PACK_COST - roastPerKg(s, p, PACKS[x.pack].tier, city, own[PACKS[x.pack].tier]))) };
   const bottleSales = cents(bottlesKg * BOTTLES_PER_KG), out = {
     shelf: Object.values(got).reduce((a, x) => a + x!.net, 0),
     beans: Math.round(beans), taste: Math.round(taste), sold: cents(soldKg * sackPrice) - cents(soldKg * unit), bottles: bottleSales - mulRate(bottleSales, BOTTLE_COST) + cents(bottlesKg * ROAST_LOSS * own.commodity * Math.max(0, greenPrice(s, "commodity") - FARM_SHIP)), run: roasteryFixedWeek(p.city, p),
@@ -242,6 +252,27 @@ export function runRoastery(s: GameState, co: Entity, weekPnl: Partial<Record<Ac
   r.last = w;
   r.earned += w.net;
   r.history = [...r.history, { week: w.week, net: w.net }].slice(-52);
+}
+
+/** The supermarkets that get too little coffee now, and the weeks until the first of them stops. */
+export function shelvesShort(s: GameState): { cities: CityId[]; weeks: number } | null {
+  const r = s.supply?.roastery, on = s.supply?.shelves ?? {};
+  if (!r || !Object.keys(on).length) return null;
+  const w = roasteryWeek(s, r), cities = (Object.keys(on) as CityId[]).filter((c) => w.shelves[c]!.kg < w.shelves[c]!.wants * FILLED);
+  return cities.length ? { cities, weeks: SHELF_PATIENCE - Math.max(...cities.map((c) => on[c]!.short)) } : null;
+}
+
+/** With too little coffee: the supermarkets to leave, the worst payers first, so that the others stay full and you earn most. */
+export function shelfPlan(s: GameState): { leave: CityId[]; /** Extra money a week, against now. */ gain: Cents } | null {
+  if (!shelvesShort(s)) return null;
+  const r = s.supply.roastery!, now = roasteryWeek(s, r), all = s.supply.shelves!, per = (c: CityId) => { const one = roasteryWeek(s, r, { [c]: all[c] }).shelves[c]!; return one.kg > 0 ? one.net / one.kg : 0; };
+  const worst = (Object.keys(all) as CityId[]).map((c) => ({ c, per: per(c) })).sort((a, b) => a.per - b.per).map((x) => x.c);
+  const plans = worst.map((_, i) => {
+    const leave = worst.slice(0, i + 1), w = roasteryWeek(s, r, Object.fromEntries(worst.slice(i + 1).map((c) => [c, all[c]!])));
+    return { leave, gain: w.net - now.net, fits: Object.values(w.shelves).every((x) => x!.kg >= x!.wants * FILLED) };
+  }).filter((x) => x.fits);
+  const best = plans.reduce((a, x) => (x.gain > a.gain ? x : a));
+  return { leave: best.leave, gain: best.gain };
 }
 
 export interface ShelfOffer { fee: Cents; /** Kilos a week once people know it, and what you could send. */ wants: number; kg: number; /** Extra money a week then. */ gain: Cents; payback: number | null; /** Not enough coffee for everyone. */ short: boolean }

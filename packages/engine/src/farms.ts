@@ -99,13 +99,13 @@ export function nextHarvestWeek(f: Plantation, from: number): number {
 
 const FOR_SALE = 5;
 /** A bigger roastery gets offered bigger farms: tons of green beans a year. */
-const SIZES: [number, number][] = [[6, 12], [10, 20], [18, 38], [30, 65], [50, 110], [80, 190]];
+const SIZES: [number, number][] = [[6, 12], [10, 20], [18, 38], [30, 65], [50, 110], [80, 190], [120, 290], [200, 480]];
 
 function makeOffer(s: GameState, rng: Rng): FarmOffer {
   const list = s.supply.forSale, count = (t: BeanTier) => list.filter((x) => ORIGINS[x.origin].tier === t).length, fewest = Math.min(...BEAN_IDS.map(count));
   const pick = <T>(xs: T[]): T => xs[rng.int(0, xs.length - 1)]!;
   const tier = pick(BEAN_IDS.filter((t) => count(t) === fewest)), here = ORIGIN_IDS.filter((o) => ORIGINS[o].tier === tier), fresh = here.filter((o) => !list.some((x) => x.origin === o));
-  const origin = pick(fresh.length ? fresh : here), o = ORIGINS[origin], [lo, hi] = SIZES[s.supply.roastery?.size ?? 0]!;
+  const origin = pick(fresh.length ? fresh : here), o = ORIGINS[origin], [lo, hi] = SIZES[Math.min(SIZES.length - 1, s.supply.roastery?.size ?? 0)]!;
   const ha = (rng.range(lo, hi) * o.size * 1000) / o.yieldKgHa, hectares = ha > 30 ? Math.round(ha / 5) * 5 : Math.max(4, Math.round(ha)), trait = rng.chance(0.7) ? pick(TRAIT_IDS) : null;
   const taken = new Set([...list, ...s.supply.farms].filter((x) => x.origin === origin).map((x) => x.name)), names = o.names.filter((n) => !taken.has(n));
   const price = Math.round((o.pricePerHa * hectares * rng.range(0.88, 1.14) * (trait ? FARM_TRAITS[trait].price : 1)) / 1000) * 1000;

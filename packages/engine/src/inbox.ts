@@ -3,7 +3,8 @@ import { refinanceRate } from "./finance";
 import { hasManyPlaces } from "./market";
 import { GOALS } from "./goals";
 import { FRANCHISE_CITIES, TROUBLES, franchiseBlocked, helpCost } from "./franchise";
-import { SHELF_PATIENCE, SUPERMARKETS, shelfBlocked } from "./shelves";
+import { SUPERMARKETS, shelfBlocked } from "./shelves";
+import { roastUpgrade, shelvesShort } from "./roastery";
 import { execLocked } from "./execs";
 import { RESEARCH, RESEARCH_IDS } from "./research";
 import { covenantAtRisk } from "./execDuties";
@@ -77,7 +78,11 @@ export function inboxItems(s: GameState): InboxItem[] {
   }
   const calls = s.franchise?.auto ? 0 : s.franchise?.applicants.length ?? 0;
   if (calls) out.push({ id: "partners", priority: "opportunity", icon: "🤝", title: calls === 1 ? "Someone wants to open a café with your name" : `${calls} people want to open cafés with your name`, text: "Look at who they are and say yes or no.", link: { kind: "office", dept: "franchise" } });
-  for (const [city, x] of Object.entries(s.supply?.shelves ?? {})) if (x && x.short >= 2) out.push({ id: `shelf:${city}`, priority: "urgent", icon: "🛒", title: `Half-empty shelves at ${SUPERMARKETS[city as keyof typeof SUPERMARKETS].name}`, text: `They stop with your coffee after ${SHELF_PATIENCE - x.short} more week${SHELF_PATIENCE - x.short === 1 ? "" : "s"}. Make the roastery bigger, or stop somewhere.`, link: { kind: "office", dept: "supply" } });
+  // One call for all supermarkets that run short, and only advice that you can follow.
+  if (Object.values(s.supply?.shelves ?? {}).some((x) => x && x.short >= 2)) {
+    const x = shelvesShort(s), n = x?.cities.length ?? 0, bigger = (roastUpgrade(s, "size")?.gain ?? 0) > 0;
+    if (x) out.push({ id: "shelves", priority: "urgent", icon: "🛒", title: n > 1 ? `Too little coffee for ${n} supermarkets` : `Half-empty shelves at ${SUPERMARKETS[x.cities[0]!].name}`, text: `${n > 1 ? "The first stop" : "They stop"} in ${x.weeks} week${x.weeks === 1 ? "" : "s"}. ${bigger ? "A bigger roastery can fill them." : "Your roastery is full: keep the ones that pay best."}`, link: { kind: "office", dept: "supply" } });
+  }
   // Someone wants to buy one of your companies: the page of that company has the buttons.
   for (const k of GROUP_KINDS) {
     const bids = bidsFor(s, k), e = s.entities[groupCompanyId(s, k) ?? ""], left = Math.max(0, Math.min(...bids.map((b) => b.expires)) - s.week);
