@@ -409,6 +409,8 @@ export function ceoPlan(s: GameState, l: StoreLabel): { text: string; tone: "pos
   if (busy >= waveOf(s, l)) return { text: `Building ${busy === 1 ? "a store" : `${busy} stores`} now`, tone: "pos" };
   if (l.pace !== "fast" && l.grip < 0.45) return { text: "Waits until the stores are good again", tone: "warn" };
   if (!l.cities.length) return { text: "Waits for you to choose a city", tone: "warn" };
+  // With shabby quality no new store pays, wherever it is.
+  if (!next && l.grip < gripGoal(s, l) - 0.1) return { text: "Waits until the stores are good again", tone: "warn" };
   if (!next) return { text: "Sees no city where another store pays: change the store, or allow more cities", tone: "warn" };
   if (purse(s, l) < next.cost) { const add = (l.grow ? Math.max(0, branches(s, l).reduce((a, c) => a + (c.history.at(-1)?.profit ?? 0), 0) - (l.ceo?.salaryWeek ?? 0)) : 0) + l.extra; return add <= 0 ? { text: "Has no money to open a store", tone: "warn" } : l.kitty >= next.cost ? { text: "Waits: too little money in your group", tone: "warn" } : { text: `Saves for a store in ${CITIES[next.city].name}: ${Math.ceil((next.cost - l.kitty) / add)} weeks to go`, tone: "" }; }
   return { text: `Next: ${CITIES[next.city].name}`, tone: "pos" };
