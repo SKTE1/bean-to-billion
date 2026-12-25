@@ -40,7 +40,7 @@ export const shelfFee = (city: CityId): Cents => SUPERMARKETS[city].stores * SHE
 export const PACK_COST = 0.7;
 export const SHELF_MIN_BRAND = 0.15, SHELF_PATIENCE = 6;
 /** Below this part of what they ask, the shelves are half empty. */
-const FILLED = 0.7;
+export const FILLED = 0.7;
 const GROW_WEEKS = 16;
 
 const FIT: Record<PackId, Record<PackId, number>> = { house: { house: 1.35, fine: 0.9, farm: 0.6 }, fine: { house: 0.85, fine: 1.35, farm: 0.85 }, farm: { house: 0.6, fine: 0.9, farm: 1.35 } };
@@ -90,16 +90,16 @@ export function applyShelf(s: GameState, d: ShelfDecision, say: Say): string | n
 
 /** After the roastery's week: were the shelves full? */
 export function checkShelves(s: GameState, sent: Partial<Record<CityId, { kg: number; wants: number; net: Cents }>>, say: Say): void {
+  const warn: CityId[] = [], stop: CityId[] = [], names = (l: CityId[]) => l.map((c) => SUPERMARKETS[c].name).join(", ").replace(/, ([^,]*)$/, " and $1");
   for (const [city, x] of Object.entries(s.supply.shelves ?? {}) as [CityId, Shelf][]) {
-    const w = sent[city], m = SUPERMARKETS[city];
+    const w = sent[city];
     x.kg = Math.round(w?.kg ?? 0);
     x.net = w?.net ?? 0;
     const full = w && w.wants > 0 ? w.kg / w.wants : 0;
     if (full >= FILLED) { x.short = Math.max(0, x.short - 1); continue; }
     x.short += 1;
-    if (x.short >= SHELF_PATIENCE) {
-      delete s.supply.shelves![city];
-      say(`🛒 ${m.name} in ${CITIES[city].name} stops with your coffee: its shelves were half empty for ${SHELF_PATIENCE} weeks.`, "bad");
-    } else if (x.short === 2) say(`🛒 The shelves of ${m.name} in ${CITIES[city].name} are half empty. Make your roastery bigger, or stop somewhere, within ${SHELF_PATIENCE - x.short} weeks.`, "bad");
+    if (x.short >= SHELF_PATIENCE) { delete s.supply.shelves![city]; stop.push(city); } else if (x.short === 2) warn.push(city);
   }
+  if (stop.length) say(`🛒 ${names(stop)} ${stop.length > 1 ? "stop" : "stops"} with your coffee: half-empty shelves for ${SHELF_PATIENCE} weeks.`, "bad");
+  if (warn.length) say(`🛒 Your roastery has too little coffee for ${names(warn)}. ${warn.length > 1 ? "They stop" : "It stops"} in ${SHELF_PATIENCE - 2} weeks.`, "bad");
 }

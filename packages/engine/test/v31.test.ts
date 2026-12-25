@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, CHAPTERS, FRANCHISE_START_COST, GOALS, PARTY_MARKS, RICH_SIZE, SHELF_PATIENCE, applyInstant, currentChapter, inboxItems, migrateState, netWorth, newGame, partnerCafes, partnerMood, post, rankOn, resolveWeek,
-  richList, richView, roasteryWeek, shelfFee, shelfOffer, type GameState,
+  richList, richView, roastTop, roastUpgrade, roasteryWeek, shelfPlan, shelvesShort, shelfFee, shelfOffer, type GameState,
 } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -104,9 +104,37 @@ describe("supermarkets", () => {
     s = applyInstant(s, [{ type: "fillShelf", city: "paris", pack: "house" }]).state;
     s = run(s, SHELF_PATIENCE - 1);
     expect(s.supply.shelves!.paris!.short).toBe(SHELF_PATIENCE - 1);
-    expect(inboxItems(s).some((i) => i.id === "shelf:paris")).toBe(true);
+    expect(inboxItems(s).some((i) => i.id === "shelves")).toBe(true);
     s = run(s, 1);
     expect(s.supply.shelves!.paris).toBeUndefined();
+  });
+
+  it("the best-paying ones are filled first, you get one call for the others, and a bigger roastery solves it", () => {
+    const s = roaster(3), cities = ["paris", "london", "brussels", "madrid", "dubai", "sydney"] as const;
+    for (const c of cities) s.brand[c] = 0.95;
+    s.supply.shelves = Object.fromEntries(cities.map((c, i) => [c, { since: s.week - 40, pack: i > 3 ? "farm" : "fine", short: 0 }]));
+    const w = roasteryWeek(s, s.supply.roastery!), fill = (c: (typeof cities)[number]) => w.shelves[c]!.kg / w.shelves[c]!.wants, per = (c: (typeof cities)[number]) => w.shelves[c]!.net / w.shelves[c]!.kg;
+    expect(w.shelfKg).toBeLessThan(w.shelfWantsKg * 0.9);
+    const short = shelvesShort(s)!, low = new Set<string>(short.cities), fed = cities.filter((c) => !low.has(c)), sent = cities.filter((c) => low.has(c) && w.shelves[c]!.kg > 0);
+    for (const c of fed) expect(fill(c)).toBeGreaterThanOrEqual(0.7);
+    expect(sent.length).toBeLessThanOrEqual(1); // only one gets a part, the others wait
+    for (const c of sent) expect(per(c)).toBeLessThanOrEqual(Math.max(...fed.map(per)));
+    // What it advises to leave keeps all others full.
+    const plan = shelfPlan(s)!, rest = structuredClone(s);
+    for (const c of plan.leave) delete rest.supply.shelves![c];
+    expect(plan.leave.length).toBeLessThan(cities.length);
+    expect(shelvesShort(rest)).toBeNull();
+    expect(roasteryWeek(rest, rest.supply.roastery!).net - w.net).toBe(plan.gain);
+    expect(short.cities.length).toBeGreaterThan(0);
+    expect(short.cities.length).toBeLessThan(cities.length);
+    for (const c of short.cities) s.supply.shelves![c]!.short = 4;
+    expect(inboxItems(s).filter((i) => i.id.startsWith("shel"))).toHaveLength(1);
+    expect(shelvesShort(s)!.weeks).toBe(SHELF_PATIENCE - 4);
+    const bigger = roastUpgrade(s, "size")!;
+    expect(bigger.gain).toBeGreaterThan(0);
+    s.supply.roastery!.size = roastTop("size");
+    expect(shelvesShort(s)).toBeNull();
+    expect(inboxItems(s).some((i) => i.id === "shelves")).toBe(false);
   });
 });
 

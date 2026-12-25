@@ -68,7 +68,7 @@ describe("roastery", () => {
     let s = done(hq(8), "roasting");
     expect(applyInstant(s, [{ type: "upgradeRoastery", track: "size" }]).warnings[0]).toMatch(/Build a roastery/);
     s = applyInstant(s, [{ type: "buildRoastery", city: s.startCity }]).state;
-    s.entities.co1!.ledger.cash += 500_000_000; s.entities.co1!.ledger.equity_capital -= 500_000_000;
+    s.entities.co1!.ledger.cash += 5_000_000_000; s.entities.co1!.ledger.equity_capital -= 5_000_000_000;
     for (const track of ROAST_TRACKS) {
       const u = roastUpgrade(s, track)!, cash = s.entities.co1!.ledger.cash;
       s = applyInstant(s, [{ type: "upgradeRoastery", track }]).state;
@@ -79,6 +79,8 @@ describe("roastery", () => {
       expect(s.supply.roastery![track]).toBe(roastTop(track));
       expect(applyInstant(s, [{ type: "upgradeRoastery", track }]).warnings[0]).toMatch(/as good as it gets/);
     }
+    // The biggest one also runs: farms for sale, the week and the books.
+    for (let i = 0; i < 12; i++) s = resolveWeek(s, []).state;
     expect(sum(s)).toBe(0);
   });
 

@@ -129,6 +129,8 @@ Fees, four years, the company with 82 cafés, measured before the size of the ch
 
 All ten supermarkets need a roastery of about 18,000 kg a week next to 80 cafés, and then bring about $43K a week. The fees for all ten are about $830K together.
 
+Full Coffee factory (25,000 kg, cafés 7,900, sacks 5,500, ten supermarkets that ask 13,250): Two factories for $2.6M promises $25K a week, paid back in about 106 weeks. Over ten weeks an upgrade measured $27K a week more than waiting (with running costs $2K a week higher than now). Coffee campus loses money until there are far more cafés.
+
 ## Coffee farms (v0.32.0, 2026-12-24)
 
 A company with 82 cafés, a coffee factory and ten supermarkets, $40M extra to spend, three years (`f_shot`, seed 11). Profit in the third year:
