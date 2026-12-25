@@ -38,7 +38,7 @@ import { tickRich } from "./richlist";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
-import { investInStartup, newHub, runStartups } from "./startups";
+import { investInStartup, newHub, runStartups, setListing } from "./startups";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
 import { ORIGINS, buyPlantation, runFarms, sellPlantation, sortOldBeans, tickFarmMarket } from "./farms";
@@ -684,6 +684,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "endFundInvesting": { const err = endInvesting(state, d.fundId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "mergeCompany": { const err = mergeIntoGroup(state, d.companyId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "requestBoardItem": { const err = requestItem(state, d.companyId, d.kind); if (err) return warn(err); if (!ownPrivate(state, d.companyId)) news("🏛️ Added to the board's agenda."); return; }
+    case "setListing": { const err = setListing(state, d.startupId, d.sell, d.always); if (err) warn(err); return; }
     case "setStartupsAutoVote": { state.hub.autoVote = d.on; for (const x of Object.values(state.startups)) x.board.autoVote = d.on; return; }
     case "setBoardAutoVote": { const b = boardOf(state, d.companyId); if (b) b.autoVote = d.on; return; }
     // Voting yourself again also means that management does not do it.

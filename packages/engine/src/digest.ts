@@ -19,6 +19,7 @@ import { managerWeeklyCost } from "./managers";
 import { MONUMENTS, type LandmarkId } from "./monuments";
 import { RESEARCH } from "./research";
 import { seasonFactor } from "./shop";
+import { listingSells, listingWaits } from "./startups";
 import type { CityId, Entity, ExecRole, GameState, ReportLine, Shop, WeekReport } from "./types";
 
 /** The richer part of the week report: what moved, what is coming, and how your people and places did. */
@@ -296,7 +297,7 @@ function agendaOf(s: GameState): AgendaItem[] {
   const boards = [...Object.values(s.boards ?? {}), ...Object.values(s.startups ?? {}).filter((x) => x.status === "active").map((x) => x.board), ...Object.values(s.exchange?.companies ?? {}).map((x) => x.board)];
   for (const b of boards) {
     const st = s.startups?.[b.companyId], lc = s.exchange?.companies[b.companyId], e = s.entities[b.companyId];
-    if ((st || lc) && yourSeats(s, b.companyId) === 0) continue;
+    if (st?.listing || ((st || lc) && yourSeats(s, b.companyId) === 0)) continue;
     const name = st?.name ?? lc?.name ?? e?.name;
     if (!name) continue;
     const link: DigestLink = st ? { kind: "startup", startupId: st.id } : lc ? { kind: "listed", listedId: lc.id } : { kind: "office", dept: "owners" };
@@ -307,6 +308,10 @@ function agendaOf(s: GameState): AgendaItem[] {
   for (const x of comingUp(s)) if (x.yours) add(x.week, x.icon, x.title, x.text, { link: { kind: "listed", listedId: x.listedId! } });
   if (s.ownListing) add(inQuarter(s.ownListing.reportsAt), "chart", "You report your quarter", `The market expects a profit of ${usd(s.ownListing.expectedQ)}.`, { link: { kind: "office", dept: "owners" } });
   for (const x of Object.values(s.startups ?? {})) if (x.status === "active" && x.round && (x.shareholders[s.mainCompanyId] ?? x.shareholders[s.holdingId] ?? 0) > 0) add(x.round.closesWeek, "bulb", `${x.name} closes its round`, `Last chance to put in more at a value of ${usd(x.round.preMoney)}.`, { link: { kind: "startup", startupId: x.id } });
+  for (const x of Object.values(s.startups ?? {})) if (x.status === "active" && x.listing && (x.shareholders[s.holdingId] ?? 0) > 0) {
+    const sell = listingSells(s, x), asks = listingWaits(s, x);
+    add(x.listing.week, "bell", `${x.name} goes to the exchange`, asks ? "Sell your shares or keep some? Without a choice all of them are sold." : sell === 1 ? "You sell all your shares." : sell ? "You sell half your shares." : "You keep all your shares.", { needsYou: asks, link: { kind: "startup", startupId: x.id } });
+  }
   for (const f of Object.values(s.funds ?? {})) {
     if (f.phase === "investing") add(f.investUntil, "fund", `${f.name} stops buying`, "From then on it sells its stakes and pays its investors.", { link: { kind: "funds" } });
     if (f.phase !== "closed") add(f.closeBy, "fund", `${f.name} closes`, "Everything left is sold and paid out.", { link: { kind: "funds" } });

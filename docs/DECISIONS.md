@@ -534,6 +534,14 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.40.0 — A startup goes to the exchange: sell or keep?
+- Until now a listing sold all your shares on the spot, without a word before. Now it is announced two weeks ahead at a fixed price, and you choose: **sell everything, sell half, or keep everything**. The card shows what each brings, in money after tax and in shares.
+- What you keep is a normal holding on the exchange from the first day: with what you paid for it, your seat on the board (from 5%) and dividends. The startup's own page links to it.
+- The backer bonus (up to 40%) is only for shares you sell that day. Measured over 120 new listings: keeping them returned about 20% on average in a year and 40% in two, with one in ten losing 14 to 26% in the first year. So it is money now against more later, with risk; no prices were changed.
+- No choice made: everything is sold, as before. "Always do this" remembers a choice, so nobody is asked again with many startups. The desk, the hub, the week ahead and the skip question tell you in time.
+- Between the announcement and the day there are no rounds, buyers or board meetings, so nobody can buy in at the old price.
+- Startups you have no part in still list at once, as before.
+
 ## v0.39.0 — Where did my money come from?
 - A tap on your money in the top bar opens **Your money**: this week and five back as columns, with everything you did since the last week in a column of its own ("Now"). It is also in Net worth and in the week report. Finance and the bank are one tap further.
 - Every big sum has a name: "… went to the exchange: your shares were sold", "Dividends from your shares", "Court case against …", instead of "Other". What you did yourself between two weeks was in no report at all; now it stands apart from what the week brought.

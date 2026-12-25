@@ -4,7 +4,8 @@ import { repVotes } from "./rep";
 import { fundBust, fundExit, fundJoinRound, fundSharesIn, fundTakesPackage } from "./funds";
 import { Rng } from "./rng";
 import { post } from "./ledger";
-import { payTaxNow } from "./finance";
+import { payTaxNow, taxOnGain } from "./finance";
+import { floatStartup } from "./marketNews";
 import type { BoardDecision, BoardFact, BoardOption, CompanyBoard, Director, Leaning, Tag } from "./boards";
 import type { GameState, NewsItem, Story } from "./types";
 
@@ -75,7 +76,10 @@ export interface Startup {
   yourCost: Cents;
   early: boolean;
   history: { week: number; value: Cents }[];
-  exit?: { week: number; kind: "sold" | "listed" | "bust"; value: Cents; yours: Cents };
+  /** Its day on the exchange and the price of the whole company; `sell` is the share of your part you want to sell. */
+  listing?: { week: number; value: Cents; sell?: number };
+  /** `kept`: the part of the company you kept, now shares on the exchange. */
+  exit?: { week: number; kind: "sold" | "listed" | "bust"; value: Cents; yours: Cents; kept?: number; listedId?: string };
 }
 
 export interface Hub {
@@ -85,6 +89,8 @@ export interface Hub {
   returned: Cents;
   /** Startup boards decide without you, also at startups you buy later. */
   autoVote?: boolean;
+  /** What you do each time a startup goes to the exchange: the share of your part you sell. Not set: you are asked. */
+  onListing?: number;
 }
 
 export const STAGES = ["Seed", "Series A", "Series B", "Series C", "Series D", "Growth"];
@@ -345,30 +351,75 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
 
 // ───────────────────────── Exits ─────────────────────────
 
-/** A listing sells your whole part at once: you keep no shares on the exchange. */
-export const exitText = (name: string, kind: string): string => `${name} ${kind === "sold" ? "was bought" : "went to the exchange"}: your shares were sold`;
+/** Weeks between "it goes to the exchange" and the first day: time to choose. */
+export const LISTING_WEEKS = 2;
+/** What you can do with your part when a startup goes to the exchange: the share of it you sell. */
+export const LISTING_SELLS = [1, 0.5, 0] as const;
+/** The share of your part that is sold on the day: what you said for this one, else what you always do, else all of it. */
+export const listingSells = (s: GameState, st: Startup): number => st.listing?.sell ?? s.hub?.onListing ?? 1;
+/** A startup of yours goes to the exchange, and you have not said what you do. */
+export const listingWaits = (s: GameState, st: Startup): boolean => st.status === "active" && !!st.listing && held(s, st) && st.listing.sell === undefined && s.hub?.onListing === undefined;
+/** What each choice brings: money after tax, and what you keep. */
+export function listingChoices(s: GameState, st: Startup): { sell: number; cash: Cents; part: number; worth: Cents; bonus: number }[] {
+  const k = stakeIn(st, s.holdingId), value = st.listing?.value ?? 0, bonus = exitBonus(s, st);
+  return LISTING_SELLS.map((sell) => {
+    const gross = Math.round(value * k * sell * (1 + bonus)), part = k * (1 - sell);
+    return { sell, cash: gross - taxOnGain(s.entities[s.mainCompanyId]!, gross - Math.round(st.yourCost * sell)), part, worth: Math.round(value * part), bonus: sell ? bonus : 0 };
+  });
+}
+export function setListing(s: GameState, startupId: string, sell: number, always?: boolean): string | null {
+  const st = s.startups?.[startupId];
+  if (!st?.listing || st.status !== "active") return "It does not go to the exchange now.";
+  if (!held(s, st)) return "You have no part of it.";
+  if (!(LISTING_SELLS as readonly number[]).includes(sell)) return "Sell all, half or nothing.";
+  st.listing.sell = sell;
+  if (always) s.hub.onListing = sell;
+  else if (always === false) delete s.hub.onListing;
+  return null;
+}
+/** The price is set and the date is known. No new rounds, buyers or meetings until then. */
+function announceListing(s: GameState, st: Startup, value: Cents, say: Say): void {
+  st.listing = { week: s.week + LISTING_WEEKS, value };
+  st.round = null;
+  st.board.meeting = null;
+  st.board.nextMeetingWeek = Math.max(st.board.nextMeetingWeek, st.listing.week + 1);
+  const k = stakeIn(st, s.holdingId), rule = s.hub.onListing, part = `Your ${(k * 100).toFixed(1)}% is worth ${fmt(Math.round(value * k))}`;
+  const next = rule === undefined ? "Sell it or keep some: choose in the hub." : rule === 1 ? "You sell all of it, as always." : rule ? "You sell half of it, as always." : "You keep all of it, as always.";
+  say(`🔔 ${st.name} goes to the exchange in ${LISTING_WEEKS} weeks at ${fmt(value)}. ${part}. ${next}`, "good",
+    storyOf(s, st, { kind: "sale", headline: `${st.name} goes to the exchange`, body: `The price is set at ${fmt(value)}. ${part}. ${next}`, chip: { label: "Listing", amount: value }, importance: 90 }));
+}
+
+export const exitText = (name: string, kind: string, sold = 1): string => `${name} ${kind === "sold" ? "was bought" : "went to the exchange"}: ${sold === 1 ? "your shares were sold" : "you sold half your shares"}`;
 export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", value: Cents, say: Say): void {
   const holding = s.entities[s.mainCompanyId]!;
   const k = stakeIn(st, s.holdingId);
   const bonus = exitBonus(s, st);
-  const yours = Math.round(value * k * (1 + bonus));
+  const sell = kind === "listed" && s.exchange && k > 0 ? listingSells(s, st) : 1;
+  const yours = Math.round(value * k * sell * (1 + bonus)), cost = Math.round(st.yourCost * sell), keptCost = st.yourCost - cost;
   fundExit(s, st, value, say);
   st.status = kind;
   st.round = null;
   st.board.meeting = null;
+  delete st.listing;
   st.exit = { week: s.week, kind, value, yours };
-  if (yours > 0 || st.yourCost > 0) {
-    post(holding, [["cash", yours], ["investments", -st.yourCost], ["other_income", st.yourCost - yours]]);
+  st.yourCost = cost;
+  const kept = sell < 1 ? { part: k * (1 - sell), text: ` You keep ${(k * (1 - sell) * 100).toFixed(1)}%, worth ${fmt(Math.round(value * k * (1 - sell)))}.` } : null;
+  if (yours > 0 || cost > 0) {
+    post(holding, [["cash", yours], ["investments", -cost], ["other_income", cost - yours]]);
     const tax = payTaxNow(holding);
     s.hub.returned += yours;
-    noteMoney(s, exitText(st.name, kind), yours - tax);
-    const mult = st.yourCost > 0 ? yours / st.yourCost : 0;
-    say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} goes to your company${bonus ? ` (incl. +${Math.round(bonus * 100)}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.${tax ? ` Tax on the profit: ${fmt(tax)}.` : ""}`, mult >= 1 ? "good" : "bad",
-      storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your company gets ${fmt(yours)} for ${(k * 100).toFixed(1)}%${bonus ? `, including a backer bonus of +${Math.round(bonus * 100)}%` : ""}: ${mult.toFixed(1)}× your money.`, badge: "hold", kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 95 }));
+    noteMoney(s, exitText(st.name, kind, sell), yours - tax);
+    const mult = cost > 0 ? yours / cost : 0;
+    say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} goes to your company${bonus ? ` (incl. +${Math.round(bonus * 100)}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.${tax ? ` Tax on the profit: ${fmt(tax)}.` : ""}${kept?.text ?? ""}`, mult >= 1 ? "good" : "bad",
+      storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your company gets ${fmt(yours)} for ${(k * sell * 100).toFixed(1)}%${bonus ? `, including a backer bonus of +${Math.round(bonus * 100)}%` : ""}: ${mult.toFixed(1)}× your money.${kept?.text ?? ""}`, badge: "hold", kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 95 }));
+  } else if (kept) {
+    say(`🎉 ${st.name} listed on the exchange at ${fmt(value)}.${kept.text}`, "good",
+      storyOf(s, st, { headline: `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your company sells nothing.${kept.text} From now on the price changes every week.`, badge: "hold", kind: "sale", chip: { label: "Listing", amount: value }, importance: 95 }));
   } else {
     say(`🤝 ${st.name} ${kind === "sold" ? "was bought" : "listed"} at ${fmt(value)}.`, "neutral",
       storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `${st.pitch}`, kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 24 }));
   }
+  if (kept) { const c = floatStartup(s, st, say, { part: kept.part, cost: keptCost }); if (c) Object.assign(st.exit, { kept: kept.part, listedId: c.id }); }
 }
 
 function bust(s: GameState, st: Startup, say: Say): void {
@@ -408,6 +459,8 @@ export function runStartups(s: GameState, say: Say): void {
     st.shopping = Math.max(0, st.shopping - 1 / 26);
     st.cash -= netBurn(st);
 
+    // On its way to the exchange: nothing else happens until that day.
+    if (st.listing) { if (s.week >= st.listing.week) exitStartup(s, st, "listed", st.listing.value, say); continue; }
     if (st.round && s.week >= st.round.closesWeek) closeRound(s, st, say);
     if (st.status !== "active") continue;
     if (!kept(s, st) && !st.round) { delete s.startups[st.id]; continue; }
@@ -422,7 +475,7 @@ export function runStartups(s: GameState, say: Say): void {
       st.history = [...st.history, { week: s.week, value: startupValue(st) }].slice(-20);
       st.lastQuarter = meters(st);
       const sc = score(st);
-      if (st.stage >= 4 && sc >= 70 && st.traction >= 68 && rng.chance(0.2)) { exitStartup(s, st, "listed", Math.round(startupValue(st) * 1.2), say); continue; }
+      if (st.stage >= 4 && sc >= 70 && st.traction >= 68 && rng.chance(0.2)) { const value = Math.round(startupValue(st) * 1.2); if (held(s, st)) announceListing(s, st, value, say); else exitStartup(s, st, "listed", value, say); continue; }
       if (st.stage >= 2 && !st.board.meeting && rng.chance((0.01 + Math.max(0, sc - 50) / 400) * (1 + st.shopping * 2))) buyoutMeeting(s, st, rng, say);
     }
   }
@@ -688,7 +741,7 @@ function buyoutMeeting(s: GameState, st: Startup, rng: Rng, say: Say): void {
 
 /** Value of every active startup stake you hold. */
 export function startupStakes(s: GameState) {
-  return Object.values(s.startups ?? {}).filter((st) => held(s, st) || st.exit?.yours || (st.yourCost > 0)).map((st) => {
+  return Object.values(s.startups ?? {}).filter((st) => held(s, st) || st.exit?.yours || st.exit?.kept || (st.yourCost > 0)).map((st) => {
     const k = stakeIn(st, s.holdingId);
     const value = st.status === "active" ? Math.round(startupValue(st) * k) : 0;
     return { st, stake: k, cost: st.yourCost, value, gain: st.status === "active" ? value - st.yourCost : (st.exit?.yours ?? 0) - st.yourCost };

@@ -17,3 +17,13 @@
 .rep-row { width: 100%; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; } .rep-row b, .rep-row small { display: block; } .rep-facts { margin-top: 12px; } .rep-facts + p { margin: 8px 0 4px; }
 .hub-taken { flex: 1 1 0; min-width: 128px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 16px; border: 1.5px dashed color-mix(in srgb, var(--blue) 45%, transparent); color: var(--blue); } .hub-taken b { display: flex; align-items: center; gap: 5px; font: 750 17px/1.2 var(--round); } .hub-taken small { font-size: 12px; color: var(--muted); }
 .hub-buys .btn:disabled { opacity: 1; padding-inline: 3px; background: var(--surface-2); color: var(--muted); } .hub-buys .btn:disabled .btn-sub { opacity: 1; }
+
+/* A startup goes to the exchange: money, shares, or half of both. */
+.li-card { --li-cash: #17754f; --li-shares: #6650a8; display: flex; flex-direction: column; gap: 10px; } .li-picks { display: grid; gap: 8px; }
+.li-picks button { display: flex; flex-direction: column; gap: 8px; min-height: 58px; padding: 11px 13px 12px; border: 2px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; text-align: left; }
+.li-picks .on { border-color: var(--accent); } .li-name { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 16px; } .li-name > span { display: flex; gap: 11px; font-variant-numeric: tabular-nums; }
+.li-name i, .li-key i { display: inline-flex; align-items: center; gap: 5px; font-style: normal; font-weight: 700; } .li-name i::before, .li-key i::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--li-cash); } .li-name .shares::before, .li-key .shares::before { background: var(--li-shares); }
+.li-bar { display: flex; gap: 2px; height: 9px; } .li-bar i { border-radius: 3px; } .li-bar .cash { background: var(--li-cash); } .li-bar .shares { background: var(--li-shares); }
+.li-key { display: flex; gap: 16px; margin: 0; font-size: 13px; } .li-key i { font-weight: 500; }
+.li-always { border-top: 1px solid var(--line); padding-top: 10px; } .li-always small { display: block; color: var(--muted); }
+[data-theme="dark"] .li-card { --li-cash: #2fa676; --li-shares: #8f78de; }
