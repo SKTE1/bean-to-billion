@@ -542,7 +542,7 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **A chair per club, with a way of their own.** One wants trophies (big budget, stars), one builds (academy, stadium, young talent), one watches the money (small budget, sells stars at their best). They never spend more than what the club earned, and nothing at all when you say no.
 - **Stars, academy, stadium, tickets, budget** are yours to decide without a chair. Stars get older: talents grow until 23, from 29 they are worth less every season, and sometimes one is hurt.
 - **Your own name on the shirts** costs almost half of the sponsors and makes the city know your company better: more bags and bottles sold, and new cafés start fuller.
-- **Honest numbers.** A club pays back slower than a hotel or a chain (4 to 10% a year), but one that wins gets worth more. Four years, five clubs, three games each: with a building chair the clubs earned 0.8 to 1.9 times what their page had said, and were worth 15 to 65% more than the price. Without anyone in charge they lost value. Putting all your money in clubs for two years ended as rich as leaving it on the bank; it is the fun way to spend it, not the fast way.
+- **Honest numbers.** A club pays back slower than a hotel or a chain (4 to 10% a year), but one that wins gets worth more. Four years, five clubs, three games each: with a building chair the clubs earned 0.76 to 1.3 times what their page had said (13% more together), and were worth 10 to 31% more than all the money put in. Without anyone in charge they were worth 10 to 39% less than the price. Putting all your money in clubs for two years ended as rich as leaving it on the bank; it is the fun way to spend it, not the fast way.
 
 ## v0.46.0 — Whole chains of stores
 
