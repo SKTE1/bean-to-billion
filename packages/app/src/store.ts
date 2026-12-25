@@ -1,7 +1,7 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
 import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type LandmarkId, type WeekReport } from "@b2b/engine";
-import { saveGame } from "./lib/saveStore";
+import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
 export type Screen = "title" | "newGame" | "game";
@@ -124,7 +124,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const quiet = ok && r.news.length === 0 && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "setFranchise", "setListing"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
-    void saveGame(AUTOSAVE_SLOT, r.state);
+    saveSoon(AUTOSAVE_SLOT, r.state);
     return ok;
   },
   open: (place) => set({ place, menuOpen: false, ...(place?.kind === "shop" ? { selectedShopId: place.shopId } : {}) }),
@@ -145,9 +145,10 @@ export const useApp = create<AppStore>((set, get) => ({
   start: ({ city, companyName, playerName }) => {
     const game = newGame({ seed: (Math.random() * 2 ** 31) >>> 0, startCity: city, companyName, playerName });
     set({ game, viewCity: null, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false });
+    dropWaiting();
     void saveGame(AUTOSAVE_SLOT, game);
   },
-  load: (game) => set({ game: migrateState(game), viewCity: null, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false }),
+  load: (game) => { dropWaiting(); set({ game: migrateState(game), viewCity: null, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false }); },
   queue: (...ds) => {
     let pending = [...get().pending];
     for (const d of ds) {
@@ -164,6 +165,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const r = resolveWeek(prev, get().pending);
     const events = r.state.pendingEvents.length > 0;
     set({ game: r.state, lastReport: r.report, pending: [], busy: false, place: null, showEvents: events, showWeekReport: !events });
+    dropWaiting();
     await saveGame(AUTOSAVE_SLOT, r.state);
   },
 }));

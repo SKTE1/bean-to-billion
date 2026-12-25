@@ -1,3 +1,4 @@
+import { copyState } from "./copy";
 import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
 import { closeMoneyWeek, moneyFromBefore, moneyLog, rememberDeed } from "./moneyLog";
 import { cents, mulRate, type Cents } from "./money";
@@ -851,7 +852,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
  * Pure: returns a new state plus any warnings/news.
  */
 export function applyInstant(prev: GameState, decisions: Decision[]): { state: GameState; warnings: string[]; news: string[] } {
-  const state: GameState = structuredClone(prev);
+  const state: GameState = copyState(prev);
   const warnings: string[] = [];
   const news: string[] = [];
   for (const d of decisions) {
@@ -877,7 +878,7 @@ const PNL_LABELS: [Account, string][] = [
 
 /** Pure: never mutates the input state. */
 export function resolveWeek(prev: GameState, decisions: Decision[]): { state: GameState; report: WeekReport } {
-  const state: GameState = structuredClone(prev);
+  const state: GameState = copyState(prev);
   const company = state.entities[state.mainCompanyId]!;
   const cashStart = company.ledger.cash;
   const diningCashStart = state.dining ? state.entities[state.dining.companyId]?.ledger.cash ?? 0 : 0;
