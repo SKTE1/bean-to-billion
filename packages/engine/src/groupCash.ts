@@ -3,6 +3,7 @@ import type { Decision, Entity, GameState, GroupSector } from "./types";
 import { REFINANCE_FEE } from "./finance";
 import { weeklyFixedCosts } from "./execDuties";
 import { diningWeeklyCosts, fundDining } from "./restaurant";
+import { siteLoan } from "./buildPay";
 import { fundProperty, propertyWeeklyCosts, securedDebt } from "./property";
 import { fundHotels, hotelWeeklyCosts } from "./hotel";
 import { aiWeeklyCosts, fundAi } from "./ai";
@@ -108,10 +109,10 @@ export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): 
  * does not compile until it stands here or in `buyerOf`, so nobody can forget where its money comes from.
  */
 type Unpaid =
-  | "acceptInvestment" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyRest" | "cancelTraining"
+  | "acceptInvestment" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyRest" | "cancelTraining"
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
-  | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "requestBoardItem"
+  | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
   | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
   | "setFranchise" | "setHotel" | "setHours" | "setInsurance" | "setListing" | "setMarketing" | "setMenuItem" | "setMonument" | "setPolicy" | "setPrice" | "setRestaurant" | "setStartupsAutoVote" | "setTemplate" | "startTraining" | "takeLoan"
   | "takeMortgage" | "tidyUp" | "tradeShares";
@@ -139,6 +140,7 @@ function priceOf(s: GameState, d: Decision): [payer: string, amount: Cents] | nu
     case "repayLoan": return [main.id, Math.min(d.amount, main.loans.find((l) => l.id === d.loanId)?.balance ?? 0)];
     case "refinanceLoan": return [main.id, mulRate(main.loans.find((l) => l.id === d.loanId)?.balance ?? 0, REFINANCE_FEE)];
     case "repayCredit": return [main.id, Math.min(d.amount, main.creditLine?.drawn ?? 0)];
+    case "repaySiteLoan": { const x = siteLoan(s, d.siteId); return x ? [x.e.id, Math.min(d.amount, x.l.balance)] : null; }
     case "repayMortgage": { const e = s.entities[s.property?.companyId ?? ""]; return e ? [e.id, Math.min(d.amount, securedDebt(e))] : null; }
     case "buyOutInvestor": return [main.id, buyoutPrice(s, d.investorId)];
     case "launchFund": return [main.id, launchQuote(s, d.commit).yourCommit];

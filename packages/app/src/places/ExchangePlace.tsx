@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { groupMoney } from "@b2b/engine";
+import { bankCo, groupMoney } from "@b2b/engine";
 import { purse } from "../lib/group";
 import {
   LISTED_SECTORS, LISTED_SEAT_FROM, NO_SEAT_CAP, dividendYield, listedSeats, listedStakes, marketCap, maxBuyShares, peRatio, quoteBuy, quoteSell,
@@ -9,6 +9,7 @@ import { useApp } from "../store";
 import { BoardCard, RepRow } from "../components/BoardSheets";
 import { MoveSlider } from "../components/MoveSlider";
 import { Logo } from "../components/OutcomeSheet";
+import { BankPerk } from "./BuildPay";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { usd0 } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
@@ -179,6 +180,7 @@ export function ListedPlace({ listedId }: { listedId: string }) {
         {!seats && k >= LISTED_SEAT_FROM && <Alerts list={[{ icon: "vote", tone: "gold", title: "Your board seat is coming", sub: "You take it at the next meeting" }]} />}
         {k >= TAKEOVER_FROM && <Takeover c={c} />}
         {k < 1 && <Trade c={c} />}
+        {c.id === bankCo(game)?.id && <div className="card lines"><BankPerk title="It pays 60% of what you build" /></div>}
         {seats > 0 && <BoardCard companyId={c.id} />}
         {news.length > 0 && <><h3>In the news</h3><div className="card lines">{news.map((x, i) => <News key={i} here h={{ week: x.week, head: x.text, body: weekToDate(x.week), move: x.move }} />)}</div></>}
         <h3>Coming up</h3><Waiting here items={next} />

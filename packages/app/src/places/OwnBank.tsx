@@ -2,6 +2,7 @@ import { OWNER_COVENANT, OWN_BANK_STEPS, ownBank } from "@b2b/engine";
 import { useApp } from "../store";
 import { usd0, usdShort, weekly } from "../lib/format";
 import { IconTile } from "../ui/Icon";
+import { BankPerk } from "./BuildPay";
 
 const pc = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
 
@@ -17,6 +18,7 @@ export function OwnBank() {
         <div className="grow"><strong>Own a bank</strong><div className="small muted">You have {pc(o.stake, o.stake > 0 && o.stake < 0.1 ? 1 : 0)} of {o.co.name}</div></div>
         {o.on && <span className="badge good">Your loans are here</span>}
       </div>
+      <div className="lines"><BankPerk title="It pays 60% of what you build" /></div>
       <div className="own-steps">
         {OWN_BANK_STEPS.map((t, i) => { const from = OWN_BANK_STEPS[i - 1]?.stake ?? 0, f = Math.max(0, Math.min(1, (o.stake - from) / (t.stake - from))); return (
           <div key={t.stake} className={f >= 1 ? "got" : ""}><span className="own-bar"><i style={{ width: `${f * 100}%` }} /></span><b>−{pc(t.cut)}</b><small>from {pc(t.stake, 0)}</small><small>{t.label}</small></div>
@@ -36,7 +38,7 @@ export function OwnBank() {
         {o.step && (o.on
           ? <button className="btn small grow" onClick={() => act({ type: "bankPerk", on: false })}>Back to City Bank</button>
           : <button className="btn small grow" onClick={() => act({ type: "bankPerk", on: true })}>Move my loans<span className="btn-sub">{o.fee > 0 ? `${usd0(o.fee)} once` : "free, you owe nothing"}</span></button>)}
-        {o.next && <button className="btn small grow" onClick={() => open({ kind: "exchange" })}>Buy shares</button>}
+        {o.next && <button className="btn small grow" onClick={() => open({ kind: "listed", listedId: o.co.id })}>Buy shares</button>}
       </div>
       {o.step && !o.on && !good && <p className="tiny neg">You owe too little: the audits cost more than you save.</p>}
     </div>

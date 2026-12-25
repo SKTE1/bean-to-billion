@@ -12,7 +12,7 @@ export const moneyLog = (s: GameState): MoneyLog => (s.money ??= { from: groupMo
 
 /** For the few decisions that say nothing when they are done. */
 const DEED: Partial<Record<Decision["type"], string>> = {
-  upgradeMachine: "A new coffee machine", fire: "Staff you let go", takeMortgage: "Borrowed on your buildings", repayMortgage: "Paid back on your buildings", repayLoan: "Bank loan paid back",
+  upgradeMachine: "A new coffee machine", fire: "Staff you let go", takeMortgage: "Borrowed on your buildings", repayMortgage: "Paid back on your buildings", repaySiteLoan: "Paid back on a building", repayLoan: "Bank loan paid back",
   refinanceLoan: "Loan moved to a better rate", hireResearcher: "New people for the AI lab", fireResearcher: "People who left the AI lab", refitShop: "Rebuilding your cafés", hireGm: "A new restaurant manager", hireHotelGm: "A new hotel manager",
   resolveEvent: "Your answer to an event", setInsurance: "Insurance", openShop: "New cafés", boardVote: "A board decision", tradeShares: "Shares bought and sold",
 };

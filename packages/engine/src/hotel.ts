@@ -1,3 +1,4 @@
+import { buildBankBlocked, buildPay, openSite } from "./buildPay";
 import { START_NEED, groupMoney, groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -51,7 +52,7 @@ export interface Hotel {
   rooms: number;
   suitePct: number;
   facilities: FacilityId[];
-  works?: { weeksLeft: number; toPay: Cents; perWeek: Cents; what: string; facility?: FacilityId; /** The group could not pay last week, so the builders wait. */ paused?: boolean };
+  works?: { weeksLeft: number; toPay: Cents; perWeek: Cents; what: string; /** What is left on the day it opens, and whether the bank pays that; see `buildPay`. */ later?: Cents; bank?: boolean; facility?: FacilityId; /** The group could not pay last week, so the builders wait. */ paused?: boolean };
   buildCost: Cents;
   depreciated: Cents;
   priceLevel: number;
@@ -215,7 +216,7 @@ export function hotelDesignCost(city: CityId, landM2: number, d: HotelDesign) {
   const soft = Math.round(hard * SOFT_COSTS);
   const fac = d.facilities.reduce((a, f) => a + cents((FACILITIES[f].dollars + FACILITIES[f].perRoom * rooms) * ci), 0);
   const total = hard + soft + fac;
-  const weeks = Math.round(clamp(36 + gfa / 350 + d.facilities.length * 2, 40, 150));
+  const weeks = Math.round(clamp(18 + gfa / 700 + d.facilities.length, 20, 75));
   return { floorM2, gfa, rooms, hard, soft, facilities: fac, total, weeks };
 }
 
@@ -234,8 +235,8 @@ function checkDesign(d: HotelDesign): string | null {
   return null;
 }
 
-/** Start building a hotel on owned land. A fifth is paid up front, the rest week by week. */
-export function buildHotel(s: GameState, hotelId: string, d: HotelDesign & { name?: string }, say: Say): string | null {
+/** Start building a hotel on owned land. A fifth is paid up front; see `buildPay` for the rest. */
+export function buildHotel(s: GameState, hotelId: string, d: HotelDesign & { name?: string; bank?: boolean }, say: Say): string | null {
   const e = hotelCo(s);
   const h = s.hotels?.[hotelId];
   if (!e || !h || h.status !== "land") return "You don't own this plot.";
@@ -243,13 +244,14 @@ export function buildHotel(s: GameState, hotelId: string, d: HotelDesign & { nam
   if (bad) return bad;
   const c = hotelDesignCost(h.city, h.landM2, d);
   if (c.rooms < 10) return "Too small: a hotel needs at least 10 rooms. Add floors.";
-  const first = Math.round(c.total * 0.2);
+  const { first, during, perWeek, later } = buildPay(s, c.total, c.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
+  if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(c.total)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
   const facilities = [...new Set(d.facilities)];
   Object.assign(h, {
     status: "building", stars: d.stars, floors: d.floors, rooms: c.rooms, suitePct: d.suitePct, facilities, name: d.name?.trim() || h.name,
-    buildCost: c.total, works: { weeksLeft: c.weeks, toPay: c.total - first, perWeek: Math.ceil((c.total - first) / c.weeks), what: `${STARS[d.stars].label} hotel` },
+    buildCost: c.total, works: { weeksLeft: c.weeks, toPay: during, perWeek, what: `${STARS[d.stars].label} hotel`, later, ...(d.bank ? { bank: true } : {}) },
     staff: recommendedHotelStaff({ ...h, stars: d.stars, rooms: c.rooms, facilities }, 0.7),
   });
   say(`🏗️ Building starts at ${h.address}: a ${STARS[d.stars].label} hotel with ${c.rooms} rooms, open in about ${c.weeks} weeks.`, "good");
@@ -411,7 +413,7 @@ export function hotelWeek(s: GameState, h: Hotel, week: number, awareness: numbe
 // ───────────────────────── Forecast ─────────────────────────
 
 /** What a design would earn once established: a year at today's demand, through the seasons. */
-export function hotelForecast(s: GameState, site: { city: CityId; districtId: string; landM2: number; landCost: Cents }, d: HotelDesign) {
+export function hotelForecast(s: GameState, site: { city: CityId; districtId: string; landM2: number; landCost: Cents }, d: HotelDesign, bank = false) {
   const c = hotelDesignCost(site.city, site.landM2, d);
   const h: Hotel = {
     id: "forecast", name: "", city: site.city, districtId: site.districtId, address: "", landM2: site.landM2, landCost: site.landCost, status: "open",
@@ -441,10 +443,10 @@ export function hotelForecast(s: GameState, site: { city: CityId; districtId: st
   // Cash per quarter over 12 years: land, building, a slow first year, then established.
   const curve: number[] = [];
   let cash = -site.landCost;
-  const buildQ = Math.ceil(c.weeks / 13);
+  const buildQ = Math.ceil(c.weeks / 13), pay = buildPay(s, c.total, c.weeks, bank);
   for (let q = 0; q < 48; q++) {
-    if (q < buildQ) cash -= c.total / buildQ;
-    else cash += (cashYear / 4) * (q - buildQ < 4 ? 0.55 + 0.1 * (q - buildQ) : 1);
+    if (q < buildQ) cash -= (q ? 0 : pay.first) + pay.during / buildQ;
+    else cash += (cashYear / 4) * (q - buildQ < 4 ? 0.55 + 0.1 * (q - buildQ) : 1) - pay.backPerWeek * clamp(pay.backWeeks - (q - buildQ) * 13, 0, 13);
     curve.push(Math.round(cash));
   }
   return {
@@ -587,7 +589,8 @@ export function runHotels(s: GameState, rng: Rng, say: Say): Pnl {
         if (w.facility) { h.facilities = [...h.facilities, w.facility]; say(`✨ ${h.name} opens its new ${FACILITIES[w.facility].label.toLowerCase()}.`, "good"); }
         else if (h.status === "building") {
           h.status = "open"; h.openedWeek = s.week; h.awareness = 0.2;
-          say(`🎉 ${h.name} opens: ${h.rooms} rooms in ${s.districts[h.districtId]?.name}.`, "good", {
+          const rest = openSite(s, e, h.id, w);
+          say(`🎉 ${h.name} opens: ${h.rooms} rooms in ${s.districts[h.districtId]?.name}.${rest}`, "good", {
             headline: `${h.name} opens its doors`, body: `A ${STARS[h.stars].label} hotel with ${h.rooms} rooms in ${CITIES[h.city].name}.`, company: e.name,
             logo: { icon: "🏨", color: "#3f6fb5" }, tag: "Hotels", badge: "you", section: "coffee", importance: 80, kind: "other",
           });
