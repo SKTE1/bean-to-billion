@@ -1,4 +1,5 @@
 import type { Cents } from "./money";
+import { myChains } from "./stores";
 import { CITIES } from "./data/cities";
 import { SEGMENT_IDS } from "./data/segments";
 import { ownPrivate, waitsForYou, yourSeats } from "./boards";
@@ -35,9 +36,9 @@ export interface WeekDigest {
 
 /** Which page of the game shows more. */
 export type DigestLink =
-  | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string }
+  | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
-  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" }
+  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
 
 export type Mood = "great" | "good" | "steady" | "down" | "loss";
@@ -96,7 +97,7 @@ export interface PersonWeek {
 }
 
 export interface PlaceWeek {
-  kind: "cafe" | "restaurant" | "hotel" | "building" | "monument";
+  kind: "cafe" | "restaurant" | "hotel" | "building" | "monument" | "chain";
   id: string;
   name: string;
   /** Street or district, to tell places with the same name apart. */
@@ -265,6 +266,10 @@ function agendaOf(s: GameState): AgendaItem[] {
   // Openings and works.
   for (const x of Object.values(s.shops)) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "cup", `${short(s, x.name)} opens`, `A new café in ${CITIES[x.city].name}, on ${street(x.address)}.`, { link: { kind: "shop", shopId: x.id } });
   for (const x of Object.values(s.restaurants ?? {})) if (x.status === "fitting_out") add(w + Math.max(0, x.weeksUntilOpen), "dining", `${x.name} opens`, `A new restaurant in ${CITIES[x.city].name}.${x.chef ? "" : " It has no head chef yet."}`, { needsYou: !x.chef && !x.gm && !s.executives?.chro, link: { kind: "restaurant", restaurantId: x.id } });
+  for (const x of myChains(s)) {
+    if (x.refit) add(done(x.refit.weeksLeft), "brush", `${x.name} looks new`, `${x.stores} stores in ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
+    if (x.opening) add(done(x.opening.weeksLeft), "cart", `${x.name} opens ${x.opening.stores} stores`, `In ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
+  }
   for (const x of Object.values(s.hotels ?? {})) if (x.works) add(done(x.works.weeksLeft), "hotel", x.status === "building" ? `${x.name} opens` : `${x.name}: ${x.works.what.toLowerCase()} ready`, `Building work in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "hotel", hotelId: x.id } });
   for (const x of Object.values(s.buildings ?? {})) {
     if (x.works) add(done(x.works.weeksLeft), "building", x.works.kind === "build" ? `${x.name} is ready` : `${x.name} is renovated`, x.works.kind === "build" ? `The new ${x.kind === "retail" ? "building" : KINDS[x.kind].label.toLowerCase()} in ${CITIES[x.city].name} can take tenants.` : `The renovation in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "building", buildingId: x.id } });
@@ -317,7 +322,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (f.phase !== "closed") add(f.closeBy, "fund", `${f.name} closes`, "Everything left is sold and paid out.", { link: { kind: "funds" } });
   }
   for (const o of s.ownership?.offers ?? []) add(done(o.weeksLeft), "handshake", `Offer of ${o.name} runs out`, `For ${pct(o.stake)} of ${co.name}.`, { amount: o.amount, needsYou: true, link: { kind: "office", dept: "owners" } });
-  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: b.kind } });
+  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab", stores: "stores", sports: "sports clubs" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: b.kind === "sports" ? { kind: "office", dept: "desk" } : { kind: b.kind } });
 
   // People, law and contracts.
   for (const o of s.poachOffers ?? []) add(done(o.weeksLeft), "mail", `${o.chainName} wants ${o.managerName}`, s.executives?.chro ? "Your people officer answers this." : `Match ${Math.round(o.raise * 100)}% more pay, or they leave.`, { needsYou: !s.executives?.chro, link: { kind: "shop", shopId: o.shopId } });
@@ -586,6 +591,14 @@ function placesOf(s: GameState, week: number): PlaceWeek[] {
     out.push({ kind: "hotel", id: x.id, name: x.name, where: district(x.districtId, x.city), city: x.city, revenue: k.revenueNet, profit: l.v, before: l.before, record: l.record, link: { kind: "hotel", hotelId: x.id },
       why: `${Math.round(k.occupancy * 100)}% of the rooms taken at ${usd(k.adr)} a night`,
       facts: [{ label: "sales", value: usd(k.revenueNet) }, { label: "rooms taken", value: `${Math.round(k.occupancy * 100)}%` }, { label: "a night", value: usd(k.adr) }, { label: "stars", value: k.stars.toFixed(1) }] });
+  }
+  for (const x of myChains(s)) {
+    const l = line(x.history, (h) => h.profit);
+    if (!l) continue;
+    const k = l.k;
+    out.push({ kind: "chain", id: x.id, name: x.name, where: CITIES[x.city].name, city: x.city, revenue: k.sales, profit: l.v, before: l.before, record: l.record, link: { kind: "chain", chainId: x.id },
+      why: x.look < 0.45 ? "The stores look old" : x.liked < 0.42 ? "People go to other stores" : x.liked > 0.75 ? "People love these stores" : `${x.stores} stores, ${Math.round((k.profit / Math.max(1, k.sales)) * 100)}% of sales is profit`,
+      facts: [{ label: "sales", value: usd(k.sales) }, { label: "stores", value: String(x.stores) }, { label: "of sales kept", value: `${((k.profit / Math.max(1, k.sales)) * 100).toFixed(1)}%` }, { label: "own brand", value: `${Math.round(x.ownBrand * 100)}%` }] });
   }
   for (const x of Object.values(s.buildings ?? {})) {
     const l = line(x.history, (h) => h.noi);

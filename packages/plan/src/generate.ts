@@ -409,6 +409,7 @@ export function generate(spec: CitySpec): CityPlan {
     ["hotels", ["shopping", "old_town"]], ["ai", ["university", "business"]],
     // Last, so that the others stay where they were. A works building needs no good address.
     ["roastery", ["residential", "university"]],
+    ["stores", ["shopping", "residential"]], ["sports", ["residential", "university"]],
   ];
   // They stand in the part of the town a phone shows with the whole city on it, so that all of them are seen at once, and far
   // enough apart (on the screen) for a sign with a name each.

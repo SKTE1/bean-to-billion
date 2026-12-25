@@ -35,7 +35,10 @@ export type Shelves = Partial<Record<CityId, Shelf>>;
 export type ShelfDecision = { type: "fillShelf"; city: CityId; pack: PackId } | { type: "leaveShelf"; city: CityId };
 
 export const SHELF_FEE_PER_STORE: Cents = cents(900);
-export const shelfFee = (city: CityId): Cents => SUPERMARKETS[city].stores * SHELF_FEE_PER_STORE;
+export const shelfFee = (city: CityId, s?: Pick<GameState, "chains">): Cents => (yours(s, city) ? 0 : SUPERMARKETS[city].stores * SHELF_FEE_PER_STORE);
+/** Is the supermarket of this city your own? Then your coffee gets the best shelf, for free. */
+const yours = (s: Pick<GameState, "chains"> | undefined, city: CityId): boolean => s?.chains?.[`${city}-food`]?.since !== undefined;
+const BEST_SHELF = 1.4;
 /** Bags, boxes and the van, per kilo. */
 export const PACK_COST = 0.7;
 export const SHELF_MIN_BRAND = 0.15, SHELF_PATIENCE = 6;
@@ -50,7 +53,7 @@ export const packFit = (city: CityId, pack: PackId): number => FIT[SUPERMARKETS[
 export const shelfGrown = (s: Pick<GameState, "week">, x: Pick<Shelf, "since">): number => 0.35 + 0.65 * Math.min(1, Math.max(0, s.week - x.since) / GROW_WEEKS);
 /** Kilos a week this supermarket could sell of your coffee. */
 export function shelfWantsKg(s: Pick<GameState, "week"> & Partial<GameState>, city: CityId, x: Pick<Shelf, "since" | "pack">, taste: number, grown = shelfGrown(s, x)): number {
-  return SUPERMARKETS[city].stores * 9 * PACKS[x.pack].draw * packFit(city, x.pack) * (0.35 + 1.1 * (s.brand?.[city] ?? 0)) * (1 + 0.06 * taste) * grown;
+  return SUPERMARKETS[city].stores * 9 * PACKS[x.pack].draw * packFit(city, x.pack) * (0.35 + 1.1 * (s.brand?.[city] ?? 0)) * (1 + 0.06 * taste) * grown * (yours(s as GameState, city) ? BEST_SHELF : 1);
 }
 
 export function shelfBlocked(s: GameState, city: CityId): string | null {
@@ -58,7 +61,7 @@ export function shelfBlocked(s: GameState, city: CityId): string | null {
   if (!r) return "Build a roastery first.";
   if (r.sales < 1) return "Your roastery needs a packing line first.";
   if (!s.cities.includes(city)) return `Open a café in ${CITIES[city].name} first.`;
-  if ((s.brand?.[city] ?? 0) < SHELF_MIN_BRAND) return `Too few people know you in ${CITIES[city].name}: ${Math.round(SHELF_MIN_BRAND * 100)} of 100 needed.`;
+  if (!yours(s, city) && (s.brand?.[city] ?? 0) < SHELF_MIN_BRAND) return `Too few people know you in ${CITIES[city].name}: ${Math.round(SHELF_MIN_BRAND * 100)} of 100 needed.`;
   return null;
 }
 
@@ -79,10 +82,10 @@ export function applyShelf(s: GameState, d: ShelfDecision, say: Say): string | n
     say(`📦 ${m.name} in ${CITIES[d.city].name} now sells your ${PACKS[d.pack].label.toLowerCase()}.`, "good");
     return null;
   }
-  const why = shelfBlocked(s, d.city), co = s.entities[s.mainCompanyId]!, fee = shelfFee(d.city);
+  const why = shelfBlocked(s, d.city), co = s.entities[s.mainCompanyId]!, fee = shelfFee(d.city, s);
   if (why) return why;
   if (co.ledger.cash < fee) return "Not enough cash.";
-  expense(co, "marketing", fee);
+  if (fee) expense(co, "marketing", fee);
   s.supply.shelves = { ...s.supply.shelves, [d.city]: { since: s.week, pack: d.pack, short: 0 } };
   say(`🛒 Your ${PACKS[d.pack].label.toLowerCase()} goes to ${m.stores} shops of ${m.name} in ${CITIES[d.city].name}.`, "good");
   return null;

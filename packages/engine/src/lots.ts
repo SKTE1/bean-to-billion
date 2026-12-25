@@ -23,6 +23,7 @@ export function* spots(s: GameState): Generator<Spot> {
   for (const x of s.listings) yield { p: x, need: unit(x.sizeM2), want: x.visibility };
   for (const x of s.landPlots) yield { p: x, need: "plot", want: 0.4 };
   for (const x of s.property?.listings ?? []) yield { p: x, need: "plot", want: 0.5 };
+  for (const x of Object.values(s.chains ?? {})) if (x.since !== undefined) yield { p: x, need: "plot", want: 0.8 };
   for (const x of s.brokers?.hotels ?? []) yield { p: x, need: "plot", want: 0.6 };
   for (const c of Object.values(s.rivalChains)) if (c.status === "active") for (const x of c.stores) yield { p: x, need: "unit", want: 0.6 };
 }

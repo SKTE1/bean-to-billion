@@ -48,6 +48,8 @@ export * from "./stats";
 export * from "./restaurant";
 export * from "./property";
 export * from "./hotel";
+export * from "./sisters";
+export * from "./stores";
 export * from "./brokers";
 export * from "./ai";
 export * from "./bids";

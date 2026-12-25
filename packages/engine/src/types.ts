@@ -65,7 +65,7 @@ export interface Entity {
   id: EntityId;
   name: string;
   kind: "holding" | "company";
-  sector: "holding" | "coffee" | "dining" | "property" | "hotels" | "ai";
+  sector: "holding" | "coffee" | "dining" | "property" | "hotels" | "ai" | "stores" | "sports";
   hqCity: CityId;
   /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
@@ -363,7 +363,7 @@ export interface ExecCandidate {
 }
 
 export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "found";
-export type GroupSector = "dining" | "property" | "hotels" | "ai";
+export type GroupSector = "dining" | "property" | "hotels" | "ai" | "stores" | "sports";
 
 /** A ready-to-sign expansion plan from the Growth Officer: anywhere in the group. */
 export interface Proposal {
@@ -733,6 +733,9 @@ export interface GameState {
   /** Only in games from before version 0.37: the last week with the old, lower room prices. */
   hotelsUpWeek?: number;
   hotelGroup?: HotelState;
+  /** Chains of stores: your company for them, and the three chains of every city. */
+  storeGroup?: import("./stores").StoreGroup;
+  chains?: Record<string, import("./stores").StoreChain>;
   /** Hotels and packages for sale, and how well the brokers know you. */
   brokers?: import("./brokers").BrokerState;
   hotels?: Record<string, Hotel>;
@@ -883,6 +886,7 @@ export type Decision =
   | { type: "sellBuilding"; buildingId: string; on: boolean }
   | { type: "takeMortgage"; amount: Cents }
   | { type: "repayMortgage"; amount: Cents }
+  | import("./stores").StoreDecision
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
   | { type: "buyHotelLand"; plotId: string }

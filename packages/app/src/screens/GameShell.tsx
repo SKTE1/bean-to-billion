@@ -1,3 +1,4 @@
+import { ChainPlace, StoresPlace } from "../places/StoresPlace";
 import { HotelListingPlace, PackagePlace } from "../places/ForSale";
 import { MoneySheet } from "../components/MoneySheet";
 import { Component, createRef, useEffect, useState, type ReactNode } from "react";
@@ -123,6 +124,8 @@ function PlaceView({ place }: { place: Place }) {
     case "ai": return <AiLabPlace />;
     case "buildingListing": return <BuildingListingPlace listingId={place.listingId} />;
     case "hotelListing": return <HotelListingPlace listingId={place.listingId} />;
+    case "stores": return <StoresPlace />;
+    case "chain": return <ChainPlace chainId={place.chainId} />;
     case "package": return <PackagePlace packId={place.packId} />;
     case "restaurant": return <RestaurantPlace restaurantId={place.restaurantId} />;
     case "newRestaurant": return <NewRestaurantPlace listingId={place.listingId} />;

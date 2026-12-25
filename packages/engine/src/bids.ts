@@ -6,13 +6,14 @@ import { diningValue } from "./restaurant";
 import { propertyValue } from "./property";
 import { hotelsValue } from "./hotel";
 import { payTaxNow, taxOnGain } from "./finance";
-import type { Entity, GameState, NewsItem, Story } from "./types";
+import { myChains, storesValue } from "./stores";
+import type { Entity, GameState, GroupSector, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
 /** The group companies outsiders can bid for. */
-export type GroupKind = "ai" | "dining" | "property" | "hotels";
-export const GROUP_KINDS: GroupKind[] = ["ai", "dining", "property", "hotels"];
+export type GroupKind = GroupSector;
+export const GROUP_KINDS: GroupKind[] = ["ai", "dining", "property", "hotels", "stores"];
 
 export interface CompanyBid { id: string; kind: GroupKind; buyer: string; icon: string; price: Cents; week: number; expires: number }
 export interface SoldCompany { kind: GroupKind; name: string; buyer: string; price: Cents; week: number }
@@ -30,22 +31,23 @@ const BUYERS: Record<GroupKind, Buyer[]> = {
   ],
   dining: [{ name: "Saffron Hospitality", icon: "🍛" }, { name: "Gather & Co.", icon: "🍽️" }, { name: "Larkspur Dining", icon: "🌿" }, ...PE],
   property: [{ name: "Keystone REIT", icon: "🏛️" }, { name: "Harborline Properties", icon: "⚓" }, { name: "Granite Estates", icon: "🪨" }, ...PE],
+  stores: [{ name: "Fairmile Retail", icon: "🛒" }, { name: "Colonnade Group", icon: "🏬" }, { name: "Marchand & Fils", icon: "🧺" }, ...PE],
+  sports: [{ name: "Laurel Sports", icon: "🏅" }, { name: "Grandstand Partners", icon: "🏟️" }, ...PE],
   hotels: [{ name: "Lanterna Hotels", icon: "🏮" }, { name: "Covenant Resorts", icon: "🌴" }, { name: "Atrium Stays", icon: "🛎️" }, ...PE],
 };
-export const LABEL: Record<GroupKind, string> = { ai: "AI lab", dining: "restaurant group", property: "property company", hotels: "hotel group" };
+export const LABEL: Record<GroupKind, string> = { ai: "AI lab", dining: "restaurant group", property: "property company", hotels: "hotel group", stores: "chains of stores", sports: "sports clubs" };
 
 const fmt = (c: Cents) => {
   const a = Math.abs(c / 100);
   return a >= 1e9 ? `$${(a / 1e9).toFixed(2)}B` : a >= 1e6 ? `$${(a / 1e6).toFixed(1)}M` : `$${Math.round(a / 1000)}K`;
 };
 
-export function groupCompanyId(s: GameState, k: GroupKind): string | undefined {
-  return k === "ai" ? s.ai?.companyId : k === "dining" ? s.dining?.companyId : k === "property" ? s.property?.companyId : s.hotelGroup?.companyId;
-}
-const founded = (s: GameState, k: GroupKind) => (k === "ai" ? s.ai?.founded : k === "dining" ? s.dining?.founded : k === "property" ? s.property?.founded : s.hotelGroup?.founded) ?? s.week;
-export function groupCoValue(s: GameState, k: GroupKind): Cents {
-  return k === "ai" ? aiValue(s) : k === "dining" ? diningValue(s) : k === "property" ? propertyValue(s) : hotelsValue(s);
-}
+/** The part of the game that belongs to each kind of company. */
+const partOf = (s: GameState, k: GroupKind): { companyId: string; founded: number } | undefined => ({ ai: s.ai, dining: s.dining, property: s.property, hotels: s.hotelGroup, stores: s.storeGroup, sports: undefined })[k];
+export const groupCompanyId = (s: GameState, k: GroupKind): string | undefined => partOf(s, k)?.companyId;
+const founded = (s: GameState, k: GroupKind) => partOf(s, k)?.founded ?? s.week;
+const VALUE: Record<GroupKind, (s: GameState) => Cents> = { ai: aiValue, dining: diningValue, property: propertyValue, hotels: hotelsValue, stores: storesValue, sports: () => 0 };
+export const groupCoValue = (s: GameState, k: GroupKind): Cents => VALUE[k](s);
 export const bidsFor = (s: GameState, k: GroupKind) => (s.bids ?? []).filter((b) => b.kind === k).sort((a, b) => b.price - a.price);
 
 /** Buyers want to see a full year of a company, and look from this value. */
@@ -142,6 +144,7 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
     for (const b of Object.values(s.buildings ?? {})) if (b.ownerId === id) delete s.buildings![b.id];
   }
   if (bid.kind === "hotels") { s.hotelGroup = undefined; s.hotels = {}; }
+  if (bid.kind === "stores") { s.storeGroup = undefined; for (const c of myChains(s)) { delete c.since; delete c.paid; c.history = []; } }
   s.bids = s.bids!.filter((b) => b.kind !== bid.kind);
   if (s.onSale) delete s.onSale[bid.kind];
   s.sold = [...(s.sold ?? []), { kind: bid.kind, name: e.name, buyer: bid.buyer, price: bid.price, week: s.week }];

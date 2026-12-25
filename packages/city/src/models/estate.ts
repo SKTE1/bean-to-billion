@@ -1,3 +1,4 @@
+import { stadium } from "./trade";
 import type { Rand } from "@b2b/plan";
 import { FLOOR, GROUND_FLOOR } from "../buildings";
 import { car } from "../props";
@@ -225,5 +226,5 @@ const land: ModelFn = (b, c) => {
 const grows = (f: ModelFn): ModelFn => (b, c) => works(b, c, f);
 export const estate = {
   to_let: toLet, land, for_sale: forSale, building: grows(own), construction: (b, c) => works(b, { ...c, progress: c.progress ?? 0.45 }, own),
-  hotel: grows(hotel), roastery: grows(roastery), datacenter: grows(datacenter),
+  hotel: grows(hotel), roastery: grows(roastery), datacenter: grows(datacenter), stadium: grows(stadium),
 } satisfies Partial<Record<ModelId, ModelFn>>;

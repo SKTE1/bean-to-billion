@@ -1,3 +1,4 @@
+import { storesBlocked } from "./stores";
 import { hotelListingForecast } from "./brokers";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -303,6 +304,7 @@ function sectorIdeas(state: GameState): Omit<Proposal, "id" | "week" | "confiden
     ["dining", !state.dining && !diningBlocked(state, v), "Start a restaurant group", "Your cafés have proven the brand; a restaurant group can use bigger units in the same streets.", START_NEED.dining],
     ["property", !state.property && !propertyBlocked(state, v), "Start a property company", "Own the buildings your cafés rent, and earn rent from offices and flats.", START_NEED.property],
     ["hotels", !state.hotelGroup && !hotelsBlocked(state, v), "Start a hotel group", "Build hotels on land in tourist and business districts.", START_NEED.hotels],
+    ["stores", !state.storeGroup && !storesBlocked(state, v), "Take over chains of stores", "Whole chains of supermarkets, beauty or home stores, with a boss who runs them.", START_NEED.stores],
     ["ai", !state.ai && !aiBlocked(state, v), "Start an AI lab", "A model that serves the API market and makes your own companies leaner.", START_NEED.ai],
   ];
   return ideas.filter(([sec, ok]) => ok && !taken.has(sec)).map(([sector, , title, note, upfront]) => ({
@@ -329,7 +331,7 @@ export function pruneProposals(state: GameState): void {
       case "city": return !state.cities.includes(p.city);
       case "building": return !!state.property?.listings.some((l) => l.id === p.buildingListingId);
       case "hotel": return !!state.hotelGroup && (p.hotelListingId ? !!state.brokers?.hotels.some((l) => l.id === p.hotelListingId) : state.landPlots.some((l) => l.id === p.plotId));
-      case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : !state.ai;
+      case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : p.sector === "stores" ? !state.storeGroup : !state.ai;
     }
   });
 }

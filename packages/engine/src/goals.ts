@@ -36,7 +36,7 @@ const upTo = (n: number, max: number): [number, number] => [Math.min(max, Math.m
 const yes = (b: boolean): [number, number] => [b ? 1 : 0, 1];
 const worth = (s: GameState, dollars: number) => upTo(netWorth(s) / 100, dollars);
 /** Companies next to your cafés. */
-const sisters = (s: GameState) => [s.dining, s.property, s.hotelGroup, s.ai].filter(Boolean).length;
+const sisters = (s: GameState) => [s.dining, s.property, s.hotelGroup, s.ai, s.storeGroup].filter(Boolean).length;
 const rank = (s: GameState) => rankOn(richList(s), netWorth(s)) ?? 501;
 
 export const CHAPTERS: Record<Chapter, { title: string; blurb: string }> = {
