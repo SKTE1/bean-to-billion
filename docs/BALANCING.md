@@ -171,3 +171,20 @@ A big group with a lab of 100,000 chips, its balance held at about $39M for 65 w
 With $15M the balance never went below $12M in a group that loses a little, which still keeps the full four weeks. A small company (worth $97M) plays 60 weeks exactly the same.
 
 The boss of a home chain in Dubai with 13 stores, two years, balance $39M at the start: before, new stores in weeks 14, 34 and 55; now in weeks 4, 18 and 32. Both end with 17 stores and $503K a week (without building: 13 stores and $417K).
+
+## A chain that fits every city (v0.49.0, 2026-12-26)
+
+Only the stores, 18 seeds, all ten cities open, a CEO from week 14 and $1M a week extra. "Back in" is all the money put in, divided by the profit of that moment.
+
+| | year 1 | year 2 | year 3 |
+|---|---|---|---|
+| food, steady, before | 9 stores, 2.4 cities | 30, 2.4 cities, 2.3 y | 81, 3.8 cities, $931K a week, 2.5 y |
+| food, steady, now | 9 stores, 7.1 cities | 30, 8.9 cities, 2.2 y | 92, 9.4 cities, $1,538K a week, 1.9 y |
+| beauty, steady, before | 9, 2.4 cities | 30, 2.6 cities, 2.4 y | 78, 5.1 cities, $700K, 2.8 y |
+| beauty, steady, now | 9, 8.1 cities | 32, 9.6 cities, 2.7 y | 96, 9.8 cities, $991K, 2.6 y |
+| home, steady, before | 9, 2.3 cities | 25, 3.1 cities, 2.9 y | 46, 4.9 cities, $1,009K, 2.9 y |
+| home, steady, now | 8, 4.4 cities | 25, 7.8 cities, 3.3 y | 61, 8.6 cities, $1,460K, 2.9 y |
+
+The first year is dearer (6 to 8 years to pay back instead of 3 to 4), because of the warehouses. After that spreading pays, most of all for food. With $100K a week a chain has 8 to 19 stores in 3 to 6 cities after three years, against 13 to 33 in 3 to 4 before.
+
+What a difference costs (5%, 8% or 12%) hardly matters for the total; without the double first store food paid back in 1.7 years. A chain of one store on "Fast" kept 43% quality at the lowest, 32% without the floor. "About n stores in a year" is usually a little low; a chain with a lot of money and a slow CEO can end at half of it.

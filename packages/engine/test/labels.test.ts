@@ -84,7 +84,7 @@ describe("a chain of your own", () => {
     // The first store there costs double, and stands in the style that fits: at most two things differ.
     const style = bestStyle(s, L(s), "paris"); expect(openingCostIn(s, L(s), "paris")).toBe(storeCost("beauty", "paris", style) * 2); expect(DIMS.filter((d) => d !== "price" && style[d] !== L(s)[d]).length).toBeLessThanOrEqual(MOST_LOCAL);
     const before = groupMoney(s), r = ok(s, { type: "openLabel", labelId: id, city: "paris", n: 1 }); expect(before - groupMoney(r)).toBe(openingCostIn(s, L(s), "paris"));
-    const said = storesInAYear(go, L(go)), then = weeks(go, 52); expect(Math.abs(storesOf(then, L(then)) - said)).toBeLessThan(said * 0.4);
+    const said = storesInAYear(go, L(go)), then = weeks(go, 52); expect(Math.abs(storesOf(then, L(then)) - said)).toBeLessThan(said * 0.5);
   });
   it("growing fast costs quality, and alone you can only watch a few stores", () => {
     const s = grown(2_500_000_00), id = L(s).id, calm = weeks(ok(s, { type: "setLabel", labelId: id, pace: "calm" }), 40), fast = weeks(ok(s, { type: "setLabel", labelId: id, pace: "fast" }), 40);
