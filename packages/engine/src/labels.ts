@@ -390,16 +390,18 @@ export function runLabels(s: GameState, e: Entity, say: Say, pnl: Partial<Record
   }
 }
 
+/** The years in which a new store has to pay itself back, or the CEO leaves it. */
+const CEO_YEARS = 5;
 interface Spot { city: CityId; c?: StoreChain; cost: Cents; back: number; room: number }
 /** Cities where the CEO may open and where it pays, the best first. `eye` is how well they judge it. */
 function spots(s: GameState, l: StoreLabel, eye: () => number = () => 1): Spot[] {
   return l.cities.filter((x) => s.cities.includes(x)).map((city) => {
     const c = branchIn(s, l, city), room = c?.opening || c?.refit ? 0 : roomFor(c ?? blank(l, city, s.week)).most - (c?.stores ?? 0), cost = storeCost(l.kind, city, l);
     return { city, c, room, cost, back: room > 0 ? cost / Math.max(1, branchGain(s, l, city, 1) * eye()) : Infinity };
-  }).filter((x) => x.back < 52 * 8).sort((a, b) => a.back - b.back);
+  }).filter((x) => x.back < 52 * CEO_YEARS).sort((a, b) => a.back - b.back);
 }
-/** Would the CEO open a store here at all? Only where it pays itself back within eight years. */
-export const cityPays = (s: GameState, l: StoreLabel, city: CityId): boolean => storeCost(l.kind, city, l) < 52 * 8 * branchGain(s, l, city, 1);
+/** Would the CEO open a store here at all? Only where it pays itself back in time. */
+export const cityPays = (s: GameState, l: StoreLabel, city: CityId): boolean => storeCost(l.kind, city, l) < 52 * CEO_YEARS * branchGain(s, l, city, 1);
 /** How many stores the CEO opens in one round. */
 export const waveOf = (s: GameState, l: StoreLabel, pace: Pace = l.pace): number => Math.max(1, Math.round(Math.max(storesOf(s, l) * PACES[pace].share, PACES[pace].least) * (l.ceo ? CEO_STYLES[l.ceo.style].speed : 1)));
 const purse = (s: GameState, l: StoreLabel) => Math.min(l.kitty, groupMoney(s) * 0.4);

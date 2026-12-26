@@ -179,7 +179,7 @@ function GrowTab({ l }: { l: StoreLabel }) {
 function MoreStores({ l }: { l: StoreLabel }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), n = storesOf(game, l), c = branchIn(game, l, l.home) ?? branches(game, l)[0]!, cost = storeCost(l.kind, c.city, l), gain = branchGain(game, l, c.city, 1), full = c.stores >= roomFor(c).most;
   return (
-    <div className="card lines"><Item icon="crane" tone="gold" title={c.opening ? "A store is being built" : `Another store in ${CITIES[c.city].name}`} sub={c.opening ? <Works word="Opens" weeksLeft={c.opening.weeksLeft} /> : full ? "No room left in this city" : `${usdShort(cost)}: ${gain > 0 ? `+${usdShort(gain)} a week, ${yearsBack(years(cost, gain))}` : "does not pay like this"}`}>
+    <div className="card lines"><Item icon="crane" tone="gold" title={c.opening ? "A store is being built" : `Another store in ${CITIES[c.city].name}`} sub={c.opening ? <Works word="Opens" weeksLeft={c.opening.weeksLeft} /> : full ? "No room left in this city" : <>{usdShort(cost)}: <span className={years(cost, gain) <= 5 ? "pos" : years(cost, gain) <= 8 ? "warn-text" : "neg"}>{gain > 0 ? `+${usdShort(gain)} a week, ${yearsBack(years(cost, gain))}` : "does not pay like this"}</span></>}>
       {!c.opening && !full && <button className="btn small" disabled={cost > groupMoney(game)} onClick={() => act({ type: "openLabel", labelId: l.id, city: c.city, n: 1 })}>{cost > groupMoney(game) ? "Too little money" : "Build"}</button>}</Item>
       {n >= KEEP_AN_EYE && <Item icon="warning" tone="gold" title="This is as much as you can watch" sub="Without a CEO, quality drops with every store more" />}</div>
   );

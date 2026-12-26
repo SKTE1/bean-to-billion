@@ -534,6 +534,24 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.48.1 — The chief scientist really builds the team
+
+- **What was wrong** (asked: "I don't feel my chief hires and fires people"). Two rules locked the chief up. The pay limit was a tenth of the sales, and a team above it could not even swap someone. And the chief always stopped at 16 ideas a week, however big the lab. In a lab with 100,000 chips the team hardly moved for years, and the page did not say why.
+- **A bigger fleet has work for more people**: 16 ideas a week up to 4,000 chips, 40 with 100,000 (`ideasWanted`). The pay limit grows along with the fleet.
+- **Swaps go on over the limit**, when the new one costs no more or the pay stays within a tenth above it. Someone extra must fit in the limit and be good enough. At most one swap and one new person a week.
+- **"Well below the lab" is stricter**: also someone more than 7 points under the people who want to come now, not only under the least of them.
+- **The page says what the chief is doing**, or why nothing happens, with the last changes under it.
+- **Measured** in a lab with 100,000 chips, 130 weeks: 28 people came and 10 left (it was 4 and 4), the best model scores 119.6 against 118.1, and the lab is worth $5.1B against $4.0B. A young lab grows as fast as before.
+
+### New stores for a chain (also 0.48.1)
+
+- **What was wrong** (asked: "$18M for stores that bring 60K more a week is a very bad return"). Opening went by five at a time, also where the city only had room for three, so the last ones took shoppers from the first. A new store cost about half a year of its sales or more. The forecast looked at today only, not at the new look that was being built. And the boss accepted anything that paid back within six years.
+- **You choose how many** (1 to 10). The page starts with the number that is a good plan, shows profit and years, and a bar with the point where the city is full.
+- **A new store costs a third less** (`open`), for chains you took over and for your own. What a chain costs or brings when you buy or sell it stays the same.
+- **The forecast looks a year ahead**: builders done, own brand grown, shoppers used to it. Measured: promised $81K a week, really $80K.
+- **Managers are stricter**: the boss of the stores opens only while the last new store pays itself back within 4 years (`GOOD_YEARS`), the CEO of your own chain within 5 (`CEO_YEARS`, was 8).
+- **Balance**: a group with own chains ends 2 to 15% ahead of the same game without stores after two and a half years (it was 0 to 6%), one that takes over chains 13%.
+
 ## v0.48.0 — A chain of your own: you think it up, a CEO makes it big
 
 - **Why.** Taking over chains was buying a number and waiting. Now the first question is "what kind of store would people love?", and the answer is yours (`labels.ts`).

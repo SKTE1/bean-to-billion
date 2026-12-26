@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CHAIN_TAX, STORES_MIN_VALUE, STORE_STEP, applyInstant, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, post, resolveWeek, storeBosses, storeCo, storesValue, valuation, type Decision, type GameState,
+  ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, applyInstant, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storesValue, valuation, wiseOpen, type Decision, type GameState,
 } from "../src/index";
 
 /** A game with money to spend. */
@@ -45,10 +45,22 @@ describe("chains of stores", () => {
     expect(Math.abs(s.chains![id]!.history.at(-1)!.profit * 0.75 - today)).toBeLessThan(Math.abs(today) * 0.6);
     const m = groupMoney(s), fix = chainRefitCost(s.chains![id]!), r = act(s, { type: "refitChain", chainId: id }); expect(r.warnings).toEqual([]);
     expect(m - groupMoney(r.state)).toBe(fix); s = r.state;
-    const n = groupMoney(s), o = act(s, { type: "openStores", chainId: id }); expect(o.warnings).toEqual([]); expect(n - groupMoney(o.state)).toBe(openCost(s.chains![id]!)); s = o.state;
+    const n = groupMoney(s), o = act(s, { type: "openStores", chainId: id }); expect(o.warnings).toEqual([]); expect(n - groupMoney(o.state)).toBe(openCost(s.chains![id]!, STORE_STEP)); s = o.state;
     for (let i = 0; i < 15; i++) s = resolveWeek(s, []).state;
     expect(s.chains![id]!.look).toBeGreaterThan(look + 0.1); expect(s.chains![id]!.stores).toBe(stores + STORE_STEP);
     expect(sum(s)).toBe(0);
+  });
+  it("lets you choose how many new stores, keeps the promise, and says when the city has enough", () => {
+    let s = started(); const id = "madrid-beauty"; s = act(s, { type: "buyChain", chainId: id }).state;
+    s = act(s, { type: "hireStoreBoss", bossId: [...storeBosses(s)].sort((x, y) => y.skill - x.skill)[0]!.id }, { type: "setStorePurse", purse: "none" }).state; const c = s.chains![id]!, { best, most } = roomFor(c);
+    c.look = 0.9; c.liked = 0.7; c.ownBrand = 0.3; c.goal = 0.3; c.stores = 18; const wise = wiseOpen(s, c);
+    expect(wise).toBeGreaterThan(0); expect(openCost(c)).toBeLessThanOrEqual(52 * GOOD_YEARS * openGain(s, c, 1, c.stores + wise - 1));
+    // The more there are, the less one more brings, and past the full city it is no good plan.
+    expect(openGain(s, c, 1, best + 3)).toBeLessThan(openGain(s, c, 1, best - 1)); c.stores = best + 3; expect(wiseOpen(s, c)).toBe(0); c.stores = 18;
+    const run = (n: number) => { const r = n ? act(s, { type: "openStores", chainId: id, n }) : { state: s, warnings: [] }; expect(r.warnings).toEqual([]); let x = r.state, sum = 0; for (let i = 0; i < 65; i++) { x = resolveWeek(x, []).state; if (i >= 52) sum += x.chains![id]!.history.at(-1)!.profit; } return { x, week: (sum / 13) * 0.75 }; };
+    const without = run(0), more = run(3), promise = openGain(s, c, 3); expect(more.x.chains![id]!.stores).toBe(21); expect(Math.abs(more.week - without.week - promise)).toBeLessThan(promise * 0.35);
+    // Never more than the city holds, and no nonsense.
+    c.stores = most - 1; expect(act(s, { type: "openStores", chainId: id, n: 10 }).state.chains![id]!.opening!.stores).toBe(1); c.stores = most; expect(act(s, { type: "openStores", chainId: id, n: 1 }).warnings.length).toBe(1);
   });
   it("has a boss who spends only what the stores earned", () => {
     let s = started(); for (const id of ["madrid-beauty", "madrid-home"]) s = act(s, { type: "buyChain", chainId: id }).state;
