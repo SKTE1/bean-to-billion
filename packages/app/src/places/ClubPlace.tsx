@@ -118,7 +118,7 @@ function WageCard({ c }: { c: Club }) {
     <div className="card"><Head icon="wallet" tone={over ? "gold" : "green"} end={<small className={over ? "neg" : "muted"}>{pct(w.now / w.cap)} of the limit</small>}>Wages</Head>
       <div className="sp-cap" role="img" aria-label={`${usdShort(w.now)} of ${usdShort(w.cap)}`}><u className={over ? "over" : ""} style={{ width: `${Math.min(100, (w.now / scale) * 100)}%` }} /><i style={{ left: `${(w.cap / scale) * 100}%` }} /></div>
       <div className="sp-cap-text"><span><b>{usdShort(w.now)}</b> <small className="muted">a week</small></span><small className="muted">limit {usdShort(w.cap)}</small></div>
-      <p className="tiny muted">{over ? <span className="neg">Above the limit: the league asks {usdShort(w.fine)} a week as a fine. </span> : null}The limit grows with what the club takes in: a better place, more fans, a fuller stadium.</p>
+      <p className="tiny muted">{over ? w.free > 0 ? <span className="warn-text">Above the limit. The league gives you {plural(w.free, "week")} to bring it down, then the same amount comes on top as a fine. </span> : <span className="neg">Above the limit: the league asks {usdShort(w.fine)} a week as a fine. </span> : null}The limit grows with what the club takes in: a better place, more fans, a fuller stadium.</p>
       <h4 className="sp-sub">{c.chair ? "What the chair aims for" : "What you want to spend"}</h4>
       <Picks<ClubBudget> cols={2} value={c.budget} onPick={(budget) => act({ type: "setClub", clubId: c.id, budget })} options={(Object.keys(CLUB_BUDGETS) as ClubBudget[]).map((id) => { const x = budgetAhead(game, c, id); return { id, label: CLUB_BUDGETS[id].label, sub: <><span className="sp-ahead"><Icon name="team" size={14} />{x.strength}<Icon name="trophy" size={14} />{nth(x.place)}</span><span className={`sp-gain ${goodBad(x.week)}`}>{signed(x.week)} a week</span></> }; })} />
       <p className="tiny muted">Team rating, usual place and profit after a few years. {c.chair ? "" : "Without a chair the office sells players when wages are too high; you sign the new ones."}</p>
@@ -131,7 +131,7 @@ function WageCard({ c }: { c: Club }) {
 
 type Comp = "league" | "cup" | "euro";
 function TableTab({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, x = c.season, top = topOf(c), [comp, setComp] = useState<Comp>("league"), tier = x?.euro?.tier ?? c.euro, options: [Comp, string][] = [["league", "Competition"], ...(top.cup ? [["cup", top.cup] as [Comp, string]] : []), ...(tier && top.region ? [["euro", CONTINENT[top.region][tier - 1]!] as [Comp, string]] : [])];
+  const game = useApp((s) => s.game)!, x = c.season, top = topOf(c), [picked, setComp] = useState<Comp>("league"), tier = x?.euro?.tier ?? c.euro, options: [Comp, string][] = [["league", "Competition"], ...(top.cup ? [["cup", top.cup] as [Comp, string]] : []), ...(tier && top.region ? [["euro", CONTINENT[top.region][tier - 1]!] as [Comp, string]] : [])], comp = options.some(([id]) => id === picked) ? picked : "league";
   return (
     <section className="stack">
       {options.length > 1 && <Seg<Comp> value={comp} onPick={setComp} options={options} />}

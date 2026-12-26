@@ -37,7 +37,7 @@ export function SportsPlace() {
     );
   }
   const week = list.reduce((a, c) => a + aWeek(clubYear(game, c), c), 0), go = (c: Club) => open({ kind: "club", clubId: c.id }), titles = list.reduce((a, c) => a + c.titles.length, 0);
-  const alone = list.find((c) => !c.chair), over = list.find((c) => { const w = wageRoom(game, c); return w.now > w.cap * 1.02; }), loss = list.find((c) => aWeek(clubYear(game, c), c) < 0);
+  const alone = list.find((c) => !c.chair), over = list.find((c) => { const w = wageRoom(game, c); return w.fine > w.cap * 0.02; }), loss = list.find((c) => aWeek(clubYear(game, c), c) < 0);
   const alerts: (Alert | false)[] = [
     !!alone && { icon: "suit", tone: "blue", title: `${alone.name} has no chair`, sub: "You buy the players yourself", go: () => go(alone) },
     !!over && { icon: "wallet", tone: "neg", title: `${over.name} pays a fine`, sub: "Wages are above what the league allows", go: () => go(over) },

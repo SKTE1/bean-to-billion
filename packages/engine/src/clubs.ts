@@ -39,6 +39,8 @@ export const SPORTS: Record<SportId, {
 
 /** Wages may be this part of what the club takes in. Up to a quarter more is possible, but the league asks the same amount again as a fine. */
 export const WAGE_CAP = 0.7, WAGE_OVER = 1.25;
+/** A new owner gets half a year from the league to bring the wages down. */
+export const NO_FINE_WEEKS = 26;
 /** What the chair aims for: the part of the income that goes to players, and what you add yourself for new ones, as a part of a normal year. */
 export const CLUB_BUDGETS: Record<ClubBudget, { label: string; share: number; gift: number }> = { low: { label: "Careful", share: 0.5, gift: 0 }, fair: { label: "Normal", share: 0.6, gift: 0 }, big: { label: "Big", share: WAGE_CAP, gift: 0.04 }, top: { label: "All in", share: 0.86, gift: 0.14 } };
 export const CLUB_TICKETS: Record<TicketPrice, { label: string; x: number; crowd: number; fans: number }> = { low: { label: "Low", x: 0.8, crowd: 1.16, fans: 0.06 }, fair: { label: "Normal", x: 1, crowd: 1, fans: 0 }, high: { label: "High", x: 1.25, crowd: 0.86, fans: -0.08 } };
@@ -61,7 +63,7 @@ export interface Club {
   seats: number; /** 0..3 */ academy: number; /** Where the last season ended, 1 = champion. */ place: number;
   /** Good enough last season to play clubs of other countries: 1 in the cup of the champions, 2 in the one behind it. */ euro?: 1 | 2;
   /** What the owners ask above the normal price, and whether they look for a buyer. */ mark: number; eager?: number;
-  since?: number; paid?: Cents;
+  since?: number; paid?: Cents; /** No fine for the wages before this week. */ free?: number;
   budget: ClubBudget; tickets: TicketPrice; /** The name of your own company on the shirts instead of a sponsor's. */ ownShirt?: boolean;
   squad?: Player[]; /** What the players were worth when you came: only what you add makes the club worth more. */ base?: Cents;
   /** How a football team stands on the pitch. */ shape?: Shape;
@@ -167,7 +169,7 @@ export function clubYear(s: GameState, c: Club, t: Try = {}) {
   const full = Math.min(0.99, crowd(s, c, t)), tickets = seats * full * S.home * clubTicket(c) * CLUB_TICKETS[t.tickets ?? c.tickets].x;
   const tv = Y * S.from[1] * (1.3 - (0.6 * (place - 1)) / (n - 1)), sponsors = Y * S.from[2] * (0.45 + 1.1 * fans) * (0.88 + 0.24 * skill) * (own ? 0.55 : 1), shirts = Y * S.from[3] * (0.3 + 1.4 * fans) * (1 + 0.05 * Math.min(MOST_STARS, t.stars ?? starsOf(c).length));
   const sales = tickets + tv + sponsors + shirts, prizes = prizeFor(c, Math.round(place)) / 100 + EURO * cupYear(c) * euroPay("euro" in t ? t.euro : c.euro), cap = WAGE_CAP * (sales + prizes);
-  const players = t.wages ?? (c.squad ? wagesYear(c) : Math.min(cap, billFor(c, c.level - coaching(0.5, c.academy)))), fine = Math.max(0, players - cap), staff = STAFF * (0.35 * Y + 0.65 * sales), stadium = Y * STADIUM * (0.4 + 0.6 * (seats / normalSeats(c))), academy = Y * 0.012 * (t.academy ?? c.academy);
+  const players = t.wages ?? (c.squad ? wagesYear(c) : Math.min(cap, billFor(c, c.level - coaching(0.5, c.academy)))), fine = t.wages === undefined && s.week < (c.free ?? 0) ? 0 : Math.max(0, players - cap), staff = STAFF * (0.35 * Y + 0.65 * sales), stadium = Y * STADIUM * (0.4 + 0.6 * (seats / normalSeats(c))), academy = Y * 0.012 * (t.academy ?? c.academy);
   return { tickets, tv, sponsors, shirts, players, fine, staff, stadium, academy, sales, prizes, cap, costs: players + fine + staff + stadium + academy, full };
 }
 /** Prize money at the end of a season. */
@@ -176,9 +178,9 @@ export const prizeFor = (c: Club, place: number): Cents => cents(yearly(c) * (pl
 const CUP_PRIZE = [0.003, 0.005, 0.01, 0.015, 0.03], EURO_PRIZE = [0.03, 0.04, 0.05, 0.06, 0.09], EURO_START = 0.06, EURO_WIN = 0.01;
 
 /** Wages a week, the most the league allows without a fine, and the very most. */
-export function wageRoom(s: GameState, c: Club): { now: Cents; cap: Cents; most: Cents; fine: Cents } {
+export function wageRoom(s: GameState, c: Club): { now: Cents; cap: Cents; most: Cents; fine: Cents; /** Weeks without a fine for a new owner. */ free: number } {
   const y = clubYear(s, c), wk = (x: number) => cents(x / 52);
-  return { now: wk(y.players), cap: wk(y.cap), most: wk(y.cap * WAGE_OVER), fine: wk(y.fine) };
+  return { now: wk(y.players), cap: wk(y.cap), most: wk(y.cap * WAGE_OVER), fine: wk(y.fine), free: Math.max(0, (c.free ?? 0) - s.week) };
 }
 
 /** Where the love of the city goes with these results, prices and people. */
@@ -208,7 +210,9 @@ export function budgetAhead(s: GameState, c: Club, budget: ClubBudget): { streng
 const afterTax = (city: CityId, x: number) => x - Math.max(0, x) * CITIES[city].corporateTax;
 /** Per week, after tax: as it runs today, and after about two seasons with a good chair and an academy. */
 export function clubForecast(s: GameState, c: Club) {
-  const now = clubYear(s, c), today = Math.round(cents(afterTax(c.city, now.sales - now.costs + now.prizes) / 52)), skill = Math.max(0.7, c.chair?.skill ?? 0), academy = Math.max(2, c.academy);
+  // The day you take it over: with these players, and nobody in the chair yet.
+  const day: Club = { ...c, chair: null, since: s.week, free: s.week + 1 }; if (!c.squad) takeSquad(s, day);
+  const now = clubYear(s, day), today = Math.round(cents(afterTax(c.city, now.sales - now.costs + now.prizes) / 52)), skill = Math.max(0.7, c.chair?.skill ?? 0), academy = Math.max(2, c.academy);
   const later = (["low", "fair", "big"] as const).flatMap((budget) => (["fair", "high"] as const).map((tickets) => { const a = ahead(s, c, CLUB_BUDGETS[budget].share, { tickets, academy, skill }); return { week: Math.round(cents(afterTax(c.city, a.year - RENEW * yearly(c)) / 52)), worth: worthOf(c, a.y.sales, a.fans), place: Math.round(a.place) }; }));
   const best = later.reduce((a, x) => (x.week * 52 * 10 + x.worth > a.week * 52 * 10 + a.worth ? x : a)), ask = clubAsk(s, c);
   let fix = 0; for (let a = c.academy; a < academy; a++) fix += buildCost(c, "academy", a);
@@ -285,7 +289,7 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
     const ask = clubAsk(s, c), total = ask + Math.round(ask * CLUB_TAX);
     if (e.ledger.cash < total) return `${e.name} needs ${fmtM(total)}.`;
     post(e, [["fixed_assets", total], ["cash", -total]]);
-    Object.assign(c, { since: s.week, paid: total, history: [], purse: true }); delete c.eager;
+    Object.assign(c, { since: s.week, paid: total, history: [], purse: true, free: s.week + NO_FINE_WEEKS }); delete c.eager;
     takeSquad(s, c); newSeason(s, c);
     say(`🏟️ ${e.name} takes over ${c.name} for ${fmtM(ask)}.`, "good", story(c, `${c.name} has a new owner`, `${e.name} pays ${fmtM(ask)} for the club. The fans in ${CITIES[c.city].name} want to see trophies.`, 90));
     return null;
@@ -574,7 +578,7 @@ export function newClubs(s: GameState, say: (text: string) => void): void {
     for (let i = 0; i < 6; i++) { const off = (goal - ideal(c, c.squad!)) * 1.25; for (const p of rest) { p.lvl = Math.round((p.lvl + off) * 10) / 10; p.pot = Math.max(p.lvl, p.pot); p.wage = wageOf(c, p.lvl); } }
     if (gone.length) c.gone = gone.map((g) => ({ player: become(g.star, Math.max(1, lines - 1)), price: g.price, week: g.week }));
     c.base = 0; c.base = clubWorth(s, c) - worth;
-    settle(c, c.place);
+    c.free = s.week + NO_FINE_WEEKS; settle(c, c.place);
     const had = !!c.season; delete c.season;
     if (had) {
       newSeason(s, c);
