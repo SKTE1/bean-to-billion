@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, safeCash, runCfo, raiseCash, FIRST_LEVELS, FRANCHISE_START_COST, shelfFee, applyInstant, borrowingCapacity, diningValue, groupMoney, groupWeeklyCosts, managersPay, mayManagersSpend, newGame, START_NEED, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
+import { ACCOUNTS, safeCash, runCfo, raiseCash, FIRST_LEVELS, FRANCHISE_START_COST, shelfFee, applyInstant, borrowingCapacity, diningValue, groupMoney, groupWeeklyCosts, managersPay, mayManagersSpend, peopleLeave, weeklySurplus, newGame, START_NEED, openChoices, openingCost, packageOptions, packagePrice, post, resolveWeek, type Cents, type Decision, type Entity, type GameState } from "../src";
 import { EVENTS } from "../src/data/events";
 import { fit } from "./helpers";
 
@@ -154,6 +154,18 @@ describe("one purse for the group", () => {
     expect(main(s).creditLine!.drawn).toBeLessThan(9_000_000_00);
     expect(groupMoney(s)).toBeGreaterThanOrEqual(safeCash(s));
     expect(groupMoney(s)).toBeLessThan(safeCash(s) * 1.3);
+  });
+
+  it("your people leave much less on the balance when the group keeps money every week", () => {
+    const s = group(100_000_00, 0); s.executives.cfo = { name: "C", role: "cfo", skill: 1, salaryWeek: 5_000_00, hiredWeek: 0, bio: "" } as never;
+    const costs = groupWeeklyCosts(s), weeks = (e: Entity, ebitda: Cents, n = 8) => { e.credit!.weekly = Array.from({ length: n }, (_, week) => ({ week, ebitda }) as never); };
+    expect(costs).toBeGreaterThan(0); expect(peopleLeave(s)).toBe(costs * 4); // nothing is known yet
+    weeks(main(s), costs); weeks(s.entities.dining!, 0); expect(weeklySurplus(s)).toBe(costs - main(s).loans.reduce((a, l) => a + l.weeklyPayment, 0));
+    expect(peopleLeave(s)).toBe(Math.round(costs / 2)); expect(mayManagersSpend(s, 100_000_00 - Math.round(costs / 2))).toBe(true);
+    // Losing money: the full weeks of costs. Also when one company eats what the others earn.
+    weeks(s.entities.dining!, -2 * costs); expect(peopleLeave(s)).toBe(costs * 4);
+    weeks(s.entities.dining!, -2 * costs, 1); expect(peopleLeave(s)).toBe(costs * 4); // a young company counts from its first week
+    weeks(s.entities.dining!, 0); weeks(main(s), costs, 7); expect(peopleLeave(s)).toBe(costs * 4);
   });
 
   it("your people look at the balance of the group, and leave weeks of costs on it", () => {

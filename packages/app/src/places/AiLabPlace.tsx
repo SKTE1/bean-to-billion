@@ -209,7 +209,7 @@ function NextModelCard({ name }: { name: string }) {
         <div className="fact"><small>Ideas</small><b>{Math.round(ideas)}</b><small>+{Math.round(researchPerWeek(game.ai!))} a week</small></div>
       </div>
       <Item icon={icon} tone={tone} title={x.waits === "no" ? `${name} starts it next week` : x.waits === "money" ? "Waiting for money" : x.weeks ? `More ideas first, about ${plural(x.weeks, "week")}` : "Your team is at its limit"}
-        sub={x.waits === "no" ? `A ${label(x.size)} model, the biggest your chips can train` : x.waits === "money" ? "It starts as soon as your group has enough for the weekly bills" : x.bigger ? `Or go bigger: with ${n(x.bigger.chips)} chips free for training, a ${label(x.bigger.size)} model scores about ${x.bigger.score.toFixed(0)}` : "This is the biggest model there is. More chips do not help now"} />
+        sub={x.waits === "no" ? `A ${label(x.size)} model, the biggest your chips can train` : x.waits === "money" ? `It starts once there is ${usdShort(x.need ?? 0)} on your balance, to pay the bills of the group` : x.bigger ? `Or go bigger: with ${n(x.bigger.chips)} chips free for training, a ${label(x.bigger.size)} model scores about ${x.bigger.score.toFixed(0)}` : "This is the biggest model there is. More chips do not help now"} />
     </>
   );
 }

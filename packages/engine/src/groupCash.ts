@@ -3,7 +3,7 @@ import type { Decision, Entity, GameState, GroupSector } from "./types";
 import { REFINANCE_FEE } from "./finance";
 import { weeklyFixedCosts } from "./execDuties";
 import { diningWeeklyCosts, fundDining } from "./restaurant";
-import { siteLoan } from "./buildPay";
+import { siteLoan, worksPerWeek } from "./buildPay";
 import { fundProperty, propertyWeeklyCosts, securedDebt } from "./property";
 import { fundHotels, hotelWeeklyCosts } from "./hotel";
 import { aiWeeklyCosts, fundAi } from "./ai";
@@ -104,8 +104,22 @@ export const groupWeeklyCosts = (s: GameState): Cents => weeklyFixedCosts(s) + d
 export const SAFE_WEEKS = 4;
 export const safeCash = (s: GameState): Cents => groupWeeklyCosts(s) * SAFE_WEEKS;
 
-/** Your people spend by themselves only while this many weeks of costs of the whole group stay on the balance. */
-export const mayManagersSpend = (s: GameState, amount: Cents, weeks = SAFE_WEEKS): boolean => groupMoney(s) >= amount + groupWeeklyCosts(s) * weeks;
+/** What the group keeps in a normal week, over the last two months: what every company earns, less its loans and its builders. */
+export function weeklySurplus(s: GameState): Cents {
+  const cos = Object.values(s.entities).filter((e) => e.kind === "company" && !e.bankrupt), lately = (e: Entity) => e.credit?.weekly.slice(-8) ?? [];
+  // A young company counts from its first week: its costs are there long before its sales.
+  return Math.round(cos.reduce((a, e) => a + lately(e).reduce((x, w) => x + w.ebitda, 0) / Math.max(1, lately(e).length) - e.loans.reduce((x, l) => x + l.weeklyPayment, 0), 0) - worksPerWeek(s));
+}
+/**
+ * What your people leave on the balance. A group that loses money needs the full weeks of costs. One that keeps money every
+ * week pays its bills from its sales, so an eighth of that is plenty: a big group would else have to leave a fortune idle.
+ */
+export function peopleLeave(s: GameState, weeks = SAFE_WEEKS): Cents {
+  const costs = groupWeeklyCosts(s), known = (s.entities[s.mainCompanyId]!.credit?.weekly.length ?? 0) >= 8, healthy = known && costs > 0 ? Math.min(1, Math.max(0, weeklySurplus(s) / (costs * 0.1))) : 0;
+  return Math.round(costs * weeks * (1 - 0.875 * healthy));
+}
+/** Your people spend by themselves only while enough stays on the balance for the bills of the whole group. */
+export const mayManagersSpend = (s: GameState, amount: Cents, weeks = SAFE_WEEKS): boolean => groupMoney(s) >= amount + peopleLeave(s, weeks);
 
 /** The same for a real bill: true when they may, and then the money is with the company that pays. */
 export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): boolean => mayManagersSpend(s, amount, weeks) && !raiseCash(s, e.id, amount);
