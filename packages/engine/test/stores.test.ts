@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shelfWantsKg } from "../src/shelves";
 import {
   ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, applyInstant, bossAdds, bossBuilds, bossKitty, bossPlan, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storesValue, valuation, wiseOpen, type Decision, type GameState,
 } from "../src/index";
@@ -21,6 +22,13 @@ describe("chains of stores", () => {
     expect(act(poor, { type: "foundStores", name: "x" }).warnings.length).toBe(1);
     const s = started();
     expect(chains(s).filter((c) => c.city === "madrid").map((c) => c.kind).sort()).toEqual(["beauty", "food", "home"]);
+  });
+  it("sells more of your coffee when your supermarkets sell more", () => {
+    let s = started(); const c = chains(s).find((x) => x.city === "madrid" && x.kind === "food")!, x = { since: -99, pack: "fine" as const }, kg = () => shelfWantsKg(s, "madrid", x, 0), before = kg();
+    s = act(s, { type: "buyChain", chainId: c.id }).state; expect(kg()).toBeGreaterThan(before);
+    s = resolveWeek(s, []).state; const mine = s.chains![c.id]!, week = mine.history.at(-1)!, a = kg(); week.sales *= 1.3; expect(kg()).toBeCloseTo(a * 1.3, 0);
+    // A supermarket with a name of your own next to it adds its part.
+    s.chains!["own1-madrid"] = { ...structuredClone(mine), id: "own1-madrid", label: "own1", stores: 2, history: [{ ...week, sales: week.sales / 10 }] }; expect(kg()).toBeCloseTo(a * 1.43, 0);
   });
   it("is paid once, for the price on the page", () => {
     const s = started(), c = chains(s).find((x) => x.city === "madrid" && x.kind === "beauty")!, ask = chainAsk(s, c), before = groupMoney(s);

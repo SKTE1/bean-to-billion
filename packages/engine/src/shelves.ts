@@ -2,6 +2,7 @@ import { CITIES } from "./data/cities";
 import { expense } from "./ledger";
 import { cents, type Cents } from "./money";
 import type { Say } from "./features";
+import { CHAIN_KINDS, cityLevel, myChains, type StoreChain } from "./stores";
 import type { BeanTier, CityId, GameState } from "./types";
 
 /**
@@ -39,6 +40,13 @@ export const shelfFee = (city: CityId, s?: Pick<GameState, "chains">): Cents => 
 /** Is the supermarket of this city your own? Then your coffee gets the best shelf, for free. */
 const yours = (s: Pick<GameState, "chains"> | undefined, city: CityId): boolean => s?.chains?.[`${city}-food`]?.since !== undefined;
 const BEST_SHELF = 1.4;
+/** A supermarket of yours counts for more when it sells more: 1 is a store with normal sales in this city. */
+const storesWorth = (c: StoreChain): number => (c.history.at(-1)?.sales ?? 0) / 100 / (CHAIN_KINDS.food.sales * cityLevel(c.city));
+/** Your own supermarkets here: the chain you took over, and stores with a name of your own. */
+export const ownFood = (s: Pick<GameState, "chains">, city: CityId): StoreChain[] => (s.chains ? myChains(s as GameState).filter((c) => c.city === city && c.kind === "food") : []);
+/** Kilos a week that one supermarket chain of yours sells of your coffee: it follows the sales of the stores. */
+const kgIn = (s: Pick<GameState, "week"> & Partial<GameState>, city: CityId, x: Pick<Shelf, "since" | "pack">, taste: number, stores: number, grown: number): number => stores * 9 * PACKS[x.pack].draw * packFit(city, x.pack) * (0.35 + 1.1 * (s.brand?.[city] ?? 0)) * (1 + 0.06 * taste) * grown;
+export const ownCoffeeKg = (s: GameState, c: StoreChain): number => { const x = s.supply.shelves?.[c.city]; return x && s.supply.roastery ? kgIn(s, c.city, x, s.supply.roastery.taste, storesWorth(c) * BEST_SHELF, shelfGrown(s, x)) : 0; };
 /** Bags, boxes and the van, per kilo. */
 export const PACK_COST = 0.7;
 export const SHELF_MIN_BRAND = 0.15, SHELF_PATIENCE = 6;
@@ -53,7 +61,8 @@ export const packFit = (city: CityId, pack: PackId): number => FIT[SUPERMARKETS[
 export const shelfGrown = (s: Pick<GameState, "week">, x: Pick<Shelf, "since">): number => 0.35 + 0.65 * Math.min(1, Math.max(0, s.week - x.since) / GROW_WEEKS);
 /** Kilos a week this supermarket could sell of your coffee. */
 export function shelfWantsKg(s: Pick<GameState, "week"> & Partial<GameState>, city: CityId, x: Pick<Shelf, "since" | "pack">, taste: number, grown = shelfGrown(s, x)): number {
-  return SUPERMARKETS[city].stores * 9 * PACKS[x.pack].draw * packFit(city, x.pack) * (0.35 + 1.1 * (s.brand?.[city] ?? 0)) * (1 + 0.06 * taste) * grown * (yours(s as GameState, city) ? BEST_SHELF : 1);
+  const mine = ownFood(s as GameState, city), took = mine.find((c) => c.id === `${city}-food`), rest = mine.filter((c) => c !== took).reduce((a, c) => a + storesWorth(c), 0);
+  return kgIn(s, city, x, taste, (took ? (took.history.length ? storesWorth(took) : took.stores) * BEST_SHELF : SUPERMARKETS[city].stores) + rest * BEST_SHELF, grown);
 }
 
 export function shelfBlocked(s: GameState, city: CityId): string | null {

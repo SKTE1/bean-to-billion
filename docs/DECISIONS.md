@@ -542,6 +542,7 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **One-off payments stand apart in the books,** so they don't make the lab look worth more than it is.
 - **The chief can sign contracts,** only when you switch it on, and only with idle chips and people who can be missed.
 - **An app for ordinary people (`aiapp.ts`).** The best lab in the world sold only to companies and had 93,000 chips it rented out for little. With an app it reaches everybody: it costs $20M and 8 weeks, starts with nobody, and grows with advertising and word of mouth. You choose the price, the advertising and how many chips it may use. Shops keep 20%. What it uses is not free for training, and a model that falls behind loses people.
+- **The roastery follows your own supermarkets.** Coffee on the shelves was counted for a fixed number of shops, so a chain you own could sell 30% more without selling one bag more of your coffee, and stores with a name of your own sold none. Now both follow the sales of the stores (`ownFood`, `ownCoffeeKg`), and the store page shows the kilos.
 - **A buyer pays 1.5 years of the app's sales,** not the many years a lab gets for its other sales: people leave any day.
 
 ## v0.50.0 — The lab's books, and your own say in the club
