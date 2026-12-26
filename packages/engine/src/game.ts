@@ -1,7 +1,7 @@
 import { copyState } from "./copy";
 import { applyApp } from "./aiapp";
 import { answerDeal } from "./aiwork";
-import { applyClubs, ensureClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
+import { applyClubs, ensureClubs, newClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
 import { buyHotel, buyPackage, tickBrokers } from "./brokers";
@@ -404,6 +404,7 @@ export function migrateState(s: GameState): GameState {
     speedUpWorks(s);
     s.schemaVersion = 44;
   }
+  if (s.schemaVersion === 44) { newClubs(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 45; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -683,7 +684,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
-    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "buyStar": case "sellStar": case "returnStar": case "hireChair": case "fireChair": {
+    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "signPlayer": case "sellPlayer": case "returnPlayer": case "hireChair": case "fireChair": {
       const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;

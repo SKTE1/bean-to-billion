@@ -1,4 +1,5 @@
-import { ClubPlace, SportsPlace } from "../places/SportsPlace";
+import { ClubPlace } from "../places/ClubPlace";
+import { SportsPlace } from "../places/SportsPlace";
 import { ChainPlace, StoresPlace } from "../places/StoresPlace";
 import { LabelPlace, NewLabelPlace } from "../places/LabelPlace";
 import { HotelListingPlace, PackagePlace } from "../places/ForSale";

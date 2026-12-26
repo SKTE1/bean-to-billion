@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CITIES, CLUB_TAX, SPORTS, SPORTS_MIN_VALUE, applyInstant, backWeeks, budgetAhead, buildCost, chairChoices, clubAsk, clubFame, clubWorth, clubYear, clubs, groupMoney, leagueOf, leagueTable, mayReturn, myClubs, nextSeats, newGame, pointsNow, post, resolveWeek, sameLeague, seasonWeek, sportsValue, starValue, starsForSale, strength,
-  valuation, type CityId, type Decision, type GameState,
+  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STAR, WAGE_OVER, addsNow, applyInstant, budgetAhead, buildCost, chairChoices, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
+  mayReturn, migrateState, myClubs, needs, newGame, nextSeats, others, placeNow, playedOf, playersForSale, pointsOf, post, resolveWeek, roundsIn, runClubs, sameLeague, seasonWeek, sellPrice, settling, sportsValue, starsOf, strength, teamsIn, teamsOf, upFrom, valuation, wageRoom, wagesYear, yourRow,
+  type CityId, type Club, type Decision, type GameState,
 } from "../src/index";
 
+const ID = "madrid-club2";
 const start = () => newGame({ seed: 11, startCity: "madrid", playerName: "T", companyName: "Bean" });
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const act = (s: GameState, ...d: Decision[]) => applyInstant(s, d);
 /** A company with money, and a sports company. */
-function started(money = 2_000_000_000_00): GameState {
+function started(money = 5_000_000_000_00): GameState {
   const s = resolveWeek(start(), []).state;
   post(s.entities[s.mainCompanyId]!, [["cash", money], ["equity_capital", -money]]);
   const r = act(s, { type: "foundSports", name: "Test Sports" }); expect(r.warnings).toEqual([]);
@@ -16,87 +18,147 @@ function started(money = 2_000_000_000_00): GameState {
 }
 const own = (s: GameState, id: string) => { const r = act(s, { type: "buyClub", clubId: id }); expect(r.warnings).toEqual([]); return r.state; };
 const weeks = (s: GameState, n: number) => { for (let i = 0; i < n; i++) s = resolveWeek(s, []).state; return s; };
+/** Only the clubs' weeks: for whole seasons. */
+const only = (s: GameState, n: number) => { s = structuredClone(s); for (let i = 0; i < n; i++) { runClubs(s, () => {}); s.week++; } return s; };
+const chair = (s: GameState, style: string, id = ID) => { let i = 0; while (!chairChoices(s, s.clubs![id]!).some((x) => x.style === style) && i++ < 8) s = weeks(s, 1); return act(s, { type: "hireChair", clubId: id, bossId: chairChoices(s, s.clubs![id]!).find((x) => x.style === style)!.id }).state; };
 
 describe("sports clubs", () => {
-  it("has three clubs in every city, in sports people love there", () => {
+  it("has three clubs in every city, in whole competitions", () => {
     const s = resolveWeek(start(), []).state;
-    for (const city of Object.keys(CITIES) as CityId[]) expect(clubs(s).filter((c) => c.city === city).length).toBe(3);
-    for (const city of ["lisbon", "madrid", "brussels", "paris", "london"]) expect(clubs(s).filter((c) => c.city === city && c.sport === "football").length).toBe(2);
-    for (const city of ["new_york", "los_angeles"]) expect(clubs(s).filter((c) => c.city === city).map((c) => c.sport).sort()).toEqual(["baseball", "basketball", "gridiron"]);
-    for (const c of clubs(s)) { const T = leagueTable(s, c); expect(T.length).toBe(12); expect(new Set(T.map((r) => r.name)).size).toBe(12); }
+    for (const city of Object.keys(CITIES) as CityId[]) { const here = clubs(s).filter((c) => c.city === city); expect(here.length).toBe(CLUBS[city].length); expect(here.filter((c) => (leagueOf(c).div ?? 1) === 1).length).toBe(3); }
+    for (const city of ["lisbon", "madrid", "brussels", "paris", "london"]) expect(clubs(s).filter((c) => c.city === city && c.sport === "football").map((c) => leagueOf(c).div)).toEqual([1, 1, 2, 3]);
+    for (const c of clubs(s)) { const T = leagueTable(s, c), n = teamsIn(c); expect(T.length).toBe(n); expect(n % 2).toBe(0); expect(new Set(T.map((r) => r.name)).size).toBe(n); expect(c.place).toBeLessThanOrEqual(n); }
     expect(valuation(s).equity).toBeLessThan(SPORTS_MIN_VALUE);
     expect(act(s, { type: "foundSports", name: "x" }).warnings.length).toBe(1);
   });
-  it("is paid once, and only one club in a competition", () => {
-    let s = started(); const c = s.clubs!["madrid-club1"]!, ask = clubAsk(s, c), before = groupMoney(s);
-    s = own(s, c.id);
+  it("is paid once, comes with a whole squad, and only one club in a competition", () => {
+    let s = started(); const ask = clubAsk(s, s.clubs![ID]!), before = groupMoney(s), level = s.clubs![ID]!.level, worth = clubWorth(s, s.clubs![ID]!);
+    s = own(s, ID); const c = s.clubs![ID]!;
     expect(before - groupMoney(s)).toBe(ask + Math.round(ask * CLUB_TAX)); expect(sum(s)).toBe(0);
-    expect(sameLeague(s, s.clubs!["madrid-club2"]!)?.id).toBe(c.id);
-    expect(act(s, { type: "buyClub", clubId: "madrid-club2" }).warnings[0]).toContain("two clubs");
+    expect(c.squad!.length).toBeLessThanOrEqual(MAX_SQUAD.football); firstTeam(s, c).forEach((l, i) => { expect(l.length).toBe(needs(c)[i]); expect(l.every(Boolean)).toBe(true); });
+    // As strong as it was, and worth the same: the players are in the price.
+    expect(strength(s, c)).toBeCloseTo(level, 0); expect(Math.abs(clubWorth(s, c) - worth)).toBeLessThan(worth * 0.03);
+    expect(sameLeague(s, s.clubs!["madrid-club1"]!)?.id).toBe(c.id);
+    expect(act(s, { type: "buyClub", clubId: "madrid-club1" }).warnings[0]).toContain("two clubs");
     expect(act(s, { type: "buyClub", clubId: "london-club1" }).warnings.length).toBe(1);
-    expect(act(s, { type: "buyClub", clubId: "madrid-club3" }).warnings).toEqual([]);
-    expect(sportsValue(s)).toBeGreaterThanOrEqual(clubWorth(s, s.clubs![c.id]!));
+    expect(sportsValue(s)).toBeGreaterThanOrEqual(clubWorth(s, c));
+    // Everybody sold: no richer than before.
+    let t = s; for (const p of c.squad!) t = act(t, { type: "sellPlayer", clubId: ID, playerId: p.id }).state;
+    expect(groupMoney(t) + clubWorth(t, t.clubs![ID]!)).toBeLessThanOrEqual(groupMoney(s) + clubWorth(s, c)); expect(strength(t, t.clubs![ID]!)).toBeLessThan(level - 8); expect(sum(t)).toBe(0);
   });
   it("plays a whole season: every match counts once, and the table adds up", () => {
-    let s = own(started(), "madrid-club1"), seen = 0, c = s.clubs!["madrid-club1"]!;
+    let s = own(started(), ID), full = 0, c = s.clubs![ID]!, seen = 0;
     for (let i = 0; i < 110; i++) {
-      const w = seasonWeek(c, s.week); s = resolveWeek(s, []).state; c = s.clubs!["madrid-club1"]!;
+      const w = seasonWeek(c, s.week); s = resolveWeek(s, []).state; c = s.clubs![ID]!;
       if (w === null || w === SPORTS.football.weeks - 1) { expect(c.season).toBeUndefined(); continue; }
-      const x = c.season!; seen++;
-      expect(x.played).toBe(w + 1); expect(x.won + x.drawn + x.lost).toBe(x.played); expect(leagueTable(s, c).find((r) => r.you)!.points).toBe(pointsNow(x));
-      const m = x.last.at(-1)!; expect(m.week).toBe(s.week - 1); expect(leagueTable(s, c).some((r) => r.name === m.vs)).toBe(true);
+      const T = leagueTable(s, c), me = yourRow(c)!, games = T.reduce((a, r) => a + playedOf(r), 0); seen++;
+      // Everybody has played as often, and every win is a loss of somebody else.
+      expect(games).toBe(playedOf(me) * T.length); expect(T.reduce((a, r) => a + r.won - r.lost, 0)).toBe(0); expect(T.reduce((a, r) => a + r.for - r.against, 0)).toBe(0);
+      for (let k = 1; k < T.length; k++) expect(pointsOf(T[k - 1]!)).toBeGreaterThanOrEqual(pointsOf(T[k]!));
+      // What the page says is what the table says, from the first match on.
+      if (playedOf(me)) expect(placeNow(s, c)).toBe(T.findIndex((r) => r.you) + 1);
+      if (playedOf(me) === roundsIn(c)) full++;
+      const m = c.season!.last.filter((x) => !x.comp).at(-1); if (m) expect(T.some((r) => r.name === m.vs)).toBe(true);
     }
-    expect(seen).toBeGreaterThan(70); expect(sum(s)).toBe(0); expect(c.place).toBeGreaterThanOrEqual(1); expect(c.place).toBeLessThanOrEqual(12);
+    expect(seen).toBeGreaterThan(70); expect(full).toBeGreaterThanOrEqual(2); expect(sum(s)).toBe(0); expect(c.place).toBeGreaterThanOrEqual(1);
+    // Every other sport too.
+    for (const id of ["new_york-club1", "new_york-club2", "new_york-club3", "sydney-club1", "sydney-club2", "osaka-club3"]) { const g = started(); g.cities.push(g.clubs![id]!.city); const x = own(g, id), d = x.clubs![id]!, last = only(x, 60).clubs![id]!; expect(last.history.length).toBe(60); expect(d.squad!.length).toBeGreaterThan(8); }
+  });
+  it("plays in the national cup every year, and in Europe only after a good season", () => {
+    let s = own(started(), ID), cups = 0, euro = 0; const no = { ...s.clubs![ID]! };
+    for (let i = 0; i < 52 * 6; i++) { const c = s.clubs![ID]!, w = seasonWeek(c, s.week), may = !!c.euro; s = only(s, 1); const x = s.clubs![ID]!.season; if (w === 0) { expect(x!.cup).toBeDefined(); expect(!!x!.euro).toBe(may); if (x!.euro) expect(x!.euro.tier).toBe(s.clubs![ID]!.euro); cups++; if (x!.euro) { euro++; expect(x!.euro.group.length).toBe(4); } } }
+    expect(cups).toBeGreaterThanOrEqual(5); expect(no.league).toBe("football:madrid"); expect(euro).toBeGreaterThan(0);
   });
   it("wins more with a stronger team", () => {
-    const run = (budget: "low" | "top") => { let s = own(started(), "madrid-club1"); s = act(s, { type: "setClub", clubId: "madrid-club1", budget }).state; s = weeks(s, 156); const c = s.clubs!["madrid-club1"]!; return { place: c.place, fans: c.fans, level: c.level, players: clubYear(s, c).players }; };
-    const low = run("low"), top = run("top");
-    expect(top.level).toBeGreaterThan(low.level + 8); expect(top.place).toBeLessThan(low.place); expect(top.fans).toBeGreaterThan(low.fans); expect(top.players).toBeGreaterThan(low.players * 1.6);
+    const run = (off: number) => { let s = own(started(), ID); s = act(s, { type: "setClub", clubId: ID, purse: false }).state; let pts = 0, n = 0; for (let y = 0; y < 5; y++) { for (const p of s.clubs![ID]!.squad!) { p.age = 26; p.lvl = 66 + off; p.pot = p.lvl; } for (let i = 0; i < 52; i++) { s = only(s, 1); const r = yourRow(s.clubs![ID]!); if (r && playedOf(r) === roundsIn(s.clubs![ID]!)) { pts += pointsOf(r); n++; break; } } s = only(s, 12); } return pts / n; };
+    const low = run(-6), high = run(6); expect(high).toBeGreaterThan(low + 15);
   });
-  it("buys and sells stars, and builds", () => {
-    let s = own(started(), "madrid-club1"); const id = "madrid-club1", x = starsForSale(s, s.clubs![id]!)[1]!, before = strength(s, s.clubs![id]!), m = groupMoney(s);
-    s = act(s, { type: "buyStar", clubId: id, starId: x.id }).state;
-    expect(m - groupMoney(s)).toBe(x.price); expect(strength(s, s.clubs![id]!)).toBeCloseTo(before + x.plus);
-    expect(starsForSale(s, s.clubs![id]!).some((y) => y.id === x.id)).toBe(false);
-    const back = starValue(s.clubs![id]!, x), n = groupMoney(s); s = act(s, { type: "sellStar", clubId: id, starId: x.id }).state;
-    expect(groupMoney(s) - n).toBe(back); expect(back).toBeLessThanOrEqual(x.price); expect(starsForSale(s, s.clubs![id]!).some((y) => y.id === x.id)).toBe(false);
-    const seats = nextSeats(s.clubs![id]!), cost = buildCost(s.clubs![id]!, "seats"), k = groupMoney(s); s = act(s, { type: "buildClub", clubId: id, what: "seats" }).state; expect(k - groupMoney(s)).toBe(cost);
-    s = weeks(s, 24); expect(s.clubs![id]!.seats).toBe(seats); expect(sum(s)).toBe(0);
+  it("signs and sells players: they pay in strength, wages and time to settle", () => {
+    let s = own(started(), ID); const c = () => s.clubs![ID]!, x = playersForSale(s, c()).filter((p) => !p.no && addsNow(c(), p) > 0.1).sort((a, b) => addsNow(c(), b) - addsNow(c(), a))[0]!, m = groupMoney(s), before = strength(s, c()), wages = wagesYear(c()), up = addsNow(c(), x);
+    const r = act(s, { type: "signPlayer", clubId: ID, playerId: x.id }); expect(r.warnings).toEqual([]); s = r.state;
+    expect(m - groupMoney(s)).toBe(x.price); expect(wagesYear(c())).toBeCloseTo(wages + (x.wage / 100) * 52, 2); expect(playersForSale(s, c()).some((y) => y.id === x.id)).toBe(false);
+    expect(settling(s, c().squad!.find((p) => p.id === x.id)!)).toBe(12); expect(strength(s, c())).toBeLessThan(before + up); s.week += 12; expect(strength(s, c())).toBeCloseTo(before + up, 1); s.week -= 12;
+    const p = c().squad!.find((y) => y.id === x.id)!, back = sellPrice(c(), p), n = groupMoney(s); s = act(s, { type: "sellPlayer", clubId: ID, playerId: x.id }).state;
+    expect(groupMoney(s) - n).toBe(back); expect(back).toBeLessThan(x.price); expect(sum(s)).toBe(0);
+    const seats = nextSeats(c()), cost = buildCost(c(), "seats"), k = groupMoney(s); s = act(s, { type: "buildClub", clubId: ID, what: "seats" }).state; expect(k - groupMoney(s)).toBe(cost);
+    s = weeks(s, 24); expect(c().works).toBeUndefined(); expect(c().seats).toBeGreaterThanOrEqual(seats - 500); expect(sum(s)).toBe(0);
+  });
+  it("money alone does not buy a team of stars", () => {
+    let s = own(started(50_000_000_000_00), ID); const c = () => s.clubs![ID]!; s = act(s, { type: "setClub", clubId: ID, purse: false }).state;
+    // The very best say no to a middling club, whatever you pay.
+    const all = Array.from({ length: 20 }, (_, i) => playersForSale({ ...s, week: s.week + i * 4 }, c())).flat(); expect(all.some((p) => p.no)).toBe(true); expect(all.filter((p) => p.no).every((p) => p.lvl > 66)).toBe(true);
+    const never = playersForSale(s, c()).find((p) => p.no); if (never) expect(act(s, { type: "signPlayer", clubId: ID, playerId: never.id }).warnings.length).toBe(1);
+    // Somebody who signs everyone who makes the team better runs into the wage limit, and pays a fine above it.
+    for (let i = 0; i < 26; i++) {
+      for (const p of playersForSale(s, c()).filter((x) => !x.no).sort((a, b) => b.lvl - a.lvl)) { if (addsNow(c(), p) < 0.2) continue; if (c().squad!.length >= 25) s = act(s, { type: "sellPlayer", clubId: ID, playerId: [...c().squad!].sort((a, b) => a.lvl - b.lvl)[0]!.id }).state; s = act(s, { type: "signPlayer", clubId: ID, playerId: p.id }).state; }
+      s = only(s, 4); const w = wageRoom(s, c()); expect(w.now).toBeLessThan(w.cap * (WAGE_OVER + 0.35));
+    }
+    const w = wageRoom(s, c()); expect(w.now).toBeGreaterThan(w.cap); expect(clubYear(s, c()).fine).toBeGreaterThan(0); expect(starsOf(c()).length).toBeLessThan(9); expect(sum(s)).toBe(0);
   });
   it("lets the chair spend only what the club earned, and nothing when you say so", () => {
     for (const style of ["winner", "builder", "saver"] as const) {
-      let s = own(started(), "madrid-club1"); const id = "madrid-club1", b = chairChoices(s, s.clubs![id]!).find((x) => x.style === style)!;
-      s = act(s, { type: "hireChair", clubId: id, bossId: b.id }).state; expect(s.clubs![id]!.chair!.style).toBe(style);
-      const paid = s.clubs![id]!.paid!; s = weeks(s, 104); const c = s.clubs![id]!, earned = c.history.reduce((a, h) => a + h.profit, 0);
-      expect(earned).toBeGreaterThan(0); expect(c.paid! - paid).toBeLessThan(earned * 1.6); expect(sum(s)).toBe(0);
-      s = act(s, { type: "setClub", clubId: id, purse: false }).state; const before = s.clubs![id]!.paid!, stars = s.clubs![id]!.stars.length; s = weeks(s, 26); expect(s.clubs![id]!.paid).toBeLessThanOrEqual(before); expect(s.clubs![id]!.stars.length).toBeLessThanOrEqual(stars);
+      let s = chair(own(started(), ID), style); expect(s.clubs![ID]!.chair!.style).toBe(style);
+      const paid = s.clubs![ID]!.paid!; s = only(s, 208); const c = s.clubs![ID]!, earned = c.history.reduce((a, h) => a + h.profit, 0);
+      expect(earned).toBeGreaterThan(0); expect(c.paid! - paid).toBeLessThan(Math.max(earned * 2, 40_000_000_00)); expect(sum(s)).toBe(0); expect(c.squad!.length).toBeGreaterThanOrEqual(11); expect(c.place).toBeLessThan(18);
+      s = act(s, { type: "setClub", clubId: ID, purse: false }).state; const ids = s.clubs![ID]!.squad!.map((p) => p.id); s = only(s, 8); expect(s.clubs![ID]!.squad!.filter((p) => !p.own).every((p) => ids.includes(p.id))).toBe(true);
     }
   });
-  it("never sells a star you signed yourself, and one who left can come back for the same money", () => {
-    const id = "madrid-club1", chair = (s: GameState, style: string) => { let i = 0; while (!chairChoices(s, s.clubs![id]!).some((x) => x.style === style) && i++ < 6) s = resolveWeek(s, []).state; return act(s, { type: "hireChair", clubId: id, bossId: chairChoices(s, s.clubs![id]!).find((x) => x.style === style)!.id }).state; };
-    let s = own(started(), id); const [a, b] = starsForSale(s, s.clubs![id]!); s = act(s, { type: "buyStar", clubId: id, starId: a!.id }, { type: "buyStar", clubId: id, starId: b!.id }).state;
-    // A new chair, in the same week and the months after, also when the star is at the age to sell.
-    s = chair(act(chair(s, "saver"), { type: "fireChair", clubId: id }).state, "saver"); s.clubs![id]!.stars.forEach((x) => { x.age = 28; }); let t = weeks(s, 12); expect(t.clubs![id]!.stars.map((x) => x.id)).toEqual(expect.arrayContaining([a!.id, b!.id]));
-    // One the chair signed may go, and what you spend yourself does not count for the chair.
-    const c = structuredClone(s); c.clubs![id]!.stars[0]!.byChair = true; expect(weeks(c, 5).clubs![id]!.stars.some((x) => x.id === a!.id)).toBe(false); expect(s.clubs![id]!.spent!.every((x) => x.mine)).toBe(true);
+  it("never sells a player you signed yourself, and one who left can come back for the same money", () => {
+    let s = own(started(), ID); const c = (t = s) => t.clubs![ID]!; c().squad = c().squad!.filter((_, i) => i % 5); const two = playersForSale(s, c()).filter((p) => !p.no).sort((a, b) => a.wage - b.wage).slice(0, 2), ids = two.map((p) => p.id);
+    s = act(s, ...two.map((p) => ({ type: "signPlayer" as const, clubId: ID, playerId: p.id }))).state; expect(c().squad!.filter((p) => p.mine).map((p) => p.id)).toEqual(ids);
+    s = chair(act(chair(s, "saver"), { type: "fireChair", clubId: ID }).state, "saver"); for (const p of c().squad!.filter((x) => x.mine)) p.age = 27; let t = only(s, 40); expect(c(t).squad!.map((p) => p.id)).toEqual(expect.arrayContaining(ids)); expect(c().spent!.filter((x) => x.mine).length).toBe(2);
     // Sold by mistake: back for what you got, for eight weeks.
-    const m = groupMoney(s); t = act(s, { type: "sellStar", clubId: id, starId: b!.id }).state; expect(mayReturn(t, t.clubs![id]!).map((g) => g.star.id)).toEqual([b!.id]); const r = act(t, { type: "returnStar", clubId: id, starId: b!.id }); expect(r.warnings).toEqual([]); expect(groupMoney(r.state)).toBe(m); expect(sum(r.state)).toBe(0); expect(strength(r.state, r.state.clubs![id]!)).toBeCloseTo(strength(s, s.clubs![id]!)); expect(mayReturn(r.state, r.state.clubs![id]!)).toEqual([]);
-    const late = weeks(t, 8); expect(mayReturn(late, late.clubs![id]!)).toEqual([]); expect(act(late, { type: "returnStar", clubId: id, starId: b!.id }).warnings.length).toBe(1);
-    // A game from before: found in what the club bought and sold.
-    let o = own(started(), id); const y = starsForSale(o, o.clubs![id]!)[0]!; o = act(o, { type: "buyStar", clubId: id, starId: y.id }).state; o = act(o, { type: "sellStar", clubId: id, starId: y.id }).state; delete o.clubs![id]!.gone; o.clubs![id]!.spent!.forEach((x) => delete x.mine); const g = mayReturn(o, o.clubs![id]!); expect(g.map((x) => x.star.name)).toEqual([y.name]); expect(backWeeks(o, o.clubs![id]!, g[0]!)).toBe(40);
+    const m = groupMoney(s); t = act(s, { type: "sellPlayer", clubId: ID, playerId: ids[1]! }).state; expect(mayReturn(t, c(t)).map((g) => g.player.id)).toEqual([ids[1]]); const r = act(t, { type: "returnPlayer", clubId: ID, playerId: ids[1]! }); expect(r.warnings).toEqual([]); expect(groupMoney(r.state)).toBe(m); expect(sum(r.state)).toBe(0); expect(strength(r.state, c(r.state))).toBeCloseTo(strength(s, c())); expect(mayReturn(r.state, c(r.state))).toEqual([]);
+    const late = only(t, 8); expect(mayReturn(late, c(late))).toEqual([]); expect(act(late, { type: "returnPlayer", clubId: ID, playerId: ids[1]! }).warnings.length).toBe(1);
   });
-  it("lets you set the players' budget and the tickets yourself, also with a chair", () => {
-    let s = own(started(), "madrid-club1"); const id = "madrid-club1", c = () => s.clubs![id]!; s = act(s, { type: "hireChair", clubId: id, bossId: chairChoices(s, c())[0]!.id }).state;
-    s = weeks(s, 5); const theirs = c().budget; s = act(s, { type: "setClub", clubId: id, budget: "top", tickets: "low" }).state; s = weeks(s, 9); expect(c().budget).toBe("top"); expect(c().tickets).toBe("low");
-    s = act(s, { type: "setClub", clubId: id, chairSets: "budget" }).state; expect(c().budget).toBe(theirs); expect(weeks(s, 5).clubs![id]!.tickets).toBe("low");
+  it("lets you set the budget, the tickets and the shape yourself, also with a chair", () => {
+    let s = chair(own(started(), ID), "winner"); const c = () => s.clubs![ID]!;
+    s = weeks(s, 5); const theirs = c().budget; s = act(s, { type: "setClub", clubId: ID, budget: "top", tickets: "low", shape: "3-5-2" }).state; s = weeks(s, 9); expect(c().budget).toBe("top"); expect(c().tickets).toBe("low"); expect(c().shape).toBe("3-5-2");
+    s = act(s, { type: "setClub", clubId: ID, chairSets: "budget" }).state; expect(c().budget).toBe(theirs); expect(weeks(s, 5).clubs![ID]!.tickets).toBe("low");
     // More money is a stronger team and a better place, but less profit.
     const [low, fair, big, top] = (["low", "fair", "big", "top"] as const).map((b) => budgetAhead(s, c(), b)); for (const [x, y] of [[low, fair], [fair, big], [big, top]] as const) { expect(y!.strength).toBeGreaterThan(x!.strength); expect(y!.place).toBeLessThanOrEqual(x!.place); expect(y!.week).toBeLessThan(x!.week); }
   });
+  it("makes the others spend more after titles of yours", () => {
+    const s = own(started(), ID), c = s.clubs![ID]!, best = () => Math.max(...others(s, c, null).map((t) => t.level)), before = best(); c.titles = [0, 1, 2].map(() => ({ week: s.week, name: leagueOf(c).name })); expect(best()).toBeGreaterThan(before + 1);
+  });
   it("makes the city know you better, most with your name on the shirts, and can be sold", () => {
-    let s = own(started(), "madrid-club1"); const f = clubFame(s, "madrid"); expect(f).toBeGreaterThan(0); expect(clubFame(s, "paris")).toBe(0);
-    const y = clubYear(s, s.clubs!["madrid-club1"]!).sponsors; s = act(s, { type: "setClub", clubId: "madrid-club1", ownShirt: true }).state;
-    expect(clubFame(s, "madrid")).toBeGreaterThan(f * 2); expect(clubYear(s, s.clubs!["madrid-club1"]!).sponsors).toBeLessThan(y);
-    const m = groupMoney(s), worth = clubWorth(s, s.clubs!["madrid-club1"]!), r = act(s, { type: "sellClub", clubId: "madrid-club1" });
-    expect(r.warnings).toEqual([]); expect(myClubs(r.state)).toEqual([]); expect(groupMoney(r.state) - m).toBeLessThanOrEqual(worth); expect(sum(r.state)).toBe(0); expect(leagueOf(r.state.clubs!["madrid-club1"]!).name).toBe("Liga Meseta");
+    let s = own(started(), ID); const f = clubFame(s, "madrid"); expect(f).toBeGreaterThan(0); expect(clubFame(s, "paris")).toBe(0);
+    const y = clubYear(s, s.clubs![ID]!).sponsors; s = act(s, { type: "setClub", clubId: ID, ownShirt: true }).state;
+    expect(clubFame(s, "madrid")).toBeGreaterThan(f * 2); expect(clubYear(s, s.clubs![ID]!).sponsors).toBeLessThan(y);
+    const m = groupMoney(s), worth = clubWorth(s, s.clubs![ID]!), r = act(s, { type: "sellClub", clubId: ID });
+    expect(r.warnings).toEqual([]); expect(myClubs(r.state)).toEqual([]); expect(groupMoney(r.state) - m).toBeLessThanOrEqual(worth); expect(sum(r.state)).toBe(0); expect(r.state.clubs![ID]!.squad).toBeUndefined();
+  });
+  it("turns a club with three stars of an older version into a club with a squad", () => {
+    let s = own(started(), ID); s = weeks(s, 40 - 8); const old = structuredClone(s) as GameState & { schemaVersion: number }, c = old.clubs![ID]! as Club & { stars?: unknown };
+    c.stars = [0, 1, 2].map((i) => ({ id: `st${i}`, name: `Star ${i}`, age: 24 + i, plus: 5, paid: 10_000_000_00, since: 1, ...(i ? {} : { byChair: true }) }));
+    for (const x of Object.values(old.clubs!)) { delete x.squad; delete x.base; x.name = "Old"; } c.level = 64; c.size = 0.8; c.season = { played: 3, won: 1, drawn: 1, lost: 1, table: [], last: [] } as never; old.schemaVersion = 44; c.history.at(-1)!.place = 4;
+    const up = migrateState(old), n = up.clubs![ID]!; expect(n.name).toBe(CLUBS.madrid[1]!.name); expect(n.squad!.filter((p) => p.name.startsWith("Star")).length).toBe(3); expect(n.squad!.filter((p) => p.mine).length).toBe(2); expect(starsOf(n).length).toBeGreaterThanOrEqual(3); expect(n.squad!.every((p) => p.lvl < 90 && p.wage > 0)).toBe(true);
+    expect(n.squad!.filter((p) => p.name.startsWith("Star")).every((p) => p.lvl >= STAR)).toBe(true); if (n.season && playedOf(yourRow(n)!)) expect(placeNow(up, n)).toBe(4); expect((n as { stars?: unknown }).stars).toBeUndefined(); const w = weeks(up, 3); expect(sum(w)).toBe(sum(up));
+  });
+  it("goes up and down: every division keeps its number of teams, and nobody plays twice", () => {
+    const id = "london-club5"; let s = started(100_000_000_000_00); s.cities.push("london"); s = own(s, id); const c = () => s.clubs![id]!, seen = new Set<number>(); let ups = 0, downs = 0;
+    expect(leagueOf(c()).div).toBe(3); expect(act(s, { type: "buyClub", clubId: "london-club1" }).warnings[0]).toContain("two clubs");
+    s = act(s, { type: "setClub", clubId: id, purse: false }).state;
+    for (let y = 0; y < 9; y++) {
+      // Two very good years, then a few very bad ones.
+      const lvl = y < 4 ? 78 : 40; for (const p of c().squad!) { p.age = 25; p.lvl = lvl; p.pot = lvl; }
+      const div = leagueOf(c()).div!, wages = wagesYear(c()), worth = clubWorth(s, c()); let place = 0;
+      for (let i = 0; i < 52; i++) { const w = seasonWeek(c(), s.week); if (w === SPORTS.football.weeks - 2) place = placeNow(s, c()); s = only(s, 1); }
+      const now = leagueOf(c()).div!; seen.add(now);
+      if (now < div) { ups++; expect(place).toBeLessThanOrEqual(LEAGUES[`football:london${now === 1 ? "" : `:${now}`}`]!.down! + 2); expect(wagesYear(c())).toBeGreaterThan(wages * 0.9); expect(clubWorth(s, c())).toBeGreaterThan(worth * 0.7); }
+      if (now > div) { downs++; expect(place).toBeGreaterThan(teamsIn({ league: `football:london${div === 1 ? "" : `:${div}`}` }) - 5); }
+      for (const L of divisions("football:london")) { const all = [...teamsOf(s, L), ...clubs(s).filter((x) => x.league === L.id)].map((t) => t.name); expect(all.length).toBe(L.n); expect(new Set(all).size).toBe(L.n); }
+      if (c().season) expect(leagueTable(s, c()).length).toBe(teamsIn(c()));
+    }
+    expect(ups).toBeGreaterThanOrEqual(2); expect(downs).toBeGreaterThanOrEqual(1); expect(seen).toContain(1); expect(sum(s)).toBe(0);
+  });
+  it("gives strong countries more places abroad", () => {
+    const at = (city: string, place: number) => euroFor({ league: `football:${city}` }, place);
+    expect([1, 4, 5, 6, 7].map((p) => at("madrid", p))).toEqual([1, 1, 2, 2, undefined]); expect([1, 2, 3, 4].map((p) => at("brussels", p))).toEqual([1, 2, 2, undefined]); expect([2, 3, 4, 5].map((p) => at("lisbon", p))).toEqual([1, 2, 2, undefined]);
+    expect(euroFor({ league: "football:madrid:2" }, 1)).toBeUndefined(); expect(euroFor({ league: "basketball:us" }, 1)).toBeUndefined(); expect(upFrom({ league: "football:madrid:2" })).toBe(3); expect(upFrom({ league: "football:madrid" })).toBe(0); expect(downFrom({ league: "football:brussels" })).toBe(2);
+  });
+  it("has names of its own: every team once, and a kit for each", () => {
+    const names = new Set<string>();
+    for (const l of Object.values(LEAGUES)) { expect(l.teams.length).toBeGreaterThan(8); expect(l.n % 2).toBe(0); for (const t of l.teams) { expect(t.kit).toBeDefined(); expect(names.has(t.name)).toBe(false); names.add(t.name); } }
   });
 });

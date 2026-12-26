@@ -21,7 +21,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 44;
+export const SCHEMA_VERSION = 45;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -741,6 +741,8 @@ export interface GameState {
   /** Sports: your company for them, and the three clubs of every city. */
   sportGroup?: import("./clubs").SportGroup;
   clubs?: Record<string, import("./clubs").Club>;
+  /** Football teams that went up or down, per country: the division they play in now. */
+  clubMoves?: Record<string, Record<string, number>>;
   /** Hotels and packages for sale, and how well the brokers know you. */
   brokers?: import("./brokers").BrokerState;
   hotels?: Record<string, Hotel>;
