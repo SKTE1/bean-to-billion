@@ -11,6 +11,7 @@ import { isHotelLand } from "./market";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
 import type { GeneralManager } from "./restaurant";
+import type { Care } from "./upkeep";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -72,6 +73,7 @@ export interface Hotel {
 export interface HotelState {
   companyId: string;
   founded: number;
+  /** Who looks after the upgrades. */ care?: Care;
   gms?: Partial<Record<CityId, GeneralManager[]>>;
   gmsWeek?: number;
 }
@@ -526,7 +528,7 @@ export function manageHotel(s: GameState, h: Hotel): void {
 export function hotelWeeklyCosts(s: GameState): Cents {
   const e = hotelCo(s);
   if (!e) return 0;
-  return hotels(s).reduce((a, h) => a + (h.status === "open" ? weeklyHotelStaffCost(h) : 0) + (h.works?.perWeek ?? 0), 0) + e.loans.reduce((a, l) => a + l.weeklyPayment, 0);
+  return (s.hotelGroup!.care?.boss?.salaryWeek ?? 0) + hotels(s).reduce((a, h) => a + (h.status === "open" ? weeklyHotelStaffCost(h) : 0) + (h.works?.perWeek ?? 0), 0) + e.loans.reduce((a, l) => a + l.weeklyPayment, 0);
 }
 
 export const hotelReserve = (s: GameState): Cents => Math.max(250_000_00, hotelWeeklyCosts(s) * 8);

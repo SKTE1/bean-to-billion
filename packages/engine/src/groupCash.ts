@@ -131,7 +131,7 @@ export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): 
 type Unpaid =
   | "acceptInvestment" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyPackage" | "buyRest" | "cancelTraining"
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
-  | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "sellClub" | "sellPlayer" | "returnPlayer" | "setClub" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
+  | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "returnPlayer" | "setClub" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
   | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setLabel" | "fireCeo" | "stopLabel" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
   | "setFranchise" | "setHotel" | "setHours" | "setInsurance" | "setListing" | "setMarketing" | "setMenuItem" | "setMonument" | "setPolicy" | "setPrice" | "setRestaurant" | "setStartupsAutoVote" | "setTemplate" | "startTraining" | "takeLoan"
@@ -149,6 +149,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "buildDatacenter": case "startApp": return s.ai?.companyId;
     case "buyClub": case "buildClub": case "signPlayer": case "hireChair": return s.sportGroup?.companyId;
     case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": case "startLabel": case "setFormula": case "openLabel": case "askCity": case "hireCeo": case "answerLabel": case "convertChain": return s.storeGroup?.companyId;
+    case "hireCare": case "fireCare": return (d.of === "hotels" ? s.hotelGroup : s.property)?.companyId;
     default: d.type satisfies Unpaid; return undefined;
   }
 }

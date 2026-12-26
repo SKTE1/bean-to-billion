@@ -18,6 +18,7 @@ import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, setOnSale, tickBids } from "./bids";
 import { type Datacenter, oldAiMarket, aiUpstream, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
+import { applyCare, runCare } from "./upkeep";
 import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
@@ -684,6 +685,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
+    case "hireCare": case "fireCare": case "setCare": { const err = applyCare(state, d, (t, tone) => news(t, tone)); if (err) warn(err); return; }
     case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "signPlayer": case "sellPlayer": case "returnPlayer": case "hireChair": case "fireChair": {
       const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
@@ -989,6 +991,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const diningPnl = runRestaurants(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const { pnl: propPnl, intraRent } = runProperties(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const hotelPnl = runHotels(state, rng.demand, (t, tone, x) => news(t, tone, x));
+  runCare(state, "property", propPnl, news); runCare(state, "hotels", hotelPnl, news);
   const storePnl = runStores(state, (t, tone, x) => news(t, tone, x));
   const sportPnl = runClubs(state, (t, tone, x) => news(t, tone, x));
   const aiPnl = runAiLab(state, rng.demand, (t, tone, x) => news(t, tone, x));

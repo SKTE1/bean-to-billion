@@ -10,6 +10,7 @@ import {
 import { PayPlan, SitePay, bankAlert } from "./BuildPay";
 import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
+import { CareCard } from "../components/CareCard";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
@@ -77,6 +78,7 @@ export function HotelsPlace() {
         {plots.length > 0 && <p className="tiny muted">Best places for a hotel first.</p>}
       </section>}
       {tab === "money" && <section className="stack">
+        {live.length > 0 && <CareCard of="hotels" />}
         <CrewCard duties={{ cmo: "Sets prices and marketing", chro: "Hires the hotel managers" }} />
       </section>}
     </PlaceFrame>

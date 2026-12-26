@@ -563,6 +563,8 @@ interface OldStar { id: string; name: string; age: number; plus: number; paid: C
 type OldClub = Omit<Club, "gone"> & { stars?: OldStar[]; gone?: { star: OldStar; price: Cents; week: number }[] };
 /** Clubs with up to three stars become clubs with a real squad: a new name, the same place in the table, the same worth, and the stars are its best players. */
 export function newClubs(s: GameState, say: (text: string) => void): void {
+  // An older game without clubs gets them the first time they are needed.
+  if (!s.clubs) return;
   const list = Object.values(s.clubs ?? {}) as unknown as OldClub[], names = new Map<string, string>();
   for (const o of list) {
     const c = o as unknown as Club, def = CLUBS[o.city][Number(o.id.slice(-1)) - 1]!, stars = o.stars ?? [], gone = o.gone ?? [], oldLevel = o.level, oldSize = o.size;

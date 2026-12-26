@@ -10,6 +10,7 @@ import {
 import { PayPlan, SitePay, bankAlert } from "./BuildPay";
 import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
+import { CareCard } from "../components/CareCard";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
@@ -73,6 +74,7 @@ export function PropertyPlace() {
             sub={<>{`${CITIES[b.city].name} · ${b.status === "land" ? `${m2(b.landM2)} of land` : b.status === "building" ? b.works?.paused ? "builders stopped" : `ready in ${plural(b.works?.weeksLeft ?? 0, "week")}` : b.status === "premises" ? "you are the tenant" : `${pct(b.occupancy)} let`}`}{b.works && b.status !== "building" && <Works word="Renovation" weeksLeft={b.works.weeksLeft} paused={b.works.paused} />}</>}
             right={usdShort(buildingValue(game, b))} note={h ? `${usdShort(h.noi)} a week` : undefined} noteTone={h ? goodBad(h.noi) : undefined} />); })}</div>
           : <><Empty icon="building" title="Nothing yet">Buy a plot to build on, or a building with tenants in it.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See what is for sale in {CITIES[city].name}</button></>}
+        {let_.some((b) => b.kind !== "retail") && <CareCard of="property" />}
         <OwnedSights />
       </section>}
       {tab === "buy" && <section className="stack">

@@ -13,6 +13,7 @@ import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
 import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyState } from "./property";
 import type { FacilityId, Hotel, HotelDesign, HotelPatch, HotelState } from "./hotel";
+import type { CareDecision } from "./upkeep";
 import type { AiPatch, AiState, RunSize } from "./ai";
 import type { CompanyBid, GroupKind, SoldCompany } from "./bids";
 import type { CompanyBoard } from "./boards";
@@ -904,6 +905,7 @@ export type Decision =
   | { type: "setHotel"; hotelId: string; patch: HotelPatch }
   | { type: "hireHotelGm"; hotelId: string; candidateId: string | null }
   | { type: "addFacility"; hotelId: string; facility: FacilityId }
+  | CareDecision
   | { type: "foundAi"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundAi"; amount: Cents }
   | { type: "setAi"; patch: AiPatch }

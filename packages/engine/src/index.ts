@@ -48,6 +48,7 @@ export * from "./stats";
 export * from "./restaurant";
 export * from "./property";
 export * from "./hotel";
+export * from "./upkeep";
 export * from "./sisters";
 export * from "./stores";
 export * from "./labels";

@@ -11,6 +11,7 @@ import { economyDemand } from "./economy";
 import { ownBankCut } from "./banking";
 import { annuityWeeklyPayment, loanRate } from "./finance";
 import { monumentsValue, sightsRent } from "./monuments";
+import type { Care } from "./upkeep";
 import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, SegmentId, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -74,6 +75,7 @@ export interface BuildingListing {
 export interface PropertyState {
   companyId: string;
   founded: number;
+  /** Who looks after the upgrades. */ care?: Care;
   listings: BuildingListing[];
 }
 
@@ -313,7 +315,7 @@ function blank(): Omit<Building, "id" | "ownerId" | "name" | "city" | "districtI
 }
 
 /** Running costs a year: service and management, maintenance, property tax, modules (and the agent). */
-function yearlyCosts(b: Building, potentialYear: number): number {
+export function yearlyCosts(b: Building, potentialYear: number): number {
   if (b.kind === "retail") return potentialYear * 0.08 + (b.landCost + b.buildCost) * 0.004;
   const mods = b.modules.reduce((a, m) => a + MODULES[m].upkeep * (MODULES[m].fixed + MODULES[m].perM2 * b.m2) * 100 * CITIES[b.city].constructionIndex, 0);
   return potentialYear * KINDS[b.kind].opex + b.buildCost * 0.01 + (b.landCost + b.buildCost) * 0.004 + mods;
@@ -738,7 +740,7 @@ function tickBuildingListings(s: GameState, rng: Rng): void {
 export function propertyWeeklyCosts(s: GameState): Cents {
   const e = propertyCo(s);
   if (!e) return 0;
-  return e.loans.reduce((a, l) => a + l.weeklyPayment, 0) + buildings(s).reduce((a, b) => a + (b.works?.perWeek ?? 0) + Math.round(yearlyCosts(b, (b.history.at(-1)?.rent ?? 0) * 52) / 52), 0);
+  return (s.property!.care?.boss?.salaryWeek ?? 0) + e.loans.reduce((a, l) => a + l.weeklyPayment, 0) + buildings(s).reduce((a, b) => a + (b.works?.perWeek ?? 0) + Math.round(yearlyCosts(b, (b.history.at(-1)?.rent ?? 0) * 52) / 52), 0);
 }
 
 export const propertyReserve = (s: GameState): Cents => Math.max(250_000_00, propertyWeeklyCosts(s) * 8);
