@@ -548,6 +548,7 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **Sold by mistake: back for the same money** (`returnStar`), for eight weeks. A game from before finds them in what the club bought and sold, for forty weeks.
 - **A chair never sells a star you signed yourself**, only the ones the chair signed (`byChair`). What you pay for yourself no longer counts as spent by the chair.
 - **You choose the players' budget and the ticket price, also with a chair.** Careful, Normal, Big and All in each say the strength, the usual place and the profit a week after a year or two (`budgetAhead`). A switch gives it back to the chair.
+- **The button robot presses every tab now** (`packages/app/tools/clicks.mjs`): on pages with tabs it only reached the last one. It also confirms "are you sure", and `--part 1/2` splits a run.
 
 ## v0.49.0 — A chain that fits every city
 

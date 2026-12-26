@@ -51,7 +51,7 @@ export const Works = ({ word, weeksLeft, paused }: { word: string; weeksLeft: nu
 export function SureButton({ children, yes, onYes, className = "btn small ghost", disabled, label }: { children: ReactNode; yes: ReactNode; onYes: () => void; className?: string; disabled?: boolean; label?: string }) {
   const [at, setAt] = useState(0);
   useEffect(() => { if (!at) return; const t = setTimeout(() => setAt(0), 6000); return () => clearTimeout(t); }, [at]);
-  return <button className={at ? "btn small danger" : className} disabled={disabled} aria-label={at ? undefined : label} onClick={() => { if (!at) setAt(Date.now()); else if (Date.now() - at > 500) { setAt(0); onYes(); } }}>{at ? yes : children}</button>;
+  return <button className={at ? "btn small danger" : className} disabled={disabled} aria-label={at ? undefined : label} data-sure={at ? "" : undefined} onClick={() => { if (!at) setAt(Date.now()); else if (Date.now() - at > 500) { setAt(0); onYes(); } }}>{at ? yes : children}</button>;
 }
 
 /** Label and value, one under the other. */

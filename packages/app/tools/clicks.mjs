@@ -1,6 +1,6 @@
 /**
  * Opens every page with a saved game, presses every button on it once and says what breaks.
- *   node packages/app/tools/clicks.mjs --save game.json [--size 375x667] [--theme dark] [--only bank,law] [--max 45]
+ *   node packages/app/tools/clicks.mjs --save game.json [--size 375x667] [--theme dark] [--only bank,law] [--max 45, a tab] [--part 1/3]
  */
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -11,13 +11,13 @@ import { lock } from "../../city/tools/lock.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const arg = (n, d = null) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
-const [width, height] = arg("size", "390x844").split("x").map(Number), max = Number(arg("max", "45")), only = arg("only")?.split(",");
+const [width, height] = arg("size", "390x844").split("x").map(Number), max = Number(arg("max", "45")), only = arg("only")?.split(","), /** "1/3": the first third of the pages, to run in parts next to each other. */ part = arg("part")?.split("/").map(Number);
 const release = await lock("render", 3);
 const server = await createServer({ root: resolve(dirname(fileURLToPath(import.meta.url)), ".."), logLevel: "error", server: { port: 0, host: "127.0.0.1", hmr: false } });
 await server.listen();
 const browser = await chromium.launch();
 const bad = new Map();
-let pages = 0, clicks = 0, where = "";
+let pages = 0, clicks = 0, sures = 0, where = "";
 const report = (kind, text) => { const k = `${kind} ${text.split("\n").slice(0, 3).join(" | ").slice(0, 330)}`; if (!bad.has(k)) bad.set(k, where); };
 try {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, reducedMotion: "reduce" });
@@ -53,7 +53,8 @@ try {
     for (const sheet of ["networth", "money", "rich", "stats"]) out.push({ kind: "sheet", sheet });
     return out;
   });
-  for (const p of places) {
+  for (const [i, p] of places.entries()) {
+    if (part && i % part[1] !== part[0] - 1) continue;
     if (only && !only.includes(p.kind) && !only.includes(p.dept) && !only.includes(p.sheet)) continue;
     where = `${p.kind}${p.dept ?? p.sheet ? `/${p.dept ?? p.sheet}` : ""}`; pages++;
     await page.evaluate((q) => { const a = window.__app.getState(); a.load(JSON.parse(window.__save)); window.__show = () => { const b = window.__app.getState(); if (q.sheet) { b.open(null); b.setSheet({ kind: q.sheet }); } else { b.setSheet(null); b.open(q); } }; window.__show(); }, p);
@@ -66,18 +67,25 @@ try {
       const JSONq = JSON.stringify(q), refused = new Set();
       let n = 0;
       const el = box(); if (el.scrollWidth > innerWidth + 1) wide.push(el.scrollWidth);
-      while (n < max) {
-        const b = list().find((x) => !seen.has(key(x)));
-        if (!b) break;
-        seen.add(key(b)); window.__last = key(b); const had = window.__balance?.() ?? 0; b.click(); n++; await rest();
+      // Every tab in turn: all its buttons first, then the next tab. A page that was opened again goes back to the tab it was on.
+      const tabs = () => [...document.querySelectorAll(".pg-tabs button, .pg-chain button, .bank-tabs button")], inTab = (b) => b.closest(".pg-tabs, .pg-chain, .bank-tabs"); let at = 0, full = 0;
+      while (true) {
+        const T = tabs(); if (T[at] && !T[at].classList.contains("on")) { T[at].click(); await rest(); }
+        const b = full < max ? list().find((x) => !inTab(x) && !seen.has(key(x))) : undefined;
+        if (!b) { if (at + 1 >= tabs().length) break; at++; full = 0; continue; }
+        // "Are you sure?": a second tap that comes too fast does not count.
+        const sure = b.dataset.sure !== undefined; if (sure) await new Promise((r) => setTimeout(r, 540));
+        seen.add(key(b)); window.__last = key(b); const had = window.__balance?.() ?? 0; b.click(); n++; full++; await rest();
+        if (sure) { window.__yes = (window.__yes ?? 0) + 1; window.__app.getState().load(JSON.parse(window.__save)); window.__show(); await rest(); continue; }
         // A button you can press and that then says there is no money: the page and the game look at different accounts.
         const t = window.__app.getState().toast; if (t?.tone === "bad" && /not enough|\bneeds? \$|\byou have (only )?\$/i.test(t.text)) refused.add(`${window.__last}: ${t.text} (balance ${Math.round(had / 100)})`);
         const now = window.__app.getState();
         if (q.sheet ? now.sheet?.kind !== q.sheet || now.place : JSON.stringify(now.place) !== JSONq) { window.__show(); await rest(); }
       }
-      return { n, wide, refused: [...refused], empty: document.querySelector("#root")?.childElementCount === 0, text: box().innerText.match(/.{0,30}\b(NaN|undefined|Infinity|\[object)\b.{0,30}/)?.[0] };
+      const yes = window.__yes ?? 0; window.__yes = 0;
+      return { n, yes, wide, refused: [...refused], empty: document.querySelector("#root")?.childElementCount === 0, text: box().innerText.match(/.{0,30}\b(NaN|undefined|Infinity|\[object)\b.{0,30}/)?.[0] };
     }, [p, max]).catch((e) => { report("[page]", e.message); return { n: 0, wide: [] }; });
-    clicks += r.n;
+    clicks += r.n; sures += r.yes ?? 0;
     if (r.empty) { report("[blank]", `page went blank after "${await page.evaluate(() => window.__last)}"`); break; }
     if (r.wide.length) report("[wide]", `${where} is ${r.wide[0]} wide`);
     if (r.text) report("[text]", r.text);
@@ -85,5 +93,5 @@ try {
   }
 } finally { await browser.close(); await server.close(); release(); }
 for (const [k, w] of bad) console.log(`${w}: ${k}`);
-console.log(`${pages} pages, ${clicks} buttons, ${bad.size} problems`);
+console.log(`${pages} pages, ${clicks} buttons (${sures} times "are you sure"), ${bad.size} problems`);
 process.exit(bad.size ? 1 : 0);
