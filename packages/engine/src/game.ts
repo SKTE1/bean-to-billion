@@ -1,4 +1,6 @@
 import { copyState } from "./copy";
+import { applyApp } from "./aiapp";
+import { answerDeal } from "./aiwork";
 import { applyClubs, ensureClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
@@ -15,7 +17,7 @@ import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./lega
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, setOnSale, tickBids } from "./bids";
-import { type Datacenter, oldAiMarket, aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
+import { type Datacenter, oldAiMarket, aiUpstream, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
@@ -713,7 +715,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "startTraining": { const err = startTraining(state, d.size, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "cancelTraining": { const err = cancelTraining(state); if (err) warn(err); return; }
     case "buildDatacenter": { const err = buildDatacenter(state, d.city, d.gpus, (t, tone, x) => news(t, tone, x), d.bank); if (err) warn(err); return; }
-    case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "startApp": case "setApp": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x), d.price); if (err) warn(err); return; }
     case "offerCompany": { const err = setOnSale(state, d.kind, d.on); if (err) warn(err); return; }
     case "answerBid": { const err = answerBid(state, d.bidId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }

@@ -1,5 +1,6 @@
 import { askText, labels } from "./labels";
 import type { Cents } from "./money";
+import { isBuilding } from "./aiwork";
 import { SPORTS, leagueOf, myClubs, seasonWeek } from "./clubs";
 import { myChains } from "./stores";
 import { CITIES } from "./data/cities";
@@ -344,8 +345,10 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (x.status === "court" && x.dueWeek !== undefined) add(Math.max(w, x.dueWeek), "law", `Verdict: ${x.title}`, `Your case against ${x.against}. This is what you could win.`, { amount: x.award, needsYou: x.offer !== undefined, link: { kind: "law" } });
   }
   for (const x of s.ai?.deals ?? []) {
-    if (x.status === "offer") add(x.expires, "handshake", `Contract offer of ${x.client}`, `${n(x.weeks, "week")} of work for your AI lab, paid per week.`, { amount: x.perWeek, needsYou: true, link: { kind: "ai" } });
-    if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
+    if (x.status === "offer") add(x.expires, "handshake", `Contract offer of ${x.client}`, x.wish ? `An AI that ${x.wish}.` : `${n(x.weeks, "week")} of work for your AI lab, paid per week.`, { amount: x.perWeek || x.reward, needsYou: true, link: { kind: "ai" } });
+    if (x.status === "bid") add(Math.max(w, x.verdict ?? w), "building", `${x.client} chooses an AI lab`, "Your bid against the other labs.", { amount: x.perWeek, link: { kind: "ai" } });
+    if (isBuilding(x)) add(done(x.build!.left), x.kind === "research" ? "flask" : "hammer", x.kind === "research" ? `Research with ${x.client} ends` : `The AI of ${x.client} is ready`, x.kind === "research" ? "When it works, they pay the rest." : "They pay the rest, and then every week.", { amount: x.reward ?? 0, link: { kind: "ai" } });
+    else if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
   }
   return out.sort((a, b) => a.week - b.week || Number(!!b.needsYou) - Number(!!a.needsYou) || Math.abs(b.amount ?? 0) - Math.abs(a.amount ?? 0));
 }

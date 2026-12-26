@@ -4,8 +4,8 @@ import { groupMoney } from "@b2b/engine";
 import {
   AI_MIN_VALUE, CHIEF_IDEAS, CHIEF_PAY, CHIP_LOAN_YEARS, CHIP_PART, CITIES, NEW_NAMES_WEEKS, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT, SUBLET_WEEK,
   aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiValue, aiWeek, apiShare, bestModel, boostStrength, buildBankBlocked, buildPay, chiefBuilds, chiefRents, chipBudget, chipNeed, chipsFor, datacenterCost, datacenterUse, datacenterWeeks, dealGpus, chipWear, labBooks, sublets, subletChips,
-  expectedScore, idleChips, ideasWanted, labTeamPlan, nextModel, ownGpus, researchCost, researchLevel, researchPerWeek, revenuePerGpu, servingGpus, siteLoan, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish,
-  type AiFocus, type AiPatch, type CityId, type RunSize,
+  expectedScore, APP_COST, APP_PRICES, APP_PUSH, APP_WEEKS, WORK, WORK_PRICES, appAhead, appRoom, bidChance, busyPeople, isBuilding, kindOf, workBlocked, worksOut, idleChips, ideasWanted, labTeamPlan, nextModel, ownGpus, researchCost, researchLevel, researchPerWeek, revenuePerGpu, servingGpus, siteLoan, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish,
+  type AiFocus, type AiPatch, type AppPrice, type AppPush, type CityId, type EnterpriseDeal, type RunSize, type WorkPrice,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { SaleCard, SoldNote } from "../components/BidsCard";
@@ -16,7 +16,7 @@ import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { Compare } from "./office/parts";
 import { PayPlan, SitePay } from "./BuildPay";
-import { Alerts, Bar, By, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, SureButton, goodBad, plural, usdShort } from "./parts";
+import { Alerts, Bar, By, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, SureButton, Works, goodBad, plural, signed, usdShort } from "./parts";
 
 type Tab = "people" | "compute" | "model" | "sales";
 const FOCUS_ICON: Record<AiFocus, string> = { scale: "chart", reasoning: "bulb", efficiency: "bolt", safety: "shield" };
@@ -121,16 +121,15 @@ export function AiLabPlace() {
       </section>}
 
       {tab === "sales" && <section className="stack">
-        {offers.map((d) => <div key={d.id} className="card highlight"><Item icon="scroll" tone="gold" title={d.client} sub={`${d.weeks} weeks · needs ${n(d.gpus)} chips`} right={usdShort(d.perWeek)} note="a week" /><div className="pg-two"><button className="btn small ghost" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: false })}>Say no</button><button className="btn small" onClick={() => act({ type: "answerDeal", dealId: d.id, accept: true })}>Sign</button></div><p className="tiny muted">Answer by {weekToDate(d.expires)}.</p></div>)}
+        {offers.map((d) => <Offer key={d.id} d={d} />)}
         {books && <Books />}
         <div className="card"><Head icon="world" tone="green" end={by}>Customers all over the world</Head>
           <Bar label="They want" value={w.demand / Math.max(1, w.demand, w.capacity)} word={usdShort(w.demand)} color="var(--green)" /><Bar label="You can serve" value={w.capacity / Math.max(1, w.demand, w.capacity)} word={usdShort(w.capacity)} color="var(--blue)" />
           {w.demand > w.capacity * 1.1 && <p className="small neg">{rents ? `You turn customers away: the rent is at its limit. A datacenter brings more chips.` : "You turn customers away: add chips or raise the price."}</p>}
           <Facts rows={[["Your part of the market", `${pct(apiShare(game))} of ${usdShort(aiMarket(game))}`], !!sc && ["Your price", `${Math.round(a.apiPrice * 100)}% of the usual`]]} />
           {!sc && <Setting title="Your price" sub={`${usd0(revenuePerGpu(a, m))} a week for each serving chip`}><Stepper value={Math.round(a.apiPrice * 100)} min={40} max={250} step={5} format={(v) => `${v}%`} onChange={(v) => set({ apiPrice: v / 100 })} /></Setting>}</div>
-        <div className="card"><Head icon="scroll" tone="gold">Contracts with big companies</Head>
-          {active.map((d) => <Item key={d.id} icon="handshake" tone="green" title={d.client} sub={`${n(d.gpus)} chips · ${d.weeksLeft} weeks left`} right={usdShort(d.perWeek)} note="a week" />)}
-          {!active.length && <p className="small muted">They come to you when your model is close to the top. Safe models win more of them.</p>}</div>
+        <AppCard />
+        <Contracts />
         <div className="card"><Setting icon="cup" title="Help your own companies" sub={m ? `Up to ${Math.round(BOOST_WAGES * 100)}% fewer staff hours and ${(BOOST_SALES * 100).toFixed(1)}% more sales; the lab keeps ${Math.round(LICENSE_CUT * 100)}% of the gain` : "Train a model first"}><Toggle on={a.license} onChange={(license) => set({ license })} /></Setting>
           {m && <Bar label="Strength" value={boost || Math.max(0, Math.min(1, (m.score - 45) / 35))} word={pct(boost || Math.max(0, Math.min(1, (m.score - 45) / 35)))} color="var(--violet)" />}</div>
       </section>}
@@ -145,14 +144,75 @@ function Books() {
   return (
     <div className="card"><Head icon="money" tone="green">Last week</Head>
       <div className="ai-books">
-        {row("Customers", b.customers)}{row("Contracts", b.contracts)}{row("Chips rented out", b.sublet)}{row("Your own companies", b.companies)}
-        {row("Salaries", -b.people)}{row("Power and care", -b.power)}{row("Rented chips", -b.rent)}
+        {row("Customers", b.customers)}{row("Your app", b.app)}{row("Contracts", b.contracts)}{row("Work that got ready", b.projects)}{row("Chips rented out", b.sublet)}{row("Your own companies", b.companies)}
+        {row("Salaries", -b.people)}{row("Power and care", -b.power)}{row("Rented chips", -b.rent)}{row("App shops and advertising", -b.appCosts)}
         {row("Came in", b.cash, "sum")}
         {row("Wear of your chips", -b.wear)}
         {row("Profit", b.profit, "sum")}
       </div>
       {b.wear > 0 && <p className="small muted">Wear is no money that leaves: you paid for the chips when you built, and the books spread that over four years.{b.loans > 0 ? ` The loans do take ${usdShort(b.loans)} a week.` : ""}</p>}
       {h.length > 3 && <><strong>Profit a week</strong><LineChart height={130} from={0} series={[{ name: "Profit", color: "var(--teal)", points: h.slice(-52).map((x, i, all) => [game.week - all.length + i, x.profit] as const) }]} format={usdShort} label={weekToDate} /></>}
+    </div>
+  );
+}
+
+const people = (x: number) => (x >= 1e9 ? `${(x / 1e9).toFixed(1)} billion` : x >= 1e6 ? `${(x / 1e6).toFixed(x < 1e7 ? 1 : 0)} million` : n(Math.round(x / 1000) * 1000));
+/** The lab's own app for ordinary people: what it brings, and what you decide. */
+function AppCard() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, p = a.app, m = bestModel(game), room = appRoom(game);
+  const [price, setPrice] = useState<AppPrice>("fair"), [push, setPush] = useState<AppPush>("big"), [part, setPart] = useState(60);
+  if (!m) return null;
+  const chips = p ? p.chips : Math.max(100, Math.round((room * part) / 10_000) * 100), now = p ?? { price, push }, x = appAhead(game, chips, now.price, now.push), k = a.history.at(-1), rest = Math.max(0, room - chips), step = Math.max(500, Math.round(room / 20 / 500) * 500);
+  const choose = (d: { price?: AppPrice; push?: AppPush; chips?: number }) => { if (p) act({ type: "setApp", ...d }); else { if (d.price) setPrice(d.price); if (d.push) setPush(d.push); } };
+  if (!p && room < 500) return <div className="card"><Head icon="phone" tone="violet">An app for everybody</Head><p className="small muted">Millions of people could talk to {m.name} on their phone. You need 500 free chips to start.</p></div>;
+  return (
+    <div className="card ai-app"><Head icon="phone" tone="violet" end={p && !p.ready ? <b className="pos">{signed(k?.appSales ?? 0)} a week</b> : undefined}>{p ? p.name : "An app for everybody"}</Head>
+      {!p && <p className="small muted">Now only companies buy from you. With an app, ordinary people can talk to {m.name} too: most for nothing, some pay every month.</p>}
+      {p?.ready ? <Works word="Building the app" weeksLeft={p.ready} /> : p ? <Facts rows={[["People who use it", people(p.users)], ["Of them pay", people(p.users * APP_PRICES[p.price].pay)], ["Shops and advertising", `${usdShort(-(k?.appCosts ?? 0))} a week`]]} /> : null}
+      <p className="sp-ask">Price a month</p>
+      <Picks<AppPrice> value={now.price} onPick={(v) => choose({ price: v })} options={(Object.keys(APP_PRICES) as AppPrice[]).map((id) => ({ id, label: `$${APP_PRICES[id].month}`, sub: `${(APP_PRICES[id].pay * 100).toFixed(1)}% pays` }))} />
+      <p className="sp-ask">Advertising</p>
+      <Picks<AppPush> value={now.push} cols={2} onPick={(v) => choose({ push: v })} options={(Object.keys(APP_PUSH) as AppPush[]).map((id) => ({ id, label: APP_PUSH[id].label, sub: APP_PUSH[id].week ? `${usdShort(APP_PUSH[id].week)} a week` : "friends tell friends" }))} />
+      <Setting title="Chips for the app" sub={rest >= 100 ? `${n(rest)} stay free to train and for contracts` : "Nothing stays free to train a new model"}>
+        {p ? <Stepper value={p.chips} min={100} max={Math.max(room, p.chips)} step={step} format={short} onChange={(v) => choose({ chips: v })} /> : <Stepper value={part} min={10} max={100} step={10} format={(v) => short(Math.round((room * v) / 10_000) * 100)} onChange={setPart} />}</Setting>
+      {rest < 10_000 && rest < room * 0.15 && <p className="small warn-text">Without a new model the others pass you, and people leave.</p>}
+      <div className="ai-ahead"><small>In {x.weeks >= 400 ? "many years" : `about ${plural(x.weeks, "week")}`}</small><b>{people(x.users)} people</b><span className={goodBad(x.left)}>{signed(x.left)} a week after costs</span>{x.full && <small>More people want it than your chips can answer.</small>}</div>
+      {p ? <SureButton yes={`Close ${p.name}?`} onYes={() => act({ type: "stopApp" })}>Close the app</SureButton>
+        : <button className="btn primary" disabled={groupMoney(game) < APP_COST} onClick={() => act({ type: "startApp", price, push, chips })}>Build it: {usdShort(APP_COST)}, {APP_WEEKS} weeks</button>}
+    </div>
+  );
+}
+
+/** A company that wants to work with the lab: what they want, how it goes, and what it brings. */
+function Offer({ d }: { d: EnterpriseDeal }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), kind = kindOf(d), W = WORK[kind], why = workBlocked(game, d), b = d.build, tender = kind === "tender" && !d.again, chips = Math.max(d.gpus, b?.chips ?? 0);
+  const answer = (accept: boolean, price?: WorkPrice) => act({ type: "answerDeal", dealId: d.id, accept, ...(price ? { price } : {}) });
+  return (
+    <div className="card highlight ai-offer"><Item icon={W.icon} tone={W.tone} title={d.client} sub={d.again ? "Wants to stay with you" : `${d.trade ? `${d.trade} · ` : ""}${W.label}`} right={<small className="muted">{plural(Math.max(0, d.expires - game.week) + 1, "week")} left</small>} />
+      {d.wish && <p className="ai-wish">{kind === "research" ? `Together you look for an AI that ${d.wish}.` : `An AI that ${d.wish}.`}</p>}
+      {b ? <ol className="ai-path">
+        <li><IconTile name="handshake" tone="gold" size={34} /><b>{usdShort(d.upfront ?? 0)}</b><small>when you sign</small></li>
+        <li><IconTile name={kind === "research" ? "flask" : "hammer"} tone="violet" size={34} /><b>{plural(b.weeks, "week")}</b><small>{b.people} people busy</small></li>
+        <li><IconTile name="check" tone="green" size={34} /><b>{usdShort(d.reward ?? 0)}</b><small>{kind === "research" ? `if it works: ${pct(worksOut(game.ai!))}` : "when it is ready"}</small></li>
+        {d.perWeek > 0 && <li><IconTile name="calendar" tone="teal" size={34} /><b>{usdShort(d.perWeek)}</b><small>a week, {d.weeks} weeks</small></li>}
+      </ol> : <Facts rows={[[tender ? "They want to pay about" : "Pays", `${usdShort(d.perWeek)} a week`], ["For", plural(d.weeks, "week")], ["Uses", chips ? `${n(chips)} chips` : "no chips of yours"]]} />}
+      {b && <p className="tiny muted">{chips ? `Uses ${n(chips)} chips. ` : ""}{kind === "research" ? "The people come back when it is over." : "The people who build it have fewer ideas for your next model."}</p>}
+      {why && <p className="small warn-text">{why}</p>}
+      {tender ? <><Picks<WorkPrice> value={null} onPick={(p) => answer(true, p)} options={(Object.keys(WORK_PRICES) as WorkPrice[]).map((p) => ({ id: p, label: usdShort(d.perWeek * WORK_PRICES[p].x), sub: <>{WORK_PRICES[p].label}<br />{pct(bidChance(game, p))} chance</>, off: !!why }))} /><button className="btn small ghost" onClick={() => answer(false)}>No bid</button></>
+        : <div className="pg-two"><button className="btn small ghost" onClick={() => answer(false)}>Say no</button><button className="btn small primary" disabled={!!why} onClick={() => answer(true)}>Sign</button></div>}
+    </div>
+  );
+}
+
+/** Everything the lab does for companies now. */
+function Contracts() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, sc = a.scientist, list = a.deals.filter((d) => d.status === "active" || d.status === "bid").sort((x, y) => Number(isBuilding(y)) - Number(isBuilding(x)) || y.perWeek - x.perWeek), busy = busyPeople(a), week = a.deals.reduce((x, d) => x + (d.status === "active" && !isBuilding(d) ? d.perWeek : 0), 0);
+  return (
+    <div className="card"><Head icon="handshake" tone="gold" end={week > 0 ? <b className="pos">{signed(week)} a week</b> : undefined}>Work for companies</Head>
+      {list.map((d) => { const W = WORK[kindOf(d)], b = isBuilding(d) ? d.build! : null; return <Item key={d.id} icon={W.icon} tone={W.tone} title={d.client} sub={d.status === "bid" ? `Your bid: an answer in ${plural(Math.max(1, (d.verdict ?? 0) - game.week), "week")}` : b ? <Works word={kindOf(d) === "research" ? "Looking for it" : "Building it"} weeksLeft={b.left} /> : `${W.label} · ${d.weeksLeft} weeks left`} right={usdShort(b ? d.reward ?? 0 : d.perWeek)} note={b ? "when ready" : d.status === "bid" ? `${pct(bidChance(game, d.price ?? "fair"))} chance` : "a week"} />; })}
+      {!list.length && <p className="small muted">Companies come to you when your model is close to the top. The better and safer it is, the more they want.</p>}
+      {busy > 0 && <p className="tiny muted">{busy} of your {a.researchers.length} researchers work for clients now.</p>}
+      {sc && <Setting icon="crown" title={`${sc.name.split(" ")[0]} signs contracts`} sub="Only with idle chips and people who can be missed"><Toggle on={!!a.chiefSigns} onChange={(chiefSigns) => act({ type: "setAi", patch: { chiefSigns } })} /></Setting>}
     </div>
   );
 }
@@ -177,8 +237,8 @@ function ChiefCard() {
     <div className="card"><Head icon="crown" tone="violet">Chief Scientist</Head>
       {sc && <Person name={sc.name} role="scientist" star={sc.star} skill={sc.skill} pay={sc.salaryWeek} />}
       <div className="ai-does">
-        <ul className="yes"><b>{sc ? "Does for you" : "A chief does"}</b>{["Picks the focus", "Sets the price", "Starts trainings", ...(mine.team ? [] : ["Builds the team"]), ...(mine.chips ? [] : ["Rents the chips"]), sc ? `${(sc.skill * CHIEF_IDEAS).toFixed(1)} ideas a week` : "Ideas for two"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
-        <ul><b>Stays with you</b>{["Contracts with companies", "Building datacenters", ...(mine.team ? ["Hiring researchers"] : []), ...(mine.chips ? ["Renting chips"] : [])].map((t) => <li key={t}><Icon name="person" size={14} />{t}</li>)}</ul>
+        <ul className="yes"><b>{sc ? "Does for you" : "A chief does"}</b>{["Picks the focus", "Sets the price", "Starts trainings", ...(mine.team ? [] : ["Builds the team"]), ...(mine.chips ? [] : ["Rents the chips"]), ...(a.chiefSigns ? ["Signs contracts"] : []), sc ? `${(sc.skill * CHIEF_IDEAS).toFixed(1)} ideas a week` : "Ideas for two"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+        <ul><b>Stays with you</b>{[...(a.chiefSigns ? [] : ["Contracts with companies"]), "Building datacenters", ...(mine.team ? ["Hiring researchers"] : []), ...(mine.chips ? ["Renting chips"] : [])].map((t) => <li key={t}><Icon name="person" size={14} />{t}</li>)}</ul>
       </div>
       {choose && <p className="small muted">{sc ? `Pick someone new. ${sc.name} goes back to the team.` : "The chair is empty. Who fits best?"}</p>}
       {choose && outside.length > 0 && <Compare role="scientist" onHire={name} people={outside.map((c) => ({ id: c.id, name: c.name, skill: c.skill, facts: [[usd0(c.salaryWeek), "a week"]] }))} />}

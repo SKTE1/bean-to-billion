@@ -211,3 +211,16 @@ The players' budget, one football club with two stars and a chair, three seasons
 | All in | 79, 1st, −$240K | 83, −$210K |
 
 The team got stronger than said because one of the stars was 20 and still growing. One game, not an average of many.
+
+## v0.51.0 — Contracts and the app of the lab
+
+A big lab (150,000 own chips, 93,000 idle, best model of the world, customers bring $31M to $33M a week), 78 to 91 weeks.
+
+| | a week |
+|---|---|
+| contracts before, all signed | $1.4M |
+| contracts now, all signed (average / after a year) | $3.5M / $5.5M, and $1.4M in one-off payments |
+| app on 55,900 chips, normal price, big advertising, after a year | $19.5M in sales, about $9M left after shops, advertising and the rent of idle chips |
+
+The app loses money in the first months: $5.4M of profit a week after 12 weeks against $8.0M without. After a year it is $21.7M against $12.7M. Building new datacenters only for the app hardly pays: a chip brings about $280 a week after the shops, and costs about $210 in power and wear. A small lab far behind the top gets no contracts, as before.
+

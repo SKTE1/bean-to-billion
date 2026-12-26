@@ -52,6 +52,8 @@ export * from "./sisters";
 export * from "./stores";
 export * from "./labels";
 export * from "./clubs";
+export * from "./aiwork";
+export * from "./aiapp";
 export * from "./brokers";
 export * from "./ai";
 export * from "./bids";

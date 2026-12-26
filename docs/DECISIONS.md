@@ -534,6 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.51.0 — Work for companies, and an app for everybody
+
+- **More work from companies (`aiwork.ts`).** One kind of contract became six: a helper for the staff, an AI of their own (your people and chips build it first, then it runs on your chips), a model behind their own door (only with a safe model), a licence on their own computers, research together (paid for a part, the rest only when it works) and public orders where you bid a price and see the chance to win. 28 clients and 8 public ones, each with a wish of their own. Up to four offers at a time.
+- **How much there is follows the lab.** The room for contracts is a quarter of what customers in the world want from you, less when the model is behind the top, more with a safe one. Happy clients ask to stay when a contract ends.
+- **People who build for a client have no ideas for your next model.** At most 40% of the team can work for clients at the same time.
+- **One-off payments stand apart in the books,** so they don't make the lab look worth more than it is.
+- **The chief can sign contracts,** only when you switch it on, and only with idle chips and people who can be missed.
+- **An app for ordinary people (`aiapp.ts`).** The best lab in the world sold only to companies and had 93,000 chips it rented out for little. With an app it reaches everybody: it costs $20M and 8 weeks, starts with nobody, and grows with advertising and word of mouth. You choose the price, the advertising and how many chips it may use. Shops keep 20%. What it uses is not free for training, and a model that falls behind loses people.
+- **A buyer pays 1.5 years of the app's sales,** not the many years a lab gets for its other sales: people leave any day.
+
 ## v0.50.0 — The lab's books, and your own say in the club
 
 **Why does my AI lab lose money?** Two new datacenters came online: their wear and power counted from the first week, the customers did not grow. The books only showed one number.

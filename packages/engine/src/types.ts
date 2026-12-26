@@ -894,6 +894,7 @@ export type Decision =
   | import("./stores").StoreDecision
   | import("./labels").LabelDecision
   | import("./clubs").ClubDecision
+  | import("./aiapp").AppDecision
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
   | { type: "buyHotelLand"; plotId: string }
@@ -909,7 +910,7 @@ export type Decision =
   | { type: "startTraining"; size: RunSize }
   | { type: "cancelTraining" }
   | { type: "buildDatacenter"; city: CityId; gpus: number; /** The bank pays the last part, see `buildPay`. */ bank?: boolean }
-  | { type: "answerDeal"; dealId: string; accept: boolean }
+  | { type: "answerDeal"; dealId: string; accept: boolean; /** For a public order. */ price?: import("./aiwork").WorkPrice }
   | { type: "answerBid"; bidId: string; accept: boolean }
   | { type: "offerCompany"; kind: GroupKind; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
