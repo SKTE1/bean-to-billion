@@ -45,6 +45,7 @@ export interface AiState {
   chiefWeek?: number;
   chiefTeam?: boolean; // the chief hires and replaces researchers; not set = yes
   lastMove?: TeamMove;
+  moves?: TeamMove[]; // the last ones, newest first
   chiefChips?: boolean; // the chief rents the chips and divides them; not set = yes
   lastChips?: { week: number; from: number; to: number };
   researchPoints: number; // since the last model
@@ -211,30 +212,58 @@ function makeResearcher(id: string, rng: Rng, { least, usual }: ReturnType<typeo
   return { id, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, specialty: rng.pick(FOCUS_IDS), star: star || undefined, salaryWeek: askingPay(skill, star, rng) };
 }
 
-/** So many ideas a week fill a model in half a year; more people would add nothing. */
+/** So many ideas a week fill a model of a small lab in half a year; the biggest fleets have work for more people. */
 export const ENOUGH_IDEAS = 16;
+const MOST_IDEAS = 40, SMALL_FLEET = 4_000, BIG_FLEET = 100_000;
+/** From a small fleet (0) to the biggest (1). */
+const fleet = (a: AiState): number => clamp(Math.log(Math.max(1, totalGpus(a)) / SMALL_FLEET) / Math.log(BIG_FLEET / SMALL_FLEET), 0, 1);
+/** The ideas a week the chief wants for a lab with this many chips. */
+export const ideasWanted = (a: AiState): number => Math.round(ENOUGH_IDEAS + (MOST_IDEAS - ENOUGH_IDEAS) * fleet(a));
 /** Sales a week, over the last month. */
 const recentSales = (a: AiState): Cents => { const h = a.history.slice(-4); return h.reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, h.length); };
-/** The chief spends at most this a week on the team: a part of the sales, and to begin with a small part of the money the group can miss. */
-export const teamBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(150_000_00, Math.min(300_000_00, (groupMoney(s) - safeCash(s)) / 100), 0.1 * recentSales(a)));
+/** The chief spends at most this a week on the team: a part of the sales, and to begin with a small part of the money the group can miss; more for a big fleet. */
+export const teamBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(150_000_00, Math.min(300_000_00 + 1_200_000_00 * fleet(a), (groupMoney(s) - safeCash(s)) / 100), 0.1 * recentSales(a)));
 export const chiefBuilds = (a: AiState): boolean => !!a.scientist && a.chiefTeam !== false;
 
-/** One change a week: swap someone who is below the level of the lab by now, or add one while the team has too few ideas. */
+const SWAP_ROOM = 0.1;
+const teamPay = (a: AiState): Cents => a.researchers.reduce((x, r) => x + r.salaryWeek, 0);
+/** What the chief looks at every week: the level of people who want to come, and who is well below it by now. */
+function teamState(s: GameState, a: AiState) {
+  const base = researchLevel(s), pull = ((a.scientist?.skill ?? 0.6) - 0.6) * 0.2, level = { least: base.least + pull, usual: base.usual + pull }; // good people like to work for a good chief
+  const weakest = [...a.researchers].sort((x, y) => x.skill - y.skill)[0], bar = Math.min(0.93, Math.max(level.least, level.usual - 0.07));
+  return { level, bar, out: weakest && weakest.skill < bar ? weakest : undefined, short: a.researchers.length < LAB_FULL ? Math.max(0, ideasWanted(a) - researchPerWeek(a)) : 0, room: teamBudget(s, a) - teamPay(a) };
+}
+
+/** Every week at most one swap, of someone well below the level of the lab by now, and one new person while the lab has too few ideas. */
 function buildTeam(s: GameState, a: AiState, say: Say): void {
   const sc = a.scientist;
   if (!sc || !chiefBuilds(a)) return;
-  const base = researchLevel(s), pull = (sc.skill - 0.6) * 0.2, level = { least: base.least + pull, usual: base.usual + pull }; // good people like to work for a good chief
-  const rng = Rng.fromSeed(s.seed, `aiteam:${s.week}`), names = new Set([sc, ...a.researchers].map((x) => x.name));
-  const weakest = [...a.researchers].sort((x, y) => x.skill - y.skill)[0], out = weakest && weakest.skill < level.least ? weakest : undefined;
-  if (!out && (researchPerWeek(a) >= ENOUGH_IDEAS || a.researchers.length >= LAB_FULL)) return;
-  // A better chief talks to more people before choosing one.
-  const found = Array.from({ length: 1 + Math.round(sc.skill * 2) }, (_, i) => makeResearcher(`team${s.week}${i}`, rng, level)).filter((x) => !names.has(x.name)).sort((x, y) => y.skill - x.skill)[0];
-  if (!found || (out && found.skill <= out.skill)) return;
-  const pay = a.researchers.reduce((x, r) => x + r.salaryWeek, 0) - (out?.salaryWeek ?? 0) + found.salaryWeek;
-  if (pay > teamBudget(s, a) || !mayManagersSpend(s, found.salaryWeek * 12)) return;
-  a.researchers = [...a.researchers.filter((x) => x !== out), found];
-  a.lastMove = { week: s.week, came: { name: found.name, skill: found.skill }, left: out && { name: out.name, skill: out.skill } };
-  say(`🧪 ${sc.name} hired ${found.name} (${pts(found.skill)})${out ? ` and let ${out.name} (${pts(out.skill)}) go` : ""}.`, "neutral");
+  const rng = Rng.fromSeed(s.seed, `aiteam:${s.week}`);
+  const move = (out: Researcher | undefined, tag: string) => {
+    const { level, bar, room } = teamState(s, a), most = out ? Math.max(0, room + teamBudget(s, a) * SWAP_ROOM) : room, names = new Set([sc, ...a.researchers].map((x) => x.name));
+    // A better chief talks to more people before choosing one. A swap may go a little over the limit, or cost no more than who leaves; someone extra has to fit in it, and be good enough.
+    const found = Array.from({ length: 1 + Math.round(sc.skill * 2) }, (_, i) => makeResearcher(`${tag}${s.week}${i}`, rng, level))
+      .filter((x) => !names.has(x.name) && x.salaryWeek - (out?.salaryWeek ?? 0) <= most && x.skill >= (out ? out.skill + 0.03 : bar)).sort((x, y) => y.skill - x.skill)[0];
+    if (!found || !mayManagersSpend(s, found.salaryWeek * 12)) return;
+    a.researchers = [...a.researchers.filter((x) => x !== out), found];
+    a.lastMove = { week: s.week, came: { name: found.name, skill: found.skill }, left: out && { name: out.name, skill: out.skill } };
+    a.moves = [a.lastMove, ...(a.moves ?? [])].slice(0, 8);
+    say(`🧪 ${sc.name} hired ${found.name} (${pts(found.skill)})${out ? ` and let ${out.name} (${pts(out.skill)}) go` : ""}.`, "neutral");
+  };
+  const { out } = teamState(s, a);
+  if (out) move(out, "team");
+  if (teamState(s, a).short > 0.5) move(undefined, "more");
+}
+
+/** What the chief is doing about the team, or why nothing happens. */
+export function labTeamPlan(s: GameState): { text: string; tone: "pos" | "warn" | "" } | null {
+  const a = s.ai; if (!a?.scientist || !chiefBuilds(a)) return null;
+  const { level, out, short, room } = teamState(s, a), more = Math.ceil(short / Math.min(0.97, level.usual)), pay = 20_000_00;
+  if (!out && short <= 0.5) return { text: ideasWanted(a) >= MOST_IDEAS ? "The team is complete, and nobody better wants to come" : "The team is complete. With more chips there is work for more people", tone: "pos" };
+  if (!mayManagersSpend(s, pay * 12)) return { text: "Hires nobody now: there is too little money on your balance", tone: "warn" };
+  if (short > 0.5 && room >= pay) return { text: `Looks for ${more} more ${more === 1 ? "person" : "people"}${out ? ", and for someone better than " + out.name : ""}`, tone: "pos" };
+  if (!out) return { text: `Wants ${more} more, but the team is at its pay limit. It goes up with your sales and your balance`, tone: "warn" };
+  return { text: `Looks for someone better than ${out!.name} (${pts(out!.skill)})`, tone: "pos" };
 }
 const pts = (skill: number) => Math.round(skill * 100);
 

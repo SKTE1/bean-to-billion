@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apiShare, idleChips, nextModel, researchPerWeek, weeksToFinish } from "../src/ai";
-import { CHIEF_PAY, CHIP_PART, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { CHIEF_PAY, CHIP_PART, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, ideasWanted, labTeamPlan, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -72,13 +72,27 @@ describe("AI lab", () => {
   it("lets the chief build the team and rent the chips, within a budget, and leaves both alone when you switch it off", () => {
     const on = led({}), off = led({ chiefTeam: false, chiefChips: false });
     expect(on.a.researchers.length).toBeGreaterThan(4);
-    expect(on.a.researchers.reduce((x, r) => x + r.salaryWeek, 0)).toBeLessThanOrEqual(teamBudget(on.s, on.a));
+    expect(on.a.researchers.reduce((x, r) => x + r.salaryWeek, 0)).toBeLessThanOrEqual(teamBudget(on.s, on.a) * 1.1); // a swap may go a tenth over it
     expect(on.a.gpusRented).not.toBe(500);
     expect(on.a.models.length).toBeGreaterThan(0);
     expect(off.a.researchers.map((r) => r.id)).toEqual(off.team);
     expect(off.a.gpusRented).toBe(500);
     expect(off.a.lastMove ?? off.a.lastChips).toBeUndefined();
     expect(sum(on.s)).toBe(0);
+  });
+
+  it("the chief keeps replacing people who fall behind, also over the pay limit, and a bigger fleet gets a bigger team", () => {
+    const { s, a } = led({}, 8), low = { id: "low", name: "Weak Link", skill: 0.2, specialty: "scale" as const, salaryWeek: 45_000_00 };
+    a.history = Array.from({ length: 8 }, (_, i) => ({ week: i, apiRevenue: 3_000_000_00, dealRevenue: 0, licenseRevenue: 0, share: 0.1, demandUsed: 1, profit: 0, gpus: 500, servingGpus: 500, trainingGpus: 0 }));
+    // Twenty dear people: far over the limit, so nobody new comes on top, but the weak one is swapped for someone who costs no more.
+    a.researchers = [low, ...Array.from({ length: 20 }, (_, i) => ({ id: `d${i}`, name: `Dear ${i}`, skill: 0.95, specialty: "scale" as const, salaryWeek: 90_000_00 }))];
+    expect(a.researchers.reduce((x, r) => x + r.salaryWeek, 0)).toBeGreaterThan(teamBudget(s, a)); expect(labTeamPlan(s)!.text).toContain("Weak Link");
+    let n = s; for (let i = 0; i < 6; i++) n = resolveWeek(n, []).state;
+    expect(n.ai!.researchers.some((r) => r.id === "low")).toBe(false); expect(n.ai!.researchers.length).toBe(21);
+    expect(n.ai!.moves!.some((m) => m.left?.name === "Weak Link" && m.came.skill > 0.2)).toBe(true);
+    const wants = (gpusRented: number) => ideasWanted({ ...a, gpusRented, datacenters: [] }); expect([wants(0), wants(4_000), wants(100_000)]).toEqual([16, 16, 40]); expect(wants(20_000)).toBeGreaterThan(20);
+    // Switched off, nobody touches the team and the page says nothing about plans.
+    const off = applyInstant(s, [{ type: "setAi", patch: { chiefTeam: false } }]).state; expect(labTeamPlan(off)).toBeNull(); expect(resolveWeek(off, []).state.ai!.researchers.map((r) => r.id)).toEqual(a.researchers.map((r) => r.id));
   });
 
   it("draws better people as the lab is worth more, and says when you need more chips", () => {

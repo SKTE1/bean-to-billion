@@ -534,6 +534,15 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.48.1 — The chief scientist really builds the team
+
+- **What was wrong** (asked: "I don't feel my chief hires and fires people"). Two rules locked the chief up. The pay limit was a tenth of the sales, and a team above it could not even swap someone. And the chief always stopped at 16 ideas a week, however big the lab. In a lab with 100,000 chips the team hardly moved for years, and the page did not say why.
+- **A bigger fleet has work for more people**: 16 ideas a week up to 4,000 chips, 40 with 100,000 (`ideasWanted`). The pay limit grows along with the fleet.
+- **Swaps go on over the limit**, when the new one costs no more or the pay stays within a tenth above it. Someone extra must fit in the limit and be good enough. At most one swap and one new person a week.
+- **"Well below the lab" is stricter**: also someone more than 7 points under the people who want to come now, not only under the least of them.
+- **The page says what the chief is doing**, or why nothing happens, with the last changes under it.
+- **Measured** in a lab with 100,000 chips, 130 weeks: 28 people came and 10 left (it was 4 and 4), the best model scores 119.6 against 118.1, and the lab is worth $5.1B against $4.0B. A young lab grows as fast as before.
+
 ## v0.48.0 — A chain of your own: you think it up, a CEO makes it big
 
 - **Why.** Taking over chains was buying a number and waiting. Now the first question is "what kind of store would people love?", and the answer is yours (`labels.ts`).
