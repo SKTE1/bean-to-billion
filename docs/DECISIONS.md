@@ -534,6 +534,13 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.48.2 — See what your wealth is made of
+
+- **Asked**: "AI lab, hotels and others are not in this list" and "make a split between hotels, restaurants, coffee and so on". The value of all companies did count, but the page showed the whole group as one block called Coffee, and only property and restaurants had a card.
+- **The ring shows every part of the group**: coffee, restaurants, hotels, property, AI lab, stores, clubs and cash, then what you hold outside it. Your share of the group is divided by what each part is worth (`groupParts`, `worthSplit`), so it always adds up to your net worth, also when the market price differs from the value.
+- **Tap a part** in the ring or the list to see it in the middle. Big parts carry their picture, so it does not depend on colour alone. What you hold outside the group are shades of one colour.
+- **Your companies** is one list with all of them, the biggest first, with last week's profit as on their own page, and a tap opens that page.
+
 ## v0.48.1 — The chief scientist really builds the team
 
 - **What was wrong** (asked: "I don't feel my chief hires and fires people"). Two rules locked the chief up. The pay limit was a tenth of the sales, and a team above it could not even swap someone. And the chief always stopped at 16 ideas a week, however big the lab. In a lab with 100,000 chips the team hardly moved for years, and the page did not say why.
