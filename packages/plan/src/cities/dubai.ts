@@ -215,7 +215,7 @@ function finish(d: PlanDraft): void {
 }
 
 export const dubai: CitySpec = {
-  city: "dubai",
+  city: "dubai", arenas: 3,
   seed: 7105,
   w: 120, h: 144,
   start: [-0.4, 1.4],

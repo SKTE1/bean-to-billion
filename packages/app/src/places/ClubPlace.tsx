@@ -1,23 +1,23 @@
 import { useState } from "react";
 import {
-  ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, LINES, MAX_ACADEMY, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, budgetAhead, buildCost, chairChoices, clubTicket, clubWorth, clubYear, downFrom, euroFor, fansGoal, firstTeam,
+  ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, FEWER_HURT, GROUND_WEEKS, LINES, MAX_ACADEMY, MAX_GROUND, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, budgetAhead, buildCost, chairChoices, clubTicket, clubWorth, clubYear, downFrom, euroFor, fansGoal, firstTeam,
   groupMoney, groupTable, isHurt, leagueOf, leagueTable, matchesLeft, mayReturn, nextCup, nextSeats, normalSeats, placeNow, playedOf, playersForSale, pointsOf, rating, seasonWeek, seatsGain, sellPrice, settling, signBlocked, teamRating, topOf, upFrom, wageRoom, weeksToStart,
-  type Chair, type Club, type ClubBudget, type CupRun, type Match, type Player, type Row, type Shape, type Target, type TicketPrice,
+  type Chair, type Club, type ClubBudget, type ClubWorks, type CupRun, type Match, type Player, type Row, type Shape, type Target, type TicketPrice,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Crest, Shirt } from "../components/Crest";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Toggle } from "../components/ShopCards";
 import { pct } from "../lib/format";
-import { Icon } from "../ui/Icon";
+import { Icon, type IconName } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { BALL, Form, Offer, aWeek, love, nth, placeOf } from "./SportsPlace";
 import { Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, SureButton, Tabs, Works, goodBad, plural, signed, usdShort } from "./parts";
 
-type CTab = "club" | "team" | "table";
+type CTab = "club" | "team" | "table" | "ground";
 /** One club: to take over, or yours. */
-export function ClubPlace({ clubId }: { clubId: string }) {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), c = game.clubs?.[clubId], back = () => open({ kind: "sports" }), [tab, setTab] = useState<CTab>("team");
+export function ClubPlace({ clubId, ground }: { clubId: string; ground?: boolean }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), c = game.clubs?.[clubId], back = () => open({ kind: "sports" }), [tab, setTab] = useState<CTab>(ground ? "ground" : "team");
   if (!c) return <PlaceFrame title="Sports clubs" onBack={back}><Empty icon="trophy" title="Not found" /></PlaceFrame>;
   if (c.since === undefined) return <Offer c={c} />;
   const y = clubYear(game, c), w = aWeek(y, c), [word, tone] = love(c.fans);
@@ -25,8 +25,9 @@ export function ClubPlace({ clubId }: { clubId: string }) {
     <PlaceFrame title={c.name} subtitle={`${SPORTS[c.sport].label} in ${CITIES[c.city].name}`} icon={BALL[c.sport]} onBack={back}>
       <Glance tone="blue" items={[{ label: seasonWeek(c, game.week) !== null ? "Now" : "Last season", value: nth(placeNow(game, c)), sub: leagueOf(c).name }, { label: "Fans", value: pct(c.fans), tone, sub: word }, { label: "Profit a week", value: usdShort(w), tone: goodBad(w), sub: "over a whole year" }]} />
       <Scoreboard c={c} />
-      <Tabs value={tab} onPick={setTab} options={[["team", "Team", `rated ${teamRating(game, c)}`], ["table", "Matches", nth(placeNow(game, c))], ["club", "Club", c.chair ? "a chair" : "just you"]]} />
+      <Tabs value={tab} onPick={setTab} options={[["team", "Team", `rated ${teamRating(game, c)}`], ["table", "Matches", nth(placeNow(game, c))], ["ground", "Stadium", c.works ? "building" : c.seats.toLocaleString("en-US")], ["club", "Club", c.chair ? "a chair" : "just you"]]} />
       {tab === "club" && <ClubTab c={c} />}
+      {tab === "ground" && <GroundTab c={c} />}
       {tab === "team" && <TeamTab c={c} />}
       {tab === "table" && <TableTab c={c} />}
     </PlaceFrame>
@@ -193,21 +194,36 @@ function ChairCard({ c }: { c: Club }) {
   );
 }
 
-function ClubTab({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), money = groupMoney(game), y = clubYear(game, c), auto = !!c.chair && !c.myTickets;
-  const seats = buildCost(c, "seats"), gain = seatsGain(game, c), school = buildCost(c, "academy"), full = nextSeats(c) > normalSeats(c) * 2.05, goal = fansGoal(game, c), wk = (v: number) => usdShort(Math.round((v * 100) / 52)), top = Math.max(y.tickets, y.tv, y.sponsors, y.players), shirt = clubYear(game, c, { ownShirt: true }).sponsors - clubYear(game, c, { ownShirt: false }).sponsors;
+/** The buildings of the club: what they are now, and what the next step does. */
+function GroundTab({ c }: { c: Club }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), money = groupMoney(game), y = clubYear(game, c), auto = !!c.chair && !c.myTickets, goal = fansGoal(game, c), gain = seatsGain(game, c), full = nextSeats(c) > normalSeats(c) * 2.05, g = c.ground ?? 0;
+  const part = (what: ClubWorks, icon: IconName, title: string, busy: string, done: string | null, next: string, weeks: number, idle = false) => {
+    const cost = buildCost(c, what), wip = c.works?.what === what;
+    return <Item icon={icon} tone={what === "seats" ? "blue" : what === "academy" ? "green" : "gold"} title={wip ? busy : title} sub={wip ? <Works word="Builders at work" weeksLeft={c.works!.weeksLeft} /> : done ?? <>{next}{!idle && <><br />{usdShort(cost)}, {weeks} weeks</>}</>}>
+      {!c.works && !done && !idle && <button className="btn small" disabled={cost > money} onClick={() => act({ type: "buildClub", clubId: c.id, what })}>{cost > money ? "Too little money" : "Build"}</button>}</Item>;
+  };
   return (
     <section className="stack">
-      <ChairCard c={c} />
+      <div className="card lines">
+        {part("seats", "stadium", `${c.seats.toLocaleString("en-US")} seats`, "Building a bigger stadium", full ? "As big as it can be here" : null, gain > 0 ? `To ${nextSeats(c).toLocaleString("en-US")} seats: +${usdShort(gain)} a week` : "Fill it first: there are empty seats", SEAT_WEEKS, gain <= 0)}
+        {part("ground", "target", `Training ground: level ${g} of ${MAX_GROUND}`, "Building the training ground", g >= MAX_GROUND ? "Players learn as fast as they can here" : null, `Players get better sooner, stay good longer, ${pct(FEWER_HURT)} fewer injuries`, GROUND_WEEKS)}
+        {part("academy", "school", `Academy: level ${c.academy} of ${MAX_ACADEMY}`, "Building the academy", c.academy >= MAX_ACADEMY ? "The best in the country" : null, "More and better talents every year", ACADEMY_WEEKS)}
+      </div>
       <div className="card"><Head icon="ticket" tone="gold">Tickets</Head>
         <Bar label="Seats taken" value={y.full} word={pct(y.full)} tone={y.full > 0.9 ? "pos" : y.full > 0.7 ? "warn-text" : "neg"} />
         <Picks<TicketPrice> value={c.tickets} onPick={(tickets) => act({ type: "setClub", clubId: c.id, tickets })} options={(Object.keys(CLUB_TICKETS) as TicketPrice[]).map((id) => ({ id, label: `$${Math.round(clubTicket(c) * CLUB_TICKETS[id].x)}`, sub: CLUB_TICKETS[id].label }))} />
         {c.chair && <Setting icon="suit" title={`${c.chair.name.split(" ")[0]} sets the price`} sub={auto ? "Pick one to do it yourself" : "You chose this"}><Toggle on={auto} onChange={(on) => act({ type: "setClub", clubId: c.id, ...(on ? { chairSets: "tickets" as const } : { tickets: c.tickets }) })} /></Setting>}
         <p className="tiny muted">{Math.abs(goal - c.fans) < 0.03 ? "The city loves the club as much as it will with these results." : goal > c.fans ? "More fans every week." : "Fewer fans every week: results, prices and stars decide."}</p></div>
-      <div className="card lines">
-        <Item icon="stadium" tone="blue" title={c.works?.what === "seats" ? "Building a bigger stadium" : `Stadium: ${c.seats.toLocaleString("en-US")} seats`} sub={c.works?.what === "seats" ? <Works word="Builders at work" weeksLeft={c.works.weeksLeft} /> : full ? "As big as it can be here" : gain > 0 ? `${nextSeats(c).toLocaleString("en-US")} seats for ${usdShort(seats)}, ${SEAT_WEEKS} weeks: +${usdShort(gain)} a week` : "Fill it first: there are empty seats"}>{!c.works && !full && <button className="btn small" disabled={seats > money || gain <= 0} onClick={() => act({ type: "buildClub", clubId: c.id, what: "seats" })}>{seats > money ? "Too little money" : "Build"}</button>}</Item>
-        <Item icon="school" tone="green" title={c.works?.what === "academy" ? "Building the academy" : `Academy: level ${c.academy} of ${MAX_ACADEMY}`} sub={c.works?.what === "academy" ? <Works word="Builders at work" weeksLeft={c.works.weeksLeft} /> : c.academy >= MAX_ACADEMY ? "The best in the country" : `More and better talents every year: ${usdShort(school)}, ${ACADEMY_WEEKS} weeks`}>{!c.works && c.academy < MAX_ACADEMY && <button className="btn small" disabled={school > money} onClick={() => act({ type: "buildClub", clubId: c.id, what: "academy" })}>{school > money ? "Too little money" : "Build"}</button>}</Item>
-      </div>
+      <p className="tiny muted">{c.works ? "One job at a time." : c.chair && c.purse ? `${c.chair.name.split(" ")[0]} builds by themselves too, from what the club earned.` : "The builders do one job at a time."}</p>
+    </section>
+  );
+}
+
+function ClubTab({ c }: { c: Club }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), y = clubYear(game, c), wk = (v: number) => usdShort(Math.round((v * 100) / 52)), top = Math.max(y.tickets, y.tv, y.sponsors, y.players), shirt = clubYear(game, c, { ownShirt: true }).sponsors - clubYear(game, c, { ownShirt: false }).sponsors;
+  return (
+    <section className="stack">
+      <ChairCard c={c} />
       <div className="card"><Setting icon="flag" title="Your own name on the shirts" sub={`${c.ownShirt ? "Costs" : "Would cost"} ${wk(Math.abs(shirt))} a week in sponsors. Everybody in ${CITIES[c.city].name} gets to know you: more bags and bottles sold, and new cafés start fuller.`}><Toggle on={!!c.ownShirt} onChange={(on) => act({ type: "setClub", clubId: c.id, ownShirt: on })} /></Setting></div>
       <div className="card sp-money"><Head icon="money" tone="green">An ordinary week</Head>
         {([["Tickets", y.tickets], ["Television", y.tv], ["Sponsors", y.sponsors], ["Shirts, drinks", y.shirts]] as const).map(([l, v]) => <Bar key={l} label={l} value={v / top} word={`+${wk(v)}`} tone="pos" color="var(--teal)" />)}

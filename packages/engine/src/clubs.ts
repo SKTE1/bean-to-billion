@@ -60,7 +60,7 @@ export interface Club {
   /** 1 is a normal club of its competition. A club that wins grows, season after season. */ size: number;
   /** Strength of a team that is not yours; 62 is a normal team. Yours has a squad. */ level: number;
   /** 0..1: how much the city loves the club. */ fans: number;
-  seats: number; /** 0..3 */ academy: number; /** Where the last season ended, 1 = champion. */ place: number;
+  seats: number; /** 0..3 */ academy: number; /** Training ground, 0..3. */ ground?: number; /** Where the last season ended, 1 = champion. */ place: number;
   /** Good enough last season to play clubs of other countries: 1 in the cup of the champions, 2 in the one behind it. */ euro?: 1 | 2;
   /** What the owners ask above the normal price, and whether they look for a buyer. */ mark: number; eager?: number;
   since?: number; paid?: Cents; /** No fine for the wages before this week. */ free?: number;
@@ -69,20 +69,24 @@ export interface Club {
   /** How a football team stands on the pitch. */ shape?: Shape;
   chair?: Chair | null; /** May the chair spend what the club earns? */ purse: boolean; /** Spent and got back in the past year. */ spent?: { week: number; cost: Cents; star?: string; /** Paid by you: not from what the chair may spend. */ mine?: boolean }[];
   gone?: Gone[]; /** You set these yourself, also when there is a chair. */ myBudget?: boolean; myTickets?: boolean; myShape?: boolean;
-  works?: { what: "seats" | "academy"; weeksLeft: number };
+  works?: { what: ClubWorks; weeksLeft: number };
   season?: Season; titles: { week: number; name: string }[];
   history: ClubWeek[]; districtId: string; lot?: string;
 }
 export interface SportGroup { companyId: string; founded: number }
 
+/** What the builders can make bigger or better. */
+export type ClubWorks = "seats" | "academy" | "ground";
 export type ClubDecision =
   | { type: "foundSports"; name: string } | { type: "buyClub"; clubId: string } | { type: "sellClub"; clubId: string }
   | { type: "setClub"; clubId: string; budget?: ClubBudget; tickets?: TicketPrice; shape?: Shape; ownShirt?: boolean; purse?: boolean; /** Give this back to the chair. */ chairSets?: "budget" | "tickets" | "shape" }
-  | { type: "buildClub"; clubId: string; what: "seats" | "academy" } | { type: "signPlayer"; clubId: string; playerId: string } | { type: "sellPlayer"; clubId: string; playerId: string } | { type: "returnPlayer"; clubId: string; playerId: string }
+  | { type: "buildClub"; clubId: string; what: ClubWorks } | { type: "signPlayer"; clubId: string; playerId: string } | { type: "sellPlayer"; clubId: string; playerId: string } | { type: "returnPlayer"; clubId: string; playerId: string }
   | { type: "hireChair"; clubId: string; bossId: string } | { type: "fireChair"; clubId: string };
 
 export const SPORTS_MIN_VALUE: Cents = cents(100_000_000);
-export const CLUB_TAX = 0.02, MAX_ACADEMY = 3, SEAT_WEEKS = 24, ACADEMY_WEEKS = 16, SEAT_STEP = 0.2;
+export const CLUB_TAX = 0.02, MAX_ACADEMY = 3, SEAT_WEEKS = 24, ACADEMY_WEEKS = 16, MAX_GROUND = 3, GROUND_WEEKS = 10, SEAT_STEP = 0.2;
+/** Every step of the training ground takes away this part of the injuries. */
+export const FEWER_HURT = 0.2;
 const STAFF = 0.16, STADIUM = 0.09, MOST_STARS = 4;
 
 export const leagueOf = (c: Pick<Club, "league">): League => LEAGUES[c.league]!;
@@ -169,7 +173,7 @@ export function clubYear(s: GameState, c: Club, t: Try = {}) {
   const full = Math.min(0.99, crowd(s, c, t)), tickets = seats * full * S.home * clubTicket(c) * CLUB_TICKETS[t.tickets ?? c.tickets].x;
   const tv = Y * S.from[1] * (1.3 - (0.6 * (place - 1)) / (n - 1)), sponsors = Y * S.from[2] * (0.45 + 1.1 * fans) * (0.88 + 0.24 * skill) * (own ? 0.55 : 1), shirts = Y * S.from[3] * (0.3 + 1.4 * fans) * (1 + 0.05 * Math.min(MOST_STARS, t.stars ?? starsOf(c).length));
   const sales = tickets + tv + sponsors + shirts, prizes = prizeFor(c, Math.round(place)) / 100 + EURO * cupYear(c) * euroPay("euro" in t ? t.euro : c.euro), cap = WAGE_CAP * (sales + prizes);
-  const players = t.wages ?? (c.squad ? wagesYear(c) : Math.min(cap, billFor(c, c.level - coaching(0.5, c.academy)))), fine = t.wages === undefined && s.week < (c.free ?? 0) ? 0 : Math.max(0, players - cap), staff = STAFF * (0.35 * Y + 0.65 * sales), stadium = Y * STADIUM * (0.4 + 0.6 * (seats / normalSeats(c))), academy = Y * 0.012 * (t.academy ?? c.academy);
+  const players = t.wages ?? (c.squad ? wagesYear(c) : Math.min(cap, billFor(c, c.level - coaching(0.5, c.academy)))), fine = t.wages === undefined && s.week < (c.free ?? 0) ? 0 : Math.max(0, players - cap), staff = STAFF * (0.35 * Y + 0.65 * sales), stadium = Y * STADIUM * (0.4 + 0.6 * (seats / normalSeats(c))), academy = Y * (0.012 * (t.academy ?? c.academy) + 0.006 * (c.ground ?? 0));
   return { tickets, tv, sponsors, shirts, players, fine, staff, stadium, academy, sales, prizes, cap, costs: players + fine + staff + stadium + academy, full };
 }
 /** Prize money at the end of a season. */
@@ -224,8 +228,8 @@ const worthOf = (c: Pick<Club, "size">, sales: number, fans: number): Cents => M
 export const clubWorth = (s: GameState, c: Club): Cents => { const club = worthOf(c, clubYear(s, c).sales, c.fans); return Math.max(Math.round(club * 0.3), club + (c.squad ? squadValue(c) - (c.base ?? 0) : 0)); };
 export const clubAsk = (s: GameState, c: Club): Cents => Math.round((clubWorth(s, c) * c.mark * (c.eager !== undefined ? 1 : 1.18)) / 100_000_00) * 100_000_00;
 
-/** The next step of the stadium or the academy. */
-export const buildCost = (c: Club, what: "seats" | "academy", academy = c.academy): Cents => Math.round(cents(what === "seats" ? normalSeats(c) * SEAT_STEP * clubTicket(c) * SPORTS[c.sport].home * 5.2 * Math.sqrt(CITIES[c.city].constructionIndex) : yearly(c) * (0.05 + 0.03 * academy)) / 10_000_00) * 10_000_00;
+/** The next step of the stadium, the academy or the training ground. */
+export const buildCost = (c: Club, what: ClubWorks, academy = c.academy): Cents => Math.round(cents(what === "seats" ? normalSeats(c) * SEAT_STEP * clubTicket(c) * SPORTS[c.sport].home * 5.2 * Math.sqrt(CITIES[c.city].constructionIndex) : what === "ground" ? yearly(c) * (0.03 + 0.02 * (c.ground ?? 0)) : yearly(c) * (0.05 + 0.03 * academy)) / 10_000_00) * 10_000_00;
 /** What a bigger stadium adds a week after tax: nothing as long as there are empty seats. */
 export const seatsGain = (s: GameState, c: Club): Cents => { const a = clubYear(s, c), b = clubYear(s, c, { seats: nextSeats(c) }); return Math.round(cents(afterTax(c.city, b.sales - b.costs - a.sales + a.costs) / 52)); };
 export const nextSeats = (c: Club): number => c.seats + Math.round((normalSeats(c) * SEAT_STEP) / 500) * 500;
@@ -353,14 +357,15 @@ function pay(s: GameState, e: Entity, c: Club, cost: Cents, star?: string, by?: 
   post(e, [["fixed_assets", cost], ["cash", -cost]]); c.paid = (c.paid ?? 0) + cost; note(s, c, cost, star, by);
   return null;
 }
-function build(s: GameState, e: Entity, c: Club, what: "seats" | "academy", say: Say, by?: string): string | null {
+function build(s: GameState, e: Entity, c: Club, what: ClubWorks, say: Say, by?: string): string | null {
   if (c.works) return "The builders are already at work.";
   if (what === "academy" && c.academy >= MAX_ACADEMY) return "The academy can't get better.";
+  if (what === "ground" && (c.ground ?? 0) >= MAX_GROUND) return "The training ground can't get better.";
   if (what === "seats" && nextSeats(c) > normalSeats(c) * 2.05) return "The stadium can't get bigger here.";
   const cost = buildCost(c, what), no = pay(s, e, c, cost, undefined, by);
   if (no) return no;
-  c.works = { what, weeksLeft: what === "seats" ? SEAT_WEEKS : ACADEMY_WEEKS };
-  say(what === "seats" ? `🏗️ ${c.name} builds a bigger stadium for ${fmtM(cost)}.` : `🏗️ ${c.name} builds a better academy for ${fmtM(cost)}.`, "good");
+  c.works = { what, weeksLeft: { seats: SEAT_WEEKS, academy: ACADEMY_WEEKS, ground: GROUND_WEEKS }[what] };
+  say(`🏗️ ${c.name} builds a ${{ seats: "bigger stadium", academy: "better academy", ground: "better training ground" }[what]} for ${fmtM(cost)}.`, "good");
   return null;
 }
 function signPlayer(s: GameState, e: Entity, c: Club, id: string, say: Say, by?: string): string | null {
@@ -484,6 +489,7 @@ function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
   const gain = seatsGain(s, c), seats = buildCost(c, "seats");
   if (!c.works && y.full > 0.985 && gain > 0 && seats / gain < 52 * 9 && pays(seats) && !build(s, e, c, "seats", say, b.name)) return;
   if (!c.works && c.academy < (b.style === "saver" ? 1 : b.style === "winner" ? 2 : MAX_ACADEMY) && pays(buildCost(c, "academy")) && !build(s, e, c, "academy", say, b.name)) return;
+  if (!c.works && (c.ground ?? 0) < (b.style === "saver" ? 1 : MAX_GROUND) && pays(buildCost(c, "ground")) && !build(s, e, c, "ground", say, b.name)) return;
   // New players, sometimes in the place of another: who makes the team better for the money, now and in the years after.
   const years = b.style === "winner" ? 1 : 2, oldest = b.style === "winner" ? 30 : b.style === "builder" ? 26 : 28, value = (all: Player[]) => (ideal(c, all) + ideal(c, all.map((p) => later(p, years)))) / 2, now = value(c.squad!), full = c.squad!.length >= MAX_SQUAD[c.sport], free = room(), dear = (b.style === "winner" ? 0.3 : b.style === "builder" ? 0.6 : 1) * clamp(1.2 - (2.5 * free) / y.cap, 0.4, 1), yr = (x: Cents) => (x / 100) * 52;
   let best: { p: Target; out?: Player; score: number } | undefined;
@@ -521,9 +527,9 @@ export function runClubs(s: GameState, say: Say): Pnl {
     if (!c.squad) takeSquad(s, c);
     if (c.chair) expense(e, "wages", c.chair.salaryWeek, p);
     if (s.week % 4 === 0) chairWorks(s, e, c, say);
-    if (c.works && (c.works.weeksLeft -= 1) <= 0) { if (c.works.what === "seats") { c.seats = nextSeats(c); say(`🎉 The bigger stadium of ${c.name} is open: ${c.seats.toLocaleString("en-US")} seats.`, "good"); } else { c.academy++; say(`🎉 The new academy of ${c.name} is open.`, "good"); } delete c.works; }
+    if (c.works && (c.works.weeksLeft -= 1) <= 0) { if (c.works.what === "seats") { c.seats = nextSeats(c); say(`🎉 The bigger stadium of ${c.name} is open: ${c.seats.toLocaleString("en-US")} seats.`, "good"); } else if (c.works.what === "ground") { c.ground = (c.ground ?? 0) + 1; say(`🎉 The new training ground of ${c.name} is open.`, "good"); } else { c.academy++; say(`🎉 The new academy of ${c.name} is open.`, "good"); } delete c.works; }
     if (w === 0 || (w !== null && !c.season)) newSeason(s, c);
-    if (w !== null) for (const x of c.squad!) if ((x.hurt ?? 0) <= s.week && r.chance(0.006)) { x.hurt = s.week + r.int(3, 14); if (x.lvl >= STAR) say(`🤕 ${x.name} of ${c.name} is hurt: out for ${x.hurt - s.week} weeks.`, "bad"); }
+    if (w !== null) for (const x of c.squad!) if ((x.hurt ?? 0) <= s.week && r.chance(0.006 * (1 - FEWER_HURT * (c.ground ?? 0)))) { x.hurt = s.week + r.int(3, 14); if (x.lvl >= STAR) say(`🤕 ${x.name} of ${c.name} is hurt: out for ${x.hurt - s.week} weeks.`, "bad"); }
     // Tickets come in during the season, half of them on season cards; the rest is spread over the year.
     const y = clubYear(s, c), week = (v: number) => cents(v / 52), gate = w !== null ? cents((y.tickets / S.weeks) * clamp(r.normal(1, 0.05), 0.85, 1.15)) : 0;
     const other = week(y.tv + y.sponsors + y.shirts), sales = gate + other;

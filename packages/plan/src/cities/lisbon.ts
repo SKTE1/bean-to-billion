@@ -113,7 +113,7 @@ function finish(d: PlanDraft): void {
 }
 
 export const lisbon: CitySpec = {
-  city: "lisbon",
+  city: "lisbon", arenaAt: 6.4,
   seed: 7101,
   w: 116, h: 140,
   start: [5, 20],

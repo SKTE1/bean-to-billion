@@ -120,7 +120,8 @@ export interface Arranged { shown: Shown[]; districts: District[] }
 export function arrange(marks: readonly Mark[], step: number, filter: Filter, measure: (p: MapPin) => number, districts: readonly District[] = []): Arranged {
   const z = zoomOf(step), small = z < FAR, far = small && filter === "all";
   const mine = marks.reduce((a, m) => a + (m.pin.kind === "mine" ? 1 : 0), 0);
-  const from = (p: MapPin, i: 0 | 1 | 2) => FROM[p.kind][i] * (filter === "all" ? 1 : i === 2 ? 0.62 : 0) * (p.kind === "mine" && mine <= FEW ? 0.62 : 1);
+  // The stadiums of others wait until the map is close, like what is on offer.
+  const from = (p: MapPin, i: 0 | 1 | 2) => FROM[p.kind === "sight" && "lot" in p.at ? "rent" : p.kind][i] * (filter === "all" ? 1 : i === 2 ? 0.62 : 0) * (p.kind === "mine" && mine <= FEW ? 0.62 : 1);
   // Only a dot: what is yours next to another choice, and your many places from afar.
   const quiet = (p: MapPin) => (filter === "all" ? far && p.kind === "mine" && mine > FEW : !inFilter(p, filter));
   const sites = marks.filter((m) => m.pin.kind === "site").map((m) => m.x), middle = (Math.min(...sites) + Math.max(...sites)) / 2;

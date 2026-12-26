@@ -32,6 +32,16 @@ describe.each(CITIES)("city plan of %s", (city) => {
       expect(Math.abs(v), s).toBeLessThan(p.h / 2 - 3);
     }
   });
+  it("has a ground for every stadium, a whole block that nothing else uses", () => {
+    expect(p.arenas.length).toBe(SPECS[city].arenas ?? 2);
+    for (const a of p.arenas) {
+      const [u, v] = uv(a.x, a.z), on = (q: { x: number; z: number }) => Math.abs(q.x - a.x) < a.w / 2 && Math.abs(q.z - a.z) < a.d / 2;
+      expect(Math.min(a.w, a.d)).toBeGreaterThan(3.6); expect(a.play).toBe(false);
+      expect(Math.abs(u)).toBeLessThan(p.w / 2 - 3); expect(Math.abs(v)).toBeLessThan(p.h / 2 - 3);
+      expect(p.lots.filter((l) => l !== a && on(l))).toEqual([]); expect(p.props.filter(on)).toEqual([]);
+      for (const b of [...Object.values(p.sites), ...p.landmarks, ...p.arenas.filter((x) => x !== a)]) expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(4);
+    }
+  });
   it("shows its three monuments and keeps houses out of them, out of the water and out of each other", () => {
     expect(p.landmarks).toHaveLength(3);
     for (const l of p.lots) {

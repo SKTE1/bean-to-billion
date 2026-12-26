@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STAR, WAGE_OVER, addsNow, applyInstant, budgetAhead, buildCost, chairChoices, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
+  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STAR, WAGE_OVER, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
   mayReturn, migrateState, myClubs, needs, newGame, nextSeats, others, placeNow, playedOf, playersForSale, pointsOf, post, resolveWeek, roundsIn, runClubs, sameLeague, seasonWeek, sellPrice, settling, sportsValue, starsOf, strength, teamsIn, teamsOf, upFrom, valuation, wageRoom, wagesYear, yourRow,
   type CityId, type Club, type Decision, type GameState,
 } from "../src/index";
@@ -82,6 +82,16 @@ describe("sports clubs", () => {
     expect(groupMoney(s) - n).toBe(back); expect(back).toBeLessThan(x.price); expect(sum(s)).toBe(0);
     const seats = nextSeats(c()), cost = buildCost(c(), "seats"), k = groupMoney(s); s = act(s, { type: "buildClub", clubId: ID, what: "seats" }).state; expect(k - groupMoney(s)).toBe(cost);
     s = weeks(s, 24); expect(c().works).toBeUndefined(); expect(c().seats).toBeGreaterThanOrEqual(seats - 500); expect(sum(s)).toBe(0);
+  });
+  it("builds a training ground step by step: the young learn faster, the old last longer", () => {
+    let s = own(started(), ID); const c = () => s.clubs![ID]!; s = act(s, { type: "setClub", clubId: ID, purse: false }).state;
+    for (let i = 1; i <= 3; i++) {
+      const cost = buildCost(c(), "ground"), k = groupMoney(s); s = act(s, { type: "buildClub", clubId: ID, what: "ground" }).state; expect(k - groupMoney(s)).toBe(cost);
+      expect(act(s, { type: "buildClub", clubId: ID, what: "academy" }).warnings.length).toBe(1);
+      s = only(s, 10); expect(c().ground).toBe(i); expect(c().works).toBeUndefined();
+    }
+    expect(act(s, { type: "buildClub", clubId: ID, what: "ground" }).warnings.length).toBe(1); expect(sum(s)).toBe(0);
+    expect(trained(4, 3)).toBeGreaterThan(4); expect(trained(-2, 3)).toBeGreaterThan(-2); expect(trained(-2, 3)).toBeLessThan(0);
   });
   it("money alone does not buy a team of stars", () => {
     let s = own(started(50_000_000_000_00), ID); const c = () => s.clubs![ID]!; s = act(s, { type: "setClub", clubId: ID, purse: false }).state;

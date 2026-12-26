@@ -1,4 +1,4 @@
-import { stadium } from "./trade";
+import { stadium } from "./arenas";
 import type { Rand } from "@b2b/plan";
 import { FLOOR, GROUND_FLOOR } from "../buildings";
 import { car } from "../props";

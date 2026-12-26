@@ -121,6 +121,8 @@ export function market(s: GameState, c: Club, teamsIn: number): Target[] {
 
 /** What a year does to a player of this age, without luck. */
 export const yearOf = (p: Pick<Player, "lvl" | "pot">, age: number): number => (age <= 21 ? (p.pot - p.lvl) * 0.36 : age <= 24 ? (p.pot - p.lvl) * 0.32 : age <= 29 ? (p.pot - p.lvl) * 0.15 : age <= 31 ? -1.2 : age <= 33 ? -2.4 : -3.6);
+/** The same with a training ground: the young learn faster, the old stay good longer. */
+export const trained = (year: number, ground: number): number => year * (year > 0 ? 1 + 0.12 * ground : 1 - 0.12 * ground);
 /** The same player some years later. */
 export const later = (p: Player, years: number): Player => { let x = p; for (let i = 1; i <= years; i++) x = { ...x, lvl: x.lvl + yearOf(x, p.age + i), age: p.age + i }; return x; };
 /** After the season: the young get better, the old get slower, wages follow, and the academy sends its best. Returns who stopped and who came. */
@@ -128,7 +130,7 @@ export function nextYear(s: GameState, c: Club): { stopped: Player[]; came: Play
   const rng = Rng.fromSeed(s.seed, `year:${c.id}:${s.week}`), stopped: Player[] = [], came: Player[] = [];
   for (const p of c.squad ?? []) {
     p.age++;
-    p.lvl = round1(clamp(p.lvl + yearOf(p, p.age) + rng.normal(0, 0.7), 36, 93)); p.pot = Math.max(p.pot, p.lvl);
+    p.lvl = round1(clamp(p.lvl + trained(yearOf(p, p.age), c.ground ?? 0) + rng.normal(0, 0.7), 36, 93)); p.pot = Math.max(p.pot, p.lvl);
     p.wage = Math.round((p.wage + wageOf(c, p.lvl)) / 2 / 100_00) * 100_00;
   }
   c.squad = (c.squad ?? []).filter((p) => { if (p.age < 34 || (p.age < 38 && rng.chance(0.55) && p.lvl > NORMAL - 6)) return true; stopped.push(p); return false; });

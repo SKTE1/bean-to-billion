@@ -42,6 +42,8 @@ export interface Lot {
   /** The game may put something here: the front faces the viewer. */
   play: boolean;
   site?: SiteId;
+  /** Ground of a stadium: a whole block, nothing else can stand here. 0 is the biggest of the city. */
+  arena?: number;
 }
 
 export interface Block { x: number; z: number; w: number; d: number; ground: GroundKind; district: PlanDistrict; pattern: Pattern }
@@ -85,6 +87,8 @@ export interface CityPlan {
   props: Prop[];
   landmarks: LandmarkSite[];
   sites: Record<SiteId, Lot>;
+  /** Grounds for the stadiums, one for every sport of the city. */
+  arenas: Lot[];
   /** Centre of every district [x, z], for labels. */
   districts: Record<PlanDistrict, Vec>;
   /** Loops or lines boats sail along. */
@@ -180,6 +184,10 @@ export interface CitySpec {
   streetTree?: PropKind;
   props?: { kind: PropKind; at: Vec; rot?: number; s?: number }[];
   boatLanes?: Vec[][];
+  /** How many stadiums the city has (default 2). */
+  arenas?: number;
+  /** The first one stands where the city already had one of its own, this wide. */
+  arenaAt?: number;
   /**
    * Last touches only this city needs, in its own file: runs when streets, lots and props exist and before the
    * company sites are chosen. Add, move or take away what you like. World axes here (use `toXZ` for screen axes).

@@ -212,7 +212,7 @@ function finish(d: PlanDraft): void {
 }
 
 export const los_angeles: CitySpec = {
-  city: "los_angeles",
+  city: "los_angeles", arenas: 3, arenaAt: 9.8,
   seed: 7109,
   w: 124, h: 134,
   start: [-1, -7],

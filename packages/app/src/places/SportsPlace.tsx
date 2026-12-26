@@ -22,9 +22,10 @@ const DIVISION = ["", "", "2nd division", "3rd division"];
 export const placeOf = (c: Club) => `Last season ended ${nth(c.place)}${c.euro && topOf(c).region ? `: good for the ${CONTINENT[topOf(c).region!][c.euro - 1]}` : ""}.`;
 
 type STab = "mine" | "buy";
+type At = { city: CityId; sport: SportId };
 /** The seat of your clubs. */
-export function SportsPlace() {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), list = myClubs(game), [tab, setTab] = useState<STab>(list.length ? "mine" : "buy"), e = sportCo(game);
+export function SportsPlace({ at }: { at?: At }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), list = myClubs(game), [tab, setTab] = useState<STab>(list.length && !at ? "mine" : "buy"), e = sportCo(game);
   if (!e) {
     const value = valuation(game).equity;
     return (
@@ -53,7 +54,7 @@ export function SportsPlace() {
         {list.length ? <div className="stack">{list.map((c) => <ClubCard key={c.id} c={c} onClick={() => go(c)} />)}</div>
           : <><Empty icon="trophy" title="No club yet">Big ones and small ones in every city. You can have one in each country and sport.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See the clubs</button></>}
       </section>}
-      {tab === "buy" && <ToTakeOver />}
+      {tab === "buy" && <ToTakeOver at={at} />}
     </PlaceFrame>
   );
 }
@@ -71,17 +72,17 @@ function ClubCard({ c, onClick }: { c: Club; onClick: () => void }) {
   );
 }
 
-function ToTakeOver() {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), city: CityId = useApp((s) => s.viewCity) ?? game.startCity, [where, setWhere] = useState<"all" | "here">("all"), money = groupMoney(game);
+function ToTakeOver({ at }: { at?: At }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), city: CityId = useApp((s) => s.viewCity) ?? game.startCity, [where, setWhere] = useState<"all" | "here" | "sport">(at ? "sport" : "all"), money = groupMoney(game);
   const all = useMemo(() => clubs(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).map((c) => { const f = clubForecast(game, c); return { c, f, back: years(f.total + f.fix, f.later), foe: sameLeague(game, c), low: (leagueOf(c).div ?? 1) > 1 }; }).sort((a, b) => a.back - b.back), [game]);
-  const list = all.filter((x) => where === "all" || x.c.city === city), free = list.filter((x) => !x.foe), wants = free.filter((x) => x.c.eager !== undefined && !x.low), rest = free.filter((x) => x.c.eager === undefined && !x.low), low = free.filter((x) => x.low).sort((a, b) => clubAsk(game, a.c) - clubAsk(game, b.c)), shut = list.filter((x) => x.foe);
+  const list = all.filter((x) => where === "all" || (where === "sport" ? x.c.city === at!.city && x.c.sport === at!.sport : x.c.city === (at?.city ?? city))), free = list.filter((x) => !x.foe), wants = free.filter((x) => x.c.eager !== undefined && !x.low), rest = free.filter((x) => x.c.eager === undefined && !x.low), low = free.filter((x) => x.low).sort((a, b) => clubAsk(game, a.c) - clubAsk(game, b.c)), shut = list.filter((x) => x.foe);
   const row = ({ c, f, foe }: (typeof all)[number]) => { const ask = clubAsk(game, c); return (
     <button key={c.id} className="line sp-row" onClick={() => open({ kind: "club", clubId: c.id })}><Crest name={c.name} color={c.color} />
       <span className="grow"><b>{c.name}</b><small className="muted">{foe ? `Can meet ${foe.name}` : `${CITIES[c.city].name} · ${SPORTS[c.sport].label}, ${DIVISION[leagueOf(c).div ?? 1] || nth(c.place)}`}</small></span>
       <span className="right"><b className={ask > money ? "muted" : ""}>{usdShort(ask)}</b><small className="muted">{usdShort(f.later)} a week</small></span></button>); };
   return (
     <section className="stack">
-      {game.cities.length > 1 && <Seg<"all" | "here"> value={where} onPick={setWhere} options={[["all", "All your cities"], ["here", CITIES[city].name]]} />}
+      {(at || game.cities.length > 1) && <Seg<"all" | "here" | "sport"> value={where} onPick={setWhere} options={[...(at ? [["sport", `${SPORTS[at.sport].label} here`] as ["sport", string]] : []), ["here", CITIES[at?.city ?? city].name], ["all", "All your cities"]]} />}
       {wants.length > 0 && <><h3>Owners who want to sell</h3><div className="card lines">{wants.map(row)}</div></>}
       {low.length > 0 && <><h3>Small clubs that can go up</h3><div className="card lines">{low.map(row)}</div><p className="tiny muted">Cheap, and in a lower division. End at the top and you play one division higher next season, with much more money.</p></>}
       {rest.length > 0 && <><h3>Only for a higher price</h3><div className="card lines">{rest.map(row)}</div></>}

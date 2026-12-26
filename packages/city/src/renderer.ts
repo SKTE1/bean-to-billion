@@ -183,13 +183,13 @@ export class CityRenderer {
     shoreChunk(b, c.plan, st, c.tile);
     for (const l of c.lots) {
       const o = this.byLot.get(l.id);
-      if (o || l.site) {
+      if (o || l.site || l.arena !== undefined) {
         b.push().move(l.x, CURB, l.z).turn((l.face * Math.PI) / 2);
         const w = l.face % 2 ? l.d : l.w, d = l.face % 2 ? l.w : l.d;
         b.top = 0;
         if (o) drawModel(b, o.model, { w, d, seed: l.seed, style: st, floors: o.floors, look: o.look, accent: o.accent, progress: o.progress });
-        else drawModel(b, l.site!, { w, d, seed: l.seed, style: st });
-        this.tops.set(o ? o.id : l.site!, b.top);
+        else drawModel(b, l.site ?? "stadium", { w, d, seed: l.seed, style: st });
+        this.tops.set(o ? o.id : l.site ?? l.id, b.top);
         b.pop();
       } else filler(b, l, st);
     }
