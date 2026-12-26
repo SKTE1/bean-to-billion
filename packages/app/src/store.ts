@@ -28,6 +28,8 @@ export type Place =
   | { kind: "sports" }
   | { kind: "club"; clubId: string }
   | { kind: "chain"; chainId: string }
+  | { kind: "label"; labelId: string }
+  | { kind: "newLabel" }
   | { kind: "ai" }
   | { kind: "building"; buildingId: string }
   | { kind: "buildingListing"; listingId: string }

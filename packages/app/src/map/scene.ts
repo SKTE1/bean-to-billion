@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, monumentsIn, myChains, myClubs, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
+import { labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, monumentsIn, myChains, myClubs, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -92,7 +92,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
     { kind: "buy", icon: "tag", name: money(l.price), note: `${KINDS[l.kind].label}, ${many(l.floors, "floor")}`, place: { kind: "buildingListing", listingId: l.id } });
   for (const c of myClubs(game)) if (c.city === city) put({ id: c.id, lot: c.lot, model: "stadium", accent: c.color, look: SPORTS[c.sport].indoor ? "hall" : undefined, floors: Math.max(2, Math.min(6, Math.round(1.5 + c.seats / 12_000))) },
     { kind: "mine", icon: BALL[c.sport], name: c.name, place: { kind: "club", clubId: c.id }, ...result(c.history.at(-1)?.profit) });
-  for (const c of myChains(game)) if (c.city === city) put({ id: c.id, lot: c.lot, model: "stores", accent: CHAIN_LOOK[c.kind].color, floors: 4 },
+  for (const c of myChains(game)) if (c.city === city) put({ id: c.id, lot: c.lot, model: "stores", accent: labelOf(game, c.label)?.color ?? CHAIN_LOOK[c.kind].color, floors: 4 },
     { kind: "mine", icon: CHAIN_LOOK[c.kind].icon, name: c.name, badge: bleeding(c.history) ? 1 : undefined, place: { kind: "chain", chainId: c.id }, ...result(c.history.at(-1)?.profit) });
   for (const l of game.brokers?.hotels ?? []) if (l.city === city) put({ id: l.id, lot: l.lot, model: "hotel", look: `${l.stars}`, floors: l.floors },
     { kind: "buy", icon: "hotel", name: money(l.price), note: `${l.name}, ${many(l.rooms, "room")}`, place: { kind: "hotelListing", listingId: l.id } });
@@ -120,7 +120,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   if (seat) site("property", { icon: "property", own: !!game.property || undefined, badge: bids("property") || undefined, name: game.property ? "Properties" : "Property", place: { kind: "property" } });
   if (seat) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
   if (seat) site("sports", { icon: "trophy", own: !!game.sportGroup || undefined, badge: bids("sports") || undefined, name: "Sports", place: { kind: "sports" } });
-  if (seat) site("stores", { icon: "cart", own: !!game.storeGroup || undefined, badge: bids("stores") || undefined, name: "Stores", place: { kind: "stores" } });
+  if (seat) site("stores", { icon: "cart", own: !!game.storeGroup || undefined, badge: bids("stores") + labels(game).filter((l) => l.ask).length || undefined, name: "Stores", place: { kind: "stores" } });
   if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
   if (seat) site("law", { icon: "law", badge: suitsToAnswer(game).length + casesToAnswer(game).length || undefined, name: "Law", place: { kind: "law" } });
   // The roastery stays where you built it. When the head office moved on, the second factory stands there.
@@ -170,7 +170,7 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "dining": return site("dining", hq);
     case "property": return site("property", hq);
     case "hotels": return site("hotels", hq);
-    case "stores": return site("stores", hq);
+    case "stores": case "label": case "newLabel": return site("stores", hq);
     case "sports": return site("sports", hq);
     case "club": return lot(place.clubId, game.clubs?.[place.clubId]?.since !== undefined ? game.clubs[place.clubId] : undefined) ?? site("sports", hq);
     case "chain": return lot(place.chainId, game.chains?.[place.chainId]?.since !== undefined ? game.chains[place.chainId] : undefined) ?? site("stores", hq);

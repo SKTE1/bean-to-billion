@@ -1,5 +1,6 @@
 import { ClubPlace, SportsPlace } from "../places/SportsPlace";
 import { ChainPlace, StoresPlace } from "../places/StoresPlace";
+import { LabelPlace, NewLabelPlace } from "../places/LabelPlace";
 import { HotelListingPlace, PackagePlace } from "../places/ForSale";
 import { MoneySheet } from "../components/MoneySheet";
 import { Component, createRef, useEffect, useState, type ReactNode } from "react";
@@ -129,6 +130,8 @@ function PlaceView({ place }: { place: Place }) {
     case "club": return <ClubPlace clubId={place.clubId} />;
     case "stores": return <StoresPlace />;
     case "chain": return <ChainPlace chainId={place.chainId} />;
+    case "label": return <LabelPlace key={place.labelId} labelId={place.labelId} />;
+    case "newLabel": return <NewLabelPlace />;
     case "package": return <PackagePlace packId={place.packId} />;
     case "restaurant": return <RestaurantPlace restaurantId={place.restaurantId} />;
     case "newRestaurant": return <NewRestaurantPlace listingId={place.listingId} />;

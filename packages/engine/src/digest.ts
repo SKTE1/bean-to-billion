@@ -1,3 +1,4 @@
+import { askText, labels } from "./labels";
 import type { Cents } from "./money";
 import { SPORTS, leagueOf, myClubs, seasonWeek } from "./clubs";
 import { myChains } from "./stores";
@@ -37,7 +38,7 @@ export interface WeekDigest {
 
 /** Which page of the game shows more. */
 export type DigestLink =
-  | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "club"; clubId: string }
+  | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "label"; labelId: string } | { kind: "club"; clubId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
   | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
@@ -273,9 +274,10 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (left !== null) add(w + left, "trophy", `The season of ${x.name} starts`, leagueOf(x).name, link);
     else if (x.season) add(w + S.weeks - x.season.played - 1, "trophy", `Last match of ${x.name}`, `The ${leagueOf(x).name} ends`, link);
   }
+  for (const l of labels(s)) if (l.ask) add(l.ask.until, "cart", `${l.name}: ${askText(s, l, l.ask).title.toLowerCase()}`, "Last week to decide", { needsYou: true, link: { kind: "label", labelId: l.id } });
   for (const x of myChains(s)) {
     if (x.refit) add(done(x.refit.weeksLeft), "brush", `${x.name} looks new`, `${x.stores} stores in ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
-    if (x.opening) add(done(x.opening.weeksLeft), "cart", `${x.name} opens ${x.opening.stores} stores`, `In ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
+    if (x.opening) add(done(x.opening.weeksLeft), "cart", `${x.name} opens ${x.opening.stores === 1 ? "a store" : `${x.opening.stores} stores`}`, `In ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
   }
   for (const x of Object.values(s.hotels ?? {})) if (x.works) add(done(x.works.weeksLeft), "hotel", x.status === "building" ? `${x.name} opens` : `${x.name}: ${x.works.what.toLowerCase()} ready`, `Building work in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "hotel", hotelId: x.id } });
   for (const x of Object.values(s.buildings ?? {})) {

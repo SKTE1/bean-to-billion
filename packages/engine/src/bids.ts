@@ -6,7 +6,7 @@ import { diningValue } from "./restaurant";
 import { propertyValue } from "./property";
 import { hotelsValue } from "./hotel";
 import { payTaxNow, taxOnGain } from "./finance";
-import { myChains, storesValue } from "./stores";
+import { myChains, releaseChain, storesValue } from "./stores";
 import { leave, myClubs, sportsValue } from "./clubs";
 import type { Entity, GameState, GroupSector, NewsItem, Story } from "./types";
 
@@ -146,7 +146,7 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
   }
   if (bid.kind === "hotels") { s.hotelGroup = undefined; s.hotels = {}; }
   if (bid.kind === "sports") { for (const c of myClubs(s)) leave(c); s.sportGroup = undefined; }
-  if (bid.kind === "stores") { s.storeGroup = undefined; for (const c of myChains(s)) { delete c.since; delete c.paid; c.history = []; } }
+  if (bid.kind === "stores") { s.storeGroup = undefined; for (const c of myChains(s)) releaseChain(s, c); }
   s.bids = s.bids!.filter((b) => b.kind !== bid.kind);
   if (s.onSale) delete s.onSale[bid.kind];
   s.sold = [...(s.sold ?? []), { kind: bid.kind, name: e.name, buyer: bid.buyer, price: bid.price, week: s.week }];

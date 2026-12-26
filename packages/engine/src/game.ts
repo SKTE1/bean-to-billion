@@ -1,5 +1,6 @@
 import { copyState } from "./copy";
 import { applyClubs, ensureClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
+import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
 import { buyHotel, buyPackage, tickBrokers } from "./brokers";
 import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
@@ -682,6 +683,11 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
     case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "buyStar": case "sellStar": case "hireChair": case "fireChair": {
       const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
+      if (err) warn(err);
+      return;
+    }
+    case "startLabel": case "setFormula": case "setLabel": case "openLabel": case "askCity": case "hireCeo": case "fireCeo": case "answerLabel": case "convertChain": case "stopLabel": {
+      const err = applyLabels(state, d, (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;
     }

@@ -42,6 +42,7 @@ try {
     // One of every state: land, going up, open.
     const oneEach = (x) => flat(x).filter((y, i, l) => l.findIndex((z) => z.status === y.status) === i);
     add("restaurant", "restaurantId", oneEach(s.restaurants)); add("hotel", "hotelId", oneEach(s.hotels)); add("building", "buildingId", oneEach(s.buildings));
+    add("label", "labelId", s.storeGroup?.labels ?? []); if (s.storeGroup) out.push({ kind: "newLabel" });
     const ch = Object.values(s.chains ?? {}); add("chain", "chainId", [ch.find((x) => x.since !== undefined), ch.find((x) => x.since === undefined && s.cities.includes(x.city))]);
     const cl = Object.values(s.clubs ?? {}); add("club", "clubId", [cl.find((x) => x.since !== undefined), cl.find((x) => x.since === undefined && s.cities.includes(x.city))]);
     // For sale: a loose hotel, one out of a package, and a package of each kind.

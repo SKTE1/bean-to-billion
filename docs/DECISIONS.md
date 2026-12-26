@@ -534,6 +534,21 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.48.0 — A chain of your own: you think it up, a CEO makes it big
+
+- **Why.** Taking over chains was buying a number and waiting. Now the first question is "what kind of store would people love?", and the answer is yours (`labels.ts`).
+- **Think up a store.** What it sells, where it starts, the name, the colour, the look, the shelves, the service and the prices. The drawing of the front (`StoreFront.tsx`) changes with every choice: wood, glass or marble, full or chosen shelves, a clerk, an expert or baskets, SALE or a crown.
+- **The test comes first.** Every city likes other things (`taste`), and nobody tells you beforehand. In the first weeks shoppers say what they love and miss, one thing after the other. Changing costs little with one store and a lot with fifty. A store nobody likes loses money.
+- **Then a CEO.** Alone you can watch three stores. A CEO opens the rest, with a way of their own (grows, watches quality, watches money), in the cities you allow, at your pace, with the money you give. They never spend more than that and never borrow.
+- **Growing fast costs quality**, in every store at once, and quality is sales. It comes back slowly.
+- **Eight questions** come up now and then: a price war, empty shops, a famous face, staff who want better pay, a city that changes its mind. Every answer shows its price. Say nothing for four weeks and the CEO decides in their own way.
+- **Taking over still has a point.** A chain you took over can become part of your own. In a city that likes your store it earns far more, in one that doesn't it earns less; the page says which, a year ahead.
+- **One chain of your own per kind.** Three in total: enough to compare, not enough to repeat.
+- **A store company can start at a worth of $10M** (was $50M): a first store costs $0.7M to $9.5M, a whole chain $30M or more.
+- **Measured** with a player who listens to shoppers, hires the best CEO and allows every city. A company worth $356M was worth 9% less after two years than one that did nothing, and 13% more after three and a half ($1,785M against $1,573M); a second try gave 5% and 17% more. A company worth $97M: the same after two years, 8% more after three. With the same city, CEO and money, a middling store earned about 60% of what a good one did after three years, from half to two thirds as many stores. Rebuilding a chain of 32 stores in a city that fits: $199K a week before, $412K a year later.
+- **Two mistakes found by measuring.** A supermarket of your own never paid back within eight years, so no CEO ever opened a second one: it is now a smaller, cheaper shop. And a young name was sold for almost twice what was put in: a name without a past now brings 30% less.
+- **Not done:** clothing with trends (asked for as "maybe later"), and the growth officer does not suggest chains of your own.
+
 ## v0.47.0 — Sports clubs: take one over, and let a chair run it
 
 - **Three clubs in every city, in the sports people love there.** Two football clubs and a basketball or rugby club in Europe, basketball, American football and baseball in the US, baseball, football and basketball in Osaka, cricket in Dubai, Australian football, rugby and cricket in Sydney. All clubs, rivals and competitions are made up (`clubs.ts`).

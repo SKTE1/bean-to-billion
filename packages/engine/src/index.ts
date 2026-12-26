@@ -50,6 +50,7 @@ export * from "./property";
 export * from "./hotel";
 export * from "./sisters";
 export * from "./stores";
+export * from "./labels";
 export * from "./clubs";
 export * from "./brokers";
 export * from "./ai";

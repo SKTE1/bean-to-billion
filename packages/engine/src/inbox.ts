@@ -12,6 +12,7 @@ import { covenantAtRisk } from "./execDuties";
 import { covenantLimit, leverageRatio } from "./credit";
 import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
+import { askText, labels } from "./labels";
 import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
 import { waitsForYou } from "./boards";
 import { listingWaits } from "./startups";
@@ -22,7 +23,7 @@ export type InboxPriority = "urgent" | "opportunity" | "info";
 
 /** Where tapping an item takes you (mirrors the app's places). */
 export type InboxLink =
-  | { kind: "shop"; shopId: string }
+  | { kind: "shop"; shopId: string } | { kind: "label"; labelId: string }
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
@@ -86,6 +87,8 @@ export function inboxItems(s: GameState): InboxItem[] {
     const x = shelvesShort(s), n = x?.cities.length ?? 0, bigger = (roastUpgrade(s, "size")?.gain ?? 0) > 0;
     if (x) out.push({ id: "shelves", priority: "urgent", icon: "🛒", title: n > 1 ? `Too little coffee for ${n} supermarkets` : `Half-empty shelves at ${SUPERMARKETS[x.cities[0]!].name}`, text: `${n > 1 ? "The first stop" : "They stop"} in ${x.weeks} week${x.weeks === 1 ? "" : "s"}. ${bigger ? "A bigger roastery can fill them." : "Your roastery is full: keep the ones that pay best."}`, link: { kind: "office", dept: "supply" } });
   }
+  // Something came up at a chain of your own.
+  for (const l of labels(s)) if (l.ask) { const t = askText(s, l, l.ask), left = l.ask.until - s.week; out.push({ id: `ask:${l.id}`, priority: "urgent", icon: "🛍️", title: `${l.name}: ${t.title}`, text: `${t.text} ${left <= 1 ? "Decide this week" : `Decide within ${left} weeks`}${l.ceo ? ", or your CEO does." : "."}`, link: { kind: "label", labelId: l.id } }); }
   // Someone wants to buy one of your companies: the page of that company has the buttons.
   for (const k of GROUP_KINDS) {
     const bids = bidsFor(s, k), e = s.entities[groupCompanyId(s, k) ?? ""], left = Math.max(0, Math.min(...bids.map((b) => b.expires)) - s.week);
