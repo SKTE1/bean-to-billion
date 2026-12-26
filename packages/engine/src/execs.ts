@@ -77,6 +77,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
     duties: [
       "Votes at every meeting where you have a seat, the week it opens",
       "Picks what your shares gain by most, and counts which votes can be won",
+      "Buys shares at the startup hub if you ask for it, after your funds",
       "Answers buyers: sells when the offer beats keeping it, asks for more when it can",
       "Leaves the board of your own company to you",
     ],

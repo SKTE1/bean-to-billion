@@ -1,8 +1,11 @@
 import type { CompanyBoard } from "./boards";
 import { listedEffect, priceIn, yourShares, type ListedCo } from "./exchange";
-import { STAGES, bump, roundBar, runwayWeeks, score, stakeIn, startupEffect, startupValue, type Startup } from "./startups";
+import { groupMoney, managersPay } from "./groupCash";
+import { Rng } from "./rng";
+import { STAGES, bump, investInStartup, packageNow, packagesLeft, roundBar, runwayWeeks, score, stakeIn, startupEffect, startupValue, startupsForSale, type Startup } from "./startups";
 import type { BoardDecision, Tag } from "./boards";
-import type { GameState } from "./types";
+import type { Cents } from "./money";
+import type { GameState, NewsItem } from "./types";
 
 /**
  * The board representative sits in for you at every startup and listed company where you have a seat,
@@ -59,4 +62,51 @@ export function yourPart(s: GameState, companyId: string): number {
   const st = s.startups?.[companyId], lc = s.exchange?.companies[companyId];
   if (st) return st.status === "active" ? Math.round(startupValue(st) * stakeIn(st, s.holdingId)) : 0;
   return lc ? yourShares(s, lc) * lc.price : 0;
+}
+
+// ───────────────────────── Buying shares for you ─────────────────────────
+
+/** What the representative buys at the startup hub: nothing, what looks best to them, or everything that is for sale. */
+export type RepBuys = "none" | "best" | "all";
+export interface RepBuy { week: number; startupId: string; name: string; /** Part of the company. */ part: number; cost: Cents }
+/** The most of your balance that may go into startups in four weeks. */
+export const REP_SHARES = [0.05, 0.1, 0.2] as const;
+const REP_WEEKS = 4, LEAST: Cents = 25_000_00;
+
+/** Your order for the representative: nothing as long as nobody sits in the chair. */
+export const repBuying = (s: GameState): RepBuys => (s.executives?.rep ? s.execPolicy?.repBuys ?? "none" : "none");
+export const repShare = (s: GameState): number => s.execPolicy?.repShare ?? 0.1;
+/** What the representative may still spend: a part of your balance every four weeks. */
+export function repRoom(s: GameState): Cents {
+  const spent = (s.hub?.repBuys ?? []).filter((x) => x.week > s.week - REP_WEEKS).reduce((a, x) => a + x.cost, 0);
+  return Math.max(0, Math.round((groupMoney(s) + spent) * repShare(s)) - spent);
+}
+/** How good a startup looks to the representative, next to what investors want to see: 0 is just enough. Somebody better is wrong less often. */
+export function repLikes(s: GameState, st: Startup): number {
+  const off = Rng.fromSeed(s.seed, `rep:${st.id}:${st.round?.stage ?? st.stage}`).normal(0, 14 * (1 - (s.executives?.rep?.skill ?? 0)));
+  return score(st) + off - roundBar(st.round?.stage ?? st.stage);
+}
+/** From here on a startup is promising: its round fills, and there is something to spare. */
+const PROMISING = 3;
+/** Looked at it, and leaves it to you. */
+export const repPasses = (s: GameState, st: Startup): boolean => repBuying(s) === "best" && repLikes(s, st) < PROMISING;
+const inShort = (c: Cents) => (c >= 1e11 ? `$${(c / 1e11).toFixed(1)}B` : c >= 1e8 ? `$${(c / 1e8).toFixed(1)}M` : `$${Math.round(c / 1e5)}K`);
+
+/** Every week, after your funds had the first pick: buys what you asked for, best first, and only with money you have. */
+export function repInvests(s: GameState, say: (t: string, tone: NewsItem["tone"]) => void): void {
+  const e = s.executives?.rep, how = repBuying(s), main = s.entities[s.mainCompanyId]!;
+  if (!e || !s.hub || how === "none") return;
+  const list = startupsForSale(s).map((st) => ({ st, x: repLikes(s, st) })).filter((o) => how === "all" || o.x >= PROMISING).sort((a, b) => b.x - a.x);
+  let room = repRoom(s);
+  for (const { st } of list) for (const pct of packagesLeft(st).sort((a, b) => b - a)) {
+    const cost = packageNow(st.round!, pct), before = stakeIn(st, s.holdingId);
+    if (cost < LEAST || cost > room || !managersPay(s, main, cost)) continue;
+    if (investInStartup(s, st.id, { kind: "package", pct }, () => {})) continue;
+    room -= cost;
+    const part = stakeIn(st, s.holdingId) - before, same = s.hub.repBuys?.find((x) => x.week === s.week && x.startupId === st.id);
+    if (same) { same.cost += cost; same.part += part; }
+    else s.hub.repBuys = [{ week: s.week, startupId: st.id, name: st.name, part, cost }, ...(s.hub.repBuys ?? [])].slice(0, 60);
+  }
+  const now = (s.hub.repBuys ?? []).filter((x) => x.week === s.week), sum = now.reduce((a, x) => a + x.cost, 0);
+  if (now.length) say(`🚀 ${e.name} buys shares for you: ${now.map((x) => x.name).slice(0, 3).join(", ")}${now.length > 3 ? ` and ${now.length - 3} more` : ""}, for ${inShort(sum)}.`, "neutral");
 }

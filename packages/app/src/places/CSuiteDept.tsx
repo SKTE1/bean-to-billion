@@ -2,6 +2,7 @@ import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, execLevel, execLocked, execPayroll, valuation, type ExecCandidate, type ExecRole } from "@b2b/engine";
 import { useApp } from "../store";
+import { RepBuys } from "../components/RepBuys";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
@@ -31,6 +32,7 @@ export function CSuiteDept() {
 
       <Section title={info.title} note={boss ? `since week ${boss.hiredWeek + 1}` : undefined} i={1}>
         {boss && <Boss role={role} />}
+        {boss && role === "rep" && <RepBuys list={5} />}
         {!boss && !locked && <Shortlist list={game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill)} role={role} />}
         <div className="wr-card of-duties"><h4>{boss ? "Off your desk" : info.does}</h4>{info.duties.map((d) => <p key={d}><Icon name="check" size={16} />{d}</p>)}</div>
       </Section>

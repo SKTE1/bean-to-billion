@@ -1,7 +1,7 @@
 import { HotelsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
 import { useMemo, useState } from "react";
-import { groupMoney } from "@b2b/engine";
+import { careOf, groupMoney, worthDoing } from "@b2b/engine";
 import {
   CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, bestHotel, facilityCost, hotelCo, hotelDemand, buildBankBlocked, buildPay, hotelDesignCost, hotelForecast, isHotelLand,
   hotelGmsFor, hotelQuality, hotelWhoDoes, hotels, hotelsBlocked, hotelsValue, recommendedHotelStaff, valuation, weekToDate, weeklyHotelStaffCost,
@@ -30,7 +30,7 @@ type OTab = "mine" | "buy" | "money";
 export function HotelsPlace() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const city: CityId = useApp((s) => s.viewCity) ?? game.startCity, [tab, setTab] = useState<OTab>("mine");
-  const e = hotelCo(game);
+  const e = hotelCo(game), jobs = useMemo(() => worthDoing(game, "hotels"), [game]);
   if (!e) {
     const value = valuation(game).equity;
     return (
@@ -53,6 +53,7 @@ export function HotelsPlace() {
     !!alone && !game.executives?.chro && { icon: "suit", tone: "blue", title: `${alone.name} has no manager`, sub: "You set prices and staff yourself", go: () => go(alone) },
     bankAlert(game, "hotels", (hotelId) => open({ kind: "hotel", hotelId })),
     !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
+    !careOf(game, "hotels").boss && jobs.length >= 3 && { icon: "hammer", tone: "green", title: `${jobs.length} upgrades pay for themselves`, sub: `Together ${usdShort(jobs.reduce((a, u) => a + u.gain, 0))} a week more. Let somebody do it`, go: () => setTab("money") },
     !!work && work !== stopped && { icon: "crane", tone: "blue", title: work.status === "building" ? `${work.name} is being built` : `${work.name} gets something new`, sub: `${work.status === "building" ? `${work.rooms} rooms, ${STARS[work.stars].label}` : work.works!.what}, ready in ${plural(work.works!.weeksLeft, "week")}`, go: () => go(work) },
   ];
   return (

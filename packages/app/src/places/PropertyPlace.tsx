@@ -1,7 +1,7 @@
 import { BuildingsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
 import { useMemo, useState } from "react";
-import { groupMoney } from "@b2b/engine";
+import { careOf, groupMoney, worthDoing } from "@b2b/engine";
 import {
   CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, bestDesign, buildBankBlocked, buildPay, designCost, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
@@ -35,7 +35,7 @@ type OTab = "mine" | "buy" | "money";
 export function PropertyPlace() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const city: CityId = useApp((s) => s.viewCity) ?? game.startCity, [tab, setTab] = useState<OTab>("mine"), [loan, setLoan] = useState(0);
-  const e = propertyCo(game);
+  const e = propertyCo(game), jobs = useMemo(() => worthDoing(game, "property"), [game]);
   if (!e) {
     const value = valuation(game).equity;
     return (
@@ -58,6 +58,7 @@ export function PropertyPlace() {
     !!empty && { icon: "door", tone: "gold", title: `${empty.name} is ${pct(1 - empty.occupancy)} empty`, sub: "Look at the rent", go: () => go(empty) },
     bankAlert(game, "buildings", (buildingId) => open({ kind: "building", buildingId })),
     !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
+    !careOf(game, "property").boss && jobs.length >= 3 && { icon: "hammer", tone: "green", title: `${jobs.length} upgrades pay for themselves`, sub: `Together ${usdShort(jobs.reduce((a, u) => a + u.gain, 0))} a week more. Let somebody do it`, go: () => document.getElementById("care")?.scrollIntoView({ behavior: "smooth", block: "center" }) },
     busy.length === 1 && { icon: "hammer", tone: "blue", title: `${busy[0]!.name} is being renovated`, sub: `${worksWhat(busy[0]!)}, ready in ${plural(busy[0]!.works!.weeksLeft, "week")}`, go: () => go(busy[0]!) },
     busy.length > 1 && { icon: "hammer", tone: "blue", title: `${busy.length} buildings are being renovated`, sub: `The first is ready in ${plural(busy[0]!.works!.weeksLeft, "week")}: ${busy[0]!.name}`, go: () => go(busy[0]!) },
     !!next && { icon: "crane", tone: "gold", title: `${next.name} is being built`, sub: `Ready in ${plural(next.works!.weeksLeft, "week")}`, go: () => go(next) },
@@ -74,7 +75,7 @@ export function PropertyPlace() {
             sub={<>{`${CITIES[b.city].name} · ${b.status === "land" ? `${m2(b.landM2)} of land` : b.status === "building" ? b.works?.paused ? "builders stopped" : `ready in ${plural(b.works?.weeksLeft ?? 0, "week")}` : b.status === "premises" ? "you are the tenant" : `${pct(b.occupancy)} let`}`}{b.works && b.status !== "building" && <Works word="Renovation" weeksLeft={b.works.weeksLeft} paused={b.works.paused} />}</>}
             right={usdShort(buildingValue(game, b))} note={h ? `${usdShort(h.noi)} a week` : undefined} noteTone={h ? goodBad(h.noi) : undefined} />); })}</div>
           : <><Empty icon="building" title="Nothing yet">Buy a plot to build on, or a building with tenants in it.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See what is for sale</button></>}
-        {let_.some((b) => b.kind !== "retail") && <CareCard of="property" />}
+        {let_.some((b) => b.kind !== "retail") && <div id="care"><CareCard of="property" /></div>}
         <OwnedSights />
       </section>}
       {tab === "buy" && <section className="stack">

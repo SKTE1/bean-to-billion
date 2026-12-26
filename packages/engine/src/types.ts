@@ -706,7 +706,7 @@ export interface GameState {
   /** Share of revenue the CMO spends on marketing. */
   cmoBudgetPct: number;
   /** Your instructions to the C-suite. */
-  execPolicy: { /** The CFO pays credit and loans back early, and leaves four weeks of costs. Off unless you ask: it is your balance. */ cfoRepay?: boolean; /** The CFO draws credit when the balance falls below zero. Off unless you ask. */ cfoBorrow?: boolean; /** The board representative brings the sale of a whole startup to you first. */ repAsks?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
+  execPolicy: { /** The CFO pays credit and loans back early, and leaves four weeks of costs. Off unless you ask: it is your balance. */ cfoRepay?: boolean; /** The CFO draws credit when the balance falls below zero. Off unless you ask. */ cfoBorrow?: boolean; /** The board representative brings the sale of a whole startup to you first. */ repAsks?: boolean; /** What the board representative buys at the startup hub, and the part of your balance that may go there in four weeks. */ repBuys?: import("./rep").RepBuys; repShare?: number; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
   ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; dividendsPaid: Cents };
   /** Board per company with outside shareholders (your own company always has one). */
@@ -941,7 +941,7 @@ export type Decision =
   | { type: "upgradeRoastery"; track: RoastTrack }
   | { type: "buyPlantation"; offerId: string }
   | { type: "sellPlantation"; farmId: string }
-  | { type: "setExecPolicy"; cfoRepay?: boolean; cfoBorrow?: boolean; repAsks?: boolean; cooBudgetQuarter?: Cents };
+  | { type: "setExecPolicy"; cfoRepay?: boolean; cfoBorrow?: boolean; repAsks?: boolean; repBuys?: import("./rep").RepBuys; repShare?: number; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
   label: string;

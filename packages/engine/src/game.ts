@@ -48,6 +48,7 @@ import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups, setListing } from "./startups";
+import { REP_SHARES, repInvests } from "./rep";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
 import { ORIGINS, buyPlantation, runFarms, sellPlantation, sortOldBeans, tickFarmMarket } from "./farms";
@@ -766,6 +767,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (d.cfoRepay !== undefined) state.execPolicy.cfoRepay = d.cfoRepay;
       if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
       if (d.repAsks !== undefined) state.execPolicy.repAsks = d.repAsks;
+      if (d.repBuys !== undefined) state.execPolicy.repBuys = d.repBuys;
+      if (d.repShare !== undefined && REP_SHARES.some((x) => x === d.repShare)) state.execPolicy.repShare = d.repShare;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
       return;
     }
@@ -1130,6 +1133,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runGroup(state, (t, tone, x) => news(t, tone, x));
   runFunds(state, (t, tone, x) => news(t, tone, x));
   runBoards(state, (t, tone, x) => news(t, tone, x));
+  // Your funds had the first pick; then the board representative buys for you.
+  repInvests(state, (t, tone) => news(t, tone));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
   tickParty(state, news);
