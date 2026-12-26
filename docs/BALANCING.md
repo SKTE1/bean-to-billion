@@ -158,3 +158,16 @@ Measured on a test game with 129 restaurants (30 bistros in one district) and 12
 | follow the advice (66 restaurants, 5 cafés closed) | 63 | $1,284K | $485K |
 
 `ordinaryProfit` against what the restaurants really earned: within 12% each time. After a year of saying yes to every café and restaurant plan of the new advisor (three test games, 48 places opened) `tooMany` finds nothing to close.
+
+## What people leave on the balance, and the store boss (v0.48.3, 2026-12-26)
+
+A big group with a lab of 100,000 chips, its balance held at about $39M for 65 weeks (`poor`):
+
+| | researchers | best model | weeks a model waited for money | lowest balance |
+|---|---|---|---|---|
+| four weeks of costs always | 19 to 19 | 95.1 to 95.1 | 66 | $41M |
+| depends on the surplus | 19 to 37 | 95.1 to 113.5 | 0 | $43M |
+
+With $15M the balance never went below $12M in a group that loses a little, which still keeps the full four weeks. A small company (worth $97M) plays 60 weeks exactly the same.
+
+The boss of a home chain in Dubai with 13 stores, two years, balance $39M at the start: before, new stores in weeks 14, 34 and 55; now in weeks 4, 18 and 32. Both end with 17 stores and $503K a week (without building: 13 stores and $417K).

@@ -1,17 +1,17 @@
 import { useMemo, useState } from "react";
 import {
-  CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownMarket,
-  priceCare, roomFor, storeBosses, storeCo, storesBlocked, storesValue, valuation, wiseOpen, type Boss, type ChainKind, type ChainPrice, type CityId, type StoreChain, type StorePurse,
+  CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownMarket,
+  priceCare, roomFor, storeBosses, storeCo, storesBlocked, storesValue, valuation, wiseOpen, type Boss, type ChainKind, type ChainPrice, type CityId, type StoreChain,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Convert, LabelPlace, OwnCard } from "./LabelPlace";
 import { SaleCard, SoldNote } from "../components/BidsCard";
-import { Stepper } from "../components/ShopCards";
+import { Stepper, Toggle } from "../components/ShopCards";
 import { pct } from "../lib/format";
 import { LineChart } from "../ui/LineChart";
 import type { Tone } from "../ui/Icon";
-import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, StartCompany, Tabs, Works, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
+import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, Setting, StartCompany, Tabs, Works, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
 
 export const CHAIN_LOOK: Record<ChainKind, { icon: string; tone: Tone }> = { food: { icon: "cart", tone: "green" }, beauty: { icon: "flask", tone: "rose" }, home: { icon: "sofa", tone: "blue" } };
 const likes = (x: number) => (x >= 0.75 ? ["Love it", "pos"] : x >= 0.58 ? ["Like it", "pos"] : x >= 0.42 ? ["It's all right", "warn-text"] : ["Not really", "neg"]) as [string, string];
@@ -38,7 +38,7 @@ export function StoresPlace() {
   const alerts: (Alert | false)[] = [
     !!loss && { icon: "trend_down", tone: "neg", title: `${loss.name} loses money`, sub: CITIES[loss.city].name, go: () => go(loss) },
     list.length > 0 && !G.boss && { icon: "suit", tone: "blue", title: "Nobody runs the chains you took over", sub: "A boss makes people like them more", go: () => setTab("boss") },
-    !!shabby && (!G.boss || G.purse === "none") && { icon: "brush", tone: "gold", title: `${shabby.name} looks old`, sub: `New stores for ${usdShort(chainRefitCost(shabby))}`, go: () => go(shabby) },
+    !!shabby && !bossBuilds(game) && { icon: "brush", tone: "gold", title: `${shabby.name} looks old`, sub: `New stores for ${usdShort(chainRefitCost(shabby))}`, go: () => go(shabby) },
   ];
   return (
     <PlaceFrame title={e.name} subtitle={everything.length ? `${plural(own.length + list.length, "chain")}, ${plural(everything.reduce((a, c) => a + c.stores, 0), "store")}` : "No chains yet"} icon="cart">
@@ -58,9 +58,12 @@ export function StoresPlace() {
       {tab === "buy" && <ToTakeOver />}
       {tab === "boss" && <section className="stack">
         <BossCard boss={G.boss} role="Runs the chains you took over" does={["Sets the prices for every city", "Builds your own brand", "Keeps the stores fresh and opens more where it pays"]} choices={storeBosses(game)} onHire={(id) => act({ type: "hireStoreBoss", bossId: id })} onFire={() => act({ type: "fireStoreBoss" })} />
-        <div className="card"><Head icon="wallet" tone="gold">May the boss build?</Head>
-          <Seg<StorePurse> value={G.purse} onPick={(purse) => act({ type: "setStorePurse", purse })} options={[["profit", "From the profit"], ["none", "No, I decide"]]} />
-          <p className="tiny muted">{G.purse === "profit" ? "Never more than the stores earned in the past year, and never borrowed." : "You start every refit and every new store yourself."}</p></div>
+        {G.boss && <div className="card"><Head icon="wallet" tone="gold" end={<small className="muted">{usdShort(bossKitty(game))} ready</small>}>Money to build with</Head>
+          <Plan />
+          <Setting title="What the stores earn" sub={G.purse === "profit" ? "Goes into new stores" : "Goes to your group"}><Seg<"y" | "n"> value={G.purse === "profit" ? "y" : "n"} onPick={(v) => act({ type: "setStorePurse", purse: v === "y" ? "profit" : "none" })} options={[["y", "Yes"], ["n", "No"]]} /></Setting>
+          <small className="muted">And every week from your group</small>
+          <Picks<number> cols={3} value={G.extra ?? 0} onPick={(extra) => act({ type: "setStorePurse", purse: G.purse, extra })} options={EXTRAS.map((x) => ({ id: x, label: x ? usdShort(x) : "Nothing" }))} />
+          <p className="tiny muted">{bossBuilds(game) ? `Only stores that pay themselves back in ${GOOD_YEARS} years. The money stays on your balance until a store is built, and nothing is borrowed.` : "You start every new look and every new store yourself."}</p></div>}
       </section>}
     </PlaceFrame>
   );
@@ -101,6 +104,34 @@ function ToTakeOver() {
 
 /** One chain: to take over, or yours to steer. */
 /** New stores for a chain you took over: you choose how many, and see what they bring and how full the city gets. */
+/** What the boss is saving for, or doing now. */
+function Plan({ c }: { c?: StoreChain }) {
+  const game = useApp((s) => s.game)!, p = bossPlan(game, c);
+  if (!p) return null;
+  return (
+    <div className="st-plan">
+      <p className={`small ${p.tone === "pos" ? "pos" : p.tone === "warn" ? "warn-text" : "muted"}`}>{p.text}.</p>
+      {!!p.need && <><div className="st-room" role="img" aria-label={`${usdShort(p.have!)} of ${usdShort(p.need)}`}><i style={{ width: `${Math.min(1, p.have! / p.need) * 100}%` }} /></div><small className="muted">{usdShort(Math.min(p.have!, p.need))} of {usdShort(p.need)}</small></>}
+    </div>
+  );
+}
+
+/** Who opens new stores here: the boss from the profit, or you. You can always build one yourself. */
+function Growing({ c }: { c: StoreChain }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), G = game.storeGroup!, on = bossBuilds(game), [self, setSelf] = useState(false);
+  if (!G.boss) return <OpenMore c={c} />;
+  return (
+    <>
+      <div className="st-more">
+        <Item icon="suit" tone="blue" title={`${G.boss.name.split(" ")[0]} opens new stores`} sub={on ? "From what your stores earn" : "Now you decide about every new store"}><Toggle on={on} onChange={(v) => act({ type: "setStorePurse", purse: v ? "profit" : "none", extra: v ? G.extra : 0 })} /></Item>
+        {on && <Plan c={c} />}
+        {on && !c.opening && <button className="btn small ghost" onClick={() => setSelf(!self)}>{self ? "Never mind" : "Build more yourself"}</button>}
+      </div>
+      {(!on || self || !!c.opening) && <OpenMore c={c} />}
+    </>
+  );
+}
+
 function OpenMore({ c }: { c: StoreChain }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), { best, most } = roomFor(c), left = Math.min(MOST_AT_ONCE, most - c.stores), wise = wiseOpen(game, c), [pick, setPick] = useState<number>();
   if (c.opening) return <Item icon="crane" tone="blue" title={plural(c.opening.stores, "new store")} sub={<Works word="Being built" weeksLeft={c.opening.weeksLeft} />} />;
@@ -159,7 +190,7 @@ export function ChainPlace({ chainId }: { chainId: string }) {
           <p className="tiny muted">Earns more on every sale. Above 30% people miss their usual brands.</p></div>}
         <div className="card lines">
           <Item icon="brush" tone="gold" title={c.refit ? "Getting a new look" : "Make the stores new"} sub={c.refit ? <Works word="Builders at work" weeksLeft={c.refit.weeksLeft} /> : `${usdShort(fix)}, ${CHAIN_REFIT_WEEKS} weeks`}>{!c.refit && <button className="btn small" disabled={fix > money || c.look > 0.93} onClick={() => act({ type: "refitChain", chainId: c.id })}>{c.look > 0.93 ? "Still new" : fix > money ? "Too little money" : "Do it"}</button>}</Item>
-          <OpenMore c={c} />
+          <Growing c={c} />
           {labelFor(game, c.kind) && <Convert l={labelFor(game, c.kind)!} c={c} />}
           {c.kind === "food" && ownMarket(game, c.city) && <Item icon="cup" tone="accent" title="Your coffee on the best shelf" sub={game.supply.shelves?.[c.city] ? "It sells 40% more here, for free" : "Free for you: put it there on the Supply page"} onClick={() => open({ kind: "office", dept: "supply" })} />}
         </div>

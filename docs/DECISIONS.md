@@ -534,6 +534,14 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.48.3 — Your people use the money that is there (2026-12-26)
+
+- **The reserve depends on how the group is doing.** Everyone who works for you (AI chief, COO, CHRO, the people of the restaurants) left four weeks of costs on the balance. For a big group that is about $97M, so with $39M on the balance the AI chief hired nobody and started no model. `peopleLeave` now asks for the full four weeks only when the group loses money. A group that keeps 10% of its costs or more every week (`weeklySurplus`: results of two months, less loans and builders) pays its bills from its sales, and an eighth is enough. In between it slides. A young company counts from its first week, and without two months of results nothing changes. The CFO still keeps the full weeks before paying loans back.
+- **A model waits only for the rent of its chips** (six weeks), not for all costs of the lab: people and chips of your own cost the same without a run.
+- **The page says how much is needed**, not just "too little money".
+- **The boss of the chains you took over has a savings pot, like the CEO of an own chain.** Before, the boss could spend the profit of the past year less all works, also those the player had paid for, so with a chain just bought nothing happened, and the page did not say why. Now the profit of those chains goes into `kitty` every week, the group can add a fixed amount, and a new boss starts with the profit of the past three months. Tired stores come first, then new ones where they pay back soonest, always within `GOOD_YEARS`. The money stays on the balance until a store is built, one plan never takes more than 40% of it, and nothing is borrowed.
+- **On the page of a chain** there is a switch "opens new stores" with a bar: what the boss saves for and how many weeks to go. Building yourself is still possible, behind a button.
+
 ## v0.48.2 — See what your wealth is made of
 
 - **Asked**: "AI lab, hotels and others are not in this list" and "make a split between hotels, restaurants, coffee and so on". The value of all companies did count, but the page showed the whole group as one block called Coffee, and only property and restaurants had a card.

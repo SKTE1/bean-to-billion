@@ -1,5 +1,5 @@
 import { CHIP_LOAN_YEARS, buildBankBlocked, buildPay, openSite, type SiteWorks } from "./buildPay";
-import { START_NEED, groupMoney, groupCovers, mayManagersSpend, safeCash } from "./groupCash";
+import { START_NEED, groupMoney, groupCovers, mayManagersSpend, peopleLeave } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -222,7 +222,7 @@ export const ideasWanted = (a: AiState): number => Math.round(ENOUGH_IDEAS + (MO
 /** Sales a week, over the last month. */
 const recentSales = (a: AiState): Cents => { const h = a.history.slice(-4); return h.reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, h.length); };
 /** The chief spends at most this a week on the team: a part of the sales, and to begin with a small part of the money the group can miss; more for a big fleet. */
-export const teamBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(150_000_00, Math.min(300_000_00 + 1_200_000_00 * fleet(a), (groupMoney(s) - safeCash(s)) / 100), 0.1 * recentSales(a)));
+export const teamBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(150_000_00, Math.min(300_000_00 + 1_200_000_00 * fleet(a), (groupMoney(s) - peopleLeave(s)) / 100), 0.1 * recentSales(a)));
 export const chiefBuilds = (a: AiState): boolean => !!a.scientist && a.chiefTeam !== false;
 
 const SWAP_ROOM = 0.1;
@@ -260,7 +260,7 @@ export function labTeamPlan(s: GameState): { text: string; tone: "pos" | "warn" 
   const a = s.ai; if (!a?.scientist || !chiefBuilds(a)) return null;
   const { level, out, short, room } = teamState(s, a), more = Math.ceil(short / Math.min(0.97, level.usual)), pay = 20_000_00;
   if (!out && short <= 0.5) return { text: ideasWanted(a) >= MOST_IDEAS ? "The team is complete, and nobody better wants to come" : "The team is complete. With more chips there is work for more people", tone: "pos" };
-  if (!mayManagersSpend(s, pay * 12)) return { text: "Hires nobody now: there is too little money on your balance", tone: "warn" };
+  if (!mayManagersSpend(s, pay * 12)) return { text: `Hires again once there is ${fmt(peopleLeave(s) + pay * 12)} on your balance, to pay the bills of the group`, tone: "warn" };
   if (short > 0.5 && room >= pay) return { text: `Looks for ${more} more ${more === 1 ? "person" : "people"}${out ? ", and for someone better than " + out.name : ""}`, tone: "pos" };
   if (!out) return { text: `Wants ${more} more, but the team is at its pay limit. It goes up with your sales and your balance`, tone: "warn" };
   return { text: `Looks for someone better than ${out!.name} (${pts(out!.skill)})`, tone: "pos" };
@@ -487,7 +487,7 @@ const FASTEST_RUN = 10;
  * This brings a lab to a strong model; for the very top the player has to build datacenters.
  */
 export const CHIP_PART = 0.4;
-export const chipBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(170_000_00, Math.min(500_000_00, (groupMoney(s) - safeCash(s)) / 100), CHIP_PART * recentSales(a)));
+export const chipBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(170_000_00, Math.min(500_000_00, (groupMoney(s) - peopleLeave(s)) / 100), CHIP_PART * recentSales(a)));
 /** The chief rents what customers and the next model need, as far as the budget goes, and gives the rest back. */
 function runChips(s: GameState, a: AiState, say: Say): void {
   const sc = a.scientist, m = bestModel(s);
@@ -515,11 +515,16 @@ const fits = (r: RunSize, gpus: number, mine: number) => gpus > 0 && (RUNS[r].gp
 /** The biggest run these chips finish in time that would beat the best model. */
 const biggestRun = (a: AiState, gpus: number, best: number, mine = 0) => { const id = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine) && expectedScore(a, r) > best + 1); return id && { ...RUNS[id], id }; };
 
+/** What a run ties the lab to: the rent of its chips for a while. Chips and people of your own cost the same with or without a run. */
+const runCosts = (a: AiState): Cents => a.gpusRented * GPU_RENT_WEEK * 6;
+
 export interface NextModel {
   /** The biggest model the chips can train now, what it would score, and what it has to beat. */
   size: RunSize; score: number; beat: number;
   /** Why it does not start yet: nothing (it starts next week), not enough money, or it would not be better. */
   waits: "no" | "money" | "ideas";
+  /** What has to be on the balance before it starts. */
+  need?: Cents;
   /** Weeks until the team has ideas enough, if that is within three years. */
   weeks?: number;
   /** The first bigger model that would be better, and the chips of your own it takes. */
@@ -531,7 +536,7 @@ export function nextModel(s: GameState): NextModel | null {
   if (!a || !m || a.training) return null;
   const all = totalGpus(a) - dealGpus(a), mine = Math.max(0, ownGpus(a) - dealGpus(a) - chipNeed(s).customers), gpus = Math.max(mine, Math.floor(all * a.trainShare));
   const size = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine)) ?? "small", score = expectedScore(a, size), beat = m.score, good = (r: RunSize, ideas = a.researchPoints) => expectedScore(a, r, a.focus, ideas) > beat + 1;
-  if (RUN_IDS.some((r) => fits(r, gpus, mine) && good(r))) return { size, score, beat, waits: mayManagersSpend(s, aiWeeklyCosts(s) * 6) ? "no" : "money" };
+  if (RUN_IDS.some((r) => fits(r, gpus, mine) && good(r))) return mayManagersSpend(s, runCosts(a)) ? { size, score, beat, waits: "no" } : { size, score, beat, waits: "money", need: peopleLeave(s) + runCosts(a) };
   const perWeek = researchPerWeek(a), weeks = Array.from({ length: 156 }, (_, i) => i + 1).find((w) => good(size, a.researchPoints + w * perWeek)), next = RUN_IDS.slice(RUN_IDS.indexOf(size) + 1).find((r) => good(r));
   return { size, score, beat, waits: "ideas", weeks, bigger: next && { size: next, chips: chipsFor(next), score: expectedScore(a, next) } };
 }
@@ -560,7 +565,7 @@ function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   if (!a.training) {
     const gpus = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare);
     const size = biggestRun(a, gpus, best, Math.min(gpus, ownGpus(a) - dealGpus(a)))?.id;
-    if (size && mayManagersSpend(s, aiWeeklyCosts(s) * 6)) {
+    if (size && mayManagersSpend(s, runCosts(a))) {
       startTraining(s, size, () => {});
       say(`🧪 ${sc.name} (Chief Scientist) started a ${RUNS[size].label.toLowerCase()} training run.`, "neutral");
     }

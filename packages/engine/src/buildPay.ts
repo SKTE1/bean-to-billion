@@ -50,6 +50,8 @@ const sites = (s: GameState): Site[] => [
   ...[...Object.values(s.buildings ?? {}), ...Object.values(s.hotels ?? {})].map((x) => ({ id: x.id, name: x.name, status: x.status, buildCost: x.buildCost, works: x.works, years: BUILD_LOAN_YEARS })),
   ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, name: `Datacenter in ${CITIES[x.city].name}`, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
 ];
+/** What the builders of all sites get in a week now. */
+export const worksPerWeek = (s: GameState): Cents => sites(s).reduce((a, x) => a + (rising(x)?.perWeek ?? 0), 0);
 export const siteOf = (s: GameState, id: string): Site | undefined => sites(s).find((x) => x.id === id);
 const rising = (x: Site) => (x.status === "building" ? x.works ?? null : null);
 const siteLoans = (s: GameState): Loan[] => Object.values(s.entities).flatMap((e) => (e.kind === "company" ? e.loans.filter((l) => l.site) : []));

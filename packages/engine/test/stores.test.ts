@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, applyInstant, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storesValue, valuation, wiseOpen, type Decision, type GameState,
+  ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, applyInstant, bossAdds, bossBuilds, bossKitty, bossPlan, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storesValue, valuation, wiseOpen, type Decision, type GameState,
 } from "../src/index";
 
 /** A game with money to spend. */
@@ -71,6 +71,22 @@ describe("chains of stores", () => {
     // With "No, I decide" nothing is built any more.
     s = act(s, { type: "setStorePurse", purse: "none" }).state; for (let i = 0; i < 16; i++) s = resolveWeek(s, []).state;
     expect(myChains(s).every((c) => !c.refit && !c.opening)).toBe(true);
+  });
+  it("has a boss who puts the profit into new stores, and says what the money is for", () => {
+    let s = act(started(), { type: "buyChain", chainId: "madrid-home" }).state; const c0 = s.chains!["madrid-home"]!; c0.stores = 9; c0.look = 1;
+    s = act(s, { type: "hireStoreBoss", bossId: [...storeBosses(s)].sort((x, y) => y.skill - x.skill)[0]!.id }).state;
+    // What you pay for yourself is not taken from what the boss may spend.
+    s = act(s, { type: "openStores", chainId: "madrid-home", n: 1 }).state; for (let i = 0; i < 15; i++) s = resolveWeek(s, []).state;
+    const c = s.chains!["madrid-home"]!; expect(c.stores).toBeGreaterThanOrEqual(10); expect(wiseOpen(s, c)).toBeGreaterThan(1);
+    s.storeGroup!.kitty = 0; delete c.opening; c.look = 1; const week = bossAdds(s); expect(week).toBeGreaterThan(0); expect(bossPlan(s)!.text).toMatch(/^Saves for a new store for .*weeks to go$/); expect(bossPlan(s)).toMatchObject({ have: 0, need: openCost(c) });
+    const next = resolveWeek(s, []).state; expect(bossKitty(next)).toBe(week); expect(next.chains!["madrid-home"]!.opening).toBeUndefined();
+    // Money for two: both are built, and the pot is empty again. The store company may be empty itself: the group pays.
+    s.storeGroup!.kitty = openCost(c, 2) - week; const e = storeCo(s)!, main = s.entities[s.mainCompanyId]!, x = e.ledger.cash; post(e, [["cash", -x], ["equity_capital", x]]); post(main, [["cash", x], ["equity_capital", -x]]);
+    const built = resolveWeek(s, []).state; expect(built.chains!["madrid-home"]!.opening!.stores).toBe(2); expect(bossKitty(built)).toBe(0); expect(sum(built)).toBe(0);
+    // Little money in the group: the boss waits. And "no" is no, also with money ready.
+    const off = act(s, { type: "setStorePurse", purse: "none" }).state; expect(bossBuilds(off)).toBe(false); expect(bossPlan(off)).toBeNull(); expect(resolveWeek(off, []).state.chains!["madrid-home"]!.opening).toBeUndefined();
+    const given = act(off, { type: "setStorePurse", purse: "none", extra: 1_000_000_00 }).state; expect(bossAdds(given)).toBe(1_000_000_00); expect(bossBuilds(given)).toBe(true);
+    const m = groupMoney(s) - openCost(c), poor = structuredClone(s); post(poor.entities[poor.mainCompanyId]!, [["cash", -m], ["equity_capital", m]]); expect(bossPlan(poor)!.text).toContain("on your balance"); expect(resolveWeek(poor, []).state.chains!["madrid-home"]!.opening).toBeUndefined();
   });
   it("can be sold again, for less than a chain in good shape", () => {
     let s = started(); s = act(s, { type: "buyChain", chainId: "madrid-home" }).state; const m = groupMoney(s), r = act(s, { type: "sellChain", chainId: "madrid-home" });
