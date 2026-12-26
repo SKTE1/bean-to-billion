@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import {
-  CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TAX, CLUB_TICKETS, MAX_ACADEMY, MAX_STARS, SEAT_WEEKS, ACADEMY_WEEKS, SPORTS, SPORTS_MIN_VALUE, START_NEED, buildCost, chairChoices, clubAsk, clubForecast, clubTicket, clubWorth, clubYear, clubs, fansGoal, groupMoney, leagueOf, leagueTable, myClubs,
+  CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TAX, CLUB_TICKETS, MAX_ACADEMY, MAX_STARS, SEAT_WEEKS, ACADEMY_WEEKS, SPORTS, SPORTS_MIN_VALUE, START_NEED, backWeeks, budgetAhead, buildCost, chairChoices, clubAsk, clubForecast, clubTicket, clubWorth, clubYear, clubs, fansGoal, groupMoney, leagueOf, leagueTable, mayReturn, myClubs,
   nextSeats, normalSeats, placeNow, pointsNow, sameLeague, seasonWeek, seatsGain, sportCo, sportsBlocked, sportsValue, starValue, starWage, starsForSale, strength, valuation, weeksToStart, type Cents, type Chair, type CityId, type Club, type ClubBudget, type SportId, type Star, type TicketPrice,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -9,7 +9,8 @@ import { SaleCard, SoldNote } from "../components/BidsCard";
 import { pct } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
-import { Alerts, Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, StartCompany, Tabs, Works, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
+import { Alerts, Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, StartCompany, SureButton, Tabs, Works, goodBad, plural, signed, usdShort, yearsBack, type Alert } from "./parts";
+import { Toggle } from "../components/ShopCards";
 import "../css/sports.css";
 
 export const BALL: Record<SportId, string> = { football: "ball", basketball: "hoopball", gridiron: "ovalball", baseball: "baseball", rugby: "ovalball", cricket: "baseball", aussie: "ovalball" };
@@ -134,13 +135,13 @@ function Scoreboard({ c }: { c: Club }) {
 
 const STYLE_ICON = { winner: "trophy", builder: "crane", saver: "coins" } as const;
 function ChairCard({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [look, setLook] = useState(false), [sure, setSure] = useState(false), b = c.chair, style = (x: Chair) => <span className="sp-style"><Icon name={STYLE_ICON[x.style]} size={15} />{CHAIR_STYLES[x.style].label}</span>;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [look, setLook] = useState(false), b = c.chair, style = (x: Chair) => <span className="sp-style"><Icon name={STYLE_ICON[x.style]} size={15} />{CHAIR_STYLES[x.style].label}</span>;
   return (
     <div className="card"><Head icon="suit" tone="blue">{b ? "Your chair" : "Choose a chair"}</Head>
       {b && <><div className="pg-person"><Portrait name={b.name} role="suit" size={46} /><span className="grow"><b>{b.name}</b>{style(b)}<small className="muted">{usdShort(b.salaryWeek)} a week</small></span><Ring value={b.skill * 100} size={38} /></div>
         <p className="small muted">{CHAIR_STYLES[b.style].text}</p>
-        <Setting icon="wallet" title="May buy and build" sub={c.purse ? "From what the club earned in the past year" : "You decide on every player and building"}><Seg<"y" | "n"> value={c.purse ? "y" : "n"} onPick={(v) => act({ type: "setClub", clubId: c.id, purse: v === "y" })} options={[["y", "Yes"], ["n", "No"]]} /></Setting>
-        <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><button className="btn small ghost" onClick={() => (sure ? (setSure(false), act({ type: "fireChair", clubId: c.id })) : setSure(true))}>{sure ? `Yes, pay ${usdShort(b.salaryWeek * 8)}` : "Let go"}</button></div></>}
+        <Setting icon="wallet" title="May buy and build" sub={c.purse ? "From what the club earned in the past year" : "You decide on every player and building"}><Toggle on={c.purse} onChange={(on) => act({ type: "setClub", clubId: c.id, purse: on })} /></Setting>
+        <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><SureButton yes={`Yes, pay ${usdShort(b.salaryWeek * 8)}`} onYes={() => act({ type: "fireChair", clubId: c.id })}>Let go</SureButton></div></>}
       {!b && <p className="small muted">The chair runs the club: the players' budget, tickets, stars and the stadium. Pick one who thinks like you.</p>}
       {(!b || look) && chairChoices(game, c).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{style(x)}<small className="muted">{CHAIR_STYLES[x.style].text}</small></span><Ring value={x.skill * 100} size={38} />
         <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireChair", clubId: c.id, bossId: x.id }); }}>Hire for {usdShort(x.salaryWeek)} a week</button></div></div>)}
@@ -149,43 +150,50 @@ function ChairCard({ c }: { c: Club }) {
 }
 
 function ClubTab({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), money = groupMoney(game), y = clubYear(game, c), [sell, setSell] = useState(false), auto = !!c.chair;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), money = groupMoney(game), y = clubYear(game, c), auto = !!c.chair && !c.myTickets;
   const seats = buildCost(c, "seats"), gain = seatsGain(game, c), school = buildCost(c, "academy"), full = nextSeats(c) > normalSeats(c) * 2.05, goal = fansGoal(game, c), wk = (v: number) => usdShort(Math.round((v * 100) / 52)), top = Math.max(y.tickets, y.tv, y.sponsors, y.players), shirt = clubYear(game, c, { ownShirt: true }).sponsors - clubYear(game, c, { ownShirt: false }).sponsors;
   return (
     <section className="stack">
       <ChairCard c={c} />
-      <div className="card"><Head icon="ticket" tone="gold" end={auto ? <small className="muted">{c.chair!.name} decides</small> : undefined}>Tickets</Head>
+      <div className="card"><Head icon="ticket" tone="gold">Tickets</Head>
         <Bar label="Seats taken" value={y.full} word={pct(y.full)} tone={y.full > 0.9 ? "pos" : y.full > 0.7 ? "warn-text" : "neg"} />
-        <Picks<TicketPrice> value={c.tickets} onPick={(tickets) => act({ type: "setClub", clubId: c.id, tickets })} options={(Object.keys(CLUB_TICKETS) as TicketPrice[]).map((id) => ({ id, label: `$${Math.round(clubTicket(c) * CLUB_TICKETS[id].x)}`, sub: CLUB_TICKETS[id].label, off: auto }))} />
+        <Picks<TicketPrice> value={c.tickets} onPick={(tickets) => act({ type: "setClub", clubId: c.id, tickets })} options={(Object.keys(CLUB_TICKETS) as TicketPrice[]).map((id) => ({ id, label: `$${Math.round(clubTicket(c) * CLUB_TICKETS[id].x)}`, sub: CLUB_TICKETS[id].label }))} />
+        {c.chair && <Setting icon="suit" title={`${c.chair.name.split(" ")[0]} sets the price`} sub={auto ? "Pick one to do it yourself" : "You chose this"}><Toggle on={auto} onChange={(on) => act({ type: "setClub", clubId: c.id, ...(on ? { chairSets: "tickets" as const } : { tickets: c.tickets }) })} /></Setting>}
         <p className="tiny muted">{Math.abs(goal - c.fans) < 0.03 ? "The city loves the club as much as it will with these results." : goal > c.fans ? "More fans every week." : "Fewer fans every week: results, prices and stars decide."}</p></div>
       <div className="card lines">
         <Item icon="stadium" tone="blue" title={c.works?.what === "seats" ? "Building a bigger stadium" : `Stadium: ${c.seats.toLocaleString("en-US")} seats`} sub={c.works?.what === "seats" ? <Works word="Builders at work" weeksLeft={c.works.weeksLeft} /> : full ? "As big as it can be here" : gain > 0 ? `${nextSeats(c).toLocaleString("en-US")} seats for ${usdShort(seats)}, ${SEAT_WEEKS} weeks: +${usdShort(gain)} a week` : "Fill it first: there are empty seats"}>{!c.works && !full && <button className="btn small" disabled={seats > money || gain <= 0} onClick={() => act({ type: "buildClub", clubId: c.id, what: "seats" })}>{seats > money ? "Too little money" : "Build"}</button>}</Item>
         <Item icon="school" tone="green" title={c.works?.what === "academy" ? "Building the academy" : `Academy: level ${c.academy} of ${MAX_ACADEMY}`} sub={c.works?.what === "academy" ? <Works word="Builders at work" weeksLeft={c.works.weeksLeft} /> : c.academy >= MAX_ACADEMY ? "The best in the country" : `A stronger team for good: ${usdShort(school)}, ${ACADEMY_WEEKS} weeks`}>{!c.works && c.academy < MAX_ACADEMY && <button className="btn small" disabled={school > money} onClick={() => act({ type: "buildClub", clubId: c.id, what: "academy" })}>{school > money ? "Too little money" : "Build"}</button>}</Item>
       </div>
-      <div className="card"><Setting icon="flag" title="Your own name on the shirts" sub={`${c.ownShirt ? "Costs" : "Would cost"} ${wk(Math.abs(shirt))} a week in sponsors. Everybody in ${CITIES[c.city].name} gets to know you: more bags and bottles sold, and new cafés start fuller.`}><Seg<"y" | "n"> value={c.ownShirt ? "y" : "n"} onPick={(v) => act({ type: "setClub", clubId: c.id, ownShirt: v === "y" })} options={[["n", "Sponsor"], ["y", "You"]]} /></Setting></div>
+      <div className="card"><Setting icon="flag" title="Your own name on the shirts" sub={`${c.ownShirt ? "Costs" : "Would cost"} ${wk(Math.abs(shirt))} a week in sponsors. Everybody in ${CITIES[c.city].name} gets to know you: more bags and bottles sold, and new cafés start fuller.`}><Toggle on={!!c.ownShirt} onChange={(on) => act({ type: "setClub", clubId: c.id, ownShirt: on })} /></Setting></div>
       <div className="card sp-money"><Head icon="money" tone="green">An ordinary week</Head>
         {([["Tickets", y.tickets], ["Television", y.tv], ["Sponsors", y.sponsors], ["Shirts, drinks", y.shirts]] as const).map(([l, v]) => <Bar key={l} label={l} value={v / top} word={`+${wk(v)}`} tone="pos" color="var(--teal)" />)}
         {([["Players", y.players], ["Staff", y.staff + ((c.chair?.salaryWeek ?? 0) * 52) / 100], ["Stadium", y.stadium + y.academy]] as const).map(([l, v]) => <Bar key={l} label={l} value={v / top} word={`−${wk(v)}`} color="var(--caramel)" />)}
         <p className="tiny muted">Tickets only come in during the season, so real weeks go up and down. Prize money comes on top.</p></div>
-      <div className="card lines"><Item icon="money" tone="muted" title="Sell this club" sub={`A buyer pays about ${usdShort(clubWorth(game, c))}; you put in ${usdShort(c.paid ?? 0)}`}><button className="btn small ghost" onClick={() => (sell ? act({ type: "sellClub", clubId: c.id }) && open({ kind: "sports" }) : setSell(true))}>{sell ? "Yes, sell it" : "Sell"}</button></Item></div>
+      <div className="card lines"><Item icon="money" tone="muted" title="Sell this club" sub={`A buyer pays about ${usdShort(clubWorth(game, c))}; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellClub", clubId: c.id })) open({ kind: "sports" }); }}>Sell</SureButton></Item></div>
     </section>
   );
 }
 
 const Player = ({ c, x, right, children }: { c: Club; x: Star; right: string; children: React.ReactNode }) => { const game = useApp((s) => s.game)!, hurt = (x.hurt ?? 0) - game.week; return (
-  <div className="pg-person"><Portrait name={x.name} role="player" size={46} /><span className="grow"><b>{x.name}</b><small className="muted">{x.age} years · {x.age <= 22 ? "still growing" : x.age <= 28 ? "in the best years" : "getting slower"}</small>{hurt > 0 ? <small className="neg">Hurt, back in {hurt} wk</small> : <small className="muted">{usdShort(starWage(c, x))} a week</small>}</span>
+  <div className="pg-person"><Portrait name={x.name} role="player" size={46} /><span className="grow"><b>{x.name}</b><small className="muted">{x.age} years · {x.age <= 22 ? "still growing" : x.age <= 28 ? "in the best years" : "getting slower"}</small>{hurt > 0 ? <small className="neg">Hurt, back in {hurt} wk</small> : <small className="muted">{usdShort(starWage(c, x))} a week</small>}{x.age >= 28 && c.stars.includes(x) && <small className="warn-text">Next season worth {usdShort(starValue(c, { age: x.age + 1, plus: Math.max(0, x.plus - 1.3) }))}</small>}</span>
     <span className="right"><b className="pos">+{x.plus.toFixed(1)}</b><small className="muted">{right}</small></span><div className="pg-acts">{children}</div></div>); };
 function TeamTab({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), money = groupMoney(game), st = strength(game, c), auto = !!c.chair, full = c.stars.length >= MAX_STARS;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), money = groupMoney(game), st = strength(game, c), auto = !!c.chair && !c.myBudget, back = mayReturn(game, c), full = c.stars.length >= MAX_STARS;
   return (
     <section className="stack">
-      <div className="card"><Head icon="team" tone="blue" end={auto ? <small className="muted">{c.chair!.name} decides</small> : undefined}>The team</Head>
+      <div className="card"><Head icon="team" tone="blue">The team</Head>
         <Bar label="Strength" value={(st - 45) / 40} word={st.toFixed(0)} tone={st > 68 ? "pos" : st > 58 ? "" : "neg"} />
         <p className="tiny muted">A normal team in the {leagueOf(c).name} has 62. Champions have about 74.</p>
-        <Picks<ClubBudget> value={c.budget} onPick={(budget) => act({ type: "setClub", clubId: c.id, budget })} options={(Object.keys(CLUB_BUDGETS) as ClubBudget[]).map((id) => ({ id, label: CLUB_BUDGETS[id].label, sub: `${usdShort(Math.round((clubYear(game, c, { budget: id }).players * 100) / 52))}/wk`, off: auto }))} /></div>
+        <h4 className="sp-ask">How much for players?</h4>
+        <Picks<ClubBudget> cols={2} value={c.budget} onPick={(budget) => act({ type: "setClub", clubId: c.id, budget })} options={(Object.keys(CLUB_BUDGETS) as ClubBudget[]).map((id) => { const x = budgetAhead(game, c, id); return { id, label: CLUB_BUDGETS[id].label, sub: <><span className="sp-ahead"><Icon name="team" size={14} />{x.strength}<Icon name="trophy" size={14} />{nth(x.place)}</span><span className={`sp-gain ${goodBad(x.week)}`}>{signed(x.week)} a week</span></> }; })} />
+        <p className="tiny muted">Where the team stands after a year or two: strength, usual place and profit.</p>
+        {c.chair && <Setting icon="suit" title={`${c.chair.name.split(" ")[0]} sets the budget`} sub={auto ? "Pick one to do it yourself" : "You chose this"}><Toggle on={auto} onChange={(on) => act({ type: "setClub", clubId: c.id, ...(on ? { chairSets: "budget" as const } : { budget: c.budget }) })} /></Setting>}</div>
       <div className="card"><Head icon="star" tone="gold" end={<small className="muted">{c.stars.length} of {MAX_STARS}</small>}>Your stars</Head>
-        {c.stars.map((x) => <Player key={x.id} c={c} x={x} right="strength"><button className="btn small ghost" onClick={() => act({ type: "sellStar", clubId: c.id, starId: x.id })}>Sell for {usdShort(starValue(c, x))}</button></Player>)}
+        {c.stars.map((x) => <Player key={x.id} c={c} x={x} right="strength"><SureButton yes={`Yes, sell: −${x.plus.toFixed(1)} strength`} onYes={() => act({ type: "sellStar", clubId: c.id, starId: x.id })}>Sell for {usdShort(starValue(c, x))}</SureButton></Player>)}
         {!c.stars.length && <p className="small muted">No stars yet. They make the team stronger at once, and fans buy their shirts.</p>}</div>
+      {back.length > 0 && <div className="card"><Head icon="refresh" tone="green">Would come back</Head>
+        {back.map((g) => { const { star: x, price } = g; return <Player key={x.id} c={c} x={x} right={`${backWeeks(game, c, g)} wk left`}><button className="btn small" disabled={full || price > money} onClick={() => act({ type: "returnStar", clubId: c.id, starId: x.id })}>{full ? "No room" : price > money ? `${usdShort(price)}: too little money` : `Bring back for ${usdShort(price)}`}</button></Player>; })}
+        <p className="tiny muted">For what you got. {c.chair ? "A star you sign yourself is never sold by the chair." : ""}</p></div>}
       <div className="card"><Head icon="tag" tone="violet">Would like to come</Head>
         {starsForSale(game, c).map((x) => <Player key={x.id} c={c} x={x} right="strength"><button className="btn small" disabled={full || x.price > money} onClick={() => act({ type: "buyStar", clubId: c.id, starId: x.id })}>{full ? "No room" : x.price > money ? `${usdShort(x.price)}: too little money` : `Sign for ${usdShort(x.price)}`}</button></Player>)}
         <p className="tiny muted">Others come by every two months. Talents grow until 23; from 29 a player is worth less every season.</p></div>

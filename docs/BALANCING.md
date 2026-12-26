@@ -188,3 +188,26 @@ Only the stores, 18 seeds, all ten cities open, a CEO from week 14 and $1M a wee
 The first year is dearer (6 to 8 years to pay back instead of 3 to 4), because of the warehouses. After that spreading pays, most of all for food. With $100K a week a chain has 8 to 19 stores in 3 to 6 cities after three years, against 13 to 33 in 3 to 4 before.
 
 What a difference costs (5%, 8% or 12%) hardly matters for the total; without the double first store food paid back in 1.7 years. A chain of one store on "Fast" kept 43% quality at the lowest, 32% without the floor. "About n stores in a year" is usually a little low; a chain with a lot of money and a slow CEO can end at half of it.
+
+## v0.50.0 — Renting out idle chips, and the players' budget
+
+A big lab with 150,000 own chips, of which about 91,000 idle once the running training ends, 78 weeks.
+
+| price a chip a week | brings a week | group money after 78 weeks |
+|---|---|---|
+| nothing (before) | 0 | — |
+| $90 | $8.2M to $8.9M | +$610M |
+| $65 (now) | about $5.9M | not measured apart |
+
+$65 is less than the power and wear of an own chip, so building to rent out loses money. A small lab hardly changes.
+
+The players' budget, one football club with two stars and a chair, three seasons played with a fixed budget. "Said" is what the page says, after tax; "got" is the average of year two and three, before tax.
+
+| budget | said: strength, place, a week | got: strength, a week |
+|---|---|---|
+| Careful | 66, 4th, +$190K | 70, +$110K |
+| Normal | 71, 2nd, +$120K | 75, +$110K |
+| Big | 76, 1st, −$20K | 80, −$30K |
+| All in | 79, 1st, −$240K | 83, −$210K |
+
+The team got stronger than said because one of the stars was 20 and still growing. One game, not an average of many.

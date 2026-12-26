@@ -681,7 +681,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
-    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "buyStar": case "sellStar": case "hireChair": case "fireChair": {
+    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "buyStar": case "sellStar": case "returnStar": case "hireChair": case "fireChair": {
       const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;
@@ -993,6 +993,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     ...(state.dining ? [{ e: state.entities[state.dining.companyId]!, pnl: diningPnl }] : []),
     ...(state.hotelGroup ? [{ e: state.entities[state.hotelGroup.companyId]!, pnl: hotelPnl }] : []),
   ].filter((x) => x.e), aiPnl);
+  const labWeek = state.ai?.history.at(-1); if (labWeek && aiLicense > 0) { labWeek.licenseRevenue = aiLicense; labWeek.profit += aiLicense; }
   tickBids(state, Rng.fromSeed(state.seed, `bids:${state.week}`), (t, tone, x) => news(t, tone, x));
   const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.storeGroup?.companyId ? storePnl : e.id === state.sportGroup?.companyId ? sportPnl : e.id === state.ai?.companyId ? aiPnl : {});
   // End of week: restaff, restock, revalue.

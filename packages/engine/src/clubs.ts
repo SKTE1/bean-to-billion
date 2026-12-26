@@ -79,7 +79,9 @@ export const CHAIR_STYLES: Record<ChairStyle, { label: string; text: string }> =
   saver: { label: "Watches the money", text: "Small budget, sells stars at their best. Most profit, fewer titles." },
 };
 
-export interface Star { id: string; name: string; age: number; /** Levels of strength for the team. */ plus: number; paid: Cents; since: number; /** Hurt until this week. */ hurt?: number }
+export interface Star { id: string; name: string; age: number; /** Levels of strength for the team. */ plus: number; paid: Cents; since: number; /** Hurt until this week. */ hurt?: number; /** Signed by the chair, who may sell again. A star you signed yourself stays. */ byChair?: boolean }
+/** A star who left, and would still come back for the same money. */
+export interface Gone { star: Star; price: Cents; week: number }
 export interface Match { week: number; vs: string; home: boolean; us: number; them: number }
 export interface Season { no: number; played: number; won: number; drawn: number; lost: number; last: Match[] }
 export interface ClubWeek { week: number; sales: Cents; profit: Cents; fans: number; place: number }
@@ -92,7 +94,8 @@ export interface Club {
   /** What the owners ask above the normal price, and whether they look for a buyer. */ mark: number; eager?: number;
   since?: number; paid?: Cents;
   budget: ClubBudget; tickets: TicketPrice; /** The name of your own company on the shirts instead of a sponsor's. */ ownShirt?: boolean;
-  stars: Star[]; chair?: Chair | null; /** May the chair spend what the club earns? */ purse: boolean; /** Spent and got back by the chair in the past year. */ spent?: { week: number; cost: Cents; star?: string }[];
+  stars: Star[]; chair?: Chair | null; /** May the chair spend what the club earns? */ purse: boolean; /** Spent and got back by the chair in the past year. */ spent?: { week: number; cost: Cents; star?: string; /** Paid by you: not from what the chair may spend. */ mine?: boolean }[];
+  gone?: Gone[]; /** You set these yourself, also when there is a chair. */ myBudget?: boolean; myTickets?: boolean;
   works?: { what: "seats" | "academy"; weeksLeft: number };
   season?: Season; titles: { week: number; name: string }[];
   history: ClubWeek[]; districtId: string; lot?: string;
@@ -101,8 +104,8 @@ export interface SportGroup { companyId: string; founded: number }
 
 export type ClubDecision =
   | { type: "foundSports"; name: string } | { type: "buyClub"; clubId: string } | { type: "sellClub"; clubId: string }
-  | { type: "setClub"; clubId: string; budget?: ClubBudget; tickets?: TicketPrice; ownShirt?: boolean; purse?: boolean }
-  | { type: "buildClub"; clubId: string; what: "seats" | "academy" } | { type: "buyStar"; clubId: string; starId: string } | { type: "sellStar"; clubId: string; starId: string }
+  | { type: "setClub"; clubId: string; budget?: ClubBudget; tickets?: TicketPrice; ownShirt?: boolean; purse?: boolean; /** Give this back to the chair. */ chairSets?: "budget" | "tickets" }
+  | { type: "buildClub"; clubId: string; what: "seats" | "academy" } | { type: "buyStar"; clubId: string; starId: string } | { type: "sellStar"; clubId: string; starId: string } | { type: "returnStar"; clubId: string; starId: string }
   | { type: "hireChair"; clubId: string; bossId: string } | { type: "fireChair"; clubId: string };
 
 export const SPORTS_MIN_VALUE: Cents = cents(100_000_000);
@@ -217,6 +220,11 @@ export function fansGoal(s: GameState, c: Club, t: Try = {}): number {
   return clamp(0.2 + 0.44 * (1 - (place - 1) / (TEAMS - 1)) + CLUB_TICKETS[t.tickets ?? c.tickets].fans + 0.07 * (t.skill ?? c.chair?.skill ?? 0) + 0.025 * c.stars.length + 0.015 * (t.academy ?? c.academy) + 0.05 * Math.min(2, lately), 0.08, 0.96);
 }
 
+/** Where the club stands after a year or two with this budget for players, as it runs now: its strength with the stars, the usual place, and what a week brings after tax. */
+export function budgetAhead(s: GameState, c: Club, budget: ClubBudget): { strength: number; place: number; week: Cents } {
+  const level = levelGoal(c, { budget }) + c.stars.reduce((a, x) => a + x.plus, 0), place = usualPlace(level), fans = fansGoal(s, c, { place }), y = clubYear(s, c, { budget, place, fans, strength: level });
+  return { strength: Math.round(level), place: Math.round(place), week: Math.round(cents(afterTax(c.city, y.sales - y.costs - ((c.chair?.salaryWeek ?? 0) * 52) / 100 + prizeFor(c, Math.round(place)) / 100) / 52)) };
+}
 const afterTax = (city: CityId, x: number) => x - Math.max(0, x) * CITIES[city].corporateTax;
 /** Per week, after tax: as it runs today, and after about two seasons with a good chair and an academy. */
 export function clubForecast(s: GameState, c: Club) {
@@ -248,12 +256,21 @@ const FIRST = ["Tiago", "Ruben", "Mateo", "Iker", "Jonas", "Lucas", "Moussa", "K
 const LAST = ["Vidal", "Sorrento", "Okafor", "Lindqvist", "Marchetti", "Duarte", "Verhaegen", "Castro", "Mbaye", "Whitlock", "Rhodes", "Carver", "Hollis", "Tanabe", "Morishita", "Haddad", "Farouk", "Brennan", "Kowalski", "Petrov", "Navarro", "Lemaire", "Osei", "Bergman", "Silva", "Novak"];
 const MARKET_WEEKS = 8;
 /** Three players who would come: a talent, one in his best years, and an old hand. They change every two months. */
-export function starsForSale(s: GameState, c: Club): (Star & { price: Cents })[] {
-  const round = Math.floor(s.week / MARKET_WEEKS), rng = Rng.fromSeed(s.seed, `stars:${c.id}:${round}`);
+export const starsForSale = (s: GameState, c: Club): (Star & { price: Cents })[] => starsAt(s, c, Math.floor(s.week / MARKET_WEEKS)).filter((x) => !c.stars.some((y) => y.id === x.id) && !(c.spent ?? []).some((y) => y.star === x.id));
+function starsAt(s: GameState, c: Club, round: number): (Star & { price: Cents })[] {
+  const rng = Rng.fromSeed(s.seed, `stars:${c.id}:${round}`);
   return ([[18, 21, 1.8, 3.2], [23, 27, 3, 5.6], [29, 32, 3, 5]] as const).map(([a, b, lo, hi], i) => {
     const x: Star = { id: `${c.id}-${round}-${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, age: rng.int(a, b), plus: Math.round(rng.range(lo, hi) * 10) / 10, paid: 0, since: s.week };
     return { ...x, price: Math.round((starValue(c, x) * rng.range(1, 1.15)) / 10_000_00) * 10_000_00 };
-  }).filter((x) => !c.stars.some((y) => y.id === x.id) && !(c.spent ?? []).some((y) => y.star === x.id));
+  });
+}
+/** So long a star who left would still come back for the money you got; longer in a game from before the button asked first. */
+export const BACK_WEEKS = 8, OLD_BACK_WEEKS = 40;
+export const backWeeks = (s: GameState, c: Club, x: Gone): number => x.week + (c.gone ? BACK_WEEKS : OLD_BACK_WEEKS) - s.week;
+/** Stars who left and would come back. Games from before this was kept look it up in what the club bought and sold. */
+export function mayReturn(s: GameState, c: Club): Gone[] {
+  const old = (): Gone[] => { const sold = (c.spent ?? []).filter((x) => x.cost < 0); return (c.spent ?? []).flatMap((b) => { const [round, i] = b.star?.startsWith(`${c.id}-`) ? b.star.slice(c.id.length + 1).split("-").map(Number) : [], x = round === undefined ? undefined : starsAt(s, c, round)[i!]; if (!x || c.stars.some((y) => y.id === x.id)) return []; const out = sold.find((y) => y.week >= b.week && y.cost === -starValue(c, x)); return out ? [{ star: { id: x.id, name: x.name, age: x.age, plus: x.plus, paid: b.cost, since: b.week }, price: -out.cost, week: out.week }] : []; }); };
+  return (c.gone ?? old()).filter((x) => backWeeks(s, c, x) > 0);
 }
 
 // ───────────────────────── What you can do ─────────────────────────
@@ -299,8 +316,11 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
   if (c.since === undefined) return `${c.name} is not yours.`;
   switch (d.type) {
     case "setClub":
-      if (d.budget && CLUB_BUDGETS[d.budget]) c.budget = d.budget;
-      if (d.tickets && CLUB_TICKETS[d.tickets]) c.tickets = d.tickets;
+      if (d.budget && CLUB_BUDGETS[d.budget]) { c.budget = d.budget; if (c.chair) c.myBudget = true; }
+      if (d.tickets && CLUB_TICKETS[d.tickets]) { c.tickets = d.tickets; if (c.chair) c.myTickets = true; }
+      if (d.chairSets === "budget") delete c.myBudget;
+      if (d.chairSets === "tickets") delete c.myTickets;
+      if (d.chairSets && c.chair) chairSets(s, c);
       if (d.ownShirt !== undefined) c.ownShirt = !!d.ownShirt;
       if (d.purse !== undefined) c.purse = !!d.purse;
       return null;
@@ -319,6 +339,16 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
     case "buildClub": return build(s, e, c, d.what, say);
     case "buyStar": return signStar(s, e, c, d.starId, say);
     case "sellStar": return letGo(s, e, c, d.starId, say);
+    case "returnStar": {
+      const x = mayReturn(s, c).find((y) => y.star.id === d.starId), rest = mayReturn(s, c).filter((y) => y !== x && y.star.id !== d.starId);
+      if (!x) return "This player signed somewhere else.";
+      if (c.stars.length >= MAX_STARS) return `${c.name} has ${MAX_STARS} stars. Sell one first.`;
+      const no = pay(s, e, c, x.price, x.star.id);
+      if (no) return no;
+      c.stars.push({ ...x.star, paid: x.price, since: s.week }); c.gone = rest;
+      say(`⭐ ${x.star.name} comes back to ${c.name} for ${fmtM(x.price)}.`, "good");
+      return null;
+    }
     case "sellClub": {
       const price = clubWorth(s, c), book = Math.min(c.paid ?? 0, Math.max(0, e.ledger.fixed_assets + e.ledger.accum_depreciation));
       post(e, [["cash", price], ["fixed_assets", -book], ["other_income", -(price - book)]]);
@@ -331,42 +361,42 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
 }
 /** The club goes on without you. */
 export function leave(c: Club): void {
-  for (const k of ["since", "paid", "chair", "season", "works", "ownShirt", "spent"] as const) delete c[k];
+  for (const k of ["since", "paid", "chair", "season", "works", "ownShirt", "spent", "gone", "myBudget", "myTickets"] as const) delete c[k];
   Object.assign(c, { budget: "fair", tickets: "fair", history: [], stars: [], mark: 1.05, purse: true });
 }
-const note = (s: GameState, c: Club, cost: Cents, star?: string) => { c.spent = [...(c.spent ?? []).filter((x) => x.week > s.week - 52), { week: s.week, cost, ...(star ? { star } : {}) }]; };
-function pay(s: GameState, e: Entity, c: Club, cost: Cents, star?: string): string | null {
+const note = (s: GameState, c: Club, cost: Cents, star?: string, by?: string) => { c.spent = [...(c.spent ?? []).filter((x) => x.week > s.week - 52), { week: s.week, cost, ...(star ? { star } : {}), ...(by ? {} : { mine: true }) }]; };
+function pay(s: GameState, e: Entity, c: Club, cost: Cents, star?: string, by?: string): string | null {
   if (e.ledger.cash < cost) return `${e.name} needs ${fmtM(cost)}.`;
-  post(e, [["fixed_assets", cost], ["cash", -cost]]); c.paid = (c.paid ?? 0) + cost; note(s, c, cost, star);
+  post(e, [["fixed_assets", cost], ["cash", -cost]]); c.paid = (c.paid ?? 0) + cost; note(s, c, cost, star, by);
   return null;
 }
-function build(s: GameState, e: Entity, c: Club, what: "seats" | "academy", say: Say): string | null {
+function build(s: GameState, e: Entity, c: Club, what: "seats" | "academy", say: Say, by?: string): string | null {
   if (c.works) return "The builders are already at work.";
   if (what === "academy" && c.academy >= MAX_ACADEMY) return "The academy can't get better.";
   if (what === "seats" && nextSeats(c) > normalSeats(c) * 2.05) return "The stadium can't get bigger here.";
-  const cost = buildCost(c, what), no = pay(s, e, c, cost);
+  const cost = buildCost(c, what), no = pay(s, e, c, cost, undefined, by);
   if (no) return no;
   c.works = { what, weeksLeft: what === "seats" ? SEAT_WEEKS : ACADEMY_WEEKS };
   say(what === "seats" ? `🏗️ ${c.name} builds a bigger stadium for ${fmtM(cost)}.` : `🏗️ ${c.name} builds a better academy for ${fmtM(cost)}.`, "good");
   return null;
 }
-function signStar(s: GameState, e: Entity, c: Club, starId: string, say: Say): string | null {
+function signStar(s: GameState, e: Entity, c: Club, starId: string, say: Say, by?: string): string | null {
   const x = starsForSale(s, c).find((y) => y.id === starId);
   if (!x) return "This player signed somewhere else.";
   if (c.stars.length >= MAX_STARS) return `${c.name} has ${MAX_STARS} stars. Sell one first.`;
-  const no = pay(s, e, c, x.price, x.id);
+  const no = pay(s, e, c, x.price, x.id, by);
   if (no) return no;
-  c.stars.push({ id: x.id, name: x.name, age: x.age, plus: x.plus, paid: x.price, since: s.week });
+  c.stars.push({ id: x.id, name: x.name, age: x.age, plus: x.plus, paid: x.price, since: s.week, ...(by ? { byChair: true } : {}) });
   say(`⭐ ${x.name} signs for ${c.name} for ${fmtM(x.price)}.`, "good", story(c, `${x.name} signs for ${c.name}`, `${fmtM(x.price)} for a player of ${x.age}. The fans line up for the new shirt.`, 72));
   return null;
 }
-function letGo(s: GameState, e: Entity, c: Club, starId: string, say: Say): string | null {
+function letGo(s: GameState, e: Entity, c: Club, starId: string, say: Say, by?: string): string | null {
   const x = c.stars.find((y) => y.id === starId);
   if (!x) return "This player is not at your club.";
-  const price = starValue(c, x), book = Math.min(x.paid, Math.max(0, e.ledger.fixed_assets + e.ledger.accum_depreciation));
+  const price = starValue(c, x), before = mayReturn(s, c), book = Math.min(x.paid, Math.max(0, e.ledger.fixed_assets + e.ledger.accum_depreciation));
   post(e, [["cash", price], ["fixed_assets", -book], ["other_income", -(price - book)]]);
-  c.paid = Math.max(0, (c.paid ?? 0) - x.paid); c.stars = c.stars.filter((y) => y !== x); note(s, c, -price);
-  say(`👋 ${x.name} leaves ${c.name} for ${fmtM(price)}.`, price >= x.paid ? "good" : "neutral");
+  c.paid = Math.max(0, (c.paid ?? 0) - x.paid); c.stars = c.stars.filter((y) => y !== x); note(s, c, -price, undefined, by); c.gone = [...before, { star: x, price, week: s.week }];
+  say(by ? `👋 ${by} sells ${x.name} of ${c.name} for ${fmtM(price)}.` : `👋 ${x.name} leaves ${c.name} for ${fmtM(price)}.`, price >= x.paid ? "good" : "neutral");
   return null;
 }
 
@@ -390,29 +420,34 @@ function endSeason(s: GameState, e: Entity, c: Club, pnl: Pnl, say: Say): void {
     say(`🏆 ${c.name} wins the ${L.name}!`, "good", story(c, `${c.name} are the champions!`, `The whole of ${CITIES[c.city].name} is out on the street. The title brings ${fmtM(prize)}.`, 95));
   } else say(`🏁 ${c.name} ends the season in place ${place}${prize ? `, worth ${fmtM(prize)}` : ""}.`, place <= before ? "good" : "neutral", story(c, `${c.name}: place ${place}`, `${place < before ? "Better" : place > before ? "Lower" : "The same"}${place === before ? " as" : " than"} last season. ${place <= 5 ? `Good for ${fmtM(prize)}.` : "No prize money this time."}`, 60));
   // A year older: talent grows, old legs get slower.
-  for (const x of c.stars) { x.age++; x.plus = Math.round(clamp(x.plus + (x.age <= 23 ? 1.1 : x.age <= 28 ? 0.1 : -1.3), 0, 8) * 10) / 10; }
+  for (const x of [...c.stars, ...(c.gone ?? []).map((g) => g.star)]) { x.age++; x.plus = Math.round(clamp(x.plus + (x.age <= 23 ? 1.1 : x.age <= 28 ? 0.1 : -1.3), 0, 8) * 10) / 10; }
   c.stars = c.stars.filter((x) => { if (x.plus >= 0.5 && x.age < 36) return true; say(`👋 ${x.name} stops playing.`, "neutral"); return false; });
   delete c.season;
 }
 
-/** The chair sets the budget and the tickets, builds, and buys and sells stars, from what the club earned in the past year. */
-function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
-  const b = c.chair!, y = clubYear(s, c), year = c.history.slice(-52).reduce((a, h) => a + h.profit, 0), spent = (c.spent ?? []).filter((x) => x.week > s.week - 52).reduce((a, x) => a + x.cost, 0);
+/** The chair sets the players' budget and the tickets, unless you do that yourself. */
+function chairSets(s: GameState, c: Club): void {
+  const b = c.chair!, y = clubYear(s, c);
   const plan = cents(y.sales - y.costs + CLUB_BUDGETS[c.budget].x * PLAYERS * famous(c.fans) * yearly(c)), room = (x: ClubBudget) => plan - cents(PLAYERS * famous(c.fans) * yearly(c) * CLUB_BUDGETS[x].x), least = cents(yearly(c) * (b.style === "winner" ? 0.02 : b.style === "builder" ? 0.07 : 0.1));
   // The most the club can pay for players while it still earns something.
   const most: ClubBudget[] = b.style === "winner" ? ["top", "big", "fair", "low"] : b.style === "builder" ? ["fair", "low"] : c.fans < 0.4 ? ["fair", "low"] : ["low"];
-  c.budget = most.find((x) => room(x) >= least) ?? "low";
-  c.tickets = y.full > 0.97 ? (b.style === "saver" || crowd(s, c, { tickets: "high" }) > 0.95 ? "high" : "fair") : y.full < 0.7 ? "low" : "fair";
+  if (!c.myBudget) c.budget = most.find((x) => room(x) >= least) ?? "low";
+  if (!c.myTickets) c.tickets = y.full > 0.97 ? (b.style === "saver" || crowd(s, c, { tickets: "high" }) > 0.95 ? "high" : "fair") : y.full < 0.7 ? "low" : "fair";
+}
+/** The chair builds, and buys and sells stars, from what the club earned in the past year. A star you signed yourself stays. */
+function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
+  chairSets(s, c);
   if (!c.purse) return;
+  const b = c.chair!, y = clubYear(s, c), year = c.history.slice(-52).reduce((a, h) => a + h.profit, 0), spent = (c.spent ?? []).filter((x) => x.week > s.week - 52 && !x.mine).reduce((a, x) => a + x.cost, 0);
   let budget = Math.min((c.history.length < 26 ? year : year - spent), groupMoney(s) * 0.3);
   const pays = (cost: Cents) => cost <= budget && groupMoney(s) > cost;
-  if (b.style !== "winner" || c.stars.length === MAX_STARS) for (const x of [...c.stars]) if ((x.age === 28 && b.style !== "winner") || (x.plus < 2 && x.age > 29)) { budget += starValue(c, x); letGo(s, e, c, x.id, say); }
+  if (b.style !== "winner" || c.stars.length === MAX_STARS) for (const x of [...c.stars]) if (x.byChair && ((x.age === 28 && b.style !== "winner") || (x.plus < 2 && x.age > 29))) { budget += starValue(c, x); letGo(s, e, c, x.id, say, b.name); }
   const gain = seatsGain(s, c), seats = buildCost(c, "seats");
-  if (!c.works && y.full > 0.985 && gain > 0 && seats / gain < 52 * 9 && pays(seats) && !build(s, e, c, "seats", say)) return;
-  if (!c.works && c.academy < (b.style === "saver" ? 1 : b.style === "winner" ? 2 : MAX_ACADEMY) && pays(buildCost(c, "academy")) && !build(s, e, c, "academy", say)) return;
+  if (!c.works && y.full > 0.985 && gain > 0 && seats / gain < 52 * 9 && pays(seats) && !build(s, e, c, "seats", say, b.name)) return;
+  if (!c.works && c.academy < (b.style === "saver" ? 1 : b.style === "winner" ? 2 : MAX_ACADEMY) && pays(buildCost(c, "academy")) && !build(s, e, c, "academy", say, b.name)) return;
   if (c.stars.length < (b.style === "winner" ? MAX_STARS : b.style === "builder" ? 2 : 1)) {
     const x = starsForSale(s, c).filter((q) => pays(q.price) && (b.style === "winner" ? q.age < 31 : q.age < 23)).sort((p, q) => q.plus / q.price - p.plus / p.price)[0];
-    if (x) signStar(s, e, c, x.id, say);
+    if (x) signStar(s, e, c, x.id, say, b.name);
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apiShare, idleChips, nextModel, researchPerWeek, weeksToFinish } from "../src/ai";
-import { CHIEF_PAY, CHIP_PART, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, ideasWanted, labTeamPlan, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { SUBLET_WEEK, apiShare, chipWear, datacenterUse, idleChips, labBooks, nextModel, researchPerWeek, subletChips, weeksToFinish } from "../src/ai";
+import { CHIEF_PAY, CHIP_PART, GPU_OWN_RUN, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, ideasWanted, labTeamPlan, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -218,6 +218,28 @@ describe("a very big lab", () => {
     expect(wait.weeks).toBeGreaterThan(0);
     const later = structuredClone(top); later.ai!.researchPoints += wait.weeks! * researchPerWeek(later.ai!);
     expect(nextModel(later)!.waits).not.toBe("ideas");
+  });
+
+  it("rents out idle chips until they are needed, and the books say what is only wear", () => {
+    const s = big(); s.ai!.models.push({ ...s.ai!.models[8]!, id: "x", score: 112 }); Object.assign(s.ai!.datacenters[0]!, { cost: 3_266_000_000_00, depreciated: 0 }); // the next model waits for ideas
+    const idle = idleChips(s), out = subletChips(s); expect(out).toBeGreaterThan(50_000); expect(out).toBeLessThanOrEqual(idle);
+    const r = resolveWeek(s, []).state, b = labBooks(r)!, k = r.ai!.history.at(-1)!, no = resolveWeek(applyInstant(s, [{ type: "setAi", patch: { sublet: false } }]).state, []).state, nb = labBooks(no)!;
+    expect(k.sublet).toBeGreaterThan(50_000); expect(b.sublet).toBe(k.sublet! * SUBLET_WEEK); expect(nb.sublet).toBe(0); expect(b.profit - nb.profit).toBe(b.sublet);
+    // Money first, then the wear: together the profit.
+    expect(b.customers + b.contracts + b.companies + b.sublet - b.people - b.power - b.rent).toBe(b.cash); expect(b.cash - b.wear).toBe(b.profit); expect(b.wear).toBe(Math.round(3_266_000_000_00 / 208));
+    expect(ACCOUNTS.reduce((x, q) => x + aiCo(r)!.ledger[q], 0)).toBe(0);
+    // A run needs them: nobody else has them any more.
+    const busy = big(); expect(resolveWeek(resolveWeek(busy, []).state, []).state.ai!.history.at(-1)!.sublet).toBe(0);
+    // Without a chief you say so yourself, and rented chips are never rented out.
+    const alone = structuredClone(s); alone.ai!.scientist = null; expect(subletChips(alone)).toBe(0); alone.ai!.sublet = true; expect(subletChips(alone)).toBe(out); alone.ai!.gpusRented = 5000; expect(subletChips(alone)).toBe(out);
+    // It never pays for a chip: building to rent out loses.
+    expect(SUBLET_WEEK).toBeLessThan(GPU_OWN_RUN + chipWear("lisbon", 25_000) / 25_000);
+  });
+
+  it("says before you build what a datacenter will do", () => {
+    const s = big(), u = datacenterUse(s, "lisbon", 25_000); expect(u.never).toBe(true); expect(u.idle).toBe(25_000); expect(u.costs).toBe(25_000 * GPU_OWN_RUN + chipWear("lisbon", 25_000)); expect(u.sublet).toBe(25_000 * SUBLET_WEEK);
+    const half = datacenterUse(big(60_000), "lisbon", 25_000); expect(half.never).toBe(false); expect(half.run.size).toBe("record"); expect(half.run.then).toBeLessThan(half.run.now);
+    const few = big(100), need = datacenterUse(few, "lisbon", 1000); expect(chipNeed(few).customers).toBeGreaterThan(1100); expect(need.idle).toBe(0); expect(1000 * GPU_RENT_WEEK).toBeGreaterThan(need.costs);
   });
 
   it("wins less with a low price as it gets bigger, but never fewer customers with a better model", () => {

@@ -11,7 +11,7 @@ import { Portrait } from "../ui/Portrait";
 import { StoreFront } from "../ui/StoreFront";
 import { LineChart } from "../ui/LineChart";
 import { CHAIN_LOOK } from "./StoresPlace";
-import { Alerts, Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, Tabs, Works, goodBad, plural, signed, usdShort, yearsBack } from "./parts";
+import { Alerts, Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, SureButton, Tabs, Works, goodBad, plural, signed, usdShort, yearsBack } from "./parts";
 import "../css/stores.css";
 
 const DIM_ICON: Record<Dim, string> = { price: "tag", service: "person", range: "box", feel: "brush" };
@@ -137,20 +137,20 @@ function Say({ l, city, o, open, onOpen }: { l: StoreLabel; city: CityId; o: Opi
 
 /** What is still going on, and the way out. */
 function LastCard({ l }: { l: StoreLabel }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), [sure, setSure] = useState(false), list = branches(game, l), worth = list.reduce((a, c) => a + chainWorth(game, c), 0), paid = list.reduce((a, c) => a + (c.paid ?? 0), 0), mods = (l.mods ?? []).filter((m) => m.until > game.week);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), list = branches(game, l), worth = list.reduce((a, c) => a + chainWorth(game, c), 0), paid = list.reduce((a, c) => a + (c.paid ?? 0), 0), mods = (l.mods ?? []).filter((m) => m.until > game.week);
   return (
     <div className="card lines">{mods.map((m) => { const good = (m.sales ?? 0) + (m.margin ?? 0) - (m.costs ?? 0) > 0; return <Item key={m.what + m.until} icon={good ? "up" : "down"} tone={good ? "green" : "muted"} title={m.what} sub={`${plural(m.until - game.week, "more week")}`} right={<span className={good ? "pos" : "neg"}>{m.sales ? `${m.sales > 0 ? "+" : ""}${Math.round(m.sales * 100)}%` : m.costs ? `+${Math.round(m.costs * 100)}%` : `${m.margin! > 0 ? "+" : ""}${(m.margin! * 100).toFixed(1)}%`}</span>} note={m.sales ? "sales" : m.costs ? "costs" : "margin"} />; })}
-      <Item icon="money" tone="muted" title={`Sell ${l.name}`} sub={`A buyer pays about ${usdShort(worth)}; you put in ${usdShort(paid)}`}><button className="btn small ghost" onClick={() => (sure ? act({ type: "stopLabel", labelId: l.id }) && open({ kind: "stores" }) : setSure(true))}>{sure ? "Yes, sell all" : "Sell"}</button></Item></div>
+      <Item icon="money" tone="muted" title={`Sell ${l.name}`} sub={`A buyer pays about ${usdShort(worth)}; you put in ${usdShort(paid)}`}><SureButton yes="Yes, sell all" onYes={() => { if (act({ type: "stopLabel", labelId: l.id })) open({ kind: "stores" }); }}>Sell</SureButton></Item></div>
   );
 }
 
 function CeoCard({ l }: { l: StoreLabel }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [look, setLook] = useState(false), [sure, setSure] = useState(false), b = l.ceo, way = (x: Ceo) => <span className="sp-style st-way"><Icon name={WAY_ICON[x.style]} size={15} />&nbsp;{CEO_STYLES[x.style].label}</span>, plan = b && ceoPlan(game, l), n = storesOf(game, l), p = profitOf(branches(game, l));
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [look, setLook] = useState(false), b = l.ceo, way = (x: Ceo) => <span className="sp-style st-way"><Icon name={WAY_ICON[x.style]} size={15} />&nbsp;{CEO_STYLES[x.style].label}</span>, plan = b && ceoPlan(game, l), n = storesOf(game, l), p = profitOf(branches(game, l));
   return (
     <div className="card"><Head icon="suit" tone="blue">{b ? "Your CEO" : "Hire a CEO"}</Head>
       {b && <><div className="pg-person"><Portrait name={b.name} role="suit" size={46} /><span className="grow"><b>{b.name}</b>{way(b)}<small className="muted">{usdShort(b.salaryWeek)} a week</small></span><Ring value={b.skill * 100} size={38} /></div>
         <p className={`small ${plan!.tone === "pos" ? "pos" : plan!.tone === "warn" ? "warn-text" : "muted"}`}>{plan!.text}.</p>
-        <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><button className="btn small ghost" onClick={() => (sure ? (setSure(false), act({ type: "fireCeo", labelId: l.id })) : setSure(true))}>{sure ? `Yes, pay ${usdShort(b.salaryWeek * 8)}` : "Let go"}</button></div></>}
+        <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><SureButton yes={`Yes, pay ${usdShort(b.salaryWeek * 8)}`} onYes={() => act({ type: "fireCeo", labelId: l.id })}>Let go</SureButton></div></>}
       {!b && <p className="small muted">{n < 1 ? "First your store has to open." : "You can watch three stores yourself. A CEO opens the rest, where you want them and as fast as you want."}</p>}
       {(!b && n > 0 || look) && ceoChoices(game, l).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{way(x)}<small className="muted">{CEO_STYLES[x.style].text}</small></span><Ring value={x.skill * 100} size={38} />
         <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireCeo", labelId: l.id, bossId: x.id }); }}>Hire for {usdShort(x.salaryWeek)} a week</button></div></div>)}
@@ -197,9 +197,9 @@ function Bought({ l }: { l: StoreLabel }) {
   return list.length ? <div className="card lines">{list.map((c) => <Convert key={c.id} l={l} c={c} />)}</div> : null;
 }
 export function Convert({ l, c }: { l: StoreLabel; c: StoreChain }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [sure, setSure] = useState(false), cost = convertCost(l, c), gain = convertGain(game, l, c), money = groupMoney(game), drop = gripLoss(game, l, c.stores), busy = c.refit?.to === l.id;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cost = convertCost(l, c), gain = convertGain(game, l, c), money = groupMoney(game), drop = gripLoss(game, l, c.stores), busy = c.refit?.to === l.id;
   return <Item icon="refresh" tone="violet" title={`Turn ${c.name} into ${l.name}`} sub={busy ? <Works word="Being rebuilt" weeksLeft={c.refit!.weeksLeft} /> : <>{plural(c.stores, "store")} in {CITIES[c.city].name} for {usdShort(cost)}, {CONVERT_WEEKS} weeks. <span className={goodBad(gain)}>{signed(gain)} a week after a year</span>{drop > 0.1 && <span className="warn-text">, quality −{Math.round(drop * 100)}%</span>}</>}>
-    {!busy && <button className="btn small" disabled={cost > money || !!c.refit || !!c.opening} onClick={() => (sure ? act({ type: "convertChain", chainId: c.id }) : setSure(true))}>{cost > money ? "Too little money" : c.refit || c.opening ? "Builders busy" : sure ? "Yes, do it" : "Rebuild"}</button>}</Item>;
+    {!busy && <SureButton className="btn small" disabled={cost > money || !!c.refit || !!c.opening} yes="Yes, do it" onYes={() => act({ type: "convertChain", chainId: c.id })}>{cost > money ? "Too little money" : c.refit || c.opening ? "Builders busy" : "Rebuild"}</SureButton>}</Item>;
 }
 
 /** One part of a style in a few words. */
