@@ -53,8 +53,8 @@ export const CEO_STYLES: Record<CeoStyle, { label: string; text: string; /** Sto
 };
 export interface Ceo extends Boss { style: CeoStyle }
 export type Pace = "calm" | "steady" | "fast";
-/** `share` of the stores you have opens in one round, and at least `least`. */
-export const PACES: Record<Pace, { label: string; share: number; least: number }> = { calm: { label: "Calm", share: 0.12, least: 1 }, steady: { label: "Steady", share: 0.25, least: 2 }, fast: { label: "Fast", share: 0.5, least: 3 } };
+/** `share` of the stores you have opens in one round, and at least `least`; `teams`: how many a city can do by itself. `fresh`: new cities in one round. */
+export const PACES: Record<Pace, { label: string; share: number; least: number; teams: number; fresh: number; /** Below this quality the CEO opens nothing. */ keep: number }> = { calm: { label: "Calm", share: 0.12, least: 1, teams: 0.2, fresh: 1, keep: 0.5 }, steady: { label: "Steady", share: 0.25, least: 2, teams: 0.4, fresh: 1, keep: 0.45 }, fast: { label: "Fast", share: 0.5, least: 3, teams: 0.8, fresh: 2, keep: 0.4 } };
 
 export type AskKind = "war" | "units" | "own" | "star" | "staff" | "trend" | "recall" | "corner";
 export interface LabelAsk { kind: AskKind; city: CityId; week: number; until: number; n?: number; dim?: Dim; to?: string }
@@ -68,11 +68,15 @@ export interface StoreLabel extends Formula {
   ceo?: Ceo | null; pace: Pace; /** Where the CEO may open stores. */ cities: CityId[];
   /** May the CEO spend the profit, and what your group adds every week; `kitty` is what stands ready. */
   grow: boolean; extra: Cents; kitty: Cents;
+  /** What is different from the main style in one city, and since when. */
+  local?: Partial<Record<CityId, Partial<Formula>>>; localAt?: Record<string, number>; /** What you chose yourself for a city, and when: the CEO leaves it for a year. */ mine?: Record<string, number>;
+  /** Does the CEO fit the stores to each city, and choose the cities? Yes, unless you say no. */
+  adapt?: boolean; free?: boolean;
   asked?: CityId[]; ask?: LabelAsk; nextAsk: number; lastAsks?: AskKind[]; mods?: Mod[]; corners?: CityId[];
 }
 
 export type LabelDecision =
-  | { type: "startLabel"; kind: ChainKind; city: CityId; name: string; color: string; formula: Formula } | { type: "setFormula"; labelId: string; dim: Dim; to: string } | { type: "setLabel"; labelId: string; name?: string; pace?: Pace; grow?: boolean; extra?: Cents; city?: CityId }
+  | { type: "startLabel"; kind: ChainKind; city: CityId; name: string; color: string; formula: Formula } | { type: "setFormula"; labelId: string; dim: Dim; to: string; /** Only there. Without it the whole chain changes. */ city?: CityId } | { type: "setLabel"; labelId: string; name?: string; pace?: Pace; grow?: boolean; extra?: Cents; city?: CityId; adapt?: boolean; free?: boolean }
   | { type: "openLabel"; labelId: string; city: CityId; n: number } | { type: "askCity"; labelId: string; city: CityId } | { type: "hireCeo"; labelId: string; bossId: string } | { type: "fireCeo"; labelId: string }
   | { type: "answerLabel"; labelId: string; pick: number } | { type: "convertChain"; chainId: string } | { type: "stopLabel"; labelId: string };
 
@@ -86,6 +90,17 @@ export const labelFor = (s: GameState, kind: ChainKind): StoreLabel | undefined 
 /** Its stores, one record for every city. */
 export const branches = (s: GameState, l: StoreLabel): StoreChain[] => chains(s).filter((c) => c.label === l.id);
 export const branchIn = (s: GameState, l: StoreLabel, city: CityId): StoreChain | undefined => chains(s).find((c) => c.label === l.id && c.city === city);
+/** How the stores look and sell in one city: the main style, with what is different there. */
+export const styleIn = (l: StoreLabel, city: CityId): Formula => ({ price: l.price, service: l.service, range: l.range, feel: l.feel, ...l.local?.[city] });
+/** What is different in a city. Another price costs nothing extra; another look, range or service is bought and taught for that city alone. */
+export const differs = (l: StoreLabel, city: CityId): Dim[] => DIMS.filter((d) => l.local?.[city]?.[d] !== undefined && l.local[city]![d] !== l[d]);
+export const LOCAL_COST = 0.08;
+/** With more than two things different (prices aside) it is another store, and people do not know the chain any more. */
+export const MOST_LOCAL = 2;
+const tooFar = (l: StoreLabel, f: Formula): boolean => DIMS.filter((d) => d !== "price" && f[d] !== l[d]).length > MOST_LOCAL;
+/** Does the CEO fit the stores to every city, and choose where to open? */
+export const ceoAdapts = (l: StoreLabel): boolean => !!l.ceo && l.adapt !== false;
+export const ceoChooses = (l: StoreLabel): boolean => !!l.ceo && l.free !== false;
 export const storesOf = (s: GameState, l: StoreLabel): number => branches(s, l).reduce((a, c) => a + c.stores, 0);
 
 // ───────────────────────── What shoppers want ─────────────────────────
@@ -108,10 +123,10 @@ export interface Opinion { dim: Dim; /** What they would like even better, or mi
 /** What shoppers in one city say, a new thing nearly every week after something opened or changed. */
 export function opinions(s: GameState, l: StoreLabel, c: StoreChain): Opinion[] {
   return DIMS.map((dim) => {
-    const since = c.opened === undefined ? s.week : Math.max(c.opened, l.changed[dim]), inWeeks = Math.max(c.opened === undefined ? 1 : 0, FORMULA[dim].after - (s.week - since)), t = taste(s, l.kind, c.city, dim), at = indexOf(dim, l[dim]), best = t.indexOf(Math.max(...t));
+    const since = c.opened === undefined ? s.week : Math.max(c.opened, l.changed[dim], l.localAt?.[`${c.city}:${dim}`] ?? 0), F = styleIn(l, c.city), inWeeks = Math.max(c.opened === undefined ? 1 : 0, FORMULA[dim].after - (s.week - since)), t = taste(s, l.kind, c.city, dim), at = indexOf(dim, F[dim]), best = t.indexOf(Math.max(...t));
     if (inWeeks > 0) return { dim, inWeeks, mood: null, quote: "" };
     const mood = at === best ? "love" : t[at]! >= 0.55 ? "fine" : "no";
-    return { dim, inWeeks: 0, mood, ...(mood !== "love" ? { rather: FORMULA[dim].options[best]!.label } : {}), quote: mood === "love" ? option(dim, l[dim]).happy : mood === "fine" ? "It's all right here." : FORMULA[dim].options[best]!.wish };
+    return { dim, inWeeks: 0, mood, ...(mood !== "love" ? { rather: FORMULA[dim].options[best]!.label } : {}), quote: mood === "love" ? option(dim, F[dim]).happy : mood === "fine" ? "It's all right here." : FORMULA[dim].options[best]!.wish };
   });
 }
 
@@ -121,12 +136,12 @@ const fitSales = (fit: number, grip: number) => 0.15 + 1.1 * fit * (0.5 + 0.5 * 
 /** What the formula, the CEO and the news do to the figures of a store. Used by `chainWeek`. */
 export function labelEffect(s: GameState, c: StoreChain, f?: Partial<Formula> & { known?: number; grip?: number; plain?: boolean }) {
   const l = labelOf(s, c.label); if (!l) return null;
-  const F: Formula = { price: f?.price ?? l.price, service: f?.service ?? l.service, range: f?.range ?? l.range, feel: f?.feel ?? l.feel }, fit = fitOf(s, l.kind, c.city, F), grip = f?.grip ?? l.grip, known = f?.known ?? c.known ?? 1, now = f?.plain ? [] : (l.mods ?? []).filter((m) => m.until > s.week && (!m.city || m.city === c.city));
+  const S = styleIn(l, c.city), F: Formula = { price: f?.price ?? S.price, service: f?.service ?? S.service, range: f?.range ?? S.range, feel: f?.feel ?? S.feel }, fit = fitOf(s, l.kind, c.city, F), grip = f?.grip ?? l.grip, known = f?.known ?? c.known ?? 1, now = f?.plain ? [] : (l.mods ?? []).filter((m) => m.until > s.week && (!m.city || m.city === c.city));
   const add = (k: "sales" | "margin" | "costs") => now.reduce((a, m) => a + (m[k] ?? 0), 0);
-  const opts = DIMS.map((d) => option(d, F[d]));
+  const opts = DIMS.map((d) => option(d, F[d])), other = DIMS.filter((d) => d !== "price" && F[d] !== l[d]).length;
   return {
     fit, sales: fitSales(fit, grip) * (0.5 + 0.5 * known) * Math.max(0.4, 1 + add("sales")) * (l.corners?.includes(c.city) ? 1.08 : 1),
-    margin: opts.reduce((a, o) => a + (o.margin ?? 0), 0) + add("margin"), fixed: opts.reduce((a, o) => a * (o.fixed ?? 1), 1) * (l.ceo ? CEO_STYLES[l.ceo.style].costs : 1) * (1 + add("costs")),
+    margin: opts.reduce((a, o) => a + (o.margin ?? 0), 0) + add("margin"), fixed: opts.reduce((a, o) => a * (o.fixed ?? 1), 1) * (l.ceo ? CEO_STYLES[l.ceo.style].costs : 1) * (1 + add("costs")) * (1 + LOCAL_COST * other),
     liked: 0.4 * (fit * (0.55 + 0.45 * grip) - 0.45), skill: l.ceo?.skill ?? 0.3,
   };
 }
@@ -138,9 +153,13 @@ const build = (f: Pick<Formula, "feel">) => option("feel", f.feel).build ?? 1;
 const SMALLER: Record<ChainKind, number> = { food: 0.6, beauty: 1, home: 1.05 };
 /** One more store. */
 export const storeCost = (kind: ChainKind, city: CityId, f: Pick<Formula, "feel">): Cents => cents(CHAIN_KINDS[kind].open * SMALLER[kind] * CITIES[city].constructionIndex * (0.4 + 0.6 * cityLevel(city)) * build(f));
-export const changeCost = (s: GameState, l: StoreLabel, dim: Dim, to: string): Cents => (l[dim] === to ? 0 : branches(s, l).reduce((a, c) => a + Math.round(storeCost(l.kind, c.city, dim === "feel" ? { feel: to as Feel } : l) * FORMULA[dim].change * c.stores), 0));
+/** What a change costs in one city, or in all stores that do not have it yet. */
+export const changeCostIn = (s: GameState, l: StoreLabel, city: CityId, dim: Dim, to: string): Cents => { const c = branchIn(s, l, city), F = styleIn(l, city); return !c || F[dim] === to ? 0 : Math.round(storeCost(l.kind, city, dim === "feel" ? { feel: to as Feel } : F) * FORMULA[dim].change * c.stores); };
+export const changeCost = (s: GameState, l: StoreLabel, dim: Dim, to: string): Cents => branches(s, l).reduce((a, c) => a + changeCostIn(s, l, c.city, dim, to), 0);
+/** What it takes to open `n` stores in a city now. The first one there comes with a warehouse, and costs double. */
+export const openingCostIn = (s: GameState, l: StoreLabel, city: CityId, n = 1): Cents => storeCost(l.kind, city, firstStyle(s, l, city)) * (n + (branchIn(s, l, city) ? 0 : 1));
 export const askCityCost = (city: CityId): Cents => Math.round(cents(60_000 * CITIES[city].constructionIndex) / 1000_00) * 1000_00;
-export const convertCost = (l: StoreLabel, c: StoreChain): Cents => cents(CHAIN_KINDS[c.kind].refit * 2.5 * CITIES[c.city].constructionIndex * c.stores * build(l));
+export const convertCost = (l: StoreLabel, c: StoreChain): Cents => cents(CHAIN_KINDS[c.kind].refit * 2.5 * CITIES[c.city].constructionIndex * c.stores * build(styleIn(l, c.city)));
 
 const afterTax = (city: CityId, x: Cents) => Math.round(x - Math.max(0, x) * CITIES[city].corporateTax);
 const blank = (l: Pick<StoreLabel, "id" | "kind" | "name">, city: CityId, week: number): StoreChain => ({ id: `${l.id}-${city}`, city, kind: l.kind, name: l.name, stores: 0, look: 1, liked: 0.42, ownBrand: 0.05, years: 7.5, since: week, paid: 0, price: "fair", goal: 0.15, history: [], districtId: `${city}:shopping`, label: l.id, known: 0.3 });
@@ -155,8 +174,8 @@ export function firstStoreRange(s: GameState, kind: ChainKind, city: CityId, f: 
   return { low: at(0.28), high: at(0.92) };
 }
 /** What `n` more stores add in a city a week after tax, once people there know the chain. */
-export function branchGain(s: GameState, l: StoreLabel, city: CityId, n: number): Cents {
-  const c = branchIn(s, l, city) ?? blank(l, city, s.week), have = c.stores + (c.opening?.stores ?? 0), t = { known: 1, plain: true, liked: Math.max(c.liked, 0.5) };
+export function branchGain(s: GameState, l: StoreLabel, city: CityId, n: number, formula?: Formula): Cents {
+  const c = branchIn(s, l, city) ?? blank(l, city, s.week), have = c.stores + (c.opening?.stores ?? 0), t = { known: 1, plain: true, liked: Math.max(c.liked, 0.5), formula };
   return afterTax(city, chainWeek(s, c, { ...t, stores: have + n }).profit - (have ? chainWeek(s, c, { ...t, stores: have }).profit : 0));
 }
 /** What a chain you took over earns more a week after tax as part of your own chain, once people are used to the new name. */
@@ -164,12 +183,26 @@ export function convertGain(s: GameState, l: StoreLabel, c: StoreChain): Cents {
   const as: StoreChain = { ...c, label: l.id, known: 1, look: 0.9 }, grip = gripGoal(s, l, c.stores), had = branchIn(s, l, c.city);
   return afterTax(c.city, chainWeek(s, as, { grip, liked: likedGoal(s, as, { grip }), known: 1, plain: true, stores: c.stores + (had?.stores ?? 0) }).profit) - afterTax(c.city, chainWeek(s, c, { liked: likedGoal(s, c) }).profit) - (had ? afterTax(c.city, chainWeek(s, had, { plain: true }).profit) : 0);
 }
+/** The style that earns most in a city where you have no store yet: the main one, with what shoppers there want otherwise. */
+export function bestStyle(s: GameState, l: StoreLabel, city: CityId): Formula {
+  let F = styleIn(l, city); const worth = (f: Formula) => branchGain(s, l, city, 1, f) - storeCost(l.kind, city, f) / (52 * CEO_YEARS); let top = worth(F);
+  for (const d of DIMS) for (const o of FORMULA[d].options) { const f = { ...F, [d]: o.id } as Formula, x = f[d] === F[d] ? top : tooFar(l, f) ? -Infinity : worth(f); if (x > top + Math.abs(top) * 0.02) { F = f; top = x; } }
+  return F;
+}
+/** How the first store in a city would be. */
+export const firstStyle = (s: GameState, l: StoreLabel, city: CityId): Formula => (ceoAdapts(l) && !branchIn(s, l, city)?.stores ? bestStyle(s, l, city) : styleIn(l, city));
+/** Makes one thing different in a city, or like everywhere else again. */
+function setLocal(s: GameState, l: StoreLabel, city: CityId, dim: Dim, to: string): void {
+  const x = { ...l.local?.[city] }; if (to === l[dim]) delete x[dim]; else Object.assign(x, { [dim]: to });
+  l.local = { ...l.local, [city]: x }; if (!Object.keys(x).length) delete l.local[city];
+  (l.localAt ??= {})[`${city}:${dim}`] = s.week;
+}
 /** How much worse the stores get on average when so many open at once. */
-export function gripLoss(s: GameState, l: StoreLabel, n: number): number { const have = storesOf(s, l); return have === 0 ? 0 : 0.55 * (n / (have + n)) * (l.ceo ? CEO_STYLES[l.ceo.style].harm * (1.25 - 0.5 * l.ceo.skill) : 1.1); }
+export function gripLoss(s: GameState, l: StoreLabel, n: number, have = storesOf(s, l)): number { return have === 0 ? 0 : 0.55 * (n / (have + n)) * (l.ceo ? CEO_STYLES[l.ceo.style].harm * (1.25 - 0.5 * l.ceo.skill) : 1.1); }
 /** Where the quality goes when nothing opens. Alone you can watch three stores. */
 export const gripGoal = (s: GameState, l: StoreLabel, more = 0): number => (l.ceo ? 0.62 + 0.37 * l.ceo.skill : clamp(1 - 0.09 * (storesOf(s, l) + more - KEEP_AN_EYE), 0.3, 1));
 /** Does it work already? What a store earns a year for every dollar it cost. */
-export const provenYield = (s: GameState, l: StoreLabel): number => { const b = branches(s, l).filter((c) => c.stores > 0); const cost = b.reduce((a, c) => a + storeCost(l.kind, c.city, l) * c.stores, 0); return cost ? (b.reduce((a, c) => a + chainWeek(s, c, { plain: true }).profit, 0) * 52) / cost : 0; };
+export const provenYield = (s: GameState, l: StoreLabel): number => { const b = branches(s, l).filter((c) => c.stores > 0); const cost = b.reduce((a, c) => a + storeCost(l.kind, c.city, styleIn(l, c.city)) * c.stores, 0); return cost ? (b.reduce((a, c) => a + chainWeek(s, c, { plain: true }).profit, 0) * 52) / cost : 0; };
 
 const ceoPay = (skill: number) => 2_500 + 13_000 * skill * skill;
 /** Three who want the job, each with a way of their own. */
@@ -191,7 +224,7 @@ const week = (s: GameState, l: StoreLabel, city?: CityId) => branches(s, l).filt
 const round = (x: Cents) => Math.max(5_000_00, Math.round(x / 5_000_00) * 5_000_00);
 /** The question on the table, with what each answer costs and does. */
 export function askText(s: GameState, l: StoreLabel, a: LabelAsk): { icon: string; title: string; text: string; options: AskOption[]; /** What happens when you say nothing. */ quiet: number } {
-  const city = CITIES[a.city].name, c = branchIn(s, l, a.city), one = storeCost(l.kind, a.city, l), local = week(s, l, a.city), all = week(s, l), by = (g: number, m: number, t: number) => (l.ceo ? { grower: g, maker: m, trader: t }[l.ceo.style] : -1);
+  const city = CITIES[a.city].name, c = branchIn(s, l, a.city), one = storeCost(l.kind, a.city, styleIn(l, a.city)), local = week(s, l, a.city), all = week(s, l), by = (g: number, m: number, t: number) => (l.ceo ? { grower: g, maker: m, trader: t }[l.ceo.style] : -1);
   switch (a.kind) {
     case "war": { const lose = Math.round(26 * (1 - (c?.liked ?? 0.5))), cost = round(local * 0.6); return { icon: "swords", title: `Price war in ${city}`, text: `A rival there cuts all its prices. ${(c?.liked ?? 0) > 0.6 ? "People like your stores, so many will stay." : "People don't love your stores yet, so they will look."}`, quiet: Math.max(1, by(0, 2, 1)),
       options: [{ label: "Cut ours too", sub: `Everyone stays, 5 cents less on a dollar, 12 weeks` }, { label: "Let them", sub: `${lose}% fewer sales, 12 weeks` }, { label: "Show who we are", sub: `A campaign: ${Math.round(lose / 3)}% fewer sales, and people like us more`, cost }] }; }
@@ -201,10 +234,11 @@ export function askText(s: GameState, l: StoreLabel, a: LabelAsk): { icon: strin
       options: [{ label: "Good and cheap", sub: "Own brand 12% bigger: more on every sale", cost: round(all * 0.5) }, { label: "Something special", sub: l.price === "sharp" ? "Few will pay for it at our low prices" : "1.5 cents more on a dollar, a year long", cost: round(all * 0.9) }, { label: "Not now", sub: "Nothing changes" }] };
     case "star": return { icon: "party", title: "A famous face", text: `A well-known actor from ${city} wants to be in our windows.`, quiet: Math.max(2, by(0, 2, 1)),
       options: [{ label: "The big contract", sub: "2 in 3: 16% more sales for 16 weeks. 1 in 3: a scandal", cost: round(all * 1.2) }, { label: "One poster", sub: "4% more sales for 10 weeks", cost: round(all * 0.25) }, { label: "No thanks", sub: "Our stores speak for themselves" }] };
-    case "staff": return { icon: "people", title: "Staff want better pay", text: "They get more at the store across the street. The best ones look around.", quiet: Math.max(2, by(1, 0, 1)),
+    case "staff": return { icon: "team", title: "Staff want better pay", text: "They get more at the store across the street. The best ones look around.", quiet: Math.max(2, by(1, 0, 1)),
       options: [{ label: "Pay them well", sub: "4% more costs for a year, quality goes up" }, { label: "Meet halfway", sub: "2% more costs for a year, a few leave" }, { label: "Say no", sub: "The best leave: quality drops a lot" }] };
-    case "trend": { const D = FORMULA[a.dim!], to = option(a.dim!, a.to!); return { icon: "heart", title: `${city} wants something else`, text: `Shoppers there now ask for: ${D.label.toLowerCase()}, "${to.label.toLowerCase()}". We have "${option(a.dim!, l[a.dim!]).label.toLowerCase()}". A change goes for all our stores, in every city.`, quiet: 1,
-      options: [{ label: `Change to ${to.label.toLowerCase()}`, sub: "In all our stores", cost: changeCost(s, l, a.dim!, a.to!) }, { label: "Stay who we are", sub: `${city} will like us less` }] }; }
+    case "trend": { const D = FORMULA[a.dim!], to = option(a.dim!, a.to!), list = branches(s, l).filter((x) => x.stores > 0), more = list.filter((x) => likesIt(s, l.kind, x.city, a.dim!, a.to!) > likesIt(s, l.kind, x.city, a.dim!, styleIn(l, x.city)[a.dim!])).length;
+      return { icon: "heart", title: `${city} wants something else`, text: `Shoppers there now ask for: ${D.label.toLowerCase()}, "${to.label.toLowerCase()}". We have "${option(a.dim!, styleIn(l, a.city)[a.dim!]).label.toLowerCase()}".`, quiet: 0,
+        options: [{ label: `Only in ${city}`, sub: `The other cities stay as they are. ${LOCAL_COST * 100}% more costs there`, cost: changeCostIn(s, l, a.city, a.dim!, a.to!) }, { label: "In all our stores", sub: list.length < 2 ? "Our new style everywhere" : `${more} of ${list.length} cities would like that better`, cost: changeCost(s, l, a.dim!, a.to!) }, { label: "Stay who we are", sub: `${city} will like us less` }] }; }
     case "recall": return { icon: "warning", title: "Something is wrong with a product", text: "A few customers got a rash. Maybe it is nothing. The tests take two weeks.", quiet: Math.max(1, by(1, 0, 1)),
       options: [{ label: "Take it back now", sub: "Costs money, people trust us more", cost: round(all * 0.7) }, { label: "Wait for the tests", sub: "Half a chance that it is nothing, half a chance of bad news" }] };
     case "corner": return { icon: "pin", title: `The best corner of ${city}`, text: "Everybody walks past it. Normally you wait ten years for a place like this.", quiet: Math.max(2, by(0, 0, 2)),
@@ -212,7 +246,7 @@ export function askText(s: GameState, l: StoreLabel, a: LabelAsk): { icon: strin
   }
 }
 
-function newAsk(s: GameState, l: StoreLabel, rng: Rng): LabelAsk | undefined {
+function newAsk(s: GameState, l: StoreLabel, rng: Rng, say: Say): LabelAsk | undefined {
   const open = branches(s, l).filter((c) => c.stores > 0), n = storesOf(s, l), c = open.length ? rng.pick(open) : undefined;
   if (!c) return undefined;
   const room = roomFor(c).most - c.stores - (c.opening?.stores ?? 0), can: Record<AskKind, boolean> = { war: true, units: n >= 5 && room >= 4 && !c.opening, own: n >= 4 && c.ownBrand < 0.35, star: n >= 3, staff: n >= 3, trend: n >= 4, recall: n >= 2, corner: n >= 3 && room >= 1 && !c.opening && !l.corners?.includes(c.city) };
@@ -220,10 +254,12 @@ function newAsk(s: GameState, l: StoreLabel, rng: Rng): LabelAsk | undefined {
   const kind = rng.pick(kinds), a: LabelAsk = { kind, city: c.city, week: s.week, until: s.week + ASK_WEEKS };
   if (kind === "units") a.n = clamp(Math.round(n * 0.4), 3, Math.min(8, room));
   if (kind === "trend") {
-    a.dim = rng.pick(["service", "range", "feel"] as Dim[]); const at = indexOf(a.dim, l[a.dim]), to = rng.pick([0, 1, 2].filter((i) => i !== at));
+    a.dim = rng.pick(["service", "range", "feel"] as Dim[]); const at = indexOf(a.dim, styleIn(l, c.city)[a.dim]), to = rng.pick([0, 1, 2].filter((i) => i !== at));
     a.to = FORMULA[a.dim].options[to]!.id; (s.storeGroup!.tastes ??= {})[`${l.kind}:${c.city}:${a.dim}`] = to;
   }
   l.lastAsks = [...(l.lastAsks ?? []), kind].slice(-4);
+  // A CEO who fits the stores to every city needs no answer to this one.
+  if (kind === "trend" && ceoAdapts(l)) { say(`💬 Shoppers in ${CITIES[c.city].name} want something else at ${l.name}: "${FORMULA[a.dim!].options.find((o) => o.id === a.to)!.label.toLowerCase()}". ${l.ceo!.name} looks at it.`, "neutral"); return undefined; }
   return a;
 }
 
@@ -240,7 +276,7 @@ function answer(s: GameState, e: Entity, l: StoreLabel, pick: number, say: Say):
     case "own": if (pick === 0) for (const b of branches(s, l)) { b.ownBrand = clamp(b.ownBrand + 0.12, 0, 0.5); b.goal = Math.max(b.goal, b.ownBrand); } else if (pick === 1) { mod({ what: "Special products of our own", margin: l.price === "sharp" ? 0.004 : 0.015, weeks: 52 }); if (l.price === "dear") like(0.03); } news = pick === 2 ? "" : "puts its own name on the shelves"; tone = "good"; break;
     case "star": if (pick === 0) { if (rng.chance(2 / 3)) { mod({ what: "A famous face in the windows", sales: 0.16, weeks: 16 }); news = "is the talk of the town with a famous face"; tone = "good"; } else { mod({ what: "The scandal", sales: -0.08, weeks: 8 }); like(-0.05); news = "takes the posters down: its famous face is in a scandal"; tone = "bad"; } } else if (pick === 1) mod({ what: "The poster", sales: 0.04, weeks: 10 }); break;
     case "staff": if (pick < 2) mod({ what: "Better pay", costs: pick === 0 ? 0.04 : 0.02, weeks: 52 }); l.grip = clamp(l.grip + [0.08, -0.03, -0.15][pick]!, 0.2, 1); news = pick === 2 ? "loses some of its best people" : "pays its people better"; tone = pick === 2 ? "bad" : "good"; break;
-    case "trend": if (pick === 0) { const no = change(s, e, l, a.dim!, a.to!, say); if (no) return no; } else like(-0.03, a.city); break;
+    case "trend": if (pick < 2) { const no = change(s, e, l, a.dim!, a.to!, say, pick === 0 ? a.city : undefined); if (no) return no; } else like(-0.03, a.city); break;
     case "recall": if (pick === 0) { like(0.03); news = "takes a product back before anyone asks"; tone = "good"; } else if (rng.chance(0.5)) { news = "had nothing to hide: the tests are fine"; tone = "good"; } else { like(-0.12); mod({ what: "Bad news about a product", sales: -0.12, weeks: 10 }); news = "knew about a bad product and said nothing"; tone = "bad"; } break;
     case "corner": if (pick < 2 && c) { const no = startStores(s, e, l, a.city, 1, o.cost!, say); if (no) return no; if (pick === 0) { (l.corners ??= []).push(a.city); like(0.04, a.city); news = `opens a showpiece on the best corner of ${city}`; tone = "good"; } } break;
   }
@@ -271,14 +307,17 @@ function startStores(s: GameState, e: Entity, l: StoreLabel, city: CityId, n: nu
   say(`🏗️ ${l.name} builds ${n === 1 ? "a store" : `${n} stores`} in ${CITIES[city].name} for ${fmtM(cost)}.`, "good");
   return null;
 }
-function change(s: GameState, e: Entity, l: StoreLabel, dim: Dim, to: string, say: Say): string | null {
+function change(s: GameState, e: Entity, l: StoreLabel, dim: Dim, to: string, say: Say, city?: CityId, by?: string): string | null {
   if (!FORMULA[dim]?.options.some((o) => o.id === to)) return "Choose one of the three.";
-  if (l[dim] === to) return null;
-  const cost = changeCost(s, l, dim, to); if (e.ledger.cash < cost) return `${e.name} needs ${fmtM(cost)}.`;
+  if (city && !branchIn(s, l, city)) return `${l.name} has no store there.`;
+  if (city ? styleIn(l, city)[dim] === to : l[dim] === to && !Object.values(l.local ?? {}).some((x) => x[dim] !== undefined)) return null;
+  if (city && tooFar(l, { ...styleIn(l, city), [dim]: to } as Formula)) return `At most ${MOST_LOCAL} things may be different in one city, or nobody knows the chain any more.`;
+  const cost = city ? changeCostIn(s, l, city, dim, to) : changeCost(s, l, dim, to); if (e.ledger.cash < cost && raiseCash(s, e.id, cost)) return `${e.name} needs ${fmtM(cost)}.`;
   if (cost > 0) expense(e, dim === "service" ? "wages" : dim === "range" ? "cogs" : "maintenance", cost);
-  Object.assign(l, { [dim]: to }); l.changed[dim] = s.week;
-  if (dim === "feel") for (const c of branches(s, l)) c.look = Math.max(c.look, 0.95);
-  if (cost > 0) say(`🔧 ${l.name} changes: ${FORMULA[dim].label.toLowerCase()} "${option(dim, to).label.toLowerCase()}", for ${fmtM(cost)}.`, "neutral");
+  if (city) setLocal(s, l, city, dim, to);
+  else { for (const x of Object.keys(l.local ?? {}) as CityId[]) { delete l.local![x]![dim]; if (!Object.keys(l.local![x]!).length) delete l.local![x]; } Object.assign(l, { [dim]: to }); l.changed[dim] = s.week; }
+  if (dim === "feel") for (const c of branches(s, l)) if (!city || c.city === city) c.look = Math.max(c.look, 0.95);
+  if (cost > 0) say(`🔧 ${by ? `${by} changes ${l.name}` : `${l.name} changes`}${city ? ` in ${CITIES[city].name}` : ""}: ${FORMULA[dim].label.toLowerCase()} "${option(dim, to).label.toLowerCase()}", for ${fmtM(cost)}.`, "neutral");
   return null;
 }
 /** Lets the CEO go, with two months of pay. */
@@ -312,17 +351,20 @@ export function applyLabels(s: GameState, d: LabelDecision, say: Say): string | 
   }
   const l = labelOf(s, d.labelId); if (!l) return "Chain not found.";
   switch (d.type) {
-    case "setFormula": return change(s, e, l, d.dim, d.to, say);
+    case "setFormula": { const no = change(s, e, l, d.dim, d.to, say, d.city); if (!no && d.city) (l.mine ??= {})[`${d.city}:${d.dim}`] = s.week; return no; }
     case "setLabel":
       if (d.name?.trim()) { l.name = d.name.trim().slice(0, 24); for (const c of branches(s, l)) c.name = l.name; }
       if (d.pace && PACES[d.pace]) l.pace = d.pace;
       if (d.grow !== undefined) l.grow = d.grow;
+      if (d.adapt !== undefined) l.adapt = d.adapt;
+      if (d.free !== undefined) l.free = d.free;
       if (d.extra !== undefined && Number.isFinite(d.extra)) l.extra = clamp(Math.round(d.extra), 0, EXTRAS.at(-1)!);
+      if (d.city && s.cities.includes(d.city)) l.free = false; // who picks a city, picks them all
       if (d.city && s.cities.includes(d.city)) l.cities = l.cities.includes(d.city) ? l.cities.filter((x) => x !== d.city) : [...l.cities, d.city];
       return null;
     case "openLabel": {
       if (!s.cities.includes(d.city)) return `Open a café in ${CITIES[d.city]?.name ?? "this city"} first.`;
-      const n = clamp(Math.round(d.n) || 1, 1, 10), no = startStores(s, e, l, d.city, n, storeCost(l.kind, d.city, l) * n, say);
+      const n = clamp(Math.round(d.n) || 1, 1, 10), no = startStores(s, e, l, d.city, n, openingCostIn(s, l, d.city, n), say);
       if (!no) l.grip = clamp(l.grip - gripLoss(s, l, n), 0.2, 1);
       return no;
     }
@@ -378,43 +420,88 @@ export function runLabels(s: GameState, e: Entity, say: Say, pnl: Partial<Record
     if (l.mods?.length) l.mods = l.mods.filter((m) => m.until > s.week);
     for (const c of own) if (c.stores > 0) c.known = clamp((c.known ?? 1) + (1 - (c.known ?? 1)) * 0.055, 0, 1);
     // Money for growth: what the stores earned last week, and what your group adds. Never more than the next few rounds cost.
-    const earned = own.reduce((a, c) => a + (c.history.at(-1)?.profit ?? 0), 0) - (l.ceo?.salaryWeek ?? 0), add = (l.grow ? Math.max(0, earned) : 0) + l.extra;
-    l.kitty = l.ceo ? clamp(l.kitty + add, 0, storeCost(l.kind, l.home, l) * Math.max(4, waveOf(s, l) * 3)) : 0;
-    if (l.ceo && s.week % 2 === 0) grow(s, e, l, say);
+    const add = ceoAdds(s, l);
+    l.kitty = l.ceo ? clamp(l.kitty + add, 0, Math.max(storeCost(l.kind, l.home, l) * Math.max(4, waveOf(s, l) * 3), ...mayOpen(s, l).map((x) => storeCost(l.kind, x, l) * 2.5))) : 0;
+    if (l.ceo && s.week % 2 === 0) { grow(s, e, l, say); if (ceoAdapts(l)) adaptOne(s, e, l, say); }
     if (l.ask && s.week >= l.ask.until) {
       const t = askText(s, l, l.ask), pick = t.options[t.quiet] ? t.quiet : t.options.length - 1, o = t.options[pick]!;
       const who = l.ceo ? `${l.ceo.name} decides at ${l.name}` : `Nobody decided at ${l.name}`, final = l.ceo && (o.cost ?? 0) <= Math.min(e.ledger.cash, groupMoney(s) * 0.2) ? pick : l.ceo ? t.options.length - 1 : pick;
       say(`🛍️ ${who}, ${t.title.toLowerCase()}: ${t.options[final]!.label.toLowerCase()}.`, "neutral");
       if (answer(s, e, l, final, say)) { delete l.ask; l.nextAsk = s.week + 6; }
-    } else if (!l.ask && s.week >= l.nextAsk && n >= 2) { l.ask = newAsk(s, l, Rng.fromSeed(s.seed, `ask:${l.id}:${s.week}`)); if (!l.ask) l.nextAsk = s.week + 3; }
+    } else if (!l.ask && s.week >= l.nextAsk && n >= 2) { l.ask = newAsk(s, l, Rng.fromSeed(s.seed, `ask:${l.id}:${s.week}`), say); if (!l.ask) l.nextAsk = s.week + 3; }
   }
 }
 
 /** The years in which a new store has to pay itself back, or the CEO leaves it. */
 const CEO_YEARS = 5;
-interface Spot { city: CityId; c?: StoreChain; cost: Cents; back: number; room: number }
+interface Spot { city: CityId; c?: StoreChain; cost: Cents; back: number; room: number; style: Formula }
+/** Cities where the CEO may open. */
+const mayOpen = (s: GameState, l: StoreLabel): CityId[] => (ceoChooses(l) ? s.cities : l.cities.filter((x) => s.cities.includes(x)));
 /** Cities where the CEO may open and where it pays, the best first. `eye` is how well they judge it. */
 function spots(s: GameState, l: StoreLabel, eye: () => number = () => 1): Spot[] {
-  return l.cities.filter((x) => s.cities.includes(x)).map((city) => {
-    const c = branchIn(s, l, city), room = c?.opening || c?.refit ? 0 : roomFor(c ?? blank(l, city, s.week)).most - (c?.stores ?? 0), cost = storeCost(l.kind, city, l);
-    return { city, c, room, cost, back: room > 0 ? cost / Math.max(1, branchGain(s, l, city, 1) * eye()) : Infinity };
+  return mayOpen(s, l).map((city) => {
+    const c = branchIn(s, l, city), room = c?.opening || c?.refit ? 0 : roomFor(c ?? blank(l, city, s.week)).most - (c?.stores ?? 0);
+    if (room < 1) return { city, c, room, cost: 0, back: Infinity, style: styleIn(l, city) };
+    const style = firstStyle(s, l, city), cost = storeCost(l.kind, city, style);
+    return { city, c, room, cost, style, back: cost / Math.max(1, branchGain(s, l, city, 1, style) * eye()) };
   }).filter((x) => x.back < 52 * CEO_YEARS).sort((a, b) => a.back - b.back);
 }
+/** Cities the chain is in, and the stores per city that are enough before the CEO saves up for a new one. */
+const citiesOf = (s: GameState, l: StoreLabel) => branches(s, l).filter((c) => c.stores > 0 || c.opening).length, ENOUGH = 3;
+/** In this order the CEO opens: a first store in a new city comes before more of the same, that is how a chain gets big. With little money there are a few stores in every city first. */
+function queue(s: GameState, l: StoreLabel, eye?: () => number): Spot[] {
+  const list = spots(s, l, eye), more = list.filter((w) => w.c), fresh = list.filter((w) => !w.c).slice(0, PACES[l.pace].fresh).map((w) => ({ ...w, cost: w.cost * 2 }));
+  return more.length && storesOf(s, l) < ENOUGH * citiesOf(s, l) ? [...fresh.filter((w) => w.cost <= purse(s, l)), ...more] : [...fresh, ...more];
+}
+/** What the CEO gets every week for growth: what the stores earned, and what your group adds. */
+export const ceoAdds = (s: GameState, l: StoreLabel): Cents => (l.ceo ? (l.grow ? Math.max(0, branches(s, l).reduce((a, c) => a + (c.history.at(-1)?.profit ?? 0), 0) - l.ceo.salaryWeek) : 0) + l.extra : 0);
+/** About how many stores there are in a year at this pace, with this money. */
+export function storesInAYear(s: GameState, l: StoreLabel, pace: Pace = l.pace): number {
+  const good = spots(s, l).slice(0, 6), P = PACES[pace], speed = l.ceo ? CEO_STYLES[l.ceo.style].speed : 1; let n = branches(s, l).reduce((a, c) => a + c.stores + (c.opening?.stores ?? 0), 0), in_ = citiesOf(s, l), money = l.kitty;
+  if (!good.length || !l.ceo) return n;
+  const cost = good.reduce((a, w) => a + w.cost, 0) / good.length, most = Math.max(in_, in_ + good.filter((w) => !w.c).length), each = provenYield(s, l) > 0 ? (provenYield(s, l) / 52) * cost : 0, goal = l.ceo ? gripGoal(s, l) : 0, keep = Math.min(P.keep, goal - 0.3); let add = ceoAdds(s, l), grip = l.grip;
+  // Four rounds of new stores are open within the year.
+  for (let i = 0; i < 4; i++) {
+    money += add * 11; grip += (goal - grip) * 0.42; let k = Math.min(Math.max(n * P.share, P.least, in_ * P.teams) * speed, money / cost); while (k > 0 && grip - gripLoss(s, l, k, n) < keep) k = Math.max(0, k - 0.5);
+    grip -= gripLoss(s, l, k, n); money -= k * cost; n += k; in_ = Math.min(most, in_ + P.fresh); if (l.grow) add += k * each * 0.7;
+  }
+  return Math.round(n);
+}
+/** Years before one more store in a city has paid for itself, in the style it would have there. */
+export const cityYears = (s: GameState, l: StoreLabel, city: CityId): number => { const f = firstStyle(s, l, city), g = branchGain(s, l, city, 1, f); return g > 0 ? storeCost(l.kind, city, f) / (52 * g) : Infinity; };
 /** Would the CEO open a store here at all? Only where it pays itself back in time. */
-export const cityPays = (s: GameState, l: StoreLabel, city: CityId): boolean => storeCost(l.kind, city, l) < 52 * CEO_YEARS * branchGain(s, l, city, 1);
+export const cityPays = (s: GameState, l: StoreLabel, city: CityId): boolean => cityYears(s, l, city) < CEO_YEARS;
+/** A change has to pay itself back in three years: sooner than a new store, for it is gone when tastes turn. */
+const ADAPT_WEEKS = 156;
+/** The CEO listens to every city: at most one change each time, the one that pays back soonest. */
+function adaptOne(s: GameState, e: Entity, l: StoreLabel, say: Say): void {
+  let best: { city: CityId; dim: Dim; to: string; cost: Cents; back: number } | undefined;
+  for (const c of branches(s, l)) {
+    if (!c.stores || c.refit) continue;
+    const F = styleIn(l, c.city), now = chainWeek(s, c, { plain: true }), heard = opinions(s, l, c);
+    for (const o of heard) if (o.mood && o.mood !== "love" && s.week - (l.mine?.[`${c.city}:${o.dim}`] ?? -99) > 52) for (const x of FORMULA[o.dim].options) {
+      const next = { ...F, [o.dim]: x.id } as Formula; if (x.id === F[o.dim] || tooFar(l, next)) continue;
+      const gain = afterTax(c.city, chainWeek(s, c, { plain: true, formula: next }).profit) - afterTax(c.city, now.profit), cost = changeCostIn(s, l, c.city, o.dim, x.id), back = cost / Math.max(1, gain);
+      if (gain > now.sales * 0.004 && back < ADAPT_WEEKS && (!best || back < best.back)) best = { city: c.city, dim: o.dim, to: x.id, cost, back };
+    }
+  }
+  if (best && best.cost <= purse(s, l) && !change(s, e, l, best.dim, best.to, say, best.city, l.ceo!.name)) l.kitty -= best.cost;
+}
 /** How many stores the CEO opens in one round. */
-export const waveOf = (s: GameState, l: StoreLabel, pace: Pace = l.pace): number => Math.max(1, Math.round(Math.max(storesOf(s, l) * PACES[pace].share, PACES[pace].least) * (l.ceo ? CEO_STYLES[l.ceo.style].speed : 1)));
+export const waveOf = (s: GameState, l: StoreLabel, pace: Pace = l.pace): number => Math.max(1, Math.round(Math.max(storesOf(s, l) * PACES[pace].share, PACES[pace].least, branches(s, l).filter((c) => c.stores > 0).length * PACES[pace].teams) * (l.ceo ? CEO_STYLES[l.ceo.style].speed : 1)));
+/** Can the CEO open `n` more now and still have good stores? One at a time always can, once the quality is back. */
+const bears = (s: GameState, l: StoreLabel, n: number) => l.grip - gripLoss(s, l, n) >= Math.min(PACES[l.pace].keep, gripGoal(s, l) - gripLoss(s, l, 1) - 0.02);
 const purse = (s: GameState, l: StoreLabel) => Math.min(l.kitty, groupMoney(s) * 0.4);
 /** What the CEO is doing about growing, in a few words. */
 export function ceoPlan(s: GameState, l: StoreLabel): { text: string; tone: "pos" | "warn" | "" } {
-  const busy = branches(s, l).reduce((a, c) => a + (c.opening?.stores ?? 0), 0), next = spots(s, l)[0];
+  const busy = branches(s, l).reduce((a, c) => a + (c.opening?.stores ?? 0), 0), next = queue(s, l)[0];
   if (busy >= waveOf(s, l)) return { text: `Building ${busy === 1 ? "a store" : `${busy} stores`} now`, tone: "pos" };
-  if (l.pace !== "fast" && l.grip < 0.45) return { text: "Waits until the stores are good again", tone: "warn" };
-  if (!l.cities.length) return { text: "Waits for you to choose a city", tone: "warn" };
+  if (!bears(s, l, 1)) return { text: "Waits until the stores are good again", tone: "warn" };
+  if (!ceoChooses(l) && !l.cities.length) return { text: "Waits for you to choose a city", tone: "warn" };
   // With shabby quality no new store pays, wherever it is.
   if (!next && l.grip < gripGoal(s, l) - 0.1) return { text: "Waits until the stores are good again", tone: "warn" };
-  if (!next) return { text: "Sees no city where another store pays: change the store, or allow more cities", tone: "warn" };
-  if (purse(s, l) < next.cost) { const add = (l.grow ? Math.max(0, branches(s, l).reduce((a, c) => a + (c.history.at(-1)?.profit ?? 0), 0) - (l.ceo?.salaryWeek ?? 0)) : 0) + l.extra; return add <= 0 ? { text: "Has no money to open a store", tone: "warn" } : l.kitty >= next.cost ? { text: "Waits: too little money in your group", tone: "warn" } : { text: `Saves for a store in ${CITIES[next.city].name}: ${Math.ceil((next.cost - l.kitty) / add)} weeks to go`, tone: "" }; }
+  if (!next) return { text: `Sees no city where another store pays: change the store${ceoChooses(l) ? "" : ", or allow more cities"}`, tone: "warn" };
+  if (purse(s, l) < next.cost) { const add = ceoAdds(s, l); return add <= 0 ? { text: "Has no money to open a store", tone: "warn" } : l.kitty >= next.cost ? { text: "Waits: too little money in your group", tone: "warn" } : { text: `Saves for a store in ${CITIES[next.city].name}: ${Math.ceil((next.cost - l.kitty) / add) === 1 ? "1 week" : `${Math.ceil((next.cost - l.kitty) / add)} weeks`} to go`, tone: "" }; }
   return { text: `Next: ${CITIES[next.city].name}`, tone: "pos" };
 }
 
@@ -424,10 +511,12 @@ function grow(s: GameState, e: Entity, l: StoreLabel, say: Say): void {
   for (const c of branches(s, l)) if (!c.refit && !c.opening && c.stores > 0 && c.look < 0.6 && chainRefitCost(c) <= purse(s, l)) { const cost = chainRefitCost(c); if (!pay(s, e, c, cost)) { l.kitty -= cost; c.refit = { weeksLeft: 10, from: c.look }; } }
   // A wave is over once most of it stands; a CEO does not open on top of a mess.
   let left = waveOf(s, l) - branches(s, l).reduce((a, c) => a + (c.opening?.stores ?? 0), 0);
-  if (left <= 0 || storesOf(s, l) === 0 || (l.pace !== "fast" && l.grip < 0.45)) return;
-  for (const w of spots(s, l, () => rng.range(0.7 + 0.25 * ceo.skill, 1.3 - 0.25 * ceo.skill))) {
-    const n = Math.min(left, w.room, w.c ? 6 : 2, Math.floor(purse(s, l) / w.cost));
-    if (n < 1) continue;
+  if (left <= 0 || storesOf(s, l) === 0) return;
+  for (const w of queue(s, l, () => rng.range(0.7 + 0.25 * ceo.skill, 1.3 - 0.25 * ceo.skill))) {
+    if (!bears(s, l, 1)) break;
+    let n = Math.min(left, w.room, w.c ? 6 : 1, Math.floor(purse(s, l) / w.cost)); while (n > 1 && !bears(s, l, n)) n--;
+    if (n < 1) { if (!w.c && w.cost > purse(s, l)) break; continue; } // saves for the new city
+    if (!w.c) for (const d of DIMS) if (w.style[d] !== styleIn(l, w.city)[d]) setLocal(s, l, w.city, d, w.style[d]);
     const loss = gripLoss(s, l, n); if (startStores(s, e, l, w.city, n, w.cost * n, say)) continue;
     l.kitty -= w.cost * n; l.grip = clamp(l.grip - loss, 0.2, 1); left -= n;
     if (left <= 0) break;

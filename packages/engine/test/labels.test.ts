@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, DIMS, FORMULA, KEEP_AN_EYE, LABEL_WEEKS, applyInstant, askText, branchIn, branches, ceoChoices, chainWeek, chainWorth, chains, changeCost, convertCost, convertGain, fitOf, gripGoal, groupMoney, labelFor, labels, myChains, newGame, opinions, post, resolveWeek, storeCo, storeCost, storesOf, taste, type Decision, type Formula, type GameState, type StoreLabel,
+  ACCOUNTS, DIMS, FORMULA, KEEP_AN_EYE, LOCAL_COST, MOST_LOCAL, bestStyle, ceoPlan, changeCostIn, cityYears, differs, labelEffect, openCity, openingCostIn, storesInAYear, styleIn, LABEL_WEEKS, applyInstant, askText, branchIn, branches, ceoChoices, chainWeek, chainWorth, chains, changeCost, convertCost, convertGain, fitOf, gripGoal, groupMoney, labelFor, labels, myChains, newGame, opinions, post, resolveWeek, storeCo, storeCost, storesOf, taste, type Decision, type Formula, type GameState, type StoreLabel,
 } from "../src/index";
 
 function rich(money = 900_000_000_00): GameState {
@@ -50,6 +50,41 @@ describe("a chain of your own", () => {
     expect(storesOf(go, L(go))).toBeGreaterThan(5); expect(L(go).kitty).toBeGreaterThanOrEqual(0); expect(sum(go)).toBe(0);
     // Turned off for its only city, nothing opens.
     const off = weeks(ok(s, { type: "setLabel", labelId: id, extra: 500_000_00, city: "madrid" }), 30); expect(storesOf(off, L(off))).toBe(3);
+  });
+  /** The same chain in two cities, with shoppers who want the opposite look. */
+  const two = (ceo = false) => {
+    let s = ok(rich(), { type: "foundStores", name: "Stores" }); for (const x of ["london", "paris"] as const) openCity(s, x); s = ok(s, { type: "startLabel", kind: "beauty", city: "madrid", name: "Maren", color: "#2f7d6b", formula: way(s, 0) });
+    s = weeks(s, 12); s = weeks(ok(s, { type: "openLabel", labelId: L(s).id, city: "london", n: 1 }), 14); if (ceo) s = ok(s, { type: "hireCeo", labelId: L(s).id, bossId: ceoChoices(s, L(s))[0]!.id });
+    const other = FORMULA.feel.options.findIndex((o) => o.id !== L(s).feel), at = FORMULA.feel.options.findIndex((o) => o.id === L(s).feel); s.storeGroup!.tastes = { "beauty:london:feel": other, "beauty:madrid:feel": at }; return { s, to: FORMULA.feel.options[other]!.id };
+  };
+  it("one city may be different, and the others stay as they are", () => {
+    const { s, to } = two(), id = L(s).id, was = L(s).feel, cost = changeCostIn(s, L(s), "london", "feel", to), madrid = labelEffect(s, branchIn(s, L(s), "madrid")!)!, london = labelEffect(s, branchIn(s, L(s), "london")!)!;
+    const r = ok(s, { type: "setFormula", labelId: id, dim: "feel", to, city: "london" }); expect(cost).toBeGreaterThan(0); expect(cost).toBeLessThan(changeCost(s, L(s), "feel", to)); expect(groupMoney(s) - groupMoney(r)).toBe(cost); expect(sum(r)).toBe(0);
+    expect([styleIn(L(r), "london").feel, styleIn(L(r), "madrid").feel, L(r).feel]).toEqual([to, was, was]); expect(differs(L(r), "london")).toEqual(["feel"]); expect(labelEffect(r, branchIn(r, L(r), "madrid")!)).toEqual(madrid);
+    const now = labelEffect(r, branchIn(r, L(r), "london")!)!; expect(now.fit).toBeGreaterThan(london.fit); expect(now.fixed).toBeCloseTo(london.fixed * (1 + LOCAL_COST), 8);
+    // Shoppers there look at it again; and too many differences make it another store.
+    expect(opinions(r, L(r), branchIn(r, L(r), "london")!).find((o) => o.dim === "feel")!.mood).toBeNull(); expect(opinions(weeks(r, 5), L(weeks(r, 5)), branchIn(weeks(r, 5), L(weeks(r, 5)), "london")!).find((o) => o.dim === "feel")!.mood).toBe("love");
+    let x = r; for (const dim of ["service", "range"] as const) { const d: Decision = { type: "setFormula", labelId: id, dim, to: FORMULA[dim].options.find((o) => o.id !== L(x)[dim])!.id, city: "london" }; if (differs(L(x), "london").length < MOST_LOCAL) x = ok(x, d); else expect(act(x, d).warnings.length).toBe(1); }
+    // A change of the whole chain goes for every city, and then nothing is different any more.
+    const all = ok(r, { type: "setFormula", labelId: id, dim: "feel", to: was }); expect(differs(L(all), "london")).toEqual([]); expect(groupMoney(r) - groupMoney(all)).toBe(changeCostIn(r, L(r), "london", "feel", was)); expect(ok(r, { type: "setFormula", labelId: id, dim: "feel", to: was, city: "london" }).storeGroup!.labels![0]!.local).toEqual({});
+  });
+  it("a CEO fits the stores to each city where that pays, but leaves what you chose, and does not when you say no", () => {
+    const { s } = two(true), id = L(s).id, was = L(s).price, wish = FORMULA.price.options.findIndex((o) => o.id !== was), to = FORMULA.price.options[wish]!.id; s.storeGroup!.tastes!["beauty:london:price"] = wish; s.storeGroup!.tastes!["beauty:madrid:price"] = FORMULA.price.options.findIndex((o) => o.id === was);
+    const paid = ok(s, { type: "setLabel", labelId: id, extra: 1_000_000_00 }), run = weeks(paid, 12), c = branchIn(run, L(run), "london")!;
+    expect(styleIn(L(run), "london").price).toBe(to); expect(styleIn(L(run), "madrid").price).toBe(was); expect(L(run).kitty).toBeGreaterThanOrEqual(0); expect(sum(run)).toBe(0);
+    // Shoppers in London want another look as well, but rebuilding costs more than it brings in three years: the CEO leaves it.
+    const look = { ...styleIn(L(run), "london"), feel: FORMULA.feel.options[run.storeGroup!.tastes!["beauty:london:feel"]!]!.id } as Formula, more = chainWeek(run, c, { plain: true, formula: look }).profit - chainWeek(run, c, { plain: true }).profit;
+    expect(more).toBeGreaterThan(0); expect(changeCostIn(run, L(run), "london", "feel", look.feel) / more).toBeGreaterThan(156); expect(styleIn(L(run), "london").feel).toBe(L(run).feel);
+    const no = weeks(ok(paid, { type: "setLabel", labelId: id, adapt: false }), 12); expect(styleIn(L(no), "london").price).toBe(was);
+    const third = FORMULA.price.options.find((o) => o.id !== to && o.id !== was)!.id, own = weeks(ok(paid, { type: "setFormula", labelId: id, dim: "price", to: third, city: "london" }), 12); expect(styleIn(L(own), "london").price).toBe(third);
+  });
+  it("a CEO goes to new cities where it pays, unless you choose them", () => {
+    const { s } = two(true), id = L(s).id, go = weeks(ok(s, { type: "setLabel", labelId: id, extra: 1_000_000_00 }), 30), stay = weeks(ok(s, { type: "setLabel", labelId: id, extra: 1_000_000_00, free: false }), 30);
+    expect(cityYears(s, L(s), "paris")).toBeLessThan(5); expect(branchIn(go, L(go), "paris")!.stores).toBeGreaterThan(0); expect(branchIn(stay, L(stay), "paris")).toBeUndefined(); expect(ceoPlan(s, L(s)).text).not.toContain("allow more cities");
+    // The first store there costs double, and stands in the style that fits: at most two things differ.
+    const style = bestStyle(s, L(s), "paris"); expect(openingCostIn(s, L(s), "paris")).toBe(storeCost("beauty", "paris", style) * 2); expect(DIMS.filter((d) => d !== "price" && style[d] !== L(s)[d]).length).toBeLessThanOrEqual(MOST_LOCAL);
+    const before = groupMoney(s), r = ok(s, { type: "openLabel", labelId: id, city: "paris", n: 1 }); expect(before - groupMoney(r)).toBe(openingCostIn(s, L(s), "paris"));
+    const said = storesInAYear(go, L(go)), then = weeks(go, 52); expect(Math.abs(storesOf(then, L(then)) - said)).toBeLessThan(said * 0.5);
   });
   it("growing fast costs quality, and alone you can only watch a few stores", () => {
     const s = grown(2_500_000_00), id = L(s).id, calm = weeks(ok(s, { type: "setLabel", labelId: id, pace: "calm" }), 40), fast = weeks(ok(s, { type: "setLabel", labelId: id, pace: "fast" }), 40);

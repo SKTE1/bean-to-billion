@@ -534,6 +534,24 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.49.0 — A chain that fits every city
+
+Player feedback: Madrid asked for another look, the player changed it, and then New York was unhappy; and an own chain stayed in three cities.
+
+**Why.** A style went for the whole chain, while every city has its own taste. The CEO only looked at the cities the player switched on, and filled the best ones for more than a year before going anywhere else.
+
+- **One main style, and a city may differ from it** (`local`, `styleIn`). At most two things (`MOST_LOCAL`), prices aside, or it is another chain. Each difference costs 8% more to run there (`LOCAL_COST`). Changing one city costs only the stores there.
+- **The CEO fits the stores to each city** (`adaptOne`): one change every two weeks at most, only when it pays itself back in three years, from the money that stands ready. What the player chose for a city is left alone for a year (`mine`). A switch turns it off; then "Madrid wants something else" is a question with three answers: only there, everywhere (it says how many cities would like that), or stay who we are.
+- **The CEO chooses the cities** (`free`): every city of the group where a store pays itself back in five years. A first store in a new city comes before more of the same, in the style that fits there. Switching a city on or off yourself means you choose them all.
+- **A new city costs double for the first store**, for the warehouse. With little money the CEO first puts about three stores in every city, and then saves for the next.
+- **Quality has a floor** (`keep`): the CEO opens fewer at a time, or waits, when the stores would get worse than that. Before, "Fast" had none.
+- **The page**: every city of the chain in the picker, "only here" next to what differs, "About n stores in a year" with the reason when more money would not help, and per city the years to pay back instead of "The CEO sees no profit here".
+
+- **An icon that does not exist never shows as a word.** The question about pay asked for "people", which has no drawing. `Icon` now falls back to a neutral one, and a test checks every icon name in the game.
+- **The name on the store front stays sharp on an iPhone.** The phone puts a haze over the top edge; the drawing starts a bit lower there.
+
+Without a CEO nothing happens by itself, and the player can still give a city its own style.
+
 ## v0.48.3 — Your people use the money that is there (2026-12-26)
 
 - **The reserve depends on how the group is doing.** Everyone who works for you (AI chief, COO, CHRO, the people of the restaurants) left four weeks of costs on the balance. For a big group that is about $97M, so with $39M on the balance the AI chief hired nobody and started no model. `peopleLeave` now asks for the full four weeks only when the group loses money. A group that keeps 10% of its costs or more every week (`weeklySurplus`: results of two months, less loans and builders) pays its bills from its sales, and an eighth is enough. In between it slides. A young company counts from its first week, and without two months of results nothing changes. The CFO still keeps the full weeks before paying loans back.

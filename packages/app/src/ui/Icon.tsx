@@ -21,6 +21,7 @@ export function iconFor(name: string): IconName | null {
  */
 export function Icon({ name, size = 22, className = "" }: { name: IconName | (string & {}); size?: number; className?: string }) {
   const id = iconFor(name);
+  if (!id && /^[a-z]/i.test(name)) return <Icon name="more" size={size} className={className} />; // a name we have no drawing for: never print the word
   if (!id) return <span className={`ico ${className}`} style={{ fontSize: size * 0.82, width: size, height: size }} aria-hidden>{name}</span>;
   const a: IconArt = ART[id];
   return (
