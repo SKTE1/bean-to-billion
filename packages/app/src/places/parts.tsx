@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { groupMoney } from "@b2b/engine";
 import { type Cents } from "@b2b/engine";
 import { Toggle } from "../components/ShopCards";
@@ -46,6 +46,13 @@ export function Item({ icon, tone = "accent", pic, title, sub, right, note, note
 export const Works = ({ word, weeksLeft, paused }: { word: string; weeksLeft: number; paused?: boolean }) => (
   <span className={`pg-works ${paused ? "neg" : ""}`}><Icon name={paused ? "warning" : "hammer"} size={14} />{paused ? `${word} stopped` : `${word}: ${plural(weeksLeft, "week")}`}</span>
 );
+
+/** For what you can't take back: the first tap asks, the second does it. A quick double tap counts once, and after a while the button asks again. */
+export function SureButton({ children, yes, onYes, className = "btn small ghost", disabled, label }: { children: ReactNode; yes: ReactNode; onYes: () => void; className?: string; disabled?: boolean; label?: string }) {
+  const [at, setAt] = useState(0);
+  useEffect(() => { if (!at) return; const t = setTimeout(() => setAt(0), 6000); return () => clearTimeout(t); }, [at]);
+  return <button className={at ? "btn small danger" : className} disabled={disabled} aria-label={at ? undefined : label} onClick={() => { if (!at) setAt(Date.now()); else if (Date.now() - at > 500) { setAt(0); onYes(); } }}>{at ? yes : children}</button>;
+}
 
 /** Label and value, one under the other. */
 export const Facts = ({ rows }: { rows: ([ReactNode, ReactNode, string?] | false | null | undefined)[] }) => (

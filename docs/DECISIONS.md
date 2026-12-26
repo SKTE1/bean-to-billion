@@ -534,6 +534,21 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.50.0 — The lab's books, and your own say in the club
+
+**Why does my AI lab lose money?** Two new datacenters came online: their wear and power counted from the first week, the customers did not grow. The books only showed one number.
+
+- **What came in and what is wear are two things** (`labBooks`). Customers, contracts, own companies and rented-out chips, minus people, power and rented chips, is the cash of the week. The wear of the datacenters (their price over 208 weeks) comes after that. A week with cash but no profit says "a loss on paper only". Income of the own companies was never counted in the lab's history: it is now.
+- **A datacenter says beforehand what it will do** (`datacenterUse`): power, wear a week, how many of the new chips would have work, and what the next training would gain. "Better not" when more than half would stand still.
+- **Idle chips are rented out by the chief** at $65 a week (`SUBLET_WEEK`), a switch on the Chips tab. That covers power and part of the wear, never the whole chip: building to rent out loses money, and a rented chip is never rented on. Customers, contracts and training go first. It is not counted in what the lab is worth. $90 was tried first and brought too much.
+
+**Where did my stars go?** The button "Sell for $10.5M" sold at the first tap, without a question.
+
+- **One button for what you can't take back** (`SureButton`): the first tap asks, the second does it, a quick double tap counts once, and after six seconds it asks again. Used for stars, clubs, chains, brands, letting people go in the lab, chairs, bosses and CEOs, and stopping a training.
+- **Sold by mistake: back for the same money** (`returnStar`), for eight weeks. A game from before finds them in what the club bought and sold, for forty weeks.
+- **A chair never sells a star you signed yourself**, only the ones the chair signed (`byChair`). What you pay for yourself no longer counts as spent by the chair.
+- **You choose the players' budget and the ticket price, also with a chair.** Careful, Normal, Big and All in each say the strength, the usual place and the profit a week after a year or two (`budgetAhead`). A switch gives it back to the chair.
+
 ## v0.49.0 — A chain that fits every city
 
 Player feedback: Madrid asked for another look, the player changed it, and then New York was unhappy; and an own chain stayed in three cities.

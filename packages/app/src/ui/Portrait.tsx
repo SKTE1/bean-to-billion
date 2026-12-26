@@ -68,7 +68,7 @@ export function Portrait({ name, size = 44, role = "", className = "" }: { name:
   for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
   /** A number below n; every question gets an answer of its own. */
   const pick = (n: number, q: number) => (Math.imul(h ^ Math.imul(q + 1, 2654435761), 2246822519) >>> 9) % n;
-  const mentor = role === "mentor", beardy = BEARD.has(name.split(/\s+/)[0]!), old = mentor || pick(100, 1) < (/^(director|banker|lawyer|investor|executive)$/.test(role) ? 32 : 9);
+  const mentor = role === "mentor", beardy = BEARD.has(name.split(/\s+/)[0]!), old = mentor || role !== "player" && pick(100, 1) < (/^(director|banker|lawyer|investor|executive)$/.test(role) ? 32 : 9);
   const [skin, shade, tones] = SKIN[mentor ? 4 : pick(SKIN.length, 2)]!;
   const hair = old ? GREY[mentor ? 1 : pick(2, 3)]! : HAIR[pick(tones, 3)]!, style = HAIRS[mentor ? "bun" : (beardy ? SHORT : ANY)[pick((beardy ? SHORT : ANY).length, 4)]!]!;
   const [kind, tone] = ROLES[role] ?? ["shirt", ["blue", "teal", "violet", "green", "rose", "gold"][pick(6, 5)]!];

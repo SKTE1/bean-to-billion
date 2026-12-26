@@ -11,7 +11,7 @@ import { Stepper, Toggle } from "../components/ShopCards";
 import { pct } from "../lib/format";
 import { LineChart } from "../ui/LineChart";
 import type { Tone } from "../ui/Icon";
-import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, Setting, StartCompany, Tabs, Works, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
+import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, Setting, StartCompany, SureButton, Tabs, Works, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
 
 export const CHAIN_LOOK: Record<ChainKind, { icon: string; tone: Tone }> = { food: { icon: "cart", tone: "green" }, beauty: { icon: "flask", tone: "rose" }, home: { icon: "sofa", tone: "blue" } };
 const likes = (x: number) => (x >= 0.75 ? ["Love it", "pos"] : x >= 0.58 ? ["Like it", "pos"] : x >= 0.42 ? ["It's all right", "warn-text"] : ["Not really", "neg"]) as [string, string];
@@ -71,11 +71,11 @@ export function StoresPlace() {
 
 /** The one who runs a company for you, or three who would like to. */
 export function BossCard({ boss, role, does, choices, onHire, onFire }: { boss?: Boss | null; role: string; does: string[]; choices: Boss[]; onHire: (id: string) => void; onFire: () => void }) {
-  const [look, setLook] = useState(false), [sure, setSure] = useState(false);
+  const [look, setLook] = useState(false);
   return (
     <>
       {boss && <div className="card"><Person name={boss.name} role="suit" skill={boss.skill} sub={role} pay={boss.salaryWeek} />
-        <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Find someone better"}</button><button className="btn small ghost" onClick={() => (sure ? (setSure(false), onFire()) : setSure(true))}>{sure ? `Yes, pay ${usdShort(boss.salaryWeek * 8)}` : "Let go"}</button></div></div>}
+        <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Find someone better"}</button><SureButton yes={`Yes, pay ${usdShort(boss.salaryWeek * 8)}`} onYes={onFire}>Let go</SureButton></div></div>}
       {(!boss || look) && <div className="card"><Head icon="suit" tone="blue">{boss ? "Who else wants the job" : "Hire a boss"}</Head>
         {!boss && <p className="small muted">{does.join(". ")}.</p>}
         {choices.map((b) => <Person key={b.id} name={b.name} role="suit" skill={b.skill} pay={b.salaryWeek}><button className="btn small primary" onClick={() => { setLook(false); onHire(b.id); }}>Hire</button></Person>)}
@@ -148,7 +148,7 @@ function OpenMore({ c }: { c: StoreChain }) {
 }
 
 export function ChainPlace({ chainId }: { chainId: string }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), c = game.chains?.[chainId], e = storeCo(game), back = () => open({ kind: "stores" }), [sell, setSell] = useState(false);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), c = game.chains?.[chainId], e = storeCo(game), back = () => open({ kind: "stores" });
   if (!c) return <PlaceFrame title="Stores" onBack={back}><Empty icon="cart" title="Not found" /></PlaceFrame>;
   if (c.label) return <LabelPlace labelId={c.label} city={c.city} />;
   const K = CHAIN_KINDS[c.kind], look = CHAIN_LOOK[c.kind], room = roomFor(c), [word, tone] = likes(c.liked), money = groupMoney(game), f = chainForecast(game, c), sub = `${K.label} in ${CITIES[c.city].name}`;
@@ -195,7 +195,7 @@ export function ChainPlace({ chainId }: { chainId: string }) {
           {c.kind === "food" && ownMarket(game, c.city) && <Item icon="cup" tone="accent" title="Your coffee on the best shelf" sub={game.supply.shelves?.[c.city] ? "It sells 40% more here, for free" : "Free for you: put it there on the Supply page"} onClick={() => open({ kind: "office", dept: "supply" })} />}
         </div>
         {c.history.length > 3 && <div className="card"><Head icon="up" tone="green">Profit a week</Head><LineChart height={120} from={0} series={[{ name: "Profit", color: "var(--teal)", points: c.history.map((h) => [h.week, h.profit] as const) }]} format={usdShort} label={(x) => `week ${Math.round(x) + 1}`} /></div>}
-        <div className="card lines"><Item icon="money" tone="muted" title="Sell this chain" sub={`A buyer pays about ${usdShort(worth)}; you put in ${usdShort(c.paid ?? 0)}`}><button className="btn small ghost" onClick={() => (sell ? act({ type: "sellChain", chainId: c.id }) && back() : setSell(true))}>{sell ? "Yes, sell it" : "Sell"}</button></Item></div>
+        <div className="card lines"><Item icon="money" tone="muted" title="Sell this chain" sub={`A buyer pays about ${usdShort(worth)}; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellChain", chainId: c.id })) back(); }}>Sell</SureButton></Item></div>
       </section>
     </PlaceFrame>
   );
