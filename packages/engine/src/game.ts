@@ -39,7 +39,7 @@ import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
 import { startTidy, tickTidy, tidyUp } from "./tidy";
-import { dropTooBig, dropWeak, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
+import { dropTooBig, dropWeak, hireGrowthOfficer, refusePlan, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
@@ -814,7 +814,23 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err && (state.entities[payer]?.ledger.cash ?? 0) < p.upfront) return warn(err);
       let done = false;
       const kind = p.kind ?? "cafe";
-      if (kind === "cafe" || kind === "city") {
+      const takeHotel = (id: string): boolean => {
+        const l = state.brokers?.hotels.find((x) => x.id === id), before = new Set(Object.keys(state.hotels ?? {}));
+        applyDecision(state, { type: "buyHotel", listingId: id }, warn, news);
+        const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id));
+        // What guests expect and miss comes first; the builders do one thing at a time.
+        const lack = l && h ? STARS[l.stars].expects.find((f) => !h.facilities.includes(f)) : undefined;
+        if (h && lack) applyDecision(state, { type: "addFacility", hotelId: h.id, facility: lack }, () => {}, news);
+        return !!h;
+      };
+      if (p.places) {
+        for (const x of p.places) {
+          if (x.hotel) { if (takeHotel(x.listingId)) done = true; continue; }
+          if (x.restaurant) applyDecision(state, { type: "openRestaurant", listingId: x.listingId, name: "", ...x.restaurant } as Decision, warn, news);
+          else applyDecision(state, { type: "openShop", listingId: x.listingId, name: "", fitout: x.fitout ?? p.fitout }, warn, news);
+          if (!state.listings.some((l) => l.id === x.listingId)) done = true;
+        }
+      } else if (kind === "cafe" || kind === "city") {
         let listingId = p.listingId;
         if (kind === "city") {
           applyDecision(state, { type: "enterCity", city: p.city }, warn, news);
@@ -845,13 +861,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         done = c?.since !== undefined;
         if (c && done && c.look < 0.8) applyDecision(state, { type: "refitChain", chainId: c.id }, () => {}, news);
       } else if (kind === "hotel" && p.hotelListingId) {
-        const l = state.brokers?.hotels.find((x) => x.id === p.hotelListingId), before = new Set(Object.keys(state.hotels ?? {}));
-        applyDecision(state, { type: "buyHotel", listingId: p.hotelListingId }, warn, news);
-        const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id));
-        // What guests expect and miss comes first; the builders do one thing at a time.
-        const lack = l && h ? STARS[l.stars].expects.find((f) => !h.facilities.includes(f)) : undefined;
-        if (h && lack) applyDecision(state, { type: "addFacility", hotelId: h.id, facility: lack }, () => {}, news);
-        done = !!h;
+        done = takeHotel(p.hotelListingId);
       } else if (kind === "hotel" && p.plotId && p.hotel) {
         const plot = state.landPlots.find((x) => x.id === p.plotId);
         const before = new Set(Object.keys(state.hotels ?? {}));
@@ -862,7 +872,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (done) state.proposals = state.proposals.filter((x) => x !== p);
       return;
     }
-    case "dismissProposal": { state.proposals = state.proposals.filter((x) => x.id !== d.proposalId); return; }
+    case "dismissProposal": { refusePlan(state, d.proposalId); return; }
     case "answerPoach": {
       const o = state.poachOffers.find((x) => x.id === d.offerId);
       const err = answerPoach(state, d.offerId, d.match);

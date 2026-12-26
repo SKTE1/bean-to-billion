@@ -153,6 +153,47 @@ describe("growth officer across the group", () => {
     expect(r.report.news.some((n) => n.text.includes("takes back a plan that is too big for now: Buy the tower"))).toBe(true);
   });
 
+  it("remembers a no for a year", () => {
+    let s = rich();
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
+    for (let i = 0; i < 12 && !s.proposals.some((p) => p.kind === "cafe"); i++) s = resolveWeek(s, []).state;
+    const p = s.proposals.find((x) => x.kind === "cafe")!;
+    s = applyInstant(s, [{ type: "dismissProposal", proposalId: p.id }]).state;
+    expect(s.proposals).not.toContainEqual(p);
+    expect(s.growthOfficer!.refused![p.listingId]).toBe(s.week);
+    // As long as that place is for rent, it does not come back.
+    s.listings.find((l) => l.id === p.listingId)!.weeksLeft = 40;
+    for (let i = 0; i < 12; i++) { s = resolveWeek(s, []).state; expect(s.proposals.some((x) => x.listingId === p.listingId || x.places?.some((y) => y.listingId === p.listingId))).toBe(false); }
+  });
+
+  it("brings a group worth billions several places in one plan, and nothing it would not notice", () => {
+    let s = rich();
+    const co = s.entities[s.mainCompanyId]!;
+    co.ledger.cash += 2_500_000_000_00; co.ledger.equity_capital -= 2_500_000_000_00;
+    // Five cafés, so that a restaurant company may start.
+    s = applyInstant(s, s.listings.slice(0, 5).map((l) => ({ type: "openShop" as const, listingId: l.id, name: "C", fitout: { machine: 2 as const, decor: 1 as const, seats: 10, beanTier: "specialty" as const } }))).state;
+    for (let i = 0; i < 6; i++) s = resolveWeek(s, []).state;
+    s = applyInstant(s, [{ type: "foundDining", name: "D" } as never, { type: "hireGrowthOfficer", tier: "partner" }, ...(["madrid", "paris", "london", "osaka", "dubai", "sydney", "brussels", "new_york"] as const).map((city) => ({ type: "enterCity" as const, city }))]).state;
+    expect(s.dining).toBeTruthy();
+    let many = null as null | GameState["proposals"][number];
+    for (let i = 0; i < 26 && !many; i++) {
+      s = resolveWeek(s, []).state;
+      for (const p of s.proposals) if (p.kind !== "found" && p.kind !== "city") expect(p.estWeeklyProfit, p.title).toBeGreaterThanOrEqual(leastGain(valuation(s).equity, p.upfront / p.estWeeklyProfit) / 2);
+      many = s.proposals.find((p) => p.places) ?? null;
+    }
+    expect(many!.places!.length).toBeGreaterThan(2);
+    expect(many!.places!.reduce((a, x) => a + x.upfront, 0)).toBe(many!.upfront);
+    const there = (g: GameState) => Object.keys(g.restaurants ?? {}).length + Object.keys(g.shops).length, r = applyInstant(s, [{ type: "approveProposal", proposalId: many!.id }]);
+    expect(r.warnings).toEqual([]);
+    expect(there(r.state) - there(s)).toBe(many!.places!.length);
+    expect(sum(r.state)).toBe(0);
+    // A place that somebody else took drops out, the rest of the plan stays.
+    const one = structuredClone(s), gone = many!.places![0]!;
+    one.listings = one.listings.filter((l) => l.id !== gone.listingId);
+    const left = applyInstant(one, [{ type: "approveProposal", proposalId: many!.id }]).state;
+    expect(there(left) - there(one)).toBe(many!.places!.length - 1);
+  });
+
   it("drops a proposal whose unit was leased by someone else", () => {
     let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
     s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;

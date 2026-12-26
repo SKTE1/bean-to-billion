@@ -288,6 +288,12 @@ export interface GrowthOfficer {
   recent?: ProposalKind[];
   /** Last time everything on offer was too big for the group. */
   tooBig?: boolean;
+  /** The week of the last plan of each kind. */
+  last?: Partial<Record<ProposalKind, number>>;
+  /** What you said no to, and when: it does not come back for a year. */
+  refused?: Record<string, number>;
+  /** Upgrades for cafés found so far, kept until together they are worth your time (large groups). */
+  notes?: import("./refit").ShopUpgrade[];
 }
 
 export type ExecRole = "cfo" | "coo" | "cmo" | "chro" | "gc" | "rep";
@@ -389,6 +395,8 @@ export interface Proposal {
   chainId?: string;
   /** For kind "upgrade": your cafés that get better, and how. */
   upgrades?: import("./refit").ShopUpgrade[];
+  /** Several cafés, restaurants or running hotels in one plan, for a group that is too big for one at a time. */
+  places?: { listingId: string; address: string; city: CityId; upfront: Cents; weekly: Cents; fitout?: Fitout; restaurant?: Proposal["restaurant"]; /** The place is a running hotel for sale. */ hotel?: true }[];
   hotel?: import("./hotel").HotelDesign;
   /** For kind "city": the address of the café unit the scout picked there. */
   address?: string;

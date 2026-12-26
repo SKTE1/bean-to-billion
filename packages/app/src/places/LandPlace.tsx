@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, KINDS, TRANSFER_TAX, bestDesign, hotelCo, hotelDemand, isHotelLand, propertyCo, type BestUse, type BuildingKind, type LandPlot } from "@b2b/engine";
+import { CITIES, KINDS, TRANSFER_TAX, bestDesign, hotelCo, hotelDemand, isHotelLand, propertyCo, type BestUse, type BuildingKind, type GameState, type LandPlot } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { SightNote } from "../components/SightNote";
@@ -29,16 +29,19 @@ export function PlotPlace({ plotId }: { plotId: string }) {
   );
 }
 
+/** The best building of each kind for a plot, land and tax included, fastest back first. */
+export const landIdeas = (game: GameState, plot: LandPlot) => (Object.keys(KINDS) as BuildingKind[]).map((kind) => bestDesign(game, { ...plot, price: plot.price + Math.round(plot.price * TRANSFER_TAX) }, kind)).sort((a, b) => a.f.paybackYears - b.f.paybackYears);
+
 /** What the best project of each kind would earn here, fastest back first: an idea before you buy. Only what this land is for. */
 function Ideas({ plot }: { plot: LandPlot }) {
-  const game = useApp((s) => s.game)!, price = plot.price + Math.round(plot.price * TRANSFER_TAX);
+  const game = useApp((s) => s.game)!;
   const hotel = isHotelLand(plot), ideas = useMemo(() => (hotel
     ? hotelIdeas(game, plot).map(({ d, f }) => ({ icon: "hotel", tone: "violet" as Tone, name: `${d.stars} stars, ${plural(d.floors, "floor")}`, sub: <><span className={DEMAND_TONE[f.demand.label]}>{f.demand.label} demand</span><br />{plural(f.rooms, "room")}, {usdShort(f.total)} to build</> as ReactNode, profit: f.profitYear, back: f.paybackYears }))
-    : (Object.keys(KINDS) as BuildingKind[]).map((kind) => {
-      const { d, f } = bestDesign(game, { ...plot, price }, kind);
+    : landIdeas(game, plot).map(({ d, f }) => {
+      const kind = d.kind;
       return { ...KIND_LOOK[kind], name: designName(d), sub: <><span className={DEMAND_TONE[f.demand.label]}>{f.demand.label} demand</span><br />{usdShort(f.total)} to build</>, profit: f.profitYear, back: f.paybackYears };
     })
-  ).sort((a, b) => a.back - b.back), [game, plot, hotel, price]);
+  ).sort((a, b) => a.back - b.back), [game, plot, hotel]);
   return (
     <div className="card">
       <Head icon="bulb" tone="gold">What it could earn a week</Head>
