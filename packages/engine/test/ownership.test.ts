@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, MIN_CONTROL, SEATS, agendaOptions, applyInstant, directorsOf, netWorth, openMeeting, tally, yourSeats, distributable, investorsLocked, resolveWeek, stakeOf, tickInvestors, valuation, type GameState,
+  ACCOUNTS, MIN_CONTROL, SEATS, agendaOptions, groupParts, post, worthSplit, applyInstant, directorsOf, netWorth, openMeeting, tally, yourSeats, distributable, investorsLocked, resolveWeek, stakeOf, tickInvestors, valuation, type GameState,
 } from "../src";
 import { play } from "./helpers";
 
@@ -110,6 +110,16 @@ describe("board of your own company (once listed)", () => {
     expect(s.boards.co1!.log[0]!.text).toMatch(/Board meeting/);
   });
 
+  it("splits your wealth into every company of the group, and it always adds up", () => {
+    let s = chain(); post(s.entities.co1!, [["cash", 900_000_000_00], ["equity_capital", -900_000_000_00]]);
+    const r = applyInstant(s, [{ type: "foundHotels", name: "H" }, { type: "foundProperty", name: "P" }, { type: "foundStores", name: "S" }, { type: "buyChain", chainId: `${s.startCity}-beauty` }]); expect(r.warnings).toEqual([]); s = r.state;
+    const adds = (x: GameState) => { const { group, outside } = worthSplit(x); expect(groupParts(x).reduce((a, p) => a + p.value, 0)).toBe(valuation(x).equity); expect([...group, ...outside].reduce((a, p) => a + p.value, 0)).toBe(netWorth(x)); return group; };
+    const g = adds(s); expect(g.map((p) => p.id)).toEqual(["coffee", "hotels", "property", "stores", "cash"]); expect(g.find((p) => p.id === "stores")!.value).toBeGreaterThan(0); expect(g.find((p) => p.id === "cash")!.value).toBeGreaterThan(0);
+    // With a part of the shares sold, every piece shrinks along; with more debt than worth nothing goes below zero.
+    const co = s.entities.co1!, all = co.sharesOutstanding; co.shareholders[s.holdingId] = Math.round(all * 0.6); co.shareholders.x = all - Math.round(all * 0.6);
+    const less = adds(s); expect(less.find((p) => p.id === "stores")!.value / g.find((p) => p.id === "stores")!.value).toBeCloseTo(0.6, 3);
+    s.boards.co1!.mood = -0.2; expect(adds(s).every((p) => p.value >= 0)).toBe(true); expect(adds(resolveWeek(s, []).state).length).toBe(5);
+  });
   it("tracks net worth weekly", () => {
     const s = resolveWeek(chain(), []).state;
     expect(s.netWorthHistory.length).toBeGreaterThan(0);

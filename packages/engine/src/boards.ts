@@ -11,6 +11,7 @@ import { EXEC_INFO, SIGNING_WEEKS, execLocked, execSalary } from "./execs";
 import { groupMoney, groupWeeklyCosts, raiseCash, safeCash } from "./groupCash";
 import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } from "./research";
 import { buildRoastery, roasteryBuildCost } from "./roastery";
+import { groupCoValue, groupCompanyId, type GroupKind } from "./bids";
 import { MIN_CONTROL, debtOf, distributable, payDividend, stakeOf, valuation } from "./ownership";
 import { openCity } from "./game";
 import { applyStartupDecision, bump as applyBump, buildStartupDecision, fmtMoney, logoOf, meters as startupMeters, runwayWeeks, startupAgenda, startupMeetingKinds, startupSeats, startupStakes, startupValue, type Startup } from "./startups";
@@ -973,6 +974,24 @@ export function netWorthParts(s: GameState): NetWorthPart[] {
     ...(Object.keys(s.group ?? {}).length ? [{ id: "group", label: "Group companies", value: groupValue(s), kind: "group" as const }] : []),
     ...(activeFunds(s).length ? [{ id: "funds", label: "Funds", value: fundsValue(s), kind: "funds" as const }] : []),
   ];
+}
+/** Always the same order, so everything keeps its place in the ring. */
+const IN_ORDER: GroupKind[] = ["dining", "hotels", "property", "ai", "stores", "sports"];
+export type WorthId = GroupKind | "coffee" | "cash" | Exclude<NetWorthPart["kind"], "company">;
+/** The group taken apart: the cafés, every company it owns and the cash of all of them. Together exactly what the group is worth. */
+export function groupParts(s: GameState): { id: GroupKind | "coffee" | "cash"; value: Cents }[] {
+  const co = s.entities[s.mainCompanyId]!, purse = (id: string, most: Cents, times = 1) => Math.min(Math.max(0, most), Math.round(Math.max(0, s.entities[id]!.ledger.cash) * times));
+  const sisters = IN_ORDER.flatMap((id) => { const company = groupCompanyId(s, id); if (!company) return []; const all = groupCoValue(s, id), cash = purse(company, all); return [{ id, value: all - cash, cash }]; });
+  const own = valuation(s).equity - sisters.reduce((a, x) => a + x.value + x.cash, 0), cash = purse(co.id, own, 1 + (s.boards?.[co.id]?.mood ?? 0));
+  return [{ id: "coffee" as const, value: own - cash }, ...sisters.map(({ id, value }) => ({ id, value })), { id: "cash" as const, value: cash + sisters.reduce((a, x) => a + x.cash, 0) }];
+}
+/** Your wealth in small parts: your share of everything in the group, at what the market or an investor pays, and what you hold outside it. */
+export function worthSplit(s: GameState): { group: { id: WorthId; value: Cents }[]; outside: { id: WorthId; value: Cents }[] } {
+  const all = netWorthParts(s), total = all.find((p) => p.kind === "company")!.value, parts = groupParts(s), whole = parts.reduce((a, p) => a + p.value, 0);
+  const group = whole > 0 ? parts.map((p) => ({ id: p.id, value: Math.round((p.value / whole) * total) })) : [{ id: "coffee" as const, value: total }];
+  // Cents lost in rounding go to the biggest part, so the list always adds up.
+  group.reduce((a, p) => (p.value > a.value ? p : a)).value += total - group.reduce((a, p) => a + p.value, 0);
+  return { group, outside: all.flatMap((p) => (p.kind === "company" ? [] : [{ id: p.kind, value: p.value }])) };
 }
 export const netWorth = (s: GameState) => netWorthParts(s).reduce((a, p) => a + p.value, 0);
 

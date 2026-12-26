@@ -1,30 +1,48 @@
-import { useMemo } from "react";
-import { monumentsResult, buildings, propertyValue, diningValue, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, richView, stakeOf, startupSeats, startupStakes, valuation, type GameState } from "@b2b/engine";
+import { useMemo, useState } from "react";
+import { LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, groupParts, worthSplit, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, richView, stakeOf, startupSeats, startupStakes, valuation, type GameState, type WorthId } from "@b2b/engine";
 import { SheetBar } from "./SheetBar";
-import { useApp } from "../store";
+import { useApp, type Place } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
 import { Icon, IconTile } from "../ui/Icon";
 import { Logo } from "./OutcomeSheet";
+import { Item, plural } from "../places/parts";
+import { WORTH, sisters } from "./worth";
 
-const COLORS = ["var(--accent)", "var(--teal)", "var(--butter)", "var(--violet)", "var(--rose)", "var(--blue)"];
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
+const part = (x: number) => (x > 0 && x < 0.005 ? "<1%" : `${Math.round(x * 100)}%`);
+interface Slice { id: WorthId; value: number }
 
-function Donut({ parts }: { parts: { label: string; value: number }[] }) {
-  const pos = parts.filter((p) => p.value > 0);
-  const total = pos.reduce((a, p) => a + p.value, 0) || 1;
-  const r = 62, c = 2 * Math.PI * r, gap = pos.length > 1 ? 1.6 : 0;
+/** Everything you own as a ring. Big parts carry their picture; a tap on a part shows what it is. */
+function Donut({ slices, total, on, onPick }: { slices: Slice[]; total: number; on?: WorthId; onPick: (id: WorthId) => void }) {
+  const R = 60, W = 19, C = 2 * Math.PI * R, gap = slices.length > 1 ? 1.8 : 0;
   let off = 0;
+  const arcs = slices.map((p) => { const len = (p.value / total) * C, mid = ((off + len / 2) / C) * 2 * Math.PI - Math.PI / 2, a = { ...p, len, off, x: 70 + R * Math.cos(mid), y: 70 + R * Math.sin(mid) }; off += len; return a; });
   return (
-    <svg viewBox="0 0 140 140" role="img" aria-label="Net worth by holding">
-      <circle cx="70" cy="70" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="13" />
-      {pos.map((p, i) => {
-        const len = (p.value / total) * c;
-        const el = <circle key={p.label} cx="70" cy="70" r={r} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth="13" strokeDasharray={`${Math.max(0.8, len - gap)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 70 70)" />;
-        off += len;
-        return el;
-      })}
+    <svg viewBox="0 0 140 140" role="img" aria-label={`Net worth: ${slices.map((p) => `${WORTH[p.id].label} ${part(p.value / total)}`).join(", ")}`}>
+      <circle cx="70" cy="70" r={R} fill="none" stroke="var(--surface-2)" strokeWidth={W} />
+      {arcs.map((a) => <circle key={a.id} className={on && on !== a.id ? "dim" : ""} cx="70" cy="70" r={R} fill="none" stroke={`var(--w-${a.id})`} strokeWidth={W} strokeDasharray={`${Math.max(0.8, a.len - gap)} ${C}`} strokeDashoffset={-a.off} transform="rotate(-90 70 70)" onClick={() => onPick(a.id)} />)}
+      {arcs.filter((a) => a.len > 17).map((a) => <g key={a.id} className={`w-ink w-${a.id} ${on && on !== a.id ? "dim" : ""}`} transform={`translate(${a.x - 6.5} ${a.y - 6.5})`}><Icon name={WORTH[a.id].icon} size={13} /></g>)}
     </svg>
+  );
+}
+
+/** What you own in one look: every part of the group, and what you hold outside it. */
+function WorthCard({ game, change }: { game: GameState; change: number }) {
+  const [on, setOn] = useState<WorthId>(), { group, outside } = useMemo(() => worthSplit(game), [game]), co = game.entities[game.mainCompanyId]!, total = netWorth(game), mine = stakeOf(co, game.holdingId);
+  const ring = [...group, ...outside].filter((p) => p.value > 0), plus = ring.reduce((a, p) => a + p.value, 0) || 1, all = group.reduce((a, p) => a + p.value, 0), pick = (id: WorthId) => setOn(on === id ? undefined : id), hit = ring.find((p) => p.id === on);
+  const row = (p: Slice) => <button key={p.id} className={on === p.id ? "on" : ""} aria-pressed={on === p.id} onClick={() => pick(p.id)}><i className={`w-ink w-${p.id}`} style={{ background: `var(--w-${p.id})` }}><Icon name={WORTH[p.id].icon} size={15} /></i>{WORTH[p.id].label}<b>{usdShort(p.value)}</b><small>{part(Math.max(0, p.value) / plus)}</small></button>;
+  return (
+    <div className="card worth">
+      <div className="donut"><Donut slices={ring} total={plus} on={hit?.id} onPick={pick} />
+        {hit ? <div><small>{WORTH[hit.id].label}</small><b>{usdShort(hit.value)}</b><small>{part(hit.value / plus)} of all</small></div>
+          : <div><small>Worth now</small><b>{usdShort(total)}</b><span className={`trend ${tone(change)}`}><Icon name={change >= 0 ? "up" : "down"} size={13} />{usdShort(Math.abs(change))}</span></div>}</div>
+      <div className="worth-list">
+        <h4><span>{co.name}{mine < 0.999 && <small>your {pct(mine)}</small>}</span><b>{usdShort(all)}</b><small>{part(Math.max(0, all) / plus)}</small></h4>
+        {group.filter((p) => p.value > 0).map(row)}
+        {outside.some((p) => p.value !== 0) && <><h4><span>Outside the group</span><b>{usdShort(total - all)}</b><small>{part(Math.max(0, total - all) / plus)}</small></h4>{outside.filter((p) => p.value !== 0).map(row)}</>}
+      </div>
+    </div>
   );
 }
 
@@ -40,34 +58,35 @@ function RichList() {
 const gainText = (x: number) => `${x >= 0 ? "+" : ""}${usdShort(x)}`;
 const tone = (x: number) => (x >= 0 ? "pos" : "neg");
 
-function companyCard(game: GameState) {
-  const co = game.entities[game.mainCompanyId]!;
-  const v = valuation(game);
-  const mine = stakeOf(co, game.holdingId);
-  const hist = game.netWorthHistory ?? [];
-  const prev = hist.length >= 2 ? hist[hist.length - 2]!.parts[co.id] : undefined;
-  const now = netWorthParts(game).find((p) => p.kind === "company")!.value;
-  const change = prev !== undefined ? now - prev : 0;
-  const profit = co.credit?.weekly.at(-1)?.profit ?? 0;
-  const cafes = Object.values(game.shops).filter((s) => s.status === "open" && s.ownerId === co.id).length;
-  return (
-    <div className="card" key={co.id}>
+/** Your companies: the group as a whole, and every company in it with its worth and last week. */
+function Companies({ game }: { game: GameState }) {
+  const go = (place: Place) => { useApp.getState().setSheet(null); useApp.getState().open(place); };
+  const co = game.entities[game.mainCompanyId]!, v = valuation(game), mine = stakeOf(co, game.holdingId), hist = game.netWorthHistory ?? [], prev = hist.length >= 2 ? hist[hist.length - 2]!.parts[co.id] : undefined;
+  const now = netWorthParts(game).find((p) => p.kind === "company")!.value, change = prev !== undefined ? now - prev : 0, profit = co.credit?.weekly.at(-1)?.profit ?? 0, list = sisters(game);
+  const cafes = Object.values(game.shops).filter((s) => s.status === "open" && s.ownerId === co.id).length, coffee = groupParts(game).find((p) => p.id === "coffee")!.value;
+  // The name without the group's own in front: "Bean Co Hotels" is just "Hotels" here.
+  const group = `${co.name.replace(/[.\s]+$/, "")} `, short = (name: string) => (name.startsWith(group) ? name.slice(group.length) : name);
+  const rows = [{ id: "coffee" as WorthId, name: "Coffee", has: plural(cafes, "café"), worth: coffee, week: profit, over: undefined, go: () => go({ kind: "office", dept: "today" }) }, ...list.map((x) => ({ ...x, id: x.kind as WorthId, name: short(x.name), go: () => go({ kind: x.kind }) }))].sort((a, b) => b.worth - a.worth);
+  return <>
+    <div className="card">
       <div className="line">
-        <IconTile name="cup" size={44} /><span className="grow"><b>{co.name}</b><small className="muted">Coffee · {cafes} café{cafes === 1 ? "" : "s"}</small></span>
+        <IconTile name="suit" size={44} /><span className="grow"><b>{co.name}</b><small className="muted">{list.length ? "The whole group" : `Coffee · ${plural(cafes, "café")}`}</small></span>
         <span className="right"><b>{usdShort(now)}</b><small className={tone(change)}>{gainText(change)} this week</small></span>
       </div>
-      <div className="row between tiny"><span className="muted">You own {pct(mine)} of {usdShort(game.ownListing ? game.ownListing.price * co.sharesOutstanding : v.equity)}{game.ownListing ? ` · ${game.ownListing.ticker}` : ""}</span><span className={profit >= 0 ? "pos" : "neg"}>Profit last week {usd0(profit)}</span></div>
+      <div className="row between tiny"><span className="muted">You own {pct(mine)} of {usdShort(game.ownListing ? game.ownListing.price * co.sharesOutstanding : v.equity)}{game.ownListing ? ` · ${game.ownListing.ticker}` : ""}</span>{!list.length && <span className={tone(profit)}>{gainText(profit)} last week</span>}</div>
     </div>
-  );
+    {list.length > 0 && <div className="card lines"><h4 className="worth-in">What is in it{mine < 0.999 && <small className="muted">worth as a whole, not just your part</small>}</h4>
+      {rows.map((x) => <Item key={x.id} pic={<Chip id={x.id} />} title={x.name} sub={x.has} right={usdShort(x.worth)} note={`${gainText(x.week)} ${x.over ?? "last week"}`} noteTone={tone(x.week)} onClick={x.go} />)}</div>}
+  </>;
 }
+const Chip = ({ id }: { id: WorthId }) => <span className={`w-chip w-ink w-${id}`} style={{ background: `var(--w-${id})` }} aria-hidden><Icon name={WORTH[id].icon} size={21} /></span>;
 
 /** Your personal wealth: companies, wallet, other holdings. Opened from the avatar button. */
 export function NetWorthSheet() {
   const game = useApp((s) => s.game)!;
   const close = () => useApp.getState().setSheet(null);
   const holding = game.entities[game.holdingId]!;
-  const parts = netWorthParts(game);
-  const total = netWorth(game), plus = parts.reduce((a, p) => a + Math.max(0, p.value), 0) || 1;
+  const total = netWorth(game);
   const hist = game.netWorthHistory ?? [];
   const last = hist.at(-1)?.total ?? total;
   const prev = hist.length >= 2 ? hist[hist.length - 2]!.total : last;
@@ -80,31 +99,14 @@ export function NetWorthSheet() {
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <SheetBar title="Net worth" subtitle={game.playerName} onClose={close} />
-        <div className="card worth">
-          <div className="donut"><Donut parts={parts} /><div><small>Worth now</small><b>{usdShort(total)}</b><span className={`trend ${tone(change)}`}><Icon name={change >= 0 ? "up" : "down"} size={13} />{usdShort(Math.abs(change))}</span></div></div>
-          <div className="worth-list">
-            {parts.map((p) => { const at = parts.filter((x) => x.value > 0).indexOf(p); return <div key={p.id}><span className="swatch" style={{ background: at < 0 ? "var(--line)" : COLORS[at % COLORS.length] }} />{p.label}<b>{usdShort(p.value)}</b><small>{Math.round((Math.max(0, p.value) / plus) * 100)}%</small></div>; })}
-          </div>
-        </div>
+        <WorthCard game={game} change={change} />
         {hist.length >= 3 && <div className="card"><span className="small muted">The last {Math.min(hist.length, 104)} weeks</span><Sparkline values={hist.map((h) => h.total)} /></div>}
         <RichList />
         <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "money" })}><IconTile name="wallet" tone="teal" /><span className="wr-mid"><b>Your money, week by week</b><small>What came in and went out, five weeks back</small></span><Icon name="next" size={18} className="chev" /></button>
         <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "stats" })}><IconTile name="chart" tone="blue" /><b className="grow">Statistics and timeline</b><Icon name="next" size={18} className="chev" /></button>
 
         <h3>Your companies</h3>
-        {companyCard(game)}
-        {game.property && (() => { const d = game.entities[game.property.companyId]!; const bs = buildings(game); const p = bs.reduce((x, b) => x + (b.history.at(-1)?.noi ?? 0), 0) + monumentsResult(game), sights = Object.keys(game.monuments?.owned ?? {}).length; return (
-          <button className="card plain" onClick={() => { useApp.getState().setSheet(null); useApp.getState().open({ kind: "property" }); }}>
-            <div className="line"><IconTile name="property" tone="blue" size={44} /><span className="grow"><b>{d.name}</b><small className="muted">Property · {bs.length}{sights ? `, ${sights} monument${sights === 1 ? "" : "s"}` : ""}</small></span>
-              <span className="right"><b>{usdShort(propertyValue(game))}</b><small className={tone(p)}>{usd0(p)} last week</small></span></div>
-            <small className="tiny muted">Owned by {game.entities[game.mainCompanyId]!.name} and counted in its value</small>
-          </button>); })()}
-        {game.dining && (() => { const d = game.entities[game.dining.companyId]!; const rs = Object.values(game.restaurants ?? {}).filter((r) => r.status !== "closed"); const p = rs.reduce((x, r) => x + (r.history.at(-1)?.profit ?? 0), 0); return (
-          <button className="card plain" onClick={() => { useApp.getState().setSheet(null); useApp.getState().open({ kind: "dining" }); }}>
-            <div className="line"><IconTile name="restaurant" tone="rose" size={44} /><span className="grow"><b>{d.name}</b><small className="muted">Restaurants · {rs.length}</small></span>
-              <span className="right"><b>{usdShort(diningValue(game))}</b><small className={tone(p)}>{usd0(p)} last week</small></span></div>
-            <small className="tiny muted">Owned by {game.entities[game.mainCompanyId]!.name} and counted in its value</small>
-          </button>); })()}
+        <Companies game={game} />
         {groupCompanies(game).map(({ c, value, profitQ }) => (
           <div className="card" key={c.id}>
             <div className="line">
