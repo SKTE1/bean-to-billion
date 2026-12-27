@@ -54,6 +54,13 @@ export function openJobs(s: GameState, a: AiState, name: string, say: Say): void
   });
 }
 
+/** Chips your app could use on top of what you gave it, when it is nearly full: 0 when it has enough. */
+export function appShort(s: GameState): number {
+  const p = s.ai?.app, m = s.ai && bestModel(s);
+  if (!p || p.ready || !m) return 0;
+  const each = peoplePerChip(m), can = p.chips * each, short = Math.ceil((appReach(s, p.price, p.push) - can) / each / 100) * 100;
+  return short > p.chips * 0.1 && p.users > can * 0.8 ? short : 0;
+}
 export interface SellMore { id: "chips" | "app" | "appChips" | "job" | "model"; /** What it could bring a week, on top of now. */ gain: Cents; job?: AiJob; /** Chips it takes. */ chips?: number }
 /** What would bring the lab more sales now, the most first. */
 export function waysToSell(s: GameState): SellMore[] {
@@ -62,7 +69,8 @@ export function waysToSell(s: GameState): SellMore[] {
   const w = aiWeek(s), out: SellMore[] = [], j = nextJob(s), room = appRoom(s), p = a.app;
   if (w.demand > w.capacity * 1.05) out.push({ id: "chips", gain: w.demand - w.apiRevenue, chips: Math.max(100, chipNeed(s).customers - servingGpus(a)) });
   if (!p && room >= 500) { const chips = Math.round((room * 0.6) / 100) * 100, x = appAhead(s, chips, "fair", "big"); if (x.left > 0) out.push({ id: "app", gain: x.sales, chips }); }
-  if (p && !p.ready) { const each = peoplePerChip(m), can = p.chips * each, short = Math.ceil((appReach(s, p.price, p.push) - can) / each / 100) * 100, chips = Math.min(short, 25_000); if (short > p.chips * 0.1 && p.users > can * 0.8) out.push({ id: "appChips", gain: appSales(chips * each, p.price), chips }); }
+  const short = p ? appShort(s) : 0, chips = Math.min(short, 25_000);
+  if (p && short) out.push({ id: "appChips", gain: appSales(chips * peoplePerChip(m), p.price), chips });
   if (j) out.push({ id: "job", job: j, gain: Math.round(j.world * jobShare(a, j, j.need + 1, a.apiPrice, 6)) });
   // Three points more: a bigger part of what your AI does already.
   const done = (score: number) => aiMarket(s) * apiShare(s, score) + jobsNow(s, score).reduce((x, y) => x + (y.job.need <= m.score ? y.demand : 0), 0);

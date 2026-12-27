@@ -48,7 +48,8 @@ export function buildPay(s: GameState, total: Cents, weeks: number, bank = false
 
 const sites = (s: GameState): Site[] => [
   ...[...Object.values(s.buildings ?? {}), ...Object.values(s.hotels ?? {})].map((x) => ({ id: x.id, name: x.name, status: x.status, buildCost: x.buildCost, works: x.works, years: BUILD_LOAN_YEARS })),
-  ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, name: `Datacenter in ${CITIES[x.city].name}`, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
+  ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, name: `${x.swap ? "New chips" : "Datacenter"} in ${CITIES[x.city].name}`, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
+  ...(s.ai?.extras ?? []).map((x) => ({ id: x.id, name: x.name, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
 ];
 /** What the builders of all sites get in a week now. */
 export const worksPerWeek = (s: GameState): Cents => sites(s).reduce((a, x) => a + (rising(x)?.perWeek ?? 0), 0);

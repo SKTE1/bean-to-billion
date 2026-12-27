@@ -15,6 +15,7 @@ import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyS
 import type { FacilityId, Hotel, HotelDesign, HotelPatch, HotelState } from "./hotel";
 import type { CareDecision } from "./upkeep";
 import type { AiPatch, AiState, RunSize } from "./ai";
+import type { ChipAim } from "./aichips";
 import type { CompanyBid, GroupKind, SoldCompany } from "./bids";
 import type { CompanyBoard } from "./boards";
 import type { Hub, InvestKind, Startup } from "./startups";
@@ -923,7 +924,8 @@ export type Decision =
   | { type: "fireResearcher"; researcherId: string }
   | { type: "startTraining"; size: RunSize }
   | { type: "cancelTraining" }
-  | { type: "buildDatacenter"; city: CityId; gpus: number; /** The bank pays the last part, see `buildPay`. */ bank?: boolean }
+  | { type: "buildDatacenter"; city: CityId; gpus: number; /** With the chip you designed instead of the newest in the shops. */ own?: boolean; /** The bank pays the last part, see `buildPay`. */ bank?: boolean }
+  | { type: "swapChips"; city: CityId; gpus: number; own?: boolean; bank?: boolean } | { type: "buildPark"; city: CityId; bank?: boolean } | { type: "designChip"; name: string; aim: ChipAim; bank?: boolean }
   | { type: "answerLab"; pick: number }
   | import("./moguls").MogulDecision
   | { type: "answerDeal"; dealId: string; accept: boolean; /** For a public order. */ price?: import("./aiwork").WorkPrice }

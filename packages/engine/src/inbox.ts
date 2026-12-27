@@ -1,3 +1,5 @@
+import { ownGpus } from "./ai";
+import { CHIPS } from "./aichips";
 import { CITIES } from "./data/cities";
 import { casesToAnswer, winChance } from "./cases";
 import { refinanceRate } from "./finance";
@@ -32,7 +34,7 @@ export type InboxLink =
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string }
   | { kind: "package"; packId: string }
-  | { kind: GroupKind }
+  | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
 
 export interface InboxItem {
@@ -97,6 +99,8 @@ export function inboxItems(s: GameState): InboxItem[] {
   const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
   if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });
   if (lq) out.push({ id: `lab:${s.ai!.ask!.week}`, priority: "urgent", icon: "🤖", title: lq.title, text: `${lq.text} ${within(lq.until, s.ai!.scientist?.name)}`, link: { kind: "ai" } });
+  const shop = s.ai?.shop, kind = shop && CHIPS[shop.gen];
+  if (kind && shop.gen && s.week - shop.since <= 6 && ownGpus(s.ai!) >= 2000) out.push({ id: `chips:${shop.gen}`, priority: "opportunity", icon: "🖥️", title: `${kind.name} chips are in the shops`, text: `${kind.speed} times the work of the first chips, for the same power. See what they can do for your lab.`, link: { kind: "ai", tab: "compute" } });
   for (const l of labels(s)) if (l.ask) { const t = askText(s, l, l.ask), left = l.ask.until - s.week; out.push({ id: `ask:${l.id}`, priority: "urgent", icon: "🛍️", title: `${l.name}: ${t.title}`, text: `${t.text} ${left <= 1 ? "Decide this week" : `Decide within ${left} weeks`}${l.ceo ? ", or your CEO does." : "."}`, link: { kind: "label", labelId: l.id } }); }
   // Someone wants to buy one of your companies: the page of that company has the buttons.
   for (const k of GROUP_KINDS) {
@@ -122,6 +126,7 @@ export function inboxItems(s: GameState): InboxItem[] {
     ...Object.values(s.buildings ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "building" as const, buildingId: x.id } })),
     ...Object.values(s.hotels ?? {}).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "hotel" as const, hotelId: x.id } })),
     ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, name: `the datacenter in ${CITIES[x.city].name}`, works: x.works, link: { kind: "ai" as const } })),
+    ...(s.ai?.extras ?? []).map((x) => ({ id: x.id, name: x.name, works: x.works, link: { kind: "ai" as const } })),
   ];
   for (const x of sites) {
     if (x.works?.paused) out.push({ id: `works:${x.id}`, priority: "urgent", icon: "🚧", title: `Works at ${x.name} have stopped`, text: `The builders need $${Math.round(x.works.perWeek / 100).toLocaleString("en-US")} a week. They go on as soon as your companies have it.`, link: x.link });
