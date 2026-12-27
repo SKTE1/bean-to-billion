@@ -45,6 +45,7 @@ import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
 import { tickRich } from "./richlist";
+import { applyMogul } from "./moguls";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
@@ -729,6 +730,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "cancelTraining": { const err = cancelTraining(state); if (err) warn(err); return; }
     case "buildDatacenter": { const err = buildDatacenter(state, d.city, d.gpus, (t, tone, x) => news(t, tone, x), d.bank); if (err) warn(err); return; }
     case "startApp": case "setApp": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "answerRival": case "rivalMove": { const err = applyMogul(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerLab": { const err = answerLab(state, d.pick, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x), d.price); if (err) warn(err); return; }
     case "offerCompany": { const err = setOnSale(state, d.kind, d.on); if (err) warn(err); return; }

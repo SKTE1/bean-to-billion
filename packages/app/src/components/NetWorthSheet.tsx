@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, groupParts, worthSplit, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, richView, stakeOf, startupSeats, startupStakes, valuation, type GameState, type WorthId } from "@b2b/engine";
+import { challenger, rivals, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, groupParts, worthSplit, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, richView, stakeOf, startupSeats, startupStakes, valuation, type GameState, type WorthId } from "@b2b/engine";
 import { SheetBar } from "./SheetBar";
 import { useApp, type Place } from "../store";
 import { usd0, usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
 import { Icon, IconTile } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
 import { Logo } from "./OutcomeSheet";
 import { Item, plural } from "../places/parts";
 import { WORTH, sisters } from "./worth";
@@ -55,6 +56,15 @@ function RichList() {
   );
 }
 
+/** The people who want what you have. */
+function Rivals() {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), list = rivals(game), busy = challenger(game);
+  return !list.length ? null : (
+    <button className="menu-item" onClick={() => { useApp.getState().setSheet(null); open({ kind: "rivals" }); }}><span className="rv-faces">{list.map((m) => <Portrait key={m.id} name={m.name} role="investor" size={36} />)}</span>
+      <span className="wr-mid"><b>Your rivals</b><small className={busy ? "neg" : ""}>{busy ? `${busy.name} waits for your answer` : list.map((m) => `${m.you}–${m.them}`).join(" · ")}</small></span><Icon name="next" size={18} className="chev" /></button>
+  );
+}
+
 const gainText = (x: number) => `${x >= 0 ? "+" : ""}${usdShort(x)}`;
 const tone = (x: number) => (x >= 0 ? "pos" : "neg");
 
@@ -102,6 +112,7 @@ export function NetWorthSheet() {
         <WorthCard game={game} change={change} />
         {hist.length >= 3 && <div className="card"><span className="small muted">The last {Math.min(hist.length, 104)} weeks</span><Sparkline values={hist.map((h) => h.total)} /></div>}
         <RichList />
+        <Rivals />
         <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "money" })}><IconTile name="wallet" tone="teal" /><span className="wr-mid"><b>Your money, week by week</b><small>What came in and went out, five weeks back</small></span><Icon name="next" size={18} className="chev" /></button>
         <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "stats" })}><IconTile name="chart" tone="blue" /><b className="grow">Statistics and timeline</b><Icon name="next" size={18} className="chev" /></button>
 

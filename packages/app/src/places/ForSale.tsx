@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  BROKER_LEVELS, CITIES, FACILITIES, HOTEL_TRANSFER_TAX, KINDS, STARS, TIERS, estateValue, groupMoney, hotelCo, hotelDemand, hotelListingForecast, isHotelLand, listingForecast, packageItems, packageTotal, propertyCo,
+  BROKER_LEVELS, CITIES, FACILITIES, contestedBy, HOTEL_TRANSFER_TAX, KINDS, STARS, TIERS, estateValue, groupMoney, hotelCo, hotelDemand, hotelListingForecast, isHotelLand, listingForecast, packageItems, packageTotal, propertyCo,
   type BuildingListing, type CityId, type FacilityId, type HotelListing, type Package,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -97,12 +97,13 @@ export function HotelListingPlace({ listingId }: { listingId: string }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const l = game.brokers?.hotels.find((x) => x.id === listingId), e = hotelCo(game), back = () => (l?.pack ? open({ kind: "package", packId: l.pack }) : open({ kind: "hotels" }));
   if (!l) return <PlaceFrame title="Hotel" onBack={back}><Empty icon="hotel" title="This hotel has been sold" /></PlaceFrame>;
-  const f = hotelListingForecast(game, l), dem = hotelDemand(game, l.districtId, l.stars), short = f.total - groupMoney(game), chro = game.executives?.chro;
+  const f = hotelListingForecast(game, l), dem = hotelDemand(game, l.districtId, l.stars), short = f.total - groupMoney(game), chro = game.executives?.chro, bidder = contestedBy(game, l.id);
   const buy = () => { const id = `hotel${game.nextId}`; if (act({ type: "buyHotel", listingId: l.id })) open({ kind: "hotel", hotelId: id }); };
   return (
     <PlaceFrame title={l.name} subtitle={`${game.districts[l.districtId]?.name}, ${CITIES[l.city].name} · ${l.age} years old`} icon="hotel" onBack={back}
       footer={l.pack ? <button className="btn primary" onClick={back}>See the whole package<span className="btn-sub">This one is only sold together with the others</span></button>
         : !e ? <button className="btn ghost" onClick={() => open({ kind: "hotels" })}>Start a hotel company first</button>
+        : bidder ? <button className="btn primary" onClick={() => open({ kind: "rivals" })}>Bid against {bidder.name}</button>
         : short > 0 ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>You are {usdShort(short)} short<span className="btn-sub">Borrow at the bank first</span></button>
         : <button className="btn primary" onClick={buy}>Buy it for {usdShort(f.total)}<span className="btn-sub">With {Math.round(HOTEL_TRANSFER_TAX * 100)}% transfer tax, paid by {e.name}</span></button>}>
       <Glance tone="violet" items={[{ label: "Price", value: usdShort(l.price), sub: `${usdShort(Math.round(l.price / l.rooms))} a room` }, { label: "Earns a week", value: usdShort(f.today.profitWeek), tone: goodBad(f.today.profitWeek), sub: `${pct(f.today.occupancy)} full` }, { label: "Reviews", value: l.rating.toFixed(1), sub: `${l.stars}-star hotel` }]} />

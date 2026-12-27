@@ -16,7 +16,8 @@ export function RichSheet() {
   const v = useMemo(() => richView(game), [game]), { rank, full } = v, up = rank && v.was ? v.was - rank : 0, need = full.at(-1)!.worth;
   const near = rank ? full.slice(Math.max(0, rank - 4), rank + 3) : full.slice(-4), movers = [...full].filter((p) => !p.you && p.rank <= 100 && Math.abs(p.up) < 200).sort((a, b) => Math.abs(b.up) / Math.sqrt(b.rank) - Math.abs(a.up) / Math.sqrt(a.rank)).slice(0, 3);
   const row = (p: Person) => {
-    const body = <><span className="rl-no">{p.rank}</span><Portrait name={p.name} role={p.you ? "player" : "investor"} size={38} /><span className="wr-mid"><b>{p.you ? "You" : p.name}</b><small>{p.from}</small></span><span className="right"><b>{usdShort(p.worth)}</b><Move up={p.up} /></span></>;
+    const body = <><span className="rl-no">{p.rank}</span><Portrait name={p.name} role={p.you ? "player" : "investor"} size={38} /><span className="wr-mid"><b>{p.you ? "You" : p.name}</b><small>{p.from}{p.rival && <> · <em className="neg">your rival</em></>}</small></span><span className="right"><b>{usdShort(p.worth)}</b><Move up={p.up} /></span></>;
+    if (p.rival) return <button key={p.name} className="wr-row" onClick={() => { close(); open({ kind: "rivals" }); }}>{body}</button>;
     return p.listedId ? <button key={p.name} className="wr-row" onClick={() => { close(); open({ kind: "listed", listedId: p.listedId! }); }}>{body}</button> : <div key={p.name + p.rank} className={`wr-row ${p.you ? "you" : ""}`}>{body}</div>;
   };
   return (

@@ -1,3 +1,4 @@
+import { contestBlocked, takenBack } from "./contest";
 import { Rng } from "./rng";
 import { cents, type Cents } from "./money";
 import { expense, post } from "./ledger";
@@ -49,7 +50,7 @@ export interface StoreChain {
   /** Part of the sales that is your own label. */
   ownBrand: number;
   /** Years of profit the owners ask, and whether they are looking for a buyer. */
-  years: number; eager?: number;
+  years: number; eager?: number; /** The rival it belongs to; and your price, while you win a bidding. */ mogul?: string; hammer?: Cents;
   /** Yours since this week, and what you put into it. */
   since?: number; paid?: Cents; price: ChainPrice; goal: number;
   /** `to`: the chain of your own that it becomes. */
@@ -147,8 +148,9 @@ export function chainForecast(s: GameState, c: StoreChain) {
 }
 /** What the owners want: years of profit, more when they are not looking for a buyer. */
 export function chainAsk(s: GameState, c: StoreChain): Cents {
+  if (c.hammer !== undefined) return c.hammer;
   const year = chainWeek(s, c).profit * 52, floor = cents(CHAIN_KINDS[c.kind].open * c.stores * 0.45 * CITIES[c.city].constructionIndex);
-  return Math.round((Math.max(floor, year * c.years) * (c.eager !== undefined ? 1 : 1.2)) / 100_000_00) * 100_000_00;
+  return Math.round((Math.max(floor, year * c.years) * (c.mogul ? 1.6 : c.eager !== undefined ? 1 : 1.2)) / 100_000_00) * 100_000_00;
 }
 /** What a buyer pays you for one of yours. A name you made up yourself has no long past, so it brings less. */
 export const chainWorth = (s: GameState, c: StoreChain): Cents => Math.round(Math.max(cents(CHAIN_KINDS[c.kind].open * c.stores * (c.label ? 0.22 : 0.37) * CITIES[c.city].constructionIndex), chainWeek(s, c, { plain: true }).profit * 52 * YEARS_WORTH * (c.label ? 0.7 : 1)) / 100_000_00) * 100_000_00;
@@ -225,10 +227,12 @@ export function applyStores(s: GameState, d: StoreDecision, coValue: Cents, make
   if (d.type === "buyChain") {
     if (c.since !== undefined) return `${c.name} is already yours.`;
     if (!s.cities.includes(c.city)) return `Open a café in ${CITIES[c.city].name} first.`;
-    const ask = chainAsk(s, c), total = ask + Math.round(ask * CHAIN_TAX);
+    const no = contestBlocked(s, c);
+    if (no) return no;
+    const ask = chainAsk(s, c), total = ask + Math.round(ask * CHAIN_TAX), from = c.mogul;
     if (e.ledger.cash < total) return `${e.name} needs ${fmtM(total)}.`;
     post(e, [["fixed_assets", total], ["cash", -total]]);
-    c.since = s.week; c.paid = total; delete c.eager; c.history = []; c.goal = c.ownBrand;
+    c.since = s.week; c.paid = total; delete c.eager; delete c.mogul; takenBack(s, from, c.id, c.name); c.history = []; c.goal = c.ownBrand;
     say(`🛍️ ${e.name} takes over ${c.name}: ${c.stores} stores in ${CITIES[c.city].name} for ${fmtM(ask)}.`, "good", { headline: `${c.name} has a new owner`, body: `${e.name} takes over all ${c.stores} stores in ${CITIES[c.city].name} for ${fmtM(ask)}.`, company: c.name, logo, tag: "Takeover", badge: "you", section: "coffee", importance: 86, kind: "sale" });
     return null;
   }
@@ -354,7 +358,7 @@ export function runStores(s: GameState, say: Say): Pnl {
     c.look = clamp(c.look - WEAR + (rng.chance(0.012) ? 0.25 : 0), 0.35, 0.85);
     c.liked = clamp(c.liked + (0.18 + 0.45 * c.look - c.liked) * 0.04 + rng.normal(0, 0.006), 0.1, 0.8);
     if (c.eager !== undefined && s.week >= c.eager) delete c.eager;
-    else if (c.eager === undefined && rng.chance(0.008)) c.eager = s.week + rng.int(16, 40);
+    else if (c.eager === undefined && rng.chance(0.008) && !c.mogul) c.eager = s.week + rng.int(16, 40);
   }
   if (!G || !e || e.bankrupt) return pnl;
   if (G.boss) { expense(e, "wages", G.boss.salaryWeek, pnl); bossWorks(s, e, G, say); }

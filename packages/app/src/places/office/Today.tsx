@@ -12,7 +12,7 @@ const TONE: Record<string, Tone> = { urgent: "neg", opportunity: "green", info: 
 const SHOWN = 5;
 
 /** What the button at the end of a card says. */
-const VERB: Record<string, string> = { cash: "Go to the bank", covenant: "Go to the bank", covrisk: "Go to the bank", law: "Settle or fight", stock: "Fix the stock", busy: "Open the café", staff: "Open the team", mood: "Open the team", loss: "Look at the café", refi: "Go to the bank", star: "Open the café", prime: "Look at the place", csuite: "See the candidates", board: "Vote", offer: "See the offer" };
+const VERB: Record<string, string> = { cash: "Go to the bank", covenant: "Go to the bank", covrisk: "Go to the bank", law: "Settle or fight", rival: "Answer them", stock: "Fix the stock", busy: "Open the café", staff: "Open the team", mood: "Open the team", loss: "Look at the café", refi: "Go to the bank", star: "Open the café", prime: "Look at the place", csuite: "See the candidates", board: "Vote", offer: "See the offer" };
 
 function Item({ i }: { i: InboxItem }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), act = useApp((s) => s.act);

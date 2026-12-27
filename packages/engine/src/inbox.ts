@@ -15,6 +15,7 @@ import { INSOLVENCY_WEEKS } from "./finance";
 import { askText, labels } from "./labels";
 import { storeMoment } from "./chainlife";
 import { labMoment } from "./aiasks";
+import { battleOf, emptyChairs, rivals } from "./moguls";
 import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
 import { waitsForYou } from "./boards";
 import { listingWaits } from "./startups";
@@ -29,7 +30,7 @@ export type InboxLink =
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
-  | { kind: "law" }
+  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string }
   | { kind: "package"; packId: string }
   | { kind: GroupKind }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
@@ -89,6 +90,9 @@ export function inboxItems(s: GameState): InboxItem[] {
     const x = shelvesShort(s), n = x?.cities.length ?? 0, bigger = (roastUpgrade(s, "size")?.gain ?? 0) > 0;
     if (x) out.push({ id: "shelves", priority: "urgent", icon: "🛒", title: n > 1 ? `Too little coffee for ${n} supermarkets` : `Half-empty shelves at ${SUPERMARKETS[x.cities[0]!].name}`, text: `${n > 1 ? "The first stop" : "They stop"} in ${x.weeks} week${x.weeks === 1 ? "" : "s"}. ${bigger ? "A bigger roastery can fill them." : "Your roastery is full: keep the ones that pay best."}`, link: { kind: "office", dept: "supply" } });
   }
+  // A rival is up to something. Nobody answers for you.
+  for (const m of rivals(s)) { const q = battleOf(s, m); if (q) out.push({ id: `rival:${m.id}:${m.battle!.week}`, priority: "urgent", icon: "⚔️", title: q.title, text: `${q.text} ${q.until - s.week <= 1 ? "Answer this week." : `Answer within ${q.until - s.week} weeks.`}`, link: { kind: "rivals" } }); }
+  for (const x of emptyChairs(s)) out.push({ id: `chair:${x.seat}`, priority: "opportunity", icon: "🪑", title: x.title, text: "A rival took them. Look for somebody new.", link: x.link });
   // Something came up at a chain of your own.
   const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
   if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });

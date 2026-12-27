@@ -16,6 +16,8 @@ export * from "./office";
 export * from "./managers";
 export * from "./rivals";
 export * from "./economy";
+export * from "./moguls";
+export * from "./contest";
 export * from "./credit";
 export * from "./growth";
 export * from "./tidy";

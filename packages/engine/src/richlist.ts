@@ -11,7 +11,7 @@ import type { GameState } from "./types";
 export const RICH_SIZE = 500;
 const MONTH = 4;
 
-export interface RichPerson { name: string; worth: Cents; /** Where the money comes from. */ from: string; listedId?: string; you?: boolean }
+export interface RichPerson { name: string; worth: Cents; /** Where the money comes from. */ from: string; listedId?: string; /** One of your rivals. */ rival?: string; you?: boolean }
 export interface RichState { /** Your place at the last list (null: not on it), and your best ever. */ rank: number | null; best: number | null; week: number }
 
 const FIRST = ["Aurelio", "Bettina", "Cyrus", "Dagny", "Emeric", "Fenna", "Gideon", "Hollis", "Imara", "Jules", "Katya", "Lorcan", "Mireille", "Nikolai", "Odile", "Pascal", "Quinn", "Rosalind", "Soren", "Tamsin", "Ulrike", "Viggo", "Wilhelmina", "Xavier", "Yasmin", "Zoltan", "Amadou", "Beatrix"];
@@ -44,6 +44,7 @@ export function richList(s: GameState, week = s.week): RichPerson[] {
     out.push({ name: nameOf(i), from: FROM[Math.floor(b * FROM.length)]!, worth: cents(80e9 * Math.pow(i + 1, -1.0756) * Math.pow(1.03, week / 52) * Math.exp(move)) });
   }
   const back = s.week - week, used = new Set<string>();
+  for (const m of s.moguls?.list ?? []) out.push({ name: m.name, from: m.from, rival: m.id, worth: back > 0 ? m.history.at(-1 - back) ?? m.history[0] ?? m.worth : m.worth });
   for (const c of Object.values(s.exchange?.companies ?? {})) {
     const f = founderOf(s, c), price = back > 0 ? c.history.at(-1 - back) ?? c.history[0] ?? c.price : c.price;
     if (used.has(f.name)) continue;

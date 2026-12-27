@@ -1,3 +1,4 @@
+import { contestBlocked, takenBack } from "./contest";
 import { Rng } from "./rng";
 import { cents, type Cents } from "./money";
 import { expense, post } from "./ledger";
@@ -63,7 +64,7 @@ export interface Club {
   /** 0..1: how much the city loves the club. */ fans: number;
   seats: number; /** 0..3 */ academy: number; /** Training ground, 0..3. */ ground?: number; /** Where the last season ended, 1 = champion. */ place: number;
   /** Good enough last season to play clubs of other countries: 1 in the cup of the champions, 2 in the one behind it. */ euro?: 1 | 2;
-  /** What the owners ask above the normal price, and whether they look for a buyer. */ mark: number; eager?: number;
+  /** What the owners ask above the normal price, and whether they look for a buyer. */ mark: number; eager?: number; /** The rival it belongs to; and your price, while you win a bidding. */ mogul?: string; hammer?: Cents;
   since?: number; paid?: Cents; /** No fine for the wages before this week. */ free?: number;
   budget: ClubBudget; tickets: TicketPrice; /** The name of your own company on the shirts instead of a sponsor's. */ ownShirt?: boolean;
   squad?: Player[]; /** What the players were worth when you came: only what you add makes the club worth more. */ base?: Cents;
@@ -229,7 +230,9 @@ export function clubForecast(s: GameState, c: Club) {
 const worthOf = (c: Pick<Club, "size">, sales: number, fans: number): Cents => Math.round(cents(sales * (1.05 + 1.5 * fans + 0.4 * (c.size - 1))) / 100_000_00) * 100_000_00;
 /** What a buyer pays: for the club, and for the players you added or took away. */
 export const clubWorth = (s: GameState, c: Club): Cents => { const club = worthOf(c, clubYear(s, c).sales, c.fans); return Math.max(Math.round(club * 0.3), club + (c.squad ? squadValue(c) - (c.base ?? 0) : 0)); };
-export const clubAsk = (s: GameState, c: Club): Cents => Math.round((clubWorth(s, c) * c.mark * (c.eager !== undefined ? 1 : 1.18)) / 100_000_00) * 100_000_00;
+export const clubAsk = (s: GameState, c: Club): Cents => c.hammer ?? Math.round((clubWorth(s, c) * c.mark * (c.mogul ? RIVAL_ASKS : c.eager !== undefined ? 1 : 1.18)) / 100_000_00) * 100_000_00;
+/** A rival only sells for far too much. */
+const RIVAL_ASKS = 1.6;
 
 /** The next step of the stadium, the academy or the training ground. */
 export const buildCost = (c: Club, what: ClubWorks, academy = c.academy): Cents => Math.round(cents(what === "seats" ? normalSeats(c) * SEAT_STEP * clubTicket(c) * SPORTS[c.sport].home * 5.2 * Math.sqrt(CITIES[c.city].constructionIndex) : what === "ground" ? yearly(c) * (0.03 + 0.02 * (c.ground ?? 0)) : yearly(c) * (0.05 + 0.03 * academy)) / 10_000_00) * 10_000_00;
@@ -293,10 +296,12 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
     if (!s.cities.includes(c.city)) return `Open a café in ${CITIES[c.city].name} first.`;
     const rival = sameLeague(s, c);
     if (rival) return `${c.name} can meet ${rival.name}: nobody may own two clubs that can play each other.`;
-    const ask = clubAsk(s, c), total = ask + Math.round(ask * CLUB_TAX);
+    const no = contestBlocked(s, c);
+    if (no) return no;
+    const ask = clubAsk(s, c), total = ask + Math.round(ask * CLUB_TAX), from = c.mogul;
     if (e.ledger.cash < total) return `${e.name} needs ${fmtM(total)}.`;
     post(e, [["fixed_assets", total], ["cash", -total]]);
-    Object.assign(c, { since: s.week, paid: total, history: [], purse: true, free: s.week + NO_FINE_WEEKS }); delete c.eager;
+    Object.assign(c, { since: s.week, paid: total, history: [], purse: true, free: s.week + NO_FINE_WEEKS }); delete c.eager; delete c.mogul; takenBack(s, from, c.id, c.name);
     takeSquad(s, c); newSeason(s, c);
     say(`🏟️ ${e.name} takes over ${c.name} for ${fmtM(ask)}.`, "good", story(c, `${c.name} has a new owner`, `${e.name} pays ${fmtM(ask)} for the club. The fans in ${CITIES[c.city].name} want to see trophies.`, 90));
     return null;
@@ -533,11 +538,11 @@ export function runClubs(s: GameState, say: Say): Pnl {
   // The clubs of others live on.
   for (const c of clubs(s)) {
     if (c.since !== undefined) continue;
-    c.level = clamp(c.level + (homeLevel(c) - c.level) * 0.01 + rng.normal(0, 0.3), 48, 79);
+    c.level = clamp(c.level + (homeLevel(c) + (c.mogul ? 4 : 0) - c.level) * (c.mogul ? 0.03 : 0.01) + rng.normal(0, 0.3), 48, 79);
     if (!leagueOf(c).div && seasonWeek(c, s.week) === SPORTS[c.sport].weeks - 1) settle(c, Math.round(usualPlace(s, c, c.level)) + rng.int(-1, 1));
     c.fans = clamp(c.fans + (fansGoal(s, c, { place: c.place, skill: 0.5 }) - c.fans) * 0.012, 0.15, 0.85);
     if (c.eager !== undefined && s.week >= c.eager) delete c.eager;
-    else if (c.eager === undefined && rng.chance(0.007)) c.eager = s.week + rng.int(16, 40);
+    else if (c.eager === undefined && rng.chance(0.007) && !c.mogul) c.eager = s.week + rng.int(16, 40);
   }
   const ended: Record<string, string[]> = {}, move = () => { if (seasonWeek({ sport: "football" }, s.week) === SPORTS.football.weeks - 1) for (const L of Object.values(LEAGUES)) if (L.div === 1) upAndDown(s, L.id, ended, say); };
   if (!e || e.bankrupt) { move(); return pnl; }

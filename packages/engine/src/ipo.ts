@@ -23,6 +23,8 @@ export interface OwnListing {
   /** Profit the market expects next quarter. */
   expectedQ: Cents;
   lastQ: Cents;
+  /** How far the last quarter was from what the market expected (0.05 = 5% better), and when it came out. */
+  surprise?: number; reported?: number;
   /** Week in the 13-week cycle when results come out. */
   reportsAt: number;
   raised: Cents;
@@ -132,8 +134,10 @@ export function buyBackOwn(s: GameState, shares: number, say: Say): string | nul
   post(co, [["equity_capital", q.cost], ["cash", -q.cost]]);
   co.sharesOutstanding -= q.shares;
   co.shareholders.public = publicShares(s) - q.shares;
+  // As long as a rival has shares, the company stays on the exchange.
+  const rivals = (s.moguls?.list ?? []).filter((m) => (co.shareholders[m.id] ?? 0) > 0);
   L.price = Math.max(1, q.priceAfter);
-  if (co.shareholders.public > 0) {
+  if (co.shareholders.public > 0 || rivals.length) {
     say(`🧾 Bought back ${pct(q.part)} of ${co.name} for ${fmt(q.cost)}. You now own ${pct(q.yoursAfter)}.`, "good");
     return null;
   }
@@ -160,7 +164,7 @@ export function runOwnListing(s: GameState, say: Say): void {
     const q = profitOfWeeks(s, -13);
     const surprise = L.expectedQ > 0 ? q / L.expectedQ - 1 : q > 0 ? 0.2 : -0.2;
     L.sentiment = clamp(L.sentiment + clamp(surprise, -0.3, 0.3) * 0.8, -0.35, 0.35);
-    L.lastQ = q;
+    L.lastQ = q; L.surprise = surprise; L.reported = s.week;
     L.expectedQ = Math.max(1, Math.round(Math.max(q, 0) * 1.02));
     const beat = surprise > 0.02, miss = surprise < -0.02;
     say(`📊 ${co.name} ${beat ? "beats" : miss ? "misses" : "meets"} expectations: ${fmt(q)} profit this quarter.`, beat ? "good" : miss ? "bad" : "neutral", {

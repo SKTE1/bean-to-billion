@@ -1,3 +1,4 @@
+import { contestBlocked } from "./contest";
 import { Rng } from "./rng";
 import { cents, type Cents } from "./money";
 import { post } from "./ledger";
@@ -19,7 +20,7 @@ type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 export interface HotelListing {
   id: string; city: CityId; districtId: string; /** Lot on the city plan. */ lot?: string; address: string; name: string;
   landM2: number; stars: HotelStars; floors: number; rooms: number; suitePct: number; facilities: FacilityId[];
-  rating: number; awareness: number; age: number; price: Cents; weeksLeft: number; /** Only sold together with others: the package. */ pack?: string;
+  rating: number; awareness: number; age: number; price: Cents; weeksLeft: number; /** Only sold together with others: the package. */ pack?: string; /** Your price, while you win a bidding. */ hammer?: Cents;
 }
 export interface Package { id: string; name: string; kind: "hotels" | "buildings"; ids: string[]; /** For everything together, and what it would cost one by one. */ price: Cents; apart: Cents; weeksLeft: number }
 export interface BrokerState { level: number; hotels: HotelListing[]; packages: Package[]; /** The week the last package came or went. */ last: number }
@@ -98,6 +99,8 @@ export function buyHotel(s: GameState, listingId: string, say: Say, inPack = fal
   if (!e) return "Found a hotel company first.";
   if (!l) return "This hotel has been sold.";
   if (l.pack && !inPack) return "This hotel is only sold together with the others in its package.";
+  const no = contestBlocked(s, l);
+  if (no) return no;
   const h = asHotel(l), total = h.landCost + h.buildCost;
   if (e.ledger.cash < total) return `${e.name} needs ${fmt(total)} (price plus ${Math.round(HOTEL_TRANSFER_TAX * 100)}% transfer tax).`;
   post(e, [["fixed_assets", total], ["cash", -total]]);

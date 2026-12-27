@@ -712,6 +712,8 @@ export interface GameState {
   /** Board per company with outside shareholders (your own company always has one). */
   boards: Record<string, CompanyBoard>;
   /** Net worth per week (last 2 years). */
+  /** The rich people who want what you have. */
+  moguls?: import("./moguls").MogulState;
   netWorthHistory: { week: number; total: Cents; parts: Record<string, Cents> }[];
   /** Startups at the hub: open rounds and the ones you hold. */
   startups: Record<string, Startup>;
@@ -923,6 +925,7 @@ export type Decision =
   | { type: "cancelTraining" }
   | { type: "buildDatacenter"; city: CityId; gpus: number; /** The bank pays the last part, see `buildPay`. */ bank?: boolean }
   | { type: "answerLab"; pick: number }
+  | import("./moguls").MogulDecision
   | { type: "answerDeal"; dealId: string; accept: boolean; /** For a public order. */ price?: import("./aiwork").WorkPrice }
   | { type: "answerBid"; bidId: string; accept: boolean }
   | { type: "offerCompany"; kind: GroupKind; on: boolean }

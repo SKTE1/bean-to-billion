@@ -2,6 +2,7 @@ import { applyBank, ensureBanking, runBanking, type BankDecision } from "./banki
 import { tickFarmMarket } from "./farms";
 import { applyFranchise, runFranchise, type FranchiseDecision } from "./franchise";
 import { applyParty, ensureGoals, type PartyDecision } from "./goals";
+import { tickMoguls } from "./moguls";
 import type { Cents } from "./money";
 import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
 import { applyRefit, type RefitDecision } from "./refit";
@@ -42,7 +43,7 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string
 }
 
 /** Runs every week, after shops, restaurants, buildings and hotels, before interest and taxes. */
-export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); }
+export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickMoguls(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
 export function ensureFeatures(s: GameState): void { ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

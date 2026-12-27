@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  CITIES, CLUB_TAX, CONTINENT, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupMoney, landOf, leagueOf, myClubs, placeNow, sameLeague, seasonWeek, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, weeksToStart,
+  CITIES, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupMoney, landOf, leagueOf, myClubs, placeNow, sameLeague, seasonWeek, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, weeksToStart,
   type Cents, type CityId, type Club, type SportId,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -109,13 +109,13 @@ function WayUp({ c }: { c: Club }) {
 
 /** A club that is not yours. */
 export function Offer({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), e = sportCo(game), f = useMemo(() => clubForecast(game, c), [game, c]), ask = clubAsk(game, c), short = f.total - groupMoney(game), foe = sameLeague(game, c), away = !game.cities.includes(c.city), back = () => open({ kind: "sports" }), [word, tone] = love(c.fans), y = clubYear(game, c), L = leagueOf(c), st = strength(game, c), to = euroFor(c, c.place);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), e = sportCo(game), f = useMemo(() => clubForecast(game, c), [game, c]), ask = clubAsk(game, c), bidder = contestedBy(game, c.id), short = f.total - groupMoney(game), foe = sameLeague(game, c), away = !game.cities.includes(c.city), back = () => open({ kind: "sports" }), [word, tone] = love(c.fans), y = clubYear(game, c), L = leagueOf(c), st = strength(game, c), to = euroFor(c, c.place);
   return (
     <PlaceFrame title={c.name} subtitle={`${SPORTS[c.sport].label} in ${CITIES[c.city].name}`} icon={BALL[c.sport]} onBack={back}
       footer={!e ? <button className="btn ghost" onClick={back}>Start a sports company first</button> : foe ? <button className="btn ghost" onClick={() => open({ kind: "club", clubId: foe.id })}>Can meet {foe.name}<span className="btn-sub">Nobody may own two clubs that can play each other</span></button>
-        : away ? <button className="btn ghost" onClick={() => open({ kind: "agency" })}>Open a café in {CITIES[c.city].name} first</button> : short > 0 ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>You are {usdShort(short)} short<span className="btn-sub">Borrow at the bank first</span></button>
+        : away ? <button className="btn ghost" onClick={() => open({ kind: "agency" })}>Open a café in {CITIES[c.city].name} first</button> : bidder ? <button className="btn primary" onClick={() => open({ kind: "rivals" })}>Bid against {bidder.name}</button> : short > 0 ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>You are {usdShort(short)} short<span className="btn-sub">Borrow at the bank first</span></button>
         : <button className="btn primary" onClick={() => act({ type: "buyClub", clubId: c.id })}>Take over for {usdShort(f.total)}<span className="btn-sub">With {Math.round(CLUB_TAX * 100)}% costs, paid by {e.name}</span></button>}>
-      <Glance tone="blue" items={[{ label: "Price", value: usdShort(ask), sub: c.eager !== undefined ? <span className="pos">wants to sell</span> : "not looking to sell" }, { label: "Last season", value: nth(c.place), sub: L.name }, { label: "Fans", value: pct(c.fans), tone, sub: word }]} />
+      <Glance tone="blue" items={[{ label: "Price", value: usdShort(ask), sub: c.mogul ? <span className="neg">belongs to {rivals(game).find((m) => m.id === c.mogul)?.name ?? "a rival"}</span> : c.eager !== undefined ? <span className="pos">wants to sell</span> : "not looking to sell" }, { label: "Last season", value: nth(c.place), sub: L.name }, { label: "Fans", value: pct(c.fans), tone, sub: word }]} />
       <section className="stack">
         <div className="card sp-board off"><Crest name={c.name} color={c.color} size={58} /><span className="grow"><b>{L.name}</b><small className="muted">{to && L.region ? `Plays in the ${CONTINENT[L.region][to - 1]}` : `${teamsIn(c)} teams`}</small></span></div>
         <div className="card"><Head icon="chart" tone="green">What it brings</Head>
