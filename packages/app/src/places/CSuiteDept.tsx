@@ -3,6 +3,7 @@ import { groupMoney } from "@b2b/engine";
 import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, execLevel, execLocked, execPayroll, valuation, type ExecCandidate, type ExecRole } from "@b2b/engine";
 import { useApp } from "../store";
 import { RepBuys } from "../components/RepBuys";
+import { RepSells } from "../components/RepSells";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
@@ -32,7 +33,7 @@ export function CSuiteDept() {
 
       <Section title={info.title} note={boss ? `since week ${boss.hiredWeek + 1}` : undefined} i={1}>
         {boss && <Boss role={role} />}
-        {boss && role === "rep" && <RepBuys list={5} />}
+        {boss && role === "rep" && <><RepBuys list={4} /><RepSells list={5} /></>}
         {!boss && !locked && <Shortlist list={game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill)} role={role} />}
         <div className="wr-card of-duties"><h4>{boss ? "Off your desk" : info.does}</h4>{info.duties.map((d) => <p key={d}><Icon name="check" size={16} />{d}</p>)}</div>
       </Section>
@@ -54,8 +55,7 @@ function Boss({ role }: { role: ExecRole }) {
         <div className="fact"><small>Decisions voted</small><b>{e.record?.votes ?? 0}</b></div>
         <div className="fact"><small>Boards turned</small><b>{e.record?.turned ?? 0}</b></div>
         <div className="fact"><small>On your shares</small><b className={goodBad(e.record?.gain ?? 0)}>{signed(e.record?.gain ?? 0)}</b></div></div>
-        <p className="tiny muted">Turned: the board did something else than management wanted. On your shares: what they rose or fell right after the votes.</p>
-        <Setting name="Ask me before a startup is sold" note={game.execPolicy?.repAsks ? "a buyer's offer waits for your vote" : "off: they answer the buyer"}><Toggle on={!!game.execPolicy?.repAsks} onChange={(v) => act({ type: "setExecPolicy", repAsks: v })} /></Setting></>}
+        <p className="tiny muted">Turned: the board did something else than management wanted. On your shares: what they rose or fell right after the votes.</p></>}
       <KV k="Salary" v={`${usd0(e.salaryWeek)} a week`} />
       <button className="mini of-end" onClick={() => { if (confirm(`Let ${e.name} go? Severance is ${bye}.`)) act({ type: "fireExecutive", role }); }}>Let go, pay {bye}</button>
     </div>

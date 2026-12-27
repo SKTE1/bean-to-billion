@@ -7,6 +7,7 @@ import { CITIES } from "./data/cities";
 import { APP_WORTH, appChips, runApp, type AiApp } from "./aiapp";
 import { busyPeople, chipsOf, runWork, type WorkBuild, type WorkKind, type WorkPrice, wary } from "./aiwork";
 import { moodFactor, runLabAsks, type AiAsk, type AiAskKind, type AiMood } from "./aiasks";
+import { jobsNow, openJobs, type AiJobId } from "./aijobs";
 import { trailing } from "./credit";
 import { execLevel } from "./execs";
 import { debtOf, valuation } from "./ownership";
@@ -21,7 +22,7 @@ export type AiFocus = "scale" | "reasoning" | "efficiency" | "safety";
 export type RunSize = "small" | "medium" | "large" | "frontier" | "giant" | "record";
 
 export interface Researcher { id: string; name: string; skill: number; salaryWeek: Cents; specialty: AiFocus; star?: boolean }
-export interface AiModel { id: string; name: string; score: number; week: number; efficiency: number; safety: number }
+export interface AiModel { id: string; name: string; score: number; week: number; efficiency: number; safety: number; /** Since 0.54: your best model before this one, what was expected of it, and what went into it. */ was?: number; hoped?: number; size?: RunSize; ideas?: number }
 export interface TrainingRun { size: RunSize; gpuWeeks: number; done: number; spent: Cents; started: number; focus: AiFocus; research: number }
 export interface Datacenter { id: string; city: CityId; gpus: number; status: "building" | "online"; cost: Cents; depreciated: Cents; /** While it goes up; see `buildPay`. */ works?: SiteWorks }
 export interface RivalLab { id: string; name: string; score: number; icon: string }
@@ -66,6 +67,7 @@ export interface AiState {
   deals: EnterpriseDeal[];
   app?: AiApp; // your own app for ordinary people
   history: AiKpis[];
+  /** The week in which the first lab could do something new; see aijobs.ts. */ jobs?: Partial<Record<AiJobId, number>>;
   /** What comes up at the contracts (aiasks.ts), what people think of the lab, and researchers who work at a client. */
   ask?: AiAsk; nextAsk?: number; lastAsks?: AiAskKind[]; moods?: AiMood[]; lent?: { n: number; until: number }[];
 }
@@ -371,7 +373,19 @@ export const datacenterWeeks = (gpus: number) => (gpus >= 25000 ? 28 : gpus >= 8
 /** The chance a week that a rival behind you comes with a better model; ahead of you it is 1.2%. */
 const RIVAL_HURRY = 0.035;
 
-/** The benchmark score a run would give (before luck). */
+/** What a run adds to your best model, next to the biggest one, and how many ideas belong to a whole step. */
+const RUN_GAIN: Record<RunSize, number> = { small: 0.05, medium: 0.12, large: 0.25, frontier: 0.45, giant: 0.75, record: 1 }, STEP = 3.2, STEP_IDEAS = 1200;
+/** Every model builds on the best one you have: with enough chips and ideas there is always a next step. */
+export const modelStep = (size: RunSize, focus: AiFocus, research: number): number => STEP * RUN_GAIN[size] * Math.sqrt(Math.max(0, research) / STEP_IDEAS) * (focus === "reasoning" ? 1.15 : 1);
+/** A game from before: the newest model could turn out worse than the one it was built on. It gets the step it should have had. */
+export function repairModel(s: GameState): void {
+  const a = s.ai, m = a?.models?.at(-1), prev = a?.models?.at(-2);
+  if (!a || !m || !prev) return;
+  const was = Math.max(...a.models.slice(0, -1).map((x) => x.score)), chips = totalGpus(a), size: RunSize = chips >= 100_000 ? "record" : chips >= 40_000 ? "giant" : "frontier", ideas = Math.min(STEP_IDEAS * 1.5, researchPerWeek(a) * (m.week - prev.week));
+  if (m.score > was) return;
+  Object.assign(m, { was, size, ideas: Math.round(ideas), hoped: m.score = Math.round((was + modelStep(size, "scale", ideas)) * 10) / 10 });
+}
+/** The benchmark score a run would give (before luck): what it is good for by itself, or a step better than your best. */
 export function expectedScore(a: AiState, size: RunSize, focus = a.focus, research = a.researchPoints): number {
   const gw = RUNS[size].gpuWeeks * (focus === "scale" ? 1.35 : 1);
   const base = 30 + 16 * Math.log10(gw / 500);
@@ -379,8 +393,12 @@ export function expectedScore(a: AiState, size: RunSize, focus = a.focus, resear
   const x = Math.sqrt(research) * (focus === "reasoning" ? 1.0 : 0.7), res = x <= FULL_IDEAS ? x : FULL_IDEAS + 3 * Math.log2(x / FULL_IDEAS);
   // You learn from every model; later on only from one that beat all those before it, so small quick models teach nothing new.
   const gen = Math.min(9, a.models.length * 1.5) + Math.max(0, records(a) - 6) * RECORD_STEP;
-  return Math.round((base + res + gen) * 10) / 10;
+  const best = Math.max(0, ...a.models.map((m) => m.score));
+  return Math.round(Math.max(base + res + gen, best ? best + modelStep(size, focus, research) : 0) * 10) / 10;
 }
+/** Is a run worth months of the chips to the chief? For a small step it is better to save ideas, or to wait for more chips; but after a year a small step beats standing still. */
+const worthIt = (a: AiState, size: RunSize, best: number, research = a.researchPoints): boolean => expectedScore(a, size, a.focus, research) >= best + ((a.history.at(-1)?.week ?? 0) - (a.models.at(-1)?.week ?? 0) > 52 ? SMALL_STEP : GOOD_STEP);
+const GOOD_STEP = 2, SMALL_STEP = 0.8;
 const FULL_IDEAS = 14, RECORD_STEP = 1;
 /** How many of your models were the best you had. */
 const records = (a: AiState): number => { let best = 0, k = 0; for (const m of a.models) if (m.score > best) { best = m.score; k++; } return k; };
@@ -444,15 +462,15 @@ export function chipNeed(s: GameState): ChipNeed {
   return none;
 }
 
-export interface AiWeek { apiRevenue: Cents; share: number; demand: Cents; capacity: Cents }
+export interface AiWeek { apiRevenue: Cents; share: number; /** All that customers want from you, and the part of it for talking and writing. */ demand: Cents; basic: Cents; capacity: Cents }
 export function aiWeek(s: GameState): AiWeek {
   const a = s.ai!;
   const m = bestModel(s);
-  if (!m) return { apiRevenue: 0, share: 0, demand: 0, capacity: 0 };
+  if (!m) return { apiRevenue: 0, share: 0, demand: 0, basic: 0, capacity: 0 };
   const share = apiShare(s);
-  const demand = Math.round(aiMarket(s) * share * moodFactor(s) * wary(a));
+  const mood = moodFactor(s) * wary(a), basic = Math.round(aiMarket(s) * share * mood), demand = basic + Math.round(jobsNow(s).reduce((x, j) => x + j.demand, 0) * mood);
   const capacity = servingGpus(a) * revenuePerGpu(a, m);
-  return { apiRevenue: Math.min(demand, capacity), share, demand, capacity };
+  return { apiRevenue: Math.min(demand, capacity), share, demand, basic, capacity };
 }
 
 /** Weekly costs before revenue: researchers, rented and own GPUs, loans and the builders. */
@@ -528,7 +546,7 @@ function runChips(s: GameState, a: AiState, say: Say): void {
 const RUN_WEEKS = 26, OWN_RUN_WEEKS = 52;
 const fits = (r: RunSize, gpus: number, mine: number) => gpus > 0 && (RUNS[r].gpuWeeks <= gpus * RUN_WEEKS || (RUNS[r].gpuWeeks > RUNS.frontier.gpuWeeks && RUNS[r].gpuWeeks <= mine * OWN_RUN_WEEKS));
 /** The biggest run these chips finish in time that would beat the best model. */
-const biggestRun = (a: AiState, gpus: number, best: number, mine = 0) => { const id = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine) && expectedScore(a, r) > best + 1); return id && { ...RUNS[id], id }; };
+const biggestRun = (a: AiState, gpus: number, best: number, mine = 0) => { const id = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine) && worthIt(a, r, best)); return id && { ...RUNS[id], id }; };
 
 /** What a run ties the lab to: the rent of its chips for a while. Chips and people of your own cost the same with or without a run. */
 const runCosts = (a: AiState): Cents => a.gpusRented * GPU_RENT_WEEK * 6;
@@ -550,7 +568,7 @@ export function nextModel(s: GameState): NextModel | null {
   const a = s.ai, m = a && bestModel(s);
   if (!a || !m || a.training) return null;
   const all = totalGpus(a) - dealGpus(a), mine = Math.max(0, ownGpus(a) - dealGpus(a) - chipNeed(s).customers), gpus = Math.max(mine, Math.floor(all * a.trainShare));
-  const size = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine)) ?? "small", score = expectedScore(a, size), beat = m.score, good = (r: RunSize, ideas = a.researchPoints) => expectedScore(a, r, a.focus, ideas) > beat + 1;
+  const size = [...RUN_IDS].reverse().find((r) => fits(r, gpus, mine)) ?? "small", score = expectedScore(a, size), beat = m.score, good = (r: RunSize, ideas = a.researchPoints) => worthIt(a, r, beat, ideas);
   if (RUN_IDS.some((r) => fits(r, gpus, mine) && good(r))) return mayManagersSpend(s, runCosts(a)) ? { size, score, beat, waits: "no" } : { size, score, beat, waits: "money", need: peopleLeave(s) + runCosts(a) };
   const perWeek = researchPerWeek(a), weeks = Array.from({ length: 156 }, (_, i) => i + 1).find((w) => good(size, a.researchPoints + w * perWeek)), next = RUN_IDS.slice(RUN_IDS.indexOf(size) + 1).find((r) => good(r));
   return { size, score, beat, waits: "ideas", weeks, bigger: next && { size: next, chips: chipsFor(next), score: expectedScore(a, next) } };
@@ -627,12 +645,20 @@ function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   }
 }
 
+const luckOf = (was: number | undefined, hoped: number) => { const step = was === undefined ? Infinity : Math.max(0, hoped - was); return { luck: clamp(step * 0.35, 0.1, 2), least: was === undefined ? 0 : was + step * 0.3 }; };
+/** Between what scores a run most likely ends. */
+export function scoreRange(a: AiState, size: RunSize, focus?: AiFocus, research?: number): [number, number] {
+  const was = a.models.length ? Math.max(...a.models.map((m) => m.score)) : undefined, hoped = expectedScore(a, size, focus, research), { luck, least } = luckOf(was, hoped), r = (x: number) => Math.round(x * 10) / 10;
+  return [r(Math.max(least, hoped - 1.3 * luck)), r(hoped + 1.3 * luck)];
+}
 function releaseModel(s: GameState, a: AiState, e: Entity, rng: Rng, say: Say): void {
   const t = a.training!;
-  const score = Math.round((expectedScore(a, t.size, t.focus, t.research) + rng.normal(0, 2)) * 10) / 10;
+  // Luck is as big as the step, and a new model is never worse than the one it builds on.
+  const was = bestModel(s)?.score, hoped = expectedScore(a, t.size, t.focus, t.research), { luck, least } = luckOf(was, hoped);
+  const score = Math.round(Math.max(hoped + rng.normal(0, 1) * luck, least) * 10) / 10;
   const n = a.models.length + 1;
   const name = `${e.name.replace(/\s*AI$/, "").split(/\s+/)[0]}-${n}`;
-  const model: AiModel = { id: `m${s.nextId++}`, name, score, week: s.week, efficiency: 1 + (t.focus === "efficiency" ? 0.35 : 0) + Math.min(0.3, a.models.length * 0.04), safety: t.focus === "safety" ? 1 : 0.5 };
+  const model: AiModel = { id: `m${s.nextId++}`, name, score, week: s.week, efficiency: 1 + (t.focus === "efficiency" ? 0.35 : 0) + Math.min(0.3, a.models.length * 0.04), safety: t.focus === "safety" ? 1 : 0.5, ...(was === undefined ? {} : { was }), hoped, size: t.size, ideas: Math.round(t.research) };
   a.models = [...a.models, model];
   a.training = null;
   a.researchPoints = Math.max(0, a.researchPoints - t.research); // ideas from during the run are for the next model
@@ -657,6 +683,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
   for (const r of a.rivals) {
     r.score = Math.round((r.score + 0.025 + (rng.chance(r.score < lead ? RIVAL_HURRY : 0.012) ? rng.range(1.5, 3.5) : 0)) * 10) / 10;
   }
+  openJobs(s, a, e.name, say);
   runChips(s, a, say);
   runScientist(s, a, e, say);
   buildTeam(s, a, say);
@@ -729,7 +756,9 @@ export function aiValue(s: GameState): Cents {
   const mult = m ? clamp(3.5 + (m.score - top + 10) * 0.35, 2, 8) : 3;
   const wear = a.datacenters.reduce((x, d) => x + (d.status === "online" ? d.cost / OWN_DEPRECIATION_WEEKS : 0), 0);
   const last = a.history.slice(-8), year = (f: (k: AiKpis) => Cents) => (last.reduce((x, k) => x + f(k), 0) / Math.max(1, last.length)) * 52, run = year((k) => k.apiRevenue + k.dealRevenue), app = year((k) => k.appSales ?? 0) * APP_WORTH;
-  const profit = (run - (researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN + wear) * 52) * 0.75;
+  // Rent for a training that just ended still counts for a while: a buyer looks at half a year.
+  const rents = a.history.slice(-26).map((k) => k.rent ?? 0), rent = Math.max(a.gpusRented * GPU_RENT_WEEK, rents.reduce((x, y) => x + y, 0) / Math.max(1, rents.length));
+  const profit = (run - (researchCost(a) + rent + ownGpus(a) * GPU_OWN_RUN + wear) * 52) * 0.75;
   const ev = Math.max(assets, t.weeks >= 4 ? Math.min(run * mult, Math.max(run * 2, profit * 20)) + app : 0);
   return Math.max(0, ev - debtOf(e) + Math.max(0, l.cash));
 }

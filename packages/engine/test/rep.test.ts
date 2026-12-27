@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyInstant, boardOf, openMeeting, openRound, optionWorth, packageOptions, repBuying, repChoice, repInvests, repVotes, startupsForSale, resolveWeek, startupSeats, waitsForYou, yourPart,
+  ACCOUNTS, REP_KEEPS, applyInstant, fairPrice, listingSells, listingWaits, repSees, repSells, repTrades, tradeShares, yourShares, yourStake, boardOf, openMeeting, openRound, optionWorth, packageOptions, repBuying, repChoice, repInvests, repVotes, startupsForSale, resolveWeek, startupSeats, waitsForYou, yourPart,
   type Executive, type GameState,
 } from "../src";
 import { play } from "./helpers";
@@ -77,6 +77,25 @@ describe("board representative", () => {
     expect(startupsForSale(all).length).toBeLessThanOrEqual(startupsForSale(best).length);
     // With little money nothing happens, and nobody borrows.
     const poor = run("all", 0, 0.05); expect(sum(poor)).toBeLessThan(sum(all));
+  });
+
+  it("picks what to sell when a startup goes to the exchange, if you leave it to them", () => {
+    const { s, st } = seated(1), go = (t: GameState, v: number) => { const x = t.startups[st]!; Object.assign(x, { team: v, product: v, market: v, traction: v, listing: { week: t.week, value: 50_000_000_00 }, round: null }); x.board.meeting = null; return x; };
+    const ask = applyInstant(s, [{ type: "setExecPolicy", repAsks: true }]).state; expect(repSells(ask)).toBe(false); expect(listingWaits(ask, go(ask, 80))).toBe(true);
+    const u = applyInstant({ ...ask, hub: { ...ask.hub, onListing: 0.5 } }, [{ type: "setExecPolicy", repAsks: false }]).state; expect(u.hub.onListing).toBeUndefined(); expect(repSells(u)).toBe(true);
+    const weak = structuredClone(u), strong = structuredClone(u); expect(listingSells(weak, go(weak, 62))).toBe(1); expect(listingSells(strong, go(strong, 97))).toBe(0); expect(listingWaits(weak, weak.startups[st]!)).toBe(false);
+    // What you say yourself always counts.
+    expect(listingSells(weak, { ...weak.startups[st]!, listing: { week: 1, value: 1, sell: 0 } })).toBe(0);
+    const r = resolveWeek(weak, []).state; expect(r.startups[st]!.status).toBe("listed"); expect(r.hub.repSales![0]).toMatchObject({ kind: "listing", id: st }); expect(r.hub.repSales![0]!.got).toBeGreaterThan(0);
+  });
+
+  it("sells shares on the exchange only when you ask for it, and never a big stake or what you just bought", () => {
+    const { s, lc } = seated(1), dear = (t: GameState) => { const c = t.exchange!.companies[lc]!; c.lift = 1.2; c.price = fairPrice(t, c); c.story = null as never; return c; }, sum = (t: GameState) => Object.values(t.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
+    const off = structuredClone(s); dear(off); const n = yourShares(off, off.exchange!.companies[lc]!); repTrades(off, () => {}); expect(yourShares(off, off.exchange!.companies[lc]!)).toBe(n);
+    const on = applyInstant(s, [{ type: "setExecPolicy", repShares: true }]).state, c = dear(on), was = sum(on); expect(repSees(on, c)).toBeLessThan(0); const cash = on.entities[on.mainCompanyId]!.ledger.cash;
+    repTrades(on, () => {}); const left = yourShares(on, c); expect(left).toBeLessThan(n); expect(on.hub.repSales![0]).toMatchObject({ kind: "shares", id: lc }); expect(on.entities[on.mainCompanyId]!.ledger.cash - cash).toBeGreaterThanOrEqual(on.hub.repSales!.find((x) => x.id === lc)!.got); expect(sum(on)).toBe(was);
+    const bought = applyInstant(s, [{ type: "setExecPolicy", repShares: true }]).state, b = dear(bought); b.seated = true; bought.entities[bought.mainCompanyId]!.ledger.cash += 1e12; expect(tradeShares(bought, lc, { side: "buy", amount: 1e8 }, () => {})).toBeNull(); const m = yourShares(bought, b); repTrades(bought, () => {}); expect(yourShares(bought, b)).toBe(m);
+    const big = applyInstant(s, [{ type: "setExecPolicy", repShares: true }]).state, g = dear(big); g.holders[big.holdingId] = Math.ceil(g.shares * REP_KEEPS); expect(yourStake(big, g)).toBeGreaterThanOrEqual(REP_KEEPS); const k = yourShares(big, g); repTrades(big, () => {}); expect(yourShares(big, g)).toBe(k);
   });
 
   it("leaves the first pick to the fund, and stops when the chair is empty", () => {

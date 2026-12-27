@@ -1,6 +1,6 @@
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
-import { repVotes } from "./rep";
+import { noteSale, repListing, repSells, repVotes } from "./rep";
 import { fundBust, fundExit, fundJoinRound, fundSharesIn, fundTakesPackage } from "./funds";
 import { Rng } from "./rng";
 import { post } from "./ledger";
@@ -97,6 +97,7 @@ export interface Hub {
   onListing?: number;
   /** What the board representative bought for you, newest first. */
   repBuys?: import("./rep").RepBuy[];
+  /** What the representative sold for you, newest first. */ repSales?: import("./rep").RepSale[];
 }
 
 export const STAGES = ["Seed", "Series A", "Series B", "Series C", "Series D", "Growth"];
@@ -373,9 +374,9 @@ export const LISTING_WEEKS = 2;
 /** What you can do with your part when a startup goes to the exchange: the share of it you sell. */
 export const LISTING_SELLS = [1, 0.5, 0] as const;
 /** The share of your part that is sold on the day: what you said for this one, else what you always do, else all of it. */
-export const listingSells = (s: GameState, st: Startup): number => st.listing?.sell ?? s.hub?.onListing ?? 1;
+export const listingSells = (s: GameState, st: Startup): number => st.listing?.sell ?? s.hub?.onListing ?? (repSells(s) ? repListing(s, st) : 1);
 /** A startup of yours goes to the exchange, and you have not said what you do. */
-export const listingWaits = (s: GameState, st: Startup): boolean => st.status === "active" && !!st.listing && held(s, st) && st.listing.sell === undefined && s.hub?.onListing === undefined;
+export const listingWaits = (s: GameState, st: Startup): boolean => st.status === "active" && !!st.listing && held(s, st) && st.listing.sell === undefined && s.hub?.onListing === undefined && !repSells(s);
 /** What each choice brings: money after tax, and what you keep. */
 export function listingChoices(s: GameState, st: Startup): { sell: number; cash: Cents; part: number; worth: Cents; bonus: number }[] {
   const k = stakeIn(st, s.holdingId), value = st.listing?.value ?? 0, bonus = exitBonus(s, st);
@@ -400,8 +401,8 @@ function announceListing(s: GameState, st: Startup, value: Cents, say: Say): voi
   st.round = null;
   st.board.meeting = null;
   st.board.nextMeetingWeek = Math.max(st.board.nextMeetingWeek, st.listing.week + 1);
-  const k = stakeIn(st, s.holdingId), rule = s.hub.onListing, part = `Your ${(k * 100).toFixed(1)}% is worth ${fmt(Math.round(value * k))}`;
-  const next = rule === undefined ? "Sell it or keep some: choose in the hub." : rule === 1 ? "You sell all of it, as always." : rule ? "You sell half of it, as always." : "You keep all of it, as always.";
+  const k = stakeIn(st, s.holdingId), rule = s.hub.onListing, rep = rule === undefined && repSells(s) ? s.executives.rep!.name : null, x = listingSells(s, st), part = `Your ${(k * 100).toFixed(1)}% is worth ${fmt(Math.round(value * k))}`;
+  const next = rep ? `${rep} ${x === 1 ? "sells all of it" : x ? "sells half of it" : "keeps all of it"}, unless you choose something else in the hub.` : rule === undefined ? "Sell it or keep some: choose in the hub." : rule === 1 ? "You sell all of it, as always." : rule ? "You sell half of it, as always." : "You keep all of it, as always.";
   say(`🔔 ${st.name} goes to the exchange in ${LISTING_WEEKS} weeks at ${fmt(value)}. ${part}. ${next}`, "good",
     storyOf(s, st, { kind: "sale", headline: `${st.name} goes to the exchange`, body: `The price is set at ${fmt(value)}. ${part}. ${next}`, chip: { label: "Listing", amount: value }, importance: 90 }));
 }
@@ -412,7 +413,9 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
   const k = stakeIn(st, s.holdingId);
   const bonus = exitBonus(s, st);
   const sell = kind === "listed" && s.exchange && k > 0 ? listingSells(s, st) : 1;
-  const yours = Math.round(value * k * sell * (1 + bonus)), cost = Math.round(st.yourCost * sell), keptCost = st.yourCost - cost;
+  const chosen = st.listing?.sell !== undefined, yours = Math.round(value * k * sell * (1 + bonus)), cost = Math.round(st.yourCost * sell), keptCost = st.yourCost - cost;
+  // Did the representative decide? You did, when you chose yourself, always do the same, or sit in the board.
+  const byRep = repSells(s) && k * sell > 0 && (kind === "listed" ? st.listing?.sell === undefined && s.hub.onListing === undefined : !st.board.self);
   fundExit(s, st, value, say);
   st.status = kind;
   st.round = null;
@@ -426,6 +429,7 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
     const tax = payTaxNow(holding);
     s.hub.returned += yours;
     noteMoney(s, exitText(st.name, kind, sell), yours - tax);
+    if (byRep) noteSale(s, { week: s.week, kind: kind === "sold" ? "buyer" : "listing", id: st.id, name: st.name, part: k * sell, got: yours - tax, cost, why: kind === "sold" ? `A buyer paid ${fmt(value)} for all of it` : sell < 1 ? "Went to the exchange: half is still yours" : "Went to the exchange: best price on the first day" });
     const mult = cost > 0 ? yours / cost : 0;
     say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} goes to your company${bonus ? ` (incl. +${Math.round(bonus * 1000) / 10}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.${tax ? ` Tax on the profit: ${fmt(tax)}.` : ""}${kept?.text ?? ""}`, mult >= 1 ? "good" : "bad",
       storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your company gets ${fmt(yours)} for ${(k * sell * 100).toFixed(1)}%${bonus ? `, including a backer bonus of +${Math.round(bonus * 100)}%` : ""}: ${mult.toFixed(1)}× your money.${kept?.text ?? ""}`, badge: "hold", kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 95 }));
@@ -436,7 +440,7 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
     say(`🤝 ${st.name} ${kind === "sold" ? "was bought" : "listed"} at ${fmt(value)}.`, "neutral",
       storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `${st.pitch}`, kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 24 }));
   }
-  if (kept) { const c = floatStartup(s, st, say, { part: kept.part, cost: keptCost }); if (c) Object.assign(st.exit, { kept: kept.part, listedId: c.id }); }
+  if (kept) { const c = floatStartup(s, st, say, { part: kept.part, cost: keptCost, chosen }); if (c) Object.assign(st.exit, { kept: kept.part, listedId: c.id }); }
 }
 
 function bust(s: GameState, st: Startup, say: Say): void {

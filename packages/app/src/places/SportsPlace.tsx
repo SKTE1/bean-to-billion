@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  CITIES, CLUB_TAX, CONTINENT, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupMoney, landOf, leagueOf, myClubs, placeNow, sameLeague, seasonWeek, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, weeksToStart,
+  CITIES, CLUB_TAX, CONTINENT, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupMoney, landOf, leagueOf, myClubs, placeNow, sameLeague, seasonWeek, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, weeksToStart,
   type Cents, type CityId, type Club, type SportId,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -66,7 +66,7 @@ function ClubCard({ c, onClick }: { c: Club; onClick: () => void }) {
   return (
     <button className="card sp-card" onClick={onClick}>
       <Crest name={c.name} color={c.color} size={50} />
-      <span className="grow"><b>{c.name}</b><small className="muted">{on ? `${nth(placeNow(game, c))} of ${teamsIn(c)}` : `ended ${nth(c.place)}`}, {leagueOf(c).name}</small>{c.season && c.season.last.length > 0 ? <Form c={c} /> : <small className="muted">Season starts in {plural(weeksToStart(c, game.week), "week")}</small>}</span>
+      <span className="grow"><b>{c.name}</b><small className="muted">{on ? `${nth(placeNow(game, c))} of ${teamsIn(c)}` : `ended ${nth(c.place)}`}, {leagueOf(c).name}</small>{c.season && c.season.last.length > 0 ? <Form c={c} /> : <small className="muted">Season starts in {plural(weeksToStart(c, game.week), "week")}</small>}<small className="muted">{chairRuns(c) ? `${c.chair!.name.split(" ")[0]} runs the team` : "You run the team"}</small></span>
       <span className="right"><b className={goodBad(w)}>{usdShort(w)}</b><small className="muted">a week</small></span>
     </button>
   );

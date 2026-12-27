@@ -61,6 +61,7 @@ export * from "./clubGames";
 export { ABROAD, CLUBS, CONTINENT, KITS, LEAGUES, type Kit, type League, type Pattern, type SportId } from "./data/clubs";
 export * from "./aiwork";
 export * from "./aiapp";
+export * from "./aijobs";
 export * from "./brokers";
 export * from "./ai";
 export * from "./bids";

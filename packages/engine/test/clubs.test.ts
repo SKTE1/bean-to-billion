@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STAR, WAGE_OVER, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
+  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STAR, WAGE_OVER, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, chairRuns, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
   mayReturn, migrateState, myClubs, needs, newGame, nextSeats, others, placeNow, playedOf, playersForSale, pointsOf, post, resolveWeek, roundsIn, runClubs, sameLeague, seasonWeek, sellPrice, settling, sportsValue, starsOf, strength, teamsIn, teamsOf, upFrom, valuation, wageRoom, wagesYear, yourRow,
   type CityId, type Club, type Decision, type GameState,
 } from "../src/index";
@@ -105,13 +105,36 @@ describe("sports clubs", () => {
     }
     const w = wageRoom(s, c()); expect(w.now).toBeGreaterThan(w.cap); expect(clubYear(s, c()).fine).toBeGreaterThan(0); expect(starsOf(c()).length).toBeLessThan(9); expect(sum(s)).toBe(0);
   });
+  it("leaves the whole team to you, or to the chair: one switch", () => {
+    let s = own(started(), ID); const c = (t = s) => t.clubs![ID]!, ids = (t = s) => c(t).squad!.filter((p) => !p.own).map((p) => p.id).sort();
+    expect(act(s, { type: "setClub", clubId: ID, runs: true }).warnings.length).toBe(1);
+    // You signed players here: a new chair keeps their hands off until you say so, whatever the wages.
+    const x = playersForSale(s, c()).filter((p) => !p.no).sort((a, b) => a.wage - b.wage)[0]!; s = act(s, { type: "signPlayer", clubId: ID, playerId: x.id }).state; s = chair(s, "winner"); expect(chairRuns(c())).toBe(false);
+    for (const p of c().squad!) { p.age = 26; p.wage *= 3; } const mine = ids(); let t = only(s, 24); expect(ids(t)).toEqual(mine); expect(c(t).moves).toBeUndefined();
+    // Now the chair runs it: wages come down, every line keeps enough players, and who you keep stays.
+    const keep = [...c().squad!].sort((a, b) => b.wage - a.wage)[0]!.id; s = act(s, { type: "setClub", clubId: ID, runs: true }, { type: "setClub", clubId: ID, keep: { id: keep, on: true } }).state; const w = wageRoom(s, c()).now;
+    t = only(s, 40); expect(wageRoom(t, c(t)).now).toBeLessThan(w * 0.8); expect(ids(t)).toContain(keep); expect(c(t).moves!.length).toBeGreaterThan(2); expect(sum(t)).toBe(0);
+    needs(c(t)).forEach((n, i) => expect(c(t).squad!.filter((p) => p.line === i).length).toBeGreaterThanOrEqual(n));
+    // Somebody you sign now stays too, until you say they may go.
+    for (const p of c(t).squad!) p.wage = Math.round(p.wage / 4);
+    const y = playersForSale(t, c(t)).filter((p) => !p.no).sort((a, b) => a.wage - b.wage)[0]!; t = act(t, { type: "signPlayer", clubId: ID, playerId: y.id }).state; expect(c(t).squad!.find((p) => p.id === y.id)!.keep).toBe(true);
+    t = act(t, { type: "setClub", clubId: ID, runs: false }).state; const now = ids(t); expect(ids(only(t, 12)).filter((i) => !now.includes(i))).toEqual([]);
+    // A game from before: only a club where you signed nobody goes to the chair.
+    const old = structuredClone(s); old.schemaVersion = 46; delete c(old).runs; c(old).purse = true; expect(c(migrateState(old)).runs).toBeUndefined(); const o2 = structuredClone(old); o2.schemaVersion = 46; for (const p of c(o2).squad!) delete p.mine; expect(c(migrateState(o2)).runs).toBe(true);
+  });
   it("lets the chair spend only what the club earned, and nothing when you say so", () => {
     for (const style of ["winner", "builder", "saver"] as const) {
       let s = chair(own(started(), ID), style); expect(s.clubs![ID]!.chair!.style).toBe(style);
       const paid = s.clubs![ID]!.paid!; s = only(s, 208); const c = s.clubs![ID]!, earned = c.history.reduce((a, h) => a + h.profit, 0);
       expect(earned).toBeGreaterThan(0); expect(c.paid! - paid).toBeLessThan(Math.max(earned * 2, 40_000_000_00)); expect(sum(s)).toBe(0); expect(c.squad!.length).toBeGreaterThanOrEqual(11); expect(c.place).toBeLessThan(18);
-      s = act(s, { type: "setClub", clubId: ID, purse: false }).state; const ids = s.clubs![ID]!.squad!.map((p) => p.id); s = only(s, 8); expect(s.clubs![ID]!.squad!.filter((p) => !p.own).every((p) => ids.includes(p.id))).toBe(true);
+      s = act(s, { type: "setClub", clubId: ID, purse: false, runs: false }).state; const ids = s.clubs![ID]!.squad!.map((p) => p.id); s = only(s, 8); expect(s.clubs![ID]!.squad!.filter((p) => !p.own).every((p) => ids.includes(p.id))).toBe(true);
     }
+  });
+  it("brings a player back with money of your other companies", () => {
+    let s = own(started(), ID); const c = (t = s) => t.clubs![ID]!, p = c().squad!.find((x) => !x.own)!; s = act(s, { type: "sellPlayer", clubId: ID, playerId: p.id }).state;
+    // All money of the group stands in the main company.
+    const e = s.entities[s.sportGroup!.companyId]!, m = s.entities[s.mainCompanyId]!, all = e.ledger.cash; post(e, [["cash", -all], ["equity_capital", all]]); post(m, [["cash", all], ["equity_capital", -all]]); const before = groupMoney(s);
+    const r = act(s, { type: "returnPlayer", clubId: ID, playerId: p.id }); expect(r.warnings).toEqual([]); expect(c(r.state).squad!.some((x) => x.id === p.id)).toBe(true); expect(groupMoney(r.state)).toBeLessThan(before); expect(sum(r.state)).toBe(0);
   });
   it("never sells a player you signed yourself, and one who left can come back for the same money", () => {
     let s = own(started(), ID); const c = (t = s) => t.clubs![ID]!; c().squad = c().squad!.filter((_, i) => i % 5); const two = playersForSale(s, c()).filter((p) => !p.no).sort((a, b) => a.wage - b.wage).slice(0, 2), ids = two.map((p) => p.id);

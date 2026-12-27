@@ -279,3 +279,33 @@ Choosing now matters more than buying a lot. A good board member adds something 
 Left alone the chains earn 16% less than before; steered well 4 to 11% more, so choosing makes a difference of about 30%. One world, one group: the size of the effect differs per game. An extra that people want pays itself back in half a year to two years, one that few want in six years or never.
 
 **AI contracts**, large lab two points ahead, 78 weeks, everything signed: $7.8M a week before, $8.7M now, with nine kinds instead of six and ten questions. Money per contract is bound to the same room as before.
+
+## v0.54.0
+
+One world per save, everything left to the chief, all contracts signed that could be signed.
+
+**A top lab** (150,000 chips, 46 researchers), a week, in millions:
+
+| after | | customers | contracts | app | profit | best model, best rival |
+|---|---|---|---|---|---|---|
+| start | | $29.6M | $3.0M | $5.5M | $19.2M | 121.9 (now 125.8), 124.5 |
+| a year | before | $28.0M | $5.5M | $25.5M | $31.0M | 121.9, 127.9 |
+| | now | $55.8M | $9.9M | $25.5M | $26.0M | 129.9, 128.0 |
+| a year and a half | before | $24.7M | $5.3M | $25.5M | $32.1M | 121.9, 130.0 |
+| | now | $60.3M | $16.4M | $25.5M | $41.5M | 130.8, 131.0 |
+| two years | before | $24.1M | $5.7M | $25.5M | $33.4M | 121.9, 130.0 |
+| | now | $49.0M | $17.4M | $25.5M | $43.7M | 133.3, 131.0 |
+
+Sales double, profit after two years is about 30% higher. In the first year profit is lower: the chief rents chips for a run that before never started. Before, that lab waited more than two years for a model that would not even have been better.
+
+**A lab in the middle** (100,000 chips, model 95 at the start): $48.5M from customers after a year and a half, it was $28.6M; profit $13.7M, it was $12.0M. **Small labs**: one with 2,000 chips is the same to a tenth for two years. One with 6,000 chips is the same for half a year; after two years it has $13.3M from customers where the run before had $25.5M, because luck gave that one a model of 97.5 instead of 88.5. So nothing got easier for those who start.
+
+**The chief starts a training for two points or more**, and after a year without a new model for less. With one point as the limit a small lab kept its chips busy for half a year with a step of one point, just before it could pay for a much bigger one.
+
+**Lab worth**: rent for training counts for half a year after it ended. Without that the same lab went from $10B to $23B in the week a training stopped.
+
+**Clubs left alone or run by the chair**, two clubs, three years: with the chair the wages end at 107 and 85% of the limit (left alone 142 and 130%). The big club stays first either way; the small one ends between 4th and 7th with the chair, and between 2nd and 5th when nobody minds the money. The chair does not sell a player they bought within a year. The two together make $0.6M a week with the chair and lose $1.0M when nobody looks after the wages.
+
+**The board representative sells**, 60 weeks in a large group with 83 startups: worth of the group $36.87B when they decide, $37.01B when every buyer waits for an answer that never comes. So it saves work, and does not make you richer.
+
+**Which shares fall** (670,000 cases, a year ahead): shares that are dear for what the company earns bring 3% in a year, the cheapest 17%. The representative looks at that, and sees it less sharp with less skill.

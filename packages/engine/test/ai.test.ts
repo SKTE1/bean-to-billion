@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SUBLET_WEEK, apiShare, chipWear, datacenterUse, idleChips, labBooks, nextModel, researchPerWeek, subletChips, weeksToFinish } from "../src/ai";
-import { CHIEF_PAY, CHIP_PART, GPU_OWN_RUN, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, ideasWanted, labTeamPlan, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
+import { modelStep, scoreRange, SUBLET_WEEK, apiShare, chipWear, datacenterUse, idleChips, labBooks, nextModel, researchPerWeek, subletChips, weeksToFinish } from "../src/ai";
+import { AI_JOBS, aiWeek, jobsNow, nextJob, waysToSell, CHIEF_PAY, CHIP_PART, GPU_OWN_RUN, GPU_RENT_WEEK, chiefRents, chipNeed, researchLevel, ideasWanted, labTeamPlan, teamBudget, execLevel, aiMarket, oldAiMarket, ACCOUNTS, aiBlocked, aiCandidates, aiCo, aiValue, applyInstant, bidLeaves, bidsFor, groupCoValue, onSale, saleWaits, bestModel, expectedScore, migrateState, newGame, post, resolveWeek, valuation, type GameState } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const LOG: string[] = [];
@@ -184,7 +184,8 @@ describe("a very big lab", () => {
 
   it("is not stuck under a ceiling: bigger runs, more ideas and every record make a better model", () => {
     const a = big().ai!;
-    expect(expectedScore(a, "frontier")).toBeLessThan(95);
+    // A run that is too small for a leap still builds on the best model: a small step.
+    expect(expectedScore(a, "frontier")).toBeCloseTo(95 + modelStep("frontier", "reasoning", 100), 0); expect(expectedScore(a, "frontier")).toBeLessThan(96);
     expect(expectedScore(a, "giant")).toBeGreaterThan(98);
     expect(expectedScore(a, "record")).toBeGreaterThan(105);
     expect(expectedScore(a, "record", "reasoning", 1600)).toBeGreaterThan(expectedScore(a, "record", "reasoning", 400) + 2);
@@ -211,7 +212,7 @@ describe("a very big lab", () => {
     expect(small.waits).toBe("ideas");
     expect(small.score).toBeLessThan(small.beat + 1);
     expect(small.bigger).toMatchObject({ size: "giant", chips: 27_000 });
-    const top = big(); top.ai!.models.push({ ...top.ai!.models[8]!, id: "x", score: 112 });
+    const top = big(); top.ai!.models.push({ ...top.ai!.models[8]!, id: "x", score: 112 }); top.ai!.researchPoints = 40;
     const wait = nextModel(top)!;
     expect(wait.waits).toBe("ideas");
     expect(wait.bigger).toBeUndefined();
@@ -220,8 +221,35 @@ describe("a very big lab", () => {
     expect(nextModel(later)!.waits).not.toBe("ideas");
   });
 
+  it("always takes a step: a new model is better than the one it builds on, also with bad luck", () => {
+    let worst = Infinity, sum = 0, hoped = 0; const n = 40;
+    for (let i = 0; i < n; i++) {
+      let s = big(100_000, 1000); s.rng.demand = [i * 7919 + 1, i * 104_729 + 2, 3, i + 4]; const a = s.ai!; a.models.push({ ...a.models[8]!, id: "x", score: 122 }); a.rivals.forEach((r) => { r.score = 124; });
+      a.training = { size: "record", gpuWeeks: 2_000_000, done: 1_999_999, spent: 0, started: 0, focus: "reasoning", research: 1000 };
+      const [lo, hi] = scoreRange(a, "record", "reasoning", 1000); s = resolveWeek(s, []).state; const m = s.ai!.models.at(-1)!;
+      expect(m.was).toBe(122); expect(m.size).toBe("record"); expect(m.ideas).toBe(1000); expect(lo).toBeGreaterThan(122); expect(hi).toBeLessThan(128); worst = Math.min(worst, m.score); sum += m.score; hoped = m.hoped!;
+    }
+    expect(worst).toBeGreaterThan(122.5); expect(Math.abs(sum / n - hoped)).toBeLessThan(0.6); expect(hoped).toBeGreaterThan(125);
+    // A game from before, with a last model worse than the one before it: it gets its step.
+    const old = big(100_000, 1000); old.ai!.models.push({ ...old.ai!.models[8]!, id: "x", score: 121.9, week: 100 }, { ...old.ai!.models[8]!, id: "y", score: 121.8, week: 200 }); old.schemaVersion = 46; delete old.ai!.jobs;
+    const up = migrateState(old).ai!.models.at(-1)!; expect(up.score).toBeGreaterThan(122.5); expect(up.score).toBeLessThan(127); expect(up.was).toBe(121.9);
+  });
+
+  it("can do more with a better model: new customers, for those who can do it", () => {
+    let s = big(), a = s.ai!; a.jobs = {}; a.models.push({ ...a.models[8]!, id: "x", score: 112 }); a.rivals.forEach((r) => { r.score = 103; });
+    s = resolveWeek(s, []).state; a = s.ai!; expect(Object.keys(a.jobs!)).toEqual(["code"]); const at = a.jobs!.code!, first = jobsNow(s)[0]!; expect(first.can).toBe(true); expect(first.share).toBeGreaterThan(0.6);
+    // It grows over the years, never above what the world has for it.
+    const later = { ...s, week: at + 300 }, grown = jobsNow(later)[0]!; expect(grown.demand).toBeGreaterThan(first.demand * 10); expect(grown.world).toBeLessThanOrEqual(AI_JOBS[0]!.world);
+    expect(aiWeek(later).demand).toBeGreaterThan(aiWeek(later).basic); expect(jobsNow(later)[1]!.demand).toBe(0); expect(nextJob(s)!.id).toBe("office");
+    // Others who get there take their part, and a lab that can't do it gets nothing.
+    const busy = structuredClone(later); busy.ai!.rivals.forEach((r) => { r.score = 112; }); expect(jobsNow(busy)[0]!.share).toBeLessThan(0.4);
+    const weak = structuredClone(later); weak.ai!.models = weak.ai!.models.map((m) => ({ ...m, score: Math.min(m.score, 100) })); expect(jobsNow(weak).every((j) => j.demand === 0)).toBe(true); expect(aiWeek(weak).demand).toBe(aiWeek(weak).basic);
+    // What would bring more, the most first.
+    const ways = waysToSell(later); expect(ways.length).toBeGreaterThan(0); expect(ways.map((x) => x.gain)).toEqual([...ways.map((x) => x.gain)].sort((x, y) => y - x)); expect(ways.some((x) => x.id === "job" && x.job!.id === "office")).toBe(true);
+  });
+
   it("rents out idle chips until they are needed, and the books say what is only wear", () => {
-    const s = big(); s.ai!.models.push({ ...s.ai!.models[8]!, id: "x", score: 112 }); Object.assign(s.ai!.datacenters[0]!, { cost: 3_266_000_000_00, depreciated: 0 }); // the next model waits for ideas
+    const s = big(); s.ai!.models.push({ ...s.ai!.models[8]!, id: "x", score: 112 }); s.ai!.researchPoints = 20; Object.assign(s.ai!.datacenters[0]!, { cost: 3_266_000_000_00, depreciated: 0 }); // the next model waits for ideas
     const idle = idleChips(s), out = subletChips(s); expect(out).toBeGreaterThan(50_000); expect(out).toBeLessThanOrEqual(idle);
     const r = resolveWeek(s, []).state, b = labBooks(r)!, k = r.ai!.history.at(-1)!, no = resolveWeek(applyInstant(s, [{ type: "setAi", patch: { sublet: false } }]).state, []).state, nb = labBooks(no)!;
     expect(k.sublet).toBeGreaterThan(50_000); expect(b.sublet).toBe(k.sublet! * SUBLET_WEEK); expect(nb.sublet).toBe(0); expect(b.profit - nb.profit).toBe(b.sublet);

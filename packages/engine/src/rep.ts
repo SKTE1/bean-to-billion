@@ -1,5 +1,5 @@
 import type { CompanyBoard } from "./boards";
-import { listedEffect, priceIn, yourShares, type ListedCo } from "./exchange";
+import { fairPrice, listedEffect, priceIn, tradeShares, yourShares, yourStake, type ListedCo } from "./exchange";
 import { groupMoney, managersPay } from "./groupCash";
 import { Rng } from "./rng";
 import { STAGES, bump, investInStartup, packageNow, packagesLeft, roundBar, runwayWeeks, score, stakeIn, startupEffect, startupValue, startupsForSale, type Startup } from "./startups";
@@ -62,6 +62,45 @@ export function yourPart(s: GameState, companyId: string): number {
   const st = s.startups?.[companyId], lc = s.exchange?.companies[companyId];
   if (st) return st.status === "active" ? Math.round(startupValue(st) * stakeIn(st, s.holdingId)) : 0;
   return lc ? yourShares(s, lc) * lc.price : 0;
+}
+
+// ───────────────────────── Selling for you ─────────────────────────
+
+/** Sold for you: a startup a buyer took, shares on the day it went to the exchange, or shares on the exchange. */
+export interface RepSale { week: number; kind: "buyer" | "listing" | "shares"; /** The startup or the listed company. */ id: string; name: string; /** Part of the company. */ part: number; got: Cents; /** What you paid for it. */ cost: Cents; why: string }
+/** The representative answers buyers and picks what happens at a listing. Else that waits for you. */
+export const repSells = (s: GameState): boolean => !!s.executives?.rep && !s.execPolicy?.repAsks;
+/** They also sell shares on the exchange that cost too much for what the company does. */
+export const repSellsShares = (s: GameState): boolean => !!s.executives?.rep && !!s.execPolicy?.repShares;
+export const noteSale = (s: GameState, x: RepSale): void => { s.hub.repSales = [x, ...(s.hub.repSales ?? [])].slice(0, 40); };
+
+/** How much of your part goes when a startup goes to the exchange: the strongest are worth keeping, the rest is worth most on the day. */
+export function repListing(s: GameState, st: Startup): number {
+  const x = score(st) + Rng.fromSeed(s.seed, `repList:${st.id}`).normal(0, 12 * (1 - (s.executives?.rep?.skill ?? 0)));
+  return x >= 86 ? 0 : x >= 78 ? 0.5 : 1;
+}
+
+/** From here on it is a stake you hold on to: a seat with real weight. */
+export const REP_KEEPS = 0.25;
+/** Shares you bought by hand stay at least this long. */
+export const REP_WAITS = 26;
+/** What a share brings in a year, as the representative sees it: growth, and how dear it is for what the company earns. */
+export function repSees(s: GameState, c: ListedCo): number {
+  const off = Rng.fromSeed(s.seed, `repSee:${c.id}:${Math.floor(s.week / 13)}`).normal(0, 0.12 * (1 - (s.executives?.rep?.skill ?? 0)));
+  return 0.09 + 2 * Math.log((fairPrice(s, c) * (1 + c.sentiment)) / c.price) - 0.155 * (c.lift ?? 0) + 0.6 * (c.growth - 0.06) + off;
+}
+/** Once a week: sells what looks worst, a small part of the company at a time, so the price stays up. */
+export function repTrades(s: GameState, say: (t: string, tone: NewsItem["tone"]) => void): void {
+  const e = s.executives?.rep;
+  if (!e || !s.exchange || !s.hub || !repSellsShares(s)) return;
+  const bad = Object.values(s.exchange.companies).filter((c) => yourShares(s, c) > 0 && yourStake(s, c) < REP_KEEPS && c.story?.kind !== "bid" && s.week - (c.bought ?? -999) >= REP_WAITS).map((c) => ({ c, x: repSees(s, c) })).filter((o) => o.x < 0).sort((a, b) => a.x - b.x).slice(0, 2);
+  for (const { c } of bad) {
+    const shares = Math.min(yourShares(s, c), Math.max(1, Math.round(c.shares * 0.03))), part = shares / c.shares, cost = Math.round(c.yourCost * (shares / yourShares(s, c))), before = s.entities[s.mainCompanyId]!.ledger.cash;
+    if (tradeShares(s, c.id, { side: "sell", shares }, () => {})) continue;
+    const got = s.entities[s.mainCompanyId]!.ledger.cash - before, last = s.hub.repSales?.find((y) => y.id === c.id && y.week >= s.week - 8);
+    if (last) { last.week = s.week; last.part += part; last.got += got; last.cost += cost; }
+    else { noteSale(s, { week: s.week, kind: "shares", id: c.id, name: c.name, part, got, cost, why: (c.lift ?? 0) > 0.15 ? "Too dear for what it earns" : c.growth < 0.03 ? "Hardly grows any more" : "Little left to win" }); say(`🧾 ${e.name} sells your shares of ${c.name}: ${(c.lift ?? 0) > 0.15 ? "too dear for what it earns" : "they see little in it"}.`, "neutral"); }
+  }
 }
 
 // ───────────────────────── Buying shares for you ─────────────────────────
