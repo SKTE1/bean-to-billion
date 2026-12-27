@@ -39,7 +39,7 @@ export interface Battle {
   city?: CityId; /** A war about the customers of your AI lab instead of a city. */ lab?: boolean; /** What it is about in money: a bonus, a loss, the normal price. */ amount?: Cents; part?: number; topic?: number; goal?: Cents;
 }
 export interface Mogul {
-  id: string; name: string; from: string; style: MogulStyle; line: string; /** Which of the three places: decides how rich they are next to you. */ slot: number;
+  id: string; name: string; from: string; style: MogulStyle; line: string; /** Which of the three places: decides how rich they are next to you. */ slot: number; /** How many you beat before this one, up to four: each next one is richer and tougher. */ tough?: number;
   worth: Cents; /** The war chest. */ purse: Cents; history: Cents[]; since: number;
   you: number; them: number; battle?: Battle;
   /** Peace until this week. */ truce?: number; /** When you last tried each move on them. */ did?: Partial<Record<RivalMove, number>>;
@@ -86,6 +86,10 @@ export const rivals = (s: GameState): Mogul[] => s.moguls?.list ?? [];
 export const chest = (m: Mogul): number => clamp(m.purse / Math.max(1, m.worth * CHEST), 0, 1);
 export const chestWord = (m: Mogul): string => { const x = chest(m); return x > 0.75 ? "Full" : x > 0.45 ? "Half full" : x > 0.15 ? "Low" : "Nearly empty"; };
 const spend = (m: Mogul, x: Cents) => { m.purse = Math.max(0, m.purse - Math.round(x)); m.worth = Math.max(1_000_000_00, m.worth - Math.round(x)); };
+/** Who is behind fights harder, and so does everyone who comes after somebody you beat: what it costs you, and what it takes off your chances. */
+const lead = (m: Mogul) => Math.max(0, m.you - m.them);
+const hard = (m: Mogul): number => (1 + 0.3 * (m.tough ?? 0)) * (1 + 0.12 * lead(m));
+const less = (m: Mogul): number => 0.03 * lead(m) + 0.02 * (m.tough ?? 0);
 const mainOf = (s: GameState): Entity => s.entities[s.mainCompanyId]!;
 const size = (s: GameState): Cents => Math.max(5_000_000_00, netWorth(s));
 
@@ -206,6 +210,10 @@ function end(h: Here, who: "you" | "them" | null, text: string, headline?: strin
   h.say(`⚔️ ${line(text)} ${m.you}–${m.them} against ${m.name}.`, who === "you" ? "good" : who === "them" ? "bad" : "neutral", headline ? paper(m, headline, `${line(text)} It stands ${m.you}–${m.them} between you and ${m.name}.`) : undefined);
   decide(s, m, h.say);
 }
+/** One fight away from the end: what is at stake. */
+export const atStake = (s: GameState, m: Mogul): string | null => m.battle?.kind === "prize" ? null
+  : m.them === DUEL - 1 ? `One more for ${m.name.split(" ")[0]} and you lose: 10% fewer guests for half a year${s.ownListing ? ", and your share falls 8%" : ""}.`
+  : m.you === DUEL - 1 ? "One more for you, and you choose a prize." : null;
 /** Five for one of you: that decides it. */
 function decide(s: GameState, m: Mogul, say: Say): void {
   if (m.battle) return;
@@ -215,7 +223,7 @@ function decide(s: GameState, m: Mogul, say: Say): void {
   } else if (m.them >= DUEL) {
     say(`⚔️ ${m.name} beats you ${m.them}–${m.you}. It starts again from zero.`, "bad", paper(m, `${m.name} wins from ${mainOf(s).name}`, `${m.them}–${m.you}, and the whole city knows. Some guests go with the winner, and shareholders are not amused.`, 95));
     if (s.ownListing) { s.ownListing.sentiment = clamp(s.ownListing.sentiment - 0.2, -0.35, 0.35); s.ownListing.price = Math.max(1, Math.round(s.ownListing.price * 0.92)); }
-    s.modifiers.push({ kind: "demand", value: 0.95, weeksLeft: 13, label: `${m.name} won from you` });
+    s.modifiers.push({ kind: "demand", value: 0.9, weeksLeft: 26, label: `${m.name} won from you` });
     m.worth = Math.round(m.worth * 1.08); m.you = 0; m.them = 0; m.truce = s.week + 26; theySell(s, m);
   }
 }
@@ -229,7 +237,7 @@ function goAway(s: GameState, m: Mogul, friend: boolean): void {
 
 const cafeSales = (s: GameState, city?: CityId): Cents => Object.values(s.shops).reduce((a, x) => a + (x.status === "open" && (!city || x.city === city) ? x.history.at(-1)?.revenueNet ?? 0 : 0), 0);
 const storeSales = (s: GameState, city: CityId): Cents => takenOver(s).reduce((a, c) => a + (c.city === city ? c.history.at(-1)?.sales ?? 0 : 0), 0);
-const WAR_WEEKS = 13, FEWER = 0.1, FEWER_STORES = 0.08, STORY_WEEKS = 6, FEWER_STORY = 0.05;
+const WAR_WEEKS = 13, FEWER = 0.2, FEWER_STORES = 0.15, STORY_WEEKS = 8, FEWER_STORY = 0.08;
 /** The customers of your lab a war is about, a week. */
 const labSales = (s: GameState): Cents => s.ai?.history?.at(-1)?.apiRevenue ?? 0;
 const FEWER_LAB = 0.1;
@@ -269,12 +277,12 @@ const KINDS: Record<BattleKind, {
     start: (s, m, rng) => {
       const loyal = s.moguls!.loyal, list = chiefs(s).filter((c) => c.weeks >= 26 && c.skill >= 0.6 && (loyal[c.id] ?? 0) <= s.week);
       if (!list.length) return null;
-      const c = rng.pick(list), amount = round(Math.max(c.pay * 40, size(s) * 0.0035 * c.skill));
+      const c = rng.pick(list), amount = round(Math.max(c.pay * 40, size(s) * 0.0035 * c.skill) * hard(m));
       return amount * 1.5 <= m.purse ? { who: c.id, amount } : null;
     },
     show: (h) => {
       const { s, m, b } = h, c = chiefs(s).find((x) => x.id === b.who)!, first = firstOf(c.name), cost = b.amount!, talk = round(cost * 0.2);
-      const p = clamp(0.35 + 0.3 * (c.role === "chro" ? 0 : execSkill(s, "chro")) + Math.min(0.15, c.weeks / 1000) - (m.style === "sly" ? 0.1 : 0), 0.2, 0.85);
+      const p = clamp(0.35 + 0.3 * (c.role === "chro" ? 0 : execSkill(s, "chro")) + Math.min(0.15, c.weeks / 1000) - (m.style === "sly" ? 0.1 : 0) - less(m), 0.2, 0.85);
       const stays = () => { s.moguls!.loyal[c.id] = s.week + 104; spend(m, cost * 0.3); }, goes = () => { c.leave(); (s.moguls!.gone ??= []).push({ seat: c.seat, week: s.week }); spend(m, cost * 1.5); end(h, "them", `${c.name} now works for ${m.name}`, `${m.name} takes ${c.name} from ${mainOf(s).name}`); };
       return { icon: "person", title: `${m.name} wants ${c.name}`, text: `${c.title}, skill ${Math.round(c.skill * 100)}. ${first} can get ${fmtM(cost)} there for signing.`, quiet: 2, options: [
         { label: "Offer the same", sub: `${first} stays, and listens to nobody for two years`, cost, run: () => { pay(h, cost, "wages"); stays(); end(h, "you", `${c.name} stays with you`); } },
@@ -309,7 +317,7 @@ const KINDS: Record<BattleKind, {
       const list = wanted(s).map((t) => ({ t, x: thingOf(s, t)! })).filter(({ x }) => x.ask * 1.35 <= money && x.ask * 1.2 <= m.purse && x.ask >= Math.min(W * 0.001, money * 0.1)).sort((a, b) => b.x.ask - a.x.ask).slice(0, 8);
       if (!list.length) return null;
       const { t, x } = rng.pick(list), most = m.style === "cold" ? rng.range(1.02, 1.3) : m.style === "proud" ? rng.range(1.25, 1.85) : rng.chance(0.45) ? rng.range(0.98, 1.1) : rng.range(1.15, 1.55);
-      return { thing: t, amount: x.ask, price: round(x.ask * rng.range(0.92, 1.03)), limit: Math.round(Math.min(m.purse, x.ask * most)) };
+      return { thing: t, amount: x.ask, price: round(x.ask * rng.range(0.92, 1.03)), limit: Math.round(Math.min(m.purse, x.ask * most * (1 + less(m) / 2))) };
     },
     show: (h) => {
       const { s, m, b } = h, x = thingOf(s, b.thing!)!, me = firstOf(m.name), price = b.price!, worth = b.amount!, dear = Math.round(worth * TOO_DEAR), step = round(price * 1.07), big = round(price * 1.25), total = (p: Cents) => p + Math.round(p * x.tax);
@@ -332,10 +340,10 @@ const KINDS: Record<BattleKind, {
       const L = s.ownListing, co = mainOf(s), free = publicShares(s) / co.sharesOutstanding, cap = ownMarketCap(s);
       if (!L || free < 0.06 || rivals(s).some((x) => (co.shareholders[x.id] ?? 0) > 0)) return null;
       const part = Math.min(free - 0.01, rng.range(0.07, 0.13), (m.purse / Math.max(1, cap)) * 1.8);
-      return part >= 0.04 ? { part: Math.round(part * 100) / 100, amount: round(cap * 0.0015) } : null;
+      return part >= 0.04 ? { part: Math.round(part * 100) / 100, amount: round(cap * 0.0015 * hard(m)) } : null;
     },
     show: (h) => {
-      const { s, m, b } = h, co = mainOf(s), me = firstOf(m.name), n = Math.round(co.sharesOutstanding * b.part!), q = buyBackQuote(s, n), p = clamp(0.35 + 0.35 * execSkill(s, "cfo") + (s.ownListing?.sentiment ?? 0) * 0.8, 0.2, 0.85);
+      const { s, m, b } = h, co = mainOf(s), me = firstOf(m.name), n = Math.round(co.sharesOutstanding * b.part!), q = buyBackQuote(s, n), p = clamp(0.35 + 0.35 * execSkill(s, "cfo") + (s.ownListing?.sentiment ?? 0) * 0.8 - less(m), 0.2, 0.85);
       const lost = () => { theyTakeShares(s, m, b.part!); m.judged = { all: 0, good: 0 }; end(h, "them", `${m.name} has ${pct(theirPart(s, m))} of ${co.name}`, `${m.name} buys into ${co.name}`); };
       return { icon: "exchange", title: `${m.name} is buying your shares`, text: `They want ${pct(b.part!)} of ${plain(co.name)}. Then every bad quarter counts as a win for ${me}, and every good one for you.`, quiet: 2, options: [
         { label: "Win over the shareholders", sub: `${pct(p)} chance that nobody sells to ${me}`, cost: b.amount!, run: () => { pay(h, b.amount!, "marketing"); if (h.rng.chance(p)) { spend(m, b.amount! * 2); end(h, "you", `Your shareholders stay with you: ${m.name} gets nothing`); } else lost(); } },
@@ -353,23 +361,23 @@ const KINDS: Record<BattleKind, {
       return amount <= m.purse ? { city, amount } : null;
     },
     show: (h) => {
-      const { s, m, b } = h, me = firstOf(m.name), low = round(Math.max(b.amount! * 0.6, size(s) * 0.001)), ads = round(Math.max(b.amount! * 0.25, size(s) * 0.0003)), p = clamp(0.3 + 0.4 * execSkill(s, "cmo"), 0.25, 0.75), stores = !b.lab && storeSales(s, b.city!) > 0;
+      const { s, m, b } = h, me = firstOf(m.name), low = round(Math.max(b.amount! * 0.6, size(s) * 0.001 * hard(m))), ads = round(Math.max(b.amount! * 0.25, size(s) * 0.0003 * hard(m))), p = clamp(0.3 + 0.4 * execSkill(s, "cmo") - less(m), 0.2, 0.75), stores = !b.lab && storeSales(s, b.city!) > 0;
       const where = b.lab ? "for AI customers" : `in ${CITIES[b.city!].name}`, who = b.lab ? "customers" : "guests", go = (part: number) => fewerGuests(h, part, WAR_WEEKS, b.city, b.lab);
       return { icon: b.lab ? "chip" : "tag", title: `Price war ${where}`, text: `${b.lab ? `${m.name} pays a lab to sell AI for half of what you ask.` : `${m.name} opens next to you and sells everything for half.`} It costs you about ${fmtM(b.amount!)} if you wait.`, quiet: 2, options: [
         { label: "Go just as low", sub: `Nobody leaves, and ${me} gets tired first`, cost: low, run: () => { pay(h, low, "marketing"); spend(m, b.amount! * 1.2); end(h, "you", `${m.name} gives up the price war ${where}`, `${mainOf(s).name} wins the price war ${where}`); } },
         { label: "Show why you are better", sub: `${pct(p)} chance that your ${who} stay. Otherwise it costs you half of that`, cost: ads, run: () => { pay(h, ads, "marketing"); spend(m, b.amount! * 0.7); if (h.rng.chance(p)) end(h, "you", `Your ${who} stay with you: ${m.name} loses the price war ${where}`); else { go(0.5); end(h, "them", `Your ${who} go for the low price of ${m.name}`); } } },
-        { label: "Wait until it is over", sub: `${b.lab ? "10% fewer customers" : `10% fewer guests${stores ? ", 8% less in your stores" : ""}`} for 13 weeks. One for ${me}`, run: () => { go(1); spend(m, b.amount! * 0.4); end(h, "them", `${m.name} wins the price war ${where}`, `${m.name} wins the price war ${where}`); } }] };
+        { label: "Wait until it is over", sub: `${b.lab ? "10% fewer customers" : `20% fewer guests${stores ? ", 15% less in your stores" : ""}`} for 13 weeks. One for ${me}`, run: () => { go(1); spend(m, b.amount! * 0.4); end(h, "them", `${m.name} wins the price war ${where}`, `${m.name} wins the price war ${where}`); } }] };
     },
   },
   story: {
-    start: (s, _m, rng) => ({ topic: rng.int(0, STORIES.length - 1), amount: round(size(s) * 0.0004) }),
+    start: (s, m, rng) => ({ topic: rng.int(0, STORIES.length - 1), amount: round(size(s) * 0.0004 * hard(m)) }),
     show: (h) => {
-      const { s, m, b } = h, me = firstOf(m.name), [title, text] = STORIES[b.topic ?? 0]!, fee = b.amount!, open = round(fee * 0.5), court = clamp(0.25 + 0.5 * execSkill(s, "gc"), 0.2, 0.8), show = clamp(0.3 + 0.35 * execSkill(s, "cmo"), 0.25, 0.7);
+      const { s, m, b } = h, me = firstOf(m.name), [title, text] = STORIES[b.topic ?? 0]!, fee = b.amount!, open = round(fee * 0.5), court = clamp(0.25 + 0.5 * execSkill(s, "gc") - less(m), 0.2, 0.8), show = clamp(0.3 + 0.35 * execSkill(s, "cmo") - less(m), 0.2, 0.7);
       const hurts = (k: number) => { h.s.modifiers.push({ kind: "demand", value: 1 - FEWER_STORY * k, weeksLeft: STORY_WEEKS, label: `A story of ${m.name}` }); if (s.ownListing) s.ownListing.sentiment = clamp(s.ownListing.sentiment - 0.08 * k, -0.35, 0.35); };
       return { icon: "news", title: `${me}'s paper ${title}`, text, quiet: 2, options: [
         { label: "Take them to court", sub: `${pct(court)} to win ${fmtM(fee * 3)}. Lose, and everybody reads it twice`, cost: fee, run: () => { pay(h, fee); if (h.rng.chance(court)) { get(h, fee * 3); spend(m, fee * 4); end(h, "you", `The judge makes ${m.name} pay ${fmtM(fee * 3)}`, `${m.name} loses in court`); } else { hurts(1.8); end(h, "them", `The judge believes ${m.name}`); } } },
         { label: "Open your doors to everybody", sub: `${pct(show)} chance that it becomes good news`, cost: open, run: () => { pay(h, open, "marketing"); if (h.rng.chance(show)) { s.modifiers.push({ kind: "demand", value: 1.03, weeksLeft: 8, label: "Everybody came to look" }); end(h, "you", `People saw for themselves that ${m.name} made it up`); } else { hurts(1); end(h, "them", `People believe the story of ${m.name}`); } } },
-        { label: "Say nothing", sub: `5% fewer guests for ${STORY_WEEKS} weeks. One for ${me}`, run: () => { hurts(1); end(h, "them", `The story of ${m.name} goes around the world`); } }] };
+        { label: "Say nothing", sub: `8% fewer guests for ${STORY_WEEKS} weeks. One for ${me}`, run: () => { hurts(1); end(h, "them", `The story of ${m.name} goes around the world`); } }] };
     },
   },
   bet: {
@@ -417,9 +425,9 @@ export interface MoveOption { id: RivalMove; icon: string; label: string; sub: s
 export function movesFor(s: GameState, m: Mogul): MoveOption[] {
   const W = size(s), me = firstOf(m.name), wait = s.moguls!.turn - s.week, late = wait > 0 ? `Again in ${wait} week${wait === 1 ? "" : "s"}` : undefined, busy = m.battle ? "First answer them" : undefined, fresh = m.truce !== undefined && m.truce > s.week ? "Not while there is peace" : undefined, off = busy ?? fresh ?? late, again = (id: RivalMove) => { const w = (m.did?.[id] ?? -99) + AGAIN[id]! - s.week; return off ?? (w > 0 ? `They expect it now. Again in ${w} weeks` : undefined); };
   const part = theirPart(s, m), list: MoveOption[] = [
-    { id: "strike", icon: "tag", label: "Attack their business", sub: chest(m) < 0.4 ? "Their chest is low: a good moment" : "Works best when their chest is low", cost: round(W * 0.0025), chance: clamp(0.25 + 0.45 * (1 - chest(m)), 0.25, 0.7), off: again("strike") },
-    { id: "hunt", icon: "person", label: "Take their right hand", sub: "They are quiet for a while, and better people come to you", cost: round(W * 0.0012), chance: clamp(0.3 + 0.3 * execSkill(s, "chro"), 0.3, 0.6), off: again("hunt") },
-    { id: "dig", icon: "search", label: "Find out what they hide", sub: "A scandal empties their chest. If they notice, they come for you", cost: round(W * 0.0005), chance: clamp(0.25 + 0.3 * execSkill(s, "gc"), 0.25, 0.55), off: again("dig") },
+    { id: "strike", icon: "tag", label: "Attack their business", sub: chest(m) < 0.4 ? "Their chest is low: a good moment" : "Works best when their chest is low", cost: round(W * 0.0025 * hard(m)), chance: clamp(0.25 + 0.45 * (1 - chest(m)) - less(m), 0.2, 0.7), off: again("strike") },
+    { id: "hunt", icon: "person", label: "Take their right hand", sub: "They are quiet for a while, and better people come to you", cost: round(W * 0.0012 * hard(m)), chance: clamp(0.3 + 0.3 * execSkill(s, "chro") - less(m), 0.25, 0.6), off: again("hunt") },
+    { id: "dig", icon: "search", label: "Find out what they hide", sub: "A scandal empties their chest. If they notice, they come for you", cost: round(W * 0.0005 * hard(m)), chance: clamp(0.25 + 0.3 * execSkill(s, "gc") - less(m), 0.2, 0.55), off: again("dig") },
     m.truce !== undefined && m.truce > s.week ? { id: "peace", icon: "handshake", label: "Peace", sub: "They leave you alone", cost: 0, off: `Until week ${m.truce}` }
       : { id: "peace", icon: "handshake", label: "Peace for a year", sub: m.style === "sly" ? "Cheap, but they may break it" : m.style === "proud" ? `${me} respects you when you are two ahead` : "They leave you alone, and you them", cost: m.style === "proud" ? 0 : round(W * (m.style === "sly" ? 0.0006 : 0.0015)), off: busy ?? (m.style === "proud" && m.you < m.them + 2 ? "First get two ahead" : undefined) },
   ];
@@ -473,8 +481,8 @@ function arrive(s: GameState, slot: number, W: Cents, rng: Rng, say: Say): void 
   const M = s.moguls!, order = (["cold", "proud", "sly"] as MogulStyle[]).map((x) => ({ x, k: Rng.fromSeed(s.seed, `rivalstyle:${x}`).next() })).sort((a, b) => a.k - b.k).map((o) => o.x), style = order[slot]!;
   let free = CAST.filter((c) => c.style === style && !M.met.includes(c.name));
   if (!free.length) { M.met = M.met.filter((n) => !CAST.some((c) => c.name === n && c.style === style)); free = CAST.filter((c) => c.style === style); }
-  const p = rng.pick(free), worth = round(W * RICHER[slot]! * rng.range(0.9, 1.15));
-  const m: Mogul = { id: `rival${s.nextId++}`, name: p.name, from: p.from, style, line: p.line, slot, worth, purse: Math.round(worth * CHEST * 0.8), history: [worth], since: s.week, you: 0, them: 0, owns: [], last: [] };
+  const p = rng.pick(free), tough = Math.min(4, M.beaten.length), worth = round(W * RICHER[slot]! * (1 + 0.2 * tough) * rng.range(0.9, 1.15));
+  const m: Mogul = { id: `rival${s.nextId++}`, name: p.name, from: p.from, style, line: p.line, slot, ...(tough ? { tough } : {}), worth, purse: Math.round(worth * CHEST * 0.8), history: [worth], since: s.week, you: 0, them: 0, owns: [], last: [] };
   M.met.push(p.name); M.list.push(m); M.list.sort((a, b) => a.slot - b.slot);
   M.next = Math.max(M.next, s.week + rng.int(3, 5)); M.arrive = s.week + 8;
   say(`⚔️ ${m.name}, rich from ${m.from}, has an eye on your company.`, "neutral", paper(m, `${m.name} wants what you have`, `${p.line} Worth ${fmtM(worth)}, made with ${m.from}. "${mainOf(s).name}? A nice little company."`, 93));
@@ -504,8 +512,8 @@ export function tickMoguls(s: GameState, { pnlFor, say }: FeatureCtx): void {
   if (!s.moguls && W < RIVALS_FROM[0]!) return;
   const M = (s.moguls ??= { list: [], next: 0, arrive: 0, turn: 0, met: [], beaten: [], loyal: {}, recent: [] }), rng = Rng.fromSeed(s.seed, `moguls:${s.week}`), co = mainOf(s), pnl = pnlFor(co), L = s.ownListing;
   for (const m of [...M.list]) {
-    // They grow with you; the further behind you they are, the harder they work. Every fight they lose keeps them smaller.
-    const goal = Math.max(1, W) * RICHER[m.slot]! * (1 - 0.07 * (m.you - m.them));
+    // They grow with you; the further behind they are, the harder they work. Every fight they lose keeps them smaller.
+    const goal = Math.max(1, W) * RICHER[m.slot]! * (1 + 0.2 * (m.tough ?? 0)) * (1 - 0.07 * (m.you - m.them));
     m.worth = Math.max(1_000_000_00, Math.round(m.worth * (1 + 0.0006 + clamp(0.012 * Math.log(goal / m.worth), -0.002, 0.012) + rng.normal(0, 0.004))));
     m.purse = Math.min(Math.round(m.worth * CHEST), m.purse + Math.round(m.worth * REFILL));
     m.history = [...m.history, m.worth].slice(-60);

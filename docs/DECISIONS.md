@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.55.0 — Rivals: three rich people who want what you have
+
+- **Why:** a big group ran by itself. In a large game left alone for two years the cash went from $0.3B to $7.4B, and nobody was in the way. The rich list had 500 names and not one of them did anything.
+- **Three at a time (`moguls.ts`)**, out of nine invented people. The first comes at $20M net worth, the second at $250M, the third at $1.5B, never two at once. One is colder, one prouder, one slyer, and that is not decoration: the cold one stops bidding when it gets dear and sells peace, the proud one pays far too much and only makes peace with who is two ahead, the sly one often bluffs and may break a promise. The page says so.
+- **Nothing happens without a warning.** The biggest danger of this idea was losing something without being able to help it. So everything they plan is known four weeks before, with what happens if you do nothing, on the desk, on the button for the next week and once more in the last week. One fight at a time, about every two months. Nobody in the group answers for you: that is the point.
+- **Seven kinds**: they want one of your chiefs, a star of your club, something for sale that you could buy too (a bidding with rounds, where letting them win can be the best move), your shares, the customers of a city or of the AI lab, a nasty story in the paper, or a bet on your own growth. They never bid on companies of yours.
+- **Real money on both sides.** What they do costs them their war chest. An empty one makes them quiet and weak: that is the moment for your own moves. A club they win gets stronger and costs 1.6 times the normal price.
+- **First to five.** You win: money, something of theirs for a third of the price, or a friend. They leave, and the next one is richer and tougher. They win: 10% fewer guests for half a year, the share drops 8%, and it starts again. The page says so when they need only one more. Who is behind fights harder.
+- **With shares of yours a rival is a judge**: every bad quarter counts for them, every good one for you. While they have some, the company can't leave the exchange.
+- **After somebody was lured away the desk reminds you of the empty chair** until somebody sits in it.
+- **Kept out**: rivals who attack without a warning, who take what you own, or a chief who answers for you. The first two annoy, the last makes it disappear again.
+
 ## v0.54.0 — The chair can run the whole team, AI that learns to do more, one look at all sales
 
 - **One switch per club: who runs the team.** Before, you picked players and a chair bought and sold next to you, with the players you signed as an exception. Now it is one of the two. Off: nobody comes or goes without you, also not "the office". On: the chair takes over the whole team, looks at positions, wages and quality, and tells what they did last. The goal (Auto, Careful, Normal, Big, All in) only shows then, because it means nothing when you pick everybody yourself. A lock on a player says "never sell".

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  DUEL, RIVALS_FROM, STYLES, battleOf, challenger, chest, groupMoney, chestWord, movesFor, netWorth, quoteOf, rivals, theirPart, thingOf, weekToDate,
+  DUEL, RIVALS_FROM, atStake, STYLES, battleOf, challenger, chest, groupMoney, chestWord, movesFor, netWorth, quoteOf, rivals, theirPart, thingOf, weekToDate,
   type GameState, type Mogul, type RivalMove,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -91,6 +91,7 @@ export function RivalsPlace() {
       <Beaten list={beaten} />
     </PlaceFrame>
   );
+  const stake = atStake(game, m);
   return (
     <PlaceFrame title="Your rivals" subtitle={`First to ${DUEL} wins`} icon="swords" hero={<Podium list={list} on={m.id} onPick={(id) => { setPick(id); setDone(null); }} />}>
       <section className="stack rv">
@@ -98,10 +99,11 @@ export function RivalsPlace() {
       <div className="card rv-who">
         <div className="pg-quote"><Portrait name={m.name} role="investor" size={56} /><p>{say}<small>{m.name}, rich from {m.from}</small></p></div>
         <Score m={m} />
+        {stake && <p className={`rv-stake ${m.them === DUEL - 1 ? "them" : "you"}`}><Icon name={m.them === DUEL - 1 ? "warning" : "trophy"} size={18} />{stake}</p>}
         {!q && <><Bar label="War chest" value={chest(m)} word={chestWord(m)} color={`var(--rv-${m.style})`} />
           {facts(game, m).some(Boolean) && <Facts rows={facts(game, m)} />}
           {m.owns.length > 0 && <div className="rv-owns">{m.owns.slice(-4).map((o) => { const here = o.what !== "hotel" && thingOf(game, o); return <button key={o.id} disabled={!here} onClick={() => open(o.what === "club" ? { kind: "club", clubId: o.id } : { kind: "chain", chainId: o.id })}><Icon name={OWNED[o.what]} size={16} />{o.name}</button>; })}</div>}
-          <p className="rv-style"><b>{STYLES[m.style].label}.</b> {STYLES[m.style].text} {m.line}</p></>}
+          <p className="rv-style"><b>{STYLES[m.style].label}.</b> {STYLES[m.style].text} {m.you - m.them >= 2 ? "Behind now, and that makes them fight harder." : m.tough ? "Richer and tougher than the last one you beat." : m.line}</p></>}
       </div>
       {q && <ChoiceCard ask={q} until={q.until} extra={q.kind === "auction" && <BidLine m={m} />} foot={`No answer in time counts as “${q.options[q.quiet]!.label}”.`} onPick={(i) => { if (act({ type: "answerRival", rivalId: m.id, pick: i })) result(m.id); }} />}
       {!q && <Moves m={m} onDone={result} />}

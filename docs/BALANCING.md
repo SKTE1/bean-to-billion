@@ -309,3 +309,22 @@ Sales double, profit after two years is about 30% higher. In the first year prof
 **The board representative sells**, 60 weeks in a large group with 83 startups: worth of the group $36.87B when they decide, $37.01B when every buyer waits for an answer that never comes. So it saves work, and does not make you richer.
 
 **Which shares fall** (670,000 cases, a year ahead): shares that are dear for what the company earns bring 3% in a year, the cheapest 17%. The representative looks at that, and sees it less sharp with less skill.
+
+## v0.55.0 — Rivals
+
+Played with a script: nobody answers, everything gets a sensible answer, or that plus every move of your own with a chance of 50% or more. The books stay balanced in all of them.
+
+| save | weeks | fights | nobody answers | sensible answers | with own moves |
+|---|---|---|---|---|---|
+| $100M group | 104 | 9 to 13 | lost a series, then 0–2 | one beaten, 2–0 | (156 weeks) one beaten |
+| $1.8B group | 78 / 104 | 8 to 11 | lost twice | one beaten, 3–0 and 1–0 | two beaten, 1–4 |
+| $2.5B group | 78 | 8 to 11 | 0–2, 0–2 | one beaten, 2–1 and 2–0 | one beaten, 4–0 and 4–2 |
+| $20B group | 52 / 78 | 4 to 9 | 0–2, and 13% of the shares | 2–2, 1–0, 0–1 | one beaten, 3–2, 2–0, 2–3 |
+
+**What it costs.** Doing nothing costs little cash (a few tenths of a percent in one and a half years), but people, clubs and stakes. The worth of the group moves more by itself (share price, a new AI model) than by rivals, so these runs can't say what they do to it to a percent. A sure answer costs 0.1 to 0.35% of your net worth, a gamble a fifth of that.
+
+**Too easy at first:** with moves of your own against each rival apart, all three were beaten in a year and a half. Now there is one move every nine weeks for all of them together, the same trick on the same person waits 20 to 40 weeks, prices rise with your lead, and every next rival is 20% richer and 30% dearer to fight, up to four times.
+
+**Too small at first:** a price war was paid off for half of a tiny loss, so a win was nearly free. It now costs at least 0.1% of your worth. Rivals also only go after a player who matters to a group of your size.
+
+**Not looked into:** series against the later, tougher rivals (three or more beaten), and somebody who saves everything for the biddings.
