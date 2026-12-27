@@ -374,3 +374,4 @@ One bought club with a chair who wants trophies, only the weeks of the clubs, te
 - Selling 100,000 old chips of a lab that uses all of its 400,000 brings $177M and costs about $30M of sales a week (one run of 14 weeks). Selling before there are new ones is a loss, and the page says so.
 - Moving 100,000 chips costs $1.3B, against $2.8B for new ones that do the same work. New ones take less of the grid.
 - Not looked into: a chair who saves money, clubs without a chair, and lower-ranked clubs in the big competitions.
+- Two clubs of one owner in the Champions Cup: before, both won it in the same year 4 times in three runs of twelve years of an existing save. Now 0 times in six runs. The number of trophies in the first three runs together stays the same (194 and 193).

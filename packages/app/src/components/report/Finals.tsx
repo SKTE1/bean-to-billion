@@ -10,7 +10,7 @@ import "../../css/sports.css";
 
 /** Finals of your clubs, and seasons that ended: first the results, then the week report. */
 export function Finals({ days, onDone }: { days: BigDay[]; onDone: () => void }) {
-  const close = useApp((s) => s.closeWeekReport), open = useApp((s) => s.open), card = useRef<HTMLDivElement>(null), games = days.flatMap((d) => d.finals.map((f) => ({ d, f }))), ends = days.filter((d) => d.end), won = games.filter((x) => x.f.won).length + ends.filter((d) => d.end!.place === 1).length;
+  const close = useApp((s) => s.closeWeekReport), open = useApp((s) => s.open), card = useRef<HTMLDivElement>(null), both = (d: BigDay, f: BigDay["finals"][number]) => days.find((o) => o.name === f.vs && o.finals.some((g) => g.cup === f.cup && g.vs === d.name)), /** A final between two clubs of yours is one match: only the winner shows it. */ games = days.flatMap((d) => d.finals.filter((f) => f.won || !both(d, f)).map((f) => ({ d, f }))), ends = days.filter((d) => d.end), won = games.filter((x) => x.f.won).length + ends.filter((d) => d.end!.place === 1).length;
   useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
   return (
     <div className="party fin" role="dialog" aria-modal="true" aria-label={games.length ? "Finals" : "End of the season"}>
@@ -21,7 +21,7 @@ export function Finals({ days, onDone }: { days: BigDay[]; onDone: () => void })
           <div key={d.clubId + f.cup} className={`fin-game ${f.won ? "won" : ""}`} style={{ "--d": `${0.35 + i * 0.5}s` } as CSSProperties}>
             <small><Icon name="trophy" size={15} />{f.cup}</small>
             <div className="sp-match"><span className="sp-side"><Crest name={d.name} color={d.color} size={42} /><small>{d.name}</small></span><span className="sp-score"><b>{f.us}<i>–</i>{f.them}</b></span><span className="sp-side"><Crest name={f.vs} size={42} /><small>{f.vs}</small></span></div>
-            <div className={`fin-word ${f.won ? "pos" : ""}`}>{f.won ? (f.cup === d.end?.league ? "You are the champions!" : "You win the cup!") : "Lost the final"}{(f.pens !== undefined || f.series) && <small>{f.series ? "in matches won" : "after penalties"}</small>}</div>
+            <div className={`fin-word ${f.won ? "pos" : ""}`}>{f.won ? (f.cup === d.end?.league ? "You are the champions!" : both(d, f) ? `${d.name} wins the cup!` : "You win the cup!") : "Lost the final"}{both(d, f) && <small>Both clubs are yours</small>}{(f.pens !== undefined || f.series) && <small>{f.series ? "in matches won" : "after penalties"}</small>}</div>
           </div>
         ))}
         {ends.length > 0 && <div className="fin-ends">
