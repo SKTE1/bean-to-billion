@@ -534,6 +534,22 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.58.0 — Out of the city, and a newspaper that reads faster
+
+- **Why:** chains stood still for two years. Every city has room for so many stores, and a big group had filled them all. There was nothing left to decide.
+- **Thirty regions, three around every city (`data/regions.ts`, `regions.ts`)**. Each has its own size, spending, costs, the prices people like and how good the stores are that are there already.
+- **You open the region, the boss and the CEOs fill it.** A depot is the choice: $16M to $60M, 16 weeks of building, and trucks and people that cost money every week, also when hardly a store needs them. All chains of that city share it, so a city with several chains earns it back sooner.
+- **Prices matter there too.** A cheap chain does less well in a region that likes dear stores, and the page says so before you build.
+- **Builders can work in several regions at the same time**, one job per chain per region. With one job per chain the regions filled far too slowly.
+- **The country is a small drawing**: the city in the middle, three circles around it, and a ring that shows how full a region is.
+- **CEOs of your own chains refit sooner.** They let stores get old while the money was there. A good CEO now starts at a look of 0.74 instead of 0.6, one city at a time.
+- **The boss judged new stores too gloomily**: always with a strong rival. Now with the rival that is there.
+- **The week report is shorter on top.** Sales and the change of your cash stand under the profit, the bars are lower, and everything else is behind "All the numbers": what changed most, where the cash went and the way to your money week by week.
+- **A new newspaper.** A front page with one big story and two next to each other, then a board of your own shares (what moved your money most comes first, a tap tells why), then your companies, then the exchange. Votes in your boards are one line that opens.
+- **A share that jumps without news is no longer a story**, only a number on that board. It used to fill the paper.
+- **The part "The market" below the paper lost your own shares**, because they are in the paper now.
+- **Kept out**: rivals for each region, choosing the place of each store, and depots that open by themselves.
+
 ## v0.57.0 — Play-offs, finals you can see, and chips that may go
 
 - **Why:** outside football a season was one table of twelve and then nothing. And the great final of Europe is in the last week, the same week in which the season was thrown away: the player never saw it.

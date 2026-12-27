@@ -36,7 +36,7 @@ export function Fold({ open, onClick, children }: { open: boolean; onClick: () =
 /** The result of the last weeks as bars, this week in full colour. */
 export function WeekBars({ points }: { points: { week: number; profit: number }[] }) {
   if (points.length < 3) return null;
-  const W = 340, H = 74, hi = Math.max(0, ...points.map((p) => p.profit)), lo = Math.min(0, ...points.map((p) => p.profit)), k = (H - 4) / (hi - lo || 1), y0 = 2 + hi * k, step = W / points.length, w = Math.min(22, step * 0.66);
+  const W = 340, H = 46, hi = Math.max(0, ...points.map((p) => p.profit)), lo = Math.min(0, ...points.map((p) => p.profit)), k = (H - 4) / (hi - lo || 1), y0 = 2 + hi * k, step = W / points.length, w = Math.min(22, step * 0.66);
   return (
     <figure className="wr-bars">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Result of the last ${points.length} weeks, now ${usd0(points.at(-1)!.profit)}`}>

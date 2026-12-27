@@ -22,6 +22,8 @@ import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
 import { waitsForYou } from "./boards";
 import { listingWaits } from "./startups";
 import { groupMoney, pursesOf } from "./groupCash";
+import { REGIONS } from "./data/regions";
+import { depotCost, depotFits, fullChains, fullText } from "./regions";
 import type { GameState } from "./types";
 
 export type InboxPriority = "urgent" | "opportunity" | "info";
@@ -34,6 +36,7 @@ export type InboxLink =
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string }
   | { kind: "package"; packId: string }
+  | { kind: "stores"; tab: "regions" }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
 
@@ -98,6 +101,11 @@ export function inboxItems(s: GameState): InboxItem[] {
   // Something came up at a chain of your own.
   const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
   if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });
+  // Told as long as no region is open: after that the page of the stores says it.
+  if (s.storeGroup && !Object.keys(s.storeGroup.regions ?? {}).length) {
+    const full = fullChains(s), r = REGIONS.filter((x) => full.some((c) => c.city === x.city)).sort((a, b) => depotCost(a) - depotCost(b))[0];
+    if (r && depotFits(s, r)) out.push({ id: "regions", priority: "opportunity", icon: "🚚", title: fullText(s)!, text: "With a depot they grow on in the rest of the country.", link: { kind: "stores", tab: "regions" } });
+  }
   if (lq) out.push({ id: `lab:${s.ai!.ask!.week}`, priority: "urgent", icon: "🤖", title: lq.title, text: `${lq.text} ${within(lq.until, s.ai!.scientist?.name)}`, link: { kind: "ai" } });
   const shop = s.ai?.shop, kind = shop && CHIPS[shop.gen];
   if (kind && shop.gen && s.week - shop.since <= 6 && ownGpus(s.ai!) >= 2000) out.push({ id: `chips:${shop.gen}`, priority: "opportunity", icon: "🖥️", title: `${kind.name} chips are in the shops`, text: `${kind.speed} times the work of the first chips, for the same power. See what they can do for your lab.`, link: { kind: "ai", tab: "compute" } });

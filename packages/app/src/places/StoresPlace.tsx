@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import {
-  contestedBy, rivals, CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownCoffeeKg, ownMarket, planOf, PLANS, rivalTakes, roomForMore, storeMoment,
+  allStores, contestedBy, depotsWeek, fullText, rivals, CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownCoffeeKg, ownMarket, planOf, PLANS, rivalTakes, roomForMore, storeMoment,
   priceCare, roomFor, storeBosses, storeCo, storesBlocked, storesValue, valuation, wiseOpen, type Boss, type ChainKind, type ChainPrice, type CityId, type StoreChain,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { ExtrasCard, GoingOn, PlanCard, RivalBar, StoreQuestion } from "./ChainExtras";
 import { Convert, LabelPlace, OwnCard } from "./LabelPlace";
+import { Beyond, RegionsTab } from "./RegionPlace";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { pct } from "../lib/format";
@@ -17,11 +18,11 @@ import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, Sett
 export const CHAIN_LOOK: Record<ChainKind, { icon: string; tone: Tone }> = { food: { icon: "cart", tone: "green" }, beauty: { icon: "flask", tone: "rose" }, home: { icon: "sofa", tone: "blue" } };
 const likes = (x: number) => (x >= 0.75 ? ["Love it", "pos"] : x >= 0.58 ? ["Like it", "pos"] : x >= 0.42 ? ["It's all right", "warn-text"] : ["Not really", "neg"]) as [string, string];
 const years = (cost: number, week: number) => (week > 0 ? cost / (week * 52) : Infinity);
-type STab = "mine" | "buy" | "boss";
+type STab = "mine" | "regions" | "buy" | "boss";
 
 /** The seat of your chains: what you have, what you can take over, and who runs it. */
-export function StoresPlace() {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), [tab, setTab] = useState<STab>("mine");
+export function StoresPlace({ start, city }: { start?: "regions"; city?: CityId }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), [tab, setTab] = useState<STab>(start ?? "mine");
   const e = storeCo(game), everything = myChains(game), list = everything.filter((c) => !c.label), own = labels(game), G = game.storeGroup;
   if (!e || !G) {
     const value = valuation(game).equity;
@@ -34,10 +35,11 @@ export function StoresPlace() {
       </PlaceFrame>
     );
   }
-  const last = everything.reduce((a, c) => { const k = c.history.at(-1); return k ? { sales: a.sales + k.sales, profit: a.profit + k.profit } : a; }, { sales: 0, profit: 0 }), go = (c: StoreChain) => open({ kind: "chain", chainId: c.id });
+  const last = everything.reduce((a, c) => { const k = c.history.at(-1); return k ? { sales: a.sales + k.sales, profit: a.profit + k.profit } : a; }, { sales: 0, profit: -depotsWeek(game) }), stuck = fullText(game), go = (c: StoreChain) => open({ kind: "chain", chainId: c.id });
   const shabby = list.filter((c) => c.look < 0.5 && !c.refit).sort((a, b) => a.look - b.look)[0], loss = list.find((c) => (c.history.at(-1)?.profit ?? 0) < 0);
   const plain = roomForMore(game).filter((c) => !c.services?.length).sort((a, b) => b.stores - a.stores), pressed = list.filter((c) => rivalTakes(game, c) > 0.1).sort((a, b) => rivalTakes(game, b) - rivalTakes(game, a))[0];
   const alerts: (Alert | false)[] = [
+    !!stuck && { icon: "truck", tone: "teal", title: stuck, sub: "They can grow on in the rest of the country", go: () => setTab("regions") },
     !!loss && { icon: "trend_down", tone: "neg", title: `${loss.name} loses money`, sub: CITIES[loss.city].name, go: () => go(loss) },
     list.length > 0 && !G.boss && { icon: "suit", tone: "blue", title: "Nobody runs the chains you took over", sub: "A boss makes people like them more", go: () => setTab("boss") },
     !!pressed && { icon: "swords", tone: "rose", title: `${pressed.rival!.name} takes ${pct(rivalTakes(game, pressed))} of your shoppers`, sub: `${pressed.name}, ${CITIES[pressed.city].name}: something extra or happier shoppers help`, go: () => go(pressed) },
@@ -45,21 +47,22 @@ export function StoresPlace() {
     !!shabby && !bossBuilds(game) && { icon: "brush", tone: "gold", title: `${shabby.name} looks old`, sub: `New stores for ${usdShort(chainRefitCost(shabby))}`, go: () => go(shabby) },
   ];
   return (
-    <PlaceFrame title={e.name} subtitle={everything.length ? `${plural(own.length + list.length, "chain")}, ${plural(everything.reduce((a, c) => a + c.stores, 0), "store")}` : "No chains yet"} icon="cart">
+    <PlaceFrame title={e.name} subtitle={everything.length ? `${plural(own.length + list.length, "chain")}, ${plural(everything.reduce((a, c) => a + allStores(c), 0), "store")}` : "No chains yet"} icon="cart">
       <Glance tone="rose" items={[{ label: "Worth", value: usdShort(storesValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.sales)} sales` }, { label: "Supplies", value: `-${(buyingPower(game) * 100).toFixed(1)}%`, sub: "for buying big" }]} />
       <StoreQuestion />
-      <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", own.length + list.length], ["buy", "Take over", chains(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).length], ["boss", "Who runs it", G.boss ? "a boss" : "just you"]]} />
+      <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", own.length + list.length], ["regions", "Regions", Object.keys(G.regions ?? {}).length || "new"], ["buy", "Take over", chains(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).length], ["boss", "Boss", G.boss ? G.boss.name.split(" ")[0] : "nobody"]]} />
       {tab === "mine" && <section className="stack">
         {own.map((l) => <OwnCard key={l.id} l={l} />)}
         {own.length < CHAIN_KIND_IDS.length && <div className={`card lines ${own.length ? "" : "highlight"}`}><Item icon="brush" tone="rose" title={own.length ? "Start another chain of your own" : "Start your own chain"} sub={own.length ? `You can still do ${CHAIN_KIND_IDS.filter((k) => !labelFor(game, k)).map((k) => (k === "food" ? "food" : k)).join(" and ")}` : "Think up a store, open the first one, and let a CEO make it big"} onClick={() => open({ kind: "newLabel" })} /></div>}
         {own.length > 0 && list.length > 0 && <h3>Taken over</h3>}
         {list.length ? <div className="card lines">{[...list].sort((a, b) => (b.history.at(-1)?.profit ?? 0) - (a.history.at(-1)?.profit ?? 0)).map((c) => { const k = c.history.at(-1); return (
-          <Item key={c.id} {...CHAIN_LOOK[c.kind]} title={c.name} onClick={() => go(c)} sub={<>{CITIES[c.city].name} · {plural(c.stores, "store")}{(c.refit || c.opening || c.adding) && <Works word={c.refit ? "New look" : c.opening ? plural(c.opening.stores, "new store") : "Something extra"} weeksLeft={(c.refit ?? c.opening ?? c.adding)!.weeksLeft} />}</>}
+          <Item key={c.id} {...CHAIN_LOOK[c.kind]} title={c.name} onClick={() => go(c)} sub={<>{CITIES[c.city].name} · {plural(allStores(c), "store")}{(c.refit || c.opening || c.adding) && <Works word={c.refit ? "New look" : c.opening ? plural(c.opening.stores, "new store") : "Something extra"} weeksLeft={(c.refit ?? c.opening ?? c.adding)!.weeksLeft} />}</>}
             right={k ? <span className={goodBad(k.profit)}>{usdShort(k.profit)}</span> : "New"} note={k ? "a week" : "this week"} />); })}</div>
           : <div className="card lines"><Item icon="cart" tone="green" title="Or take over a chain" sub="Dear, but big at once. You can turn it into your own later" onClick={() => setTab("buy")} /></div>}
         <Alerts list={alerts} />
         <SaleCard kind="stores" />
       </section>}
+      {tab === "regions" && <RegionsTab start={city} />}
       {tab === "buy" && <ToTakeOver />}
       {tab === "boss" && <section className="stack">
         <BossCard boss={G.boss} role="Runs the chains you took over" does={["Sets the prices for every city", "Builds your own brand", "Keeps the stores fresh and opens more where it pays"]} choices={storeBosses(game)} onHire={(id) => act({ type: "hireStoreBoss", bossId: id })} onFire={() => act({ type: "fireStoreBoss" })} />
@@ -200,6 +203,7 @@ export function ChainPlace({ chainId }: { chainId: string }) {
         <div className="card lines">
           <Item icon="brush" tone="gold" title={c.refit ? "Getting a new look" : "Make the stores new"} sub={c.refit ? <Works word="Builders at work" weeksLeft={c.refit.weeksLeft} /> : `${usdShort(fix)}, ${CHAIN_REFIT_WEEKS} weeks`}>{!c.refit && <button className="btn small" disabled={fix > money || c.look > 0.93} onClick={() => act({ type: "refitChain", chainId: c.id })}>{c.look > 0.93 ? "Still new" : fix > money ? "Too little money" : "Do it"}</button>}</Item>
           <Growing c={c} />
+          <Beyond c={c} />
           {labelFor(game, c.kind) && <Convert l={labelFor(game, c.kind)!} c={c} />}
           {c.kind === "food" && !!game.supply.roastery && <Item icon="cup" tone="accent" title="Your coffee on the best shelf" sub={game.supply.shelves?.[c.city] ? `${Math.round(ownCoffeeKg(game, c)).toLocaleString("en-US")} kg a week from your roastery: more when these stores sell more` : ownMarket(game, c.city) ? "Free for you: put it there on the Supply page" : "Not there yet: put it on the shelves on the Supply page"} onClick={() => open({ kind: "office", dept: "supply" })} />}
         </div>

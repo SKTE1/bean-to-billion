@@ -375,3 +375,18 @@ One bought club with a chair who wants trophies, only the weeks of the clubs, te
 - Moving 100,000 chips costs $1.3B, against $2.8B for new ones that do the same work. New ones take less of the grid.
 - Not looked into: a chair who saves money, clubs without a chair, and lower-ranked clubs in the big competitions.
 - Two clubs of one owner in the Champions Cup: before, both won it in the same year 4 times in three runs of twelve years of an existing save. Now 0 times in six runs. The number of trophies in the first three runs together stays the same (194 and 193).
+
+## v0.58.0 — Regions around the city
+
+An existing big save with 19 bought chains and 3 of its own, two years, three seeds. "With regions" opens the best next region every six weeks when the money for it is there twice.
+
+| After two years | Before | With regions |
+|---|---|---|
+| Stores | 2,446 to 2,457 | 3,201 to 3,232 |
+| Sales a week | $331M to $341M | $449M to $467M |
+| Profit a week, after depots | $33M to $38M | $47M to $54M |
+| Cash of the group | $36.4B to $39.7B | $34.4B to $37.9B |
+
+- A first version had depots for two thirds of the price. The game then expected 1.8 to 4.2 years to earn a region back, now it is 2.0 to 4.9. Those years are a forecast with all stores open, not a measurement.
+- Eighteen depots cost $3.3M a week together.
+- Not looked into: a group with one or two chains, and what happens after more than two years.

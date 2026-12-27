@@ -17,11 +17,23 @@ export function printed(report: WeekReport): Story[] {
     .sort((a, b) => weight(b) - weight(a));
 }
 
-export interface Edition { /** How the week went for all shares, on top of the paper. */ market?: Story; lead?: Story; /** About you, or something you own a part of. */ yours: Story[]; others: Story[] }
-/** One big story, then what is about you, then the rest. How the market did only becomes a story of its own when nothing is bigger. */
+/** A share that moved while nothing happened: worth a line, not a place on the front page. */
+export const noNews = (s: Story): boolean => /(without news|nobody knows why)$/.test(s.headline);
+
+export interface Edition {
+  /** How the week went for all shares, on top of the paper. */ market?: Story;
+  /** The big one, and two next to each other under it. */ lead?: Story; pair: Story[];
+  /** About companies you own shares of: they come with those shares. */ shares: Story[];
+  /** Your startups and your fund; and how the votes in your boards went. */ startups: Story[]; votes: Story[];
+  /** What moves the exchange, and the rest of the world. */ exchange: Story[]; more: Story[];
+}
+/** The front page first, then what is about your own money, then the rest. How the market did only becomes a story of its own when nothing is bigger. */
 export function edition(report: WeekReport): Edition {
-  const all = printed(report), market = all.find((s) => s.sides), lead = all[0], rest = all.slice(1).filter((s) => s !== market);
-  return { market, lead, yours: rest.filter((s) => s.badge), others: rest.filter((s) => !s.badge) };
+  const all = printed(report), own = new Set(report.digest?.market?.own.map((x) => x.id)), market = all.find((s) => s.sides), lead = all.find((s) => !noNews(s)) ?? all[0];
+  const left = all.filter((s) => s !== lead && s !== market), front = left.filter((s) => !noNews(s) && s.kind !== "vote").slice(0, 2), pair = left.length > 3 && front.length === 2 ? front : [];
+  const out: Edition = { market, lead, pair, shares: [], startups: [], votes: [], exchange: [], more: [] };
+  for (const s of left) if (!pair.includes(s)) (s.listedId && own.has(s.listedId) ? out.shares : s.badge && s.kind === "vote" ? out.votes : s.badge ? out.startups : s.move !== undefined ? out.exchange : out.more).push(s);
+  return out;
 }
 
 /** The drawing next to a story and the word above it. */
