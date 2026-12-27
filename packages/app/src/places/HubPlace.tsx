@@ -164,7 +164,7 @@ export function HubPlace() {
       {tab === "rounds" ? <section className="stack">
         {!stakes.length && <p className="small muted">Buy a part of a young company. When it is sold or goes to the exchange, your part pays out; until then the money is locked, and some never make it.</p>}
         {rounds.length > 0 && <FundRow />}
-        {(stakes.length > 0 || !!game.executives?.rep) && <RepBuys />}
+        {(stakes.length > 0 || !!game.executives?.rep) && <RepBuys list={2} />}
         {sale.map((st) => <RoundCard key={st.id} st={st} go={() => go(st)} />)}
         {!sale.length && <Empty icon="calendar" title={demo}>{full.length ? "You bought all there was. " : ""}Founders pitch here every {DEMO_EVERY} weeks.</Empty>}
         {full.length > 0 && <><h3>Bought, round still open</h3><div className="card lines">{full.map((st) => { const w = Math.max(0, st.round!.closesWeek - game.week), [word, tone] = chance(Math.round(score(st)), need(st)); return (

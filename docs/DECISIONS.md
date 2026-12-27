@@ -534,6 +534,17 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.52.0 — Real clubs, stadiums on the map, and people who do the work for you
+
+- **Clubs have a squad.** Every line has its own players with an age, a wage and a price. The league allows 70% of what the club takes in as wages; above it the club pays a fine, and nobody signs above 125%. So money alone does not buy a team of stars: the very best also want a club with fans, a high place and Europe. New owners get half a year without a fine.
+- **Football has divisions, a cup and Europe.** Clubs go up and down, also those of others. How many places give a ticket for the two cups between countries differs per country. Names, crests and competitions are our own, and feel like the real thing.
+- **One stadium for each sport in each city**, instead of a small house for each club: a city can have thirty clubs, and thirty stadiums would leave no city. Each stands on a whole block of its own, in the shape of its sport. With a club of yours it wears its colours and grows with its seats; the others lead to the clubs that play there. The plan keeps these blocks free, so no café ever stands on the grass; a few places of older games move once.
+- **A training ground** next to the academy: the young learn faster, the old last longer, fewer injuries. Small on purpose.
+- **Head of upgrades** for hotels and for property. Only does what is earned back within five years, from a share of the profit you choose, and never borrows.
+- **Growth officer**: brings a plan only when it matters for a group of your size and pays back fast; several places in one plan from $1B on; "Not now" counts for a year.
+- **Land and buildings from all your cities** in one list, best payback first, with a switch to one city.
+- **The board representative buys shares** at the startup hub: nothing, the most promising or everything. The funds go first, always. At most 5, 10 or 20% of the balance in four weeks, and never with borrowed money. How well "promising" is judged depends on their skill.
+
 ## v0.51.0 — Work for companies, and an app for everybody
 
 - **More work from companies (`aiwork.ts`).** One kind of contract became six: a helper for the staff, an AI of their own (your people and chips build it first, then it runs on your chips), a model behind their own door (only with a safe model), a licence on their own computers, research together (paid for a part, the rest only when it works) and public orders where you bid a price and see the chance to win. 28 clients and 8 public ones, each with a wish of their own. Up to four offers at a time.
