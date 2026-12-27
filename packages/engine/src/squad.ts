@@ -12,7 +12,7 @@ export interface Player {
   id: string; name: string; /** Index in the lines of the sport. */ line: number; age: number;
   lvl: number; /** How good this player can get. */ pot: number;
   /** A week. */ wage: Cents; paid: Cents; since: number; /** Hurt until this week. */ hurt?: number;
-  /** Signed by you: the chair never sells this player. */ mine?: boolean; /** From your own academy. */ own?: boolean;
+  /** Signed by you. */ mine?: boolean; /** A chair who runs the team never sells this player. */ keep?: boolean; /** From your own academy. */ own?: boolean;
 }
 export interface Line { label: string; one: string; short: string; need: number; squad: number }
 const line = (label: string, one: string, short: string, need: number, squad: number): Line => ({ label, one, short, need, squad });

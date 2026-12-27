@@ -79,6 +79,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
       "Picks what your shares gain by most, and counts which votes can be won",
       "Buys shares at the startup hub if you ask for it, after your funds",
       "Answers buyers: sells when the offer beats keeping it, asks for more when it can",
+      "Picks what to sell and what to keep when a startup goes to the exchange",
       "Leaves the board of your own company to you",
     ],
   },

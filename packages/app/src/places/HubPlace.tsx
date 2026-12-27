@@ -7,6 +7,7 @@ import {
 import { useApp } from "../store";
 import { BoardCard, RepRow } from "../components/BoardSheets";
 import { RepBuys } from "../components/RepBuys";
+import { RepSells } from "../components/RepSells";
 import { MeterBars } from "../components/MeterBars";
 import { Toggle } from "../components/ShopCards";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -176,6 +177,7 @@ export function HubPlace() {
         {waiting.length > 0 && <><h3>Your vote is needed</h3><div className="card lines">{waiting.map(({ st }) => <Row key={st.id} st={st} go={() => go(st)} sub={`${pct1(stakeIn(st, game.holdingId))} · board meeting`} todo="Vote" />)}</div></>}
         <Alerts list={[!!poor && { icon: "hourglass", tone: "neg", title: `${poor.st.name} is running out of money`, sub: `Money for ${plural(runwayWeeks(poor.st), "week")}`, go: () => go(poor.st) }]} />
         {live.length > 0 && <RepRow><div className="set-row"><IconTile name="vote" tone="violet" /><span className="grow"><b>Meetings go on without me</b><small>{!auto ? "Your seats then follow management, at all your startups." : own.length ? `Management decides, but you still vote at ${own.join(" and ")}.` : nowOpen ? `Management decides. ${nowOpen === 1 ? "The open meeting goes" : `The ${nowOpen} open meetings go`} ahead this week. You still vote on a sale.` : "Management decides. Only when someone wants to buy a whole startup, you still vote."}</small></span><Toggle on={auto} onChange={(on) => act({ type: "setStartupsAutoVote", on })} /></div></RepRow>}
+        {live.length > 0 && <RepSells list={2} />}
         {sorted.length > 0 && <>
           {waiting.length + listing.length > 0 && <h3>Your other startups</h3>}
           {sorted.length > 2 && <Seg label="Show first" value={order} onPick={setOrder} options={[["board", "Next meeting"], ["worth", "Most worth"], ["result", "Best result"]]} />}

@@ -534,6 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.54.0 — The chair can run the whole team, AI that learns to do more, one look at all sales
+
+- **One switch per club: who runs the team.** Before, you picked players and a chair bought and sold next to you, with the players you signed as an exception. Now it is one of the two. Off: nobody comes or goes without you, also not "the office". On: the chair takes over the whole team, looks at positions, wages and quality, and tells what they did last. The goal (Auto, Careful, Normal, Big, All in) only shows then, because it means nothing when you pick everybody yourself. A lock on a player says "never sell".
+- **Building is a switch of its own**: the chair may build from what the club earned, also when you run the team.
+- **Bringing back a player looked only at the money of the sports company.** Now it is paid from the group's balance, like every other purchase.
+- **A new AI model is never worse than the one it builds on.** The score came from training, ideas and earlier models, and that formula was flat for a top lab, while luck could take two points off. A record training with a thousand ideas could end below the old best. Now a run is a step on top of your best model: bigger with more training and ideas, and luck is as big as the step. The page says between what scores it will end, and afterwards what training, ideas and luck gave. A last model that came out worse in an older game gets its step.
+- **What AI can do (`aijobs.ts`).** The lab was stuck at $30M a week because the whole market for talking and writing is about $90M a week, and there are five labs. A better model now opens new markets: software, office work, films, medicines, robots, running a company. A market opens when the first lab gets there and grows over a few years. Only labs that can do it take part. So a better model is worth something again, and falling behind costs something.
+- **The sales page starts with one look**: all sales, a bar with every source, and a row for each. A tap opens that source on a page of its own. "How to sell more" names the biggest chances with an amount. Prices, contracts and the app no longer stand under each other on one long page.
+- **The board representative can sell too**: answers buyers of startups, picks per startup what to keep when it goes to the exchange, and if you want sells shares that look too dear. With what was sold, for how much and why. They never sell a stake of 25% or more, what you bought in the last half year, or a company you started yourself. A strong startup now also becomes a better-run listed company, so keeping the good ones makes sense.
+
 ## v0.53.0 — Store chains need choices, more kinds of work for the lab, startups that earn less
 
 - **Why chains felt too easy:** every chain was alone in its city, and the boss took every decision. Three things came in, and none is a chore that you have to repeat every week (`chainlife.ts`).

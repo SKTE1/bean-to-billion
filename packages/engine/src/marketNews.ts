@@ -9,7 +9,7 @@ import { payTaxNow } from "./finance";
 import { fundSellAll } from "./funds";
 import { post } from "./ledger";
 import { Rng } from "./rng";
-import type { Startup } from "./startups";
+import { score, type Startup } from "./startups";
 import type { EconomyPhase, GameState, NewsItem, RateArea, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -381,13 +381,16 @@ function firstDay(s: GameState, c: ListedCo, rng: Rng, say: Say, body: string): 
 }
 
 /** A startup gets its page on the exchange. What you keep of it goes along: your shares, what you paid, and your seat. */
-export function floatStartup(s: GameState, st: Startup, say: Say, yours: { part: number; cost: Cents } | null, rng = Rng.fromSeed(s.seed, `float:${st.id}`)): ListedCo | null {
+export function floatStartup(s: GameState, st: Startup, say: Say, yours: { part: number; cost: Cents; /** You said yourself that you keep it. */ chosen?: boolean } | null, rng = Rng.fromSeed(s.seed, `float:${st.id}`)): ListedCo | null {
   const ex = s.exchange!, kind = STARTUP_SECTOR[st.sector]!, no = st.id.replace(/\D/g, "");
   let ticker = letters(st.name).slice(0, 3) + no.slice(-2);
   if (ex.used.includes(ticker)) { if (!yours) return null; ticker = letters(st.name).slice(0, 3) + no; while (ex.used.includes(ticker)) ticker += "X"; }
   ex.used.push(ticker);
   const c = add(s, [kind[0], ticker, st.name, st.pitch, kind[1]], st.exit!.value);
+  // A strong startup becomes a well-run company.
+  c.quality = Math.round(Math.min(0.92, Math.max(0.1, 0.5 * c.quality + 0.5 * ((score(st) - 50) / 45))) * 100) / 100;
   if (yours) {
+    if (yours.chosen) c.bought = s.week;
     const n = Math.min(c.shares, Math.round(c.shares * yours.part)), rest = c.shares - n, free = Math.round(rest * 0.7), funds = Math.round(rest * 0.2);
     c.holders = { public: free, funds, founders: rest - free - funds, [s.holdingId]: n };
     c.yourCost = yours.cost;

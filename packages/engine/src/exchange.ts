@@ -34,6 +34,8 @@ export interface CoStory {
 }
 
 export interface ListedCo {
+  /** The last week you bought shares yourself, or chose to keep them: the representative leaves those alone for a while. */
+  bought?: number;
   id: string;
   ticker: string;
   name: string;
@@ -436,6 +438,7 @@ export function tradeShares(s: GameState, companyId: string, t: TradeKind, say: 
     c.holders.funds = (c.holders.funds ?? 0) - (shares - fromPublic);
     c.holders[s.holdingId] = yourShares(s, c) + shares;
     c.yourCost += cost;
+    c.bought = s.week;
     // The price ends where you paid on average (before fees): no paper gain from your own order.
     c.price = Math.round(c.price * (1 + impactOf(shares / c.shares) / 2));
     post(holding, [["investments", cost], ["cash", -cost]]);

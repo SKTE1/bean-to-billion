@@ -1,4 +1,4 @@
-import { listingChoices, listingWaits, type Startup } from "@b2b/engine";
+import { listingChoices, listingSells, listingWaits, repSells, type Startup } from "@b2b/engine";
 import { useApp } from "../../store";
 import { Toggle } from "../../components/ShopCards";
 import { Head, plural, usdShort } from "../parts";
@@ -10,7 +10,7 @@ export const listingPlan = (sell: number) => ({ 1: "You sell all", 0.5: "You sel
 
 /** A startup of yours goes to the exchange: take the money, keep the shares, or half of both. */
 export function ListingCard({ st }: { st: Startup }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), always = game.hub.onListing !== undefined, asks = listingWaits(game, st), sell = asks ? null : st.listing!.sell ?? game.hub.onListing ?? 1;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), always = game.hub.onListing !== undefined, asks = listingWaits(game, st), sell = asks ? null : listingSells(game, st), rep = st.listing!.sell === undefined && !always && repSells(game) ? game.executives.rep!.name.split(" ")[0] : null;
   const choices = listingChoices(game, st), bonus = Math.round(choices[0]!.bonus * 1000) / 10;
   const pick = (x: number, all = always) => act({ type: "setListing", startupId: st.id, sell: x, always: all });
   return (
@@ -25,7 +25,7 @@ export function ListingCard({ st }: { st: Startup }) {
       ))}</div>
       <p className="li-key"><i className="cash">Money, after tax</i><i className="shares">Shares on the exchange</i></p>
       {bonus > 0 && <p className="tiny muted">You get {bonus}% extra on what you sell now, for your help. Shares you keep can rise or fall, and may pay dividends.</p>}
-      {asks ? <p className="tiny muted">Without a choice, everything is sold.</p>
+      {rep ? <p className="small muted">{rep} picked this for you. Tap another one if you want something else.</p> : asks ? <p className="tiny muted">Without a choice, everything is sold.</p>
         : <div className="set-row li-always"><span className="grow"><b>Always do this</b><small>For every startup that goes to the exchange.</small></span><Toggle on={always} onChange={(on) => pick(sell!, on)} /></div>}
     </div>
   );

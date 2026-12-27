@@ -18,7 +18,7 @@ import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./lega
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, setOnSale, tickBids } from "./bids";
-import { type Datacenter, oldAiMarket, aiUpstream, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
+import { type Datacenter, oldAiMarket, repairModel, aiUpstream, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { applyCare, runCare } from "./upkeep";
 import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
@@ -49,7 +49,7 @@ import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, keepOldValue, newHub, runStartups, setListing } from "./startups";
-import { REP_SHARES, repInvests } from "./rep";
+import { REP_SHARES, repInvests, repTrades } from "./rep";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
 import { ORIGINS, buyPlantation, runFarms, sellPlantation, sortOldBeans, tickFarmMarket } from "./farms";
@@ -410,6 +410,12 @@ export function migrateState(s: GameState): GameState {
   if (s.schemaVersion === 44) { newClubs(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 45; }
   // Startups became worth less in their later rounds: those from before keep what they were worth.
   if (s.schemaVersion === 45) { for (const st of Object.values(s.startups ?? {})) if (st.status === "active") keepOldValue(st); s.schemaVersion = 46; }
+  // A chair runs the whole team or stays out of it: a club where you signed players yourself stays yours.
+  if (s.schemaVersion === 46) {
+    for (const c of Object.values(s.clubs ?? {})) if (c.since !== undefined && c.chair && c.purse && !c.squad?.some((p) => p.mine)) c.runs = true;
+    repairModel(s);
+    s.schemaVersion = 47;
+  }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -770,7 +776,12 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       state.execPolicy ??= { ...DEFAULT_EXEC_POLICY };
       if (d.cfoRepay !== undefined) state.execPolicy.cfoRepay = d.cfoRepay;
       if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
-      if (d.repAsks !== undefined) state.execPolicy.repAsks = d.repAsks;
+      if (d.repAsks !== undefined) {
+        state.execPolicy.repAsks = d.repAsks;
+        // They look at every startup again: no fixed rule any more.
+        if (!d.repAsks) delete state.hub.onListing;
+      }
+      if (d.repShares !== undefined) state.execPolicy.repShares = d.repShares;
       if (d.repBuys !== undefined) state.execPolicy.repBuys = d.repBuys;
       if (d.repShare !== undefined && REP_SHARES.some((x) => x === d.repShare)) state.execPolicy.repShare = d.repShare;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
@@ -1138,6 +1149,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runFunds(state, (t, tone, x) => news(t, tone, x));
   runBoards(state, (t, tone, x) => news(t, tone, x));
   // Your funds had the first pick; then the board representative buys for you.
+  repTrades(state, (t, tone) => news(t, tone));
   repInvests(state, (t, tone) => news(t, tone));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
