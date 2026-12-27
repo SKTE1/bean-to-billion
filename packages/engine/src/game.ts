@@ -18,7 +18,7 @@ import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./lega
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, setOnSale, tickBids } from "./bids";
-import { buildPark, designChip, swapChips } from "./aichips";
+import { buildPark, clearChips, designChip, swapChips } from "./aichips";
 import { type Datacenter, oldAiMarket, repairModel, aiUpstream, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { applyCare, runCare } from "./upkeep";
 import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
@@ -731,6 +731,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "startTraining": { const err = startTraining(state, d.size, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "cancelTraining": { const err = cancelTraining(state); if (err) warn(err); return; }
     case "buildDatacenter": { const err = buildDatacenter(state, d.city, d.gpus, (t, tone, x) => news(t, tone, x), d.bank, d.own); if (err) warn(err); return; }
+    case "clearChips": { const err = clearChips(state, d.city, d.gpus, d.of, d.to, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "swapChips": { const err = swapChips(state, d.city, d.gpus, d.own, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buildPark": { const err = buildPark(state, d.city, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "designChip": { const err = designChip(state, d.name, d.aim, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }

@@ -925,6 +925,7 @@ export type Decision =
   | { type: "startTraining"; size: RunSize }
   | { type: "cancelTraining" }
   | { type: "buildDatacenter"; city: CityId; gpus: number; /** With the chip you designed instead of the newest in the shops. */ own?: boolean; /** The bank pays the last part, see `buildPay`. */ bank?: boolean }
+  | { type: "clearChips"; city: CityId; gpus: number; /** Which kind, see `kindMark`. */ of: string; /** Not set = sell them. */ to?: CityId; bank?: boolean }
   | { type: "swapChips"; city: CityId; gpus: number; own?: boolean; bank?: boolean } | { type: "buildPark"; city: CityId; bank?: boolean } | { type: "designChip"; name: string; aim: ChipAim; bank?: boolean }
   | { type: "answerLab"; pick: number }
   | import("./moguls").MogulDecision

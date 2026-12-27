@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import {
-  CITIES, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupMoney, landOf, leagueOf, myClubs, placeNow, sameLeague, seasonWeek, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, weeksToStart,
+  CITIES, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupMoney, landOf, leagueOf, myClubs, reachOf, sameLeague, seasonWeek, seat, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, weeksToStart,
   type Cents, type CityId, type Club, type SportId,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Crest } from "../components/Crest";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { SaleCard, SoldNote } from "../components/BidsCard";
+import { rulesOf } from "./ClubMatches";
 import { pct } from "../lib/format";
 import { Alerts, Bar, Empty, Glance, Head, Item, Seg, StartCompany, Tabs, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
 import "../css/sports.css";
@@ -59,14 +60,14 @@ export function SportsPlace({ at }: { at?: At }) {
   );
 }
 
-export const Form = ({ c }: { c: Club }) => <span className="sp-form">{(c.season?.last ?? []).slice(-5).map((m, i) => { const r = m.us > m.them || m.pens ? "W" : m.us < m.them || m.pens === false ? "L" : "D"; return <i key={i} className={r}>{r}</i>; })}</span>;
+export const Form = ({ c }: { c: Club }) => <span className="sp-form">{((c.season ?? c.past)?.last ?? []).slice(-5).map((m, i) => { const r = m.us > m.them || m.pens ? "W" : m.us < m.them || m.pens === false ? "L" : "D"; return <i key={i} className={r}>{r}</i>; })}</span>;
 
 function ClubCard({ c, onClick }: { c: Club; onClick: () => void }) {
-  const game = useApp((s) => s.game)!, w = aWeek(clubYear(game, c), c), on = seasonWeek(c, game.week) !== null;
+  const game = useApp((s) => s.game)!, w = aWeek(clubYear(game, c), c), on = seasonWeek(c, game.week) !== null, at = seat(c, c.season), reach = c.season?.playOffs ? reachOf(c.league, c.season, c.name) : null;
   return (
     <button className="card sp-card" onClick={onClick}>
       <Crest name={c.name} color={c.color} size={50} />
-      <span className="grow"><b>{c.name}</b><small className="muted">{on ? `${nth(placeNow(game, c))} of ${teamsIn(c)}` : `ended ${nth(c.place)}`}, {leagueOf(c).name}</small>{c.season && c.season.last.length > 0 ? <Form c={c} /> : <small className="muted">Season starts in {plural(weeksToStart(c, game.week), "week")}</small>}<small className="muted">{chairRuns(c) ? `${c.chair!.name.split(" ")[0]} runs the team` : "You run the team"}</small></span>
+      <span className="grow"><b>{c.name}</b><small className="muted">{reach ?? (on ? `${nth(at.place)} of ${at.of}, ${at.name}` : `${c.past?.reach ?? `Ended ${nth(c.place)}`}, ${LEAGUES[c.past?.league ?? c.league]!.name}`)}</small>{c.season && c.season.last.length > 0 ? <Form c={c} /> : <small className="muted">Season starts in {plural(weeksToStart(c, game.week), "week")}</small>}<small className="muted">{chairRuns(c) ? `${c.chair!.name.split(" ")[0]} runs the team` : "You run the team"}</small></span>
       <span className="right"><b className={goodBad(w)}>{usdShort(w)}</b><small className="muted">a week</small></span>
     </button>
   );
@@ -96,6 +97,12 @@ function ToTakeOver({ at }: { at?: At }) {
 /** Where this competition can bring you. */
 function WayUp({ c }: { c: Club }) {
   const L = leagueOf(c), up = upFrom(c), land = landOf(c.league), above = L.div === 3 ? LEAGUES[`${land}:2`] : L.div === 2 ? LEAGUES[land] : undefined, cont = topOf(c).region ? CONTINENT[topOf(c).region!] : null;
+  if (L.playOffs) return (
+    <div className="card lines">
+      <Item icon="trophy" tone="gold" title={L.halves ? `${teamsIn(c)} teams in two tables` : `${teamsIn(c)} teams`} sub={L.halves ? `${c.name} plays in the ${seat(c, { rows: [{ name: c.name, won: 0, drawn: 0, lost: 0, for: 0, against: 0 }] }).name}` : `${L.games} matches before the play-offs`} />
+      <Item icon="target" tone="green" title="The play-offs decide" sub={rulesOf(L.id)} />
+    </div>
+  );
   if (!L.div) return null;
   return (
     <div className="card lines">

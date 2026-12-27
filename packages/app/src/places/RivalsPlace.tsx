@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  DUEL, RIVALS_FROM, atStake, STYLES, battleOf, challenger, chest, groupMoney, chestWord, movesFor, netWorth, quoteOf, rivals, theirPart, thingOf, weekToDate,
+  CITIES, DUEL, RIVALS_FROM, SPORTS, atStake, STYLES, battleOf, challenger, chest, groupMoney, chestWord, movesFor, netWorth, quoteOf, rivals, theirPart, thingOf, weekToDate,
   type GameState, type Mogul, type RivalMove,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { ChoiceCard } from "../components/ChoiceCard";
+import { Confetti } from "../components/Confetti";
+import { Crest } from "../components/Crest";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { pct } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
@@ -68,6 +70,27 @@ function Moves({ m, onDone }: { m: Mogul; onDone: (id: string) => void }) {
   );
 }
 
+const WORD = { club: "club", hotel: "hotel", chain: "chain" } as const;
+/** You won the bidding: it is yours, and this is what you paid. Big, so that nobody can miss it. */
+function Won({ m, got, onDone }: { m: Mogul; got: NonNullable<Mogul["last"][number]["got"]>; onDone: () => void }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), card = useRef<HTMLDivElement>(null), club = got.what === "club" ? game.clubs?.[got.id] : undefined, chain = got.what === "chain" ? game.chains?.[got.id] : undefined, city = club?.city ?? chain?.city;
+  useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
+  return (
+    <div className="party" role="dialog" aria-modal="true" aria-label={`${got.name} is yours`}>
+      <Confetti count={40} />
+      <div ref={card} tabIndex={-1} className="party-card rv-won">
+        {club ? <Crest name={club.name} color={club.color} size={92} /> : <IconTile name={OWNED[got.what]} tone="gold" size={80} />}
+        <small>You bought a {club ? `${SPORTS[club.sport].label.toLowerCase()} ` : ""}{WORD[got.what]}</small>
+        <h2>{got.name} is yours</h2>
+        <p>{m.name} stopped bidding. You pay {usdShort(got.paid)}, costs included, and from today it belongs to {game.companyName.replace(/\.$/, "")}.</p>
+        <div className="party-facts"><div><Icon name="money" size={20} /><b>{usdShort(got.paid)}</b><small>paid</small></div><div><Icon name="bank" size={20} /><b>{usdShort(groupMoney(game))}</b><small>left</small></div><div><Icon name={city ? "pin" : "trophy"} size={20} /><b>{city ? CITIES[city].name : `${m.you}–${m.them}`}</b><small>{city ? "where it is" : "in the duel"}</small></div></div>
+        <button className="btn primary" onClick={() => { onDone(); open(got.what === "club" ? { kind: "club", clubId: got.id } : got.what === "chain" ? { kind: "chain", chainId: got.id } : { kind: "hotels" }); }}>Go and see it</button>
+        <button className="btn ghost" onClick={onDone}>Later</button>
+      </div>
+    </div>
+  );
+}
+
 const OWNED = { club: "ball", hotel: "bed", chain: "cart" } as const;
 function facts(game: GameState, m: Mogul): Parameters<typeof Facts>[0]["rows"] {
   const part = theirPart(game, m);
@@ -80,11 +103,11 @@ function facts(game: GameState, m: Mogul): Parameters<typeof Facts>[0]["rows"] {
 
 export function RivalsPlace() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), list = rivals(game), busy = challenger(game);
-  const [pick, setPick] = useState<string | undefined>(busy?.id), [done, setDone] = useState<{ text: string; who: "you" | "them" | null } | null>(null), [all, setAll] = useState(false);
+  const [won, setWon] = useState<NonNullable<Mogul["last"][number]["got"]> | null>(null), [pick, setPick] = useState<string | undefined>(busy?.id), [done, setDone] = useState<{ text: string; who: "you" | "them" | null } | null>(null), [all, setAll] = useState(false);
   const m = list.find((x) => x.id === pick) ?? busy ?? list[0], q = m && battleOf(game, m), beaten = game.moguls?.beaten ?? [], say = m && quoteOf(game, m);
   useEffect(() => { setAll(false); }, [m?.id]);
   /** What came of it: the newest line, once it is over. */
-  const result = (id: string) => { const now = useApp.getState().game!, r = rivals(now).find((x) => x.id === id), l = r?.last[0]; setPick(id); setDone(r?.battle && r.battle.kind !== "prize" ? null : l && l.week === now.week ? { text: l.text, who: l.who } : null); };
+  const result = (id: string) => { const now = useApp.getState().game!, r = rivals(now).find((x) => x.id === id), l = r?.last[0]; setPick(id); setWon(l?.got && l.week === now.week ? l.got : null); setDone(r?.battle && r.battle.kind !== "prize" ? null : l && l.week === now.week ? { text: l.text, who: l.who } : null); };
   if (!m) return (
     <PlaceFrame title="Your rivals" subtitle="People who want what you have" icon="swords">
       <Empty icon="swords" title={beaten.length ? "Nobody dares, for now" : "Nobody looks at you yet"}>{beaten.length ? "It will not take long before somebody new wants your place." : `From about ${usdShort(RIVALS_FROM[0]!)} net worth, rich people start to notice you.`}</Empty>
@@ -95,6 +118,7 @@ export function RivalsPlace() {
   return (
     <PlaceFrame title="Your rivals" subtitle={`First to ${DUEL} wins`} icon="swords" hero={<Podium list={list} on={m.id} onPick={(id) => { setPick(id); setDone(null); }} />}>
       <section className="stack rv">
+      {won && <Won m={m} got={won} onDone={() => setWon(null)} />}
       {done && <div className={`rv-done ${done.who ?? "none"}`} role="status"><Icon name={done.who === "you" ? "trophy" : done.who === "them" ? "down" : "handshake"} size={24} /><span><b>{done.who === "you" ? "One for you" : done.who === "them" ? `One for ${first(m.name)}` : "Done"}</b><small>{done.text}</small></span></div>}
       <div className="card rv-who">
         <div className="pg-quote"><Portrait name={m.name} role="investor" size={56} /><p>{say}<small>{m.name}, rich from {m.from}</small></p></div>

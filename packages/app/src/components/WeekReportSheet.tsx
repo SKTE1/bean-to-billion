@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { START_YEAR, groupMoney } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import { SheetBar } from "./SheetBar";
 import { Agenda } from "./report/Agenda";
+import { Finals } from "./report/Finals";
 import { Hero } from "./report/Hero";
 import { Market } from "./report/Market";
 import { Paper } from "./report/Paper";
@@ -15,8 +17,10 @@ export function WeekReportSheet() {
   const report = useApp((s) => s.lastReport);
   const game = useApp((s) => s.game)!;
   const close = useApp((s) => s.closeWeekReport), open = useApp((s) => s.open);
+  const [seen, setSeen] = useState(-1);
   if (!report) return null;
   const d = report.digest;
+  if (d?.finals?.length && seen !== report.week && !game.gameOver) return <Finals days={d.finals} onDone={() => setSeen(report.week)} />;
   // The exchange only matters to someone who can join in: shares of your own, or a small chain.
   const market = d?.market && (d.market.own.length > 0 || d.market.you || report.shops.length >= 3) ? d.market : null;
   return (

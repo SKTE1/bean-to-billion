@@ -1,7 +1,7 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CHIPS, CHIP_AIMS, CHIP_LOAN_YEARS, CHIP_MARGIN, CHIP_PART, CITIES, DC_SIZES, GPU_RENT_WEEK, NEARBY, NEARBY_LEAST, NEARBY_PART, POWER, REGION, REGIONS, RUNS, SUBLET_WEEK, DESIGN_IDEAS, DESIGN_WEEKS,
-  appChips, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, idleChips, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteLoan, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
+  appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
   type Campus, type ChipAim, type ChipKind, type CityId, type Decision,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -9,7 +9,7 @@ import { Stepper, Toggle } from "../components/ShopCards";
 import { usd0 } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { PayPlan, SitePay } from "./BuildPay";
-import { By, Facts, Head, Item, Picks, Setting, plural, usdShort } from "./parts";
+import { By, Facts, Head, Item, Picks, Seg, Setting, plural, usdShort } from "./parts";
 
 const n = (x: number) => x.toLocaleString("en-US"), x1 = (v: number) => (Math.round(v * 10) / 10).toString();
 const short = (x: number) => (x >= 1e6 ? `${x1(x / 1e6)}M` : x >= 10_000 ? `${Math.round(x / 1000)}k` : n(x));
@@ -106,10 +106,10 @@ function CampusLine({ c }: { c: Campus }) {
   </>;
 }
 
-type Plan = "swap" | "hall" | "park";
-/** One city: what stands there, and the three things you can do. */
+type Plan = "swap" | "hall" | "park" | "away";
+/** One city: what stands there, and the four things you can do. */
 function CampusPage({ city, back }: { city: CityId; back: () => void }) {
-  const game = useApp((s) => s.game)!, a = game.ai!, c = campus(game, city), old = oldHalls(game, city).length + (ownChip(a) ? oldHalls(game, city, true).length : 0), can: Record<Plan, boolean> = { swap: old > 0, hall: c.free >= DC_SIZES[0], park: c.halls.length > 0 && !c.park };
+  const game = useApp((s) => s.game)!, a = game.ai!, c = campus(game, city), old = oldHalls(game, city).length + (ownChip(a) ? oldHalls(game, city, true).length : 0), can: Record<Plan, boolean> = { swap: old > 0, hall: c.free >= DC_SIZES[0], park: c.halls.length > 0 && !c.park, away: spareHalls(game, city).length > 0 };
   const least = Math.ceil(Math.max(NEARBY_LEAST, a.datacenters.reduce((x, d) => x + workOf(a, d), 0) * NEARBY_PART) / chipChoice(game, !!ownChip(a)).speed / 1000) * 1000;
   const [plan, setPlan] = useState<Plan | null>(null), shown = plan && can[plan] ? plan : c.halls.length ? null : "hall", sites = [...c.halls, ...(c.park ? [c.park] : [])].filter((d) => d.works), owed = [...c.halls, ...(c.park ? [c.park] : [])].filter((d) => !d.works && siteLoan(game, d.id)), kinds = [...new Set(c.halls.map((d) => chipIn(a, d)))];
   return (
@@ -119,13 +119,15 @@ function CampusPage({ city, back }: { city: CityId; back: () => void }) {
         <GridBar c={c} />
         <div className="ch-sub"><small className="muted">{kinds.map((k) => <span key={k.name}><Dot kind={k} />{k.name} {short(c.halls.reduce((x, d) => x + (chipIn(a, d) === k ? d.gpus : 0), 0))}</span>)}</small><small className={c.free < 2000 ? "neg" : "muted"}>{c.free < 2000 ? "Power grid full" : `Room for ${short(c.free)}`}</small></div>
         {c.halls.length > 0 && <Facts rows={[["Does the work of", `${n(c.work)} Copper chips`], ["Power and care", `${usdShort(c.bill)} a week`], c.park?.status === "online" && [parkName(city), "runs", "pos"]]} />}
+        {c.halls.some((d) => d.to) && <Item icon="truck" tone="rose" title={`${short(c.halls.reduce((x, d) => x + (d.to ? d.gpus : 0), 0))} chips are leaving`} sub={`To ${[...new Set(c.halls.flatMap((d) => a.datacenters.find((x) => x.id === d.to)?.city ?? []))].map((x) => CITIES[x].name).join(" and ")}. They work here until the new halls are ready`} />}
         {c.used > c.room && <p className="tiny muted">The power grid carries {short(c.room)} chips. What stands here already may stay.</p>}
         {!c.halls.length && <p className="small muted">{!nearby(a, true).includes(REGION[city]) ? <>Your first chips in this part of the world. {n(least)} of them bring <b className="pos">{Math.round(NEARBY * 100)}% more customers</b>.</> : "You have chips in this part of the world already."}</p>}
         {c.halls.length > 0 && <Picks value={shown} onPick={(p) => setPlan(p === shown ? null : p)} options={[
           { id: "swap", icon: "refresh", tone: "teal", label: "New chips", sub: can.swap ? "in old halls" : c.halls.some((d) => d.status === "online" && siteLoan(game, d.id) && chipIn(a, d).speed < chipChoice(game).speed) ? "first pay a loan" : "all up to date", off: !can.swap }, { id: "hall", icon: "crane", tone: "gold", label: "More halls", sub: can.hall ? `${short(c.free)} fit` : "grid is full", off: !can.hall },
-          { id: "park", icon: POWER[city].own === "sun" ? "sun" : "leaf", tone: "green", label: parkName(city), sub: c.park ? (c.park.works ? "going up" : "runs") : "room and power", off: !can.park }]} />}
+          { id: "park", icon: POWER[city].own === "sun" ? "sun" : "leaf", tone: "green", label: parkName(city), sub: c.park ? (c.park.works ? "going up" : "runs") : "room and power", off: !can.park },
+          { id: "away", icon: "truck", tone: "rose", label: "Take chips away", sub: can.away ? "sell or move them" : c.halls.some((d) => d.to) ? "on the move" : "nothing can go", off: !can.away }]} cols={2} />}
       </div>
-      {shown === "swap" ? <SwapPlan c={c} /> : shown === "hall" ? <HallPlan c={c} /> : shown === "park" ? <ParkPlan c={c} /> : null}
+      {shown === "swap" ? <SwapPlan c={c} /> : shown === "hall" ? <HallPlan c={c} /> : shown === "park" ? <ParkPlan c={c} /> : shown === "away" ? <AwayPlan c={c} /> : null}
       {sites.map((d) => <SitePay key={d.id} siteId={d.id} named={"gpus" in d ? `${n(d.gpus)} ${chipIn(a, d).name} chips` : "Power of your own"} open="it runs" until="it runs" />)}
       {owed.length > 0 && <Owed list={owed} />}
     </section>
@@ -173,6 +175,37 @@ function SwapPlan({ c }: { c: Campus }) {
         <Facts rows={[["The old chips bring", usdShort(q.back)], ["1,000 more of work costs", usdShort(each), !hall || each <= hall ? "pos" : "neg"], !!hall && ["In a new hall", usdShort(hall)]]} />
         {owed > 0 && <p className="tiny muted">{owed === 1 ? "One hall waits: pay off its" : `${owed} halls wait: pay off their`} loan first.</p>}
         <Pay cost={q.cost} weeks={q.weeks} decision={(bank) => ({ type: "swapChips", city: c.city, gpus: q.chips, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Put them in</Pay></>}
+    </div>
+  );
+}
+
+/** Fewer chips in a city: sold with halls and all, or on their way to another city. */
+function AwayPlan({ c }: { c: Campus }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, kinds = [...new Map(spareHalls(game, c.city).map((d) => [kindMark(d), chipIn(a, d)]))], [wantKind, setKind] = useState(kinds[0]?.[0] ?? "0"), mark = kinds.some(([k]) => k === wantKind) ? wantKind : kinds[0]?.[0] ?? "0";
+  const others = game.cities.filter((x) => x !== c.city && awayQuote(game, c.city, Infinity, mark, x)).sort((x, y) => Number(nearby(a, true).includes(REGION[x])) - Number(nearby(a, true).includes(REGION[y])) || POWER[x].price - POWER[y].price), [way, setWay] = useState<"sell" | "move">("sell"), [dest, setDest] = useState<CityId | null>(null), to = way === "move" ? (dest && others.includes(dest) ? dest : others[0]) : undefined;
+  const over = c.used - c.room, sizes = [25_000, 100_000, ...(over > 0 ? [over] : []), Infinity], quotes = (way === "move" && !to ? [] : sizes).flatMap((g) => awayQuote(game, c.city, g, mark, to) ?? []).filter((q, i, all) => i === all.findIndex((x) => x.chips === q.chips)).sort((x, y) => x.chips - y.chips), [size, setSize] = useState(0), [sure, setSure] = useState(false), q = quotes.find((x) => x.chips === size) ?? quotes[0];
+  const need = chipNeed(game), busy = bestModel(game) ? need.customers + need.contracts : 0, mine = ownGpus(a) + a.gpusRented, missing = q ? Math.max(0, busy - (mine - q.work)) : 0, training = a.training ? need.training : 0, now = chipChoice(game), fresh = q ? Math.ceil(q.work / now.speed / 1000) * 1000 : 0, owed = c.halls.filter((d) => d.status === "online" && !d.to && siteLoan(game, d.id));
+  useEffect(() => { setSure(false); }, [way, size, mark, to]);
+  return (
+    <div className="card"><Head icon="truck" tone="rose">Take chips away</Head>
+      <Seg<"sell" | "move"> value={way} onPick={setWay} options={[["sell", "Sell them"], ["move", "Move them"]]} />
+      {kinds.length > 1 && <Picks value={mark} onPick={setKind} options={kinds.map(([id, k]) => ({ id, label: k.name, sub: `${x1(k.speed)}× Copper` }))} />}
+      {way === "move" && others.length > 0 && <div className="ch-to">{others.map((x) => <button key={x} className={x === to ? "on" : ""} aria-pressed={x === to} onClick={() => setDest(x)}><b>{CITIES[x].name}</b><small className={power(x).tone}>{power(x).word}</small><small className="muted">Room for {short(campus(game, x).free)}</small>{!nearby(a, true).includes(REGION[x]) && <small className="pos">+{Math.round(NEARBY * 100)}% customers</small>}</button>)}</div>}
+      {!q ? <p className="small muted">{way === "move" ? "No other city of yours has room on its power grid." : "Nothing can go now."}</p> : <>
+        {quotes.length > 1 && <Picks value={q.chips} onPick={setSize} options={quotes.map((x) => ({ id: x.chips, label: `${short(x.chips)} chips`, sub: `${short(c.chips - x.chips)} stay` }))} />}
+        {way === "sell" ? <>
+          <Facts rows={[["You get, halls and all", usdShort(q.back), "pos"], ["Saves in power and care", `${usdShort(q.bill)} a week`, "pos"], ["Work you lose", `${short(q.work)} of ${short(mine)} chips`]]} />
+          {missing > 0 ? <Item icon="warning" tone="accent" title={`You need ${short(missing)} of these`} sub={`Customers and contracts use ${short(busy)} chips. Renting the ones you miss costs ${usdShort(missing * GPU_RENT_WEEK)} a week. Better: first build new ones in another city, then sell these`} />
+            : <Item icon="check" tone="green" title="You can miss them" sub={training > 0 ? `Customers and contracts use ${short(busy)} chips. Training your new model gets slower` : `Customers and contracts use ${short(busy)} chips, and enough are left`} />}
+          <button className={`btn ${sure ? "danger" : "primary"}`} onClick={() => (sure ? act({ type: "clearChips", city: c.city, gpus: q.chips, of: mark }) : setSure(true))}>{sure ? `Yes, sell ${short(q.chips)} chips` : `Sell them for ${usdShort(q.back)}`}</button>
+        </> : <>
+          <Facts rows={[["New halls and trucks", usdShort(q.cost)], ["The empty halls bring", usdShort(q.back), "pos"], ["Power and care", `${usdShort(q.bill)} → ${usdShort(q.there)} a week`, q.there <= q.bill ? "pos" : "neg"], ["Ready in", plural(q.weeks, "week")]]} />
+          <Item icon="check" tone="green" title="Nothing stands still" sub={`They work in ${CITIES[c.city].name} until the halls in ${CITIES[to!].name} are ready`} />
+          {q.kind.speed < now.speed && <p className="tiny muted">The same work with {short(fresh)} new {now.name} chips costs {usdShort(hallCost(to!, fresh, now))} there, and takes less of the grid.</p>}
+          <Pay cost={q.cost} weeks={q.weeks} decision={(bank) => ({ type: "clearChips", city: c.city, gpus: q.chips, of: mark, to: to!, ...(bank ? { bank } : {}) })}>Move them</Pay>
+        </>}
+      </>}
+      {owed.length > 0 && <p className="tiny muted">{short(owed.reduce((x, d) => x + d.gpus, 0))} chips can't go yet: pay off the loan on their halls first, below.</p>}
     </div>
   );
 }
