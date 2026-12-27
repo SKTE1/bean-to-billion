@@ -9,6 +9,7 @@ import { sideOf, winnerOf } from "./playoffs";
 import { CONTINENT, LEAGUES } from "./data/clubs";
 import { starsOf } from "./squad";
 import { myChains } from "./stores";
+import { allStores, regionOf } from "./regions";
 import { CITIES } from "./data/cities";
 import { SEGMENT_IDS } from "./data/segments";
 import { ownPrivate, waitsForYou, yourSeats } from "./boards";
@@ -310,9 +311,11 @@ function agendaOf(s: GameState): AgendaItem[] {
   if (lq) add(lq.until, "ai", lq.title, "Last week to decide", { needsYou: true, link: { kind: "ai" } });
   for (const l of labels(s)) if (l.ask) add(l.ask.until, "cart", `${l.name}: ${askText(s, l, l.ask).title.toLowerCase()}`, "Last week to decide", { needsYou: true, link: { kind: "label", labelId: l.id } });
   for (const x of myChains(s)) {
-    if (x.refit) add(done(x.refit.weeksLeft), "brush", `${x.name} looks new`, `${x.stores} stores in ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
+    if (x.refit) add(done(x.refit.weeksLeft), "brush", `${x.name} looks new`, `${allStores(x)} stores in and around ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
     if (x.opening) add(done(x.opening.weeksLeft), "cart", `${x.name} opens ${x.opening.stores === 1 ? "a store" : `${x.opening.stores} stores`}`, `In ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });
+    for (const y of x.outNew ?? []) add(done(y.weeksLeft), "cart", `${x.name} opens ${y.stores === 1 ? "a store" : `${y.stores} stores`}`, `In ${regionOf(y.region)?.name ?? "the country"}`, { link: { kind: "chain", chainId: x.id } });
   }
+  for (const [id, x] of Object.entries(s.storeGroup?.regions ?? {})) if (x.weeksLeft) add(done(x.weeksLeft), "truck", `The depot in ${regionOf(id)?.name ?? "a region"} is ready`, "Your stores can go there", { link: { kind: "stores" } });
   for (const x of Object.values(s.hotels ?? {})) if (x.works) add(done(x.works.weeksLeft), "hotel", x.status === "building" ? `${x.name} opens` : `${x.name}: ${x.works.what.toLowerCase()} ready`, `Building work in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "hotel", hotelId: x.id } });
   for (const x of Object.values(s.buildings ?? {})) {
     if (x.works) add(done(x.works.weeksLeft), "building", x.works.kind === "build" ? `${x.name} is ready` : `${x.name} is renovated`, x.works.kind === "build" ? `The new ${x.kind === "retail" ? "building" : KINDS[x.kind].label.toLowerCase()} in ${CITIES[x.city].name} can take tenants.` : `The renovation in ${CITIES[x.city].name} is finished.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "building", buildingId: x.id } });
@@ -651,8 +654,8 @@ function placesOf(s: GameState, week: number): PlaceWeek[] {
     if (!l) continue;
     const k = l.k;
     out.push({ kind: "chain", id: x.id, name: x.name, where: CITIES[x.city].name, city: x.city, revenue: k.sales, profit: l.v, before: l.before, record: l.record, link: { kind: "chain", chainId: x.id },
-      why: x.look < 0.45 ? "The stores look old" : x.liked < 0.42 ? "People go to other stores" : x.liked > 0.75 ? "People love these stores" : `${x.stores} stores, ${Math.round((k.profit / Math.max(1, k.sales)) * 100)}% of sales is profit`,
-      facts: [{ label: "sales", value: usd(k.sales) }, { label: "stores", value: String(x.stores) }, { label: "of sales kept", value: `${((k.profit / Math.max(1, k.sales)) * 100).toFixed(1)}%` }, { label: "own brand", value: `${Math.round(x.ownBrand * 100)}%` }] });
+      why: x.look < 0.45 ? "The stores look old" : x.liked < 0.42 ? "People go to other stores" : x.liked > 0.75 ? "People love these stores" : `${allStores(x)} stores, ${Math.round((k.profit / Math.max(1, k.sales)) * 100)}% of sales is profit`,
+      facts: [{ label: "sales", value: usd(k.sales) }, { label: "stores", value: String(allStores(x)) }, { label: "of sales kept", value: `${((k.profit / Math.max(1, k.sales)) * 100).toFixed(1)}%` }, { label: "own brand", value: `${Math.round(x.ownBrand * 100)}%` }] });
   }
   for (const x of Object.values(s.buildings ?? {})) {
     const l = line(x.history, (h) => h.noi);

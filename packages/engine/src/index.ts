@@ -54,6 +54,7 @@ export * from "./upkeep";
 export * from "./sisters";
 export * from "./stores";
 export * from "./labels";
+export * from "./regions";
 export * from "./chainlife";
 export * from "./moments";
 export * from "./aiasks";

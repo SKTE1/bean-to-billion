@@ -21,7 +21,6 @@ export function WeekReportSheet() {
   if (!report) return null;
   const d = report.digest;
   if (d?.finals?.length && seen !== report.week && !game.gameOver) return <Finals days={d.finals} onDone={() => setSeen(report.week)} />;
-  // The exchange only matters to someone who can join in: shares of your own, or a small chain.
   const market = d?.market && (d.market.own.length > 0 || d.market.you || report.shops.length >= 3) ? d.market : null;
   return (
     <div className="sheet-backdrop" onClick={close}>

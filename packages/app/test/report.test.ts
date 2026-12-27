@@ -23,9 +23,10 @@ describe("week report", () => {
   it("prints every story once, with a drawing, and tells how the shares did", () => {
     let game = newGame({ seed: 8, startCity: "lisbon", playerName: "T", companyName: "C" }), stories = 0, weeks = 0;
     for (let i = 0; i < 40; i++) {
-      const r = resolveWeek(game, []), { market, lead, yours, others } = edition(r.report), all = printed(r.report);
+      const r = resolveWeek(game, []), { market, lead, ...parts } = edition(r.report), all = printed(r.report);
       game = r.state;
-      const page = [...(lead ? [lead] : []), ...yours, ...others], heads = page.map((s) => s.headline);
+      expect(parts.pair.length % 2).toBe(0);
+      const page = [...(lead ? [lead] : []), ...Object.values(parts).flat()], heads = page.map((s) => s.headline);
       expect(new Set(heads).size).toBe(heads.length);
       expect(new Set([...heads, ...(market ? [market.headline] : [])])).toEqual(new Set(all.map((s) => s.headline)));
       for (const s of page) { const x = subject(game, s); expect(Object.keys(PAPER_HUE)).toContain(x.picture); expect(x.label).toBeTruthy(); }

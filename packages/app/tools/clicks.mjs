@@ -44,6 +44,8 @@ try {
     add("restaurant", "restaurantId", oneEach(s.restaurants)); add("hotel", "hotelId", oneEach(s.hotels)); add("building", "buildingId", oneEach(s.buildings));
     add("label", "labelId", s.storeGroup?.labels ?? []); if (s.storeGroup) out.push({ kind: "newLabel" });
     const ch = Object.values(s.chains ?? {}); add("chain", "chainId", [ch.find((x) => x.since !== undefined), ch.find((x) => x.since === undefined && s.cities.includes(x.city))]);
+    // Regions that are open, and some that are not.
+    if (s.storeGroup) { const ids = Object.keys(s.storeGroup.regions ?? {}); add("region", "regionId", [...ids.slice(0, 2), ...["lisbon:porto", "brussels:antwerp", "osaka:tokyo", "sydney:perth"].filter((x) => !ids.includes(x)).slice(0, 2)].map((id) => ({ id }))); }
     const cl = Object.values(s.clubs ?? {}); add("club", "clubId", [cl.find((x) => x.since !== undefined), cl.find((x) => x.since === undefined && s.cities.includes(x.city))]);
     // For sale: a loose hotel, one out of a package, and a package of each kind.
     add("hotelListing", "listingId", [false, true].map((pack) => flat(s.brokers?.hotels).find((x) => !!x.pack === pack))); add("buildingListing", "listingId", [false, true].map((pack) => flat(s.property?.listings).find((x) => !!x.pack === pack)));

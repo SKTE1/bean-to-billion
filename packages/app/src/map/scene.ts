@@ -175,7 +175,7 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "dining": return site("dining", hq);
     case "property": return site("property", hq);
     case "hotels": return site("hotels", hq);
-    case "stores": case "label": case "newLabel": return site("stores", hq);
+    case "stores": case "region": case "label": case "newLabel": return site("stores", hq);
     case "sports": return place.at ? { key: `arena:${place.at.sport}`, city: place.at.city, at: { lot: stadiumOf(place.at.city, place.at.sport)! } } : site("sports", hq);
     case "club": { const c = game.clubs?.[place.clubId]; return lot(c?.since === undefined ? `arena:${c?.sport}` : c.id, c) ?? site("sports", hq); }
     case "chain": return lot(place.chainId, game.chains?.[place.chainId]?.since !== undefined ? game.chains[place.chainId] : undefined) ?? site("stores", hq);

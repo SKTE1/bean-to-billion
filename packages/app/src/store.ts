@@ -25,7 +25,8 @@ export type Place =
   | { kind: "property" }
   | { kind: "hotels" }
   | { kind: "hotel"; hotelId: string }
-  | { kind: "stores" }
+  | { kind: "stores"; tab?: "regions"; /** The city on the map of the regions. */ city?: CityId }
+  | { kind: "region"; regionId: string }
   | { kind: "sports"; /** Only the clubs that play in this stadium. */ at?: { city: CityId; sport: SportId } }
   | { kind: "club"; clubId: string; /** Open it at the stadium. */ ground?: true }
   | { kind: "chain"; chainId: string }

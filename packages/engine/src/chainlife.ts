@@ -4,6 +4,7 @@ import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { groupMoney } from "./groupCash";
 import { CHAIN_KINDS, OPEN_WEEKS, chainRefitCost, chainWeek, chains, openCost, roomFor, takenOver, type ChainKind, type StoreChain, type StoreGroup } from "./stores";
+import { allStores } from "./regions";
 import { clamp, fmtM } from "./sisters";
 import type { Dilemma } from "./moments";
 import type { Say } from "./features";
@@ -68,7 +69,7 @@ export function servicesDo(s: GameState, c: Pick<StoreChain, "city" | "kind" | "
   }
   return out;
 }
-export const serviceCost = (c: StoreChain, id: ServiceId): Cents => cents(SERVICES[id].start * CITIES[c.city].constructionIndex) * c.stores;
+export const serviceCost = (c: StoreChain, id: ServiceId): Cents => cents(SERVICES[id].start * CITIES[c.city].constructionIndex) * allStores(c);
 /** What a service adds a week after tax once people are used to it, or what stopping one costs. */
 export function serviceGain(s: GameState, c: StoreChain, id: ServiceId): Cents {
   const now = c.services ?? [], has = now.includes(id), without = now.filter((x) => x !== id), withIt = [...without, id], add = servicesDo(s, c, withIt).liked - servicesDo(s, c, without).liked, tax = 1 - CITIES[c.city].corporateTax;

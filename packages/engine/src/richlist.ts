@@ -67,7 +67,7 @@ export function richView(s: GameState) {
   return { worth, rank, was, best: s.rich?.best ?? null, full, above, gap: above ? Math.max(0, above.worth - worth) : 0 };
 }
 
-const usd = (c: Cents) => { const d = c / 100; return d >= 1e9 ? `$${(d / 1e9).toFixed(1).replace(".0", "")} billion` : `$${Math.round(d / 1e6)} million`; };
+const usd = (c: Cents) => { const d = c / 100; return d >= 1e12 ? `$${(d / 1e12).toFixed(1).replace(".0", "")} trillion` : d >= 1e9 ? `$${(d / 1e9).toFixed(1).replace(".0", "")} billion` : `$${Math.round(d / 1e6)} million`; };
 
 /** Once a month the paper prints the new list. */
 export function tickRich(s: GameState, say: Say): void {

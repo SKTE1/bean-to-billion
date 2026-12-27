@@ -162,14 +162,14 @@ export function runOwnListing(s: GameState, say: Say): void {
   const before = L.price;
   if (s.week % 13 === L.reportsAt && s.week > L.listedWeek) {
     const q = profitOfWeeks(s, -13);
-    const surprise = L.expectedQ > 0 ? q / L.expectedQ - 1 : q > 0 ? 0.2 : -0.2;
+    const expected = L.expectedQ, surprise = L.expectedQ > 0 ? q / L.expectedQ - 1 : q > 0 ? 0.2 : -0.2;
     L.sentiment = clamp(L.sentiment + clamp(surprise, -0.3, 0.3) * 0.8, -0.35, 0.35);
     L.lastQ = q; L.surprise = surprise; L.reported = s.week;
     L.expectedQ = Math.max(1, Math.round(Math.max(q, 0) * 1.02));
     const beat = surprise > 0.02, miss = surprise < -0.02;
     say(`📊 ${co.name} ${beat ? "beats" : miss ? "misses" : "meets"} expectations: ${fmt(q)} profit this quarter.`, beat ? "good" : miss ? "bad" : "neutral", {
       headline: beat ? `${co.name} beats the forecast` : miss ? `${co.name} falls short of the forecast` : `${co.name} delivers as expected`,
-      body: `Profit this quarter: ${fmt(q)}, ${surprise >= 0 ? "above" : "below"} what the market expected by ${pct(Math.abs(surprise))}. The share ${beat ? "should rise" : miss ? "will feel it" : "holds steady"}.`,
+      body: `${Math.abs(surprise) > 1 ? `Profit this quarter: ${fmt(q)}. The market expected ${expected > 100_00 ? fmt(expected) : "nothing"}` : `Profit this quarter: ${fmt(q)}, ${surprise >= 0 ? "above" : "below"} what the market expected by ${pct(Math.abs(surprise))}`}. The share ${beat ? "should rise" : miss ? "will feel it" : "holds steady"}.`,
       company: co.name, logo: { icon: "☕", color: "#c8873a" }, tag: L.ticker, badge: "you", kind: "market", section: "markets", importance: 50,
     });
   }

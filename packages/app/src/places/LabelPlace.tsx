@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   CEO_STYLES, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, LOCAL_COST, MOST_LOCAL, askCityCost, askText, branchGain, branchIn, branches, ceoAdapts, ceoChoices, ceoChooses, ceoPlan, chainWorth, changeCost, changeCostIn, cityYears, differs, openingCostIn, storesInAYear, styleIn, convertCost, convertGain, firstStoreRange, firstStyle, fitOf, gripLoss,
-  groupMoney, labelFor, labelOf, myChains, opinions, roomFor, storeCost, storesOf, waveOf, type Cents, type Ceo, type CeoStyle, type ChainKind, type CityId, type Dim, type Formula, type Opinion, type Pace, type StoreChain, type StoreLabel,
+  groupMoney, labelFor, labelOf, myChains, opinions, outside, roomFor, storeCost, storesOf, waveOf, type Cents, type Ceo, type CeoStyle, type ChainKind, type CityId, type Dim, type Formula, type Opinion, type Pace, type StoreChain, type StoreLabel,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Toggle } from "../components/ShopCards";
@@ -195,14 +195,14 @@ export function Convert({ l, c }: { l: StoreLabel; c: StoreChain }) {
 /** One part of a style in a few words. */
 const says = (d: Dim, id: string) => { const x = FORMULA[d].options.find((o) => o.id === id)!.label.toLowerCase(); return d === "price" ? `${x} prices` : d === "feel" ? `a ${x} look` : x; };
 function CitiesTab({ l }: { l: StoreLabel }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), money = groupMoney(game), chooses = ceoChooses(l);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), money = groupMoney(game), chooses = ceoChooses(l);
   const rows = game.cities.map((city) => { const c = branchIn(game, l, city), known = !!l.ceo || l.asked?.includes(city) || (c?.opened !== undefined && game.week - c.opened >= 4); return { city, c, known, back: cityYears(game, l, city), fit: fitOf(game, l.kind, city, firstStyle(game, l, city)) }; }).sort((a, b) => (b.c?.stores ?? 0) - (a.c?.stores ?? 0) || Number(!!b.c) - Number(!!a.c) || Number(b.known) - Number(a.known) || (a.known && b.known ? a.back - b.back : 0));
   return (
     <section className="stack">
       {l.ceo && <div className="card lines"><Item icon="suit" tone="blue" title={`${l.ceo.name.split(" ")[0]} chooses the cities`} sub={chooses ? "Every city where a store pays itself back in 5 years" : "Now only the cities you switch on"}><Toggle on={chooses} onChange={(free) => act({ type: "setLabel", labelId: l.id, free })} /></Item></div>}
       <div className="card lines">{rows.map(({ city, c, known, fit, back }) => { const [word, tone] = match(fit), k = c?.history.at(-1), on = l.cities.includes(city), room = c ? roomFor(c).most : 0, other = differs(l, city), cost = openingCostIn(game, l, city); return (
         <Item key={city} pic={<span className="st-flag" aria-hidden>{CITIES[city].flag}</span>} title={CITIES[city].name}
-          sub={<>{c && c.stores > 0 ? <>{c.stores} of {room} stores · </> : null}{known ? <span className={tone}>{word}</span> : <span>Will it fit?</span>}
+          sub={<>{c && c.stores > 0 ? <>{c.stores} of {room} stores{outside(c) > 0 && `, ${outside(c)} outside`} · </> : null}{known ? <span className={tone}>{word}</span> : <span>Will it fit?</span>}
             {c && other.length > 0 && <small className="st-diff">Different here: {other.map((d) => says(d, styleIn(l, city)[d])).join(", ")}</small>}
             {!c && known && <small className={`st-diff ${back <= 5 ? "pos" : "warn-text"}`}>{back > 20 ? "Would not pay itself back" : `A store is ${yearsBack(back)}`}</small>}
             {c?.opening && <Works word={c.stores ? `${c.opening.stores} more` : "Opens"} weeksLeft={c.opening.weeksLeft} />}</>}
@@ -210,6 +210,7 @@ function CitiesTab({ l }: { l: StoreLabel }) {
           {!known && !c && <button className="btn small ghost" disabled={askCityCost(city) > money} onClick={() => act({ type: "askCity", labelId: l.id, city })}>Ask for {usdShort(askCityCost(city))}</button>}
           {l.ceo ? !chooses && <Toggle on={on} onChange={() => act({ type: "setLabel", labelId: l.id, city })} />
             : !c && known && <button className="btn small" disabled={cost > money} onClick={() => act({ type: "openLabel", labelId: l.id, city, n: 1 })}>Open for {usdShort(cost)}</button>}</Item>); })}</div>
+      <div className="card lines"><Item icon="truck" tone="teal" title="The rest of the country" sub="With a depot your stores grow on outside the city" onClick={() => open({ kind: "stores", tab: "regions" })} /></div>
       <p className="tiny muted">The first store in a new city costs double: a warehouse comes with it.{l.ceo ? "" : " Asking shoppers tells you if your store fits a city before you build there."}</p>
     </section>
   );

@@ -1,5 +1,6 @@
 import { ClubPlace } from "../places/ClubPlace";
 import { SportsPlace } from "../places/SportsPlace";
+import { RegionPlace } from "../places/RegionPlace";
 import { ChainPlace, StoresPlace } from "../places/StoresPlace";
 import { LabelPlace, NewLabelPlace } from "../places/LabelPlace";
 import { HotelListingPlace, PackagePlace } from "../places/ForSale";
@@ -131,7 +132,8 @@ function PlaceView({ place }: { place: Place }) {
     case "hotelListing": return <HotelListingPlace listingId={place.listingId} />;
     case "sports": return <SportsPlace key={place.at ? `${place.at.city}${place.at.sport}` : "all"} at={place.at} />;
     case "club": return <ClubPlace clubId={place.clubId} ground={place.ground} />;
-    case "stores": return <StoresPlace />;
+    case "stores": return <StoresPlace key={place.tab ?? ""} start={place.tab} city={place.city} />;
+    case "region": return <RegionPlace key={place.regionId} regionId={place.regionId} />;
     case "chain": return <ChainPlace chainId={place.chainId} />;
     case "label": return <LabelPlace key={place.labelId} labelId={place.labelId} />;
     case "newLabel": return <NewLabelPlace />;

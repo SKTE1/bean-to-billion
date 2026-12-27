@@ -23,3 +23,20 @@ button.card.st-own { position: relative; display: flex; flex-direction: column; 
 /* What your stores offer next to their goods, and what goes on in a chain now. */
 .lines > .st-extra { padding: 0; } .st-extra > .line { width: 100%; padding: 11px 0; } .lines > .st-extra.on { margin: 0 -8px; padding: 0 8px; border-top-color: transparent; border-radius: 14px; background: color-mix(in srgb, var(--pos) 9%, transparent); } .st-extra-more { display: flex; flex-direction: column; gap: 10px; padding: 0 0 13px; } .st-extra-more p { margin: 0; }
 .st-now span { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 14px; background: var(--surface-2); font-size: 14px; font-weight: 700; } .st-now small { color: var(--muted); font-weight: 500; }
+
+/* The rest of the country */
+.rg-map { position: relative; margin: 0 -14px; aspect-ratio: 340 / 230; overflow: hidden; background: color-mix(in srgb, var(--sky) 62%, var(--surface)); }
+.rg-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .rg-map path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rg-coast { stroke: color-mix(in srgb, var(--butter) 38%, var(--surface)); stroke-width: 112; } .rg-land { stroke: #cfe0b4; stroke-width: 100; } :root[data-theme="dark"] .rg-land { stroke: #31483f; } :root[data-theme="dark"] .rg-coast { stroke: #465047; }
+.rg-map .rg-road { stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: 2.5; stroke-dasharray: 1 7; } .rg-map .rg-road.on { stroke: var(--surface); stroke-width: 5; stroke-dasharray: none; }
+.rg-city { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; line-height: 1; background: var(--surface); box-shadow: var(--lift); }
+.rg-hub { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.rg-hub > i { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); background: var(--surface); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 24%, transparent), var(--shadow); }
+.rg-hub.on > i { color: var(--teal); box-shadow: var(--shadow); background: radial-gradient(circle, var(--surface) 15.5px, transparent 16px), conic-gradient(var(--teal) var(--part), color-mix(in srgb, var(--teal) 24%, var(--surface)) 0); }
+.rg-hub.here > i { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rg-hub > span { position: absolute; top: 25px; left: -60px; width: 120px; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; } .rg-hub.top > span { top: auto; bottom: 25px; }
+.rg-hub b { font: 750 13.5px/1.2 var(--round); } .rg-hub small { font-size: 12px; color: color-mix(in srgb, var(--text) 78%, transparent); font-variant-numeric: tabular-nums; } .rg-hub:disabled { opacity: 1; }
+.card > .rg-map:first-child { margin-top: -14px; border-radius: 18px 18px 0 0; } .card > .rg-map:last-child { margin-bottom: -14px; border-radius: 18px; }
+.rg-dot { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff; --ico-soft: rgba(255, 255, 255, .3); }
+.rg-chain { display: flex; flex-direction: column; } .rg-chain > .works, .rg-chain > small { padding-bottom: 11px; }
+.rg-out { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 12px; padding: 0 0 12px; } .rg-out > .btn { grid-column: 2; grid-row: 1 / 3; }
