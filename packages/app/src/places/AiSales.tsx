@@ -72,7 +72,7 @@ function More({ x, open, go }: { x: SellMore; open: (p: Part) => void; go: (tab:
   const game = useApp((s) => s.game)!, m = bestModel(game)!, up = (g: number) => `+${usdShort(g)}`, note = "a week";
   if (x.id === "chips") return <Item icon="server" tone="blue" title="More chips" sub={`Customers wait: ${n(x.chips!)} chips short`} right={up(x.gain)} note={note} onClick={() => go("compute")} />;
   if (x.id === "app") return <Item icon="phone" tone="violet" title="An app for everybody" sub={`With ${short(x.chips!)} chips that are free now`} right={up(x.gain)} note={note} onClick={() => open("app")} />;
-  if (x.id === "appChips") return <Item icon="phone" tone="violet" title="More chips for your app" sub={`More people want in: ${short(x.chips!)} chips short`} right={up(x.gain)} note={note} onClick={() => open("app")} />;
+  if (x.id === "appChips") return <Item icon="phone" tone="violet" title="More chips for your app" sub={`It is full. With ${short(x.chips!)} more chips`} right={up(x.gain)} note={note} onClick={() => open("app")} />;
   if (x.id === "job") return <Item icon={x.job!.icon} tone={x.job!.tone} title={`Teach it to ${x.job!.label.toLowerCase()}`} sub={`At score ${x.job!.need}: you have ${m.score.toFixed(1)}`} right={up(x.gain)} note="in time" onClick={() => open("world")} />;
   return <Item icon="ai" tone="violet" title="A better model" sub="Three points more" right={up(x.gain)} note={note} onClick={() => go("model")} />;
 }
@@ -93,7 +93,7 @@ function World() {
       <ol className="ai-jobs">
         <li className="can"><IconTile name="mail" tone="green" size={36} /><span className="grow"><b>Talk and write</b><small className="muted">{pct(apiShare(game))} of {usdShort(aiMarket(game))} a week</small></span><b>{usdShort(w.basic)}</b></li>
         {jobs.map(({ job, can, open, world, share, demand }) => <li key={job.id} className={can ? "can" : job.id === next ? "next" : "far"}><IconTile name={job.icon} tone={can || job.id === next ? job.tone : "muted"} size={36} />
-          <span className="grow"><b>{job.label}</b><small className="muted">{can ? world < job.world / 20 ? `Brand new: grows to ${usdShort(job.world)} a week` : `${pct(share)} of ${usdShort(world)} a week, growing to ${usdShort(job.world)}` : open ? `Others can do it: ${usdShort(world)} a week now` : job.text}</small></span>
+          <span className="grow"><b>{job.label}</b><small className="muted">{can ? world < job.world / 20 ? `Brand new: grows to ${usdShort(job.world)} a week` : `${pct(share)} of ${usdShort(world)}, grows to ${usdShort(job.world)}` : open ? `Others can: ${usdShort(world)} a week now` : job.text}</small></span>
           {can ? <b>{usdShort(demand)}</b> : <span className="ai-need"><Icon name={open ? "warning" : "lock"} size={13} />{job.need}</span>}</li>)}
       </ol>
       <p className="tiny muted">The number is the score your model needs. {m ? `You have ${m.score.toFixed(1)}.` : ""} {AI_JOBS.length - jobs.filter((j) => j.can).length} steps to go.</p>

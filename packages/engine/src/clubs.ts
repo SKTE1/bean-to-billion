@@ -495,8 +495,8 @@ function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
   let budget = Math.min(year - spent + (c.runs && c.myBudget ? B.gift * Y : 0), groupMoney(s) * 0.3);
   const pays = (cost: Cents) => cost <= budget && groupMoney(s) > cost;
   const room = () => (y.cap / WAGE_CAP) * B.share - wagesYear(c), need = needs(c), many = (line: number) => c.squad!.filter((p) => p.line === line).length, loss = (p: Player) => ideal(c, c.squad!) - ideal(c, c.squad!.filter((x) => x !== p)), sell = (p: Player) => { budget += sellPrice(c, p); letGo(s, e, c, p.id, say, b.name); };
-  // Nobody goes from a line that has nobody to spare.
-  const mayGo = () => c.squad!.filter((p) => !p.keep && many(p.line) > need[p.line]!), few = () => c.squad!.length <= need.reduce((a, x) => a + x, 0) + 4;
+  // Nobody goes from a line that has nobody to spare, or in the year after the chair bought them.
+  const mayGo = () => c.squad!.filter((p) => !p.keep && (p.mine || !p.paid || s.week - p.since >= 52) && many(p.line) > need[p.line]!), few = () => c.squad!.length <= need.reduce((a, x) => a + x, 0) + 4;
   if (c.runs) {
     // Too much in wages: who is missed least for the money goes first, up to three a month. A saver also sells players at their best price.
     for (let i = 0; i < 3 && !few() && room() < (c.budget === "big" ? 0 : -0.03) * y.cap; i++) { const all = mayGo(), rich = all.filter((x) => many(x.line) > need[x.line]! + 1), p = (rich.length ? rich : all).sort((x, z) => (loss(x) + 0.05) / x.wage - (loss(z) + 0.05) / z.wage)[0]; if (!p) break; sell(p); }

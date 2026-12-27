@@ -304,7 +304,7 @@ Sales double, profit after two years is about 30% higher. In the first year prof
 
 **Lab worth**: rent for training counts for half a year after it ended. Without that the same lab went from $10B to $23B in the week a training stopped.
 
-**Clubs left alone or run by the chair**, two clubs, three years: with the chair the wages end at 109 and 87% of the limit (left alone 142 and 130%), with the same places in the table. The two together make $0.6M a week with the chair and lose $1.0M when nobody looks after the wages.
+**Clubs left alone or run by the chair**, two clubs, three years: with the chair the wages end at 107 and 85% of the limit (left alone 142 and 130%). The big club stays first either way; the small one ends between 4th and 7th with the chair, and between 2nd and 5th when nobody minds the money. The chair does not sell a player they bought within a year. The two together make $0.6M a week with the chair and lose $1.0M when nobody looks after the wages.
 
 **The board representative sells**, 60 weeks in a large group with 83 startups: worth of the group $36.87B when they decide, $37.01B when every buyer waits for an answer that never comes. So it saves work, and does not make you richer.
 
