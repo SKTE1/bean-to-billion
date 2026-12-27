@@ -13,6 +13,8 @@ import { covenantLimit, leverageRatio } from "./credit";
 import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
 import { askText, labels } from "./labels";
+import { storeMoment } from "./chainlife";
+import { labMoment } from "./aiasks";
 import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
 import { waitsForYou } from "./boards";
 import { listingWaits } from "./startups";
@@ -88,6 +90,9 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (x) out.push({ id: "shelves", priority: "urgent", icon: "🛒", title: n > 1 ? `Too little coffee for ${n} supermarkets` : `Half-empty shelves at ${SUPERMARKETS[x.cities[0]!].name}`, text: `${n > 1 ? "The first stop" : "They stop"} in ${x.weeks} week${x.weeks === 1 ? "" : "s"}. ${bigger ? "A bigger roastery can fill them." : "Your roastery is full: keep the ones that pay best."}`, link: { kind: "office", dept: "supply" } });
   }
   // Something came up at a chain of your own.
+  const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
+  if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });
+  if (lq) out.push({ id: `lab:${s.ai!.ask!.week}`, priority: "urgent", icon: "🤖", title: lq.title, text: `${lq.text} ${within(lq.until, s.ai!.scientist?.name)}`, link: { kind: "ai" } });
   for (const l of labels(s)) if (l.ask) { const t = askText(s, l, l.ask), left = l.ask.until - s.week; out.push({ id: `ask:${l.id}`, priority: "urgent", icon: "🛍️", title: `${l.name}: ${t.title}`, text: `${t.text} ${left <= 1 ? "Decide this week" : `Decide within ${left} weeks`}${l.ceo ? ", or your CEO does." : "."}`, link: { kind: "label", labelId: l.id } }); }
   // Someone wants to buy one of your companies: the page of that company has the buttons.
   for (const k of GROUP_KINDS) {

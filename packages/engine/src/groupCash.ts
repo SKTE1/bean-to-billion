@@ -133,7 +133,7 @@ type Unpaid =
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "returnPlayer" | "setClub" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
-  | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setLabel" | "fireCeo" | "stopLabel" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
+  | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setLabel" | "dropService" | "setStorePlan" | "fireCeo" | "stopLabel" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
   | "setFranchise" | "setHotel" | "setHours" | "setInsurance" | "setListing" | "setMarketing" | "setMenuItem" | "setMonument" | "setPolicy" | "setPrice" | "setRestaurant" | "setStartupsAutoVote" | "setTemplate" | "startTraining" | "takeLoan"
   | "takeMortgage" | "tidyUp" | "tradeShares";
 
@@ -146,9 +146,9 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "openRestaurant": return s.dining?.companyId;
     case "buyLand": case "develop": case "buyBuilding": case "buyPremises": case "renovate": return s.property?.companyId;
     case "buyHotel": case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;
-    case "buildDatacenter": case "startApp": return s.ai?.companyId;
+    case "buildDatacenter": case "startApp": case "answerLab": return s.ai?.companyId;
     case "buyClub": case "buildClub": case "signPlayer": case "hireChair": return s.sportGroup?.companyId;
-    case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": case "startLabel": case "setFormula": case "openLabel": case "askCity": case "hireCeo": case "answerLabel": case "convertChain": return s.storeGroup?.companyId;
+    case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": case "startLabel": case "setFormula": case "openLabel": case "askCity": case "hireCeo": case "answerLabel": case "convertChain": case "answerStores": case "addService": return s.storeGroup?.companyId;
     case "hireCare": case "fireCare": return (d.of === "hotels" ? s.hotelGroup : s.property)?.companyId;
     default: d.type satisfies Unpaid; return undefined;
   }

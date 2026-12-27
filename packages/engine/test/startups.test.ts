@@ -130,10 +130,10 @@ describe("startup hub", () => {
     const live = s.startups[st.id]!;
     const k = stakeIn(live, "holding");
     const co = s.entities[s.mainCompanyId]!, before = co.ledger.cash, paid = co.ledger.investments;
-    const taxOf = (gross: number) => taxOnGain(structuredClone(co), gross - paid), owed = [taxOf(1_000_000_000 * k * 1.2), taxOf(1_000_000_000 * k * 1.3)];
+    const taxOf = (gross: number) => taxOnGain(structuredClone(co), gross - paid), owed = [taxOf(1_000_000_000 * k * 1.05), taxOf(1_000_000_000 * k * 1.075)];
     exitStartup(s, live, "sold", 1_000_000_000, () => {});
-    // Early (seed) +20%, 10%+ stake +10% → but stake before the round closes is below 10%.
-    const bonus = 0.2 + (k >= 0.1 ? 0.1 : 0);
+    // Early (seed) +5%, 10%+ stake +2.5% → but stake before the round closes is below 10%.
+    const bonus = 0.05 + (k >= 0.1 ? 0.025 : 0);
     // The profit tax goes off at once, so the money that is left is really yours.
     const tax = owed[k >= 0.1 ? 1 : 0]!;
     expect(tax).toBeGreaterThan(0);

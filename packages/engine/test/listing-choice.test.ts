@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  LISTING_WEEKS, applyInstant, groupMoney, inboxItems, listingChoices, listingSells, listingWaits, listedSeats, moneyRows, netWorth, newGame, post, resolveWeek, runStartups, stakeIn, startupStakes, yourShares, yourStake,
+  LISTING_WEEKS, applyInstant, exitBonus, groupMoney, inboxItems, listingChoices, listingSells, listingWaits, listedSeats, moneyRows, netWorth, newGame, post, resolveWeek, runStartups, stakeIn, startupStakes, yourShares, yourStake,
   type GameState, type Startup,
 } from "../src";
 
@@ -48,7 +48,7 @@ describe("a startup of yours goes to the exchange", () => {
     expect(none!.cash).toBe(0);
     expect(half!.worth).toBeCloseTo(st.listing!.value * PART * 0.5, -3);
     // Shares you keep get no bonus: that is only for what you sell.
-    expect(all!.cash + 0).toBeGreaterThan(none!.worth * 0.9);
+    expect(all!.cash).toBeGreaterThan(none!.worth * 0.8);
     const chosen = applyInstant(s, [{ type: "setListing", startupId: id, sell: 0.5 }]);
     expect(chosen.warnings).toEqual([]);
     expect(listingWaits(chosen.state, chosen.state.startups[id]!)).toBe(false);
@@ -59,7 +59,8 @@ describe("a startup of yours goes to the exchange", () => {
   it("sells everything when you say nothing", () => {
     const { s, id } = announced(), before = s.startups[id]!, want = listingChoices(s, before)[0]!, after = until(s, id), st = after.startups[id]!;
     expect(st.exit!.kept).toBeUndefined();
-    expect(st.exit!.yours).toBe(Math.round(before.listing!.value * stakeIn(before, s.holdingId) * 1.4));
+    expect(st.exit!.yours).toBe(Math.round(before.listing!.value * stakeIn(before, s.holdingId) * (1 + exitBonus(s, before))));
+    expect(exitBonus(s, before)).toBeCloseTo(0.1, 5);
     const row = after.money!.weeks.flatMap((w) => moneyRows(w)).find((r) => r.text.includes("your shares were sold"))!;
     expect(Math.abs(row.amount - want.cash)).toBeLessThan(want.cash * 0.02);
     for (const c of Object.values(after.exchange!.companies)) expect(yourShares(after, c)).toBe(0);
