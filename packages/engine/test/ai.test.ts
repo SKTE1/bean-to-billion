@@ -215,7 +215,7 @@ describe("a very big lab", () => {
     const top = big(); top.ai!.models.push({ ...top.ai!.models[8]!, id: "x", score: 112 }); top.ai!.researchPoints = 40;
     const wait = nextModel(top)!;
     expect(wait.waits).toBe("ideas");
-    expect(wait.bigger).toBeUndefined();
+    expect(wait.bigger).toMatchObject({ size: "colossal", chips: 500_000 });
     expect(wait.weeks).toBeGreaterThan(0);
     const later = structuredClone(top); later.ai!.researchPoints += wait.weeks! * researchPerWeek(later.ai!);
     expect(nextModel(later)!.waits).not.toBe("ideas");

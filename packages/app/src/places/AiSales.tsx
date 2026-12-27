@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
   AI_JOBS, APP_COST, APP_PRICES, APP_PUSH, APP_WEEKS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT, WORK, WORK_PRICES,
-  aiMarket, aiWeek, appAhead, appRoom, apiShare, bestModel, bidChance, bidsFor, boostStrength, busyPeople, chiefRents, groupMoney, isBuilding, jobsNow, kindOf, labBooks, moodsOf, revenuePerGpu, sublets, subletChips, wary, waysToSell, weekToDate, workBlocked, worksOut,
+  aiMarket, aiWeek, appAhead, appRoom, apiShare, bestModel, bidChance, bidsFor, boostStrength, busyPeople, chiefRents, groupMoney, isBuilding, jobsNow, kindOf, labBooks, ownChip, moodsOf, revenuePerGpu, sublets, subletChips, wary, waysToSell, weekToDate, workBlocked, worksOut,
   type AppPrice, type AppPush, type EnterpriseDeal, type GameState, type SellMore, type WorkKind, type WorkPrice,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -39,10 +39,10 @@ function AllSales({ open, go }: { open: (p: Part) => void; go: (tab: LabTab) => 
     { id: "world", icon: "world", tone: "green", color: "var(--s-world)", name: "Customers worldwide", now: b.customers, sub: away ? <span className="neg">You turn customers away</span> : `${jobsNow(game).filter((j) => j.can).length ? `Your AI can do ${plural(1 + jobsNow(game).filter((j) => j.can).length, "thing")}` : `${pct(apiShare(game))} of the market`}`, on: () => open("world") },
     { id: "app", icon: "phone", tone: "violet", color: "var(--s-app)", name: app ? app.name : "An app for everybody", now: b.app, sub: !app ? "You have none yet" : app.ready ? <Works word="Building" weeksLeft={app.ready} /> : `${people(app.users)} people use it`, on: () => open("app") },
     { id: "work", icon: "handshake", tone: "gold", color: "var(--s-work)", name: "Work for companies", now: b.contracts + b.projects, sub: offers ? <span className="pos">{plural(offers, "new offer")}</span> : active ? plural(active, "contract") : "They come when your model is good", on: () => open("work") },
-    { id: "chips", icon: "server", tone: "blue", color: "var(--s-chips)", name: "Chips rented out", now: b.sublet, sub: out ? `${n(out)} chips you don't need now` : sublets(a) ? "All your chips are busy" : "Switched off", on: () => go("compute") },
+    { id: "chips", icon: "server", tone: "blue", color: "var(--s-chips)", name: b.chips ? "Chips sold and rented out" : "Chips rented out", now: b.sublet + b.chips, sub: b.chips ? `${ownChip(a)?.name ?? "Your chip"} brings ${usdShort(b.chips)}, making it paid` : out ? `${n(out)} chips you don't need now` : sublets(a) ? "All your chips are busy" : "Switched off", on: () => go("compute") },
     { id: "own", icon: "cup", tone: "rose", color: "var(--s-own)", name: "Your own companies", now: b.companies, sub: a.license ? "AI helps your staff" : "Switched off", on: () => open("own") },
   ];
-  const sum = rows.reduce((x, r) => x + r.now, 0), usual = sum - b.projects, before = h.at(-14), was = before ? before.apiRevenue + before.dealRevenue + (before.appSales ?? 0) + (before.subletRevenue ?? 0) + before.licenseRevenue : 0, costs = b.people + b.power + b.rent + b.appCosts;
+  const sum = rows.reduce((x, r) => x + r.now, 0), usual = sum - b.projects, before = h.at(-14), was = before ? before.apiRevenue + before.dealRevenue + (before.appSales ?? 0) + (before.subletRevenue ?? 0) + (before.chipSales ?? 0) - (before.chipCosts ?? 0) + before.licenseRevenue : 0, costs = b.people + b.power + b.rent + b.appCosts;
   return (
     <section className="stack">
       {bidsFor(game, "ai").length > 0 && <SaleCard kind="ai" />}

@@ -31,7 +31,7 @@ export type Place =
   | { kind: "chain"; chainId: string }
   | { kind: "label"; labelId: string }
   | { kind: "newLabel" }
-  | { kind: "ai" }
+  | { kind: "ai"; tab?: "compute" }
   | { kind: "building"; buildingId: string }
   | { kind: "buildingListing"; listingId: string }
   | { kind: "hotelListing"; listingId: string }

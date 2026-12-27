@@ -126,7 +126,7 @@ function PlaceView({ place }: { place: Place }) {
     case "building": return <BuildingPlace buildingId={place.buildingId} />;
     case "hotels": return <HotelsPlace />;
     case "hotel": return <HotelPlace hotelId={place.hotelId} />;
-    case "ai": return <AiLabPlace />;
+    case "ai": return <AiLabPlace key={place.tab} start={place.tab} />;
     case "buildingListing": return <BuildingListingPlace listingId={place.listingId} />;
     case "hotelListing": return <HotelListingPlace listingId={place.listingId} />;
     case "sports": return <SportsPlace key={place.at ? `${place.at.city}${place.at.sport}` : "all"} at={place.at} />;
