@@ -22,6 +22,9 @@ export function play(weeks: number, city: CityId = "lisbon", seed = 7, strategy 
   return { state, reports, states };
 }
 
+/** Nobody rich looks at you: for tests about something else that run for a long time. */
+export const noRivals = (s: GameState): GameState => { s.moguls = { list: [], next: 1e9, arrive: 1e9, turn: 0, met: [], beaten: [], loyal: {}, recent: [] }; return s; };
+
 /** The founder keeps their cafés staffed (hiring is the player's job until a manager or CHRO does it). */
 export const founderHires = (s: GameState): Decision[] =>
   Object.values(s.shops).filter((x) => x.status !== "closed" && !x.manager).flatMap((x) => hiringPlan(s, x));

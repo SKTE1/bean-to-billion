@@ -20,6 +20,7 @@ import "./css/office.css";
 import "./css/money.css";
 import "./css/pages.css";
 import "./css/hub.css";
+import "./css/rivals.css";
 import "./lib/settings";
 
 

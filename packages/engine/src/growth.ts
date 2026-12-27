@@ -1,3 +1,4 @@
+import { contestedBy } from "./contest";
 import { CHAIN_KINDS, chainForecast, chains, storeCo, storesBlocked } from "./stores";
 import { sportsBlocked } from "./clubs";
 import { hotelListingForecast } from "./brokers";
@@ -270,7 +271,7 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
   // Chains whose owners want to sell, if you run a store company.
   const storesCo = storeCo(state);
   if (storesCo) for (const c of chains(state)) {
-    if (c.since !== undefined || c.eager === undefined || c.eager - state.week < 3 || !state.cities.includes(c.city) || taken.has(c.id)) continue;
+    if (c.since !== undefined || c.eager === undefined || c.eager - state.week < 3 || !state.cities.includes(c.city) || taken.has(c.id) || contestedBy(state, c.id)) continue;
     const f = chainForecast(state, c), upfront = f.total + f.fix;
     out.push({ kind: "chain", key: c.id, trueWeekly: f.later, upfront, scale: Math.max(Math.abs(f.later), Math.round(upfront * 0.0006)),
       p: { kind: "chain", listingId: "", chainId: c.id, city: c.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: storesCo.id,
@@ -280,7 +281,7 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
   const hotelsCo = hotelCo(state);
   if (hotelsCo) {
     // Hotels that already run: what one earns once your people run it.
-    for (const l of (state.brokers?.hotels ?? []).filter((x) => !x.pack && !taken.has(x.id))) {
+    for (const l of (state.brokers?.hotels ?? []).filter((x) => !x.pack && !taken.has(x.id) && !contestedBy(state, x.id))) {
       const f = hotelListingForecast(state, l), upfront = f.total + f.fix, weekly = f.later.profitWeek;
       out.push({ kind: "hotel", key: l.id, trueWeekly: weekly, upfront, scale: Math.max(Math.abs(weekly), Math.round(upfront * 0.0006)),
         p: { kind: "hotel", listingId: "", hotelListingId: l.id, city: l.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: hotelsCo.id,
@@ -386,7 +387,7 @@ export function pruneProposals(state: GameState): void {
   // A café that closed or changed drops out of an upgrade plan; the rest of the plan stays.
   // And a plan for several places goes on without the ones that somebody else took.
   for (const p of state.proposals) {
-    const free = p.places?.filter((x) => (x.hotel ? state.brokers?.hotels ?? [] : state.listings).some((l) => l.id === x.listingId));
+    const free = p.places?.filter((x) => (x.hotel ? state.brokers?.hotels ?? [] : state.listings).some((l) => l.id === x.listingId) && !contestedBy(state, x.listingId));
     if (free && free.length < p.places!.length) {
       const was = p.places!.reduce((a, x) => a + x.weekly, 0), gone = p.places!.length - free.length;
       p.estWeeklyProfit = Math.round(p.estWeeklyProfit * (free.reduce((a, x) => a + x.weekly, 0) / Math.max(1, was)));
@@ -407,8 +408,8 @@ export function pruneProposals(state: GameState): void {
       case "upgrade": return !!p.upgrades?.length;
       case "city": return !state.cities.includes(p.city);
       case "building": return !!state.property?.listings.some((l) => l.id === p.buildingListingId);
-      case "hotel": return !!state.hotelGroup && (p.places ? p.places.length > 1 : p.hotelListingId ? !!state.brokers?.hotels.some((l) => l.id === p.hotelListingId) : state.landPlots.some((l) => l.id === p.plotId));
-      case "chain": { const c = state.chains?.[p.chainId ?? ""]; return !!state.storeGroup && !!c && c.since === undefined && c.eager !== undefined; }
+      case "hotel": return !!state.hotelGroup && (p.places ? p.places.length > 1 : p.hotelListingId ? !!state.brokers?.hotels.some((l) => l.id === p.hotelListingId) && !contestedBy(state, p.hotelListingId) : state.landPlots.some((l) => l.id === p.plotId));
+      case "chain": { const c = state.chains?.[p.chainId ?? ""]; return !!state.storeGroup && !!c && c.since === undefined && c.eager !== undefined && !contestedBy(state, c.id); }
       case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : p.sector === "stores" ? !state.storeGroup : p.sector === "sports" ? !state.sportGroup : !state.ai;
     }
   });

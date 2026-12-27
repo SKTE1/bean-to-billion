@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, DIMS, FORMULA, KEEP_AN_EYE, LOCAL_COST, MOST_LOCAL, bestStyle, ceoPlan, changeCostIn, cityYears, differs, labelEffect, openCity, openingCostIn, storesInAYear, styleIn, LABEL_WEEKS, applyInstant, askText, branchIn, branches, ceoChoices, chainWeek, chainWorth, chains, changeCost, convertCost, convertGain, fitOf, gripGoal, groupMoney, labelFor, labels, myChains, newGame, opinions, post, resolveWeek, storeCo, storeCost, storesOf, taste, type Decision, type Formula, type GameState, type StoreLabel,
 } from "../src/index";
+import { noRivals } from "./helpers";
 
 function rich(money = 900_000_000_00): GameState {
   let s = newGame({ seed: 11, startCity: "madrid", playerName: "T", companyName: "Bean" });
   s = resolveWeek(s, []).state;
   post(s.entities[s.mainCompanyId]!, [["cash", money], ["equity_capital", -money]]);
-  return s;
+  return noRivals(s);
 }
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const act = (s: GameState, ...d: Decision[]) => applyInstant(s, d);

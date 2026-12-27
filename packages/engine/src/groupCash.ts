@@ -129,7 +129,7 @@ export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): 
  * does not compile until it stands here or in `buyerOf`, so nobody can forget where its money comes from.
  */
 type Unpaid =
-  | "acceptInvestment" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyPackage" | "buyRest" | "cancelTraining"
+  | "acceptInvestment" | "answerRival" | "rivalMove" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyPackage" | "buyRest" | "cancelTraining"
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "setClub" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"

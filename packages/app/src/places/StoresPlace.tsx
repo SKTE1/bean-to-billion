@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownCoffeeKg, ownMarket, planOf, PLANS, rivalTakes, roomForMore, storeMoment,
+  contestedBy, rivals, CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownCoffeeKg, ownMarket, planOf, PLANS, rivalTakes, roomForMore, storeMoment,
   priceCare, roomFor, storeBosses, storeCo, storesBlocked, storesValue, valuation, wiseOpen, type Boss, type ChainKind, type ChainPrice, type CityId, type StoreChain,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -160,13 +160,14 @@ export function ChainPlace({ chainId }: { chainId: string }) {
   const K = CHAIN_KINDS[c.kind], look = CHAIN_LOOK[c.kind], room = roomFor(c), [word, tone] = likes(c.liked), money = groupMoney(game), f = chainForecast(game, c), sub = `${K.label} in ${CITIES[c.city].name}`;
   const bars = <><Bar label="Liked here" value={c.liked} word={word} tone={tone} /><Bar label="The stores" value={c.look} word={c.look > 0.8 ? "New" : c.look > 0.6 ? "Fine" : c.look > 0.45 ? "Tired" : "Old"} tone={c.look > 0.6 ? "pos" : c.look > 0.45 ? "warn-text" : "neg"} /><Bar label="Own brand" value={c.ownBrand / 0.5} word={pct(c.ownBrand)} /></>;
   if (c.since === undefined) {
-    const short = f.total - money, away = !game.cities.includes(c.city), ask = chainAsk(game, c);
+    const short = f.total - money, away = !game.cities.includes(c.city), ask = chainAsk(game, c), bidder = contestedBy(game, c.id);
     return (
       <PlaceFrame title={c.name} subtitle={sub} icon={look.icon} onBack={back}
         footer={!e ? <button className="btn ghost" onClick={back}>Start a store company first</button> : away ? <button className="btn ghost" onClick={() => open({ kind: "agency" })}>Open a café in {CITIES[c.city].name} first</button>
+          : bidder ? <button className="btn primary" onClick={() => open({ kind: "rivals" })}>Bid against {bidder.name}</button>
           : short > 0 ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>You are {usdShort(short)} short<span className="btn-sub">Borrow at the bank first</span></button>
           : <button className="btn primary" onClick={() => act({ type: "buyChain", chainId: c.id })}>Take over for {usdShort(f.total)}<span className="btn-sub">All {c.stores} stores, with {Math.round(CHAIN_TAX * 100)}% costs, paid by {e.name}</span></button>}>
-        <Glance tone={look.tone} items={[{ label: "Price", value: usdShort(ask), sub: c.eager !== undefined ? <span className="pos">wants to sell</span> : "not looking to sell" }, { label: "Earns a week", value: usdShort(f.today), tone: goodBad(f.today), sub: "after tax" }, { label: "Stores", value: c.stores, sub: `room for ${room.most}` }]} />
+        <Glance tone={look.tone} items={[{ label: "Price", value: usdShort(ask), sub: c.mogul ? <span className="neg">belongs to {rivals(game).find((m) => m.id === c.mogul)?.name ?? "a rival"}</span> : c.eager !== undefined ? <span className="pos">wants to sell</span> : "not looking to sell" }, { label: "Earns a week", value: usdShort(f.today), tone: goodBad(f.today), sub: "after tax" }, { label: "Stores", value: c.stores, sub: `room for ${room.most}` }]} />
         <section className="stack">
           <div className="card"><Head icon="chart" tone="green">What it brings</Head>
             <div className="facts">

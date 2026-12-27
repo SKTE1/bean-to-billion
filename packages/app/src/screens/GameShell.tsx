@@ -10,6 +10,7 @@ import { AiLabPlace } from "../places/AiLabPlace";
 import { BuildingListingPlace, BuildingPlace, PropertyPlace } from "../places/PropertyPlace";
 import { DiningPlace, NewRestaurantPlace, RestaurantPlace } from "../places/DiningPlace";
 import { LawPlace } from "../places/LawPlace";
+import { RivalsPlace } from "../places/RivalsPlace";
 import { StatsSheet } from "../components/StatsSheet";
 import { FundsPlace } from "../places/FundsDept";
 import { CITIES, START_YEAR } from "@b2b/engine";
@@ -42,7 +43,7 @@ import { LeasePlace } from "../places/LeasePlace";
 import { LockedPlace } from "../places/LockedPlace";
 import { HubPlace, StartupPlace } from "../places/HubPlace";
 import { LandListPlace, PlotPlace } from "../places/LandPlace";
-import { hasDept, waitsForYou } from "@b2b/engine";
+import { hasDept, challenger, waitsForYou } from "@b2b/engine";
 
 export function GameShell() {
   const game = useApp((s) => s.game)!;
@@ -119,6 +120,7 @@ function PlaceView({ place }: { place: Place }) {
     case "exchange": return <ExchangePlace />;
     case "funds": return <FundsPlace />;
     case "law": return <LawPlace />;
+    case "rivals": return <RivalsPlace />;
     case "dining": return <DiningPlace />;
     case "property": return <PropertyPlace />;
     case "building": return <BuildingPlace buildingId={place.buildingId} />;
@@ -155,7 +157,7 @@ function TopBar() {
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const meetings = Object.values(game.boards ?? {}).filter((b) => waitsForYou(game, b)).length;
-  const waiting = game.pendingEvents.length + meetings;
+  const waiting = game.pendingEvents.length + meetings + (challenger(game) ? 1 : 0);
   const { cash, change, group } = groupCash(game, report);
   // The week is worked out in one go: first let the button show that it is busy.
   const run = () => { setBusy(true); requestAnimationFrame(() => setTimeout(() => void nextWeek().finally(() => setBusy(false)))); };

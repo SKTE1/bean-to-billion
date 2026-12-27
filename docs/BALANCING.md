@@ -309,3 +309,32 @@ Sales double, profit after two years is about 30% higher. In the first year prof
 **The board representative sells**, 60 weeks in a large group with 83 startups: worth of the group $36.87B when they decide, $37.01B when every buyer waits for an answer that never comes. So it saves work, and does not make you richer.
 
 **Which shares fall** (670,000 cases, a year ahead): shares that are dear for what the company earns bring 3% in a year, the cheapest 17%. The representative looks at that, and sees it less sharp with less skill.
+
+## v0.55.0 — Rivals
+
+Played with a script, every group several times with other luck: without rivals, with rivals that nobody answers, and with a sensible answer to everything. Worth is the average of the last 13 weeks, cash is what came in over the whole run. The books stay balanced.
+
+| group, weeks, runs | | worth (lowest to highest) | cash | fights |
+|---|---|---|---|---|
+| $100M, 104, 6 | no rivals | $157M (156–157) | +$26M | |
+| | nobody answers | $161M (150–173) | +$25M | 8.7 |
+| | sensible answers | $149M (129–175) | +$25M | 12 |
+| $1.8B, 78, 6 | no rivals | $3.12B (2.61–3.71) | +$333M | |
+| | nobody answers | $2.68B (1.62–4.01) | +$304M | 7.8 |
+| | sensible answers | $3.01B (2.19–3.88) | +$224M | 11.7 |
+| $2.5B, 78, 4 | no rivals | $2.84B (2.75–3.04) | +$757M | |
+| | nobody answers | $2.52B (2.30–2.76) | +$752M | 8 |
+| | sensible answers | $3.03B (2.97–3.12) | +$636M | 11.5 |
+| $20B, 52, 4 | no rivals | $23.0B (21.6–24.6) | +$2.87B | |
+| | nobody answers | $23.0B (21.0–24.6) | +$2.97B | 5.2 |
+| | sensible answers | $25.0B (23.6–26.4) | +$2.17B | 7.2 |
+
+**How sure this is.** Only the $2.5B group shows a clear difference: about 11% less worth when nobody answers. In the $1.8B and $20B groups the luck of one run (a better or worse AI model, the share price) is bigger than the difference. In the largest group a year without answers costs no money that can be measured; what goes is people, stars, stakes and things for sale. Part of the cash spent on answers comes back as clubs, chains and hotels.
+
+**One run says nothing.** The first check of the $1.8B group played each way once, and seemed to say that ignoring rivals costs 46%. With six runs each it is 14%, and not certain.
+
+**Losing cost nothing at first.** In the $100M group three years without answers ended level with three years without rivals. So a price war now takes 20% of the guests in that city (was 10%), a story 8% for eight weeks (was 5% for six), and a lost series 10% for half a year (was 5% for a quarter). Now those three years bring $37.6M of cash instead of $39.2M, less in each of the six runs than in any run without rivals, and 3% less worth on average. In the table that group looks richer with rivals at the end: the value of the cafés follows the growth of one quarter, so it jumps after a dip. For the same reason single moments say little there.
+
+**Too easy at first:** with moves of your own against each rival apart, all three were beaten in a year and a half. Now there is one move every nine weeks for all of them together, the same trick on the same person waits 20 to 40 weeks, prices rise with your lead, and every next rival is 20% richer and 30% dearer to fight, up to four times. With every good move of your own, one rival was beaten in 78 weeks ($2.5B and $20B), two in 104 weeks ($1.8B), one in 156 weeks ($100M). Those are single runs, from before losing got heavier.
+
+**Not looked into:** series against the later, tougher rivals (three or more beaten), and somebody who saves everything for the biddings.

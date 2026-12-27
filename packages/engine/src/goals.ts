@@ -9,7 +9,7 @@ import type { GameState, NewsItem, Story } from "./types";
 
 export type Chapter = 1 | 2 | 3 | 4 | 5 | 6;
 /** Where in the app you work on a goal. */
-export type GoalLink = { kind: "office"; dept: "today" | "growth" | "market" | "csuite" | "supply" | "franchise" | "finance" } | { kind: "bank" | "dining" | "property" | "ai" | "exchange" | "networth" | "rich" };
+export type GoalLink = { kind: "office"; dept: "today" | "growth" | "market" | "csuite" | "supply" | "franchise" | "finance" } | { kind: "bank" | "dining" | "property" | "ai" | "exchange" | "networth" | "rich" | "rivals" };
 
 export interface GoalDef {
   id: string;
@@ -85,6 +85,7 @@ export const GOALS: GoalDef[] = [
   { id: "partners_100", chapter: 6, title: "100 cafés of partners", hint: "Happy partners open more.", progress: (s) => upTo(partnerCafes(s), 100), go: { kind: "office", dept: "franchise" } },
   { id: "rich_10", chapter: 6, title: "One of the 10 richest", hint: "The paper prints the list every month.", progress: (s) => yes(rank(s) <= 10), go: { kind: "rich" } },
   { id: "worth_10b", chapter: 6, title: "$10 billion net worth", hint: "Ten times the dream.", progress: (s) => worth(s, 10_000_000_000), go: { kind: "networth" } },
+  { id: "rivals_3", chapter: 6, title: "Beat three rivals", hint: "They get richer when you do.", progress: (s) => upTo(s.moguls?.beaten.length ?? 0, 3), go: { kind: "rivals" } },
   { id: "rich_1", chapter: 6, title: "The richest person in the world", hint: "Nobody above you.", progress: (s) => yes(rank(s) === 1), go: { kind: "rich" } },
 ];
 

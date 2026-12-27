@@ -153,7 +153,7 @@ describe("the rich list", () => {
 
   it("puts you in your place, and in the paper when you climb", () => {
     let s = big(900_000_000);
-    s.week = 11;
+    s.week = 11; s.rich = { rank: 300, best: 300, week: 7 };
     const r = resolveWeek(s, []);
     s = r.state;
     const v = richView(s), me = v.full.find((p) => p.you)!;
