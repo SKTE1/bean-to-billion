@@ -187,7 +187,8 @@ function HallPlan({ c }: { c: Campus }) {
       <Facts rows={[["Does the work of", `${n(u.work)} Copper chips`], ["Costs, wear counted in", `${usdShort(u.costs)} a week`], ["The same work rented", `${usdShort(rent)} a week`], ["Ready in", plural(weeks, "week")]]} />
       {u.idle > 0 && u.saves > 0 ? <Item icon="check" tone="green" title="Less to rent" sub={`You rented about ${short(u.rented)} chips this half year, for ${usdShort(u.rented * GPU_RENT_WEEK)} a week. These save ${usdShort(u.saves)} of it`} />
         : u.idle > 0 ? <Item icon="warning" tone={u.never ? "accent" : "gold"} title={u.never ? "Better not: you have enough" : u.idle === u.work ? "Only of use while a model trains" : "Part of them only helps training"}
-        sub={<>Customers use {short(u.wanted)} of your {short(u.mine)}. Between two models the new ones cost {usdShort((u.costs * u.idle) / u.work)} a week and bring {u.sublet ? usdShort(u.sublet) : "nothing"}.{!u.never && faster}</>} />
+        sub={<>Customers{u.app > 0 && " and your app"} can use {short(u.wanted)} of your {short(u.mine)}. Between two models the new ones cost {usdShort((u.costs * u.idle) / u.work)} a week and bring {u.sublet ? usdShort(u.sublet) : "nothing"}.{!u.never && faster}</>} />
+        : u.app > 0 ? <Item icon="check" tone="green" title="Your app can use them" sub="It is nearly full. Give it the new chips on the page Sales once they run" />
         : bestModel(game) ? <Item icon="check" tone="green" title="Your customers need them all" sub={`Saves ${usdShort(rent - u.costs)} a week on renting`} /> : null}
       <Pay cost={cost} weeks={weeks} off={!fits.length} decision={(bank) => ({ type: "buildDatacenter", city: c.city, gpus, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Build it</Pay>
     </div>

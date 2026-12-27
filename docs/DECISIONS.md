@@ -544,7 +544,7 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **A chip of your own** for labs with 40,000 chips: fast, thrifty, or for everybody. It costs money, 40 weeks and 500 ideas that the next model misses. The chief and some luck decide how good it is. It is cheaper for yourself and others buy it, until a newer kind makes it old.
 - **A bigger training, Colossal**, gives half a million free chips something to do. It only starts when it takes about twelve weeks: a first version started much earlier, kept the customers waiting for half a year and cost a third of the profit.
 - **The other labs get the new chips too**: their steps grow with every kind.
-- **"Better not: you have enough" was wrong for a lab that rents chips every few months.** The advice before you build now looks at what you rented in the last half year.
+- **"Better not: you have enough" was wrong** for a lab that rents chips every few months, and for one whose app is full: the page Sales asked for chips while the page Chips said no. The advice before you build now counts both.
 - **One line per city** instead of a card per hall, with a bar in the colours of the chips. A city has its own page with the three things you can do. Loans on halls that run are one short list.
 - **Kept out**: chips that wear out and must be replaced, and power cuts. Both are work without a choice.
 
