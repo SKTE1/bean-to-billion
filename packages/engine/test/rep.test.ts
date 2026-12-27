@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyInstant, boardOf, openMeeting, optionWorth, repChoice, repVotes, resolveWeek, startupSeats, waitsForYou, yourPart,
+  applyInstant, boardOf, openMeeting, openRound, optionWorth, packageOptions, repBuying, repChoice, repInvests, repVotes, startupsForSale, resolveWeek, startupSeats, waitsForYou, yourPart,
   type Executive, type GameState,
 } from "../src";
 import { play } from "./helpers";
@@ -61,5 +61,29 @@ describe("board representative", () => {
     expect(n).toBeGreaterThan(20);
     expect(good).toBeGreaterThan(poor);
     expect(yourPart(s, st)).toBeGreaterThan(0);
+  });
+
+  it("buys shares for you after your fund: nothing, the most promising or everything, and only with money you have", () => {
+    const run = (how: "none" | "best" | "all", money = 100_000_000_00, share?: number) => {
+      let { s } = seated(1); s.entities[s.mainCompanyId]!.ledger.cash += money; s.entities[s.mainCompanyId]!.ledger.equity_capital -= money;
+      s = applyInstant(s, [{ type: "setExecPolicy", repBuys: how, ...(share ? { repShare: share } : {}) }]).state;
+      for (let i = 0; i < 12; i++) s = resolveWeek(s, []).state;
+      return s;
+    };
+    expect(run("none").hub.repBuys).toBeUndefined();
+    const best = run("best"), all = run("all"), sum = (s: GameState) => (s.hub.repBuys ?? []).reduce((a, x) => a + x.cost, 0);
+    expect(sum(all)).toBeGreaterThan(0); expect(sum(all)).toBeGreaterThanOrEqual(sum(best)); expect(all.hub.invested).toBe(sum(all));
+    // Everything that is still for sale is there because the money for this month was used, or because it is new.
+    expect(startupsForSale(all).length).toBeLessThanOrEqual(startupsForSale(best).length);
+    // With little money nothing happens, and nobody borrows.
+    const poor = run("all", 0, 0.05); expect(sum(poor)).toBeLessThan(sum(all));
+  });
+
+  it("leaves the first pick to the fund, and stops when the chair is empty", () => {
+    const { s } = seated(1), st = Object.values(s.startups).find((x) => x.status === "active")!; s.entities[s.mainCompanyId]!.ledger.cash += 100_000_000_00; s.entities[s.mainCompanyId]!.ledger.equity_capital -= 100_000_000_00;
+    openRound(s, st); const [a, b] = packageOptions(st); st.round!.fundPackage = b!; st.round!.fundPaid = Math.round(st.round!.raise * 0.4);
+    const t = applyInstant(s, [{ type: "setExecPolicy", repBuys: "all" }]).state; repInvests(t, () => {});
+    expect(t.startups[st.id]!.round!.packages).toEqual([a]);
+    const u = applyInstant(s, [{ type: "setExecPolicy", repBuys: "all" }]).state; delete u.executives.rep; repInvests(u, () => {}); expect(repBuying(u)).toBe("none"); expect(u.startups[st.id]!.round!.packages).toEqual([]);
   });
 });

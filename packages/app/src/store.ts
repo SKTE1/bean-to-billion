@@ -1,6 +1,6 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type LandmarkId, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type LandmarkId, type SportId, type WeekReport } from "@b2b/engine";
 import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
@@ -25,8 +25,8 @@ export type Place =
   | { kind: "hotels" }
   | { kind: "hotel"; hotelId: string }
   | { kind: "stores" }
-  | { kind: "sports" }
-  | { kind: "club"; clubId: string }
+  | { kind: "sports"; /** Only the clubs that play in this stadium. */ at?: { city: CityId; sport: SportId } }
+  | { kind: "club"; clubId: string; /** Open it at the stadium. */ ground?: true }
   | { kind: "chain"; chainId: string }
   | { kind: "label"; labelId: string }
   | { kind: "newLabel" }

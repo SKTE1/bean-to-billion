@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, DECOR, GROWTH_TIERS, MACHINES, MAX_OPEN_PROPOSALS, plansAMonth, changesOf, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
+import { CITIES, CONCEPTS, DECOR, GROWTH_TIERS, MACHINES, MAX_OPEN_PROPOSALS, plansAMonth, changesOf, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { Art } from "../ui/Art";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
@@ -23,7 +23,7 @@ export function GrowthDept() {
       {go ? (
         <div className="of-look t-green">
           <div className="of-look-top"><div><small>{GROWTH_TIERS[go.tier].label}</small><b className="of-big of-name">{go.name}</b></div><Portrait name={go.name} role="executive" size={74} /></div>
-          <p>{plans.length >= MAX_OPEN_PROPOSALS ? "The table is full. New plans come when you clear some." : go.tooBig ? "Everything on offer was too big for your money. The search goes on." : "Only brings plans that earn their money back soon, most within a year. Some weeks that is nothing."}</p>
+          <p>{plans.length >= MAX_OPEN_PROPOSALS ? "The table is full. New plans come when you clear some." : go.tooBig ? "Everything on offer was too big for your money. The search goes on." : "Only brings plans that pay off fast and are big enough for your group. Say “Not now” and it stays away for a year."}</p>
           <div className="of-facts">
             <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier))}</b><small>a week</small></div>
           </div>
@@ -50,7 +50,7 @@ function Advisors() {
     <Section title={go ? "Another advisor?" : "Hire an advisor"} i={2}>
       <div className="wr-card of-advisors">
         <div className="offers">
-          {TIERS.map((x) => <button key={x} className={`offer ${x === t ? "on" : ""}`} aria-pressed={x === t} onClick={() => setT(x)}><b>{SHORT[x]}</b><span className="offer-amt">{usd0(growthWeeklyCost(game, x))}</span><small>a week</small><small>{x === go?.tier ? "works for you" : `about ${plansAMonth(x)} plans a month`}</small><small>{oneIn(GROWTH_TIERS[x].miss)} wrong</small></button>)}
+          {TIERS.map((x) => <button key={x} className={`offer ${x === t ? "on" : ""}`} aria-pressed={x === t} onClick={() => setT(x)}><b>{SHORT[x]}</b><span className="offer-amt">{usd0(growthWeeklyCost(game, x))}</span><small>a week</small><small>{x === go?.tier ? "works for you" : `up to ${plansAMonth(x)} plans a month`}</small><small>{oneIn(GROWTH_TIERS[x].miss)} wrong</small></button>)}
         </div>
         <p className="small muted">{GROWTH_TIERS[t].pitch}</p>
         {t !== go?.tier && <button className="btn primary" disabled={poor} onClick={() => act({ type: "hireGrowthOfficer", tier: t })}>Hire {GROWTH_TIERS[t].label.toLowerCase().replace("chief growth officer", "a Chief Growth Officer").replace(/^(junior|senior)/, "a $1")}<span className="btn-sub">{poor ? `You need ${usd0(cost * 2)} for the start` : `${usd0(cost * 2)} now, then ${usd0(cost)} a week`}</span></button>}
@@ -59,6 +59,8 @@ function Advisors() {
   );
 }
 
+/** Rows of a long plan shown at first. */
+const FEW = 4;
 const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], upgrade: ["hammer", "accent", "Better cafés"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], chain: ["cart", "rose", "Chain of stores"], hotel: ["hotel", "violet", "Hotel"], found: ["🚀", "green", "New company"] };
 
 /** One plan from the advisor, whatever part of the group it is for. */
@@ -66,11 +68,12 @@ function Plan({ p }: { p: Proposal }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const kind = p.kind ?? "cafe", [icon, tone, name] = KIND[kind], found = kind === "found", { budget, short, loan } = planMoney(game, p), payer = game.entities[p.payerId ?? game.mainCompanyId], poor = !found && short > 0;
   const listing = game.listings.find((x) => x.id === p.listingId);
-  const gone = (kind === "cafe" || kind === "restaurant") && !listing
+  const gone = p.places ? false : (kind === "cafe" || kind === "restaurant") && !listing
     || kind === "building" && !game.property?.listings.some((x) => x.id === p.buildingListingId)
     || kind === "chain" && (!game.chains?.[p.chainId ?? ""] || game.chains[p.chainId!]!.since !== undefined)
     || kind === "hotel" && !(p.hotelListingId ? game.brokers?.hotels.some((x) => x.id === p.hotelListingId) : game.landPlots.some((x) => x.id === p.plotId));
   const look = ((): Place | null => {
+    if (p.places) return null;
     switch (kind) {
       case "cafe": return listing ? { kind: "lease", listingId: listing.id } : null;
       case "restaurant": return listing ? { kind: "newRestaurant", listingId: listing.id } : null;
@@ -83,18 +86,23 @@ function Plan({ p }: { p: Proposal }) {
     }
   })();
   const first = p.upgrades?.[0] && game.shops[p.upgrades[0].shopId];
-  const bits = p.note.split(" · ");
+  const bits = p.note.split(" · "), [all, setAll] = useState(false), many = p.places ?? [], ups = p.upgrades ?? [], count = Math.max(many.length, ups.length), shown = count > FEW + 1 && !all ? FEW : count;
+  const towns = new Set([...many.map((x) => x.city), ...ups.map((u) => game.shops[u.shopId]?.city)]).size;
+  const see = (x: (typeof many)[number]): Place => (x.hotel ? { kind: "hotelListing", listingId: x.listingId } : kind === "restaurant" ? { kind: "newRestaurant", listingId: x.listingId } : { kind: "lease", listingId: x.listingId });
   return (
     <article className={`of-plan ${gone ? "gone" : ""}`}>
-      <div className="of-plan-view"><Art name={kind === "cafe" ? "cafe-out-classic" : first ? `cafe-in-${first.look?.inside ?? "classic"}` : `city-${p.city}`} /><span className="badge">{CITIES[p.city].flag} {CITIES[p.city].name}</span></div>
+      <div className="of-plan-view"><Art name={kind === "cafe" ? "cafe-out-classic" : first ? `cafe-in-${first.look?.inside ?? "classic"}` : `city-${p.city}`} /><span className="badge">{towns > 1 ? `${towns} cities` : `${CITIES[p.city].flag} ${CITIES[p.city].name}`}</span></div>
       <div className="of-plan-body">
         <div className="of-plan-head"><IconTile name={icon} tone={tone} size={46} /><div><small>{name}</small><h3>{p.title ?? bits[0]}</h3></div></div>
         <p>{(p.title ? bits : bits.slice(1)).join(", ")}</p>
         {gone ? <Locked text="Someone else took this one." action="Clear it" onClick={() => act({ type: "dismissProposal", proposalId: p.id })} /> : <>
           {!found && <>
             <div className="of-price"><span><small>You pay</small><b>{usd0(p.upfront)}</b></span><Icon name="next" size={15} className="muted" /><span><small>{kind === "upgrade" ? "More each week" : "Each week"}</small><b className={p.estWeeklyProfit < 0 ? "neg" : "pos"}>{signedShort(p.estWeeklyProfit)}</b></span><Sure c={p.confidence} /></div>
-            {p.upgrades && <div className="of-ups">{p.upgrades.map((u) => { const x = game.shops[u.shopId]; return x && <button key={u.shopId} className="wr-row" onClick={() => open({ kind: "shop", shopId: x.id })}>
+            {many.length > 0 && <div className="of-ups">{many.slice(0, shown).map((x) => <button key={x.listingId} className="wr-row" onClick={() => open(see(x))}>
+              <span className="wr-mid"><b>{x.address}</b><small>{CITIES[x.city].name}{x.restaurant ? `, ${CONCEPTS[x.restaurant.concept].label.toLowerCase()}` : ""}, {brief(x.weekly)} a week</small></span><b>{brief(x.upfront)}</b><Icon name="next" size={16} className="chev" /></button>)}</div>}
+            {p.upgrades && <div className="of-ups">{p.upgrades.slice(0, shown).map((u) => { const x = game.shops[u.shopId]; return x && <button key={u.shopId} className="wr-row" onClick={() => open({ kind: "shop", shopId: x.id })}>
               <span className="wr-mid"><b>{x.address}</b><small>{changesOf(x, u).join(", ").replace(/^an? /, "").replace(/, an? /g, ", ").replace(/^./, (c) => c.toUpperCase())}</small></span><b>{brief(u.cost)}</b><Icon name="next" size={16} className="chev" /></button>; })}</div>}
+            {shown < count && <button className="mini of-alone" onClick={() => setAll(true)}>Show the other {count - shown}</button>}
             <div>
               <KV k="Paid back in" v={payback(p.estPaybackWeeks)} />
               {p.estVisitsPerDay > 0 && <KV k={kind === "restaurant" ? "Meals a day" : "Guests a day"} v={p.estVisitsPerDay} />}

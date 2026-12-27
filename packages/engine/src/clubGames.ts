@@ -1,0 +1,169 @@
+import { ABROAD, CONTINENT, LEAGUES, type League, type SportId, type Team } from "./data/clubs";
+import { NORMAL, SHAPES } from "./squad";
+import { SPORTS, clubs, strength, type Club, type Match } from "./clubs";
+import { Rng } from "./rng";
+import type { GameState } from "./types";
+
+/**
+ * The matches: a whole competition where everybody plays everybody at home and away, the national cup, and the cup for the best clubs of a continent.
+ * Every result is drawn from how strong both teams are, so the table is a real one.
+ */
+export interface Row { name: string; won: number; drawn: number; lost: number; for: number; against: number; you?: boolean }
+/** A cup you are in: the round you play next, or where it ended. */
+export interface CupRun { round: number; out?: boolean; won?: boolean; games: Match[] }
+export interface EuroRun extends CupRun { /** 1 is the cup of the champions, 2 the one for who came behind them. */ tier: 1 | 2; /** You and three others; the best two go on. */ group: (Row & { rating: number })[] }
+export interface Season { no: number; rows: Row[]; last: Match[]; cup?: CupRun; euro?: EuroRun }
+
+export const CUP_ROUNDS = ["First round", "Last 16", "Quarter-final", "Semi-final", "Final"], CUP_WEEKS = [5, 12, 20, 29, 38];
+export const EURO_ROUNDS = ["Last 16", "Quarter-final", "Semi-final", "Final"], EURO_WEEKS = [24, 27, 33, 39], GROUP_WEEKS = [2, 4, 7, 9, 14, 17];
+/** Weeks of a football season in which the competition is played; the last ones are for the finals. */
+const LEAGUE_WEEKS = 38;
+const EDGE = 2.5;
+
+const leagueOf = (c: Pick<Club, "league">): League => LEAGUES[c.league]!;
+/** Nobody likes to lose every year: the best of the others spend more after titles of yours. */
+const chase = (s: GameState, c: Club, plus: number): number => Math.min(4, 0.8 * c.titles.filter((t) => t.name === leagueOf(c).name && s.week - t.week < 270).length) * Math.max(0, Math.min(1, plus / 7));
+/** The country of a competition, and its divisions with the best on top. Other sports have one competition and nobody goes up or down. */
+export const landOf = (league: string): string => league.split(":").slice(0, 2).join(":");
+export const divisions = (league: string): League[] => ["", ":2", ":3"].map((x) => LEAGUES[landOf(league) + x]).filter((x): x is League => !!x);
+/** The first division of the country: it has the national cup and the places for the cups between countries. */
+export const topOf = (c: Pick<Club, "league">): League => LEAGUES[landOf(c.league)]!;
+/** The teams nobody can buy that play in this competition now, with how good they are here. A team that came up is weaker than most, and one that came down better. */
+export function teamsOf(s: GameState, L: League): { name: string; level: number }[] {
+  const moves = s.clubMoves?.[landOf(L.id)];
+  return divisions(L.id).flatMap((D) => D.teams.filter((t) => (moves?.[t.name] ?? D.div ?? 1) === (L.div ?? 1)).map((t) => ({ name: t.name, level: NORMAL + (D === L ? t.plus * 0.95 : Math.max(-6.5, Math.min(8, D.norm + t.plus * 0.95 - L.norm))) })));
+}
+/** The other teams this season: clubs you could own, and the rest. Without a season: how good they usually are. */
+export function others(s: GameState, c: Club, no: number | null): { name: string; level: number }[] {
+  const mates = clubs(s).filter((x) => x.league === c.league && x.id !== c.id).map((x) => { const level = strength(s, x); return { name: x.name, level: level + chase(s, c, level - NORMAL) }; });
+  return [...mates, ...teamsOf(s, leagueOf(c)).map((t) => ({ name: t.name, level: t.level + chase(s, c, t.level - NORMAL) + (no === null ? 0 : Rng.fromSeed(s.seed, `team:${c.league}:${t.name}:${no}`).normal(0, 1.7)) }))];
+}
+/** How many teams play in the competition. */
+export const teamsIn = (c: Pick<Club, "league">): number => leagueOf(c).n;
+/** Matches of one team in the competition in a season. */
+export const roundsIn = (c: Pick<Club, "league" | "sport">): number => (c.sport === "football" ? 2 * (teamsIn(c) - 1) : SPORTS[c.sport].weeks);
+const leagueWeeks = (sport: SportId) => (sport === "football" ? LEAGUE_WEEKS : SPORTS[sport].weeks);
+/** Rounds played after this week of the season. */
+const roundsBy = (c: Club, w: number) => Math.min(roundsIn(c), Math.floor(((w + 1) * roundsIn(c)) / leagueWeeks(c.sport)));
+
+/** Who plays whom in a round, by index: everybody meets everybody once, and then again the other way round. */
+function pairs(n: number, round: number): [home: number, away: number][] {
+  const r = round % (n - 1), back = Math.floor(round / (n - 1)) % 2 === 1, at = (i: number) => (i === 0 ? 0 : ((i - 1 + r) % (n - 1)) + 1);
+  return Array.from({ length: n / 2 }, (_, i) => { const a = at(i), b = at(n - 1 - i), flip = (i === 0 ? r % 2 === 1 : i % 2 === 1) !== back; return flip ? [b, a] : [a, b]; });
+}
+
+const goals = (rng: Rng, mean: number): number => { let n = 0, p = Math.exp(-mean), x = rng.next(), sum = p; while (x > sum && n < 9) { n++; p *= mean / n; sum += p; } return n; };
+/** One match between two teams, `gap` better or worse, with the home edge in it. */
+function game(sport: SportId, rng: Rng, gap: number, us = 1, them = 1): [number, number] {
+  if (sport === "football") return [goals(rng, 1.36 * Math.exp(gap / 23) * us), goals(rng, 1.36 * Math.exp(-gap / 23) * them)];
+  const p = 1 / (1 + Math.exp(-gap / 8)), draws = SPORTS[sport].draw ? 0.24 * (1 - Math.abs(2 * p - 1)) + 0.03 : 0, win = p * (1 - draws), roll = rng.next(), result = roll < win ? "W" : roll < win + draws ? "D" : "L";
+  const few = () => (rng.chance(0.5) ? 1 : rng.chance(0.6) ? 2 : 3), [a, b] = sport === "basketball" ? [84, 118] : sport === "gridiron" ? [10, 27] : sport === "cricket" ? [138, 190] : sport === "aussie" ? [58, 96] : sport === "baseball" ? [0, 4] : [9, 27];
+  const lo = rng.int(a!, b!), hi = lo + (SPORTS[sport].low ? few() : rng.int(1, sport === "cricket" || sport === "aussie" ? 34 : 17));
+  return result === "D" ? [lo, lo] : result === "W" ? [hi, lo] : [lo, hi];
+}
+const add = (r: Row, us: number, them: number): void => { r.for += us; r.against += them; if (us > them) r.won++; else if (us < them) r.lost++; else r.drawn++; };
+export const pointsOf = (r: Pick<Row, "won" | "drawn">): number => r.won * 3 + r.drawn;
+export const playedOf = (r: Pick<Row, "won" | "drawn" | "lost">): number => r.won + r.drawn + r.lost;
+const order = <T extends Row>(rows: readonly T[]): T[] => [...rows].sort((a, b) => pointsOf(b) - pointsOf(a) || b.for - b.against - a.for + a.against || b.for - a.for || a.name.localeCompare(b.name));
+const empty = (name: string): Row => ({ name, won: 0, drawn: 0, lost: 0, for: 0, against: 0 });
+/** The table of the competition, the best on top. */
+export const leagueTable = (s: GameState, c: Club): Row[] => (c.season ? order(c.season.rows) : [{ ...empty(c.name), you: true }, ...others(s, c, 0).map((t) => empty(t.name))]);
+export const yourRow = (c: Club): Row | undefined => c.season?.rows.find((r) => r.you);
+export const groupTable = (x: EuroRun) => order(x.group);
+
+/** How much more this team scores and lets in with the way it stands on the pitch. */
+const style = (c: Club): [number, number] => { const x = c.sport === "football" ? SHAPES[c.shape ?? "4-4-2"] : null; return x ? [x.us, x.them] : [1, 1]; };
+const rng = (s: GameState, c: Club, no: number, what: string) => Rng.fromSeed(s.seed, `match:${c.league}:${no}:${what}`);
+
+/** One round of the competition: all matches, yours too. */
+function playRound(s: GameState, c: Club, x: Season, round: number, levels: Map<string, number>, week: number): Match | null {
+  let mine: Match | null = null;
+  // The own club plays as strong as it is now.
+  const mix = Rng.fromSeed(s.seed, `plan:${c.league}:${x.no}`), order = x.rows.map((r) => r).sort((a, b) => a.name.localeCompare(b.name));
+  for (let i = order.length - 1; i > 0; i--) { const j = mix.int(0, i); [order[i], order[j]] = [order[j]!, order[i]!]; }
+  const [up, down] = style(c);
+  for (const [h, a] of pairs(order.length, round)) {
+    const H = order[h]!, A = order[a]!, gap = (levels.get(H.name) ?? 62) - (levels.get(A.name) ?? 62) + EDGE, [x1, x2] = game(c.sport, rng(s, c, x.no, `${round}:${H.name}`), gap, H.you ? up : A.you ? down : 1, H.you ? down : A.you ? up : 1);
+    add(H, x1, x2); add(A, x2, x1);
+    if (H.you || A.you) mine = { week, vs: H.you ? A.name : H.name, home: !!H.you, us: H.you ? x1 : x2, them: H.you ? x2 : x1 };
+  }
+  return mine;
+}
+const levelsOf = (s: GameState, c: Club, no: number) => new Map([[c.name, strength(s, c)], ...others(s, c, no).map((t) => [t.name, t.level] as const)]);
+
+export const seasonNo = (c: Pick<Club, "sport">, week: number): number => Math.floor((week - SPORTS[c.sport].start) / 52);
+/** Weeks of the season that have been played, or null when there is no football (or basketball) now. */
+export const seasonWeek = (c: Pick<Club, "sport">, week: number): number | null => { const S = SPORTS[c.sport], w = (((week - S.start) % 52) + 52) % 52; return w < S.weeks ? w : null; };
+export const weeksToStart = (c: Pick<Club, "sport">, week: number): number => (((SPORTS[c.sport].start - week) % 52) + 52) % 52;
+
+/** A new season. Taken over halfway: the matches so far went as this team plays, and the cups wait until next year. */
+export function newSeason(s: GameState, c: Club): void {
+  const w = seasonWeek(c, s.week), no = seasonNo(c, s.week);
+  if (w === null) { delete c.season; return; }
+  const x: Season = { no, rows: [{ ...empty(c.name), you: true }, ...others(s, c, no).map((t) => empty(t.name))], last: [] };
+  c.season = x;
+  if (w > 0) { const L = levelsOf(s, c, no); for (let i = 0; i < roundsBy(c, w - 1); i++) { const m = playRound(s, c, x, i, L, s.week - w + Math.ceil(((i + 1) * leagueWeeks(c.sport)) / roundsIn(c)) - 1); if (m) x.last = [...x.last, m].slice(-8); } }
+  const league = topOf(c);
+  if (league.cup && w <= CUP_WEEKS[0]!) x.cup = { round: 0, games: [] };
+  if (league.region && c.euro && w <= GROUP_WEEKS[0]! + 1) {
+    const r = Rng.fromSeed(s.seed, `draw:${c.id}:${no}`), pool = abroad(c, c.euro), third = Math.ceil(pool.length / 3), three = [0, 1, 2].map((k) => r.pick(pool.slice(k * third, (k + 1) * third)));
+    x.euro = { round: 0, games: [], tier: c.euro, group: [{ ...empty(c.name), you: true, rating: 0 }, ...three.map((t) => ({ ...empty(t.name), rating: t.rating }))] };
+  }
+}
+/** The clubs of the other countries in this cup, strongest first. */
+function abroad(c: Club, tier: 1 | 2): { name: string; rating: number }[] {
+  const L = topOf(c), all = [...ABROAD[L.region!]].sort((a, b) => b.rating - a.rating), half = Math.ceil(all.length * 0.6), far: { name: string; rating: number }[] = tier === 1 ? all.slice(0, half) : all.slice(half - 3);
+  for (const o of Object.values(LEAGUES)) if (o.region === L.region && o.id !== L.id) far.push(...[...o.teams].sort((a: Team, b: Team) => b.plus - a.plus).slice(tier === 1 ? 0 : o.spots![0], o.spots![0] + (tier === 1 ? 0 : o.spots![1])).map((t) => ({ name: t.name, rating: o.norm + t.plus })));
+  return far.sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+}
+
+/** Every team of the country plays for the national cup, weakest first, with how good they are next to this club's competition. Later rounds are for the better ones. */
+const inCup = (s: GameState, c: Club, no: number): { name: string; level: number }[] => { const L = leagueOf(c); return divisions(c.league).flatMap((D) => (D === L ? others(s, c, no) : [...teamsOf(s, D), ...clubs(s).filter((x) => x.league === D.id)].map((t) => ({ name: t.name, level: t.level + D.norm - L.norm })))).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)); };
+const CUP_DRAW = [[0, 0.5], [0.3, 0.75], [0.6, 0.92], [0.78, 1], [0.85, 1]] as const;
+/** A cup match has a winner: after a draw the penalties decide, and they are nearly a coin toss. */
+function knock(c: Club, r: Rng, gap: number, vs: string, home: boolean, week: number, comp: "cup" | "euro"): Match & { through: boolean } {
+  const [up, down] = style(c), [us, them] = game(c.sport, r, gap, up, down), pens = us === them, through = pens ? r.chance(0.5 + Math.max(-0.12, Math.min(0.12, gap / 100))) : us > them;
+  return { week, vs, home, us, them, comp, ...(pens ? { pens: through } : {}), through };
+}
+
+export type GameEvent = { kind: "cup" | "euro"; what: "through" | "out" | "won" | "group"; round: string; vs?: string; match?: Match; place?: number; /** How many rounds were won before this one. */ step: number };
+/** The matches of this week, in the competition and in the cups. Tells what happened in the cups. */
+export function playWeek(s: GameState, c: Club, w: number): GameEvent[] {
+  const x = c.season!, out: GameEvent[] = [], me = strength(s, c), L = leagueOf(c), done = roundsBy(c, w - 1), now = roundsBy(c, w), keep = (m: Match) => { x.last = [...x.last, m].slice(-8); };
+  if (now > done) { const levels = levelsOf(s, c, x.no); for (let i = done; i < now; i++) { const m = playRound(s, c, x, i, levels, s.week); if (m) keep(m); } }
+  const cup = x.cup, at = CUP_WEEKS.indexOf(w);
+  if (cup && !cup.out && !cup.won && at === cup.round) {
+    const r = rng(s, c, x.no, `cup:${at}`), all = inCup(s, c, x.no), n = all.length, [lo, hi] = CUP_DRAW[at]!, foe = r.pick(all.slice(Math.floor(n * lo), Math.ceil(n * hi))), home = at < 4 && r.chance(0.5);
+    const m = knock(c, r, me - foe.level + (at === 4 ? 0 : home ? EDGE : -EDGE), foe.name, home, s.week, "cup"), { through, ...match } = m;
+    cup.games.push(match); keep(match);
+    if (!through) cup.out = true; else if (at === 4) cup.won = true; else cup.round++;
+    out.push({ kind: "cup", what: !through ? "out" : cup.won ? "won" : "through", round: CUP_ROUNDS[at]!, vs: foe.name, match, step: at });
+  }
+  const eu = x.euro, day = GROUP_WEEKS.indexOf(w), late = EURO_WEEKS.indexOf(w), mine = me + L.norm - 62;
+  if (eu && day >= 0) {
+    const g = eu.group.map((t) => ({ t, level: t.you ? mine : t.rating })), [up, down] = style(c);
+    for (const [h, a] of pairs(4, day)) {
+      const H = g[h]!, A = g[a]!, [x1, x2] = game(c.sport, rng(s, c, x.no, `group:${day}:${h}`), H.level - A.level + EDGE, H.t.you ? up : A.t.you ? down : 1, H.t.you ? down : A.t.you ? up : 1);
+      add(H.t, x1, x2); add(A.t, x2, x1);
+      if (H.t.you || A.t.you) { const m: Match = { week: s.week, vs: H.t.you ? A.t.name : H.t.name, home: !!H.t.you, us: H.t.you ? x1 : x2, them: H.t.you ? x2 : x1, comp: "euro" }; eu.games.push(m); keep(m); }
+    }
+    if (day === 5) { const place = groupTable(eu).findIndex((t) => t.you) + 1; if (place > 2) eu.out = true; out.push({ kind: "euro", what: place > 2 ? "out" : "group", round: "the group", place, step: 0 }); }
+  }
+  if (eu && late >= 0 && !eu.out && !eu.won && late === eu.round) {
+    const r = rng(s, c, x.no, `euro:${late}`), met = new Set(eu.games.map((m) => m.vs)), pool = abroad(c, eu.tier).filter((t) => !met.has(t.name)), foe = r.pick(pool.slice(0, Math.max(5, 16 - 4 * late))), home = late < 3 && r.chance(0.5);
+    const { through, ...match } = knock(c, r, mine - foe.rating + (late === 3 ? 0 : home ? 1 : -1), foe.name, home, s.week, "euro");
+    eu.games.push(match); keep(match);
+    if (!through) eu.out = true; else if (late === 3) eu.won = true; else eu.round++;
+    out.push({ kind: "euro", what: !through ? "out" : eu.won ? "won" : "through", round: EURO_ROUNDS[late]!, vs: foe.name, match, step: late + 1 });
+  }
+  return out;
+}
+/** The next cup match: which cup, which round, and in how many weeks. */
+export function nextCup(s: GameState, c: Club): { cup: string; round: string; weeks: number }[] {
+  const x = c.season, w = seasonWeek(c, s.week), L = topOf(c);
+  if (!x || w === null) return [];
+  const list: { cup: string; round: string; weeks: number }[] = [];
+  if (x.cup && !x.cup.out && !x.cup.won) list.push({ cup: L.cup!, round: CUP_ROUNDS[x.cup.round]!, weeks: CUP_WEEKS[x.cup.round]! - w });
+  if (x.euro && !x.euro.out && !x.euro.won) { const g = GROUP_WEEKS.find((k) => k >= w); list.push({ cup: CONTINENT[L.region!][x.euro.tier - 1]!, round: g === undefined ? EURO_ROUNDS[x.euro.round]! : "Group", weeks: (g ?? EURO_WEEKS[x.euro.round]!) - w }); }
+  return list.sort((a, b) => a.weeks - b.weeks);
+}

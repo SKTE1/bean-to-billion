@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownMarket,
+  CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownCoffeeKg, ownMarket,
   priceCare, roomFor, storeBosses, storeCo, storesBlocked, storesValue, valuation, wiseOpen, type Boss, type ChainKind, type ChainPrice, type CityId, type StoreChain,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -192,7 +192,7 @@ export function ChainPlace({ chainId }: { chainId: string }) {
           <Item icon="brush" tone="gold" title={c.refit ? "Getting a new look" : "Make the stores new"} sub={c.refit ? <Works word="Builders at work" weeksLeft={c.refit.weeksLeft} /> : `${usdShort(fix)}, ${CHAIN_REFIT_WEEKS} weeks`}>{!c.refit && <button className="btn small" disabled={fix > money || c.look > 0.93} onClick={() => act({ type: "refitChain", chainId: c.id })}>{c.look > 0.93 ? "Still new" : fix > money ? "Too little money" : "Do it"}</button>}</Item>
           <Growing c={c} />
           {labelFor(game, c.kind) && <Convert l={labelFor(game, c.kind)!} c={c} />}
-          {c.kind === "food" && ownMarket(game, c.city) && <Item icon="cup" tone="accent" title="Your coffee on the best shelf" sub={game.supply.shelves?.[c.city] ? "It sells 40% more here, for free" : "Free for you: put it there on the Supply page"} onClick={() => open({ kind: "office", dept: "supply" })} />}
+          {c.kind === "food" && !!game.supply.roastery && <Item icon="cup" tone="accent" title="Your coffee on the best shelf" sub={game.supply.shelves?.[c.city] ? `${Math.round(ownCoffeeKg(game, c)).toLocaleString("en-US")} kg a week from your roastery: more when these stores sell more` : ownMarket(game, c.city) ? "Free for you: put it there on the Supply page" : "Not there yet: put it on the shelves on the Supply page"} onClick={() => open({ kind: "office", dept: "supply" })} />}
         </div>
         {c.history.length > 3 && <div className="card"><Head icon="up" tone="green">Profit a week</Head><LineChart height={120} from={0} series={[{ name: "Profit", color: "var(--teal)", points: c.history.map((h) => [h.week, h.profit] as const) }]} format={usdShort} label={(x) => `week ${Math.round(x) + 1}`} /></div>}
         <div className="card lines"><Item icon="money" tone="muted" title="Sell this chain" sub={`A buyer pays about ${usdShort(worth)}; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellChain", chainId: c.id })) back(); }}>Sell</SureButton></Item></div>

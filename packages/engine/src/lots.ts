@@ -1,4 +1,5 @@
 import { hash2, lotById, metersBetween, onMap, planFor, type Lot } from "@b2b/plan";
+import { CLUBS, type SportId } from "./data/clubs";
 import type { CityId, GameState } from "./types";
 
 /**
@@ -9,7 +10,7 @@ import type { CityId, GameState } from "./types";
 export interface Placed { id: string; city: CityId; districtId: string; lot?: string }
 
 /** What the place needs: a shop unit in a street or a plot of its own. */
-type Need = "unit" | "big_unit" | "plot" | "ground";
+type Need = "unit" | "big_unit" | "plot";
 interface Spot { p: Placed; need: Need; /** How central it should be, 0..1. */ want: number }
 
 const unit = (m2: number): Need => (m2 > 145 ? "big_unit" : "unit");
@@ -24,10 +25,17 @@ export function* spots(s: GameState): Generator<Spot> {
   for (const x of s.landPlots) yield { p: x, need: "plot", want: 0.4 };
   for (const x of s.property?.listings ?? []) yield { p: x, need: "plot", want: 0.5 };
   for (const x of Object.values(s.chains ?? {})) if (x.since !== undefined) yield { p: x, need: "plot", want: 0.8 };
-  for (const x of Object.values(s.clubs ?? {})) if (x.since !== undefined) yield { p: x, need: "ground", want: 0.3 };
   for (const x of s.brokers?.hotels ?? []) yield { p: x, need: "plot", want: 0.6 };
   for (const c of Object.values(s.rivalChains)) if (c.status === "active") for (const x of c.stores) yield { p: x, need: "unit", want: 0.6 };
 }
+
+/** The sports that are played in a city. Every one has a stadium; the first one has the biggest ground. */
+export function sportsIn(city: CityId): SportId[] {
+  const all = [...new Set(CLUBS[city].map((c) => c.sport))];
+  return city === "los_angeles" || city === "new_york" ? all.sort((a, b) => Number(b === "baseball") - Number(a === "baseball")) : all;
+}
+/** The ground of a sport on the map of a city. */
+export const stadiumOf = (city: CityId, sport: SportId): string | undefined => planFor(city).arenas[sportsIn(city).indexOf(sport)]?.id;
 
 export function usedLots(s: GameState, city: CityId): Set<string> {
   const out = new Set<string>();
@@ -37,7 +45,7 @@ export function usedLots(s: GameState, city: CityId): Set<string> {
 
 const text = (t: string) => { let h = 7; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; return h & 0xffffff; };
 const MISMATCH: Record<Need, Record<Lot["size"], number>> = {
-  unit: { s: 0, m: 0.1, l: 1.2 }, big_unit: { m: 0, l: 0.3, s: 0.8 }, plot: { l: 0, m: 0.7, s: 2 }, ground: { l: 0, m: 5, s: 9 },
+  unit: { s: 0, m: 0.1, l: 1.2 }, big_unit: { m: 0, l: 0.3, s: 0.8 }, plot: { l: 0, m: 0.7, s: 2 },
 };
 
 /** Pick a free lot that suits the place. The same place in the same town always gets the same one. */
@@ -46,10 +54,10 @@ export function findLot(s: GameState, p: Placed, need: Need, want: number, used:
   let best: string | undefined, score = Infinity;
   const plan = planFor(p.city);
   for (const l of plan.lots) {
-    if (l.site || used.has(l.id)) continue;
+    if (l.site || l.arena !== undefined || used.has(l.id)) continue;
     // Never leave the district while it has room; a back street, or a spot beyond the edge of
     // the map, only when nothing else is left.
-    const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5 + (need === "ground" ? Math.max(0, 5 - Math.min(l.w, l.d)) * 1.6 : 0);
+    const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5;
     if (v < score) { score = v; best = l.id; }
   }
   return best;
@@ -66,7 +74,7 @@ export function ensureLots(s: GameState): void {
     const { p } = spot, u = used.get(p.city) ?? used.set(p.city, new Set()).get(p.city)!;
     const lot = p.lot && !u.has(p.lot) ? lotById(p.city, p.lot) : undefined;
     // Older saves have places beyond the edge of the map, where nobody can see them: they move.
-    if (lot && !lot.site && onMap(planFor(p.city), lot)) u.add(lot.id);
+    if (lot && !lot.site && lot.arena === undefined && onMap(planFor(p.city), lot)) u.add(lot.id);
     else missing.push(spot);
   }
   for (const { p, need, want } of missing) {
@@ -74,6 +82,8 @@ export function ensureLots(s: GameState): void {
     p.lot = findLot(s, p, need, want, u);
     if (p.lot) u.add(p.lot);
   }
+  // A club plays in the stadium of its sport. Only in your own cities: working out a whole city takes a moment.
+  for (const c of Object.values(s.clubs ?? {})) if (s.cities.includes(c.city)) c.lot = stadiumOf(c.city, c.sport);
   // A building around your own café or restaurant is that café's lot.
   for (const b of Object.values(s.buildings ?? {})) if (b.tenant) b.lot = (b.tenant.kind === "shop" ? s.shops[b.tenant.id] : s.restaurants?.[b.tenant.id])?.lot ?? b.lot;
 }

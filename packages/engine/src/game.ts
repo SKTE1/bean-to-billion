@@ -1,5 +1,7 @@
 import { copyState } from "./copy";
-import { applyClubs, ensureClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
+import { applyApp } from "./aiapp";
+import { answerDeal } from "./aiwork";
+import { applyClubs, ensureClubs, newClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
 import { buyHotel, buyPackage, tickBrokers } from "./brokers";
@@ -15,7 +17,8 @@ import { answerSuit, payPremiums, runLegal, setCounsel, setPolicy } from "./lega
 import { recordStats } from "./stats";
 import { buyBuilding, buyLand, buyPremises, develop, foundProperty, fundProperty, propertyUpstream, renovate, runProperties, sellBuilding, setBuilding, takeMortgage, repayMortgage } from "./property";
 import { answerBid, setOnSale, tickBids } from "./bids";
-import { type Datacenter, oldAiMarket, aiUpstream, answerDeal, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
+import { type Datacenter, oldAiMarket, aiUpstream, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
+import { applyCare, runCare } from "./upkeep";
 import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
@@ -36,7 +39,7 @@ import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
 import { startTidy, tickTidy, tidyUp } from "./tidy";
-import { dropTooBig, dropWeak, hireGrowthOfficer, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
+import { dropTooBig, dropWeak, hireGrowthOfficer, refusePlan, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
@@ -45,6 +48,7 @@ import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
 import { investInStartup, newHub, runStartups, setListing } from "./startups";
+import { REP_SHARES, repInvests } from "./rep";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
 import { ORIGINS, buyPlantation, runFarms, sellPlantation, sortOldBeans, tickFarmMarket } from "./farms";
@@ -402,6 +406,7 @@ export function migrateState(s: GameState): GameState {
     speedUpWorks(s);
     s.schemaVersion = 44;
   }
+  if (s.schemaVersion === 44) { newClubs(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 45; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -681,7 +686,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "sellBuilding": { const err = sellBuilding(state, d.buildingId, d.on); if (err) warn(err); return; }
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
-    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "buyStar": case "sellStar": case "returnStar": case "hireChair": case "fireChair": {
+    case "hireCare": case "fireCare": case "setCare": { const err = applyCare(state, d, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "signPlayer": case "sellPlayer": case "returnPlayer": case "hireChair": case "fireChair": {
       const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;
@@ -713,7 +719,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "startTraining": { const err = startTraining(state, d.size, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "cancelTraining": { const err = cancelTraining(state); if (err) warn(err); return; }
     case "buildDatacenter": { const err = buildDatacenter(state, d.city, d.gpus, (t, tone, x) => news(t, tone, x), d.bank); if (err) warn(err); return; }
-    case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "startApp": case "setApp": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x), d.price); if (err) warn(err); return; }
     case "offerCompany": { const err = setOnSale(state, d.kind, d.on); if (err) warn(err); return; }
     case "answerBid": { const err = answerBid(state, d.bidId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "setCounsel": { const err = setCounsel(state, d.counsel); if (err) warn(err); return; }
@@ -760,6 +767,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (d.cfoRepay !== undefined) state.execPolicy.cfoRepay = d.cfoRepay;
       if (d.cfoBorrow !== undefined) state.execPolicy.cfoBorrow = d.cfoBorrow;
       if (d.repAsks !== undefined) state.execPolicy.repAsks = d.repAsks;
+      if (d.repBuys !== undefined) state.execPolicy.repBuys = d.repBuys;
+      if (d.repShare !== undefined && REP_SHARES.some((x) => x === d.repShare)) state.execPolicy.repShare = d.repShare;
       if (d.cooBudgetQuarter !== undefined) state.execPolicy.cooBudgetQuarter = Math.max(0, Math.round(d.cooBudgetQuarter));
       return;
     }
@@ -808,7 +817,23 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err && (state.entities[payer]?.ledger.cash ?? 0) < p.upfront) return warn(err);
       let done = false;
       const kind = p.kind ?? "cafe";
-      if (kind === "cafe" || kind === "city") {
+      const takeHotel = (id: string): boolean => {
+        const l = state.brokers?.hotels.find((x) => x.id === id), before = new Set(Object.keys(state.hotels ?? {}));
+        applyDecision(state, { type: "buyHotel", listingId: id }, warn, news);
+        const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id));
+        // What guests expect and miss comes first; the builders do one thing at a time.
+        const lack = l && h ? STARS[l.stars].expects.find((f) => !h.facilities.includes(f)) : undefined;
+        if (h && lack) applyDecision(state, { type: "addFacility", hotelId: h.id, facility: lack }, () => {}, news);
+        return !!h;
+      };
+      if (p.places) {
+        for (const x of p.places) {
+          if (x.hotel) { if (takeHotel(x.listingId)) done = true; continue; }
+          if (x.restaurant) applyDecision(state, { type: "openRestaurant", listingId: x.listingId, name: "", ...x.restaurant } as Decision, warn, news);
+          else applyDecision(state, { type: "openShop", listingId: x.listingId, name: "", fitout: x.fitout ?? p.fitout }, warn, news);
+          if (!state.listings.some((l) => l.id === x.listingId)) done = true;
+        }
+      } else if (kind === "cafe" || kind === "city") {
         let listingId = p.listingId;
         if (kind === "city") {
           applyDecision(state, { type: "enterCity", city: p.city }, warn, news);
@@ -839,13 +864,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
         done = c?.since !== undefined;
         if (c && done && c.look < 0.8) applyDecision(state, { type: "refitChain", chainId: c.id }, () => {}, news);
       } else if (kind === "hotel" && p.hotelListingId) {
-        const l = state.brokers?.hotels.find((x) => x.id === p.hotelListingId), before = new Set(Object.keys(state.hotels ?? {}));
-        applyDecision(state, { type: "buyHotel", listingId: p.hotelListingId }, warn, news);
-        const h = Object.values(state.hotels ?? {}).find((x) => !before.has(x.id));
-        // What guests expect and miss comes first; the builders do one thing at a time.
-        const lack = l && h ? STARS[l.stars].expects.find((f) => !h.facilities.includes(f)) : undefined;
-        if (h && lack) applyDecision(state, { type: "addFacility", hotelId: h.id, facility: lack }, () => {}, news);
-        done = !!h;
+        done = takeHotel(p.hotelListingId);
       } else if (kind === "hotel" && p.plotId && p.hotel) {
         const plot = state.landPlots.find((x) => x.id === p.plotId);
         const before = new Set(Object.keys(state.hotels ?? {}));
@@ -856,7 +875,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (done) state.proposals = state.proposals.filter((x) => x !== p);
       return;
     }
-    case "dismissProposal": { state.proposals = state.proposals.filter((x) => x.id !== d.proposalId); return; }
+    case "dismissProposal": { refusePlan(state, d.proposalId); return; }
     case "answerPoach": {
       const o = state.poachOffers.find((x) => x.id === d.offerId);
       const err = answerPoach(state, d.offerId, d.match);
@@ -985,6 +1004,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const diningPnl = runRestaurants(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const { pnl: propPnl, intraRent } = runProperties(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const hotelPnl = runHotels(state, rng.demand, (t, tone, x) => news(t, tone, x));
+  runCare(state, "property", propPnl, news); runCare(state, "hotels", hotelPnl, news);
   const storePnl = runStores(state, (t, tone, x) => news(t, tone, x));
   const sportPnl = runClubs(state, (t, tone, x) => news(t, tone, x));
   const aiPnl = runAiLab(state, rng.demand, (t, tone, x) => news(t, tone, x));
@@ -1113,6 +1133,8 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runGroup(state, (t, tone, x) => news(t, tone, x));
   runFunds(state, (t, tone, x) => news(t, tone, x));
   runBoards(state, (t, tone, x) => news(t, tone, x));
+  // Your funds had the first pick; then the board representative buys for you.
+  repInvests(state, (t, tone) => news(t, tone));
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
   tickParty(state, news);

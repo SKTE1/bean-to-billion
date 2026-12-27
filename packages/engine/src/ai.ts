@@ -4,6 +4,8 @@ import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
+import { APP_WORTH, appChips, runApp, type AiApp } from "./aiapp";
+import { busyPeople, chipsOf, runWork, type WorkBuild, type WorkKind, type WorkPrice } from "./aiwork";
 import { trailing } from "./credit";
 import { execLevel } from "./execs";
 import { debtOf, valuation } from "./ownership";
@@ -22,10 +24,12 @@ export interface AiModel { id: string; name: string; score: number; week: number
 export interface TrainingRun { size: RunSize; gpuWeeks: number; done: number; spent: Cents; started: number; focus: AiFocus; research: number }
 export interface Datacenter { id: string; city: CityId; gpus: number; status: "building" | "online"; cost: Cents; depreciated: Cents; /** While it goes up; see `buildPay`. */ works?: SiteWorks }
 export interface RivalLab { id: string; name: string; score: number; icon: string }
-export interface EnterpriseDeal { id: string; client: string; perWeek: Cents; weeks: number; gpus: number; expires: number; status: "offer" | "active" | "done"; weeksLeft: number }
+export interface EnterpriseDeal { id: string; client: string; perWeek: Cents; weeks: number; gpus: number; expires: number; status: "offer" | "bid" | "active" | "done"; weeksLeft: number;
+  /** Since 0.51. The trade of the client and what they want. */ kind?: WorkKind; trade?: string; wish?: string; /** Work before it runs, what they pay when you sign, and when it is done. */ build?: WorkBuild; upfront?: Cents; reward?: Cents;
+  /** Only with a safe model. */ safe?: boolean; /** A bid on a public order: your price and the week of the answer. */ price?: WorkPrice; verdict?: number; /** How often they stayed. */ again?: number }
 
 export interface AiKpis { week: number; apiRevenue: Cents; dealRevenue: Cents; licenseRevenue: Cents; share: number; demandUsed: number; profit: Cents; gpus: number; servingGpus: number; trainingGpus: number;
-  /** Since 0.50: idle chips other companies used and what they paid, and the costs of the week. */ sublet?: number; subletRevenue?: Cents; people?: Cents; power?: Cents; rent?: Cents; wear?: Cents }
+  /** Since 0.50: idle chips other companies used and what they paid, and the costs of the week. */ sublet?: number; subletRevenue?: Cents; people?: Cents; power?: Cents; rent?: Cents; wear?: Cents; /** Paid once by clients: when you signed, or when it was ready. */ once?: Cents; /** The app for ordinary people, and what the shops and advertising took. */ appSales?: Cents; appCosts?: Cents }
 
 /** What the chief last changed in the team. */
 export interface TeamMove { week: number; came: { name: string; skill: number }; left?: { name: string; skill: number } }
@@ -49,6 +53,8 @@ export interface AiState {
   moves?: TeamMove[]; // the last ones, newest first
   chiefChips?: boolean; // the chief rents the chips and divides them; not set = yes
   lastChips?: { week: number; from: number; to: number };
+  safeAsked?: number; // the last week a client wanted a safe model and there was none
+  chiefSigns?: boolean; // the chief signs contracts that cost no training
   sublet?: boolean; // idle chips of your own go to other companies; not set = yes when the chief runs the chips
   researchPoints: number; // since the last model
   models: AiModel[];
@@ -56,10 +62,11 @@ export interface AiState {
   datacenters: Datacenter[];
   rivals: RivalLab[];
   deals: EnterpriseDeal[];
+  app?: AiApp; // your own app for ordinary people
   history: AiKpis[];
 }
 
-export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPrice" | "focus" | "license" | "chiefTeam" | "chiefChips" | "sublet">>;
+export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPrice" | "focus" | "license" | "chiefTeam" | "chiefChips" | "sublet" | "chiefSigns">>;
 
 // ───────────────────────── Data ─────────────────────────
 
@@ -94,7 +101,6 @@ const RIVALS: RivalLab[] = [
   { id: "kestrel", name: "Kestrel Intelligence", score: 62, icon: "🦅" },
   { id: "vantage", name: "Vantage Minds", score: 55, icon: "🔭" },
 ];
-const CLIENTS = ["Northwind Freight", "Aurora Insurance", "Bluestone Bank", "Copperline Telecom", "Harbor Health", "Lumen Retail", "Polaris Airlines", "Summit Legal", "Tidewater Energy", "Verdant Foods", "Atlas Logistics", "Quill Publishing"];
 const FIRST = ["Ada", "Bram", "Chen", "Dalia", "Emre", "Freya", "Goran", "Hana", "Ivo", "Jun", "Kira", "Leif", "Mira", "Nikhil", "Ona", "Priya", "Rune", "Sana", "Tobias", "Wen"];
 const LAST = ["Abara", "Bergström", "Chandra", "Duarte", "Erikson", "Fang", "Grünwald", "Hosseini", "Ivanova", "Kowalski", "Lindqvist", "Mbeki", "Novak", "Okonkwo", "Park", "Quist", "Rahman", "Sorensen", "Tanaka", "Varga"];
 
@@ -110,7 +116,8 @@ export const aiCo = (s: GameState): Entity | undefined => (s.ai ? s.entities[s.a
 export const bestModel = (s: GameState): AiModel | undefined => s.ai?.models.reduce<AiModel | undefined>((a, m) => (!a || m.score > a.score ? m : a), undefined);
 export const ownGpus = (a: AiState) => a.datacenters.filter((d) => d.status === "online").reduce((x, d) => x + d.gpus, 0);
 export const totalGpus = (a: AiState) => a.gpusRented + ownGpus(a);
-export const dealGpus = (a: AiState) => a.deals.filter((d) => d.status === "active").reduce((x, d) => x + d.gpus, 0);
+/** Chips that are spoken for: contracts, and the people who use the app. */
+export const dealGpus = (a: AiState) => a.deals.reduce((x, d) => x + (d.status === "active" ? chipsOf(d) : 0), appChips(a));
 
 /**
  * API market across the world, per week: grows about 30% a year at first and slower as it gets big, to 12 times the start.
@@ -183,6 +190,7 @@ export function setAi(s: GameState, p: AiPatch): string | null {
   if (p.focus && FOCI[p.focus]) a.focus = p.focus;
   if (p.license !== undefined) a.license = p.license;
   if (p.chiefTeam !== undefined) a.chiefTeam = p.chiefTeam;
+  if (p.chiefSigns !== undefined) a.chiefSigns = p.chiefSigns;
   if (p.chiefChips !== undefined) a.chiefChips = p.chiefChips;
   if (p.sublet !== undefined) a.sublet = p.sublet;
   return null;
@@ -223,7 +231,7 @@ const fleet = (a: AiState): number => clamp(Math.log(Math.max(1, totalGpus(a)) /
 /** The ideas a week the chief wants for a lab with this many chips. */
 export const ideasWanted = (a: AiState): number => Math.round(ENOUGH_IDEAS + (MOST_IDEAS - ENOUGH_IDEAS) * fleet(a));
 /** Sales a week, over the last month. */
-const recentSales = (a: AiState): Cents => { const h = a.history.slice(-4); return h.reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, h.length); };
+const recentSales = (a: AiState): Cents => { const h = a.history.slice(-4); return h.reduce((x, k) => x + k.apiRevenue + k.dealRevenue + (k.appSales ?? 0), 0) / Math.max(1, h.length); };
 /** The chief spends at most this a week on the team: a part of the sales, and to begin with a small part of the money the group can miss; more for a big fleet. */
 export const teamBudget = (s: GameState, a: AiState): Cents => Math.round(Math.max(150_000_00, Math.min(300_000_00 + 1_200_000_00 * fleet(a), (groupMoney(s) - peopleLeave(s)) / 100), 0.1 * recentSales(a)));
 export const chiefBuilds = (a: AiState): boolean => !!a.scientist && a.chiefTeam !== false;
@@ -332,7 +340,7 @@ export function fireResearcher(s: GameState, id: string | "scientist"): string |
 }
 
 export const researchPerWeek = (a: AiState) =>
-  a.researchers.reduce((x, r) => x + r.skill * (r.specialty === a.focus ? 1.3 : 1), 0) + (a.scientist ? a.scientist.skill * CHIEF_IDEAS : 0);
+  a.researchers.reduce((x, r) => x + r.skill * (r.specialty === a.focus ? 1.3 : 1), 0) * (1 - busyPeople(a) / Math.max(1, a.researchers.length)) + (a.scientist ? a.scientist.skill * CHIEF_IDEAS : 0);
 export const researchCost = (a: AiState): Cents => a.researchers.reduce((x, r) => x + r.salaryWeek, 0) + (a.scientist?.salaryWeek ?? 0);
 
 // ───────────────────────── Compute ─────────────────────────
@@ -565,13 +573,13 @@ export function subletChips(s: GameState): number {
 /** What chips of your own wear a week, for the four years they last. */
 export const chipWear = (city: CityId, gpus: number): Cents => Math.round(datacenterCost(city, gpus) / OWN_DEPRECIATION_WEEKS);
 /** The lab's last week: what came in, what it cost, and what is only wear on paper. */
-export interface LabBooks { customers: Cents; contracts: Cents; companies: Cents; sublet: Cents; people: Cents; power: Cents; rent: Cents; cash: Cents; wear: Cents; profit: Cents; loans: Cents }
+export interface LabBooks { customers: Cents; contracts: Cents; companies: Cents; projects: Cents; app: Cents; appCosts: Cents; sublet: Cents; people: Cents; power: Cents; rent: Cents; cash: Cents; wear: Cents; profit: Cents; loans: Cents }
 export function labBooks(s: GameState): LabBooks | null {
   const a = s.ai, k = a?.history.at(-1), e = aiCo(s);
   if (!a || !k || !e) return null;
   const people = k.people ?? researchCost(a), power = k.power ?? ownGpus(a) * GPU_OWN_RUN, rent = k.rent ?? a.gpusRented * GPU_RENT_WEEK, sublet = k.subletRevenue ?? 0;
-  const cash = k.apiRevenue + k.dealRevenue + k.licenseRevenue + sublet - people - power - rent;
-  return { customers: k.apiRevenue, contracts: k.dealRevenue, companies: k.licenseRevenue, sublet, people, power, rent, cash, wear: k.wear ?? Math.max(0, cash - k.profit), profit: k.profit, loans: e.loans.reduce((x, l) => x + l.weeklyPayment, 0) };
+  const cash = k.apiRevenue + k.dealRevenue + (k.once ?? 0) + (k.appSales ?? 0) - (k.appCosts ?? 0) + k.licenseRevenue + sublet - people - power - rent;
+  return { customers: k.apiRevenue, contracts: k.dealRevenue, companies: k.licenseRevenue, projects: k.once ?? 0, app: k.appSales ?? 0, appCosts: k.appCosts ?? 0, sublet, people, power, rent, cash, wear: k.wear ?? Math.max(0, cash - k.profit), profit: k.profit, loans: e.loans.reduce((x, l) => x + l.weeklyPayment, 0) };
 }
 
 /** What a new datacenter would do for you, next to the chips you have and those that are on their way. */
@@ -599,7 +607,7 @@ function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {
   // Focus: what the next model needs most.
   const best = bestModel(s)?.score ?? 0;
   const top = Math.max(...a.rivals.map((r) => r.score));
-  a.focus = best && best < top - 6 ? "reasoning" : a.deals.length < 2 && best > top - 4 ? "safety" : aiWeek(s).capacity < aiWeek(s).demand ? "efficiency" : "scale";
+  a.focus = best && best < top - 6 ? "reasoning" : best > top - 4 && (a.deals.length < 2 || ((bestModel(s)?.safety ?? 0) < 1 && s.week - (a.safeAsked ?? -99) < 60)) ? "safety" : aiWeek(s).capacity < aiWeek(s).demand ? "efficiency" : "scale";
   // Price: chase revenue when capacity is short, share when it is spare.
   const w = aiWeek(s);
   if (w.demand > w.capacity * 1.15) a.apiPrice = clamp(Math.round((a.apiPrice + 0.05 * (0.5 + sc.skill)) * 20) / 20, 0.5, 2.2);
@@ -693,38 +701,10 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     post(e, [["cash", subletRevenue], ["revenue", -subletRevenue]], pnl);
     if (!a.history.at(-1)?.sublet) say(`🖥️ ${e.name} rents out ${sublet.toLocaleString("en-US")} chips that have nothing to do, until you need them.`, "good");
   }
-  let dealRev = 0;
-  for (const d of a.deals) {
-    if (d.status === "offer" && s.week > d.expires) d.status = "done";
-    if (d.status !== "active") continue;
-    dealRev += d.perWeek;
-    d.weeksLeft -= 1;
-    if (d.weeksLeft <= 0) { d.status = "done"; say(`📄 The contract with ${d.client} has ended.`, "neutral"); }
-  }
-  if (dealRev > 0) post(e, [["cash", dealRev], ["revenue", -dealRev]], pnl);
-  a.deals = a.deals.filter((d) => d.status !== "done").concat(a.deals.filter((d) => d.status === "done").slice(-4));
-  // New enterprise offers when your model is close to the top.
-  const m = bestModel(s);
-  const top = Math.max(...a.rivals.map((r) => r.score));
-  if (m && m.score > top - 10 && a.deals.filter((d) => d.status === "offer").length < 1 && a.deals.filter((d) => d.status === "active").length < 4 && rng.chance(0.03 + 0.04 * m.safety)) {
-    const size = rng.range(0.4, 1.6) * (1 + (m.score - top + 10) / 15);
-    a.deals.push({ id: `deal${s.nextId++}`, client: rng.pick(CLIENTS), perWeek: Math.round(cents(280_000 * size) / 1000_00) * 1000_00, weeks: rng.pick([26, 52, 104]), gpus: Math.round(size * 600 / 100) * 100, expires: s.week + 3, status: "offer", weeksLeft: 0 });
-    say(`📨 ${a.deals.at(-1)!.client} wants an enterprise contract with ${e.name}.`, "good");
-  }
+  const { weekly: dealRev, once } = runWork(s, a, e, pnl, say), app = runApp(s, a, e, pnl, say);
   const profit = -Object.values(pnl).reduce((x, v) => x + (v ?? 0), 0);
-  a.history = [...a.history, { week: s.week, apiRevenue: w.apiRevenue, dealRevenue: dealRev, licenseRevenue: 0, share: Math.round(w.share * 1000) / 1000, demandUsed: w.demand ? Math.min(1, w.capacity / w.demand) : 0, profit, gpus: totalGpus(a), servingGpus: servingGpus(a), trainingGpus: tg, sublet, subletRevenue, people, power, rent, wear }].slice(-104);
+  a.history = [...a.history, { week: s.week, apiRevenue: w.apiRevenue, dealRevenue: dealRev, licenseRevenue: 0, share: Math.round(w.share * 1000) / 1000, demandUsed: w.demand ? Math.min(1, w.capacity / w.demand) : 0, profit, gpus: totalGpus(a), servingGpus: servingGpus(a), trainingGpus: tg, sublet, subletRevenue, people, power, rent, wear, ...(once ? { once } : {}), ...(app.sales || app.costs ? { appSales: app.sales, appCosts: app.costs } : {}) }].slice(-104);
   return pnl;
-}
-
-export function answerDeal(s: GameState, dealId: string, accept: boolean, say: Say): string | null {
-  const a = s.ai;
-  const d = a?.deals.find((x) => x.id === dealId && x.status === "offer");
-  if (!a || !d) return "That offer is gone.";
-  if (!accept) { d.status = "done"; return null; }
-  if (totalGpus(a) - dealGpus(a) < d.gpus) return `You need ${d.gpus.toLocaleString("en-US")} free GPUs for this contract.`;
-  d.status = "active"; d.weeksLeft = d.weeks;
-  say(`🤝 ${aiCo(s)?.name} signs ${d.client}: ${fmt(d.perWeek)} a week for ${d.weeks} weeks.`, "good");
-  return null;
 }
 
 /**
@@ -743,9 +723,9 @@ export function aiValue(s: GameState): Cents {
   const top = Math.max(...a.rivals.map((r) => r.score));
   const mult = m ? clamp(3.5 + (m.score - top + 10) * 0.35, 2, 8) : 3;
   const wear = a.datacenters.reduce((x, d) => x + (d.status === "online" ? d.cost / OWN_DEPRECIATION_WEEKS : 0), 0);
-  const run = (a.history.slice(-8).reduce((x, k) => x + k.apiRevenue + k.dealRevenue, 0) / Math.max(1, Math.min(8, a.history.length))) * 52;
+  const last = a.history.slice(-8), year = (f: (k: AiKpis) => Cents) => (last.reduce((x, k) => x + f(k), 0) / Math.max(1, last.length)) * 52, run = year((k) => k.apiRevenue + k.dealRevenue), app = year((k) => k.appSales ?? 0) * APP_WORTH;
   const profit = (run - (researchCost(a) + a.gpusRented * GPU_RENT_WEEK + ownGpus(a) * GPU_OWN_RUN + wear) * 52) * 0.75;
-  const ev = Math.max(assets, t.weeks >= 4 ? Math.min(run * mult, Math.max(run * 2, profit * 20)) : 0);
+  const ev = Math.max(assets, t.weeks >= 4 ? Math.min(run * mult, Math.max(run * 2, profit * 20)) + app : 0);
   return Math.max(0, ev - debtOf(e) + Math.max(0, l.cash));
 }
 

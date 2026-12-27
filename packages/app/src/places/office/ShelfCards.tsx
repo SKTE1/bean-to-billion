@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CITIES, PACKS, PACK_IDS, ROAST_SIZE, SHELF_PATIENCE, SUPERMARKETS, bestPack, groupMoney, packFit, roastTop, roastUpgrade, roasteryWeek, shelfPlan, shelvesShort, shelfBlocked, shelfFee, shelfGrown, shelfOffer, type CityId, type PackId } from "@b2b/engine";
+import { CITIES, PACKS, PACK_IDS, ROAST_SIZE, SHELF_PATIENCE, SUPERMARKETS, bestPack, groupMoney, packFit, roastTop, roastUpgrade, roasteryWeek, shelfPlan, shelvesShort, ownFood, shelfBlocked, shelfFee, shelfGrown, shelfOffer, type CityId, type PackId } from "@b2b/engine";
 import { useApp } from "../../store";
 import { usd0, usdShort } from "../../lib/format";
 import { Icon, IconTile } from "../../ui/Icon";
@@ -31,6 +31,7 @@ export function ShelfCards() {
   if (r.sales < 1) return <Section title="In the supermarket" i={2}><Locked text={<>Your coffee can also go to supermarkets. For that your roastery needs a <b>packing line</b>: the first step under “Sacks”, just below.</>} /></Section>;
   const can = game.cities.filter((c) => !shelves[c] && !shelfBlocked(game, c)).map((c) => { const pack = bestPack(game, c); return { c, pack, o: shelfOffer(game, c, pack)! }; }).filter((x) => x.o.gain > 0 && x.o.payback! <= 104);
   // All at once only while there is coffee for all of them.
+  const mine = (c: CityId) => ownFood(game, c).filter((x) => x.id !== `${c}-food`).reduce((a, x) => a + x.stores, 0);
   let left = free;
   const all = can.sort((a, b) => a.o.payback! - b.o.payback!).filter((x) => (left >= x.o.wants * 0.7 ? ((left -= x.o.wants), true) : false)), fee = all.reduce((a, x) => a + x.o.fee, 0);
   return (
@@ -44,7 +45,7 @@ export function ShelfCards() {
             <div key={c} className="sh-city">
               <button className="wr-row" aria-expanded={open} disabled={!!why} onClick={() => setOpenCity(open ? null : c)}>
                 {x ? <Bag pack={x.pack} /> : <IconTile name="cart" tone="muted" size={40} />}
-                <span className="wr-mid"><b>{m.name}</b><small>{CITIES[c].flag} {CITIES[c].name}, {why ? "too few people know you here" : x ? (short?.cities.includes(c) ? <span className="neg">half empty, stops in {weeks(SHELF_PATIENCE - x.short)}</span> : PACKS[x.pack].label.toLowerCase()) : `${m.stores} shops`}</small></span>
+                <span className="wr-mid"><b>{m.name}</b><small>{CITIES[c].flag} {CITIES[c].name}, {why ? "too few people know you here" : x ? (short?.cities.includes(c) ? <span className="neg">half empty, stops in {weeks(SHELF_PATIENCE - x.short)}</span> : `${PACKS[x.pack].label.toLowerCase()}${mine(c) ? `, also in ${mine(c)} of your own` : ""}`) : `${m.stores} shops`}</small></span>
                 {x ? <span className="right"><b className="pos">{signed(got?.net ?? 0)}</b><small>{shelfGrown(game, x) < 0.98 ? "still growing" : "a week"}</small></span> : !why && <Icon name={open ? "minus" : "plus"} size={18} className="chev" />}
               </button>
               {open && <ShelfPick key={c} city={c} />}

@@ -1,13 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
-  BROKER_LEVELS, CITIES, FACILITIES, HOTEL_TRANSFER_TAX, KINDS, STARS, TIERS, estateValue, groupMoney, hotelCo, hotelDemand, hotelListingForecast, listingForecast, packageItems, packageTotal, propertyCo,
+  BROKER_LEVELS, CITIES, FACILITIES, HOTEL_TRANSFER_TAX, KINDS, STARS, TIERS, estateValue, groupMoney, hotelCo, hotelDemand, hotelListingForecast, isHotelLand, listingForecast, packageItems, packageTotal, propertyCo,
   type BuildingListing, type CityId, type FacilityId, type HotelListing, type Package,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
-import { pct, usd0 } from "../lib/format";
+import { pct, usd0, weekly } from "../lib/format";
 import { Icon } from "../ui/Icon";
-import { Stars } from "./HotelPlace";
+import { Stars, hotelIdeas } from "./HotelPlace";
+import { landIdeas } from "./LandPlace";
 import { KIND_LOOK } from "./PropertyPlace";
 import { BuildingDrawing } from "./drawing";
 import { Bar, DemandBar, Empty, Facts, Glance, Head, Item, Seg, goodBad, plural, sentence, usdShort, yearsBack } from "./parts";
@@ -36,44 +37,56 @@ export function PackageCards({ kind }: { kind: Package["kind"] }) {
 
 type Where = "here" | "all";
 const FIRST = 8;
-/** One city or all of them, best buy first, a handful at a time. */
-function useChoice<T extends { l: { city: CityId; id: string }; back: number }>(all: T[], city: CityId) {
-  const [where, setWhere] = useState<Where>("here"), [more, setMore] = useState(false), cities = new Set(all.map((x) => x.l.city)).size;
-  const list = all.filter((x) => where === "all" || x.l.city === city).sort((a, b) => a.back - b.back), rest = list.length - FIRST;
-  return {
-    shown: more ? list : list.slice(0, FIRST), where,
-    seg: cities > 1 ? <Seg<Where> value={where} onPick={(w) => { setWhere(w); setMore(false); }} options={[["here", CITIES[city].name], ["all", "All your cities"]]} /> : null,
-    button: rest > 0 && !more ? <button className="btn small ghost" onClick={() => setMore(true)}>Show {rest} more</button> : null,
-  };
+/** Where to look: all your cities, or only the one you are in. One switch for everything on the page. */
+function useWhere(city: CityId) {
+  const [where, setWhere] = useState<Where>("all"), many = useApp((s) => s.game!.cities.length) > 1;
+  return { where, seg: many ? <Seg<Where> value={where} onPick={setWhere} options={[["all", "All your cities"], ["here", `Only ${CITIES[city].name}`]]} /> : null };
 }
-
-export function HotelsForSale({ city }: { city: CityId }) {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
-  const all = useMemo(() => (game.brokers?.hotels ?? []).filter((l) => !l.pack).map((l) => { const f = hotelListingForecast(game, l); return { l, f, back: years(f.total + f.fix, f.later.profitWeek) }; }), [game]);
-  const { shown, where, seg, button } = useChoice(all, city);
+/** Best buy first, a handful at a time. */
+function Best<T extends { l: { city: CityId; id: string }; back: number }>({ all, city, where, none, row }: { all: T[]; city: CityId; where: Where; none: string; row: (x: T, town: string) => ReactNode }) {
+  const [more, setMore] = useState(false), far = where === "all";
+  const list = all.filter((x) => far || x.l.city === city).sort((a, b) => a.back - b.back), rest = list.length - FIRST;
+  if (!list.length) return <p className="small muted">{none}</p>;
   return (
     <>
-      <h3>Hotels that already run</h3>
+      <div className="card lines">{(more ? list : list.slice(0, FIRST)).map((x) => row(x, far ? `${CITIES[x.l.city].name} · ` : ""))}</div>
+      {rest > 0 && !more && <button className="btn small ghost" onClick={() => setMore(true)}>Show {rest} more</button>}
+    </>
+  );
+}
+const NONE = "None right now. New ones come up every few weeks.";
+
+/** Everything a hotel company can buy: hotels that run, and land to build one on. */
+export function HotelsForSale({ city }: { city: CityId }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), { where, seg } = useWhere(city);
+  const run = useMemo(() => (game.brokers?.hotels ?? []).filter((l) => !l.pack).map((l) => { const f = hotelListingForecast(game, l); return { l, f, back: years(f.total + f.fix, f.later.profitWeek) }; }), [game]);
+  const land = useMemo(() => game.landPlots.filter(isHotelLand).map((l) => { const { d, f } = hotelIdeas(game, l)[0]!; return { l, d, week: weekly(f.profitYear), back: f.paybackYears, total: f.total }; }), [game]);
+  return (
+    <>
       {seg}
-      {shown.length ? <div className="card lines">{shown.map(({ l, f, back }) => <Item key={l.id} icon="hotel" tone="violet" title={<>{l.name} <Stars n={l.stars} /></>} sub={`${where === "all" ? `${CITIES[l.city].name} · ` : ""}${plural(l.rooms, "room")}, ${usdShort(f.later.profitWeek)} a week`} right={usdShort(l.price)} note={yearsBack(back)} noteTone={back < 6.5 ? "pos" : "muted"} onClick={() => open({ kind: "hotelListing", listingId: l.id })} />)}</div>
-        : <p className="small muted">None right now. New ones come up every few weeks.</p>}
-      {button}
+      <h3>Hotels that already run</h3>
+      <Best all={run} city={city} where={where} none={NONE} row={({ l, f, back }, town) => <Item key={l.id} icon="hotel" tone="violet" title={<>{l.name} <Stars n={l.stars} /></>} sub={<>{town}{usdShort(f.later.profitWeek)} a week<br />{plural(l.rooms, "room")}</>} right={usdShort(l.price)} note={yearsBack(back)} noteTone={back < 6.5 ? "pos" : "muted"} onClick={() => open({ kind: "hotelListing", listingId: l.id })} />} />
+      <h3>Land to build a hotel on</h3>
+      <Best all={land} city={city} where={where} none={NONE} row={({ l, d, week, back, total }, town) => <Item key={l.id} icon="land" tone="violet" title={<>{l.address} <Stars n={d.stars} /></>} sub={<>{town}{usdShort(week)} a week<br />{usdShort(total)} to build</>} right={usdShort(l.price)} note={yearsBack(back)} noteTone={back < 6.5 ? "pos" : "muted"} onClick={() => open({ kind: "plot", plotId: l.id })} />} />
+      {land.length > 0 && <p className="tiny muted">With the best hotel for that place. You draw your own after buying.</p>}
       <BrokerCard />
     </>
   );
 }
 
+/** Everything a property company can buy: buildings with tenants, and land to build on. */
 export function BuildingsForSale({ city }: { city: CityId }) {
-  const game = useApp((s) => s.game)!, open = useApp((s) => s.open);
-  const all = useMemo(() => (game.property?.listings ?? []).filter((l) => !l.pack).map((l) => { const f = listingForecast(game, l); return { l, week: Math.round(f.noiYear / 52), back: years(f.upfront, f.noiYear / 52) }; }), [game]);
-  const { shown, where, seg, button } = useChoice(all, city);
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), { where, seg } = useWhere(city);
+  const let_ = useMemo(() => (game.property?.listings ?? []).filter((l) => !l.pack).map((l) => { const f = listingForecast(game, l); return { l, week: Math.round(f.noiYear / 52), back: years(f.upfront, f.noiYear / 52) }; }), [game]);
+  const land = useMemo(() => game.landPlots.filter((l) => !isHotelLand(l)).map((l) => { const { d, f } = landIdeas(game, l)[0]!; return { l, kind: d.kind, week: weekly(f.profitYear), back: f.paybackYears, total: f.total }; }), [game]);
   return (
     <>
-      <h3>Buildings with tenants</h3>
       {seg}
-      {shown.length ? <div className="card lines">{shown.map(({ l, week, back }) => <Item key={l.id} {...KIND_LOOK[l.kind]} title={l.address} sub={`${where === "all" ? `${CITIES[l.city].name} · ` : ""}${KINDS[l.kind].label}, ${usdShort(week)} a week`} right={usdShort(l.price)} note={yearsBack(back)} noteTone={back < 6.5 ? "pos" : "muted"} onClick={() => open({ kind: "buildingListing", listingId: l.id })} />)}</div>
-        : <p className="small muted">None right now. New ones come up every few weeks.</p>}
-      {button}
+      <h3>Buildings with tenants</h3>
+      <Best all={let_} city={city} where={where} none={NONE} row={({ l, week, back }, town) => <Item key={l.id} {...KIND_LOOK[l.kind]} title={l.address} sub={<>{town}{usdShort(week)} a week<br />{KINDS[l.kind].label}</>} right={usdShort(l.price)} note={yearsBack(back)} noteTone={back < 6.5 ? "pos" : "muted"} onClick={() => open({ kind: "buildingListing", listingId: l.id })} />} />
+      <h3>Land to build on</h3>
+      <Best all={land} city={city} where={where} none={NONE} row={({ l, kind, week, back, total }, town) => <Item key={l.id} icon="land" tone="green" title={l.address} sub={<>{town}{usdShort(week)} a week<br />{KINDS[kind].label}, {usdShort(total)} to build</>} right={usdShort(l.price)} note={yearsBack(back)} noteTone={back < 6.5 ? "pos" : "muted"} onClick={() => open({ kind: "plot", plotId: l.id })} />} />
+      {land.length > 0 && <p className="tiny muted">With the best building for that place. You draw your own after buying.</p>}
       <BrokerCard />
     </>
   );

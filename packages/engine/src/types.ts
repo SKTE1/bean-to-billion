@@ -13,6 +13,7 @@ import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
 import type { Building, BuildingPatch, BuildingTier, Design, ModuleId, PropertyState } from "./property";
 import type { FacilityId, Hotel, HotelDesign, HotelPatch, HotelState } from "./hotel";
+import type { CareDecision } from "./upkeep";
 import type { AiPatch, AiState, RunSize } from "./ai";
 import type { CompanyBid, GroupKind, SoldCompany } from "./bids";
 import type { CompanyBoard } from "./boards";
@@ -21,7 +22,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 44;
+export const SCHEMA_VERSION = 45;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -287,6 +288,12 @@ export interface GrowthOfficer {
   recent?: ProposalKind[];
   /** Last time everything on offer was too big for the group. */
   tooBig?: boolean;
+  /** The week of the last plan of each kind. */
+  last?: Partial<Record<ProposalKind, number>>;
+  /** What you said no to, and when: it does not come back for a year. */
+  refused?: Record<string, number>;
+  /** Upgrades for cafés found so far, kept until together they are worth your time (large groups). */
+  notes?: import("./refit").ShopUpgrade[];
 }
 
 export type ExecRole = "cfo" | "coo" | "cmo" | "chro" | "gc" | "rep";
@@ -388,6 +395,8 @@ export interface Proposal {
   chainId?: string;
   /** For kind "upgrade": your cafés that get better, and how. */
   upgrades?: import("./refit").ShopUpgrade[];
+  /** Several cafés, restaurants or running hotels in one plan, for a group that is too big for one at a time. */
+  places?: { listingId: string; address: string; city: CityId; upfront: Cents; weekly: Cents; fitout?: Fitout; restaurant?: Proposal["restaurant"]; /** The place is a running hotel for sale. */ hotel?: true }[];
   hotel?: import("./hotel").HotelDesign;
   /** For kind "city": the address of the café unit the scout picked there. */
   address?: string;
@@ -697,7 +706,7 @@ export interface GameState {
   /** Share of revenue the CMO spends on marketing. */
   cmoBudgetPct: number;
   /** Your instructions to the C-suite. */
-  execPolicy: { /** The CFO pays credit and loans back early, and leaves four weeks of costs. Off unless you ask: it is your balance. */ cfoRepay?: boolean; /** The CFO draws credit when the balance falls below zero. Off unless you ask. */ cfoBorrow?: boolean; /** The board representative brings the sale of a whole startup to you first. */ repAsks?: boolean; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
+  execPolicy: { /** The CFO pays credit and loans back early, and leaves four weeks of costs. Off unless you ask: it is your balance. */ cfoRepay?: boolean; /** The CFO draws credit when the balance falls below zero. Off unless you ask. */ cfoBorrow?: boolean; /** The board representative brings the sale of a whole startup to you first. */ repAsks?: boolean; /** What the board representative buys at the startup hub, and the part of your balance that may go there in four weeks. */ repBuys?: import("./rep").RepBuys; repShare?: number; cooBudgetQuarter: Cents; cooSpent: Cents; cooQuarter: number };
   /** What the CMO remembers per city (brand peak, rival stores, last campaign week). */
   ownership: { investors: Investor[]; offers: InvestorOffer[]; nextOfferWeek: number; dividendsPaid: Cents };
   /** Board per company with outside shareholders (your own company always has one). */
@@ -741,6 +750,8 @@ export interface GameState {
   /** Sports: your company for them, and the three clubs of every city. */
   sportGroup?: import("./clubs").SportGroup;
   clubs?: Record<string, import("./clubs").Club>;
+  /** Football teams that went up or down, per country: the division they play in now. */
+  clubMoves?: Record<string, Record<string, number>>;
   /** Hotels and packages for sale, and how well the brokers know you. */
   brokers?: import("./brokers").BrokerState;
   hotels?: Record<string, Hotel>;
@@ -894,6 +905,7 @@ export type Decision =
   | import("./stores").StoreDecision
   | import("./labels").LabelDecision
   | import("./clubs").ClubDecision
+  | import("./aiapp").AppDecision
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }
   | { type: "buyHotelLand"; plotId: string }
@@ -901,6 +913,7 @@ export type Decision =
   | { type: "setHotel"; hotelId: string; patch: HotelPatch }
   | { type: "hireHotelGm"; hotelId: string; candidateId: string | null }
   | { type: "addFacility"; hotelId: string; facility: FacilityId }
+  | CareDecision
   | { type: "foundAi"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundAi"; amount: Cents }
   | { type: "setAi"; patch: AiPatch }
@@ -909,7 +922,7 @@ export type Decision =
   | { type: "startTraining"; size: RunSize }
   | { type: "cancelTraining" }
   | { type: "buildDatacenter"; city: CityId; gpus: number; /** The bank pays the last part, see `buildPay`. */ bank?: boolean }
-  | { type: "answerDeal"; dealId: string; accept: boolean }
+  | { type: "answerDeal"; dealId: string; accept: boolean; /** For a public order. */ price?: import("./aiwork").WorkPrice }
   | { type: "answerBid"; bidId: string; accept: boolean }
   | { type: "offerCompany"; kind: GroupKind; on: boolean }
   | { type: "answerSuit"; suitId: string; how: "settle" | "fight" }
@@ -928,7 +941,7 @@ export type Decision =
   | { type: "upgradeRoastery"; track: RoastTrack }
   | { type: "buyPlantation"; offerId: string }
   | { type: "sellPlantation"; farmId: string }
-  | { type: "setExecPolicy"; cfoRepay?: boolean; cfoBorrow?: boolean; repAsks?: boolean; cooBudgetQuarter?: Cents };
+  | { type: "setExecPolicy"; cfoRepay?: boolean; cfoBorrow?: boolean; repAsks?: boolean; repBuys?: import("./rep").RepBuys; repShare?: number; cooBudgetQuarter?: Cents };
 
 export interface ReportLine {
   label: string;

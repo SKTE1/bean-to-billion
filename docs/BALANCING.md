@@ -211,3 +211,42 @@ The players' budget, one football club with two stars and a chair, three seasons
 | All in | 79, 1st, −$240K | 83, −$210K |
 
 The team got stronger than said because one of the stars was 20 and still growing. One game, not an average of many.
+
+## v0.51.0 — Contracts and the app of the lab
+
+A big lab (150,000 own chips, 93,000 idle, best model of the world, customers bring $31M to $33M a week), 78 to 91 weeks.
+
+| | a week |
+|---|---|
+| contracts before, all signed | $1.4M |
+| contracts now, all signed (average / after a year) | $3.5M / $5.5M, and $1.4M in one-off payments |
+| app on 55,900 chips, normal price, big advertising, after a year | $19.5M in sales, about $9M left after shops, advertising and the rent of idle chips |
+
+The app loses money in the first months: $5.4M of profit a week after 12 weeks against $8.0M without. After a year it is $21.7M against $12.7M. Building new datacenters only for the app hardly pays: a chip brings about $280 a week after the shops, and costs about $210 in power and wear. A small lab far behind the top gets no contracts, as before.
+
+## v0.52.0 — Clubs, plans, upgrades and startups
+
+One game each time, not an average of many.
+
+**Growth officer**, a group that earns $54M a week. Saying no to all plans for a year: 47 plans before (one chain 11 times), 15 now without repeats. Saying yes to all plans for 60 weeks: 58 plans for $1,722M that promised $7.7M a week before (back in 4.3 years), 11 plans for $337M that promised $1.8M a week now (3.7 years). A group of $1.8B that says yes for 90 weeks ends at $3,994M instead of $3,490M. What plans promised a week and what came: $2,970K and $3,321K.
+
+**Head of upgrades**: 6 jobs left in a group that did nearly all by hand, $4.8M for $230K a week. A smaller group: hotels from $200K to $227K a week and buildings from $198K to $234K after 170 weeks.
+
+**Clubs** after 12 years: a third division club bought for $27M worth $407M in good hands; second division $22M to $274M and $50M to $372M; a first division club of $165M $330M to $370M; a small one of $6M with a careful chair $30M.
+
+**Training ground**, 8 years, full level against none: strength 77.9 against 76.2, average place 2.0 against 2.1, profit $759K a week against $702K, worth $424M against $378M.
+
+**Board representative**
+
+| | bought | worth of all startups after | cash after |
+|---|---|---|---|
+| large group, 40 weeks: nothing | $0 | $569M | $2,401M |
+| most promising | $45M | $660M | $2,373M |
+| everything | $120M | $794M | $2,300M |
+| smaller group, 80 weeks: nothing | $0 | $16M | $614M |
+| most promising | $6M | $30M | $608M |
+| everything | $76M | $232M | $553M |
+
+Startups double or triple the money on paper within a year or two, also the weak ones together. That was so before; the representative only makes it less work. It stays small next to the group because only a few rounds open every month. Making startups fail more often is an open question for the player.
+
+**Roastery** with an own supermarket chain: 13,635 kg a week becomes 14,458 kg at once and 15,627 kg after half a year. Shops pay little for a kilo: $171K a week becomes $181K and $195K.

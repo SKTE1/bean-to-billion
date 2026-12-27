@@ -91,6 +91,8 @@ export interface Hub {
   autoVote?: boolean;
   /** What you do each time a startup goes to the exchange: the share of your part you sell. Not set: you are asked. */
   onListing?: number;
+  /** What the board representative bought for you, newest first. */
+  repBuys?: import("./rep").RepBuy[];
 }
 
 export const STAGES = ["Seed", "Series A", "Series B", "Series C", "Series D", "Growth"];

@@ -534,6 +534,28 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.52.0 — Real clubs, stadiums on the map, and people who do the work for you
+
+- **Clubs have a squad.** Every line has its own players with an age, a wage and a price. The league allows 70% of what the club takes in as wages; above it the club pays a fine, and nobody signs above 125%. So money alone does not buy a team of stars: the very best also want a club with fans, a high place and Europe. New owners get half a year without a fine.
+- **Football has divisions, a cup and Europe.** Clubs go up and down, also those of others. How many places give a ticket for the two cups between countries differs per country. Names, crests and competitions are our own, and feel like the real thing.
+- **One stadium for each sport in each city**, instead of a small house for each club: a city can have thirty clubs, and thirty stadiums would leave no city. Each stands on a whole block of its own, in the shape of its sport. With a club of yours it wears its colours and grows with its seats; the others lead to the clubs that play there. The plan keeps these blocks free, so no café ever stands on the grass; a few places of older games move once.
+- **A training ground** next to the academy: the young learn faster, the old last longer, fewer injuries. Small on purpose.
+- **Head of upgrades** for hotels and for property. Only does what is earned back within five years, from a share of the profit you choose, and never borrows.
+- **Growth officer**: brings a plan only when it matters for a group of your size and pays back fast; several places in one plan from $1B on; "Not now" counts for a year.
+- **Land and buildings from all your cities** in one list, best payback first, with a switch to one city.
+- **The board representative buys shares** at the startup hub: nothing, the most promising or everything. The funds go first, always. At most 5, 10 or 20% of the balance in four weeks, and never with borrowed money. How well "promising" is judged depends on their skill.
+
+## v0.51.0 — Work for companies, and an app for everybody
+
+- **More work from companies (`aiwork.ts`).** One kind of contract became six: a helper for the staff, an AI of their own (your people and chips build it first, then it runs on your chips), a model behind their own door (only with a safe model), a licence on their own computers, research together (paid for a part, the rest only when it works) and public orders where you bid a price and see the chance to win. 28 clients and 8 public ones, each with a wish of their own. Up to four offers at a time.
+- **How much there is follows the lab.** The room for contracts is a quarter of what customers in the world want from you, less when the model is behind the top, more with a safe one. Happy clients ask to stay when a contract ends.
+- **People who build for a client have no ideas for your next model.** At most 40% of the team can work for clients at the same time.
+- **One-off payments stand apart in the books,** so they don't make the lab look worth more than it is.
+- **The chief can sign contracts,** only when you switch it on, and only with idle chips and people who can be missed.
+- **An app for ordinary people (`aiapp.ts`).** The best lab in the world sold only to companies and had 93,000 chips it rented out for little. With an app it reaches everybody: it costs $20M and 8 weeks, starts with nobody, and grows with advertising and word of mouth. You choose the price, the advertising and how many chips it may use. Shops keep 20%. What it uses is not free for training, and a model that falls behind loses people.
+- **The roastery follows your own supermarkets.** Coffee on the shelves was counted for a fixed number of shops, so a chain you own could sell 30% more without selling one bag more of your coffee, and stores with a name of your own sold none. Now both follow the sales of the stores (`ownFood`, `ownCoffeeKg`), and the store page shows the kilos.
+- **A buyer pays 1.5 years of the app's sales,** not the many years a lab gets for its other sales: people leave any day.
+
 ## v0.50.0 — The lab's books, and your own say in the club
 
 **Why does my AI lab lose money?** Two new datacenters came online: their wear and power counted from the first week, the customers did not grow. The books only showed one number.

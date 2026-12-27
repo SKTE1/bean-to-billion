@@ -1,11 +1,12 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { fundAtHub, fundWants, groupMoney, investingFund, listingSells, listingWaits, waitsForYou, type GameState } from "@b2b/engine";
+import { fundAtHub, fundWants, repPasses, groupMoney, investingFund, listingSells, listingWaits, waitsForYou, type GameState } from "@b2b/engine";
 import {
   DEMO_EVERY, SECTORS, STAGES, canLead, exitBonus, meters, netBurn, packageNow, packageOptions, packagePrice, packagesLeft, postMoney, proRataPrice, revenueWeek, roundBar, roundLeft, runwayWeeks,
   score, stakeIn, startupSeats, startupStakes, startupValue, weekToDate, type MeterId, type Startup, type StartupSector,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { BoardCard, RepRow } from "../components/BoardSheets";
+import { RepBuys } from "../components/RepBuys";
 import { MeterBars } from "../components/MeterBars";
 import { Toggle } from "../components/ShopCards";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -47,7 +48,13 @@ function fundPasses(game: GameState, st: Startup): string | null {
   const f = investingFund(game);
   if (!f || st.round!.fundPaid || fundAtHub(game) !== "buys") return null;
   const a = fundWants(game, f, st);
-  return "pass" in a ? `Your fund passes: ${PASS[a.pass]}.` : null;
+  return "pass" in a ? PASS[a.pass] : null;
+}
+
+/** Who looked at a round for you and left it alone: your fund, and the person who buys for you. */
+function whoPasses(game: GameState, st: Startup): string | null {
+  const fund = fundPasses(game, st), rep = repPasses(game, st) ? game.executives.rep!.name.split(" ")[0] : null;
+  return fund && rep ? `Your fund and ${rep} pass: ${fund}.` : fund ? `Your fund passes: ${fund}.` : rep ? `${rep} passes: ${PASS.weak}.` : null;
 }
 
 /** Your fund goes first at the hub. When it does not, this says why. */
@@ -61,7 +68,7 @@ function FundRow() {
 /** What you can buy now, as big buttons; what you already took is only a note. */
 function BuyButtons({ st }: { st: Startup }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), r = st.round!, wallet = Math.max(0, groupMoney(game));
-  const passes = fundPasses(game, st), open = packagesLeft(st), bought = r.packages.map((p, i) => r.parts?.[i] ?? p);
+  const passes = whoPasses(game, st), open = packagesLeft(st), bought = r.packages.map((p, i) => r.parts?.[i] ?? p);
   return (
     <div className="hub-buys">
       {bought.length > 0 && <p className="hub-got"><Icon name="check" size={16} />{pct1(bought.reduce((a, x) => a + x, 0))} bought{!open.length && ", nothing left to buy"}</p>}
@@ -157,6 +164,7 @@ export function HubPlace() {
       {tab === "rounds" ? <section className="stack">
         {!stakes.length && <p className="small muted">Buy a part of a young company. When it is sold or goes to the exchange, your part pays out; until then the money is locked, and some never make it.</p>}
         {rounds.length > 0 && <FundRow />}
+        {(stakes.length > 0 || !!game.executives?.rep) && <RepBuys list={2} />}
         {sale.map((st) => <RoundCard key={st.id} st={st} go={() => go(st)} />)}
         {!sale.length && <Empty icon="calendar" title={demo}>{full.length ? "You bought all there was. " : ""}Founders pitch here every {DEMO_EVERY} weeks.</Empty>}
         {full.length > 0 && <><h3>Bought, round still open</h3><div className="card lines">{full.map((st) => { const w = Math.max(0, st.round!.closesWeek - game.week), [word, tone] = chance(Math.round(score(st)), need(st)); return (

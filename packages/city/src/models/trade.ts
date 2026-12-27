@@ -31,44 +31,6 @@ export const stores: ModelFn = (b, c) => {
   if (fore > 0.6) { bench(b, -w * 0.2, d / 2 - 0.16); bench(b, w * 0.2, d / 2 - 0.16); } if (fore > 0.8) for (const s of [-1, 1]) tree(b, c, s * w * 0.32, d / 2 - 0.42, 0.6);
 };
 
-/** Points of a ring; the arena is as wide as its lot, so rings are ovals. */
-const oval = (b: MeshBuilder, x: number, z: number, rx: number, rz: number, draw: () => void) => { b.push().move(x, 0, z).scale(rx, 1, rz); draw(); b.pop(); };
-
-/** The ground of your club: an open bowl with coloured seats around a green pitch, a white roof on masts and four floodlights. */
-export const stadium: ModelFn = (b, c) => {
-  const { w, d, style: st } = c, own = c.accent ?? OWN, big = clamp((c.floors ?? 3) / 6, 0.25, 1), H = 0.42 + 0.62 * big, fore = clamp(d * 0.1, 0.12, 0.4), rx = w / 2 - 0.1, rz = (d - fore) / 2 - 0.08, z = -fore / 2, stone = lighten(st.trim, 0.25), seg = 36;
-  const court2 = c.look === "hall", ring = (r: number, y: number): P2 => [r, y];
-  court(b, c, lighten(st.ground.plaza, 0.08), [[-w * 0.36, d / 2 - 0.2], [w * 0.36, d / 2 - 0.2]]);
-  oval(b, 0, z, rx, rz, () => {
-    lit(b, () => b.paint(stone, "tall_arch").lathe(0, 0.03, 0, [ring(0.97, 0), ring(1, H * 0.62)], seg, 22, 1));
-    b.paint(stone).lathe(0, 0.03, 0, [ring(1, H * 0.62), ring(1.02, H * 0.68), ring(0.99, H * 0.72), ring(0.99, H)], seg);
-    b.paint(own).glow(0.15).lathe(0, 0.03, 0, [ring(1.004, H * 0.76), ring(1.004, H * 0.9)], seg);
-    // Rows of seats down to the pitch, in the colours of the club.
-    const lo = 0.56, rows = 7;
-    for (let i = 0; i < rows; i++) { const a = i / rows, e = (i + 1) / rows, r1 = 0.99 - (0.99 - lo) * a, r2 = 0.99 - (0.99 - lo) * e, y1 = H * (1 - a * 0.9), y2 = H * (1 - e * 0.9); b.paint(i === 3 ? lighten(own, 0.75) : i % 2 ? own : lighten(own, 0.18)).glow(0.2).lathe(0, 0.03, 0, [ring(r1, y1), ring(r2, y2)], seg); }
-    b.paint(stone).lathe(0, 0.03, 0, [ring(lo, H * 0.1), ring(lo, 0.01)], seg);
-    if (!court2) b.paint(st.ground.lawn).lathe(0, 0.034, 0, [ring(lo, 0.002), ring(0.001, 0.003)], seg);
-  });
-  const px = rx * 0.78, pz = rz * 0.62;
-  // Under the floodlights the field shines at night.
-  const field = (x: number, y: number, fw: number, fd: number, color: string, layer: "wood" | "plain") => b.paint(color, layer).glow(0.45).quad([x - fw / 2, y, z + fd / 2], [x + fw / 2, y, z + fd / 2], [x + fw / 2, y, z - fd / 2], [x - fw / 2, y, z - fd / 2], [0, 0, fw, fd]);
-  if (court2) { field(0, 0.05, rx * 1.02, rz * 0.96, "#d9a566", "wood"); field(0, 0.056, px * 0.95, pz * 1.15, "#e4b87c", "wood"); }
-  else for (let i = 0; i < 6; i++) field(((i + 0.5) / 6 - 0.5) * px, 0.05, px / 6 + 0.002, pz, i % 2 ? "#6fb14e" : "#7fc05a", "plain");
-  const line = (x: number, zz: number, lw: number, ld: number) => deck(b, x, 0.06, z + zz, lw, ld, "#ffffff", "plain"), t = 0.018;
-  for (const s of [-1, 1]) { line(0, s * (pz / 2 - 0.03), px - 0.06, t); line(s * (px / 2 - 0.03), 0, t, pz - 0.06); line(s * (px / 2 - px * 0.13), 0, t, pz * 0.5); for (const q of [-1, 1]) line(s * (px / 2 - px * 0.08), q * pz * 0.25, px * 0.1, t); }
-  line(0, 0, t, pz - 0.06); b.push().move(0, 0.061, z).paint("#ffffff").lathe(0, 0, 0, [ring(pz * 0.16, 0), ring(pz * 0.13, 0.001)], 18).pop();
-  // The roof floats over the upper rows: white cloth between thin masts.
-  if (big > 0.4) {
-    oval(b, 0, z, rx, rz, () => { b.paint("#fbf7ee").glow(0.06).lathe(0, 0.03, 0, [ring(1.03, H + 0.16), ring(0.78, H + 0.27)], seg); b.paint("#d8d3c6").lathe(0, 0.03, 0, [ring(0.78, H + 0.262), ring(1.03, H + 0.152)], seg); });
-    b.paint("#f2ede2"); for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * Math.PI * 2, x = Math.cos(a) * rx * 1.01, zz = z + Math.sin(a) * rz * 1.01; b.beam([x, 0.03 + H, zz], [x, H + 0.44, zz], 0.028).beam([x, H + 0.44, zz], [x * 0.79, H + 0.3, z + (zz - z) * 0.79], 0.012); }
-  }
-  for (const s of [-1, 1]) for (const q of [-1, 1]) {
-    const x = s * (w / 2 - 0.12), zz = z + q * (rz - 0.02), top = H + 0.75; b.paint(IRON).beam([x, 0.03, zz], [x, top, zz], 0.045, 0.03);
-    b.push().move(x, top, zz).turn(Math.atan2(-x, z - zz)).tilt(0.3); bit(b.paint("#59606e"), 0, 0, 0, 0.3, 0.2, 0.04); lit(b, () => { b.paint(LAMP).glow(1); for (let i = 0; i < 6; i++) bit(b, ((i % 3) - 1) * 0.095, 0.02 + Math.floor(i / 3) * 0.09, 0.028, 0.07, 0.07, 0.02); }); b.pop();
-  }
-  for (const s of [-1, 1]) flag(b, s * w * 0.12, 0.03, d / 2 - 0.08, 0.62, own);
-};
-
 /** The seat of your sports clubs: a hall of glass and wood with a golden cup in front. */
 export const sports: ModelFn = (b, c) => {
   const { w, d, style: st } = c, own = c.accent ?? "#2f6f9f", U = Math.min(w, d), r = rand(c), wood = "#c9925c";

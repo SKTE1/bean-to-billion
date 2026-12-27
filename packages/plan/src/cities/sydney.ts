@@ -167,7 +167,7 @@ function finish(d: PlanDraft): void {
 }
 
 export const sydney: CitySpec = {
-  city: "sydney",
+  city: "sydney", arenas: 3, arenaAt: 5.8,
   seed: 7107,
   w: 118, h: 138,
   start: [0.8, -4.8],

@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, monumentsIn, myChains, myClubs, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
+import { labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -90,8 +90,13 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   }
   for (const l of game.property?.listings ?? []) if (l.city === city) put({ id: l.id, lot: l.lot, model: "for_sale", look: l.kind, floors: l.floors },
     { kind: "buy", icon: "tag", name: money(l.price), note: `${KINDS[l.kind].label}, ${many(l.floors, "floor")}`, place: { kind: "buildingListing", listingId: l.id } });
-  for (const c of myClubs(game)) if (c.city === city) put({ id: c.id, lot: c.lot, model: "stadium", accent: c.color, look: SPORTS[c.sport].indoor ? "hall" : undefined, floors: Math.max(2, Math.min(6, Math.round(1.5 + c.seats / 12_000))) },
-    { kind: "mine", icon: BALL[c.sport], name: c.name, place: { kind: "club", clubId: c.id }, ...result(c.history.at(-1)?.profit) });
+  // Every sport of the city has its stadium. With a club of yours it wears the colour of the club and grows with its seats.
+  for (const sport of sportsIn(city)) {
+    const lot = stadiumOf(city, sport), c = myClubs(game).find((x) => x.city === city && x.sport === sport), n = clubs(game).filter((x) => x.city === city && x.sport === sport).length, wip = c?.works?.what === "seats" ? c.works.weeksLeft : 0;
+    if (c) put({ id: c.id, lot, model: "stadium", accent: c.color, look: sport, floors: Math.max(2, Math.min(6, Math.round(1.5 + c.seats / 12_000))) },
+      { kind: "mine", icon: BALL[sport], name: c.name, place: { kind: "club", clubId: c.id, ground: true }, ...(wip ? { weeks: Math.max(1, wip), note: weeksText(wip, "bigger") } : result(c.history.at(-1)?.profit)) });
+    else put({ id: `arena:${sport}`, lot, model: "stadium", look: sport }, { kind: "sight", icon: BALL[sport], name: `${SPORTS[sport].label} stadium`, note: many(n, "club"), place: { kind: "sports", at: { city, sport } } });
+  }
   for (const c of myChains(game)) if (c.city === city) put({ id: c.id, lot: c.lot, model: "stores", accent: labelOf(game, c.label)?.color ?? CHAIN_LOOK[c.kind].color, floors: 4 },
     { kind: "mine", icon: CHAIN_LOOK[c.kind].icon, name: c.name, badge: bleeding(c.history) ? 1 : undefined, place: { kind: "chain", chainId: c.id }, ...result(c.history.at(-1)?.profit) });
   for (const l of game.brokers?.hotels ?? []) if (l.city === city) put({ id: l.id, lot: l.lot, model: "hotel", look: `${l.stars}`, floors: l.floors },
@@ -171,8 +176,8 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "property": return site("property", hq);
     case "hotels": return site("hotels", hq);
     case "stores": case "label": case "newLabel": return site("stores", hq);
-    case "sports": return site("sports", hq);
-    case "club": return lot(place.clubId, game.clubs?.[place.clubId]?.since !== undefined ? game.clubs[place.clubId] : undefined) ?? site("sports", hq);
+    case "sports": return place.at ? { key: `arena:${place.at.sport}`, city: place.at.city, at: { lot: stadiumOf(place.at.city, place.at.sport)! } } : site("sports", hq);
+    case "club": { const c = game.clubs?.[place.clubId]; return lot(c?.since === undefined ? `arena:${c?.sport}` : c.id, c) ?? site("sports", hq); }
     case "chain": return lot(place.chainId, game.chains?.[place.chainId]?.since !== undefined ? game.chains[place.chainId] : undefined) ?? site("stores", hq);
     case "ai": return site("ai", hq);
   }

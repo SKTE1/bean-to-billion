@@ -192,7 +192,7 @@ function oldStreets(d: PlanDraft): void {
 }
 
 export const osaka: CitySpec = {
-  city: "osaka",
+  city: "osaka", arenas: 3,
   seed: 7104,
   w: 116, h: 140,
   start: [9.6, 22],

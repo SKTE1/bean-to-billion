@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lotById, onMap, planFor } from "@b2b/plan";
-import { ensureLots, migrateState, newGame, openCity, spots, type GameState } from "../src";
+import { CITIES, CLUBS, ensureLots, migrateState, newGame, openCity, sportsIn, spots, stadiumOf, type CityId, type GameState } from "../src";
 import { play } from "./helpers";
 
 const taken = (s: GameState) => {
@@ -9,7 +9,7 @@ const taken = (s: GameState) => {
     expect(p.lot, p.id).toBeTruthy();
     const l = lotById(p.city, p.lot!)!;
     expect(l, p.id).toBeTruthy();
-    expect(l.site).toBeUndefined();
+    expect(l.site).toBeUndefined(); expect(l.arena).toBeUndefined();
     expect(onMap(planFor(p.city), l), `${p.id} can be seen`).toBe(true);
     const k = `${p.city}/${p.lot}`;
     expect(seen.get(k), `${p.id} shares ${k}`).toBeUndefined();
@@ -24,6 +24,13 @@ describe("lots on the city plan", () => {
     openCity(s, "paris");
     expect(taken(s).size).toBeGreaterThan(30);
     for (const { p } of spots(s)) expect(lotById(p.city, p.lot!)!.district).toBe(p.districtId.split(":")[1]);
+  });
+  it("has a stadium for every sport of every city", () => {
+    for (const city of Object.keys(CITIES) as CityId[]) {
+      const all = sportsIn(city), at = all.map((x) => stadiumOf(city, x));
+      expect(new Set(all)).toEqual(new Set(CLUBS[city].map((c) => c.sport)));
+      expect(at.every(Boolean), city).toBe(true); expect(new Set(at).size).toBe(all.length); expect(planFor(city).arenas.length).toBe(all.length);
+    }
   });
   it("keeps the spot when a unit to let becomes your café, week after week", () => {
     const { states } = play(12);

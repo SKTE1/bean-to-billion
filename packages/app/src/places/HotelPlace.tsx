@@ -1,7 +1,7 @@
 import { HotelsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
 import { useMemo, useState } from "react";
-import { groupMoney } from "@b2b/engine";
+import { careOf, groupMoney, worthDoing } from "@b2b/engine";
 import {
   CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, bestHotel, facilityCost, hotelCo, hotelDemand, buildBankBlocked, buildPay, hotelDesignCost, hotelForecast, isHotelLand,
   hotelGmsFor, hotelQuality, hotelWhoDoes, hotels, hotelsBlocked, hotelsValue, recommendedHotelStaff, valuation, weekToDate, weeklyHotelStaffCost,
@@ -10,6 +10,7 @@ import {
 import { PayPlan, SitePay, bankAlert } from "./BuildPay";
 import { useApp } from "../store";
 import { AmountPicker } from "../components/AmountPicker";
+import { CareCard } from "../components/CareCard";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
@@ -29,7 +30,7 @@ type OTab = "mine" | "buy" | "money";
 export function HotelsPlace() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const city: CityId = useApp((s) => s.viewCity) ?? game.startCity, [tab, setTab] = useState<OTab>("mine");
-  const e = hotelCo(game);
+  const e = hotelCo(game), jobs = useMemo(() => worthDoing(game, "hotels"), [game]);
   if (!e) {
     const value = valuation(game).equity;
     return (
@@ -44,7 +45,6 @@ export function HotelsPlace() {
   const list = hotels(game).filter((h) => h.status !== "closed"), week = (h: Hotel) => h.history.at(-1);
   const last = list.reduce((a, h) => { const k = week(h); return k ? { rev: a.rev + k.revenueNet, profit: a.profit + k.profit } : a; }, { rev: 0, profit: 0 });
   const live = list.filter((h) => h.status === "open"), rooms = live.reduce((a, h) => a + h.rooms, 0), full = rooms ? live.reduce((a, h) => a + (week(h)?.occupancy ?? 0) * h.rooms, 0) / rooms : 0;
-  const plots = game.landPlots.filter((p) => p.city === city && isHotelLand(p)).map((p) => ({ p, d: hotelDemand(game, p.districtId, 3) })).sort((a, b) => b.d.score - a.d.score);
   const go = (h: Hotel) => open({ kind: "hotel", hotelId: h.id }), land = list.find((h) => h.status === "land"), work = list.filter((h) => h.works).sort((a, b) => a.works!.weeksLeft - b.works!.weeksLeft)[0], alone = live.find((h) => !h.gm), loss = live.find((h) => (week(h)?.profit ?? 0) < 0);
   const stopped = list.find((h) => h.works?.paused);
   const alerts: (Alert | false)[] = [
@@ -53,12 +53,13 @@ export function HotelsPlace() {
     !!alone && !game.executives?.chro && { icon: "suit", tone: "blue", title: `${alone.name} has no manager`, sub: "You set prices and staff yourself", go: () => go(alone) },
     bankAlert(game, "hotels", (hotelId) => open({ kind: "hotel", hotelId })),
     !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
+    !careOf(game, "hotels").boss && jobs.length >= 3 && { icon: "hammer", tone: "green", title: `${jobs.length} upgrades pay for themselves`, sub: `Together ${usdShort(jobs.reduce((a, u) => a + u.gain, 0))} a week more. Let somebody do it`, go: () => setTab("money") },
     !!work && work !== stopped && { icon: "crane", tone: "blue", title: work.status === "building" ? `${work.name} is being built` : `${work.name} gets something new`, sub: `${work.status === "building" ? `${work.rooms} rooms, ${STARS[work.stars].label}` : work.works!.what}, ready in ${plural(work.works!.weeksLeft, "week")}`, go: () => go(work) },
   ];
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(live.length, "hotel")} open, ${plural(rooms, "room")}`} icon="hotel">
       <Glance tone="violet" items={[{ label: "Worth", value: usdShort(hotelsValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.rev)} sales` }, { label: "Rooms full", value: live.length ? pct(full) : "–", sub: "last week" }]} />
-      <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["buy", "For sale", (game.brokers?.hotels.filter((l) => l.city === city && !l.pack).length ?? 0) + plots.length], ["money", "Who runs it", crewCount(game.executives, ["cmo", "chro"])]]} />
+      <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["buy", "For sale", (game.brokers?.hotels.filter((l) => !l.pack).length ?? 0) + game.landPlots.filter(isHotelLand).length], ["money", "Who runs it", crewCount(game.executives, ["cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
         <SaleCard kind="hotels" />
         <Alerts list={alerts} />
@@ -66,17 +67,14 @@ export function HotelsPlace() {
           <Item key={h.id} icon={h.status === "land" ? "land" : h.status === "building" ? "crane" : "hotel"} tone={h.status === "open" ? "violet" : "gold"} title={<>{h.name} {h.status !== "land" && <Stars n={h.stars} />}</>}
             sub={<>{`${CITIES[h.city].name} · ${h.status === "land" ? `${h.landM2.toLocaleString("en-US")} m² of land` : `${h.rooms} rooms${k ? `, ${pct(k.occupancy)} full` : ""}`}`}{h.works && h.status === "open" && <Works word={h.works.what} weeksLeft={h.works.weeksLeft} paused={h.works.paused} />}</>} onClick={() => go(h)}
             right={k ? <span className={goodBad(k.profit)}>{usdShort(k.profit)}</span> : h.status === "land" ? "Design" : `${h.works?.weeksLeft ?? 0} wk`} note={k ? "a week" : h.status === "land" ? "it now" : "to go"} />); })}</div>
-          : <><Empty icon="hotel" title="No hotels yet">Buy a running one, or a plot to draw your own.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See what is for sale in {CITIES[city].name}</button></>}
+          : <><Empty icon="hotel" title="No hotels yet">Buy a running one, or a plot to draw your own.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See what is for sale</button></>}
       </section>}
       {tab === "buy" && <section className="stack">
         <PackageCards kind="hotels" />
         <HotelsForSale city={city} />
-        <h3>Hotel land in {CITIES[city].name}</h3>
-        {plots.length ? <div className="card lines">{plots.map(({ p, d }) => <Item key={p.id} icon="land" tone="violet" title={p.address} sub={`${game.districts[p.districtId]?.name} · ${p.sizeM2.toLocaleString("en-US")} m²`} right={usdShort(p.price)} note={`${d.label.toLowerCase()} demand`} noteTone={d.label === "Low" ? "neg" : d.label === "Medium" ? "muted" : "pos"} onClick={() => open({ kind: "plot", plotId: p.id })} />)}</div>
-          : <Empty icon="land" title="No land for sale here">New plots come up every few weeks; other cities have their own.</Empty>}
-        {plots.length > 0 && <p className="tiny muted">Best places for a hotel first.</p>}
       </section>}
       {tab === "money" && <section className="stack">
+        {live.length > 0 && <CareCard of="hotels" />}
         <CrewCard duties={{ cmo: "Sets prices and marketing", chro: "Hires the hotel managers" }} />
       </section>}
     </PlaceFrame>
@@ -95,7 +93,7 @@ export function BuyHotelLand({ plot }: { plot: LandPlot }) {
 /** The best hotel of every star level on a plot. */
 export function hotelIdeas(game: ReturnType<typeof useApp.getState>["game"] & object, plot: LandPlot) {
   const site = { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + Math.round(plot.price * HOTEL_TRANSFER_TAX) };
-  return STAR_IDS.map((stars) => bestHotel(game, site, stars));
+  return STAR_IDS.map((stars) => bestHotel(game, site, stars)).sort((a, b) => a.f.paybackYears - b.f.paybackYears);
 }
 
 /** What a project would bring: the three numbers that count, the cash over twelve years, and the sums. */

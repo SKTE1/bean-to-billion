@@ -438,9 +438,39 @@ export function generate(spec: CitySpec): CityPlan {
     }
     if (best) { best.site = id; best.play = false; sites[id] = best; used.push(best); }
   }
+  // ── Stadiums: one where the city already had one, the others in place of a whole block, a little way out of the middle ──
+  const arenas: Lot[] = [], taken: { x: number; z: number; r: number }[] = [...Object.values(sites).map((l) => ({ x: l.x, z: l.z, r: 4.6 })), ...landmarks.map((l) => ({ x: l.x, z: l.z, r: Math.max(l.w, l.d) / 2 + 3.4 }))];
+  const arena = (x: number, z: number, w: number, d: number, district: PlanDistrict) => {
+    const l: Lot = { id: `arena.${arenas.length}`, x, z, w, d, face: 0, district, form: "empty", floors: 1, size: "l", seed: hash2(Math.round(x * 13), Math.round(z * 17)), prime: 0.3, corner: true, play: false, arena: arenas.length };
+    const inside = (p: { x: number; z: number }, m: number) => Math.abs(p.x - x) < w / 2 + m && Math.abs(p.z - z) < d / 2 + m;
+    for (let i = lots.length - 1; i >= 0; i--) if (inside(lots[i]!, 0)) lots.splice(i, 1);
+    for (let i = clean.length - 1; i >= 0; i--) if (inside(clean[i]!, 0.1)) clean.splice(i, 1);
+    lots.push(l); arenas.push(l); taken.push({ x, z, r: 9 });
+  };
+  const old = clean.findIndex((p) => p.kind === "x_stadium" || p.kind === "x_ballpark");
+  if (old >= 0) { const { x, z } = clean[old]!, r = spec.arenaAt ?? 6; arena(x, z, r, r, zoneAt(x, z).district); }
+  const inParts = [-0.5, -0.25, 0, 0.25, 0.5];
+  /** A district with few places left for the game gives up nothing. */
+  const room = (b: Block) => lots.filter((l) => l.play && l.district === b.district).length - lots.filter((l) => l.play && Math.abs(l.x - b.x) < b.w / 2 && Math.abs(l.z - b.z) < b.d / 2).length >= 50;
+  const grounds = blocks.filter((b) => b.pattern !== "park" && b.pattern !== "plaza" && b.pattern !== "plots" && inMap(b.x, b.z, -3) && room(b) && inParts.every((i) => inParts.every((j) => {
+    const x = b.x + i * b.w, z = b.z + j * b.d;
+    return shore(x, z) >= QUAY && !keepOut.some((k) => hits(k, x, z, k.m)) && !boulevards.some((v) => lineDist(x, z, v.pts) < v.width / 2 + 0.3) && !bridges.some((v) => segDist(x, z, v.a, v.b).d < v.width / 2 + 0.3);
+  })) && !lots.some((l) => (l.site || (l.size === "l" && l.play && scarce(l.district))) && Math.abs(l.x - b.x) < b.w / 2 && Math.abs(l.z - b.z) < b.d / 2));
+  while (arenas.length < (spec.arenas ?? 2)) {
+    let best: Block | undefined, bs = -Infinity;
+    for (const b of grounds) {
+      const gap = Math.min(...taken.map((q) => Math.hypot(q.x - b.x, q.z - b.z) - q.r));
+      if (gap < 0) continue;
+      // Not behind tall houses: the viewer looks from the front.
+      const [u, v] = uv(b.x, b.z), tall = Math.max(0, ...lots.filter((l) => { const [a, e] = uv(l.x, l.z); return Math.abs(a - u) < 4 && e > v + 1 && e < v + 9; }).map((l) => l.floors - 7 - (uv(l.x, l.z)[1] - v)), ...landmarks.filter((l) => { const [a, e] = uv(l.x, l.z); return Math.abs(a - u) < l.w / 2 + 3 && e > v + 1 && e < v + 14; }).map(() => 9), ...clean.filter((p) => { const [a, e] = uv(p.x, p.z); return p.kind.startsWith("x_") && Math.abs(a - u) < 3.4 && e > v + 1 && e < v + 16; }).map(() => 8)), away = Math.max(0, Math.abs(u - u0) - 17) + Math.max(0, -H / 2 + 34 - v) + Math.max(0, v - H / 2 + 24), s = Math.min(b.w, b.d, 6.5) * 3 - away * 1.2 - zoneAt(b.x, b.z).t * 3 + Math.min(gap, 6) * 0.3 - tall * 1.2;
+      if (s > bs) { bs = s; best = b; }
+    }
+    if (!best) break;
+    best.ground = "plaza"; best.pattern = "plaza"; arena(best.x, best.z, best.w - 0.3, best.d - 0.3, best.district);
+  }
   const ground = [...areas].sort((a, b) => a.lift - b.lift);
   return {
-    city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, districts,
+    city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts,
     boatLanes: (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ)), shore, hasWater,
     groundAt: (x, z) => {
       if (shore(x, z) < 0) return "water";

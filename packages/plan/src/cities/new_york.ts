@@ -133,7 +133,7 @@ function finish(d: PlanDraft): void {
 }
 
 export const new_york: CitySpec = {
-  city: "new_york",
+  city: "new_york", arenas: 3,
   seed: 7110,
   w: 124, h: 150,
   start: uv(-4.9, 32.6),

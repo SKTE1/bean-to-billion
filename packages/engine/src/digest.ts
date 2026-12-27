@@ -1,6 +1,9 @@
 import { askText, labels } from "./labels";
 import type { Cents } from "./money";
-import { SPORTS, leagueOf, myClubs, seasonWeek } from "./clubs";
+import { isBuilding } from "./aiwork";
+import { SPORTS, leagueOf, myClubs, seasonLeft } from "./clubs";
+import { nextCup, seasonWeek } from "./clubGames";
+import { starsOf } from "./squad";
 import { myChains } from "./stores";
 import { CITIES } from "./data/cities";
 import { SEGMENT_IDS } from "./data/segments";
@@ -272,7 +275,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     const link = { link: { kind: "club" as const, clubId: x.id } }, S = SPORTS[x.sport], left = seasonWeek(x, w) === null ? (((S.start - w) % 52) + 52) % 52 : null;
     if (x.works) add(done(x.works.weeksLeft), "crane", x.works.what === "seats" ? `The bigger stadium of ${x.name} opens` : `The academy of ${x.name} opens`, `In ${CITIES[x.city].name}`, link);
     if (left !== null) add(w + left, "trophy", `The season of ${x.name} starts`, leagueOf(x).name, link);
-    else if (x.season) add(w + S.weeks - x.season.played - 1, "trophy", `Last match of ${x.name}`, `The ${leagueOf(x).name} ends`, link);
+    else if (x.season) { add(w + Math.max(0, seasonLeft(x, w) - 1), "trophy", `Last match of ${x.name}`, `The ${leagueOf(x).name} ends`, link); for (const n of nextCup(s, x)) if (n.weeks >= 0) add(w + n.weeks, "trophy", `${x.name} plays in the ${n.cup}`, n.round, link); }
   }
   for (const l of labels(s)) if (l.ask) add(l.ask.until, "cart", `${l.name}: ${askText(s, l, l.ask).title.toLowerCase()}`, "Last week to decide", { needsYou: true, link: { kind: "label", labelId: l.id } });
   for (const x of myChains(s)) {
@@ -344,8 +347,10 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (x.status === "court" && x.dueWeek !== undefined) add(Math.max(w, x.dueWeek), "law", `Verdict: ${x.title}`, `Your case against ${x.against}. This is what you could win.`, { amount: x.award, needsYou: x.offer !== undefined, link: { kind: "law" } });
   }
   for (const x of s.ai?.deals ?? []) {
-    if (x.status === "offer") add(x.expires, "handshake", `Contract offer of ${x.client}`, `${n(x.weeks, "week")} of work for your AI lab, paid per week.`, { amount: x.perWeek, needsYou: true, link: { kind: "ai" } });
-    if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
+    if (x.status === "offer") add(x.expires, "handshake", `Contract offer of ${x.client}`, x.wish ? `An AI that ${x.wish}.` : `${n(x.weeks, "week")} of work for your AI lab, paid per week.`, { amount: x.perWeek || x.reward, needsYou: true, link: { kind: "ai" } });
+    if (x.status === "bid") add(Math.max(w, x.verdict ?? w), "building", `${x.client} chooses an AI lab`, "Your bid against the other labs.", { amount: x.perWeek, link: { kind: "ai" } });
+    if (isBuilding(x)) add(done(x.build!.left), x.kind === "research" ? "flask" : "hammer", x.kind === "research" ? `Research with ${x.client} ends` : `The AI of ${x.client} is ready`, x.kind === "research" ? "When it works, they pay the rest." : "They pay the rest, and then every week.", { amount: x.reward ?? 0, link: { kind: "ai" } });
+    else if (x.status === "active") add(done(x.weeksLeft), "hourglass", `Contract with ${x.client} ends`, "This much a week falls away.", { amount: -x.perWeek, link: { kind: "ai" } });
   }
   return out.sort((a, b) => a.week - b.week || Number(!!b.needsYou) - Number(!!a.needsYou) || Math.abs(b.amount ?? 0) - Math.abs(a.amount ?? 0));
 }
@@ -606,8 +611,8 @@ function placesOf(s: GameState, week: number): PlaceWeek[] {
     if (!l) continue;
     const k = l.k, now = m?.week === week ? m : undefined;
     out.push({ kind: "club", id: x.id, name: x.name, where: CITIES[x.city].name, city: x.city, revenue: k.sales, profit: l.v, before: l.before, record: false, link: { kind: "club", clubId: x.id },
-      why: now ? `${now.us > now.them ? "Won" : now.us < now.them ? "Lost" : "Drew"} ${now.us}–${now.them} against ${now.vs}` : "No matches now, so no tickets",
-      facts: [{ label: "sales", value: usd(k.sales) }, { label: "place", value: String(k.place) }, { label: "fans", value: `${Math.round(k.fans * 100)}%` }, { label: "stars", value: String(x.stars.length) }] });
+      why: now ? `${now.us > now.them ? "Won" : now.us < now.them ? "Lost" : "Drew"} ${now.us}–${now.them} against ${now.vs}${now.comp ? " in the cup" : ""}` : "No matches now, so no tickets",
+      facts: [{ label: "sales", value: usd(k.sales) }, { label: "place", value: String(k.place) }, { label: "fans", value: `${Math.round(k.fans * 100)}%` }, { label: "stars", value: String(starsOf(x).length) }] });
   }
   for (const x of myChains(s)) {
     const l = line(x.history, (h) => h.profit);
