@@ -3,8 +3,10 @@ import { labMoment } from "./aiasks";
 import { askText, labels } from "./labels";
 import type { Cents } from "./money";
 import { isBuilding } from "./aiwork";
-import { SPORTS, leagueOf, myClubs, seasonLeft } from "./clubs";
-import { nextCup, seasonWeek } from "./clubGames";
+import { SPORTS, leagueOf, myClubs, seasonLeft, type Club } from "./clubs";
+import { CUP_ROUNDS, EURO_ROUNDS, leagueWeeks, nextCup, seasonWeek, seat, topOf, type CupRun } from "./clubGames";
+import { sideOf, winnerOf } from "./playoffs";
+import { CONTINENT, LEAGUES } from "./data/clubs";
 import { starsOf } from "./squad";
 import { myChains } from "./stores";
 import { CITIES } from "./data/cities";
@@ -39,6 +41,14 @@ export interface WeekDigest {
   agenda: AgendaItem[];
   people: PersonWeek[];
   places: PlaceWeek[];
+  /** Finals your clubs played this week, and seasons that ended. */
+  finals?: BigDay[];
+}
+/** A big day for one of your clubs. */
+export interface BigDay {
+  clubId: string; name: string; color: string;
+  finals: { cup: string; vs: string; us: number; them: number; pens?: boolean; won: boolean; /** Matches won, not points. */ series?: boolean }[];
+  /** The season is over: where it ended, and what comes next. */ end?: { league: string; place: number; champion: string; reach?: string; next?: string; move?: "up" | "down" };
 }
 
 /** Which page of the game shows more. */
@@ -139,7 +149,23 @@ export const digestLines = (r: Pick<WeekReport, "pnl" | "group">): ReportLine[] 
 /** `prev` = before the week, `state` = after it (week already counted up). Pure. */
 export function weekDigest(prev: GameState, state: GameState, report: Omit<WeekReport, "digest">): WeekDigest {
   const week = state.week - 1, places = placesOf(state, week);
-  return { week, result: resultOf(prev, state, report, week), market: marketOf(prev, state, report, week), agenda: agendaOf(state), people: peopleOf(prev, state, report, week), places };
+  const finals = myClubs(state).flatMap((c) => bigDay(c, week) ?? []);
+  return { week, result: resultOf(prev, state, report, week), market: marketOf(prev, state, report, week), agenda: agendaOf(state), people: peopleOf(prev, state, report, week), places, ...(finals.length ? { finals } : {}) };
+}
+
+function bigDay(c: Club, week: number): BigDay | null {
+  const past = c.past?.week === week ? c.past : undefined, x = past ?? c.season;
+  if (!x) return null;
+  const L = LEAGUES[past?.league ?? c.league]!, top = topOf({ league: L.id }), out: BigDay["finals"] = [];
+  const cup = (name: string, run: CupRun | undefined, at: number) => { const m = run?.games[at]; if (m?.week === week) out.push({ cup: name, vs: m.vs, us: m.us, them: m.them, won: m.pens ?? m.us > m.them, ...(m.pens !== undefined ? { pens: m.pens } : {}) }); };
+  cup(top.cup ?? "", x.cup, CUP_ROUNDS.length - 1);
+  // Six matches in the group come before the rounds.
+  if (x.euro) cup(CONTINENT[top.region!][x.euro.tier - 1]!, x.euro, 6 + EURO_ROUNDS.length - 1);
+  const R = L.playOffs?.rounds, t = past && R && x.playOffs?.rounds[R.length - 1]?.[0], me = t ? sideOf(t, c.name) : -1;
+  if (t && me >= 0) { const series = R!.at(-1)!.best > 1, g = t.games?.at(-1) ?? t.won, a = series ? t.won : g; out.push({ cup: L.name, vs: me ? t.a : t.b, us: a[me as 0 | 1], them: a[1 - me]!, won: winnerOf(t, R!.at(-1)!.best) === c.name, ...(series ? { series } : {}) }); }
+  if (!out.length && !past) return null;
+  const now = leagueOf(c), move = past && past.league !== c.league ? ((now.div ?? 1) < (L.div ?? 1) ? "up" as const : "down" as const) : undefined;
+  return { clubId: c.id, name: c.name, color: c.color, finals: out, ...(past ? { end: { league: L.name, place: past.place, champion: past.champion, ...(past.reach ? { reach: past.reach } : {}), ...(move ? { move, next: now.name } : c.euro && top.region ? { next: CONTINENT[top.region][c.euro - 1]! } : {}) } } : {}) };
 }
 
 // ───────────────────────── The result ─────────────────────────
@@ -277,7 +303,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     const link = { link: { kind: "club" as const, clubId: x.id } }, S = SPORTS[x.sport], left = seasonWeek(x, w) === null ? (((S.start - w) % 52) + 52) % 52 : null;
     if (x.works) add(done(x.works.weeksLeft), "crane", x.works.what === "seats" ? `The bigger stadium of ${x.name} opens` : `The academy of ${x.name} opens`, `In ${CITIES[x.city].name}`, link);
     if (left !== null) add(w + left, "trophy", `The season of ${x.name} starts`, leagueOf(x).name, link);
-    else if (x.season) { add(w + Math.max(0, seasonLeft(x, w) - 1), "trophy", `Last match of ${x.name}`, `The ${leagueOf(x).name} ends`, link); for (const n of nextCup(s, x)) if (n.weeks >= 0) add(w + n.weeks, "trophy", `${x.name} plays in the ${n.cup}`, n.round, link); }
+    else if (x.season) { const L = leagueOf(x), on = L.playOffs && leagueWeeks(x) - (seasonWeek(x, w) ?? 0); if (on && on > 0) add(w + on, "trophy", `The play-offs of the ${L.name} start`, `For the best of ${L.halves ? "the East and the West" : "the table"}`, link); add(w + Math.max(0, seasonLeft(x, w) - 1), "trophy", L.playOffs ? `The final of the ${L.name}` : `Last match of ${x.name}`, `The ${L.name} ends`, link); for (const n of nextCup(s, x)) if (n.weeks >= 0) add(w + n.weeks, "trophy", `${x.name} plays in the ${n.cup}`, n.round, link); }
   }
   const sq = storeMoment(s), lq = labMoment(s);
   if (sq) add(sq.until, "cart", sq.title, "Last week to decide", { needsYou: true, link: { kind: "stores" } });
@@ -613,12 +639,12 @@ function placesOf(s: GameState, week: number): PlaceWeek[] {
       facts: [{ label: "sales", value: usd(k.revenueNet) }, { label: "rooms taken", value: `${Math.round(k.occupancy * 100)}%` }, { label: "a night", value: usd(k.adr) }, { label: "stars", value: k.stars.toFixed(1) }] });
   }
   for (const x of myClubs(s)) {
-    const l = line(x.history, (h) => h.profit), m = x.season?.last.at(-1);
+    const l = line(x.history, (h) => h.profit), m = (x.season ?? x.past)?.last.at(-1);
     if (!l) continue;
     const k = l.k, now = m?.week === week ? m : undefined;
     out.push({ kind: "club", id: x.id, name: x.name, where: CITIES[x.city].name, city: x.city, revenue: k.sales, profit: l.v, before: l.before, record: false, link: { kind: "club", clubId: x.id },
-      why: now ? `${now.us > now.them ? "Won" : now.us < now.them ? "Lost" : "Drew"} ${now.us}–${now.them} against ${now.vs}${now.comp ? " in the cup" : ""}` : "No matches now, so no tickets",
-      facts: [{ label: "sales", value: usd(k.sales) }, { label: "place", value: String(k.place) }, { label: "fans", value: `${Math.round(k.fans * 100)}%` }, { label: "stars", value: String(starsOf(x).length) }] });
+      why: now ? `${now.us > now.them ? "Won" : now.us < now.them ? "Lost" : "Drew"} ${now.us}–${now.them} against ${now.vs}${now.comp === "playoffs" ? " in the play-offs" : now.comp ? " in the cup" : ""}` : "No matches now, so no tickets",
+      facts: [{ label: "sales", value: usd(k.sales) }, { label: "place", value: String((x.season ? seat(x, x.season) : x).place) }, { label: "fans", value: `${Math.round(k.fans * 100)}%` }, { label: "stars", value: String(starsOf(x).length) }] });
   }
   for (const x of myChains(s)) {
     const l = line(x.history, (h) => h.profit);

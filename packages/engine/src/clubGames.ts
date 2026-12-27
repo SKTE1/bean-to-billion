@@ -1,4 +1,5 @@
 import { ABROAD, CONTINENT, LEAGUES, type League, type SportId, type Team } from "./data/clubs";
+import { endOrder, firstRound, playOffWeek, roundAt, tablesOf, weeksOf, winnerOf, yourTie, type PlayOffEvent, type PlayOffs, type Tie } from "./playoffs";
 import { NORMAL, SHAPES } from "./squad";
 import { SPORTS, clubs, strength, type Club, type Match } from "./clubs";
 import { Rng } from "./rng";
@@ -6,13 +7,16 @@ import type { GameState } from "./types";
 
 /**
  * The matches: a whole competition where everybody plays everybody at home and away, the national cup, and the cup for the best clubs of a continent.
+ * Outside football the best teams go on to the play-offs (`playoffs.ts`), and those decide who is the champion.
  * Every result is drawn from how strong both teams are, so the table is a real one.
  */
 export interface Row { name: string; won: number; drawn: number; lost: number; for: number; against: number; you?: boolean }
 /** A cup you are in: the round you play next, or where it ended. */
 export interface CupRun { round: number; out?: boolean; won?: boolean; games: Match[] }
 export interface EuroRun extends CupRun { /** 1 is the cup of the champions, 2 the one for who came behind them. */ tier: 1 | 2; /** You and three others; the best two go on. */ group: (Row & { rating: number })[] }
-export interface Season { no: number; rows: Row[]; last: Match[]; cup?: CupRun; euro?: EuroRun }
+export interface Season { no: number; rows: Row[]; last: Match[]; cup?: CupRun; euro?: EuroRun; playOffs?: PlayOffs }
+/** The season that ended: kept until the next one has ended, so that you can look back at every final. */
+export interface Past extends Season { /** Its last week. */ week: number; league: string; place: number; champion: string; /** How far it came in the play-offs. */ reach?: string }
 
 export const CUP_ROUNDS = ["First round", "Last 16", "Quarter-final", "Semi-final", "Final"], CUP_WEEKS = [5, 12, 20, 29, 38];
 export const EURO_ROUNDS = ["Last 16", "Quarter-final", "Semi-final", "Final"], EURO_WEEKS = [24, 27, 33, 39], GROUP_WEEKS = [2, 4, 7, 9, 14, 17];
@@ -40,11 +44,12 @@ export function others(s: GameState, c: Club, no: number | null): { name: string
 }
 /** How many teams play in the competition. */
 export const teamsIn = (c: Pick<Club, "league">): number => leagueOf(c).n;
-/** Matches of one team in the competition in a season. */
-export const roundsIn = (c: Pick<Club, "league" | "sport">): number => (c.sport === "football" ? 2 * (teamsIn(c) - 1) : SPORTS[c.sport].weeks);
-const leagueWeeks = (sport: SportId) => (sport === "football" ? LEAGUE_WEEKS : SPORTS[sport].weeks);
+/** Matches of one team in the competition in a season, without the play-offs. */
+export const roundsIn = (c: Pick<Club, "league" | "sport">): number => leagueOf(c).games ?? 2 * (teamsIn(c) - 1);
+/** Weeks before the play-offs. */
+export const leagueWeeks = (c: Pick<Club, "league" | "sport">): number => { const P = leagueOf(c).playOffs; return P ? SPORTS[c.sport].weeks - weeksOf(P) : LEAGUE_WEEKS; };
 /** Rounds played after this week of the season. */
-const roundsBy = (c: Club, w: number) => Math.min(roundsIn(c), Math.floor(((w + 1) * roundsIn(c)) / leagueWeeks(c.sport)));
+const roundsBy = (c: Club, w: number) => Math.min(roundsIn(c), Math.floor(((w + 1) * roundsIn(c)) / leagueWeeks(c)));
 
 /** Who plays whom in a round, by index: everybody meets everybody once, and then again the other way round. */
 function pairs(n: number, round: number): [home: number, away: number][] {
@@ -56,7 +61,8 @@ const goals = (rng: Rng, mean: number): number => { let n = 0, p = Math.exp(-mea
 /** One match between two teams, `gap` better or worse, with the home edge in it. */
 function game(sport: SportId, rng: Rng, gap: number, us = 1, them = 1): [number, number] {
   if (sport === "football") return [goals(rng, 1.36 * Math.exp(gap / 23) * us), goals(rng, 1.36 * Math.exp(-gap / 23) * them)];
-  const p = 1 / (1 + Math.exp(-gap / 8)), draws = SPORTS[sport].draw ? 0.24 * (1 - Math.abs(2 * p - 1)) + 0.03 : 0, win = p * (1 - draws), roll = rng.next(), result = roll < win ? "W" : roll < win + draws ? "D" : "L";
+  // In baseball even the best lose four out of ten.
+  const p = 1 / (1 + Math.exp(-gap / (sport === "baseball" ? 16 : 8))), draws = SPORTS[sport].draw ? 0.24 * (1 - Math.abs(2 * p - 1)) + 0.03 : 0, win = p * (1 - draws), roll = rng.next(), result = roll < win ? "W" : roll < win + draws ? "D" : "L";
   const few = () => (rng.chance(0.5) ? 1 : rng.chance(0.6) ? 2 : 3), [a, b] = sport === "basketball" ? [84, 118] : sport === "gridiron" ? [10, 27] : sport === "cricket" ? [138, 190] : sport === "aussie" ? [58, 96] : sport === "baseball" ? [0, 4] : [9, 27];
   const lo = rng.int(a!, b!), hi = lo + (SPORTS[sport].low ? few() : rng.int(1, sport === "cricket" || sport === "aussie" ? 34 : 17));
   return result === "D" ? [lo, lo] : result === "W" ? [hi, lo] : [lo, hi];
@@ -70,6 +76,26 @@ const empty = (name: string): Row => ({ name, won: 0, drawn: 0, lost: 0, for: 0,
 export const leagueTable = (s: GameState, c: Club): Row[] => (c.season ? order(c.season.rows) : [{ ...empty(c.name), you: true }, ...others(s, c, 0).map((t) => empty(t.name))]);
 export const yourRow = (c: Club): Row | undefined => c.season?.rows.find((r) => r.you);
 export const groupTable = (x: EuroRun) => order(x.group);
+
+/** Where a club stands in the table people look at: that of its own half of the competition, or of all of it. */
+export function seat(c: Pick<Club, "name" | "league" | "place">, x?: Pick<Season, "rows">, league = c.league): { place: number; of: number; name: string } {
+  const L = LEAGUES[league]!, T = x && tablesOf(L, order(x.rows)), h = T?.findIndex((t) => t.some((r) => r.name === c.name)) ?? -1;
+  return T && h >= 0 ? { place: T[h]!.findIndex((r) => r.name === c.name) + 1, of: T[h]!.length, name: L.halves?.[h] ?? L.name } : { place: c.place, of: L.n, name: L.name };
+}
+/** The tables of a season: one, or one for the East and one for the West. */
+export const tables = (league: string, x: Pick<Season, "rows">): { name: string; rows: Row[] }[] => { const L = LEAGUES[league]!; return tablesOf(L, order(x.rows)).map((rows, i) => ({ name: L.halves?.[i] ?? L.name, rows })); };
+/** The first round of the play-offs if the competition ended today. */
+export const asItStands = (league: string, x: Pick<Season, "rows">): Tie[] => firstRound(LEAGUES[league]!, order(x.rows));
+/** How far the club came, or where it is now, in a few words. */
+export function reachOf(league: string, x: Season, you: string): string {
+  const L = LEAGUES[league]!, y = x.playOffs && yourTie(L, x.playOffs, you), last = L.playOffs!.rounds.length - 1;
+  return !y ? "Missed the play-offs" : y.round < 0 ? (y.in ? "Won the play-in" : "Lost the play-in") : y.round === last ? (y.tie.won[y.tie.a === you ? 0 : 1] * 2 > y.best ? "Champions" : y.in ? "In the final" : "Lost the final") : `${y.in ? "In" : "Out in"} the ${y.name.toLowerCase()}`;
+}
+/** Puts the season away once it is over. */
+export function closeSeason(s: GameState, c: Club): Past {
+  const x = c.season!, L = leagueOf(c), sorted = order(x.rows), end = L.playOffs && x.playOffs ? endOrder(L, x.playOffs, sorted) : sorted.map((r) => r.name);
+  return { ...x, week: s.week, league: c.league, place: end.indexOf(c.name) + 1, champion: end[0]!, ...(L.playOffs ? { reach: reachOf(c.league, x, c.name) } : {}) };
+}
 
 /** How much more this team scores and lets in with the way it stands on the pitch. */
 const style = (c: Club): [number, number] => { const x = c.sport === "football" ? SHAPES[c.shape ?? "4-4-2"] : null; return x ? [x.us, x.them] : [1, 1]; };
@@ -102,7 +128,7 @@ export function newSeason(s: GameState, c: Club): void {
   if (w === null) { delete c.season; return; }
   const x: Season = { no, rows: [{ ...empty(c.name), you: true }, ...others(s, c, no).map((t) => empty(t.name))], last: [] };
   c.season = x;
-  if (w > 0) { const L = levelsOf(s, c, no); for (let i = 0; i < roundsBy(c, w - 1); i++) { const m = playRound(s, c, x, i, L, s.week - w + Math.ceil(((i + 1) * leagueWeeks(c.sport)) / roundsIn(c)) - 1); if (m) x.last = [...x.last, m].slice(-8); } }
+  if (w > 0) { const L = levelsOf(s, c, no); for (let i = 0; i < roundsBy(c, w - 1); i++) { const m = playRound(s, c, x, i, L, s.week - w + Math.ceil(((i + 1) * leagueWeeks(c)) / roundsIn(c)) - 1); if (m) x.last = [...x.last, m].slice(-8); } for (let i = leagueWeeks(c); i < w; i++) playOffs(s, c, x, i, s.week - w + i, L); }
   const league = topOf(c);
   if (league.cup && w <= CUP_WEEKS[0]!) x.cup = { round: 0, games: [] };
   if (league.region && c.euro && w <= GROUP_WEEKS[0]! + 1) {
@@ -126,11 +152,20 @@ function knock(c: Club, r: Rng, gap: number, vs: string, home: boolean, week: nu
   return { week, vs, home, us, them, comp, ...(pens ? { pens: through } : {}), through };
 }
 
-export type GameEvent = { kind: "cup" | "euro"; what: "through" | "out" | "won" | "group"; round: string; vs?: string; match?: Match; place?: number; /** How many rounds were won before this one. */ step: number };
+/** This week of the play-offs, once the competition is over. */
+function playOffs(s: GameState, c: Club, x: Season, w: number, week: number, levels = levelsOf(s, c, x.no)): PlayOffEvent[] {
+  const L = leagueOf(c), k = w - leagueWeeks(c);
+  if (!L.playOffs || k < 0) return [];
+  return playOffWeek(L, (x.playOffs ??= { rounds: [] }), order(x.rows), k, c.name, (h, a, key, neutral) => game(c.sport, rng(s, c, x.no, `po:${key}`), (levels.get(h) ?? 62) - (levels.get(a) ?? 62) + (neutral ? 0 : EDGE)),
+    (h, a, x1, x2, label) => { const home = h === c.name; x.last = [...x.last, { week, vs: home ? a : h, home, us: home ? x1 : x2, them: home ? x2 : x1, comp: "playoffs" as const, round: label }].slice(-8); });
+}
+
+export type GameEvent = { kind: "cup" | "euro"; what: "through" | "out" | "won" | "group"; round: string; vs?: string; match?: Match; place?: number; /** How many rounds were won before this one. */ step: number } | (PlayOffEvent & { kind: "playoffs" });
 /** The matches of this week, in the competition and in the cups. Tells what happened in the cups. */
 export function playWeek(s: GameState, c: Club, w: number): GameEvent[] {
   const x = c.season!, out: GameEvent[] = [], me = strength(s, c), L = leagueOf(c), done = roundsBy(c, w - 1), now = roundsBy(c, w), keep = (m: Match) => { x.last = [...x.last, m].slice(-8); };
   if (now > done) { const levels = levelsOf(s, c, x.no); for (let i = done; i < now; i++) { const m = playRound(s, c, x, i, levels, s.week); if (m) keep(m); } }
+  playOffs(s, c, x, w, s.week).forEach((ev) => out.push({ ...ev, kind: "playoffs" }));
   const cup = x.cup, at = CUP_WEEKS.indexOf(w);
   if (cup && !cup.out && !cup.won && at === cup.round) {
     const r = rng(s, c, x.no, `cup:${at}`), all = inCup(s, c, x.no), n = all.length, [lo, hi] = CUP_DRAW[at]!, foe = r.pick(all.slice(Math.floor(n * lo), Math.ceil(n * hi))), home = at < 4 && r.chance(0.5);
@@ -162,7 +197,8 @@ export function playWeek(s: GameState, c: Club, w: number): GameEvent[] {
 export function nextCup(s: GameState, c: Club): { cup: string; round: string; weeks: number }[] {
   const x = c.season, w = seasonWeek(c, s.week), L = topOf(c);
   if (!x || w === null) return [];
-  const list: { cup: string; round: string; weeks: number }[] = [];
+  const list: { cup: string; round: string; weeks: number }[] = [], mine = x.playOffs && yourTie(L, x.playOffs, c.name);
+  if (mine?.in && w < SPORTS[c.sport].weeks) { const at = roundAt(L.playOffs!, w - leagueWeeks(c)), over = winnerOf(mine.tie, mine.best); list.push({ cup: "play-offs", round: over ? L.playOffs!.rounds[at.round]?.name ?? "" : mine.name, weeks: 0 }); }
   if (x.cup && !x.cup.out && !x.cup.won) list.push({ cup: L.cup!, round: CUP_ROUNDS[x.cup.round]!, weeks: CUP_WEEKS[x.cup.round]! - w });
   if (x.euro && !x.euro.out && !x.euro.won) { const g = GROUP_WEEKS.find((k) => k >= w); list.push({ cup: CONTINENT[L.region!][x.euro.tier - 1]!, round: g === undefined ? EURO_ROUNDS[x.euro.round]! : "Group", weeks: (g ?? EURO_WEEKS[x.euro.round]!) - w }); }
   return list.sort((a, b) => a.weeks - b.weeks);

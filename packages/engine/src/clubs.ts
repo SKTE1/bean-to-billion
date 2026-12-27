@@ -4,7 +4,7 @@ import { cents, type Cents } from "./money";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { CLUBS, CONTINENT, LEAGUES, type ClubDef, type League, type SportId } from "./data/clubs";
-import { CUP_ROUNDS, landOf, divisions, leagueTable, newSeason, others, playWeek, playedOf, roundsIn, seasonNo, seasonWeek, teamsIn, teamsOf, topOf, yourRow, type GameEvent, type Season } from "./clubGames";
+import { CUP_ROUNDS, EURO_ROUNDS, closeSeason, landOf, leagueWeeks, seat, divisions, leagueTable, newSeason, others, playWeek, playedOf, roundsIn, seasonNo, seasonWeek, teamsIn, teamsOf, topOf, yourRow, type GameEvent, type Past, type Season } from "./clubGames";
 import { MAX_SQUAD, NORMAL, SETTLE, SHAPES, STAR, STEEP, bestShape, billFor, levelFor, later, makeSquad, market, needs, nextYear, rating, sellPrice, squadValue, starsOf, teamLevel, wageOf, wagesYear, type Player, type Shape, type Target } from "./squad";
 import { gapOf } from "./economy";
 import { groupMoney } from "./groupCash";
@@ -53,7 +53,7 @@ export const CHAIR_STYLES: Record<ChairStyle, { label: string; text: string }> =
 
 /** A player who left, and would still come back for the same money. */
 export interface Gone { player: Player; price: Cents; week: number }
-export interface Match { week: number; vs: string; home: boolean; us: number; them: number; /** Not in the competition but in a cup. */ comp?: "cup" | "euro"; /** Won or lost on penalties. */ pens?: boolean }
+export interface Match { week: number; vs: string; home: boolean; us: number; them: number; /** Not in the competition but in a cup or the play-offs. */ comp?: "cup" | "euro" | "playoffs"; /** The round of the play-offs. */ round?: string; /** Won or lost on penalties. */ pens?: boolean }
 export interface ClubMove { week: number; name: string; line: number; lvl: number; price: Cents; came: boolean }
 export interface ClubWeek { week: number; sales: Cents; profit: Cents; fans: number; place: number }
 export interface Chair extends Boss { style: ChairStyle }
@@ -65,14 +65,14 @@ export interface Club {
   seats: number; /** 0..3 */ academy: number; /** Training ground, 0..3. */ ground?: number; /** Where the last season ended, 1 = champion. */ place: number;
   /** Good enough last season to play clubs of other countries: 1 in the cup of the champions, 2 in the one behind it. */ euro?: 1 | 2;
   /** What the owners ask above the normal price, and whether they look for a buyer. */ mark: number; eager?: number; /** The rival it belongs to; and your price, while you win a bidding. */ mogul?: string; hammer?: Cents;
-  since?: number; paid?: Cents; /** No fine for the wages before this week. */ free?: number;
+  since?: number; paid?: Cents; /** The rival you outbid for it. */ from?: string; /** No fine for the wages before this week. */ free?: number;
   budget: ClubBudget; tickets: TicketPrice; /** The name of your own company on the shirts instead of a sponsor's. */ ownShirt?: boolean;
   squad?: Player[]; /** What the players were worth when you came: only what you add makes the club worth more. */ base?: Cents;
   /** How a football team stands on the pitch. */ shape?: Shape;
   chair?: Chair | null; /** May the chair build with what the club earned? */ purse: boolean; /** The chair runs the team: buys, sells and picks how it stands. Else all of that is up to you. */ runs?: boolean; /** Who the chair bought and sold, newest first. */ moves?: ClubMove[]; /** Spent and got back in the past year. */ spent?: { week: number; cost: Cents; star?: string; /** Paid by you: not from what the chair may spend. */ mine?: boolean }[];
   gone?: Gone[]; /** You set these yourself, also when there is a chair. */ myBudget?: boolean; myTickets?: boolean; myShape?: boolean;
   works?: { what: ClubWorks; weeksLeft: number };
-  season?: Season; titles: { week: number; name: string }[];
+  season?: Season; /** The season before this one, with all its finals. */ past?: Past; titles: { week: number; name: string }[];
   history: ClubWeek[]; districtId: string; lot?: string;
 }
 export interface SportGroup { companyId: string; founded: number }
@@ -364,7 +364,7 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
 }
 /** The club goes on without you. */
 export function leave(c: Club): void {
-  for (const k of ["since", "paid", "chair", "season", "works", "ownShirt", "spent", "gone", "myBudget", "myTickets", "myShape", "squad", "base", "shape", "runs", "moves"] as const) delete c[k];
+  for (const k of ["since", "paid", "from", "chair", "season", "past", "works", "ownShirt", "spent", "gone", "myBudget", "myTickets", "myShape", "squad", "base", "shape", "runs", "moves"] as const) delete c[k];
   Object.assign(c, { budget: "fair", tickets: "fair", history: [], mark: 1.05, purse: true });
 }
 const note = (s: GameState, c: Club, cost: Cents, star?: string, by?: string) => { c.spent = [...(c.spent ?? []).filter((x) => x.week > s.week - 52), { week: s.week, cost, ...(star ? { star } : {}), ...(by ? {} : { mine: true }) }]; };
@@ -418,27 +418,43 @@ function title(s: GameState, c: Club, name: string, fans: number, brand: number)
   c.titles.push({ week: s.week, name }); c.fans = clamp(c.fans + fans, 0, 0.97);
   if (s.brand[c.city] !== undefined) s.brand[c.city] = Math.min(0.95, Math.round((s.brand[c.city]! + brand) * 1000) / 1000);
 }
+/** What happened in the play-offs this week. Who wins the final is the champion: that news comes with the end of the season. */
+function playOffNews(c: Club, ev: Extract<GameEvent, { kind: "playoffs" }>, say: Say): void {
+  const L = leagueOf(c), R = L.playOffs!.rounds, m = c.season!.last.at(-1)!, score = (R[ev.step]?.best ?? 1) > 1 ? `${Math.max(...ev.won)}–${Math.min(...ev.won)}` : `${Math.max(m.us, m.them)}–${Math.min(m.us, m.them)}`, next = R[ev.step + 1]?.name.toLowerCase().replace(/^the /, ""), icon = c.color;
+  if (ev.what === "in") say(`⭐ ${c.name} beats ${ev.vs} ${score} in the play-in and goes to the play-offs.`, "good");
+  else if (ev.what === "through") say(`⭐ ${c.name} beats ${ev.vs} ${score} and goes on to the ${next}.`, "good", ev.step === R.length - 2 ? { ...story(c, `${c.name} in the final!`, `${ev.vs} loses ${score}. One more round to go for the ${L.name}.`, 88), logo: { icon: "🏟️", color: icon } } : undefined);
+  else if (ev.what === "out") say(`🏁 ${ev.vs} beats ${c.name} ${score} in the ${ev.round.toLowerCase().replace(/^the /, "")}.`, ev.final ? "bad" : "neutral");
+}
+/** The end of the competition, for a club with play-offs: in, out, or one more chance. */
+function tableDone(c: Club, say: Say): void {
+  const P = leagueOf(c).playOffs!, at = seat(c, c.season), where = `${c.name} ends the competition in place ${at.place}${leagueOf(c).halves ? ` of the ${at.name}` : ""}`;
+  if (at.place <= P.direct) say(`⭐ ${where}: on to the play-offs.`, "good");
+  else if (P.playIn && at.place <= P.direct + 4) say(`🏁 ${where}: next week it plays for one of the last two places in the play-offs.`, "neutral");
+  else say(`🏁 ${where}: no play-offs this year.`, "neutral");
+}
 /** What happened in the cups this week, with the money it brings. */
 function cupNews(s: GameState, e: Entity, c: Club, ev: GameEvent, pnl: Pnl, say: Say): void {
+  if (ev.kind === "playoffs") return playOffNews(c, ev, say);
   const L = topOf(c), tier = c.season!.euro?.tier ?? 1, cup = ev.kind === "cup" ? L.cup! : CONTINENT[L.region!][tier - 1]!, m = ev.match, how = m ? ` ${m.us}–${m.them}${m.pens !== undefined ? " after penalties" : ""}` : "", got = ev.what === "out" ? 0 : prize(e, ev.kind === "cup" ? CUP_PRIZE[ev.step]! : EURO_PRIZE[ev.step]! * euroPay(tier), c, pnl);
   if (ev.what === "won") {
     title(s, c, cup, ev.kind === "cup" ? 0.03 : tier === 1 ? 0.08 : 0.05, ev.kind === "cup" ? 0.015 : tier === 1 ? 0.06 : 0.03);
     say(`🏆 ${c.name} wins the ${cup}!`, "good", story(c, ev.kind === "cup" ? `The ${cup} goes to ${CITIES[c.city].name}` : tier === 1 ? `${c.name} are the best of them all!` : `${c.name} win the ${cup}!`, `${ev.vs} loses the final${how}. It brings ${fmtM(got)}.`, ev.kind === "cup" ? 90 : 98));
   } else if (ev.what === "group") say(`⭐ ${c.name} goes on in the ${cup}: ${ev.place === 1 ? "first" : "second"} in the group, worth ${fmtM(got)}.`, "good");
-  else if (ev.what === "out") say(ev.place ? `🏁 ${c.name} ends in place ${ev.place} of its group: out of the ${cup}.` : `🏁 ${ev.vs} knocks ${c.name} out of the ${cup}${how} (${ev.round.toLowerCase()}).`, "neutral");
+  else if (ev.what === "out") say(ev.place ? `🏁 ${c.name} ends in place ${ev.place} of its group: out of the ${cup}.` : `🏁 ${ev.vs} knocks ${c.name} out of the ${cup}${how} (${ev.round.toLowerCase()}).`, "neutral", ev.round === CUP_ROUNDS.at(-1) || ev.round === EURO_ROUNDS.at(-1) ? story(c, `${c.name} loses the final`, `So close: ${ev.vs} takes the ${cup}${how.replace(/(\d+)–(\d+)/, (_, a: string, b: string) => `${b}–${a}`)}.`, 82) : undefined);
   else if (ev.kind === "euro" || ev.step >= 2) say(`⭐ ${c.name} beats ${ev.vs}${how} and goes on in the ${cup}.`, "good", ev.step >= 3 ? story(c, `${c.name} in the final!`, `${ev.vs} goes home. Only one match to go for the ${cup}.`, 84) : undefined);
 }
 
 function endSeason(s: GameState, e: Entity, c: Club, pnl: Pnl, say: Say): void {
-  const place = leagueTable(s, c).findIndex((r) => r.you) + 1, won = prizeFor(c, place), before = c.place, L = leagueOf(c), n = teamsIn(c), best = !!c.season!.euro?.won, div = L.div ?? 1, cont = topOf(c).region;
+  const past = closeSeason(s, c), { place } = past, won = prizeFor(c, place), before = c.place, L = leagueOf(c), final = c.season!.last.at(-1), n = teamsIn(c), best = !!c.season!.euro?.won, div = L.div ?? 1, cont = topOf(c).region;
   // Who wins a cup plays abroad too, also from a lower place or division.
   settle(c, place); if (best) c.euro = 1; else if (!c.euro && c.season!.cup?.won && cont) c.euro = 2;
   if (won > 0) post(e, [["cash", won], ["other_income", -won]], pnl);
   const next = c.euro ? ` Next season it plays in the ${CONTINENT[cont!][c.euro - 1]}.` : "";
   if (place === 1) {
     title(s, c, L.name, 0.06, 0.04 / div);
-    say(`🏆 ${c.name} wins the ${L.name}!`, "good", story(c, `${c.name} are the champions!`, `The whole of ${CITIES[c.city].name} is out on the street. The title brings ${fmtM(won)}.${next}`, 95));
-  } else say(`🏁 ${c.name} ends the season in place ${place}${won ? `, worth ${fmtM(won)}` : ""}.${next}`, place <= before ? "good" : "neutral", story(c, `${c.name}: place ${place}`, `${place < before ? "Better" : place > before ? "Lower" : "The same"}${place === before ? " as" : " than"} last season.${won ? ` Good for ${fmtM(won)}.` : ""}${next}`, 60));
+    say(`🏆 ${c.name} wins the ${L.name}!`, "good", story(c, `${c.name} are the champions!`, `The whole of ${CITIES[c.city].name} is out on the street${past.reach && final ? ` after the final against ${final.vs}` : ""}. The title brings ${fmtM(won)}.${next}`, 95));
+  } else if (past.reach) say(`🏁 ${past.champion} wins the ${L.name}. ${c.name}: ${past.reach.toLowerCase()}${won ? `, worth ${fmtM(won)}` : ""}.`, place <= before ? "good" : "neutral", story(c, past.reach === "Lost the final" ? `${c.name} loses the final` : `${past.champion} are the champions`, `${c.name}: ${past.reach.toLowerCase()}.${won ? ` Good for ${fmtM(won)}.` : ""}`, past.reach === "Lost the final" ? 82 : 60));
+  else say(`🏁 ${c.name} ends the season in place ${place}${won ? `, worth ${fmtM(won)}` : ""}.${next}`, place <= before ? "good" : "neutral", story(c, `${c.name}: place ${place}`, `${place < before ? "Better" : place > before ? "Lower" : "The same"}${place === before ? " as" : " than"} last season.${won ? ` Good for ${fmtM(won)}.` : ""}${next}`, 60));
   // A club that wins gets bigger: more fans far away, better sponsors, a bigger part of the television money.
   const goal = 0.5 + 0.8 * (1 - (place - 1) / (n - 1)) + 0.7 * (c.fans - 0.5) + (c.euro === 1 ? 0.15 : c.euro ? 0.07 : 0) + (place === 1 ? 0.15 : 0) + (best ? 0.3 : 0);
   c.size = Math.round(clamp(c.size + clamp((goal - c.size) * 0.12, -0.03, best ? 0.09 : 0.05), 0.5, 2.6) * 1000) / 1000;
@@ -448,7 +464,7 @@ function endSeason(s: GameState, e: Entity, c: Club, pnl: Pnl, say: Say): void {
   if (good.pot >= STAR - 2) say(`🎓 The academy of ${c.name} brings a big talent: ${good.name}, ${good.age}.`, "good");
   // Too many for one squad: the least useful of the young ones go to a smaller club.
   while (c.squad!.length > MAX_SQUAD[c.sport]) { const p = c.squad!.filter((x) => !x.mine && !x.keep).sort((a, b) => a.pot - b.pot)[0]; if (!p) break; c.squad = c.squad!.filter((x) => x !== p); }
-  delete c.season;
+  c.past = past; delete c.season;
 }
 
 /** To another division of the same country. More money above, less below, and the same players among better or weaker ones. */
@@ -562,6 +578,7 @@ export function runClubs(s: GameState, say: Say): Pnl {
     if (w !== null && c.season) {
       const eu = c.season.euro, wins = eu?.games.filter((m) => m.us > m.them).length ?? 0, first = eu && !eu.games.length;
       for (const ev of playWeek(s, c, w)) cupNews(s, e, c, ev, p, say);
+      if (leagueOf(c).playOffs && w === leagueWeeks(c) - 1) tableDone(c, say);
       if (first && eu!.games.length) prize(e, EURO_START * euroPay(eu!.tier), c, p);
       if (eu && w < 20) prize(e, EURO_WIN * euroPay(eu.tier) * (eu.games.filter((m) => m.us > m.them).length - wins), c, p);
       if (w === S.weeks - 1) { ended[c.league] = leagueTable(s, c).map((x) => x.name); endSeason(s, e, c, p, say); }
@@ -588,6 +605,25 @@ export const clubFame = (s: GameState, city: CityId): number => { const c = myCl
 export const sportsUpstream = (s: GameState): Cents => sisterUpstream(s, sportCo(s), Math.max(1_000_000_00, myClubs(s).reduce((a, c) => a + cents(clubYear(s, c).costs / 52), 0) * 6));
 
 // ───────────────────────── Games from before ─────────────────────────
+
+/** Competitions that got more teams with the play-offs, and how many they had. */
+const HAD: Record<string, number> = { "basketball:us": 12, "basketball:eu": 14, "gridiron:us": 12, "baseball:us": 12 };
+/** The other sports get play-offs, and the big ones an East and a West. A season that is going on is played again up to today. */
+export function withPlayOffs(s: GameState, say: (text: string) => void): void {
+  for (const c of clubs(s)) {
+    const L = leagueOf(c), had = HAD[c.league] ?? L.n, there = (place: number) => clamp(Math.round(1 + ((place - 1) * (L.n - 1)) / (had - 1)), 1, L.n);
+    if (!L.playOffs) continue;
+    const now = c.season ? there(placeNow(s, c)) : 0;
+    c.place = there(c.place); if (had !== L.n) for (const h of c.history) h.place = there(h.place);
+    if (!c.season) continue;
+    newSeason(s, c);
+    const me = yourRow(c), other = me && leagueTable(s, c)[now - 1];
+    // Only if that place was better than what the new matches gave.
+    if (me && other && now < placeNow(s, c) && playedOf(me) && !c.season.playOffs) for (const k of ["won", "drawn", "lost", "for", "against"] as const) [me[k], other[k]] = [other[k], me[k]];
+  }
+  const mine = myClubs(s).filter((c) => leagueOf(c).playOffs);
+  if (mine.length) say(`🏟️ ${[...new Set(mine.map((c) => { const L = leagueOf(c); return `The ${L.name} now ${L.halves ? `has ${L.n} teams, an ${L.halves[0]} and a ${L.halves[1]}, and` : "ends with"} play-offs`; }))].join(". ")}.`);
+}
 
 interface OldStar { id: string; name: string; age: number; plus: number; paid: Cents; since: number; hurt?: number; byChair?: boolean }
 type OldClub = Omit<Club, "gone"> & { stars?: OldStar[]; gone?: { star: OldStar; price: Cents; week: number }[] };

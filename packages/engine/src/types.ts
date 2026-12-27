@@ -23,7 +23,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 47;
+export const SCHEMA_VERSION = 48;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
