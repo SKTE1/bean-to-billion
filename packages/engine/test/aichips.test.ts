@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CHIPS, CHIP_AIMS, NEARBY, PARK_ROOM, POWER, RUNS, SPARE_MARKET, SUBLET_WEEK, applyInstant, campus, campuses, chipBill, chipDesignCost, chipSales, chipShop, designBlocked, hallCost, nearby, nearbyFactor, newGame, newHallPrice, nextKind, nextModel, oldHalls, ownChip, ownGpus, parkPlan, post, resolveWeek, siteLoan, sparePay, swapQuote, workOf,
+  awayQuote, datacenterUse, spareHalls, ACCOUNTS, CHIPS, CHIP_AIMS, NEARBY, PARK_ROOM, POWER, RUNS, SPARE_MARKET, SUBLET_WEEK, applyInstant, campus, campuses, chipBill, chipDesignCost, chipSales, chipShop, designBlocked, hallCost, nearby, nearbyFactor, newGame, newHallPrice, nextKind, nextModel, oldHalls, ownChip, ownGpus, parkPlan, post, resolveWeek, siteLoan, sparePay, swapQuote, workOf,
   type CityId, type Datacenter, type Decision, type GameState,
 } from "../src";
 import { noRivals } from "./helpers";
@@ -172,5 +172,29 @@ describe("Chips of the AI lab", () => {
     const s = lab(), e = s.entities; for (const x of Object.values(e)) x.ledger.cash = 0;
     expect(no(s, { type: "designChip", name: "X", aim: "fast" })).toMatch(/needs|enough/i);
     expect(chipDesignCost(s)).toBeGreaterThan(0);
+  });
+
+  it("sells halls with their chips, the oldest first and only without a debt", () => {
+    let s = lab([25_000, 25_000, 8_000]); s.ai!.datacenters[2]!.gen = 1; const cost = 800_000_000_00, e = s.entities[s.ai!.companyId]!;
+    for (const [i, worn] of [[0, 0.2], [1, 1]] as const) { const d = s.ai!.datacenters[i]!; d.cost = cost; d.depreciated = cost * worn; post(e, [["fixed_assets", cost], ["accum_depreciation", -cost * worn], ["equity_capital", -cost * (1 - worn)]]); }
+    expect(spareHalls(s, "lisbon").map((d) => d.id)).toEqual(["h1", "h0", "h2"]);
+    const q = awayQuote(s, "lisbon", 30_000, "0")!, both = awayQuote(s, "lisbon", Infinity, "0")!; expect(q).toMatchObject({ chips: 25_000, work: 25_000, cost: 0, weeks: 0 }); expect(q.halls[0]!.id).toBe("h1");
+    // Never more than what it is worth in the books, unless that is nothing.
+    expect(both.chips).toBe(50_000); expect(both.back - q.back).toBeLessThan(cost * 0.8 * 0.6); expect(q.back).toBeGreaterThan(0);
+    const cash = e.ledger.cash; s = ok(s, { type: "clearChips", city: "lisbon", gpus: 50_000, of: "0" });
+    expect(s.entities[e.id]!.ledger).toMatchObject({ cash: cash + both.back, fixed_assets: 0, accum_depreciation: 0 }); expect(s.ai!.datacenters.map((d) => d.id)).toEqual(["h2"]); expect(sum(s)).toBe(0);
+    expect(no(s, { type: "clearChips", city: "lisbon", gpus: 50_000, of: "0" })).toMatch(/no halls here that can go/);
+  });
+
+  it("moves chips to another city: they work on until the new halls are ready", () => {
+    let s = lab([25_000, 25_000, 8_000]); const q = awayQuote(s, "lisbon", 50_000, "0", "dubai")!, used = datacenterUse(s, "madrid", 8_000).mine;
+    expect(q).toMatchObject({ chips: 50_000 }); expect(q.there).toBeLessThan(q.bill);
+    // London has a small grid: only whole halls that fit.
+    s.ai!.datacenters.push(hall("lon", "london", 30_000)); expect(awayQuote(s, "lisbon", Infinity, "0", "london")!.chips).toBe(8_000); s.ai!.datacenters.pop();
+    s = ok(s, { type: "clearChips", city: "lisbon", gpus: 50_000, of: "0", to: "dubai" });
+    expect(ownGpus(s.ai!)).toBe(58_000); expect(datacenterUse(s, "madrid", 8_000).mine).toBe(used); expect(spareHalls(s, "lisbon").map((d) => d.id)).toEqual(["h2"]); expect(oldHalls(s, "lisbon").map((d) => d.id)).not.toContain("h0");
+    s = weeks(s, q.weeks - 1); expect(campus(s, "lisbon").chips).toBe(58_000); expect(ownGpus(s.ai!)).toBe(58_000);
+    s = weeks(s, 1); expect(campus(s, "lisbon").chips).toBe(8_000); expect(campus(s, "dubai").chips).toBe(50_000); expect(ownGpus(s.ai!)).toBe(58_000); expect(sum(s)).toBe(0);
+    expect(s.news.some((x) => /50,000 chips from Lisbon now work in Dubai/.test(x.text))).toBe(true);
   });
 });

@@ -77,6 +77,8 @@ describe("your rivals", () => {
     let t = s, bids = 0, last = 0;
     while (rivals(t)[0]!.battle && bids++ < 6) { last = battleOf(t, rivals(t)[0]!)!.options[0]!.cost!; t = answer(t, 0); }
     expect(t.clubs![c.id]!.since).toBe(t.week); expect(rivals(t)[0]!.you).toBe(1); expect(groupMoney(s) - groupMoney(t)).toBe(last);
+    // It says that you bought it, from whom and for how much.
+    expect(rivals(t)[0]!.last[0]).toMatchObject({ who: "you", got: { ...thing, name: c.name, paid: last } }); expect(rivals(t)[0]!.last[0]!.text).toMatch(/and bought .* for \$/); expect(t.clubs![c.id]!.from).toBe(rivals(t)[0]!.name); expect(battleOf(s, rivals(s)[0]!)!.options[0]!.sub).toMatch(/you buy it for \$/);
     expect(last).toBeGreaterThan(ask); expect(last).toBeLessThan(ask * 1.1 * 1.07 * (1 + CLUB_TAX) * 1.02); expect(sum(t)).toBe(0);
     // Left to them it is theirs, and dear to buy back; that counts for you too.
     let u = answer(s, 2); expect(u.clubs![c.id]!.mogul).toBe(rivals(u)[0]!.id); expect(rivals(u)[0]!.them).toBe(1); expect(clubAsk(u, u.clubs![c.id]!)).toBeGreaterThan(ask * 1.2);

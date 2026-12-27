@@ -199,7 +199,7 @@ function AwayPlan({ c }: { c: Campus }) {
             : <Item icon="check" tone="green" title="You can miss them" sub={training > 0 ? `Customers and contracts use ${short(busy)} chips. Training your new model gets slower` : `Customers and contracts use ${short(busy)} chips, and enough are left`} />}
           <button className={`btn ${sure ? "danger" : "primary"}`} onClick={() => (sure ? act({ type: "clearChips", city: c.city, gpus: q.chips, of: mark }) : setSure(true))}>{sure ? `Yes, sell ${short(q.chips)} chips` : `Sell them for ${usdShort(q.back)}`}</button>
         </> : <>
-          <Facts rows={[["New halls and trucks", usdShort(q.cost)], ["The empty halls bring", usdShort(q.back), "pos"], ["Power and care", `${usdShort(q.bill)} → ${usdShort(q.there)} a week`, q.there <= q.bill ? "pos" : "neg"], ["Ready in", plural(q.weeks, "week")]]} />
+          <Facts rows={[["New halls and trucks", usdShort(q.cost)], ["The empty halls bring", usdShort(q.back), "pos"], ["Power and care a week", `${usdShort(q.bill)} → ${usdShort(q.there)}`, q.there <= q.bill ? "pos" : "neg"], ["Ready in", plural(q.weeks, "week")]]} />
           <Item icon="check" tone="green" title="Nothing stands still" sub={`They work in ${CITIES[c.city].name} until the halls in ${CITIES[to!].name} are ready`} />
           {q.kind.speed < now.speed && <p className="tiny muted">The same work with {short(fresh)} new {now.name} chips costs {usdShort(hallCost(to!, fresh, now))} there, and takes less of the grid.</p>}
           <Pay cost={q.cost} weeks={q.weeks} decision={(bank) => ({ type: "clearChips", city: c.city, gpus: q.chips, of: mark, to: to!, ...(bank ? { bank } : {}) })}>Move them</Pay>
