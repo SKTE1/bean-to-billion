@@ -1,3 +1,5 @@
+import { storeMoment } from "./chainlife";
+import { labMoment } from "./aiasks";
 import { askText, labels } from "./labels";
 import type { Cents } from "./money";
 import { isBuilding } from "./aiwork";
@@ -277,6 +279,9 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (left !== null) add(w + left, "trophy", `The season of ${x.name} starts`, leagueOf(x).name, link);
     else if (x.season) { add(w + Math.max(0, seasonLeft(x, w) - 1), "trophy", `Last match of ${x.name}`, `The ${leagueOf(x).name} ends`, link); for (const n of nextCup(s, x)) if (n.weeks >= 0) add(w + n.weeks, "trophy", `${x.name} plays in the ${n.cup}`, n.round, link); }
   }
+  const sq = storeMoment(s), lq = labMoment(s);
+  if (sq) add(sq.until, "cart", sq.title, "Last week to decide", { needsYou: true, link: { kind: "stores" } });
+  if (lq) add(lq.until, "ai", lq.title, "Last week to decide", { needsYou: true, link: { kind: "ai" } });
   for (const l of labels(s)) if (l.ask) add(l.ask.until, "cart", `${l.name}: ${askText(s, l, l.ask).title.toLowerCase()}`, "Last week to decide", { needsYou: true, link: { kind: "label", labelId: l.id } });
   for (const x of myChains(s)) {
     if (x.refit) add(done(x.refit.weeksLeft), "brush", `${x.name} looks new`, `${x.stores} stores in ${CITIES[x.city].name}`, { link: { kind: "chain", chainId: x.id } });

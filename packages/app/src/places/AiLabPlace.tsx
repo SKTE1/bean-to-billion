@@ -1,6 +1,6 @@
 import { START_NEED } from "@b2b/engine";
-import { useState } from "react";
-import { groupMoney } from "@b2b/engine";
+import { useState, type ReactNode } from "react";
+import { groupMoney, labMoment, moodsOf, wary, type GameState, type WorkKind } from "@b2b/engine";
 import {
   AI_MIN_VALUE, CHIEF_IDEAS, CHIEF_PAY, CHIP_LOAN_YEARS, CHIP_PART, CITIES, NEW_NAMES_WEEKS, DC_SIZES, FOCI, FOCUS_IDS, GPU_OWN_RUN, GPU_RENT_WEEK, RUNS, RUN_IDS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT, SUBLET_WEEK,
   aiBlocked, bidsFor, aiCandidates, aiCo, aiMarket, aiValue, aiWeek, apiShare, bestModel, boostStrength, buildBankBlocked, buildPay, chiefBuilds, chiefRents, chipBudget, chipNeed, chipsFor, datacenterCost, datacenterUse, datacenterWeeks, dealGpus, chipWear, labBooks, sublets, subletChips,
@@ -9,6 +9,7 @@ import {
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { SaleCard, SoldNote } from "../components/BidsCard";
+import { ChoiceCard } from "../components/ChoiceCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { pct, usd0 } from "../lib/format";
@@ -54,6 +55,7 @@ export function AiLabPlace() {
     <PlaceFrame title={e.name} subtitle={m ? `Number ${place} of ${board.length} in the world` : "Your lab has no model yet"} icon="ai">
       <Glance tone="violet" items={[{ label: "Worth", value: usdShort(aiValue(game)), sub: "in your group" }, { label: "Profit last week", value: k ? usdShort(k.profit) : "–", tone: k ? goodBad(k.profit) : undefined, sub: books?.wear ? `${usdShort(books.cash)} in cash` : "the lab alone" }, { label: "Best model", value: m ? m.score.toFixed(1) : "–", sub: `top is ${Math.max(...a.rivals.map((r) => r.score)).toFixed(1)}` }]} />
       <nav className="pg-chain">{steps.map((s) => <button key={s.id} className={tab === s.id ? "on" : ""} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}><IconTile name={s.icon} tone={s.tone} size={42} />{s.dot && <i />}<b>{s.name}</b><small>{s.sub}</small></button>)}</nav>
+      <LabQuestion />
       <Alerts list={[
         bids > 0 && tab !== "sales" && { icon: "diamond", tone: "gold", title: `${plural(bids, "buyer")} for your lab`, sub: "Look at the offer", go: () => setTab("sales") },
         !!books && books.profit < 0 && books.cash > 0 && tab !== "sales" && { icon: "money", tone: "gold", title: "A loss on paper only", sub: `${usdShort(books.cash)} came in last week`, go: () => setTab("sales") },
@@ -126,7 +128,7 @@ export function AiLabPlace() {
         <div className="card"><Head icon="world" tone="green" end={by}>Customers all over the world</Head>
           <Bar label="They want" value={w.demand / Math.max(1, w.demand, w.capacity)} word={usdShort(w.demand)} color="var(--green)" /><Bar label="You can serve" value={w.capacity / Math.max(1, w.demand, w.capacity)} word={usdShort(w.capacity)} color="var(--blue)" />
           {w.demand > w.capacity * 1.1 && <p className="small neg">{rents ? `You turn customers away: the rent is at its limit. A datacenter brings more chips.` : "You turn customers away: add chips or raise the price."}</p>}
-          <Facts rows={[["Your part of the market", `${pct(apiShare(game))} of ${usdShort(aiMarket(game))}`], !!sc && ["Your price", `${Math.round(a.apiPrice * 100)}% of the usual`]]} />
+          <Facts rows={[["Your part of the market", `${pct(apiShare(game))} of ${usdShort(aiMarket(game))}`], ...moodsOf(game).map((x) => [x.what, `${x.x > 0 ? "+" : ""}${Math.round(x.x * 100)}%, ${plural(x.until - game.week, "week")}`, x.x > 0 ? "pos" : "neg"] as [string, string, string]), wary(a) < 1 && ["Work people don't like", `${Math.round((wary(a) - 1) * 100)}% customers`, "neg"] as [string, string, string], !!sc && ["Your price", `${Math.round(a.apiPrice * 100)}% of the usual`]]} />
           {!sc && <Setting title="Your price" sub={`${usd0(revenuePerGpu(a, m))} a week for each serving chip`}><Stepper value={Math.round(a.apiPrice * 100)} min={40} max={250} step={5} format={(v) => `${v}%`} onChange={(v) => set({ apiPrice: v / 100 })} /></Setting>}</div>
         <AppCard />
         <Contracts />
@@ -184,6 +186,21 @@ function AppCard() {
 }
 
 /** A company that wants to work with the lab: what they want, how it goes, and what it brings. */
+function LabQuestion() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), q = labMoment(game);
+  return q && <ChoiceCard ask={q} until={q.until} who={game.ai?.scientist?.name} onPick={(pick) => act({ type: "answerLab", pick })} />;
+}
+/** What the special kinds of work pay, and what they ask of you. */
+const dealFacts = (game: GameState, d: EnterpriseDeal): [string, ReactNode, string?][] | null => {
+  const kind = kindOf(d), chips = (x: number) => (x ? `${n(x)} chips` : "no chips of yours");
+  if (kind === "grow" && d.to && d.from) return [["Pays at first", `${usdShort(d.from)} a week`], ["At the end", `${usdShort(d.to)} a week`, "pos"], ["For", plural(d.weeks, "week")], ["Uses", `${n(d.gpus)} chips, later ${n(Math.round((d.gpus * d.to) / d.from / 100) * 100)}`]];
+  if (kind === "results" && d.base) return [["Pays now", `${usdShort(d.perWeek)} a week`], ["As good as the best", `${usdShort(d.base)} a week`], ["For every point ahead or behind", "5% more or less"], ["For", plural(d.weeks, "week")], ["Uses", chips(d.gpus)]];
+  if (kind === "pilot" && d.to) return [["Pays", `${usdShort(d.perWeek)} a week`], ["For", plural(d.weeks, "week")], ["If they are happy", `${usdShort(d.to)} a week`, "pos"], ["Uses", chips(d.gpus)]];
+  return null;
+};
+/** Work with a catch: say it before you sign. */
+const CATCH: Partial<Record<WorkKind, string>> = { exclusive: "As long as this runs, you may not start with anybody new. Clients you have may stay.", doubt: "People talk about this: 3% fewer customers as long as it runs. Your chief leaves it to you.", rescue: "Another lab let them down. They want an answer this week." };
+
 function Offer({ d }: { d: EnterpriseDeal }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), kind = kindOf(d), W = WORK[kind], why = workBlocked(game, d), b = d.build, tender = kind === "tender" && !d.again, chips = Math.max(d.gpus, b?.chips ?? 0);
   const answer = (accept: boolean, price?: WorkPrice) => act({ type: "answerDeal", dealId: d.id, accept, ...(price ? { price } : {}) });
@@ -195,7 +212,8 @@ function Offer({ d }: { d: EnterpriseDeal }) {
         <li><IconTile name={kind === "research" ? "flask" : "hammer"} tone="violet" size={34} /><b>{plural(b.weeks, "week")}</b><small>{b.people} people busy</small></li>
         <li><IconTile name="check" tone="green" size={34} /><b>{usdShort(d.reward ?? 0)}</b><small>{kind === "research" ? `if it works: ${pct(worksOut(game.ai!))}` : "when it is ready"}</small></li>
         {d.perWeek > 0 && <li><IconTile name="calendar" tone="teal" size={34} /><b>{usdShort(d.perWeek)}</b><small>a week, {d.weeks} weeks</small></li>}
-      </ol> : <Facts rows={[[tender ? "They want to pay about" : "Pays", `${usdShort(d.perWeek)} a week`], ["For", plural(d.weeks, "week")], ["Uses", chips ? `${n(chips)} chips` : "no chips of yours"]]} />}
+      </ol> : <Facts rows={dealFacts(game, d) ?? [[tender ? "They want to pay about" : "Pays", `${usdShort(d.perWeek)} a week`], ["For", plural(d.weeks, "week")], ["Uses", chips ? `${n(chips)} chips` : "no chips of yours"]]} />}
+      {CATCH[kind] && !d.again && <p className="small warn-text">{CATCH[kind]}</p>}
       {b && <p className="tiny muted">{chips ? `Uses ${n(chips)} chips. ` : ""}{kind === "research" ? "The people come back when it is over." : "The people who build it have fewer ideas for your next model."}</p>}
       {why && <p className="small warn-text">{why}</p>}
       {tender ? <><Picks<WorkPrice> value={null} onPick={(p) => answer(true, p)} options={(Object.keys(WORK_PRICES) as WorkPrice[]).map((p) => ({ id: p, label: usdShort(d.perWeek * WORK_PRICES[p].x), sub: <>{WORK_PRICES[p].label}<br />{pct(bidChance(game, p))} chance</>, off: !!why }))} /><button className="btn small ghost" onClick={() => answer(false)}>No bid</button></>
@@ -209,10 +227,10 @@ function Contracts() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, sc = a.scientist, list = a.deals.filter((d) => d.status === "active" || d.status === "bid").sort((x, y) => Number(isBuilding(y)) - Number(isBuilding(x)) || y.perWeek - x.perWeek), busy = busyPeople(a), week = a.deals.reduce((x, d) => x + (d.status === "active" && !isBuilding(d) ? d.perWeek : 0), 0);
   return (
     <div className="card"><Head icon="handshake" tone="gold" end={week > 0 ? <b className="pos">{signed(week)} a week</b> : undefined}>Work for companies</Head>
-      {list.map((d) => { const W = WORK[kindOf(d)], b = isBuilding(d) ? d.build! : null; return <Item key={d.id} icon={W.icon} tone={W.tone} title={d.client} sub={d.status === "bid" ? `Your bid: an answer in ${plural(Math.max(1, (d.verdict ?? 0) - game.week), "week")}` : b ? <Works word={kindOf(d) === "research" ? "Looking for it" : "Building it"} weeksLeft={b.left} /> : `${W.label} · ${d.weeksLeft} weeks left`} right={usdShort(b ? d.reward ?? 0 : d.perWeek)} note={b ? "when ready" : d.status === "bid" ? `${pct(bidChance(game, d.price ?? "fair"))} chance` : "a week"} />; })}
+      {list.map((d) => { const W = WORK[kindOf(d)], b = isBuilding(d) ? d.build! : null; return <Item key={d.id} icon={W.icon} tone={W.tone} title={d.client} sub={d.status === "bid" ? `Your bid: an answer in ${plural(Math.max(1, (d.verdict ?? 0) - game.week), "week")}` : b ? <Works word={kindOf(d) === "research" ? "Looking for it" : "Building it"} weeksLeft={b.left} /> : d.pause ? `Pays again in ${plural(d.pause, "week")}` : `${W.label} · ${d.weeksLeft} weeks left`} right={usdShort(b ? d.reward ?? 0 : d.pause ? 0 : d.perWeek)} note={b ? "when ready" : d.status === "bid" ? `${pct(bidChance(game, d.price ?? "fair"))} chance` : "a week"} />; })}
       {!list.length && <p className="small muted">Companies come to you when your model is close to the top. The better and safer it is, the more they want.</p>}
       {busy > 0 && <p className="tiny muted">{busy} of your {a.researchers.length} researchers work for clients now.</p>}
-      {sc && <Setting icon="crown" title={`${sc.name.split(" ")[0]} signs contracts`} sub="Only with idle chips and people who can be missed"><Toggle on={!!a.chiefSigns} onChange={(chiefSigns) => act({ type: "setAi", patch: { chiefSigns } })} /></Setting>}
+      {sc && <Setting icon="crown" title={`${sc.name.split(" ")[0]} signs contracts`} sub="With idle chips and people who can be missed. Work with a catch stays with you"><Toggle on={!!a.chiefSigns} onChange={(chiefSigns) => act({ type: "setAi", patch: { chiefSigns } })} /></Setting>}
     </div>
   );
 }

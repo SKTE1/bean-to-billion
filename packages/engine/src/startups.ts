@@ -60,6 +60,10 @@ export interface Startup {
   /** Gross costs per week. */
   burn: Cents;
   priceMult: number;
+  /** After a round it is worth what investors just paid, and grows into its next stage: how much of the way is done (0..1), and where it began. */
+  rise?: { from: number; done: number };
+  /** From before v0.53, when later stages were worth far more: it keeps what it was worth and what it sells. */
+  was?: { value: number; sales: number };
   /** Raised to make buyers come looking (asked the bankers). */
   shopping: number;
   /** After a failed round, investors won't look again before this week. */
@@ -112,10 +116,12 @@ export const METERS: { id: MeterId; label: string }[] = [
 ];
 
 /** Value of the startup at a score of 60, per stage (dollars). */
-const STAGE_BASE = [1_600_000, 3_600_000, 8_000_000, 17_000_000, 36_000_000, 75_000_000];
-const BASE_BURN = [9_000, 28_000, 65_000, 140_000, 280_000, 550_000];
-const BASE_REV = [500, 3_000, 10_000, 30_000, 80_000, 180_000];
+const STAGE_BASE = [2_200_000, 3_800_000, 6_000_000, 8_800_000, 12_000_000, 15_500_000];
+const BASE_BURN = STAGE_BASE.map((x, i) => x * [0.0056, 0.0078, 0.008, 0.008, 0.0078, 0.0075][i]!);
+const BASE_REV = STAGE_BASE.map((x, i) => x * [0.0003, 0.0008, 0.00125, 0.00175, 0.0022, 0.0024][i]!);
 export const DEMO_EVERY = 4;
+/** Weeks a startup needs to grow into its next stage. */
+const RISE_WEEKS = 104;
 export const ROUND_WEEKS = 4;
 export const PACKAGES = [0.05, 0.1, 0.15];
 /** Package sizes on offer in every round. */
@@ -123,6 +129,11 @@ export function packageOptions(st: Startup): number[] {
   return st.round?.offered ?? [0.05, 0.1];
 }
 const PAIRS = [[0.05, 0.1], [0.05, 0.15], [0.1, 0.15]];
+/** Startups of an older game keep the value they had. */
+export function keepOldValue(st: Startup): void {
+  const i = Math.min(st.stage, 5), value = [1.6e6, 3.6e6, 8e6, 17e6, 36e6, 75e6][i]! / STAGE_BASE[i]!, sales = [500, 3_000, 10_000, 30_000, 80_000, 180_000][i]! / BASE_REV[i]!;
+  st.was ??= { value, sales };
+}
 const LOGO_COLORS = ["#e9a23b", "#d16ba5", "#8e6cd1", "#22b8cf", "#4cc38a", "#f06d4f", "#c99a3c", "#5b8def", "#b5c94a", "#e05d8c"];
 export function logoOf(st: Pick<Startup, "id" | "sector">): { icon: string; color: string } {
   let h = 0;
@@ -139,7 +150,7 @@ export const SEAT_FROM = 0.1;
 
 const clamp = (x: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x));
 export const stakeIn = (st: Startup, holder: string) => (st.shareholders[holder] ?? 0) / st.sharesOutstanding;
-export const revenueWeek = (st: Startup): Cents => cents(BASE_REV[Math.min(st.stage, 5)]! * Math.pow(st.traction / 50, 2) * st.priceMult);
+export const revenueWeek = (st: Startup): Cents => cents(BASE_REV[Math.min(st.stage, 5)]! * Math.pow(st.traction / 50, 2) * st.priceMult * (st.was?.sales ?? 1));
 export const netBurn = (st: Startup): Cents => st.burn - revenueWeek(st);
 export function runwayWeeks(st: Startup): number {
   const nb = netBurn(st);
@@ -154,10 +165,10 @@ export function score(st: Startup): number {
 }
 /** What the startup is worth now: the stage, the meters and the sector. */
 export function startupValue(st: Startup): Cents {
-  const base = STAGE_BASE[Math.min(st.stage, 5)]! * SECTORS[st.sector].mult;
+  const base = STAGE_BASE[Math.min(st.stage, 5)]! * SECTORS[st.sector].mult * (st.was?.value ?? 1);
   const byMeters = base * Math.pow(Math.max(5, score(st)) / 60, 3);
-  const byRevenue = (revenueWeek(st) / 100) * 52 * 3;
-  return cents(Math.max(byMeters, byRevenue));
+  const byRevenue = (revenueWeek(st) / 100) * 52 * 3, r = st.rise;
+  return cents(Math.max(byMeters, byRevenue) * (r ? r.from + (1 - r.from) * r.done : 1));
 }
 export const grade = (v: number) => (v >= 75 ? "strong" : v >= 50 ? "fair" : v >= 30 ? "weak" : "poor");
 export const meterReading = (st: Startup, id: MeterId) => {
@@ -170,12 +181,12 @@ export const meterReading = (st: Startup, id: MeterId) => {
 export function startupSeats(s: GameState, st: Startup): number {
   if (!st.shareholders[s.holdingId]) return 0;
   const k = ((st.shareholders[s.holdingId] ?? 0) + fundSharesIn(s, st.shareholders)) / st.sharesOutstanding;
-  return k < SEAT_FROM ? 0 : Math.max(1, Math.min(5, Math.round(k * 5)));
+  return k < SEAT_FROM - 0.0005 ? 0 : Math.max(1, Math.min(5, Math.round(k * 5)));
 }
 
 export function exitBonus(s: GameState, st: Startup): number {
   const k = stakeIn(st, s.holdingId);
-  return (st.early ? 0.2 : 0) + (k >= 0.2 ? 0.2 : k >= 0.1 ? 0.1 : 0);
+  return (st.early ? 0.05 : 0) + (k >= 0.1995 ? 0.05 : k >= 0.0995 ? 0.025 : 0);
 }
 
 // ───────────────────────── Creation ─────────────────────────
@@ -270,7 +281,7 @@ export function proRataPrice(s: GameState, st: Startup, mult = 1): Cents {
   const before = (r.youBefore ?? 0) / r.sharesBefore;
   return Math.round(before * r.raise * mult);
 }
-export const canLead = (s: GameState, st: Startup) => stakeIn(st, s.holdingId) >= SEAT_FROM;
+export const canLead = (s: GameState, st: Startup) => stakeIn(st, s.holdingId) >= SEAT_FROM - 0.0005;
 
 // ───────────────────────── Investing ─────────────────────────
 
@@ -334,7 +345,10 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
   }
   const raised = r.youPaid + (r.fundPaid ?? 0) + rest + fundIn;
   const mine = st.shareholders[s.holdingId] ?? 0;
+  // Money in the bank does not make it better by itself: it is worth what investors paid, and still has to build it.
+  const settle = (paid: Cents) => { delete st.rise; const full = startupValue(st); if (full > paid) st.rise = { from: paid / full, done: 0 }; };
   if (fill < 0.5) {
+    if (raised) settle(r.preMoney + raised);
     st.raised += raised;
     st.retryWeek = s.week + 13;
     if (mine) say(`📉 ${st.name} failed to raise its ${STAGES[r.stage]}: investors want a meter score of ${roundBar(r.stage)}, it has ${Math.round(sc)}.${raised ? ` Only ${fmt(raised)} came in.` : ""}`, "bad",
@@ -347,6 +361,7 @@ function closeRound(s: GameState, st: Startup, say: Say): void {
   st.roundsClosed.push({ stage: r.stage, post: st.lastRoundPost, raise: raised, week: s.week });
   // A bigger company costs more to run.
   st.burn = Math.round(st.burn * (BASE_BURN[Math.min(st.stage, 5)]! / BASE_BURN[Math.min(st.stage - 1, 5)]!) * 0.7);
+  settle(st.lastRoundPost);
   if (mine) say(`🚀 ${st.name} closed its ${STAGES[r.stage]}: ${fmt(raised)} at ${fmt(st.lastRoundPost)}${fill < 1 ? " (not fully filled)" : ""}. Your stake: ${(stakeIn(st, s.holdingId) * 100).toFixed(1)}%.`, fill < 1 ? "neutral" : "good",
     storyOf(s, st, { headline: `${st.name} closes its ${STAGES[r.stage]}`, body: `Investors put ${fmt(raised)} into ${st.name}. Value: ${fmt(st.lastRoundPost)}. You hold ${(stakeIn(st, s.holdingId) * 100).toFixed(2)}%.`, importance: 52 }));
 }
@@ -412,7 +427,7 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
     s.hub.returned += yours;
     noteMoney(s, exitText(st.name, kind, sell), yours - tax);
     const mult = cost > 0 ? yours / cost : 0;
-    say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} goes to your company${bonus ? ` (incl. +${Math.round(bonus * 100)}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.${tax ? ` Tax on the profit: ${fmt(tax)}.` : ""}${kept?.text ?? ""}`, mult >= 1 ? "good" : "bad",
+    say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} goes to your company${bonus ? ` (incl. +${Math.round(bonus * 1000) / 10}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.${tax ? ` Tax on the profit: ${fmt(tax)}.` : ""}${kept?.text ?? ""}`, mult >= 1 ? "good" : "bad",
       storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your company gets ${fmt(yours)} for ${(k * sell * 100).toFixed(1)}%${bonus ? `, including a backer bonus of +${Math.round(bonus * 100)}%` : ""}: ${mult.toFixed(1)}× your money.${kept?.text ?? ""}`, badge: "hold", kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 95 }));
   } else if (kept) {
     say(`🎉 ${st.name} listed on the exchange at ${fmt(value)}.${kept.text}`, "good",
@@ -459,6 +474,7 @@ export function runStartups(s: GameState, say: Say): void {
     st.market = clamp(st.market + (s.hub.heat[st.sector] * 100 - st.market) / 40 + rng.normal(0, 0.7));
     st.traction = clamp(st.traction + ((st.product + st.market) / 2 - 10 + (pot - 50) * 0.5 - st.traction) * 0.012 + rng.normal(0, 1.1 * vol));
     st.shopping = Math.max(0, st.shopping - 1 / 26);
+    if (st.rise && (st.rise.done += 1 / RISE_WEEKS) >= 1) delete st.rise;
     st.cash -= netBurn(st);
 
     // On its way to the exchange: nothing else happens until that day.
@@ -477,7 +493,7 @@ export function runStartups(s: GameState, say: Say): void {
       st.history = [...st.history, { week: s.week, value: startupValue(st) }].slice(-20);
       st.lastQuarter = meters(st);
       const sc = score(st);
-      if (st.stage >= 4 && sc >= 70 && st.traction >= 68 && rng.chance(0.2)) { const value = Math.round(startupValue(st) * 1.2); if (held(s, st)) announceListing(s, st, value, say); else exitStartup(s, st, "listed", value, say); continue; }
+      if (st.stage >= 4 && sc >= 70 && st.traction >= 68 && rng.chance(0.2)) { const value = Math.round(startupValue(st) * 1.1); if (held(s, st)) announceListing(s, st, value, say); else exitStartup(s, st, "listed", value, say); continue; }
       if (st.stage >= 2 && !st.board.meeting && rng.chance((0.01 + Math.max(0, sc - 50) / 400) * (1 + st.shopping * 2))) buyoutMeeting(s, st, rng, say);
     }
   }
@@ -729,7 +745,7 @@ export function startupMeetingKinds(s: GameState, st: Startup, rng: Rng): string
 }
 
 function buyoutMeeting(s: GameState, st: Startup, rng: Rng, say: Say): void {
-  const offer = Math.round(startupValue(st) * rng.range(1.05, 1.4));
+  const offer = Math.round(startupValue(st) * rng.range(1, 1.2));
   const d = buildStartupDecision(s, st, "buyout");
   d.data = { offer };
   d.question = `A buyer offers ${fmt(offer)} for ${st.name}. Sell?`;

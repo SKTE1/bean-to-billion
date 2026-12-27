@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shelfWantsKg } from "../src/shelves";
 import {
-  ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, applyInstant, bossAdds, bossBuilds, bossKitty, bossPlan, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storesValue, valuation, wiseOpen, type Decision, type GameState,
+  ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, USUAL_RIVAL, applyInstant, bossAdds, bossBuilds, bossKitty, bossPlan, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storesValue, valuation, wiseOpen, type Decision, type GameState,
 } from "../src/index";
 
 /** A game with money to spend. */
@@ -60,8 +60,8 @@ describe("chains of stores", () => {
   });
   it("lets you choose how many new stores, keeps the promise, and says when the city has enough", () => {
     let s = started(); const id = "madrid-beauty"; s = act(s, { type: "buyChain", chainId: id }).state;
-    s = act(s, { type: "hireStoreBoss", bossId: [...storeBosses(s)].sort((x, y) => y.skill - x.skill)[0]!.id }, { type: "setStorePurse", purse: "none" }).state; const c = s.chains![id]!, { best, most } = roomFor(c);
-    c.look = 0.9; c.liked = 0.7; c.ownBrand = 0.3; c.goal = 0.3; c.stores = 18; const wise = wiseOpen(s, c);
+    s = act(s, { type: "hireStoreBoss", bossId: [...storeBosses(s)].sort((x, y) => y.skill - x.skill)[0]!.id }, { type: "setStorePurse", purse: "none" }).state; s.storeGroup!.nextScene = 99_999; const c = s.chains![id]!, { best, most } = roomFor(c);
+    c.rival = { name: "Test", strength: USUAL_RIVAL }; c.look = 0.9; c.liked = 0.7; c.ownBrand = 0.3; c.goal = 0.3; c.stores = 18; const wise = wiseOpen(s, c);
     expect(wise).toBeGreaterThan(0); expect(openCost(c)).toBeLessThanOrEqual(52 * GOOD_YEARS * openGain(s, c, 1, c.stores + wise - 1));
     // The more there are, the less one more brings, and past the full city it is no good plan.
     expect(openGain(s, c, 1, best + 3)).toBeLessThan(openGain(s, c, 1, best - 1)); c.stores = best + 3; expect(wiseOpen(s, c)).toBe(0); c.stores = 18;

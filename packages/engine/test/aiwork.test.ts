@@ -24,10 +24,10 @@ const say = (s: GameState, d: EnterpriseDeal, price?: "low" | "fair" | "high") =
 describe("Work for companies", () => {
   it("brings every kind of work in a few years, and never more than there is room for", () => {
     let s = lab(); const seen = new Set<WorkKind>();
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 420 && seen.size < Object.keys(WORK).length; i++) {
       s.ai!.models[0]!.score = Math.max(...s.ai!.rivals.map((r) => r.score)) + 1; s.ai!.gpusRented = 20_000;
       s = resolveWeek(s, []).state;
-      for (const d of s.ai!.deals) if (d.status === "offer") { seen.add(kindOf(d)); if (!workBlocked(s, d)) s = say(s, d, "fair").state; }
+      for (const d of s.ai!.deals) if (d.status === "offer") { seen.add(kindOf(d)); if (kindOf(d) !== "exclusive" && !workBlocked(s, d)) s = say(s, d, "fair").state; }
       expect(s.ai!.deals.filter((d) => d.status === "offer" || d.status === "bid").length).toBeLessThanOrEqual(6);
     }
     expect([...seen].sort()).toEqual((Object.keys(WORK) as WorkKind[]).sort());

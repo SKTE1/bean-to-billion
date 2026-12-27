@@ -250,3 +250,32 @@ One game each time, not an average of many.
 Startups double or triple the money on paper within a year or two, also the weak ones together. That was so before; the representative only makes it less work. It stays small next to the group because only a few rounds open every month. Making startups fail more often is an open question for the player.
 
 **Roastery** with an own supermarket chain: 13,635 kg a week becomes 14,458 kg at once and 15,627 kg after half a year. Shops pay little for a kilo: $171K a week becomes $181K and $195K.
+
+## v0.53.0
+
+**Startups**, every package bought at its price, until sold, failed or six years on (3,566 lots, 5 worlds, no votes in the board):
+
+| | before | now |
+|---|---|---|
+| everything | 2.9 times, 76% a year | 1.3 times, 9% a year |
+| only the best scores | 5 times, 124% a year | 2.2 times, 31% a year |
+| the weak ones | – | 0.45 times |
+| lots that lose more than half | 82% | 73% |
+
+Choosing now matters more than buying a lot. A good board member adds something on top; that is not in the table.
+
+**Store chains** of a large group, seven chains taken over, 65 weeks, profit a week in the last quarter and all profit together:
+
+| | a week | all |
+|---|---|---|
+| before, left alone | $8.0M | $493M |
+| now, left alone | $6.4M | $413M |
+| extras only | $8.0M | $505M |
+| extras and answers | $8.7M | $533M |
+| the same, plan "be loved" | $8.8M | $547M |
+| the same, plan "earn" | $8.0M | $515M |
+| the same, plan "grow" | $8.8M | $526M |
+
+Left alone the chains earn 16% less than before; steered well 4 to 11% more, so choosing makes a difference of about 30%. One world, one group: the size of the effect differs per game. An extra that people want pays itself back in half a year to two years, one that few want in six years or never.
+
+**AI contracts**, large lab two points ahead, 78 weeks, everything signed: $7.8M a week before, $8.7M now, with nine kinds instead of six and ten questions. Money per contract is bound to the same room as before.

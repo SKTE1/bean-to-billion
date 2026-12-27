@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.53.0 — Store chains need choices, more kinds of work for the lab, startups that earn less
+
+- **Why chains felt too easy:** every chain was alone in its city, and the boss took every decision. Three things came in, and none is a chore that you have to repeat every week (`chainlife.ts`).
+- **A rival in every city, per kind of store.** It starts small and grows in about a year to where your stores let it: up where people don't love you, or where you have a store on every corner. It takes up to a third of the shoppers. What a chain "earns in good hands" counts with a normal rival, so the page never promises too much.
+- **Something extra, two at most per chain**: home delivery, a loyalty card, a fresh kitchen and so on. Shoppers in every city want something else, and the page says how much and what it brings. The boss does not choose this. "In all your supermarkets" does it in one tap, only where people want it.
+- **What counts most for the boss**: steady, grow, earn or be loved, each with a price. "Be loved" keeps the rival small, "earn" lets it in.
+- **Questions**, sixteen kinds, one every one to two months for all chains together: a price war, a strike, a rival for sale, a fire in the warehouse, a secret price deal. Four weeks to answer. Silence is no disaster: the boss takes the careful way, never the dear one.
+- Left out on purpose: managers per region. That is a button to press once, not a choice.
+- **Six more kinds of work for the AI lab**: in everything they make (grows every week), paid by results, in a hurry, only for them, work that not everybody likes, and first a try. Work with a catch is never signed by the chief. **Twelve kinds of questions** come up while contracts run; the chief answers what you leave open.
+- **Startups no longer jump in worth when a round closes.** Investors had only just paid the lower price, and the same week it was worth about twice as much. Now it is worth what they paid, and grows into the next stage in two years. Later stages are worth less, the bonus at a sale is a quarter of what it was. What you owned before keeps its worth (schema 46).
+- **A stake of 10% always gives its seat.** Rounding sometimes left 9.999998%, and no seat.
+
 ## v0.52.0 — Real clubs, stadiums on the map, and people who do the work for you
 
 - **Clubs have a squad.** Every line has its own players with an age, a wage and a price. The league allows 70% of what the club takes in as wages; above it the club pays a fine, and nobody signs above 125%. So money alone does not buy a team of stars: the very best also want a club with fans, a high place and Europe. New owners get half a year without a fine.

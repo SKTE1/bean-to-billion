@@ -22,7 +22,7 @@ import type { Cents } from "./money";
 import type { RngState } from "./rng";
 
 /** Binding contract between engine and UI. Extend, never silently repurpose. */
-export const SCHEMA_VERSION = 45;
+export const SCHEMA_VERSION = 46;
 
 export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
@@ -922,6 +922,7 @@ export type Decision =
   | { type: "startTraining"; size: RunSize }
   | { type: "cancelTraining" }
   | { type: "buildDatacenter"; city: CityId; gpus: number; /** The bank pays the last part, see `buildPay`. */ bank?: boolean }
+  | { type: "answerLab"; pick: number }
   | { type: "answerDeal"; dealId: string; accept: boolean; /** For a public order. */ price?: import("./aiwork").WorkPrice }
   | { type: "answerBid"; bidId: string; accept: boolean }
   | { type: "offerCompany"; kind: GroupKind; on: boolean }

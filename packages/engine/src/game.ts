@@ -1,6 +1,7 @@
 import { copyState } from "./copy";
 import { applyApp } from "./aiapp";
 import { answerDeal } from "./aiwork";
+import { answerLab } from "./aiasks";
 import { applyClubs, ensureClubs, newClubs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
@@ -47,7 +48,7 @@ import { tickRich } from "./richlist";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
-import { investInStartup, newHub, runStartups, setListing } from "./startups";
+import { investInStartup, keepOldValue, newHub, runStartups, setListing } from "./startups";
 import { REP_SHARES, repInvests } from "./rep";
 import { growExchange, newExchange, runExchange, tradeShares } from "./exchange";
 import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel, runRoastery, upgradeRoastery } from "./roastery";
@@ -407,6 +408,8 @@ export function migrateState(s: GameState): GameState {
     s.schemaVersion = 44;
   }
   if (s.schemaVersion === 44) { newClubs(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 45; }
+  // Startups became worth less in their later rounds: those from before keep what they were worth.
+  if (s.schemaVersion === 45) { for (const st of Object.values(s.startups ?? {})) if (st.status === "active") keepOldValue(st); s.schemaVersion = 46; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];
@@ -697,7 +700,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err) warn(err);
       return;
     }
-    case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": {
+    case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": case "answerStores": case "addService": case "dropService": case "setStorePlan": {
       const err = applyStores(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "stores", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;
@@ -720,6 +723,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "cancelTraining": { const err = cancelTraining(state); if (err) warn(err); return; }
     case "buildDatacenter": { const err = buildDatacenter(state, d.city, d.gpus, (t, tone, x) => news(t, tone, x), d.bank); if (err) warn(err); return; }
     case "startApp": case "setApp": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "answerLab": { const err = answerLab(state, d.pick, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x), d.price); if (err) warn(err); return; }
     case "offerCompany": { const err = setOnSale(state, d.kind, d.on); if (err) warn(err); return; }
     case "answerBid": { const err = answerBid(state, d.bidId, d.accept, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }

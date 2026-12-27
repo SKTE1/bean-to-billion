@@ -5,7 +5,8 @@ import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { APP_WORTH, appChips, runApp, type AiApp } from "./aiapp";
-import { busyPeople, chipsOf, runWork, type WorkBuild, type WorkKind, type WorkPrice } from "./aiwork";
+import { busyPeople, chipsOf, runWork, type WorkBuild, type WorkKind, type WorkPrice, wary } from "./aiwork";
+import { moodFactor, runLabAsks, type AiAsk, type AiAskKind, type AiMood } from "./aiasks";
 import { trailing } from "./credit";
 import { execLevel } from "./execs";
 import { debtOf, valuation } from "./ownership";
@@ -26,7 +27,8 @@ export interface Datacenter { id: string; city: CityId; gpus: number; status: "b
 export interface RivalLab { id: string; name: string; score: number; icon: string }
 export interface EnterpriseDeal { id: string; client: string; perWeek: Cents; weeks: number; gpus: number; expires: number; status: "offer" | "bid" | "active" | "done"; weeksLeft: number;
   /** Since 0.51. The trade of the client and what they want. */ kind?: WorkKind; trade?: string; wish?: string; /** Work before it runs, what they pay when you sign, and when it is done. */ build?: WorkBuild; upfront?: Cents; reward?: Cents;
-  /** Only with a safe model. */ safe?: boolean; /** A bid on a public order: your price and the week of the answer. */ price?: WorkPrice; verdict?: number; /** How often they stayed. */ again?: number }
+  /** Only with a safe model. */ safe?: boolean; /** A bid on a public order: your price and the week of the answer. */ price?: WorkPrice; verdict?: number; /** How often they stayed. */ again?: number;
+  /** Since 0.53. Grows from one amount to another, with its chips; what it is paid by results for; weeks without pay; and how much better or worse the research goes. */ from?: Cents; to?: Cents; chips0?: number; base?: Cents; pause?: number; luck?: number }
 
 export interface AiKpis { week: number; apiRevenue: Cents; dealRevenue: Cents; licenseRevenue: Cents; share: number; demandUsed: number; profit: Cents; gpus: number; servingGpus: number; trainingGpus: number;
   /** Since 0.50: idle chips other companies used and what they paid, and the costs of the week. */ sublet?: number; subletRevenue?: Cents; people?: Cents; power?: Cents; rent?: Cents; wear?: Cents; /** Paid once by clients: when you signed, or when it was ready. */ once?: Cents; /** The app for ordinary people, and what the shops and advertising took. */ appSales?: Cents; appCosts?: Cents }
@@ -64,6 +66,8 @@ export interface AiState {
   deals: EnterpriseDeal[];
   app?: AiApp; // your own app for ordinary people
   history: AiKpis[];
+  /** What comes up at the contracts (aiasks.ts), what people think of the lab, and researchers who work at a client. */
+  ask?: AiAsk; nextAsk?: number; lastAsks?: AiAskKind[]; moods?: AiMood[]; lent?: { n: number; until: number }[];
 }
 
 export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPrice" | "focus" | "license" | "chiefTeam" | "chiefChips" | "sublet" | "chiefSigns">>;
@@ -446,7 +450,7 @@ export function aiWeek(s: GameState): AiWeek {
   const m = bestModel(s);
   if (!m) return { apiRevenue: 0, share: 0, demand: 0, capacity: 0 };
   const share = apiShare(s);
-  const demand = Math.round(aiMarket(s) * share);
+  const demand = Math.round(aiMarket(s) * share * moodFactor(s) * wary(a));
   const capacity = servingGpus(a) * revenuePerGpu(a, m);
   return { apiRevenue: Math.min(demand, capacity), share, demand, capacity };
 }
@@ -702,6 +706,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     if (!a.history.at(-1)?.sublet) say(`🖥️ ${e.name} rents out ${sublet.toLocaleString("en-US")} chips that have nothing to do, until you need them.`, "good");
   }
   const { weekly: dealRev, once } = runWork(s, a, e, pnl, say), app = runApp(s, a, e, pnl, say);
+  runLabAsks(s, a, e, (t, tone, story) => say(t, tone ?? "neutral", story), pnl);
   const profit = -Object.values(pnl).reduce((x, v) => x + (v ?? 0), 0);
   a.history = [...a.history, { week: s.week, apiRevenue: w.apiRevenue, dealRevenue: dealRev, licenseRevenue: 0, share: Math.round(w.share * 1000) / 1000, demandUsed: w.demand ? Math.min(1, w.capacity / w.demand) : 0, profit, gpus: totalGpus(a), servingGpus: servingGpus(a), trainingGpus: tg, sublet, subletRevenue, people, power, rent, wear, ...(once ? { once } : {}), ...(app.sales || app.costs ? { appSales: app.sales, appCosts: app.costs } : {}) }].slice(-104);
   return pnl;

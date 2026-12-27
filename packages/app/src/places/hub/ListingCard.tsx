@@ -11,7 +11,7 @@ export const listingPlan = (sell: number) => ({ 1: "You sell all", 0.5: "You sel
 /** A startup of yours goes to the exchange: take the money, keep the shares, or half of both. */
 export function ListingCard({ st }: { st: Startup }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), always = game.hub.onListing !== undefined, asks = listingWaits(game, st), sell = asks ? null : st.listing!.sell ?? game.hub.onListing ?? 1;
-  const choices = listingChoices(game, st), bonus = Math.round(choices[0]!.bonus * 100);
+  const choices = listingChoices(game, st), bonus = Math.round(choices[0]!.bonus * 1000) / 10;
   const pick = (x: number, all = always) => act({ type: "setListing", startupId: st.id, sell: x, always: all });
   return (
     <div className="card highlight li-card">
