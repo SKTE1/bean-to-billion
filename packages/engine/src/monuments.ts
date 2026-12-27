@@ -116,6 +116,7 @@ export type MonumentDecision =
   | { type: "monumentCafe"; id: LandmarkId }
   | { type: "restoreMonument"; id: LandmarkId }
   | { type: "payMonument"; id: LandmarkId }
+  | { type: "extendMonument"; id: LandmarkId; parts?: boolean }
   | { type: "leaveMonument"; id: LandmarkId };
 
 export function ensureMonuments(s: GameState): void { s.monuments ??= { owned: {} }; }
@@ -310,12 +311,24 @@ function setBrand(s: GameState): void {
 /** Money the property company keeps in hand when it pays for a monument: winters are quiet and scaffolding costs visitors. */
 export const inHand = (id: LandmarkId): Cents => Math.round(monumentPrice(id) * 0.02);
 /** What the first payment takes, all at once or in parts. */
-export const firstPayment = (id: LandmarkId, parts: boolean): Cents => (parts ? Math.round(monumentPrice(id) * DOWN) : monumentPrice(id));
+export const firstPayment = (id: LandmarkId, parts: boolean, price = monumentPrice(id)): Cents => (parts ? Math.round(price * DOWN) : price);
 /** Rate and weekly payment when the rest is paid over the years. */
-export function partsOffer(s: GameState, id: LandmarkId): { rest: Cents; rate: number; perWeek: Cents } {
-  const rest = monumentPrice(id) - firstPayment(id, true), rate = mortgageRate(s);
+export function partsOffer(s: GameState, id: LandmarkId, price = monumentPrice(id)): { rest: Cents; rate: number; perWeek: Cents } {
+  const rest = price - firstPayment(id, true, price), rate = mortgageRate(s);
   return { rest, rate, perWeek: annuityWeeklyPayment(rest, rate, PART_YEARS * 52) };
 }
+
+/** In the last years the city offers a new term, as long as the first. Who says yes early pays long before it starts, so the price is lower: this much for every year that is left. */
+export const EXTEND_YEARS = 10, EARLY_OFF = 0.02;
+export interface LongerTerm { years: number; price: Cents; /** Off the normal price, 0..1. */ off: number; /** Weeks until the city offers it: 0 is now. */ opensIn: number; /** Weeks left now. */ left: number }
+export function longerTerm(s: GameState, id: LandmarkId): LongerTerm | null {
+  const o = concessionOf(s, id);
+  if (!o) return null;
+  const left = Math.max(0, o.until - s.week), off = Math.min(EXTEND_YEARS, Math.floor(left / 52)) * EARLY_OFF;
+  return { years: MONUMENTS[id].years, price: Math.round((monumentPrice(id) * (1 - off)) / 100_000_00) * 100_000_00, off, opensIn: Math.max(0, left - EXTEND_YEARS * 52), left };
+}
+/** "98 years left", and in the last two years "87 weeks left". */
+export const leftText = (weeks: number): string => (weeks >= 104 ? `${Math.floor(weeks / 52)} years left` : weeks === 1 ? "1 week left" : `${weeks} weeks left`);
 
 const HOLD = "You don't run this monument.";
 
@@ -330,12 +343,8 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
     const short = raiseAbout(s, e!.id, now, inHand(d.id));
     if (short) return short;
     let loan: string | undefined;
-    if (d.parts) {
-      const { rest, rate, perWeek } = partsOffer(s, d.id);
-      loan = `loan${s.nextId++}`;
-      e!.loans.push({ id: loan, principal: rest, balance: rest, annualRate: rate, weeklyPayment: perWeek, weeksLeft: PART_YEARS * 52 });
-      post(e!, [["fixed_assets", price], ["cash", -now], ["loans", -rest]]);
-    } else post(e!, [["fixed_assets", price], ["cash", -price]]);
+    if (d.parts) loan = payInParts(s, e!, d.id, price);
+    else post(e!, [["fixed_assets", price], ["cash", -price]]);
     ensureMonuments(s);
     s.monuments!.owned[d.id] = { since: s.week, cost: price, writtenOff: 0, until: s.week + m.years * 52, ticket: "normal", loan, history: [] };
     setBrand(s);
@@ -381,6 +390,18 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
       say(`🏛️ ${m.name} is paid off.`, "good");
       return null;
     }
+    case "extendMonument": {
+      const t = longerTerm(s, d.id)!;
+      if (t.opensIn > 0) return `The city talks about more years in the last ${EXTEND_YEARS} years.`;
+      if (o.loan && monumentLoan(s, d.id)) return "First pay off what is left of the first term.";
+      const short = raiseAbout(s, e.id, firstPayment(d.id, !!d.parts, t.price), inHand(d.id));
+      if (short) return short;
+      if (d.parts) o.loan = payInParts(s, e, d.id, t.price);
+      else post(e, [["fixed_assets", t.price], ["cash", -t.price]]);
+      o.cost += t.price; o.until += t.years * 52;
+      say(`🏛️ ${m.name} stays with you: ${t.years} more years for ${fmt(t.price)}.`, "good");
+      return null;
+    }
     case "leaveMonument": {
       const back = Math.round(concessionValue(o) * LEAVE_SHARE), l = monumentLoan(s, d.id);
       const rest = l ? Math.max(0, l.balance - back) : 0;
@@ -397,6 +418,13 @@ export function applyMonument(s: GameState, d: MonumentDecision, say: Say): stri
 
 export const ticketPrice = (m: MonumentDef, t: TicketLevel) => Math.round(m.ticket * TICKETS[t].price);
 
+/** A part now, the rest as a loan of the city over the years. Returns the loan. */
+function payInParts(s: GameState, e: Entity, id: LandmarkId, price: Cents): string {
+  const { rest, rate, perWeek } = partsOffer(s, id, price), loan = `loan${s.nextId++}`;
+  e.loans.push({ id: loan, principal: rest, balance: rest, annualRate: rate, weeklyPayment: perWeek, weeksLeft: PART_YEARS * 52 });
+  post(e, [["fixed_assets", price], ["cash", rest - price], ["loans", -rest]]);
+  return loan;
+}
 function payOff(e: Entity, l: Loan): void {
   post(e, [["loans", l.balance], ["cash", -l.balance]]);
   e.loans = e.loans.filter((x) => x !== l);
@@ -432,6 +460,9 @@ export function runMonuments(s: GameState, c: FeatureCtx): void {
       delete o.works; o.restored = true;
       c.say(`✨ The scaffolding around ${m.name} is gone. More people come to see it now.`, "good");
     }
+    // Said once when the talks open and once a year before the end; the desk reminds you too.
+    if (o.until - s.week === EXTEND_YEARS * 52) c.say(`🏛️ ${CITIES[m.city].name} offers you ${m.years} more years with ${m.name}. The earlier you say yes, the lower the price.`, "good");
+    if (o.until - s.week === 52) c.say(`🏛️ One year left with ${m.name}. After that it goes back to the city, unless you take more years.`, "neutral");
     if (s.week + 1 >= o.until) {
       close(e, o, 0, pnl);
       delete s.monuments!.owned[id];

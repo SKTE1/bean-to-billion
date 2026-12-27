@@ -689,7 +689,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "fundProperty": { const err = fundProperty(state, d.amount); if (err) warn(err); return; }
     case "buyLand": { const err = buyLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "bankSite": { const err = bankSite(state, d.siteId, (t, tone) => news(t, tone)); if (err) warn(err); return; }
-    case "repaySiteLoan": { const err = repaySiteLoan(state, d.siteId, d.amount); if (err) warn(err); return; }
+    case "repaySiteLoan": { const err = repaySiteLoan(state, d.siteId, d.amount, d.loanId); if (err) warn(err); return; }
     case "develop": { const err = develop(state, d.buildingId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyBuilding": { const err = buyBuilding(state, d.listingId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyPremises": { const err = buyPremises(state, d.kind, d.id, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
@@ -699,7 +699,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "takeMortgage": { const err = takeMortgage(state, d.amount); if (err) warn(err); return; }
     case "repayMortgage": { const err = repayMortgage(state, d.amount); if (err) warn(err); return; }
     case "hireCare": case "fireCare": case "setCare": { const err = applyCare(state, d, (t, tone) => news(t, tone)); if (err) warn(err); return; }
-    case "foundSports": case "buyClub": case "sellClub": case "setClub": case "buildClub": case "signPlayer": case "sellPlayer": case "returnPlayer": case "hireChair": case "fireChair": {
+    case "foundSports": case "buyClub": case "sellClub": case "setSports": case "setClub": case "buildClub": case "signPlayer": case "sellPlayer": case "returnPlayer": case "hireChair": case "fireChair": {
       const err = applyClubs(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "sports", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;

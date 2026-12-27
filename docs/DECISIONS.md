@@ -534,6 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.59.0 — Years you can add, chips you can swap, stadiums that grow
+
+- **A monument says how long you still have it**, "92 years left" instead of a year on the calendar, with one line on how it works: the city stays the owner.
+- **In the last ten years the city offers a new term**, as long as the first. It costs the normal price less 2% for every year that is left: who waits keeps the money longer, who says yes early pays less. The café and the restoration stay. It can be paid in parts, like the first term. The desk tells it when the talks open, a year before the end and in the last eight weeks. Do nothing and it goes back.
+- **New chips can go into halls that are not paid off.** Before, a loan on a hall blocked it, and the button said "all up to date", which was wrong. Now what the old chips bring goes to that loan first, and the rest of the loan moves along to the new hall. A hall can have more than one debt because of that (`siteDebts`); each has its own button. Halls without a debt go first. Selling or moving a hall with a loan still has to wait, and the button now says why.
+- **Waiting for the next chip is only advised when it pays**, also next to a chip of your own.
+- **Chairs of clubs build stadiums.** They never did, for three reasons. They could only pay from the account of the sports company, also when the group had the money. Only the profit of one year counted, and a stadium costs more. And the higher worth of the club did not count. Now they save for three years, a stadium has to pay off in twelve years after what the club gets worth more, and the group pays the builder when the sports company is short.
+- **One switch for all clubs: the group helps to build**, up to a tenth of its cash for one building. Off by default: money of the group only goes there when the player says so.
+- **The head of upgrades has a team that grows with the number of places.** Five jobs at once was fine for ten hotels and far too little for ninety.
+
 ## v0.58.0 — Out of the city, and a newspaper that reads faster
 
 - **Why:** chains stood still for two years. Every city has room for so many stores, and a big group had filled them all. There was nothing left to decide.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planFor } from "@b2b/plan";
 import {
-  ACCOUNTS, CITY_ORDER, MONUMENTS, SIGHTS_MAX, applyInstant, concessionOf, crowdMix, migrateState, monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentVisitors,
+  ACCOUNTS, CITY_ORDER, MONUMENTS, SIGHTS_MAX, applyInstant, concessionOf, crowdMix, inboxItems, leftText, longerTerm, migrateState, monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentVisitors,
   monumentsIn, neighboursOf, netWorth, newGame, passersPerDay, post, propertyCo, propertyValue, pullOf, resolveWeek, restorePrice, sightsFactor, sightsNear, sightsRent, sightsWhy, type CityId, type GameState, type LandmarkId, type SightEffect,
 } from "../src";
 
@@ -105,6 +105,32 @@ describe("running a monument", () => {
     expect(sum(s)).toBe(0);
     const e = propertyCo(s)!;
     expect(e.ledger.fixed_assets + e.ledger.accum_depreciation).toBe(0);
+  });
+  it("offers more years in the last ten, cheaper the earlier you say yes", () => {
+    const id = "castle_hill" as const, m = MONUMENTS[id];
+    let s = applyInstant(rich(), [{ type: "buyMonument", id }, { type: "monumentCafe", id }]).state;
+    expect(leftText(longerTerm(s, id)!.left)).toBe("75 years left");
+    expect(longerTerm(s, id)!.opensIn).toBe(65 * 52);
+    expect(applyInstant(s, [{ type: "extendMonument", id }]).warnings[0]).toMatch(/last 10 years/);
+    concessionOf(s, id)!.until = s.week + 521;
+    expect(inboxItems(s).some((x) => x.id === `monument:${id}`)).toBe(false);
+    s = weeks(s, 2);
+    expect(s.news.some((x) => /offers you 75 more years/.test(x.text))).toBe(true);
+    expect(inboxItems(s).find((x) => x.id === `monument:${id}`)!.link).toEqual({ kind: "monument", id });
+    const late = structuredClone(s); concessionOf(late, id)!.until = late.week + 40;
+    const early = longerTerm(s, id)!;
+    expect(early.price).toBeLessThan(longerTerm(late, id)!.price);
+    expect(longerTerm(late, id)!.price).toBe(monumentPrice(id));
+    const cost = concessionOf(s, id)!.cost, left = early.left;
+    const one = applyInstant(s, [{ type: "extendMonument", id }]);
+    expect(one.warnings).toEqual([]);
+    expect(concessionOf(one.state, id)).toMatchObject({ cafe: true, cost: cost + early.price, until: s.week + left + m.years * 52 });
+    expect(applyInstant(one.state, [{ type: "extendMonument", id }]).warnings).toHaveLength(1);
+    expect(sum(one.state)).toBe(0);
+    // In parts: a part now, the rest is a loan of the city.
+    const two = applyInstant(late, [{ type: "extendMonument", id, parts: true }]).state;
+    expect(monumentLoan(two, id)!.balance).toBe(monumentPrice(id) - Math.round(monumentPrice(id) * 0.4));
+    expect(sum(weeks(two, 45))).toBe(0);
   });
   it("ends with the concession, and loads saves without monuments", () => {
     let s = rich();

@@ -31,7 +31,7 @@ export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | R
 /** Returns what went wrong, or null. */
 export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string | null {
   switch (d.type) {
-    case "buyMonument": case "setMonument": case "monumentCafe": case "restoreMonument": case "payMonument": case "leaveMonument": return applyMonument(s, d, say);
+    case "buyMonument": case "setMonument": case "monumentCafe": case "restoreMonument": case "payMonument": case "extendMonument": case "leaveMonument": return applyMonument(s, d, say);
     case "setTeam": return applyTeam(s, d, say);
     case "restyle": return applyLook(s, d, say);
     case "refitShop": return applyRefit(s, d, say);

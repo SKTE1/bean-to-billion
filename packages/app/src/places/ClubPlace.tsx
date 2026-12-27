@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, FEWER_HURT, GROUND_WEEKS, LINES, MAX_ACADEMY, MAX_GROUND, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, budgetAhead, buildCost, chairChoices, chairRuns, clubTicket, clubWorth, clubYear, fansGoal, firstTeam, groupMoney, isHurt, leagueOf, mayReturn, nextSeats, normalSeats, playersForSale, rating, reachOf, seasonWeek, seat, seatsGain, sellPrice, settling, sideOf, signBlocked, teamRating, wageRoom, yourTie,
+  ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, FEWER_HURT, GROUND_WEEKS, LINES, MAX_ACADEMY, MAX_GROUND, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, biggest, budgetAhead, buildCost, chairChoices, chairRuns, clubTicket, clubWorth, clubYear, fansGoal, firstTeam, groupMoney, isHurt, leagueOf, mayReturn, nextSeats, playersForSale, rating, reachOf, seasonWeek, seat, seatsPlan, sellPrice, settling, sideOf, signBlocked, teamRating, wageRoom, yourTie,
   type Chair, type Club, type ClubBudget, type ClubWorks, type Player, type Shape, type Target, type TicketPrice,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -11,7 +11,7 @@ import { pct } from "../lib/format";
 import { Icon, type IconName } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { MatchesTab, Scoreboard } from "./ClubMatches";
-import { BALL, Offer, aWeek, love, nth } from "./SportsPlace";
+import { BALL, GroupHelps, Offer, aWeek, love, nth } from "./SportsPlace";
 import { Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, SureButton, Tabs, Works, goodBad, plural, signed, usdShort } from "./parts";
 
 type CTab = "club" | "team" | "table" | "ground";
@@ -138,7 +138,7 @@ function ChairCard({ c }: { c: Club }) {
         <p className="small muted">{CHAIR_STYLES[b.style].text}</p></>}
       {!b && <p className="small muted">The chair runs the club: players, tickets and the stadium. Pick one who thinks like you.</p>}
       {b && <><Setting icon="team" title="Runs the team" sub={c.runs ? "Buys and sells the players" : "You pick every player"}><Toggle on={!!c.runs} onChange={(runs) => act({ type: "setClub", clubId: c.id, runs })} /></Setting>
-        <Setting icon="crane" title="May build" sub={c.purse ? "Stadium and academy, from what the club earned" : "You decide on every building"}><Toggle on={c.purse} onChange={(on) => act({ type: "setClub", clubId: c.id, purse: on })} /></Setting></>}
+        <Setting icon="crane" title="May build" sub={c.purse ? (game.sportGroup?.helps ? "Stadium, training and academy, with money of the group" : "Stadium, training and academy, from what the club earned") : "You decide on every building"}><Toggle on={c.purse} onChange={(on) => act({ type: "setClub", clubId: c.id, purse: on })} /></Setting></>}
       {b && <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><SureButton yes={`Yes, pay ${usdShort(b.salaryWeek * 8)}`} onYes={() => act({ type: "fireChair", clubId: c.id })}>Let go</SureButton></div>}
       {(!b || look) && chairChoices(game, c).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{style(x)}<small className="muted">{CHAIR_STYLES[x.style].text}</small></span><Ring value={x.skill * 100} size={38} />
         <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireChair", clubId: c.id, bossId: x.id }); }}>Hire for {usdShort(x.salaryWeek)} a week</button></div></div>)}
@@ -148,7 +148,7 @@ function ChairCard({ c }: { c: Club }) {
 
 /** The buildings of the club: what they are now, and what the next step does. */
 function GroundTab({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), money = groupMoney(game), y = clubYear(game, c), auto = !!c.chair && !c.myTickets, goal = fansGoal(game, c), gain = seatsGain(game, c), full = nextSeats(c) > normalSeats(c) * 2.05, g = c.ground ?? 0;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), money = groupMoney(game), y = clubYear(game, c), auto = !!c.chair && !c.myTickets, goal = fansGoal(game, c), plan = seatsPlan(game, c), gain = plan.gain, full = biggest(c), g = c.ground ?? 0, boss = c.chair && c.purse ? c.chair.name.split(" ")[0] : null, helps = !!game.sportGroup?.helps;
   const part = (what: ClubWorks, icon: IconName, title: string, busy: string, done: string | null, next: string, weeks: number, idle = false) => {
     const cost = buildCost(c, what), wip = c.works?.what === what;
     return <Item icon={icon} tone={what === "seats" ? "blue" : what === "academy" ? "green" : "gold"} title={wip ? busy : title} sub={wip ? <Works word="Builders at work" weeksLeft={c.works!.weeksLeft} /> : done ?? <>{next}{!idle && <><br />{usdShort(cost)}, {weeks} weeks</>}</>}>
@@ -157,7 +157,7 @@ function GroundTab({ c }: { c: Club }) {
   return (
     <section className="stack">
       <div className="card lines">
-        {part("seats", "stadium", `${c.seats.toLocaleString("en-US")} seats`, "Building a bigger stadium", full ? "As big as it can be here" : null, gain > 0 ? `To ${nextSeats(c).toLocaleString("en-US")} seats: +${usdShort(gain)} a week` : "Fill it first: there are empty seats", SEAT_WEEKS, gain <= 0)}
+        {part("seats", "stadium", `${c.seats.toLocaleString("en-US")} seats`, "Building a bigger stadium", full ? "As big as it can be here" : null, gain > 0 ? `To ${nextSeats(c).toLocaleString("en-US")} seats: +${usdShort(gain)} a week, and the club is worth ${usdShort(plan.worth)} more` : y.full < 0.97 ? "Fill it first: there are empty seats" : "Full at this price. A bigger one would not earn more", SEAT_WEEKS, gain <= 0)}
         {part("ground", "target", `Training ground: level ${g} of ${MAX_GROUND}`, "Building the training ground", g >= MAX_GROUND ? "Players learn as fast as they can here" : null, `Players get better sooner, stay good longer, ${pct(FEWER_HURT)} fewer injuries`, GROUND_WEEKS)}
         {part("academy", "school", `Academy: level ${c.academy} of ${MAX_ACADEMY}`, "Building the academy", c.academy >= MAX_ACADEMY ? "The best in the country" : null, "More and better talents every year", ACADEMY_WEEKS)}
       </div>
@@ -166,7 +166,8 @@ function GroundTab({ c }: { c: Club }) {
         <Picks<TicketPrice> value={c.tickets} onPick={(tickets) => act({ type: "setClub", clubId: c.id, tickets })} options={(Object.keys(CLUB_TICKETS) as TicketPrice[]).map((id) => ({ id, label: `$${Math.round(clubTicket(c) * CLUB_TICKETS[id].x)}`, sub: CLUB_TICKETS[id].label }))} />
         {c.chair && <Setting icon="suit" title={`${c.chair.name.split(" ")[0]} sets the price`} sub={auto ? "Pick one to do it yourself" : "You chose this"}><Toggle on={auto} onChange={(on) => act({ type: "setClub", clubId: c.id, ...(on ? { chairSets: "tickets" as const } : { tickets: c.tickets }) })} /></Setting>}
         <p className="tiny muted">{Math.abs(goal - c.fans) < 0.03 ? "The city loves the club as much as it will with these results." : goal > c.fans ? "More fans every week." : "Fewer fans every week: results, prices and stars decide."}</p></div>
-      <p className="tiny muted">{c.works ? "One job at a time." : c.chair && c.purse ? `${c.chair.name.split(" ")[0]} builds by themselves too, from what the club earned.` : "The builders do one job at a time."}</p>
+      <p className="tiny muted">{c.works ? "One job at a time." : boss ? <>{boss} builds without asking, {helps ? "with money of the group" : "but only from what the club earned"}. A bigger stadium comes when it is full and pays off.</> : "The builders do one job at a time."}</p>
+      {boss && <GroupHelps />}
     </section>
   );
 }

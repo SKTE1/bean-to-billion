@@ -50,7 +50,9 @@ try {
     // For sale: a loose hotel, one out of a package, and a package of each kind.
     add("hotelListing", "listingId", [false, true].map((pack) => flat(s.brokers?.hotels).find((x) => !!x.pack === pack))); add("buildingListing", "listingId", [false, true].map((pack) => flat(s.property?.listings).find((x) => !!x.pack === pack)));
     add("package", "packId", flat(s.brokers?.packages));
-    for (const id of ["atomium", "castle_hill"]) out.push({ kind: "monument", id });
+    // Monuments: some of others, and yours with the most and the fewest years left.
+    const mine = Object.entries(s.monuments?.owned ?? {}).sort((x, y) => x[1].until - y[1].until).map(([id]) => id);
+    for (const id of new Set(["atomium", "castle_hill", mine[0], mine.at(-1)])) if (id) out.push({ kind: "monument", id });
     // Sheets lie over the map; their buttons are pressed the same way.
     for (const sheet of ["networth", "money", "rich", "stats"]) out.push({ kind: "sheet", sheet });
     return out;

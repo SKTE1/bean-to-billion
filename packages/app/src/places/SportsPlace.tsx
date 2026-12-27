@@ -1,15 +1,16 @@
 import { useMemo, useState } from "react";
 import {
-  CITIES, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupMoney, landOf, leagueOf, myClubs, reachOf, sameLeague, seasonWeek, seat, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, weeksToStart,
+  CITIES, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupHelp, groupMoney, landOf, leagueOf, myClubs, reachOf, sameLeague, seasonWeek, seat, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, wantsSeats, weeksToStart,
   type Cents, type CityId, type Club, type SportId,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Crest } from "../components/Crest";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { SaleCard, SoldNote } from "../components/BidsCard";
+import { Toggle } from "../components/ShopCards";
 import { rulesOf } from "./ClubMatches";
 import { pct } from "../lib/format";
-import { Alerts, Bar, Empty, Glance, Head, Item, Seg, StartCompany, Tabs, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
+import { Alerts, Bar, Empty, Glance, Head, Item, Seg, Setting, StartCompany, Tabs, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
 import "../css/sports.css";
 
 export const BALL: Record<SportId, string> = { football: "ball", basketball: "hoopball", gridiron: "ovalball", baseball: "baseball", rugby: "ovalball", cricket: "baseball", aussie: "ovalball" };
@@ -39,7 +40,7 @@ export function SportsPlace({ at }: { at?: At }) {
     );
   }
   const week = list.reduce((a, c) => a + aWeek(clubYear(game, c), c), 0), go = (c: Club) => open({ kind: "club", clubId: c.id }), titles = list.reduce((a, c) => a + c.titles.length, 0);
-  const alone = list.find((c) => !c.chair), over = list.find((c) => { const w = wageRoom(game, c); return w.fine > w.cap * 0.02; }), loss = list.find((c) => aWeek(clubYear(game, c), c) < 0);
+  const wait = game.sportGroup?.helps ? 0 : list.filter((c) => wantsSeats(game, c)).length, alone = list.find((c) => !c.chair), over = list.find((c) => { const w = wageRoom(game, c); return w.fine > w.cap * 0.02; }), loss = list.find((c) => aWeek(clubYear(game, c), c) < 0);
   const alerts: (Alert | false)[] = [
     !!alone && { icon: "suit", tone: "blue", title: `${alone.name} has no chair`, sub: "You buy the players yourself", go: () => go(alone) },
     !!over && { icon: "wallet", tone: "neg", title: `${over.name} pays a fine`, sub: "Wages are above what the league allows", go: () => go(over) },
@@ -52,12 +53,19 @@ export function SportsPlace({ at }: { at?: At }) {
       {tab === "mine" && <section className="stack">
         <SaleCard kind="sports" />
         <Alerts list={alerts} />
-        {list.length ? <div className="stack">{list.map((c) => <ClubCard key={c.id} c={c} onClick={() => go(c)} />)}</div>
+        {wait > 0 && <GroupHelps wait={wait} />}
+        {list.length ? <div className="stack">{list.map((c) => <ClubCard key={c.id} c={c} onClick={() => go(c)} />)}{!wait && list.some((c) => c.chair && c.purse) && <GroupHelps />}</div>
           : <><Empty icon="trophy" title="No club yet">Big ones and small ones in every city. You can have one in each country and sport.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See the clubs</button></>}
       </section>}
       {tab === "buy" && <ToTakeOver at={at} />}
     </PlaceFrame>
   );
+}
+
+/** One switch for all clubs: may the chairs build with money of the group? */
+export function GroupHelps({ wait = 0 }: { /** Full stadiums that wait for money. */ wait?: number }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), on = !!game.sportGroup?.helps;
+  return <div className="card lines"><Setting icon="crane" title="The group helps to build" sub={on ? `At all your clubs, up to ${usdShort(groupHelp(game))} a building now` : `${wait ? `${plural(wait, "full stadium")} could be bigger, but a club only` : "Now a club only"} builds from its own profit. With this on, the chairs of all your clubs use money of the group`}><Toggle on={on} onChange={(helps) => act({ type: "setSports", helps })} /></Setting></div>;
 }
 
 export const Form = ({ c }: { c: Club }) => <span className="sp-form">{((c.season ?? c.past)?.last ?? []).slice(-5).map((m, i) => { const r = m.us > m.them || m.pens ? "W" : m.us < m.them || m.pens === false ? "L" : "D"; return <i key={i} className={r}>{r}</i>; })}</span>;

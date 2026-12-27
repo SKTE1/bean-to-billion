@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CARE_SHARES, CARE_YEARS, careBudget, careChoices, careOf, upgradesFor, worthDoing, type CareOf } from "@b2b/engine";
+import { CARE_SHARES, CARE_YEARS, careBudget, careChoices, careOf, careTeam, upgradesFor, worthDoing, type CareOf } from "@b2b/engine";
 import { useApp } from "../store";
 import { Head, Item, Person, Picks, SureButton, Works, plural, usdShort } from "../places/parts";
 
@@ -22,7 +22,7 @@ export function CareCard({ of }: { of: CareOf }) {
       </>}
       {b && <>
         <Person name={b.name} role="suit" skill={b.skill} pay={b.salaryWeek} sub="Head of upgrades" />
-        <p className="tiny muted">Goes past all your {W.all} every month, and only does what is earned back within {CARE_YEARS} years. Never borrows.</p>
+        <p className="tiny muted">Goes past all your {W.all} every month with a team for {plural(careTeam(game, of), "job")} at once. Only does what is earned back within {CARE_YEARS} years, and never borrows.</p>
         <h4 className="sp-ask">May spend, from what your {W.all} earn</h4>
         <Picks<number> value={care.share} onPick={(share) => act({ type: "setCare", of, share })} options={CARE_SHARES.map((x) => ({ id: x, label: LABEL[x]!, sub: `${usdShort(Math.round(careBudget(game, of, x).year / 52))} a week` }))} />
         {last.length > 0 && <div className="lines">{last.map((j) => { const w = left(j.id, j.what); return <Item key={`${j.id}${j.what}`} title={j.what} sub={<>{j.name}{w > 0 && <Works word="Busy" weeksLeft={w} />}</>} right={<span className="pos">+{usdShort(j.gain)}</span>} note={`a week, for ${usdShort(j.cost)}`} onClick={() => go(j.id)} />; })}</div>}

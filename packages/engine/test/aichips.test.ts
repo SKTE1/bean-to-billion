@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  awayQuote, datacenterUse, spareHalls, ACCOUNTS, CHIPS, CHIP_AIMS, NEARBY, PARK_ROOM, POWER, RUNS, SPARE_MARKET, SUBLET_WEEK, applyInstant, campus, campuses, chipBill, chipDesignCost, chipSales, chipShop, designBlocked, hallCost, nearby, nearbyFactor, newGame, newHallPrice, nextKind, nextModel, oldHalls, ownChip, ownGpus, parkPlan, post, resolveWeek, siteLoan, sparePay, swapQuote, workOf,
+  awayQuote, siteDebts, datacenterUse, spareHalls, ACCOUNTS, CHIPS, CHIP_AIMS, NEARBY, PARK_ROOM, POWER, RUNS, SPARE_MARKET, SUBLET_WEEK, applyInstant, campus, campuses, chipBill, chipDesignCost, chipSales, chipShop, designBlocked, hallCost, nearby, nearbyFactor, newGame, newHallPrice, nextKind, nextModel, oldHalls, ownChip, ownGpus, parkPlan, post, resolveWeek, siteLoan, sparePay, swapQuote, workOf,
   type CityId, type Datacenter, type Decision, type GameState,
 } from "../src";
 import { noRivals } from "./helpers";
@@ -92,11 +92,11 @@ describe("Chips of the AI lab", () => {
     expect(oldHalls(s, "lisbon").map((d) => d.gpus)).toEqual([25_000]);
   });
 
-  it("sells the old chips at a loss for what they are worth, and a hall with a debt waits", () => {
+  it("sells the old chips at a loss for what they are worth", () => {
     let s = weeks(ok(lab([]), { type: "buildDatacenter", city: "lisbon", gpus: 25_000 }), 30);
     const d = s.ai!.datacenters[0]!;
     s.ai!.shop = { gen: 1, since: s.week, next: s.week + 90 };
-    if (siteLoan(s, d.id)) { expect(swapQuote(s, "lisbon", 25_000)).toBeNull(); s = ok(s, { type: "repaySiteLoan", siteId: d.id, amount: siteLoan(s, d.id)!.l.balance }); }
+    if (siteLoan(s, d.id)) s = ok(s, { type: "repaySiteLoan", siteId: d.id, amount: siteLoan(s, d.id)!.l.balance });
     const q = swapQuote(s, "lisbon", 25_000)!;
     expect(q.back).toBeGreaterThan(0);
     expect(q.back).toBeLessThan(q.cost / 2);
@@ -105,6 +105,34 @@ describe("Chips of the AI lab", () => {
     expect(each(1)).toBeGreaterThan(1.2);
     expect(each(3)).toBeLessThan(1.15);
     s = weeks(ok(s, { type: "swapChips", city: "lisbon", gpus: 25_000 }), 11);
+    expect(sum(s)).toBe(0);
+  });
+
+  it("puts new chips in halls that are not paid off: the old chips pay a part of the loan, and the rest goes on", () => {
+    let s = ok(lab([]), { type: "buildDatacenter", city: "lisbon", gpus: 25_000 });
+    s = weeks(s, s.ai!.datacenters[0]!.works!.weeksLeft);
+    const d = s.ai!.datacenters[0]!, debt = siteLoan(s, d.id)!.l.balance;
+    expect(debt).toBeGreaterThan(0);
+    s.ai!.shop = { gen: 2, since: s.week, next: s.week + 90 };
+    // A hall without a debt goes first.
+    s.ai!.datacenters.push(hall("free", "lisbon", 25_000));
+    expect(oldHalls(s, "lisbon").map((x) => x.id)).toEqual(["free", d.id]);
+    s.ai!.datacenters.pop();
+    const q = swapQuote(s, "lisbon", 25_000)!;
+    expect(q.toDebt).toBe(Math.min(q.back, debt));
+    expect(q.debt).toBe(debt - q.toDebt);
+    s = ok(s, { type: "swapChips", city: "lisbon", gpus: 25_000 });
+    const id = s.ai!.datacenters[0]!.id;
+    expect(id).not.toBe(d.id);
+    expect(siteLoan(s, d.id)).toBeNull();
+    expect(siteLoan(s, id)!.l.balance).toBe(q.debt);
+    expect(sum(s)).toBe(0);
+    // Once they run there are two debts on the hall, and you can pay off either.
+    s = weeks(s, q.weeks);
+    const two = siteDebts(s, id).map((x) => x.l);
+    expect(two).toHaveLength(2);
+    s = ok(s, { type: "repaySiteLoan", siteId: id, amount: two[1]!.balance, loanId: two[1]!.id });
+    expect(siteDebts(s, id).map((x) => x.l.id)).toEqual([two[0]!.id]);
     expect(sum(s)).toBe(0);
   });
 

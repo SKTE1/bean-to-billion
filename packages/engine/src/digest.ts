@@ -323,7 +323,7 @@ function agendaOf(s: GameState): AgendaItem[] {
   }
   for (const [id, x] of Object.entries(s.monuments?.owned ?? {}) as [LandmarkId, { works?: number; until: number }][]) {
     if (x.works) add(done(x.works), "monument", `${MONUMENTS[id].name} restored`, "The scaffolding goes, and more people come to see it.", { link: { kind: "monument", id } });
-    add(x.until - 1, "monument", `${MONUMENTS[id].name} goes back to the city`, "Your concession ends.", { link: { kind: "monument", id } });
+    add(x.until - 1, "monument", `${MONUMENTS[id].name} goes back to the city`, "Unless you take more years before that.", { link: { kind: "monument", id } });
   }
   for (const x of s.ai?.datacenters ?? []) if (x.works) add(done(x.works.weeksLeft), "chip", `${x.swap ? "New chips" : "Datacenter"} in ${CITIES[x.city].name} online`, `${x.gpus.toLocaleString("en-US")} chips of your own.`, { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "ai" } });
   for (const x of s.ai?.extras ?? []) if (x.works) add(done(x.works.weeksLeft), x.kind === "power" ? "bolt" : "chip", x.kind === "power" ? `${x.name} runs` : `Your own chip, ${x.name}, is ready`, x.kind === "power" ? "Cheaper power, and place for more chips." : "Then you see how good it is.", { ...(x.works.toPay > 0 ? { amount: -x.works.toPay } : {}), link: { kind: "ai" } });

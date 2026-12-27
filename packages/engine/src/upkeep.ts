@@ -91,10 +91,12 @@ export function careBudget(s: GameState, of: CareOf, share = careOf(s, of).share
   const spent = careOf(s, of).jobs.reduce((a, j) => a + (j.week > s.week - 52 ? j.cost : 0), 0);
   return { year, spent, left: Math.max(0, year - spent) };
 }
-/** How many jobs somebody can look after at the same time. */
-export const careHands = (skill: number) => 1 + Math.floor(skill * 5);
+/** How many jobs somebody can look after at the same time. With many places they have a team: about one more for every ten. */
+export const careHands = (skill: number, places = 0) => 1 + Math.floor(skill * 5) + Math.floor((skill * places) / 9);
 
 const sites = (s: GameState, of: CareOf) => (of === "hotels" ? hotels(s).filter((h) => h.status === "open").length : buildings(s).filter((b) => b.status === "let" && b.kind !== "retail").length);
+/** Jobs the head of upgrades can have going at once here. */
+export const careTeam = (s: GameState, of: CareOf): number => careHands(careOf(s, of).boss?.skill ?? 0, sites(s, of));
 const carePay = (s: GameState, of: CareOf) => (skill: number) => (1_800 + 5_200 * skill * skill) * (1 + 0.03 * Math.min(40, sites(s, of)));
 export const careChoices = (s: GameState, of: CareOf): Boss[] => { const b = careOf(s, of).boss; return bossChoices(s, `care:${of}`, carePay(s, of), b ? [b.id] : []); };
 
@@ -123,7 +125,7 @@ export function runCare(s: GameState, of: CareOf, pnl: Pnl, say: Say): void {
   c.jobs = c.jobs.filter((j) => j.week > s.week - 104);
   if (s.week % EVERY !== 0) return;
   const { skill, name } = c.boss, busy = new Set([...hotels(s).filter((h) => h.works && h.status === "open"), ...buildings(s).filter((b) => b.works && b.status === "let")].map((x) => x.id));
-  let hands = careHands(skill) - c.jobs.filter((j) => j.week > s.week - 40 && busy.has(j.id)).length, left = careBudget(s, of).left;
+  let hands = careTeam(s, of) - c.jobs.filter((j) => j.week > s.week - 40 && busy.has(j.id)).length, left = careBudget(s, of).left;
   if (hands <= 0 || left <= 0) return;
   // Somebody who is less good at it judges less well what an upgrade will bring.
   const guess = (u: Upgrade) => { const x = Rng.fromSeed(s.seed, `care:${u.id}:${u.key}:${Math.floor(s.week / 26)}`).range(-1, 1) * (1 - skill) * 0.7; return u.gain > 0 ? u.years / (1 + x) : Infinity; };
