@@ -312,19 +312,29 @@ Sales double, profit after two years is about 30% higher. In the first year prof
 
 ## v0.55.0 — Rivals
 
-Played with a script: nobody answers, everything gets a sensible answer, or that plus every move of your own with a chance of 50% or more. The books stay balanced in all of them.
+Played with a script, every group several times with other luck: without rivals, with rivals that nobody answers, and with a sensible answer to everything. Worth is the average of the last 13 weeks, cash is what came in over the whole run. The books stay balanced.
 
-| save | weeks | fights | nobody answers | sensible answers | with own moves |
-|---|---|---|---|---|---|
-| $100M group | 104 | 9 to 13 | lost a series, then 0–2 | one beaten, 2–0 | (156 weeks) one beaten |
-| $1.8B group | 78 / 104 | 8 to 11 | lost twice | one beaten, 3–0 and 1–0 | two beaten, 1–4 |
-| $2.5B group | 78 | 8 to 11 | 0–2, 0–2 | one beaten, 2–1 and 2–0 | one beaten, 4–0 and 4–2 |
-| $20B group | 52 / 78 | 4 to 9 | 0–2, and 13% of the shares | 2–2, 1–0, 0–1 | one beaten, 3–2, 2–0, 2–3 |
+| group, weeks, runs | | worth (lowest to highest) | cash | fights |
+|---|---|---|---|---|
+| $100M, 104, 6 | no rivals | $157M (156–157) | +$26M | |
+| | nobody answers | $161M (150–173) | +$25M | 8.7 |
+| | sensible answers | $149M (129–175) | +$25M | 12 |
+| $1.8B, 78, 6 | no rivals | $3.12B (2.61–3.71) | +$333M | |
+| | nobody answers | $2.68B (1.62–4.01) | +$304M | 7.8 |
+| | sensible answers | $3.01B (2.19–3.88) | +$224M | 11.7 |
+| $2.5B, 78, 4 | no rivals | $2.84B (2.75–3.04) | +$757M | |
+| | nobody answers | $2.52B (2.30–2.76) | +$752M | 8 |
+| | sensible answers | $3.03B (2.97–3.12) | +$636M | 11.5 |
+| $20B, 52, 4 | no rivals | $23.0B (21.6–24.6) | +$2.87B | |
+| | nobody answers | $23.0B (21.0–24.6) | +$2.97B | 5.2 |
+| | sensible answers | $25.0B (23.6–26.4) | +$2.17B | 7.2 |
 
-**What it costs.** Doing nothing costs little cash (a few tenths of a percent in one and a half years), but people, clubs and stakes. The worth of the group moves more by itself (share price, a new AI model) than by rivals, so these runs can't say what they do to it to a percent. A sure answer costs 0.1 to 0.35% of your net worth, a gamble a fifth of that.
+**How sure this is.** Only the $2.5B group shows a clear difference: about 11% less worth when nobody answers. In the $1.8B and $20B groups the luck of one run (a better or worse AI model, the share price) is bigger than the difference. In the largest group a year without answers costs no money that can be measured; what goes is people, stars, stakes and things for sale. Part of the cash spent on answers comes back as clubs, chains and hotels.
 
-**Too easy at first:** with moves of your own against each rival apart, all three were beaten in a year and a half. Now there is one move every nine weeks for all of them together, the same trick on the same person waits 20 to 40 weeks, prices rise with your lead, and every next rival is 20% richer and 30% dearer to fight, up to four times.
+**One run says nothing.** The first check of the $1.8B group played each way once, and seemed to say that ignoring rivals costs 46%. With six runs each it is 14%, and not certain.
 
-**Too small at first:** a price war was paid off for half of a tiny loss, so a win was nearly free. It now costs at least 0.1% of your worth. Rivals also only go after a player who matters to a group of your size.
+**Losing cost nothing at first.** In the $100M group three years without answers ended level with three years without rivals. So a price war now takes 20% of the guests in that city (was 10%), a story 8% for eight weeks (was 5% for six), and a lost series 10% for half a year (was 5% for a quarter). Now those three years bring $37.6M of cash instead of $39.2M, less in each of the six runs than in any run without rivals, and 3% less worth on average. In the table that group looks richer with rivals at the end: the value of the cafés follows the growth of one quarter, so it jumps after a dip. For the same reason single moments say little there.
+
+**Too easy at first:** with moves of your own against each rival apart, all three were beaten in a year and a half. Now there is one move every nine weeks for all of them together, the same trick on the same person waits 20 to 40 weeks, prices rise with your lead, and every next rival is 20% richer and 30% dearer to fight, up to four times. With every good move of your own, one rival was beaten in 78 weeks ($2.5B and $20B), two in 104 weeks ($1.8B), one in 156 weeks ($100M). Those are single runs, from before losing got heavier.
 
 **Not looked into:** series against the later, tougher rivals (three or more beaten), and somebody who saves everything for the biddings.
