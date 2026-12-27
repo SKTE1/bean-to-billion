@@ -267,6 +267,9 @@ describe("a very big lab", () => {
   it("says before you build what a datacenter will do", () => {
     const s = big(), u = datacenterUse(s, "lisbon", 25_000); expect(u.never).toBe(true); expect(u.idle).toBe(25_000); expect(u.costs).toBe(25_000 * GPU_OWN_RUN + chipWear("lisbon", 25_000)); expect(u.sublet).toBe(25_000 * SUBLET_WEEK);
     const half = datacenterUse(big(60_000), "lisbon", 25_000); expect(half.never).toBe(false); expect(half.run.size).toBe("record"); expect(half.run.then).toBeLessThan(half.run.now);
+    // Who rents chips all the time saves with chips of their own, also when customers need none of them.
+    const renter = big(); renter.ai!.history = Array.from({ length: 26 }, (_, week) => ({ week, apiRevenue: 0, dealRevenue: 0, licenseRevenue: 0, share: 0, demandUsed: 1, profit: 0, gpus: 0, servingGpus: 0, trainingGpus: 0, rent: week % 2 ? 60_000 * GPU_RENT_WEEK : 0 }));
+    const less = datacenterUse(renter, "lisbon", 25_000); expect(less).toMatchObject({ rented: 30_000, never: false }); expect(less.saves).toBe(25_000 * GPU_RENT_WEEK - less.costs);
     const few = big(100), need = datacenterUse(few, "lisbon", 1000); expect(chipNeed(few).customers).toBeGreaterThan(1100); expect(need.idle).toBe(0); expect(1000 * GPU_RENT_WEEK).toBeGreaterThan(need.costs);
   });
 

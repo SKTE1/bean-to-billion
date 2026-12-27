@@ -623,6 +623,8 @@ export interface DatacenterUse {
   idle: number;
   /** The chips you have already train the biggest model there is in half a year. */
   never: boolean;
+  /** Chips you rented on average in the last half year: new ones of your own take their place. `saves` is what that is worth a week, less what the new ones cost. */
+  rented: number; saves: Cents;
   /** What they cost a week in power and wear, and what other companies pay for the idle ones. */
   costs: Cents; sublet: Cents;
   /** Weeks the biggest model within reach takes now and with them. */
@@ -631,7 +633,8 @@ export interface DatacenterUse {
 export function datacenterUse(s: GameState, city: CityId, chips: number, own = false): DatacenterUse {
   const a = s.ai!, kind = chipChoice(s, own), gpus = Math.round((chips * kind.speed) / 100) * 100, mine = a.datacenters.reduce((x, d) => x + workOf(a, d), 0), wanted = (bestModel(s) ? chipNeed(s).customers : 0) + dealGpus(a), idle = clamp(mine + gpus - wanted, 0, gpus);
   const free = Math.max(0, mine - wanted), then = Math.max(0, mine + gpus - wanted), size = a.training?.size ?? [...RUN_IDS].reverse().find((r) => chipsFor(r) <= Math.max(then, 1000)) ?? "small", weeks = (x: number) => (x ? Math.max(FASTEST_RUN, Math.ceil(RUNS[size].gpuWeeks / x)) : Infinity);
-  return { work: gpus, mine, wanted, idle, never: !!bestModel(s) && RUN_IDS.every((r) => chipsFor(r) <= free || (r === "colossal" && chipsFor(r) > then)), costs: hallBill(a, { city, gpus: chips }, kind) + Math.round(hallCost(city, chips, kind) / OWN_DEPRECIATION_WEEKS), sublet: sublets(a) ? sparePay(idle, SUBLET_WEEK) : 0, run: { size, now: weeks(free), then: weeks(then) } };
+  const past = a.history.slice(-26), rented = Math.round(past.reduce((x, k) => x + (k.rent ?? 0), 0) / Math.max(1, past.length) / GPU_RENT_WEEK / 100) * 100, soon = a.datacenters.reduce((x, d) => x + (d.works ? workOf(a, d) : 0), 0), saves = Math.min(gpus, Math.max(0, rented - soon)) * GPU_RENT_WEEK - hallBill(a, { city, gpus: chips }, kind) - Math.round(hallCost(city, chips, kind) / OWN_DEPRECIATION_WEEKS);
+  return { work: gpus, mine, wanted, idle, rented, saves, never: !!bestModel(s) && saves <= 0 && RUN_IDS.every((r) => chipsFor(r) <= free || (r === "colossal" && chipsFor(r) > then)), costs: hallBill(a, { city, gpus: chips }, kind) + Math.round(hallCost(city, chips, kind) / OWN_DEPRECIATION_WEEKS), sublet: sublets(a) ? sparePay(idle, SUBLET_WEEK) : 0, run: { size, now: weeks(free), then: weeks(then) } };
 }
 
 function runScientist(s: GameState, a: AiState, e: Entity, say: Say): void {

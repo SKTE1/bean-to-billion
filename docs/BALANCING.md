@@ -338,3 +338,20 @@ Played with a script, every group several times with other luck: without rivals,
 **Too easy at first:** with moves of your own against each rival apart, all three were beaten in a year and a half. Now there is one move every nine weeks for all of them together, the same trick on the same person waits 20 to 40 weeks, prices rise with your lead, and every next rival is 20% richer and 30% dearer to fight, up to four times. With every good move of your own, one rival was beaten in 78 weeks ($2.5B and $20B), two in 104 weeks ($1.8B), one in 156 weeks ($100M). Those are single runs, from before losing got heavier.
 
 **Not looked into:** series against the later, tougher rivals (three or more beaten), and somebody who saves everything for the biddings.
+
+## v0.56.0 — Kinds of chips, power grids, own chip
+
+Played with a script for 104 weeks, every group several times with other luck and without rivals. "Before" is 0.55.0 with the same player, who builds halls in Lisbon when chips are short. "Builds on" does the same in the new version, in the cheapest city with room. "Uses everything" also designs a chip, builds a park, spreads over the world and puts new chips in old halls. Worth is at the end.
+
+| group, runs | before | builds on | uses everything |
+|---|---|---|---|
+| $36B, lab with 400,000 chips, 2 | $109B (104–114) | $117B (113–121) | $113B (112–115) |
+| $1.8B, small lab, 6 | $8.3B (5.7–12.1) | $9.9B (5.5–17.4) | |
+| $2.5B, small lab, 2 | $3.3B (3.2–3.5) | $3.8B (3.1–4.5) | |
+
+- The first prices of the new kinds (1.15 to 1.8 times) doubled what the small lab became worth: $16.7B on average over the same six runs. They are 1.4 to 3.6 times now.
+- "Uses everything" brings the biggest group about as much as building on, for a bit less money. So nothing here is a trick you must know, and nothing is a trap either.
+- In the biggest group the lab grows from $36B to $70–90B in two years when nobody touches it, in 0.55.0 as well. That is not from this version, and it is a lot.
+- An own chip brings $8.6M a week at its best and about $3M once a newer kind is out, for $405M. It pays because your own halls get 25% cheaper chips.
+- One long run of 290 weeks with the biggest group, up to and with Ruby: $239B before, $268B builds on (every grid in the world is full by then), $250B uses everything. One run each, so only good for seeing that nothing explodes.
+- Not looked into: a lab that starts from nothing in the new version, and the years after Ruby, when no newer kind comes.

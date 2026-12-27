@@ -534,6 +534,20 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.56.0 — Chips worth choosing: kinds, places and a chip of your own
+
+- **Why:** a big lab grew by one trick: 25,000 more of the same chips in the cheapest city, time after time. Nothing to weigh, and a list of fourteen equal cards. Now there are four questions: these chips or wait, new halls or new chips in old ones, which city, and do you make your own?
+- **Five kinds (`aichips.ts`)**: Copper, Jade, Cobalt, Amber, Ruby. A newer one does 1.6 to 6.5 times the work for the same place and power, and costs more too. A new kind comes every 80 to 110 weeks and is known half a year before, so waiting is a real choice. Everywhere else in the game a chip is still a chip of the first kind; a faster one counts for more (`workOf`), so no other rule had to change.
+- **A power grid per city.** Lisbon carries 100,000 chips, Dubai 220,000, London 50,000, and power has its own price in every city. What stands already may stay, also far above the limit. A sun or wind park of your own adds half and takes 60% off the bill for power.
+- **New chips in old halls**: the grid is full, and still you grow. Small halls become one. The hall stands still for 7 to 14 weeks. One kind better is dearer than a new hall; two or three kinds better is not, and it takes no room. The page puts both prices next to each other, because that is the whole question.
+- **Chips near your customers**: every new part of the world with 5% of your chips brings 5% more customers. A reason to build somewhere else than in the cheapest place.
+- **A chip of your own** for labs with 40,000 chips: fast, thrifty, or for everybody. It costs money, 40 weeks and 500 ideas that the next model misses. The chief and some luck decide how good it is. It is cheaper for yourself and others buy it, until a newer kind makes it old.
+- **A bigger training, Colossal**, gives half a million free chips something to do. It only starts when it takes about twelve weeks: a first version started much earlier, kept the customers waiting for half a year and cost a third of the profit.
+- **The other labs get the new chips too**: their steps grow with every kind.
+- **"Better not: you have enough" was wrong for a lab that rents chips every few months.** The advice before you build now looks at what you rented in the last half year.
+- **One line per city** instead of a card per hall, with a bar in the colours of the chips. A city has its own page with the three things you can do. Loans on halls that run are one short list.
+- **Kept out**: chips that wear out and must be replaced, and power cuts. Both are work without a choice.
+
 ## v0.55.0 — Rivals: three rich people who want what you have
 
 - **Why:** a big group ran by itself. In a large game left alone for two years the cash went from $0.3B to $7.4B, and nobody was in the way. The rich list had 500 names and not one of them did anything.
