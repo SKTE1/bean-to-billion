@@ -60,6 +60,7 @@ export * from "./aiasks";
 export * from "./clubs";
 export * from "./squad";
 export * from "./clubGames";
+export * from "./playoffs";
 export { ABROAD, CLUBS, CONTINENT, KITS, LEAGUES, type Kit, type League, type Pattern, type SportId } from "./data/clubs";
 export * from "./aiwork";
 export * from "./aiapp";

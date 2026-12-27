@@ -45,7 +45,7 @@ export interface Mogul {
   /** Peace until this week. */ truce?: number; /** When you last tried each move on them. */ did?: Partial<Record<RivalMove, number>>;
   bet?: { goal: Cents; until: number; stake: Cents }; /** Quarters they judged you with shares of yours, and the good ones. */ judged?: { all: number; good: number };
   owns: { what: Thing["what"]; id: string; name: string; price: Cents }[];
-  last: { week: number; text: string; who: "you" | "them" | null }[];
+  last: { week: number; text: string; who: "you" | "them" | null; /** What you bought by outbidding them, and what you paid with the costs. */ got?: Thing & { name: string; paid: Cents } }[];
 }
 export interface MogulState {
   list: Mogul[]; /** The week something new may start, and the week somebody new may come. */ next: number; arrive: number; /** And the week from which you can make a move of your own again. */ turn: number;
@@ -145,7 +145,7 @@ function wanted(s: GameState): Thing[] {
   ];
 }
 /** You buy it for the price at which the bidding ended. */
-function buyAt(s: GameState, t: Thing, price: Cents, say: Say): string | null {
+function buyAt(s: GameState, t: Thing, price: Cents, say: Say, from: string): string | null {
   const x = thingOf(s, t), payer = (t.what === "club" ? s.sportGroup : t.what === "chain" ? s.storeGroup : s.hotelGroup)?.companyId;
   if (!x || !payer) return "This is not for sale any more.";
   const no = raiseCash(s, payer, price + Math.round(price * x.tax));
@@ -154,7 +154,7 @@ function buyAt(s: GameState, t: Thing, price: Cents, say: Say): string | null {
   o.hammer = price;
   if (t.what === "hotel") (o as { price: Cents }).price = price;
   const err = t.what === "club" ? applyClubs(s, { type: "buyClub", clubId: t.id }, 0, undefined as never, say) : t.what === "chain" ? applyStores(s, { type: "buyChain", chainId: t.id }, 0, undefined as never, say) : buyHotel(s, t.id, say);
-  delete o.hammer;
+  delete o.hammer; if (!err && t.what === "club") s.clubs![t.id]!.from = from;
   if (err && t.what === "hotel") (o as { price: Cents }).price = old;
   return err;
 }
@@ -325,13 +325,13 @@ const KINDS: Record<BattleKind, {
         b.limit = Math.round(b.limit! * k); b.yours = p; b.round += 1; b.week = Math.min(b.week, s.week);
         const more = round(p * h.rng.range(1.04, 1.1));
         if (more <= b.limit) { b.price = more; b.until = Math.max(b.until, s.week + 2); h.say(`⚔️ ${m.name} goes to ${fmtM(more)} for ${x.name}. Your turn.`, "neutral"); return; }
-        const no = buyAt(s, b.thing!, p, h.say);
-        if (no) { h.say(no, "bad"); theyBuy(s, m, b.thing!, price); end(h, "them", `${x.name} goes to ${m.name}`); return; }
-        spend(m, worth * 0.02); end(h, "you", `You outbid ${m.name} for ${x.name}`, `${mainOf(s).name} outbids ${m.name}`);
+        const no = buyAt(s, b.thing!, p, h.say, m.name);
+        if (no) { theyBuy(s, m, b.thing!, price); end(h, "them", `You bid the most for ${x.name}, but could not buy it: ${no.charAt(0).toLowerCase()}${no.slice(1).replace(/\.$/, "")}. It goes to ${m.name}`); return; }
+        spend(m, worth * 0.02); end(h, "you", `You outbid ${m.name} and bought ${x.name} for ${fmtM(total(p))}`, `${mainOf(s).name} outbids ${m.name}`); m.last[0]!.got = { ...b.thing!, name: x.name, paid: total(p) };
       };
-      return { icon: "gavel", title: b.yours ? `${me} bids ${fmtM(price)}` : `${m.name} bids on ${x.name}`, text: `A ${x.word} in ${CITIES[x.city].name}, normally ${fmtM(worth)}. ${me} offers ${fmtM(price)}.`, quiet: 2, options: [
-        { label: `Bid ${fmtM(step)}`, sub: `They go higher, or it is yours. With ${pct(x.tax)} costs`, cost: total(step), run: bid(step, 1) },
-        { label: `Jump to ${fmtM(big)}`, sub: m.style === "proud" ? `Makes ${me} angry: they may go even further` : `Scares ${me}: they stop sooner`, cost: total(big), run: bid(big, m.style === "proud" ? 1.06 : 0.9) },
+      return { icon: "gavel", title: b.yours ? `${me} bids ${fmtM(price)}` : `${m.name} bids on ${x.name}`, text: `A ${x.word} in ${CITIES[x.city].name}, normally ${fmtM(worth)}. ${me} offers ${fmtM(price)}. Whoever bids most buys it: win, and it is yours and you pay.`, quiet: 2, options: [
+        { label: `Bid ${fmtM(step)}`, sub: `If ${me} stops, you buy it for ${fmtM(total(step))}, costs included`, cost: total(step), run: bid(step, 1) },
+        { label: `Jump to ${fmtM(big)}`, sub: m.style === "proud" ? `Makes ${me} angry: they may go further. If not, you buy it` : `Scares ${me}: they stop sooner, and then you buy it`, cost: total(big), run: bid(big, m.style === "proud" ? 1.06 : 0.9) },
         { label: `Leave it to ${me}`, sub: price > dear ? "They pay far too much: one for you" : `One for ${me}. Above ${fmtM(dear)} they pay too much, and it is one for you`, run: () => { theyBuy(s, m, b.thing!, price); end(h, price > dear ? "you" : "them", price > dear ? `${m.name} pays ${fmtM(price)} for ${x.name}, far too much` : `${x.name} goes to ${m.name}`, `${m.name} buys ${x.name}`); } }] };
     },
   },
@@ -400,7 +400,7 @@ const KINDS: Record<BattleKind, {
       const { s, m, b } = h, me = firstOf(m.name), x = m.owns.filter((o) => o.what !== "hotel").map((o) => ({ o, t: thingOf(s, o) })).find(({ o, t }) => t && (o.what === "club" ? s.sportGroup && !sameLeague(s, s.clubs![o.id]!) : s.storeGroup) && s.cities.includes(t.city)), half = x ? round(x.t!.ask * 0.35) : 0;
       return { icon: "trophy", title: `You beat ${m.name}`, text: `${m.you}–${m.them}. ${me} leaves the stage, and you may choose what for.`, quiet: 0, options: [
         { label: `${fmtM(b.amount!)} from them`, sub: "Paid today", run: () => { get(h, b.amount!); noteMoney(s, `Won from ${m.name}`, b.amount!); goAway(s, m, false); h.say(`🏆 ${m.name} pays you ${fmtM(b.amount!)}.`, "good"); } },
-        ...(x ? [{ label: `${x.o.name} for a third of the price`, sub: `Their ${x.t!.word} in ${CITIES[x.t!.city].name} becomes yours`, cost: half + Math.round(half * x.t!.tax), run: () => { const no = buyAt(s, x.o, half, h.say); if (no) return h.say(no, "bad"); goAway(s, m, false); } }] : []),
+        ...(x ? [{ label: `${x.o.name} for a third of the price`, sub: `Their ${x.t!.word} in ${CITIES[x.t!.city].name} becomes yours`, cost: half + Math.round(half * x.t!.tax), run: () => { const no = buyAt(s, x.o, half, h.say, m.name); if (no) return h.say(no, "bad"); goAway(s, m, false); } }] : []),
         { label: "Shake hands", sub: "A friend for life: others leave you alone three weeks longer, each time", run: () => { goAway(s, m, true); h.say(`🤝 ${m.name} and you shake hands.`, "good"); } }] };
     },
   },

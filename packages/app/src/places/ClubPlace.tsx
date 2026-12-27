@@ -1,8 +1,7 @@
 import { useState } from "react";
 import {
-  ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, FEWER_HURT, GROUND_WEEKS, LINES, MAX_ACADEMY, MAX_GROUND, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, budgetAhead, buildCost, chairChoices, chairRuns, clubTicket, clubWorth, clubYear, downFrom, euroFor, fansGoal, firstTeam,
-  groupMoney, groupTable, isHurt, leagueOf, leagueTable, matchesLeft, mayReturn, nextCup, nextSeats, normalSeats, placeNow, playedOf, playersForSale, pointsOf, rating, seasonWeek, seatsGain, sellPrice, settling, signBlocked, teamRating, topOf, upFrom, wageRoom, weeksToStart,
-  type Chair, type Club, type ClubBudget, type ClubWorks, type CupRun, type Match, type Player, type Row, type Shape, type Target, type TicketPrice,
+  ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, FEWER_HURT, GROUND_WEEKS, LINES, MAX_ACADEMY, MAX_GROUND, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, budgetAhead, buildCost, chairChoices, chairRuns, clubTicket, clubWorth, clubYear, fansGoal, firstTeam, groupMoney, isHurt, leagueOf, mayReturn, nextSeats, normalSeats, playersForSale, rating, reachOf, seasonWeek, seat, seatsGain, sellPrice, settling, sideOf, signBlocked, teamRating, wageRoom, yourTie,
+  type Chair, type Club, type ClubBudget, type ClubWorks, type Player, type Shape, type Target, type TicketPrice,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Crest, Shirt } from "../components/Crest";
@@ -11,7 +10,8 @@ import { Toggle } from "../components/ShopCards";
 import { pct } from "../lib/format";
 import { Icon, type IconName } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
-import { BALL, Form, Offer, aWeek, love, nth, placeOf } from "./SportsPlace";
+import { MatchesTab, Scoreboard } from "./ClubMatches";
+import { BALL, Offer, aWeek, love, nth } from "./SportsPlace";
 import { Bar, Empty, Glance, Head, Item, Picks, Ring, Seg, Setting, SureButton, Tabs, Works, goodBad, plural, signed, usdShort } from "./parts";
 
 type CTab = "club" | "team" | "table" | "ground";
@@ -20,33 +20,17 @@ export function ClubPlace({ clubId, ground }: { clubId: string; ground?: boolean
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), c = game.clubs?.[clubId], back = () => open({ kind: "sports" }), [tab, setTab] = useState<CTab>(ground ? "ground" : "team");
   if (!c) return <PlaceFrame title="Sports clubs" onBack={back}><Empty icon="trophy" title="Not found" /></PlaceFrame>;
   if (c.since === undefined) return <Offer c={c} />;
-  const y = clubYear(game, c), w = aWeek(y, c), [word, tone] = love(c.fans);
+  const y = clubYear(game, c), w = aWeek(y, c), [word, tone] = love(c.fans), on = seasonWeek(c, game.week) !== null, at = seat(c, c.season), reach = c.season?.playOffs ? reachOf(c.league, c.season, c.name) : !c.season && c.past?.reach, tie = c.season?.playOffs && yourTie(leagueOf(c), c.season.playOffs, c.name), me = tie ? (sideOf(tie.tie, c.name) as 0 | 1) : 0;
   return (
     <PlaceFrame title={c.name} subtitle={`${SPORTS[c.sport].label} in ${CITIES[c.city].name}`} icon={BALL[c.sport]} onBack={back}>
-      <Glance tone="blue" items={[{ label: seasonWeek(c, game.week) !== null ? "Now" : "Last season", value: nth(placeNow(game, c)), sub: leagueOf(c).name }, { label: "Fans", value: pct(c.fans), tone, sub: word }, { label: "Profit a week", value: usdShort(w), tone: goodBad(w), sub: "over a whole year" }]} />
+      <Glance tone="blue" items={[tie && tie.in && tie.best > 1 ? { label: "Play-offs", value: `${tie.tie.won[me]}–${tie.tie.won[1 - me]}`, sub: tie.name } : { label: on ? "Now" : "Last season", value: nth(on ? at.place : c.past?.place ?? at.place), sub: reach || at.name }, { label: "Fans", value: pct(c.fans), tone, sub: word }, { label: "Profit a week", value: usdShort(w), tone: goodBad(w), sub: "over a whole year" }]} />
       <Scoreboard c={c} />
-      <Tabs value={tab} onPick={setTab} options={[["team", "Team", `rated ${teamRating(game, c)}`], ["table", "Matches", nth(placeNow(game, c))], ["ground", "Stadium", c.works ? "building" : c.seats.toLocaleString("en-US")], ["club", "Club", c.chair ? "a chair" : "just you"]]} />
+      <Tabs value={tab} onPick={setTab} options={[["team", "Team", `rated ${teamRating(game, c)}`], ["table", "Matches", c.season?.playOffs ? "play-offs" : nth(at.place)], ["ground", "Stadium", c.works ? "building" : c.seats.toLocaleString("en-US")], ["club", "Club", c.chair ? "a chair" : "just you"]]} />
       {tab === "club" && <ClubTab c={c} />}
       {tab === "ground" && <GroundTab c={c} />}
       {tab === "team" && <TeamTab c={c} toChair={() => setTab("club")} />}
-      {tab === "table" && <TableTab c={c} />}
+      {tab === "table" && <MatchesTab c={c} />}
     </PlaceFrame>
-  );
-}
-
-const compName = (c: Club, m: Match) => (m.comp === "cup" ? topOf(c).cup : m.comp === "euro" ? CONTINENT[topOf(c).region!][(c.season?.euro?.tier ?? 1) - 1] : null);
-const inWeeks = (n: number) => (n <= 0 ? "this week" : `in ${plural(n, "week")}`);
-/** The last match, big, with the form of the past weeks. */
-function Scoreboard({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, m = c.season?.last.at(-1), left = matchesLeft(c), cup = nextCup(game, c)[0];
-  if (!m) return <div className="card sp-board off"><Crest name={c.name} color={c.color} size={48} /><span className="grow"><b>{c.season ? "First match this week" : `Season starts in ${plural(weeksToStart(c, game.week), "week")}`}</b><small className="muted">{c.titles.length ? `${plural(c.titles.length, "trophy", "trophies")} with you` : "Time to make the team stronger"}</small></span></div>;
-  const me = <span className="sp-side"><Crest name={c.name} color={c.color} size={46} /><small>{c.name}</small></span>, foe = <span className="sp-side"><Crest name={m.vs} size={46} /><small>{m.vs}</small></span>, won = m.us > m.them || m.pens === true, lost = m.us < m.them || m.pens === false, comp = compName(c, m);
-  return (
-    <div className="card sp-board">
-      {comp && <span className="sp-comp"><Icon name="trophy" size={13} />{comp}</span>}
-      <div className="sp-match">{m.home ? me : foe}<span className="sp-score"><b>{m.home ? m.us : m.them}<i>–</i>{m.home ? m.them : m.us}</b><small className={won ? "pos" : lost ? "neg" : "muted"}>{won ? "Won" : lost ? "Lost" : "Drawn"}{m.pens !== undefined && " on penalties"}</small></span>{m.home ? foe : me}</div>
-      <div className="sp-under"><Form c={c} /><small className="muted">{cup ? `${cup.cup} ${inWeeks(cup.weeks)}` : left > 0 ? `${plural(left, "match", "matches")} to go` : "Season over"}</small></div>
-    </div>
   );
 }
 
@@ -143,54 +127,6 @@ function WageCard({ c }: { c: Club }) {
   );
 }
 
-// ───────────────────────── The matches ─────────────────────────
-
-type Comp = "league" | "cup" | "euro";
-function TableTab({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, x = c.season, top = topOf(c), [picked, setComp] = useState<Comp>("league"), tier = x?.euro?.tier ?? c.euro, options: [Comp, string][] = [["league", "Competition"], ...(top.cup ? [["cup", top.cup] as [Comp, string]] : []), ...(tier && top.region ? [["euro", CONTINENT[top.region][tier - 1]!] as [Comp, string]] : [])], comp = options.some(([id]) => id === picked) ? picked : "league";
-  return (
-    <section className="stack">
-      {options.length > 1 && <Seg<Comp> value={comp} onPick={setComp} options={options} />}
-      {comp === "league" && <LeagueCard c={c} />}
-      {comp === "cup" && (x?.cup ? <CupCard c={c} name={top.cup!} run={x.cup} rounds={CUP_ROUNDS} at={CUP_WEEKS} /> : <Empty icon="trophy" title={top.cup!}>{x ? "You came too late for this year's cup." : `Starts in ${plural(weeksToStart(c, game.week) + CUP_WEEKS[0]!, "week")}.`} Every team of the country may play, from every division.</Empty>)}
-      {comp === "euro" && (x?.euro ? <>
-        <div className="card"><Head icon="world" tone="blue">Your group</Head><Rows rows={groupTable(x.euro)} zone={(i) => (i < 2 ? "euro1" : "")} /><p className="tiny muted">The best two go on.</p></div>
-        <CupCard c={c} name={CONTINENT[top.region!][x.euro.tier - 1]!} run={x.euro} rounds={EURO_ROUNDS} at={EURO_WEEKS} group /></>
-        : <Empty icon="world" title={CONTINENT[top.region!][(tier ?? 1) - 1]!}>You play in it next season.</Empty>)}
-      {c.titles.length > 0 && <div className="card lines">{[...c.titles].reverse().map((t) => <Item key={`${t.week}${t.name}`} icon="trophy" tone="gold" title={t.name} sub={`Won in week ${t.week + 1}`} />)}</div>}
-    </section>
-  );
-}
-
-const Rows = ({ rows, zone }: { rows: Row[]; zone: (i: number) => string }) => (
-  <table className="sp-table"><thead><tr><th /><th>Club</th><th>Played</th><th>+/−</th><th>Points</th></tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={r.name} className={`${r.you ? "you" : ""} ${zone(i)}`}><td>{i + 1}</td><td><span><Crest name={r.name} size={20} />{r.name}</span></td><td>{playedOf(r)}</td><td>{r.for - r.against > 0 ? "+" : ""}{r.for - r.against}</td><td><b>{pointsOf(r)}</b></td></tr>)}</tbody></table>
-);
-function LeagueCard({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, rows = leagueTable(game, c), L = leagueOf(c), up = upFrom(c), down = downFrom(c), n = rows.length, cont = L.region ? CONTINENT[L.region] : null;
-  const zone = (i: number) => (i < up ? "up" : i >= n - down ? "down" : euroFor(c, i + 1) === 1 ? "euro1" : euroFor(c, i + 1) === 2 ? "euro2" : "");
-  return (
-    <div className="card"><Head icon="trophy" tone="gold">{L.name}</Head>
-      {c.season ? <Rows rows={rows} zone={zone} /> : <Empty icon={BALL[c.sport]} title={`Starts in ${plural(weeksToStart(c, game.week), "week")}`}>{placeOf(c)}</Empty>}
-      <div className="sp-legend">{up > 0 && <span className="up">Up to a higher division</span>}{cont && L.spots && <><span className="euro1">{cont[0]}</span><span className="euro2">{cont[1]}</span></>}{down > 0 && <span className="down">Down a division</span>}{!up && !down && !cont && <span className="none">Nobody goes up or down here</span>}</div>
-    </div>
-  );
-}
-
-/** The way through a cup: every round, who it was against, and what comes next. */
-function CupCard({ c, name, run, rounds, at, group }: { c: Club; name: string; run: CupRun; rounds: readonly string[]; at: readonly number[]; group?: boolean }) {
-  const game = useApp((s) => s.game)!, w = seasonWeek(c, game.week) ?? 0, games = group ? run.games.slice(6) : run.games, waiting = group && run.games.length < 6;
-  return (
-    <div className="card"><Head icon="trophy" tone="gold" end={run.won ? <span className="badge gold">Winner</span> : run.out ? <span className="badge quiet">Out</span> : <span className="badge good">Still in</span>}>{name}</Head>
-      <ol className="sp-path">{rounds.map((r, i) => { const m = games[i], through = m && (m.pens ?? m.us > m.them); return (
-        <li key={r} className={m ? (through ? "won" : "lost") : !run.out && !run.won && !waiting && i === run.round ? "next" : ""}><i>{m ? <Icon name={through ? "check" : "close"} size={13} /> : i + 1}</i>
-          <span className="grow"><b>{r}</b><small className="muted">{m ? <span className="sp-vs"><Crest name={m.vs} size={16} />{m.vs}{m.home ? " at home" : i === rounds.length - 1 ? "" : " away"}</span> : run.out ? "" : `${inWeeks(at[i]! - w).replace(/^./, (x) => x.toUpperCase())}`}</small></span>
-          {m && <b className="sp-res">{m.us}–{m.them}{m.pens !== undefined && <small className="muted"> pens</small>}</b>}</li>); })}</ol>
-      {!group && <p className="tiny muted">One match a round, and who loses is out. The winner plays abroad next year.</p>}
-    </div>
-  );
-}
-
 // ───────────────────────── The club ─────────────────────────
 
 const STYLE_ICON = { winner: "trophy", builder: "crane", saver: "coins" } as const;
@@ -245,7 +181,7 @@ function ClubTab({ c }: { c: Club }) {
         {([["Tickets", y.tickets], ["Television", y.tv], ["Sponsors", y.sponsors], ["Shirts, drinks", y.shirts]] as const).map(([l, v]) => <Bar key={l} label={l} value={v / top} word={`+${wk(v)}`} tone="pos" color="var(--teal)" />)}
         {([["Players", y.players], ["Fine", y.fine], ["Staff", y.staff + ((c.chair?.salaryWeek ?? 0) * 52) / 100], ["Stadium", y.stadium + y.academy]] as const).filter(([l, v]) => l !== "Fine" || v > 0).map(([l, v]) => <Bar key={l} label={l} value={v / top} word={`−${wk(v)}`} color="var(--caramel)" />)}
         <p className="tiny muted">Tickets only come in during the season, so real weeks go up and down. Prize money of the competition and the cups comes on top.</p></div>
-      <div className="card lines"><Item icon="money" tone="muted" title="Sell this club" sub={`A buyer pays about ${usdShort(clubWorth(game, c))}, players included; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellClub", clubId: c.id })) open({ kind: "sports" }); }}>Sell</SureButton></Item></div>
+      <div className="card lines"><Item icon={c.from ? "gavel" : "handshake"} tone="blue" title={`Yours since week ${c.since! + 1}`} sub={c.from ? `Won from ${c.from}` : "You took it over"} /><Item icon="money" tone="muted" title="Sell this club" sub={`A buyer pays about ${usdShort(clubWorth(game, c))}, players included; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellClub", clubId: c.id })) open({ kind: "sports" }); }}>Sell</SureButton></Item></div>
     </section>
   );
 }

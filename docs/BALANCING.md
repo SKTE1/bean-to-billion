@@ -355,3 +355,23 @@ Played with a script for 104 weeks, every group several times with other luck an
 - An own chip brings $8.6M a week at its best and about $3M once a newer kind is out, for $405M. It pays because your own halls get 25% cheaper chips.
 - One long run of 290 weeks with the biggest group, up to and with Ruby: $239B before, $268B builds on (every grid in the world is full by then), $250B uses everything. One run each, so only good for seeing that nothing explodes.
 - Not looked into: a lab that starts from nothing in the new version, and the years after Ruby, when no newer kind comes.
+
+## v0.57.0 — Play-offs and selling chips
+
+One bought club with a chair who wants trophies, only the weeks of the clubs, ten years, three runs with other luck, against 0.56.0 with the same luck. Profit is per year, over all three runs.
+
+| club | teams | titles before | titles now | profit before | profit now |
+|---|---|---|---|---|---|
+| New York basketball | 12 → 30 | 20 of 30 | 12 of 30 | $45M | $41M |
+| New York gridiron | 12 → 32 | 6 of 30 | 8 of 30 | $39M | $45M |
+| New York baseball | 12 → 30 | 21 of 30 | 16 of 30 | $45M | $41M |
+| Madrid basketball | 14 → 18 | 15 of 30 | 12 of 30 | $10M | $10M |
+| Osaka baseball | 12 | 18 of 30 | 14 of 30 | $16M | $16M |
+| Sydney aussie football | 12 | 17 of 30 | 12 of 30 | $10M | $9M |
+
+- The best team of the year does not always win any more: 74 titles in 180 seasons, it was 97. The profit together is 2% less.
+- The clubs of an existing big save are worth the same after the update, within $2M.
+- Selling 100,000 old chips of a lab that uses all of its 400,000 brings $177M and costs about $30M of sales a week (one run of 14 weeks). Selling before there are new ones is a loss, and the page says so.
+- Moving 100,000 chips costs $1.3B, against $2.8B for new ones that do the same work. New ones take less of the grid.
+- Not looked into: a chair who saves money, clubs without a chair, and lower-ranked clubs in the big competitions.
+- Two clubs of one owner in the Champions Cup: before, both won it in the same year 4 times in three runs of twelve years of an existing save. Now 0 times in six runs. The number of trophies in the first three runs together stays the same (194 and 193).

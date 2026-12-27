@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import { PARTY_MARKS, partnerCafes, rankOn, richList, netWorth, type GameState } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { plural } from "../places/office/parts";
+import { Confetti } from "./Confetti";
 
-const COLORS = ["#e2674c", "#f0b24d", "#3f8f86", "#5b86b8", "#e88aa0", "#fffaf0"];
 const TEXT: Record<number, { big: string; line: string }> = {
   1e8: { big: "$1 million", line: "Your first million. It started with one cup of coffee." },
   1e9: { big: "$10 million", line: "Ten million. People in town start to know your face." },
@@ -31,12 +31,11 @@ export function Party() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), mark = game.party!.mark, t = TEXT[mark] ?? { big: usdShort(mark), line: "Another round number." }, big = mark >= PARTY_MARKS[3]!, done = () => act({ type: "partySeen" });
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
-  const bits = useMemo(() => Array.from({ length: big ? 70 : 36 }, (_, i) => ({ left: `${(i * 61.8) % 100}%`, background: COLORS[i % COLORS.length], borderRadius: i % 4 ? 2 : 9, animationDelay: `${((i * 37) % (big ? 300 : 90)) / 100}s`, "--x": `${((i * 53) % 90) - 45}px`, "--r": `${(i * 97) % 720}deg` }) as CSSProperties), [big]);
   const first = (game.timeline ?? []).find((m) => m.week > 0) ?? null, hist = (game.stats ?? []).map((p) => p.netWorth), step = Math.max(1, Math.floor(hist.length / 60)), pts = hist.filter((_, i) => i % step === 0 || i === hist.length - 1), top = Math.max(1, ...pts);
   const line = pts.map((v, i) => `${((i / Math.max(1, pts.length - 1)) * 300).toFixed(1)},${(86 - (Math.max(0, v) / top) * 78).toFixed(1)}`).join(" ");
   return (
     <div className={`party ${big ? "big" : ""}`} role="dialog" aria-modal="true" aria-label={`You are worth ${t.big}`} onClick={big ? undefined : done}>
-      <div className="cafe-confetti" aria-hidden>{bits.map((s, i) => <i key={i} style={s} />)}</div>
+      <Confetti count={big ? 70 : 36} over={big ? 3 : 0.9} />
       <div ref={card} tabIndex={-1} className="party-card" onClick={(e) => e.stopPropagation()}>
         <span className="party-face"><Portrait name={game.playerName || "You"} role="player" size={big ? 104 : 78} /><i><Icon name={big ? "crown" : "trophy"} size={big ? 30 : 23} /></i></span>
         <small>{game.playerName ? `${game.playerName}, you are worth` : "You are worth"}</small>

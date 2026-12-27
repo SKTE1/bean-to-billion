@@ -8,7 +8,7 @@ export type SportId = "football" | "basketball" | "gridiron" | "baseball" | "rug
 /** How a shirt and a badge are filled: plain, stripes, hoops, two halves, a sash, squares, a band in the middle, or a chest. */
 export type Pattern = "plain" | "stripes" | "hoops" | "halves" | "sash" | "squares" | "band" | "chest";
 export interface Kit { a: string; b: string; pattern: Pattern }
-export interface Team { name: string; kit: Kit; /** Better or worse than a normal team of the competition. */ plus: number }
+export interface Team { name: string; kit: Kit; /** Better or worse than a normal team of the competition. */ plus: number; /** Plays in the second half of the competition: the West. */ west?: boolean }
 export type Region = "europe" | "asia";
 export interface League {
   id: string; name: string; /** What a normal club takes in a year, in millions of dollars. */ money: number;
@@ -16,10 +16,21 @@ export interface League {
   teams: readonly Team[]; /** Teams in the competition, with the clubs you can own. */ n: number;
   /** The national cup, and how many clubs go on to the first and the second cup between countries: as in real life more from a strong country. */ cup?: string; region?: Region; spots?: readonly [number, number];
   /** First, second or third division, and how many go down (and come up in their place). */ div?: 1 | 2 | 3; down?: number;
+  /** Matches of one team before the play-offs. */ games?: number;
+  /** A big competition has a table for the East and one for the West, and their winners meet in the final. */ halves?: readonly [string, string];
+  /** The table does not decide it: the best go on to the play-offs. */ playOffs?: PlayOffRules;
+}
+export interface PlayOffRules {
+  /** Places that go through at once, in every table. */ direct: number;
+  /** The four behind them play for the last two places. */ playIn?: boolean;
+  /** From the first round to the final: how many matches at most, and the weeks it takes. */ rounds: readonly { name: string; best: 1 | 3 | 5 | 7; weeks: number }[];
 }
 const P: Record<string, Pattern> = { p: "plain", v: "stripes", h: "hoops", x: "halves", d: "sash", q: "squares", b: "band", t: "chest" };
-/** "Name|colour|colour|pattern|plus" on every line. */
-const teams = (list: string): Team[] => list.trim().split("\n").map((l) => { const [name, a, b, p, plus] = l.trim().split("|") as [string, string, string, string, string]; return { name, kit: { a: `#${a}`, b: `#${b}`, pattern: P[p]! }, plus: Number(plus) }; });
+/** "Name|colour|colour|pattern|plus" on every line, with "|w" behind it for a team of the West. */
+const teams = (list: string): Team[] => list.trim().split("\n").map((l) => { const [name, a, b, p, plus, west] = l.trim().split("|") as [string, string, string, string, string, string?]; return { name, kit: { a: `#${a}`, b: `#${b}`, pattern: P[p]! }, plus: Number(plus), ...(west ? { west: true } : {}) }; });
+const one = (name: string, best: 1 | 3 | 5 | 7 = 1, weeks = 1) => ({ name, best, weeks });
+/** The best four of the table: two semi-finals and a final. */
+const FOUR = (final: string): PlayOffRules => ({ direct: 4, rounds: [one("Semi-final"), one(final)] });
 
 export const LEAGUES: Record<string, League> = Object.fromEntries(([
   { id: "football:lisbon", name: "Primeira Portugal", money: 80, norm: 70, cup: "Taça Nacional", region: "europe", spots: [2, 2], div: 1, down: 2, teams: teams(`
@@ -327,30 +338,52 @@ export const LEAGUES: Record<string, League> = Object.fromEntries(([
     Fujairah Port Reds|b8202c|ffffff|b|-2
     Sharjah Desert|c49a4a|ffffff|p|-3
     Masfout Green|1c7a45|ffffff|p|-5`) },
-  { id: "basketball:eu", name: "Continental Hoops League", money: 70, norm: 72, teams: teams(`
+  { id: "basketball:eu", name: "Continental Hoops League", money: 70, norm: 72, games: 34, playOffs: { direct: 6, playIn: true, rounds: [one("Quarter-final", 5, 2), one("Semi-final"), one("Final")] }, teams: teams(`
     Athens Greens|1c8a4a|ffffff|p|6
     Piraeus Red-Whites|d0202a|ffffff|v|6
     Istanbul Navy|1b2a55|f4cf2e|v|6
     Barcelona Basket|1b3f94|a3163f|v|5
-    Valencia Naranjas|f08a24|ffffff|p|0
-    Tel Aviv Yellow|f4cf2e|1f4fa8|p|1
+    Monaco Rock|c81f2d|ffffff|d|5
     Milano Scarpette|d0202a|ffffff|t|3
+    Tel Aviv Yellow|f4cf2e|1f4fa8|p|1
+    Beograd Black|18181a|ffffff|t|1
+    Vitoria Blue-Red|1f3f8f|c81f2d|x|1
+    Valencia Naranjas|f08a24|ffffff|p|0
     Bologna Black-Whites|18181a|ffffff|v|0
     Kaunas Greens|1c8a4a|f4cf2e|x|0
-    Beograd Black|18181a|ffffff|t|1
-    München Hoops|c81a2c|ffffff|p|-1`) },
-  { id: "basketball:us", name: "National Hoops League", money: 290, norm: 80, teams: teams(`
+    München Hoops|c81a2c|ffffff|p|-1
+    Lyon White-Black|ffffff|18181a|b|-2
+    Berlin Yellow-Blue|f4cf2e|1f4fa8|t|-3`) },
+  { id: "basketball:us", name: "National Hoops League", money: 290, norm: 80, games: 82, halves: ["East Conference", "West Conference"], playOffs: { direct: 6, playIn: true, rounds: [one("First round", 7, 2), one("Conference semi-final", 7, 2), one("Conference final", 7, 2), one("The Final", 7, 2)] }, teams: teams(`
     Boston Shamrocks|1c8a4a|ffffff|p|9
-    San Francisco Golden Gate|1f4fa8|f4c62e|p|4
-    Denver Miners|1b2a55|f2b02a|p|7
+    Cleveland Swords|7a1f3f|f2b02a|p|7
+    Indianapolis Speedway|1b2a55|f4c62e|b|5
     Milwaukee Stags|1f5f3a|efe6c8|p|4
-    Miami Flames|18181a|d0342a|t|2
-    Chicago Horns|c81a2c|18181a|p|-2
-    Dallas Royal Blue|1f5fb5|ffffff|p|5
-    Phoenix Sunrise|4a2a7a|f08a24|d|3
+    Orlando Fireworks|1f5fb5|b8c4d0|v|4
+    Detroit Engines|1f4fa8|d0202a|t|3
     Philadelphia Bells|1f4fa8|d0202a|b|2
-    Cleveland Swords|7a1f3f|f2b02a|p|6`) },
-  { id: "basketball:asia", name: "Pacific Hoops League", money: 55, norm: 68, teams: teams(`
+    Miami Flames|18181a|d0342a|t|2
+    Toronto Redcoats|d0202a|18181a|t|1
+    Atlanta Firebirds|d0342a|f4c62e|d|1
+    Chicago Horns|c81a2c|18181a|p|0
+    Brooklyn Bridges|18181a|ffffff|p|-2
+    Charlotte Crowns|1f9aa8|4a2a7a|x|-3
+    Washington Columns|1b2a55|c81f2d|h|-4
+    Oklahoma City Twisters|2a8fd0|f08a24|p|9|w
+    Denver Miners|1b2a55|f2b02a|p|7|w
+    Dallas Royal Blue|1f5fb5|ffffff|p|5|w
+    Minneapolis Northlights|1b2a55|2f9a4a|p|5|w
+    Houston Liftoff|c81a2c|b8c4d0|p|4|w
+    San Francisco Golden Gate|1f4fa8|f4c62e|p|4|w
+    San Antonio Black-Silver|18181a|b8c4d0|p|3|w
+    Phoenix Sunrise|4a2a7a|f08a24|d|3|w
+    Los Angeles Palms|1f5fb5|c81f2d|p|2|w
+    Memphis Riverboats|7cc0ea|1b2a55|v|2|w
+    Sacramento Goldrush|4a2a7a|c9a55a|t|0|w
+    New Orleans Trumpets|1b2a55|c9a55a|p|-1|w
+    Portland Roses|c81f2d|18181a|d|-2|w
+    Salt Lake Canyons|f08a24|4a2a7a|h|-4|w`) },
+  { id: "basketball:asia", name: "Pacific Hoops League", money: 55, norm: 68, games: 33, playOffs: { direct: 4, rounds: [one("Semi-final", 5, 2), one("Final", 7, 2)] }, teams: teams(`
     Tokyo Red-Black|d0202a|18181a|p|6
     Manila Jeepneys|1f4fa8|f4c62e|x|4
     Seoul Reds|c81a2c|ffffff|p|4
@@ -361,29 +394,67 @@ export const LEAGUES: Record<string, League> = Object.fromEntries(([
     Nagoya Red Waves|d0342a|ffffff|h|1
     Jakarta Komodos|1c8a4a|18181a|p|-3
     Bangkok Garudas|5f3f97|f4c62e|p|-4`) },
-  { id: "gridiron:us", name: "American Gridiron League", money: 420, norm: 80, teams: teams(`
-    Kansas City Arrows|d0202a|f4c62e|p|9
-    Philadelphia Talons|1f5f4a|b8c4d0|p|7
-    San Francisco Prospectors|a81f2d|c9a55a|p|6
+  { id: "gridiron:us", name: "American Gridiron League", money: 420, norm: 80, games: 17, halves: ["East Conference", "West Conference"], playOffs: { direct: 8, rounds: [one("First round"), one("Conference semi-final"), one("Conference final"), one("The Final")] }, teams: teams(`
+    Philadelphia Talons|1f5f4a|b8c4d0|p|8
     Buffalo Stampede|1f4fa8|d0202a|p|7
-    Dallas Lone Riders|1b2a55|b8c4d0|p|3
-    Green Bay Dairymen|1f5f3a|f4c62e|p|4
+    Baltimore Harbormen|4a2a7a|18181a|p|6
+    Tampa Cannons|c81f2d|6b5a45|p|3
+    Cincinnati Stripes|f08a24|18181a|v|3
+    Washington Capitol|7a1f33|f2b02a|p|3
     Pittsburgh Forges|18181a|f4c62e|b|2
-    Chicago Grizzlies|1b2a55|f08a24|p|-1
+    Indianapolis Blue-White|1f4fa8|ffffff|h|1
+    Miami Porpoises|1f9aa8|f08a24|p|0
+    Atlanta Kestrels|c81f2d|18181a|t|0
+    Jacksonville Swamp|1f7f8f|c9a55a|x|-2
+    Charlotte Pines|1f9aa8|18181a|p|-3
     New England Minutes|1b2a55|d0202a|t|-4
-    Miami Porpoises|1f9aa8|f08a24|p|0`) },
-  { id: "baseball:us", name: "Grand Baseball League", money: 260, norm: 79, teams: teams(`
-    Boston Crimson|c81f2d|1b2a55|p|3
-    Chicago North Side|1f4fa8|d0202a|b|2
-    St. Louis Scarlets|c81a2c|f4c62e|p|0
-    San Francisco Colossals|f08a24|18181a|p|1
-    Houston Orbits|1b2a55|f08a24|t|6
+    Nashville Strings|7cc0ea|1b2a55|p|-5
+    Cleveland Dockers|6b3f22|f08a24|p|-5
+    Kansas City Arrows|d0202a|f4c62e|p|9|w
+    Detroit Silver-Blue|2a8fd0|b8c4d0|p|7|w
+    San Francisco Prospectors|a81f2d|c9a55a|p|6|w
+    Denver High Country|f07a24|1b2a55|p|5|w
+    Seattle Ospreys|1b2a55|8fbf3a|p|5|w
+    Green Bay Dairymen|1f5f3a|f4c62e|p|4|w
+    Minneapolis Longships|4a2a7a|f4c62e|p|4|w
+    Dallas Lone Riders|1b2a55|b8c4d0|p|3|w
+    Houston Oilfield|1b2a55|c81f2d|d|3|w
+    San Diego Lightwaves|7cc0ea|f4c62e|p|2|w
+    Chicago Grizzlies|1b2a55|f08a24|p|0|w
+    Phoenix Canyon Red|a81f3d|ffffff|p|-1|w
+    St. Louis Arches|c9a55a|1b2a55|p|-3|w
+    New Orleans Crescents|c9a55a|18181a|p|-4|w
+    Las Vegas Dice|18181a|b8c4d0|p|-5|w`) },
+  { id: "baseball:us", name: "Grand Baseball League", money: 260, norm: 79, games: 162, halves: ["East League", "West League"], playOffs: { direct: 4, rounds: [one("League semi-final", 5), one("League final", 7), one("The Final", 7)] }, teams: teams(`
     Atlanta Peaches|1b2a55|c81f2d|d|6
     Philadelphia Reds|c81f2d|ffffff|v|5
-    Toronto Blue Birds|1f5fb5|ffffff|p|2
-    Seattle Sailors|1f6f7a|1b2a55|x|0
-    Detroit Motors|1b2a55|f08a24|p|-1`) },
-  { id: "baseball:osaka", name: "Sakura Baseball League", money: 120, norm: 74, teams: teams(`
+    Queens Blue-Orange|1f4fa8|f08a24|v|5
+    Boston Crimson|c81f2d|1b2a55|p|3
+    Baltimore Orange-Black|f08a24|18181a|p|3
+    Toronto Blue Birds|1f5fb5|ffffff|p|3
+    Cleveland Lakefront|1b2a55|c81f2d|p|2
+    Detroit Motors|1b2a55|f08a24|p|2
+    Tampa Bay Light|7cc0ea|1b2a55|p|1
+    Cincinnati Red Caps|d0202a|ffffff|x|0
+    Montréal Tricolore|1f4fa8|d0202a|h|-1
+    Pittsburgh Black-Gold|18181a|f4c62e|p|-2
+    Miami Coral|1f9aa8|f07a5a|p|-4
+    Washington Scrolls|c81f2d|1b2a55|t|-4
+    Houston Orbits|1b2a55|f08a24|t|6|w
+    San Diego Brown-Gold|6b4a2f|f4c62e|p|5|w
+    Milwaukee Barrels|1b2a55|f4c62e|p|4|w
+    Seattle Sailors|1f6f7a|1b2a55|x|3|w
+    Chicago North Side|1f4fa8|d0202a|b|2|w
+    Phoenix Copper|a8452f|18181a|p|2|w
+    Kansas City Fountains|1f5fb5|ffffff|t|2|w
+    San Francisco Colossals|f08a24|18181a|p|1|w
+    Arlington Rodeo|1f4fa8|c81f2d|p|1|w
+    Minneapolis Twin Lakes|1b2a55|c81f2d|x|1|w
+    St. Louis Scarlets|c81a2c|f4c62e|p|0|w
+    Sacramento Green-Gold|1c7a45|f4c62e|p|-3|w
+    Chicago South Side|18181a|b8c4d0|p|-6|w
+    Denver Summits|4a2a7a|18181a|p|-6|w`) },
+  { id: "baseball:osaka", name: "Sakura Baseball League", money: 120, norm: 74, games: 143, playOffs: { direct: 4, rounds: [one("Semi-final", 5), one("Final", 7)] }, teams: teams(`
     Tokyo Colossals|f08a24|18181a|p|8
     Yokohama Bay Blue|1f5fb5|ffffff|p|3
     Nagoya Blue Serpents|1f4fa8|ffffff|v|0
@@ -395,7 +466,7 @@ export const LEAGUES: Record<string, League> = Object.fromEntries(([
     Saitama Navy|1b2a55|ffffff|p|-4
     Kobe Harbour|1f3f8f|c9a55a|p|-2
     Tokyo Green Birds|1c8a4a|1b2a55|v|-3`) },
-  { id: "rugby:eu", name: "Channel Rugby League", money: 65, norm: 74, teams: teams(`
+  { id: "rugby:eu", name: "Channel Rugby League", money: 65, norm: 74, games: 22, playOffs: FOUR("Final"), teams: teams(`
     Toulouse Red-Black|c81f2d|18181a|x|8
     Dublin Blues|1f4fa8|ffffff|p|8
     Bordeaux Clarets|7a1f33|ffffff|h|4
@@ -406,7 +477,7 @@ export const LEAGUES: Record<string, League> = Object.fromEntries(([
     Edinburgh Thistles|3f2f6f|ffffff|p|-2
     Cardiff Light Blue|7cc0ea|18181a|x|-4
     Treviso Green-White|1c8a4a|ffffff|v|-5`) },
-  { id: "rugby:sydney", name: "Southern Rugby League", money: 50, norm: 73, teams: teams(`
+  { id: "rugby:sydney", name: "Southern Rugby League", money: 50, norm: 73, games: 22, playOffs: FOUR("Final"), teams: teams(`
     Christchurch Red-Black|c81f2d|18181a|h|9
     Auckland Two Blues|1f4fa8|1b2a55|p|6
     Wellington Yellow-Black|f4cf2e|18181a|p|5
@@ -418,7 +489,7 @@ export const LEAGUES: Record<string, League> = Object.fromEntries(([
     Melbourne Navy|1b2a55|b8c4d0|d|-3
     Suva Drums|7cc0ea|ffffff|h|-2
     Apia Ocean|1f7fa8|c81f2d|x|-5`) },
-  { id: "cricket:dubai", name: "Desert Cricket League", money: 85, norm: 75, teams: teams(`
+  { id: "cricket:dubai", name: "Desert Cricket League", money: 85, norm: 75, games: 22, playOffs: FOUR("Final"), teams: teams(`
     Mumbai Blues|1f4fa8|c9a55a|p|7
     Chennai Yellows|f4cf2e|1f4fa8|p|7
     Kolkata Purple|4a2a7a|c9a55a|p|4
@@ -430,7 +501,7 @@ export const LEAGUES: Record<string, League> = Object.fromEntries(([
     Kabul Peaks|1f5fb5|d0202a|p|-2
     Muscat Mariners|c81f2d|1c8a4a|h|-6
     Doha Dhows|7a1f33|ffffff|p|-5`) },
-  { id: "cricket:sydney", name: "Summer Cricket League", money: 60, norm: 73, teams: teams(`
+  { id: "cricket:sydney", name: "Summer Cricket League", money: 60, norm: 73, games: 22, playOffs: FOUR("Final"), teams: teams(`
     Sydney Pink|d8357f|ffffff|p|5
     Perth Orange|f07a24|18181a|p|7
     Melbourne Green|1c8a4a|ffffff|p|3
@@ -442,7 +513,7 @@ export const LEAGUES: Record<string, League> = Object.fromEntries(([
     Auckland Navy|1b2a55|ffffff|p|-2
     Wellington Fire|f4cf2e|18181a|x|-4
     Darwin Crocs|1f7a45|f08a24|v|-7`) },
-  { id: "aussie:sydney", name: "Southern Footy League", money: 75, norm: 75, teams: teams(`
+  { id: "aussie:sydney", name: "Southern Footy League", money: 75, norm: 75, games: 22, playOffs: FOUR("Grand Final"), teams: teams(`
     Melbourne Black-Whites|18181a|ffffff|v|6
     Melbourne Navy Blues|1b2a55|ffffff|p|3
     Geelong Hoops|1b2a55|ffffff|h|6
@@ -505,8 +576,8 @@ export const ABROAD: Record<Region, readonly (Team & { rating: number })[]> = {
 export const CONTINENT: Record<Region, readonly [string, string]> = { europe: ["Champions Cup", "Europe Cup"], asia: ["Asian Champions Cup", "Asian Shield"] };
 
 /** The clubs of every city that you can own: three at the top, and in football also one in the second and the third division. Size 1 is a normal club in its competition. */
-export interface ClubDef { name: string; sport: SportId; league: string; size: number; kit: Kit }
-const own = (list: string): ClubDef[] => list.trim().split("\n").map((l) => { const [name, league, size, a, b, p] = l.trim().split("|") as [string, string, string, string, string, string]; return { name, sport: league.split(":")[0] as SportId, league, size: Number(size), kit: { a: `#${a}`, b: `#${b}`, pattern: P[p]! } }; });
+export interface ClubDef { name: string; sport: SportId; league: string; size: number; kit: Kit; west?: boolean }
+const own = (list: string): ClubDef[] => list.trim().split("\n").map((l) => { const [name, league, size, a, b, p, west] = l.trim().split("|") as [string, string, string, string, string, string, string?]; return { name, sport: league.split(":")[0] as SportId, league, size: Number(size), kit: { a: `#${a}`, b: `#${b}`, pattern: P[p]! }, ...(west ? { west: true } : {}) }; });
 export const CLUBS: Record<CityId, readonly ClubDef[]> = {
   lisbon: own(`
     Lisboa Águias|football:lisbon|1.9|d0202a|ffffff|p
@@ -543,9 +614,9 @@ export const CLUBS: Record<CityId, readonly ClubDef[]> = {
     New York Blue-Red|gridiron:us|1.1|1f3f8f|c81f2d|p
     New York Pinstripes|baseball:us|1.45|ffffff|1b2a55|v`),
   los_angeles: own(`
-    Los Angeles Purple-Gold|basketball:us|1.45|f4b62e|5f2f8a|b
-    Los Angeles Horns|gridiron:us|1.1|1f3f9f|f4c62e|p
-    Los Angeles True Blue|baseball:us|1.4|1f56b0|ffffff|p`),
+    Los Angeles Purple-Gold|basketball:us|1.45|f4b62e|5f2f8a|b|w
+    Los Angeles Horns|gridiron:us|1.1|1f3f9f|f4c62e|p|w
+    Los Angeles True Blue|baseball:us|1.4|1f56b0|ffffff|p|w`),
   osaka: own(`
     Osaka Black-Gold|baseball:osaka|1.4|f4cf2e|18181a|v
     Osaka Sakura|football:osaka|1.1|d8457f|1b2a55|p
@@ -566,3 +637,5 @@ export const CLUBS: Record<CityId, readonly ClubDef[]> = {
 for (const c of Object.values(CLUBS).flat()) LEAGUES[c.league]!.n++;
 /** The colours of any team in the game, by name. */
 export const KITS: Record<string, Kit> = Object.fromEntries([...Object.values(LEAGUES).flatMap((l) => l.teams), ...ABROAD.europe, ...ABROAD.asia, ...Object.values(CLUBS).flat()].map((t) => [t.name, t.kit]));
+/** Teams that play in the second half of a competition with an East and a West. */
+export const WEST: ReadonlySet<string> = new Set([...Object.values(LEAGUES).flatMap((l) => l.teams), ...Object.values(CLUBS).flat()].filter((t) => t.west).map((t) => t.name));

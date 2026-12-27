@@ -8,7 +8,7 @@ import { APP_WORTH, appChips, runApp, type AiApp } from "./aiapp";
 import { busyPeople, chipsOf, runWork, type WorkBuild, type WorkKind, type WorkPrice, wary } from "./aiwork";
 import { moodFactor, runLabAsks, type AiAsk, type AiAskKind, type AiMood } from "./aiasks";
 import { appShort, jobsNow, openJobs, type AiJobId } from "./aijobs";
-import { chipBill, chipChoice, chipMark, extraWear, gridFull, hallBill, hallCost, nearbyFactor, runChipShop, sellChips, sparePay, workDone, workOf, type ChipShop, type LabWork, type OwnChip } from "./aichips";
+import { chipBill, chipChoice, chipMark, chipsMoved, extraWear, gridFull, hallBill, hallCost, nearbyFactor, runChipShop, sellChips, sparePay, workDone, workOf, type ChipShop, type LabWork, type OwnChip } from "./aichips";
 import { trailing } from "./credit";
 import { execLevel } from "./execs";
 import { debtOf, valuation } from "./ownership";
@@ -26,7 +26,7 @@ export interface Researcher { id: string; name: string; skill: number; salaryWee
 export interface AiModel { id: string; name: string; score: number; week: number; efficiency: number; safety: number; /** Since 0.54: your best model before this one, what was expected of it, and what went into it. */ was?: number; hoped?: number; size?: RunSize; ideas?: number }
 export interface TrainingRun { size: RunSize; gpuWeeks: number; done: number; spent: Cents; started: number; focus: AiFocus; research: number }
 export interface Datacenter { id: string; city: CityId; gpus: number; status: "building" | "online"; cost: Cents; depreciated: Cents; /** While it goes up; see `buildPay`. */ works?: SiteWorks;
-  /** Since 0.56: the kind of chips in it (not set = the first kind), your own chip, and new chips in a hall that was there already; see aichips.ts. */ gen?: number; own?: string; swap?: boolean }
+  /** Since 0.56: the kind of chips in it (not set = the first kind), your own chip, and new chips in a hall that was there already; see aichips.ts. */ gen?: number; own?: string; swap?: boolean; /** Since 0.57: these chips move to a hall that is being built, and work here until it is ready. */ to?: string }
 export interface RivalLab { id: string; name: string; score: number; icon: string }
 export interface EnterpriseDeal { id: string; client: string; perWeek: Cents; weeks: number; gpus: number; expires: number; status: "offer" | "bid" | "active" | "done"; weeksLeft: number;
   /** Since 0.51. The trade of the client and what they want. */ kind?: WorkKind; trade?: string; wish?: string; /** Work before it runs, what they pay when you sign, and when it is done. */ build?: WorkBuild; upfront?: Cents; reward?: Cents;
@@ -633,7 +633,7 @@ export interface DatacenterUse {
   run: { size: RunSize; now: number; then: number };
 }
 export function datacenterUse(s: GameState, city: CityId, chips: number, own = false): DatacenterUse {
-  const a = s.ai!, kind = chipChoice(s, own), gpus = Math.round((chips * kind.speed) / 100) * 100, mine = a.datacenters.reduce((x, d) => x + workOf(a, d), 0), app = appShort(s), wanted = (bestModel(s) ? chipNeed(s).customers : 0) + dealGpus(a) + app, idle = clamp(mine + gpus - wanted, 0, gpus);
+  const a = s.ai!, kind = chipChoice(s, own), gpus = Math.round((chips * kind.speed) / 100) * 100, mine = a.datacenters.reduce((x, d) => x + (d.to ? 0 : workOf(a, d)), 0), app = appShort(s), wanted = (bestModel(s) ? chipNeed(s).customers : 0) + dealGpus(a) + app, idle = clamp(mine + gpus - wanted, 0, gpus);
   const free = Math.max(0, mine - wanted), then = Math.max(0, mine + gpus - wanted), size = a.training?.size ?? [...RUN_IDS].reverse().find((r) => chipsFor(r) <= Math.max(then, 1000)) ?? "small", weeks = (x: number) => (x ? Math.max(FASTEST_RUN, Math.ceil(RUNS[size].gpuWeeks / x)) : Infinity);
   const past = a.history.slice(-26), rented = Math.round(past.reduce((x, k) => x + (k.rent ?? 0), 0) / Math.max(1, past.length) / GPU_RENT_WEEK / 100) * 100, soon = a.datacenters.reduce((x, d) => x + (d.works ? workOf(a, d) : 0), 0), saves = Math.min(gpus, Math.max(0, rented - soon)) * GPU_RENT_WEEK - hallBill(a, { city, gpus: chips }, kind) - Math.round(hallCost(city, chips, kind) / OWN_DEPRECIATION_WEEKS);
   return { work: gpus, mine, wanted, app, idle, rented, saves, never: !!bestModel(s) && saves <= 0 && RUN_IDS.every((r) => chipsFor(r) <= free || (r === "colossal" && chipsFor(r) > then)), costs: hallBill(a, { city, gpus: chips }, kind) + Math.round(hallCost(city, chips, kind) / OWN_DEPRECIATION_WEEKS), sublet: sublets(a) ? sparePay(idle, SUBLET_WEEK) : 0, run: { size, now: weeks(free), then: weeks(then) } };
@@ -722,7 +722,8 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     d.status = "online";
     delete d.works;
     const debt = openSite(s, e, d.id, w, CHIP_LOAN_YEARS);
-    if ("gpus" in d) { say(`🖥️ ${d.swap ? "New chips" : "Datacenter"} in ${CITIES[d.city].name} ${d.swap ? "are" : "is"} online: ${d.gpus.toLocaleString("en-US")} chips.${debt}`, "good"); delete d.swap; }
+    if ("gpus" in d && a.datacenters.some((x) => x.to === d.id)) chipsMoved(a, e, d, debt, say);
+    else if ("gpus" in d) { say(`🖥️ ${d.swap ? "New chips" : "Datacenter"} in ${CITIES[d.city].name} ${d.swap ? "are" : "is"} online: ${d.gpus.toLocaleString("en-US")} chips.${debt}`, "good"); delete d.swap; }
     else workDone(s, a, e, d, (t, tone, story) => say(`${t}${debt}`, tone, story));
   }
   // Costs.

@@ -534,6 +534,20 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.57.0 — Play-offs, finals you can see, and chips that may go
+
+- **Why:** outside football a season was one table of twelve and then nothing. And the great final of Europe is in the last week, the same week in which the season was thrown away: the player never saw it.
+- **Play-offs for every sport but football (`playoffs.ts`)**. The big American competitions have 30 or 32 teams in an East and a West, the number of matches that sport really plays, and play-offs in four or three rounds. Basketball: the best six of each half go through, the four behind them play for two more places, and then four rounds of best of seven. Smaller competitions end with the best four or eight of the table.
+- **East meets West only in the final.** The first plays the eighth, and the way through the picture is fixed from the start, so you can see who may come next.
+- **Your place is how far you came**: champion is 1, the other finalist 2, then by round, then by table. The money per place stayed what it was. Football keeps its divisions and cups.
+- **The finished season stays (`Club.past`)** until the next one is over: table, cups and play-offs. The page of the club shows it all summer, and later behind a button.
+- **Finals come first.** In a week with a final or the end of a season one screen with the results comes before the week report. A lost final is news too.
+- **The picture of the play-offs is upright**, East from above and West from below, with three letters per team. Sideways does not fit a phone. A tap on a pair gives the full names and, for your own, every match.
+- **Winning a bidding is buying.** The buttons now say what you pay if they stop, and then a screen says that it is yours, from whom and for how much. The page of the club keeps the week and the name.
+- **Halls can go (`clearChips`)**: sold with the chips in them, or moved to another city. A move costs new halls and trucks, and the chips work on until those are ready. A first version let them stand still for 14 weeks, and that cost a full lab a part of its contracts. A hall with a debt waits. The page says when customers still need them, because a full lab loses by selling.
+- **One cup between countries for all clubs of yours.** Every club played its own copy of the Champions Cup, so two of them could win it in the same week. Now they are kept apart in the groups, the draw can put them against each other in every later round, and two in the last two means a final against each other. That match is played once and both pages show it. A team that is out through one of them does not come back against the other. Trophies that were won twice before stay: nobody takes a cup away afterwards.
+- **Kept out**: trophies for half a competition, drafts, and ties you can influence during the play-offs.
+
 ## v0.56.0 — Chips worth choosing: kinds, places and a chip of your own
 
 - **Why:** a big lab grew by one trick: 25,000 more of the same chips in the cheapest city, time after time. Nothing to weigh, and a list of fourteen equal cards. Now there are four questions: these chips or wait, new halls or new chips in old ones, which city, and do you make your own?
