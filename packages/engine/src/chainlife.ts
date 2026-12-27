@@ -44,15 +44,15 @@ export function rivalGoal(s: GameState, c: StoreChain): number {
 export type ServiceId = "card" | "late" | "delivery" | "kitchen" | "selfpay" | "treat" | "try" | "draw" | "build";
 interface Service { label: string; icon: string; tone: "green" | "gold" | "blue" | "violet" | "rose" | "teal"; text: string; kinds: ChainKind[]; /** To start it, in dollars a store. */ start: number; sales?: number; margin?: number; fixed?: number; liked?: number; /** How much it keeps the rival away. */ guard?: number }
 export const SERVICES: Record<ServiceId, Service> = {
-  card: { label: "Loyalty card", icon: "card", tone: "violet", text: "Points for every visit: the rival takes fewer people", kinds: ["food", "beauty", "home"], start: 9_000, margin: -0.003, liked: 0.025, guard: 0.45 },
-  late: { label: "Open until late", icon: "moon", tone: "blue", text: "More sales, more hours to pay", kinds: ["food", "beauty", "home"], start: 5_000, sales: 0.05, fixed: 1.035 },
-  delivery: { label: "Home delivery", icon: "truck", tone: "teal", text: "Vans that bring it home, a little less on every sale", kinds: ["food", "beauty", "home"], start: 45_000, sales: 0.072, margin: -0.004, fixed: 1.015, guard: 0.1 },
-  kitchen: { label: "Fresh kitchen", icon: "bread", tone: "gold", text: "Warm bread and meals: more on every sale", kinds: ["food"], start: 130_000, margin: 0.0095, fixed: 1.03, liked: 0.03 },
-  selfpay: { label: "Pay by yourself", icon: "phone", tone: "green", text: "No queue and fewer staff, but nobody says hello", kinds: ["food"], start: 80_000, fixed: 0.955, liked: -0.03 },
-  treat: { label: "Make-up and nails", icon: "brush", tone: "rose", text: "A chair and someone who knows how", kinds: ["beauty"], start: 40_000, margin: 0.011, fixed: 1.035, liked: 0.04 },
-  try: { label: "Try everything", icon: "flask", tone: "gold", text: "Every pot may be opened: more sales, more waste", kinds: ["beauty"], start: 12_000, sales: 0.062, margin: -0.006, liked: 0.02 },
-  draw: { label: "We draw your room", icon: "ruler", tone: "violet", text: "Free advice, and people buy the whole room", kinds: ["home"], start: 55_000, sales: 0.065, fixed: 1.03, liked: 0.02 },
-  build: { label: "We put it together", icon: "hammer", tone: "green", text: "Paid help at home: more on every sale", kinds: ["home"], start: 60_000, margin: 0.011, fixed: 1.03, liked: 0.03 },
+  card: { label: "Loyalty card", icon: "card", tone: "violet", text: "Points for every visit: the rival takes fewer people", kinds: ["food", "beauty", "home"], start: 35_000, margin: -0.003, liked: 0.025, guard: 0.45 },
+  late: { label: "Open until late", icon: "moon", tone: "blue", text: "More sales, more hours to pay", kinds: ["food", "beauty", "home"], start: 38_000, sales: 0.047, fixed: 1.035 },
+  delivery: { label: "Home delivery", icon: "truck", tone: "teal", text: "Vans that bring it home, a little less on every sale", kinds: ["food", "beauty", "home"], start: 80_000, sales: 0.072, margin: -0.004, fixed: 1.015, guard: 0.1 },
+  kitchen: { label: "Fresh kitchen", icon: "bread", tone: "gold", text: "Warm bread and meals: more on every sale", kinds: ["food"], start: 100_000, margin: 0.0095, fixed: 1.03, liked: 0.03 },
+  selfpay: { label: "Pay by yourself", icon: "phone", tone: "green", text: "No queue and fewer staff, but nobody says hello", kinds: ["food"], start: 90_000, fixed: 0.93, liked: -0.02 },
+  treat: { label: "Make-up and nails", icon: "brush", tone: "rose", text: "A chair and someone who knows how", kinds: ["beauty"], start: 48_000, margin: 0.011, fixed: 1.035, liked: 0.04 },
+  try: { label: "Try everything", icon: "flask", tone: "gold", text: "Every pot may be opened: more sales, more waste", kinds: ["beauty"], start: 55_000, sales: 0.062, margin: -0.006, liked: 0.02 },
+  draw: { label: "We draw your room", icon: "ruler", tone: "violet", text: "Free advice, and people buy the whole room", kinds: ["home"], start: 140_000, sales: 0.065, fixed: 1.03, liked: 0.02 },
+  build: { label: "We put it together", icon: "hammer", tone: "green", text: "Paid help at home: more on every sale", kinds: ["home"], start: 95_000, margin: 0.011, fixed: 1.03, liked: 0.03 },
 };
 export const SERVICE_SLOTS = 2, SERVICE_WEEKS = 8;
 export const servicesFor = (kind: ChainKind): ServiceId[] => (Object.keys(SERVICES) as ServiceId[]).filter((id) => SERVICES[id].kinds.includes(kind));
@@ -64,7 +64,7 @@ export function servicesDo(s: GameState, c: Pick<StoreChain, "city" | "kind" | "
   const out = { sales: 0, margin: 0, fixed: 1, liked: 0, guard: 0 }, up = (x: number, m: number) => (x > 0 ? x * m : x);
   for (const id of list) {
     const x = SERVICES[id], m = WANTED[wantsService(s, c, id)];
-    out.sales += up(x.sales ?? 0, m); out.margin += up(x.margin ?? 0, m); out.liked += up(x.liked ?? 0, m); out.fixed *= x.fixed ?? 1; out.guard = Math.min(0.8, out.guard + (x.guard ?? 0) * m);
+    out.sales += up(x.sales ?? 0, m); out.margin += up(x.margin ?? 0, m); out.liked += up(x.liked ?? 0, m); out.fixed *= (x.fixed ?? 1) < 1 ? 1 - (1 - x.fixed!) * m : x.fixed ?? 1; out.guard = Math.min(0.8, out.guard + (x.guard ?? 0) * m);
   }
   return out;
 }
@@ -81,7 +81,7 @@ export function serviceGain(s: GameState, c: StoreChain, id: ServiceId): Cents {
 
 export type StorePlan = "steady" | "grow" | "earn" | "loved";
 export const PLANS: Record<StorePlan, { label: string; icon: string; text: string; fixed: number; liked: number; rival: number; /** Stores in one go, and the years a new one may take. */ batch: number; years: number }> = {
-  steady: { label: "A bit of all", icon: "smile", text: "New stores that pay back in 5 years, nothing special", fixed: 1, liked: 0, rival: 0, batch: 5, years: 5 },
+  steady: { label: "Steady", icon: "smile", text: "New stores that pay back in 5 years, nothing special", fixed: 1, liked: 0, rival: 0, batch: 5, years: 5 },
   grow: { label: "Grow", icon: "crane", text: "Up to 10 new stores at a time, also those that need 7 years. The stores get a bit messy", fixed: 1.005, liked: -0.03, rival: 0.03, batch: 10, years: 7 },
   earn: { label: "Earn", icon: "coins", text: "3% lower costs and no new stores. People like it less, and the rival notices", fixed: 0.97, liked: -0.045, rival: -0.06, batch: 0, years: 0 },
   loved: { label: "Be loved", icon: "heart", text: "More staff: 2% higher costs. People like it more, and the rival loses ground", fixed: 1.02, liked: 0.05, rival: 0.12, batch: 3, years: 5 },
