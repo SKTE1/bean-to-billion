@@ -8,6 +8,7 @@ import type { OwnListing } from "./ipo";
 import type { Fund, FundSettings } from "./funds";
 import type { CaseAnswer } from "./cases";
 import type { RoastTrack, Roastery } from "./roastery";
+import type { ShowState } from "./shows";
 import type { Counsel, Deductible, InsuranceState, LegalState, PolicyId } from "./legal";
 import type { Moment, StatPoint } from "./stats";
 import type { DiningState, Restaurant, RestaurantPatch, RestaurantSetup } from "./restaurant";
@@ -783,6 +784,8 @@ export interface GameState {
   rich?: import("./richlist").RichState;
   /** A milestone to celebrate, and the highest one you had. */
   party?: { mark: Cents; week: number };
+  /** Big moments: calls, verdicts, the bell; see shows.ts. */
+  shows?: ShowState;
   topMark?: Cents;
   supply: { shelves?: import("./shelves").Shelves; roastery: Roastery | null; farms: Plantation[]; forSale: FarmOffer[]; /** The list of farms has been opened once. */ farmsOpen?: boolean; greenIndex: number; /** Green beans of your own farms that wait for the roastery, in kilos. */ green: Record<BeanTier, number>; coverage: number; /** The part of each kind you roast that comes from your own farms, 0..1. */ ownShare: Record<BeanTier, number> };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };

@@ -7,6 +7,7 @@ import type { Cents } from "./money";
 import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
 import { applyRefit, type RefitDecision } from "./refit";
 import { ensureLots } from "./lots";
+import { applyShow, tickShows, type ShowDecision } from "./shows";
 import { applyShelf, type ShelfDecision } from "./shelves";
 import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
 import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
@@ -26,7 +27,7 @@ export interface FeatureCtx {
   say: Say;
 }
 
-export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision;
+export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision;
 
 /** Returns what went wrong, or null. */
 export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string | null {
@@ -39,11 +40,12 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string
     case "startFranchise": case "setFranchise": case "answerPartner": case "helpPartner": case "endPartner": return applyFranchise(s, d, say);
     case "fillShelf": case "leaveShelf": return applyShelf(s, d, say);
     case "partySeen": return applyParty(s);
+    case "answerShow": case "closeShow": return applyShow(s, d, say);
   }
 }
 
 /** Runs every week, after shops, restaurants, buildings and hotels, before interest and taxes. */
-export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickMoguls(s, c); }
+export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickMoguls(s, c); tickShows(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
 export function ensureFeatures(s: GameState): void { ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

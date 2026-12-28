@@ -4,7 +4,9 @@ import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { CASES, type CaseDef, type CaseScene, type CaseTarget, type Turn } from "./data/cases";
-import { COUNSEL, counselEdge, legal, openSuits, type Lawsuit } from "./legal";
+import { COUNSEL, bigSuit, bigTurn, counselEdge, lawyersOf, legal, openSuits, type Counsel, type Lawsuit } from "./legal";
+import { lastWord } from "./shows";
+import { groupWeek } from "./scale";
 import { groupMoney } from "./groupCash";
 import { valuation } from "./ownership";
 import type { CityId, GameState, NewsItem, Story } from "./types";
@@ -45,6 +47,9 @@ export interface MyCase {
   twist?: string;
   /** They offer this much to stop. */
   offer?: Cents;
+  /** About a week of what the whole group earns. */ big?: true;
+  /** The lawyers who took it to court: they finish it, and get their part. */ by?: Counsel;
+  /** The last offer before the verdict was on the table in this week. */ asked?: number;
   paid: Cents;
   got: Cents;
 }
@@ -63,17 +68,20 @@ export const casesToAnswer = (s: GameState) => myCases(s).filter((x) => x.status
 // ───────────────────────── Odds and prices ─────────────────────────
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-export const winChance = (s: GameState, x: MyCase) => clamp(x.strength + counselEdge(s), 0.05, 0.95);
+export const winChance = (s: GameState, x: MyCase) => clamp(x.strength + counselEdge(s, x), 0.05, 0.95);
+/** Their part of what they win for you, and what is left. */
+export const lawyersPart = (s: GameState, x?: MyCase): number => COUNSEL[lawyersOf(s, x)].part;
+export const yoursOf = (s: GameState, x: MyCase, sum: Cents): Cents => sum - Math.round(sum * lawyersPart(s, x));
 /** Your lawyers, every week in court. */
-export const caseFee = (s: GameState, x: MyCase): Cents => Math.max(cents(150 * level(x.city)), Math.round(x.award * COUNSEL[legal(s).counsel].feeRate));
+export const caseFee = (s: GameState, x: MyCase): Cents => Math.max(cents(150 * level(x.city)), Math.round(x.award * COUNSEL[lawyersOf(s, x)].feeRate));
 /** Lose, and you pay their lawyers too. */
 export const lossCost = (x: MyCase): Cents => Math.round(x.award * 0.2);
 /** Walking away half way costs half of that. */
 export const stopCost = (x: MyCase): Cents => Math.round(lossCost(x) / 2);
-export const letterFee = (x: MyCase): Cents => Math.max(cents(250 * level(x.city)), Math.round(x.award * 0.005));
+export const letterFee = (x: MyCase): Cents => Math.max(cents(250 * level(x.city)), Math.round(x.award * 0.01));
 export const letterPays = (x: MyCase): Cents => Math.round(x.award * 0.4);
 export const letterChance = (s: GameState, x: MyCase) => clamp(0.05 + 0.6 * winChance(s, x), 0.1, 0.65);
-export const proofFee = (x: MyCase): Cents => Math.max(cents(500 * level(x.city)), Math.round(x.award * 0.025));
+export const proofFee = (x: MyCase): Cents => Math.max(cents(500 * level(x.city)), Math.round(x.award * 0.04));
 /** Proof lifts your chance by this much, at least and at most. */
 export const PROOF_GAIN: readonly [number, number] = [0.05, 0.18];
 
@@ -97,10 +105,10 @@ const worth = (s: GameState, x: MyCase, turns: Turn[]) => turns.reduce((a, e) =>
 
 /** What a careful lawyer would do: the money, and what the case does to your sales. */
 export function adviseCase(s: GameState, x: MyCase): CaseAnswer {
-  const p = winChance(s, x), def = caseDef(x.def);
-  const court = p * (x.award + worth(s, x, def.win)) - (1 - p) * (lossCost(x) - worth(s, x, def.lose)) - caseFee(s, x) * x.courtWeeks + worth(s, x, def.start);
-  if (x.status === "court") return x.offer !== undefined && x.offer >= p * x.award - (1 - p) * lossCost(x) ? "accept" : "refuse";
-  const shy = x.who === "guest" || x.who === "staff" ? 0.45 : 0.25;
+  const p = winChance(s, x), def = caseDef(x.def), award = yoursOf(s, x, x.award);
+  const court = p * (award + worth(s, x, def.win)) - (1 - p) * (lossCost(x) - worth(s, x, def.lose)) - caseFee(s, x) * x.courtWeeks + worth(s, x, def.start);
+  if (x.status === "court") return x.offer !== undefined && yoursOf(s, x, x.offer) >= p * award - (1 - p) * lossCost(x) ? "accept" : "refuse";
+  const shy = x.big ? 0.12 : x.who === "guest" || x.who === "staff" ? 0.45 : 0.25;
   if (court > x.award * shy) return "sue";
   if (!x.letterSent) return "letter";
   if (!x.proofDone && court > -x.award * 0.2) return "proof";
@@ -175,8 +183,10 @@ function sueBack(s: GameState, x: MyCase, say: Say): void {
 
 // ───────────────────────── Your answer ─────────────────────────
 
-const pay = (s: GameState, x: MyCase, amount: Cents) => { if (amount > 0) { expense(s.entities[s.mainCompanyId]!, "fees", amount); x.paid += amount; noteMoney(s, `Court case against ${x.against}`, -amount); } };
-const receive = (s: GameState, x: MyCase, amount: Cents) => { post(s.entities[s.mainCompanyId]!, [["cash", amount], ["other_income", -amount]]); x.got += amount; noteMoney(s, `Court case against ${x.against}`, amount); };
+const pay = (s: GameState, x: MyCase, amount: Cents, what = `Court case against ${x.against}`) => { if (amount > 0) { expense(s.entities[s.mainCompanyId]!, "fees", amount); x.paid += amount; noteMoney(s, what, -amount); } };
+const receive = (s: GameState, x: MyCase, amount: Cents) => { post(s.entities[s.mainCompanyId]!, [["cash", amount], ["other_income", -amount]]); x.got += amount; noteMoney(s, `Court case against ${x.against}`, amount); pay(s, x, Math.round(amount * lawyersPart(s, x)), "Your lawyers' part"); };
+/** "$1.2M; your lawyers keep $360K of it" */
+const paidOut = (s: GameState, x: MyCase, sum: Cents) => `${fmt(sum)}${lawyersPart(s, x) ? `, and your lawyers keep ${fmt(Math.round(sum * lawyersPart(s, x)))} of it` : ""}`;
 
 export function answerCase(s: GameState, caseId: string, how: CaseAnswer, say: Say): string | null {
   const x = s.legal?.cases?.find((y) => y.id === caseId);
@@ -186,7 +196,7 @@ export function answerCase(s: GameState, caseId: string, how: CaseAnswer, say: S
     const sum = x.offer;
     x.status = "settled"; x.offer = undefined;
     receive(s, x, sum);
-    say(`⚖️ ${x.against} pays you ${fmt(sum)}, and you stop the case.`, "good");
+    say(`⚖️ You stop the case: ${x.against} pays you ${paidOut(s, x, sum)}.`, "good");
     return null;
   }
   if (how === "refuse") {
@@ -229,7 +239,7 @@ export function answerCase(s: GameState, caseId: string, how: CaseAnswer, say: S
     return null;
   }
   if (groupMoney(s) < caseFee(s, x) * 4) return `You need ${fmt(caseFee(s, x) * 4)} for the first month of lawyers.`;
-  x.status = "court"; x.courtFrom = s.week; x.dueWeek = s.week + x.courtWeeks;
+  x.status = "court"; x.by = legal(s).counsel; x.courtFrom = s.week; x.dueWeek = s.week + x.courtWeeks;
   x.twistWeek = s.week + Math.max(2, Math.round(x.courtWeeks / 2));
   say(`⚖️ You take ${x.against} to court. A verdict comes in about ${x.courtWeeks} weeks.`, "neutral", story(s, x, `${co(s)} goes to court against ${x.against}`, x.text));
   applyTurns(s, x, caseDef(x.def).start, "start", say);
@@ -242,7 +252,7 @@ export function answerCase(s: GameState, caseId: string, how: CaseAnswer, say: S
 function twist(s: GameState, x: MyCase, say: Say): void {
   const rng = Rng.fromSeed(s.seed, `twist:${x.id}`), p = winChance(s, x), r = rng.next();
   const lift = (d: number, text: string, tone: NewsItem["tone"]) => { x.strength = clamp(x.strength + d, 0.05, 0.95); x.twist = text; say(`⚖️ ${x.title}: ${text}`, tone); };
-  if (r < 0.34) {
+  if (r < 0.34 && !x.big) {
     x.offer = Math.round(x.award * (0.25 + 0.45 * p) * rng.range(0.85, 1.15));
     x.twist = `${x.against} offers ${fmt(x.offer)} to stop.`;
     say(`⚖️ ${x.against} offers you ${fmt(x.offer)} to stop the case.`, "good");
@@ -253,22 +263,28 @@ function twist(s: GameState, x: MyCase, say: Say): void {
   else if (r < 0.9) { x.dueWeek! += 3; lift(0, "The judge is ill. The verdict comes 3 weeks later.", "neutral"); }
 }
 
-function verdict(s: GameState, x: MyCase, say: Say): void {
+/** The judge has spoken. */
+export function ruleCase(s: GameState, x: MyCase, say: Say): { won: boolean; sum: Cents } {
   const def = caseDef(x.def), won = Rng.fromSeed(s.seed, `ruling:${x.id}`).chance(winChance(s, x));
   x.offer = undefined;
   if (won) {
     const sum = Math.round(x.award * Rng.fromSeed(s.seed, `sum:${x.id}`).range(0.85, 1.2));
     x.status = "won";
     receive(s, x, sum);
-    say(`⚖️ You won! ${x.against} pays you ${fmt(sum)}.`, "good", story(s, x, `${co(s)} wins against ${x.against}`, `The judge gives ${co(s)} ${fmt(sum)}.`));
+    say(`⚖️ You won! ${x.against} pays you ${paidOut(s, x, sum)}.`, "good", story(s, x, `${co(s)} wins against ${x.against}`, `The judge gives ${co(s)} ${fmt(sum)}.`));
     applyTurns(s, x, def.win, "win", say);
+    return { won, sum };
   } else {
     x.status = "lost";
     pay(s, x, lossCost(x));
     say(`⚖️ You lost against ${x.against}, and pay ${fmt(lossCost(x))} for their lawyers.`, "bad", story(s, x, `${co(s)} loses against ${x.against}`, `The judge does not believe ${co(s)}.`));
     applyTurns(s, x, def.lose, "lose", say);
+    return { won, sum: lossCost(x) };
   }
 }
+/** What they offer on the steps of the court: a little less than it is worth on average. */
+export const lastOffer = (s: GameState, x: MyCase): Cents => { const p = winChance(s, x); return Math.round(x.award * Math.max(0.1, p - 0.2 * (1 - p)) * Rng.fromSeed(s.seed, `steps:${x.id}`).range(0.75, 1.1)); };
+export function takeLast(s: GameState, x: MyCase, say: Say): Cents { x.offer = lastOffer(s, x); const sum = x.offer; answerCase(s, x.id, "accept", say); return sum; }
 
 export function runCases(s: GameState, say: Say): void {
   for (const x of s.legal?.cases ?? []) {
@@ -276,7 +292,7 @@ export function runCases(s: GameState, say: Say): void {
       if (Rng.fromSeed(s.seed, `letter:${x.id}`).chance(letterChance(s, x))) {
         x.status = "settled";
         receive(s, x, letterPays(x));
-        say(`⚖️ Your letter worked: ${x.against} pays you ${fmt(letterPays(x))}.`, "good");
+        say(`⚖️ Your letter worked: ${x.against} pays you ${paidOut(s, x, letterPays(x))}.`, "good");
       } else {
         x.status = "new"; x.answerBy = Math.max(x.answerBy, s.week + 3);
         say(`⚖️ ${x.against} laughs at your letter. Go to court, or let it go.`, "bad");
@@ -288,9 +304,10 @@ export function runCases(s: GameState, say: Say): void {
       say(`⚖️ You found proof against ${x.against}: ${Math.round(gain * 100)}% more chance to win.`, "good");
     } else if (x.status === "court") {
       pay(s, x, caseFee(s, x));
-      if (s.week >= x.dueWeek!) verdict(s, x, say);
+      if (s.week >= x.dueWeek!) { if (x.asked === undefined && lastWord(s, x.award, x.big)) x.asked = s.week; else ruleCase(s, x, say); }
       else if (x.twistWeek !== undefined && s.week >= x.twistWeek) { x.twistWeek = undefined; twist(s, x, say); }
     } else if (x.status === "new" && s.week >= x.answerBy) {
+      if (x.big) { answerCase(s, x.id, s.executives?.gc && adviseCase(s, x) === "sue" ? "sue" : "drop", say); continue; }
       // Your lawyers write a letter when you forget: cheap, and it never hurts your name.
       if ((s.executives?.gc || legal(s).counsel !== "none") && !x.letterSent && groupMoney(s) >= letterFee(x)) answerCase(s, x.id, "letter", say);
       else answerCase(s, x.id, "drop", say);
@@ -298,6 +315,9 @@ export function runCases(s: GameState, say: Say): void {
   }
   if (s.legal?.cases) s.legal.cases = s.legal.cases.filter((x) => isLive(x) || x.filed > s.week - 156).slice(-30);
   newCase(s, say);
+  const turn = bigTurn(s);
+  if (turn === "them") bigSuit(s, say);
+  if (turn === "you") bigCase(s, say);
 }
 
 /** The scenarios of the last times do not come back until the others had their turn. */
@@ -319,6 +339,17 @@ function newCase(s: GameState, say: Say): void {
   say(`⚖️ ${x.title}. You can sue ${x.against} for about ${fmt(x.award)}: see Law & insurance.`, "neutral");
 }
 
+/** Somebody did the whole group wrong: about a week of what it earns. */
+export function bigCase(s: GameState, say: Say, only?: string): MyCase | null {
+  if (!cafes(s).length) return null;
+  const rng = Rng.fromSeed(s.seed, `bigcase:${s.week}`), L = legal(s), seen = L.cases?.filter((x) => x.big).map((x) => x.def) ?? [], c = scene(s, rng);
+  const can = CASES.filter((d) => d.big && (!d.when || d.when(c)) && !seen.includes(d.id)), x = can.length || only ? makeCase(s, rng, only ?? rng.pick(can).id) : null;
+  if (!x) return null;
+  (L.cases ??= []).push(x);
+  say(`⚖️ ${x.title}. You can sue ${x.against} for about ${fmt(x.award)}: see Law & insurance.`, "neutral", { ...story(s, x, x.title, x.text), importance: 93 });
+  return x;
+}
+
 /** The scene in which something goes wrong: a café of yours, the rival next door, a building site. */
 function scene(s: GameState, rng: Rng): CaseScene {
   const mine = cafes(s), shop = rng.pick(mine);
@@ -330,7 +361,7 @@ function scene(s: GameState, rng: Rng): CaseScene {
 
 /** Scenarios that can happen here and now, the ones you had lately left out. */
 export function possibleCases(c: CaseScene): CaseDef[] {
-  const can = CASES.filter((d) => c.cafes >= (d.minCafes ?? 1) && (!d.when || d.when(c))), seen = c.s.legal?.seenCases ?? [];
+  const can = CASES.filter((d) => !d.big && c.cafes >= (d.minCafes ?? 1) && (!d.when || d.when(c))), seen = c.s.legal?.seenCases ?? [];
   // Early on only a few fit: leave out as many of the latest as still keeps a choice.
   const skip = new Set(seen.slice(-Math.max(0, Math.min(REMEMBER, can.length - 3))));
   return can.filter((d) => !skip.has(d.id));
@@ -344,12 +375,12 @@ export function makeCase(s: GameState, rng: Rng, only?: string): MyCase | null {
   const [low, high] = def.range, size = Math.pow(Math.max(1, Math.sqrt(c.cafes / 3)), def.grow);
   // Never more than a slice of what the company is worth: a case is a side story, not the way to get rich.
   const most = Math.max(cents(low), Math.round(valuation(s).equity * 0.12));
-  const award = def.amount ? cents(def.amount(c)) : Math.min(most, cents(rng.range(low, high) * level(city) * size));
+  const award = def.big ? Math.min(most, Math.round(groupWeek(s) * rng.range(0.5, 1.6))) : def.amount ? cents(def.amount(c)) : Math.min(most, cents(rng.range(low, high) * level(city) * size));
   const fill = (t: string) => t.replaceAll("{p}", against).replaceAll("{shop}", c.shop.name).replaceAll("{city}", CITIES[city].name).replaceAll("{co}", co(s)).replaceAll("{site}", site?.name ?? "");
   return {
     id: `case${legal(s).nextId++}`, def: def.id, who: def.who, title: def.title, text: fill(rng.pick(def.texts)), against, city, shopId: c.shop.id, districtId: c.shop.districtId,
     ...(c.rival ? { rivalId: c.rival.id } : {}), ...(site ? { siteId: site.id } : {}),
-    award, strength: rng.range(...def.strength), filed: s.week, answerBy: s.week + 4, status: "new", courtWeeks: rng.int(...def.weeks), paid: 0, got: 0,
+    ...(def.big ? { big: true as const, letterSent: true } : {}), award, strength: rng.range(...def.strength), filed: s.week, answerBy: s.week + 4, status: "new", courtWeeks: rng.int(...def.weeks), paid: 0, got: 0,
   };
 }
 
@@ -361,5 +392,5 @@ function story(s: GameState, x: MyCase, headline: string, body: string): Story {
 
 const fmt = (c: Cents) => {
   const d = c / 100;
-  return d >= 1e6 ? `$${(d / 1e6).toFixed(1)}M` : d >= 1e4 ? `$${Math.round(d / 1000)}K` : `$${Math.round(d).toLocaleString("en-US")}`;
+  return d >= 1e9 ? `$${(d / 1e9).toFixed(1)}B` : d >= 1e6 ? `$${(d / 1e6).toFixed(1)}M` : d >= 1e4 ? `$${Math.round(d / 1000)}K` : `$${Math.round(d).toLocaleString("en-US")}`;
 };

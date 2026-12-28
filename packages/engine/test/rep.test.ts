@@ -86,6 +86,8 @@ describe("board representative", () => {
     const weak = structuredClone(u), strong = structuredClone(u); expect(listingSells(weak, go(weak, 62))).toBe(1); expect(listingSells(strong, go(strong, 97))).toBe(0); expect(listingWaits(weak, weak.startups[st]!)).toBe(false);
     // What you say yourself always counts.
     expect(listingSells(weak, { ...weak.startups[st]!, listing: { week: 1, value: 1, sell: 0 } })).toBe(0);
+    // A bell rang not long ago: this one goes without the big moment.
+    weak.shows = { last: weak.week, other: weak.week, call: weak.week + 99, seen: { bell: weak.week }, calls: [], covers: [] };
     const r = resolveWeek(weak, []).state; expect(r.startups[st]!.status).toBe("listed"); expect(r.hub.repSales![0]).toMatchObject({ kind: "listing", id: st }); expect(r.hub.repSales![0]!.got).toBeGreaterThan(0);
   });
 

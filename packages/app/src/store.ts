@@ -132,7 +132,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
     // The page of your rivals shows itself what came of it.
-    const quiet = ok && (ds.every((d) => d.type === "answerRival" || d.type === "rivalMove") || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
+    const quiet = ok && (ds.every((d) => ["answerRival", "rivalMove", "answerShow", "closeShow"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "answerShow", "closeShow", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     saveSoon(AUTOSAVE_SLOT, r.state);

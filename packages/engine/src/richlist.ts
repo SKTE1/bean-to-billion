@@ -2,6 +2,7 @@ import { netWorth } from "./boards";
 import { marketCap, type ListedCo } from "./exchange";
 import { cents, type Cents } from "./money";
 import type { Say } from "./features";
+import { passSomebody } from "./shows";
 import type { GameState } from "./types";
 
 /**
@@ -89,5 +90,6 @@ export function tickRich(s: GameState, say: Say): void {
     const why = !first && m ? `${m.p.listedId ? `Shares of ${m.p.from} ${m.by > 0 ? "did well" : "fell"}` : `The money comes from ${m.p.from}`}. ` : "";
     say("👑 The new rich list is out.", "neutral", { ...story, headline: head, body: `${why}${top} ${you}`.trim(), importance: first ? 74 : 60, logo: { icon: "👑", color: "#c8873a" }, ...(!first && m?.p.listedId ? { listedId: m.p.listedId } : {}) });
   }
+  passSomebody(s, list, old, rank, was, best, worth);
   s.rich = { rank, best: rank && (best === null || rank < best) ? rank : best, week: s.week };
 }

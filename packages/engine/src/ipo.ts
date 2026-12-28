@@ -6,6 +6,7 @@ import { expense, post } from "./ledger";
 import { MIN_CONTROL, valuation } from "./ownership";
 import { FEE, LISTED_SECTORS, fairPrice, impactOf, yourShares, type ListedCo } from "./exchange";
 import type { GameState, NewsItem, Story } from "./types";
+import { ownBell } from "./shows";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
@@ -84,6 +85,7 @@ export function goPublic(s: GameState, float: number, say: Say): string | null {
     ticker: tickerOf(co.name), listedWeek: s.week, price: firstDay, history: [q.perShare, firstDay], sentiment: 0.05,
     expectedQ: Math.max(1, profitOfWeeks(s, -13)), lastQ: 0, reportsAt: (s.week + 6) % 13, raised: q.raise,
   };
+  ownBell(s, q.perShare, firstDay, q.net, q.yoursAfter);
   // Private offers end here: from now on shares are bought on the exchange.
   s.ownership.offers = [];
   // From now on there is a real board: the first meeting comes soon.

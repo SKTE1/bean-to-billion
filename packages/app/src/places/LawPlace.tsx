@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, adviseSettle, casesToAnswer, claimLoad, courtFeesPerWeek, legal, liveCases, loseChance, myCases, policyBlocked, premium, settleOffer, totalPremium, weekToDate,
+  COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, adviseSettle, casesToAnswer, claimLoad, courtFeesPerWeek, firmsPaid, legal, liveCases, loseChance, myCases, policyBlocked, premium, retainer, settleOffer, totalPremium, weekToDate,
   type Counsel, type Deductible, type LawKind, type Lawsuit, type PolicyId,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -14,7 +14,7 @@ import { Alerts, Empty, Facts, Glance, Head, Item, Picks, Seg, Tabs, goodBad, pl
 
 const STATUS: Record<Lawsuit["status"], string> = { open: "Waits for your answer", court: "In court", settled: "Settled", won: "Won", lost: "Lost" };
 const POLICY: Record<PolicyId, { icon: string; tone: Tone; name: string }> = { property: { icon: "fire", tone: "accent", name: "Your things" }, liability: { icon: "health", tone: "rose", name: "Your guests" }, interruption: { icon: "pause", tone: "gold", name: "Your sales" }, directors: { icon: "crown", tone: "violet", name: "You and the board" } };
-const SUIT: Record<LawKind, { icon: string; tone: Tone }> = { injury: { icon: "health", tone: "rose" }, food: { icon: "bread", tone: "gold" }, dismissal: { icon: "person", tone: "blue" }, supplier: { icon: "truck", tone: "green" }, trademark: { icon: "tag", tone: "violet" }, regulator: { icon: "hall", tone: "teal" }, shareholders: { icon: "exchange", tone: "blue" } };
+const SUIT: Record<LawKind, { icon: string; tone: Tone }> = { injury: { icon: "health", tone: "rose" }, food: { icon: "bread", tone: "gold" }, dismissal: { icon: "person", tone: "blue" }, supplier: { icon: "truck", tone: "green" }, trademark: { icon: "tag", tone: "violet" }, regulator: { icon: "hall", tone: "teal" }, shareholders: { icon: "exchange", tone: "blue" }, market: { icon: "hall", tone: "accent" }, privacy: { icon: "eye", tone: "violet" }, neighbours: { icon: "building", tone: "gold" }, patent: { icon: "bulb", tone: "teal" } };
 
 function Insurance() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), ins = game.insurance, load = claimLoad(game), claims = [...(ins?.claims ?? [])].reverse().slice(0, 12);
@@ -56,10 +56,11 @@ function SuitCard({ x }: { x: Lawsuit }) {
 }
 
 function Lawyers() {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), counsel: Counsel = game.legal?.counsel ?? "none";
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), counsel: Counsel = game.legal?.counsel ?? "none", old = firmsPaid(game).filter((c) => c !== counsel);
   return (
     <div className="card"><Head icon="suitcase" tone="blue">Your lawyers</Head>
-      <Picks<Counsel> value={counsel} onPick={(c) => act({ type: "setCounsel", counsel: c })} options={(Object.keys(COUNSEL) as Counsel[]).map((c) => ({ id: c, label: c === "none" ? "None" : c === "firm" ? "Law firm" : "Top firm", sub: <>{COUNSEL[c].perWeek ? `$${COUNSEL[c].perWeek.toLocaleString("en-US")} a week` : "free"}<br />{COUNSEL[c].edge ? `+${Math.round(COUNSEL[c].edge * 100)}% to win` : "by the hour"}</> }))} />
+      <Picks<Counsel> value={counsel} onPick={(c) => act({ type: "setCounsel", counsel: c })} options={(Object.keys(COUNSEL) as Counsel[]).map((c) => ({ id: c, label: c === "none" ? "None" : c === "firm" ? "Law firm" : "Top firm", sub: <>{c === "none" ? "by the hour" : <>{usdShort(retainer(game, c))} a week<br />+ {COUNSEL[c].part * 100}% of a win</>}</> }))} />
+      <Facts rows={[["In court, a week", `${COUNSEL[counsel].feeRate * 100}% of the sum`], ["Their part of what they win", counsel === "none" ? "Nothing" : `${COUNSEL[counsel].part * 100}%`], ["Your chance to win", counsel === "none" ? "As it is" : `+${Math.round(COUNSEL[counsel].edge * 100)}%`, counsel === "none" ? "" : "pos"], old.length > 0 && ["Your earlier lawyers finish a case", `${usdShort(old.reduce((a, c) => a + retainer(game, c), 0))} a week`]]} />
       <p className="small muted">{COUNSEL[counsel].text}</p></div>
   );
 }

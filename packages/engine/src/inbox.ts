@@ -174,7 +174,7 @@ export function inboxItems(s: GameState): InboxItem[] {
 
   for (const st of Object.values(s.startups ?? {})) if (listingWaits(s, st)) {
     const w = st.listing!.week - s.week + 1;
-    out.push({ id: `list:${st.id}`, priority: "urgent", icon: "🔔", title: `${st.name} goes to the exchange`, text: `Sell your shares or keep some? You have ${w} week${w === 1 ? "" : "s"}. Without a choice all of them are sold.`, link: { kind: "startup", startupId: st.id } });
+    out.push({ id: `list:${st.id}`, priority: "urgent", icon: "🔔", title: `${st.name} goes to the exchange`, text: `Sell your shares or keep some? ${w < 1 ? "Today is the day." : `You have ${w} week${w === 1 ? "" : "s"}.`} Without a choice all of them are sold.`, link: { kind: "startup", startupId: st.id } });
   }
 
   // ── Opportunities ──

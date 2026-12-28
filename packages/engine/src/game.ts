@@ -48,6 +48,7 @@ import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
 import { tickRich } from "./richlist";
+import { stageShows } from "./shows";
 import { applyMogul } from "./moguls";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
@@ -1166,6 +1167,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickGoals(state, (t, tone) => news(t, tone));
   tickParty(state, news);
   tickRich(state, news);
+  stageShows(state, news);
 
   const cities = [...new Set([...state.cities, ...Object.values(state.shops).map((s) => s.city)])];
   tickEconomy(state, rng.economy);

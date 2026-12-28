@@ -26,6 +26,7 @@ import { EventPopup } from "../components/EventPopup";
 import { SettingsSheet } from "../components/SettingsSheet";
 import { NetWorthSheet } from "../components/NetWorthSheet";
 import { RichSheet } from "../components/RichSheet";
+import { Moment } from "../components/Moment";
 import { Party } from "../components/Party";
 import { AgendaSheet, MeetingSheet } from "../components/BoardSheets";
 import { OutcomeSheet } from "../components/OutcomeSheet";
@@ -82,6 +83,7 @@ export function GameShell() {
       {showEvents && <EventPopup />}
       {!showEvents && showReport && <WeekReportSheet />}
       {game.party && !covered && !sheet && !game.gameOver && <Party />}
+      {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !game.gameOver && <Moment />}
       <Toast />
     </div>
   );

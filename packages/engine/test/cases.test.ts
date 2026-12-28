@@ -94,7 +94,7 @@ describe("suing someone", () => {
   });
 
   it("the lawyer does not advise to sue a guest when the lost sales cost more than you can win", () => {
-    const s = fresh(), x = wronged(s, "fake_story", { strength: 0.8, award: 6_000_00 });
+    const s = fresh(), x = wronged(s, "fake_story", { strength: 1, award: 6_000_00 });
     expect(turnValue(s, x, { t: "guests", pct: -4, weeks: 6 })).toBeLessThan(0);
     expect(adviseCase(s, x)).toBe("sue");
     for (const c of Object.values(s.shops)) for (const h of c.history) h.revenueNet *= 20;
@@ -137,7 +137,7 @@ describe("suing someone", () => {
   });
 
   it("a win against a rival really hurts the rival", () => {
-    const s = fresh(), x = wronged(s, "stolen_site", { id: "corner", strength: 2, courtWeeks: 2, status: "court", dueWeek: s.week });
+    const s = fresh(), x = wronged(s, "stolen_site", { id: "corner", strength: 2, courtWeeks: 2, status: "court", dueWeek: s.week, asked: s.week - 1 });
     const stores = (g: GameState) => g.rivalChains![x.rivalId!]!.stores.filter((st) => st.city === x.city).length;
     // The same week without the case, because the chain may open or close a café by itself.
     const without = structuredClone(s);

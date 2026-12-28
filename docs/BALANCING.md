@@ -432,3 +432,22 @@ The lab alone, from a slightly older save, five years, six seeds, profit a week 
 - Four smaller labs from other saves, three years, six seeds, nothing done: the first two years come out within $6M a week of before. In the third year two of them earned about the same, and the two that were nearly first earned 26% and 43% less.
 - A first version followed your lead too closely. Every step you made was undone by theirs, so working for it did not pay at all.
 - Not looked into: more than five years, and a player who also builds more chips along the way.
+
+## v0.61.0 — Six big moments, and lawyers who want their part
+
+Three saves of big groups, 60 to 90 weeks, one to two seeds each, answers picked at random unless it says otherwise. "A good week" is what the whole group earns in a normal week.
+
+| Save | A good week | Moments | Of which calls | Calls, all together | Fixed amount for lawyers | Big cases |
+|---|---|---|---|---|---|---|
+| Big group, seed 7 | $598M | 12 in 90 weeks | 9 | −$341M | $53M | got $335M, paid $150M; $130M for cases against you |
+| The same, seed 8, always the first answer | $700M | 8 in 60 weeks | 6 | −$474M | $35M | got $554M, paid $241M; $176M against you |
+| Middle, seed 7 | $85M | 12 in 90 weeks | 7 | −$19M | $5M | none for you; $28M against you |
+| Middle, seed 9, nobody ever answers | $69M | 10 in 75 weeks | 7 | not split out | $4M | $5M paid; $21M against you |
+| Another big one, seed 7 | $389M | 13 in 90 weeks | 9 | −$21M | $38M | got $355M, paid $154M; $153M against you |
+
+- One moment in seven to eight weeks, so about one in two months.
+- Calls cost up to about 1% of the profit of the same weeks. They are a story with a price, not a way to earn.
+- From a big win the lawyers keep about 40% to 45%: 30% of the sum, and the weeks in court. Before, the same firm cost $3,500 a week and 0.4% of the sum for every week in court.
+- One small café in the golden run, two years, nobody answers: about $1,500 less than before.
+- A first version had 33 moments in 150 weeks, nine of them bells. That is why there is a gap between all of them now, not only between two of one kind.
+- Not looked into: a group that grows from small to big with the new prices, and more than two years.

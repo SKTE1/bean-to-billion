@@ -31,6 +31,8 @@ function announced(rule?: number) {
     s.week++;
   }
   expect(s.startups[id]!.listing).toBeTruthy();
+  // A bell rang not long ago, so this one goes without the big moment (see shows.test.ts) and nobody calls.
+  s.shows = { last: s.week, other: s.week, call: s.week + 99, seen: { bell: s.week }, calls: [], covers: [] };
   return { s, id };
 }
 const until = (s: GameState, id: string) => { for (let i = 0; i < LISTING_WEEKS; i++) s = resolveWeek(s, []).state; expect(s.startups[id]!.status).toBe("listed"); return s; };

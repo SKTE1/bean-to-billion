@@ -534,6 +534,19 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.61.0 — Six big moments, and lawyers who want their part
+
+- **Why the moments:** winning a cup with a club was the one time the game stopped and gave you something to look at. The player asked for more of that, also outside sports.
+- **Six of them (`shows.ts`, `Moment.tsx`):** somebody calls and you answer (20 calls, three answers each), the last word before a verdict, the bell on the exchange, a startup sold for many times your money, somebody you pass on the rich list, and the cover of a magazine that fits how you play.
+- **About once in two months, never exactly.** Seven to eleven weeks between two calls, at least fifteen between two of the others, and half a year or more before the same kind comes back. One thing at a time, and never in the first half year. The same call does not come back within 40 weeks, so a small company gets fewer of them instead of the same ones.
+- **You see at once what your answer did.** The chances stand on the button. Amounts are counted in weeks of what that company earns, so a call matters as much to one café as to a big group, and none can ruin you.
+- **Nothing has to be answered.** The cross puts it away; a button on the map brings it back that same week. After that it goes on without you: the phone gets its quiet answer, the judge rules, the shares are sold as you had planned.
+- **The verdict: a sum for sure, or the judge.** The last offer is three quarters of what the case is worth on paper, or anything up to a little more, so neither choice is always right. Cases that the insurance pays have nothing to choose and stay away.
+- **The bell delays a listing by one week**, only when your part of it matters. The price moves on the first day before you choose, so waiting is a real risk.
+- **Lawyers: a fixed amount that grows with your sales, and a part of every win or settlement** (20% for a firm, 30% for a top firm). They cost $3,500 a week whatever they won, also for a group that sells for hundreds of millions. No lawyers means paying by the hour, dear in court, but all you win is yours.
+- **The firm that starts a case finishes it**, for its price and with its odds. Otherwise you would send them away the week before the money comes.
+- **Big cases, about one in 30 to 52 weeks** and as often against you as for you, from a group that earns $300K a week. They are about half to one and a half weeks of the whole group. Small claims stayed the same, but they no longer meant anything to a big company.
+
 ## v0.60.0 — Labs that fight back, and all your debts on one page
 
 - **Why:** a player with the best AI lab stayed first for good, without doing anything: more than three quarters of the market after four years. The other labs moved up a little by chance, and that was all.
