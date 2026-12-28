@@ -49,6 +49,7 @@ import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
 import { tickRich } from "./richlist";
 import { stageShows } from "./shows";
+import { okAvatar } from "./avatar";
 import { applyMogul } from "./moguls";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
@@ -115,6 +116,7 @@ export function newGame(opts: NewGameOptions): GameState {
     startCity: opts.startCity,
     cities: [opts.startCity],
     playerName: opts.playerName,
+    ...(okAvatar(opts.avatar) ? { avatar: opts.avatar } : {}),
     companyName: opts.companyName,
     holdingId,
     mainCompanyId,
@@ -960,6 +962,18 @@ const PNL_LABELS: [Account, string][] = [
   ["corporate_tax", "Corporate tax"],
 ];
 
+/** The lines of one company. With its icon: in the words of its trade. */
+const linesOf = (p: Partial<Record<Account, Cents>>, icon?: string): ReportLine[] => PNL_LABELS.filter(([a]) => (p[a] ?? 0) !== 0).map(([a, label]) => ({ label: (icon && TRADE[icon]?.[a]) || label, amount: -(p[a] ?? 0) }));
+const TRADE: Record<string, Partial<Record<Account, string>>> = {
+  "🍽️": { utilities: "Energy" }, "☕": { utilities: "Energy" },
+  "🏢": { revenue: "Rent and tickets", cogs: "Souvenirs and drinks", utilities: "Running the buildings", fees: "Paid to the city", depreciation: "Wear of the buildings" },
+  "🏨": { revenue: "Rooms and more", cogs: "Breakfast and laundry", utilities: "Running the hotels", fees: "Booking sites and fees", depreciation: "Wear of the hotels" },
+  "🤖": { cogs: "Making your own chips", rent: "Rented chips", utilities: "Power", depreciation: "Chips and halls wearing out", fees: "App, deals and research" },
+  "🛍️": { cogs: "Goods for the shelves", utilities: "Light and cooling" },
+  "🏟️": { revenue: "Tickets, TV and shirts", other_income: "Prizes and transfers", wages: "Players and staff", rent: "Stadiums", utilities: "Stadium energy", marketing: "Youth teams" },
+  "🏛️": { other_income: "Shares, funds and deals", wages: "Chiefs and office teams", utilities: "Insurance for the whole group", fees: "Lawyers and deals", rent: "Office rent" },
+};
+
 /** Pure: never mutates the input state. */
 export function resolveWeek(prev: GameState, decisions: Decision[]): { state: GameState; report: WeekReport } {
   const state: GameState = copyState(prev);
@@ -1051,29 +1065,32 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runCoo(state, company, (t, tone) => news(t, tone));
   runChro(state, company, (t, tone) => news(t, tone));
 
-  payOffice(state, company, weekPnl);
-  payGrowthOfficer(state, company, weekPnl);
-  payExecutives(state, company, weekPnl);
-  runFeatures(state, { pnlFor, say: news });
+  // The first company pays for the whole group as well: the chiefs, the insurance, the lawyers, its own loans. The report shows that apart from the cafés.
+  const hqPnl: Partial<Record<Account, Cents>> = {};
+  const forAll = (run: () => void) => { const was = { ...weekPnl }; run(); for (const k of Object.keys(weekPnl) as Account[]) { const d = (weekPnl[k] ?? 0) - (was[k] ?? 0); if (d) hqPnl[k] = (hqPnl[k] ?? 0) + d; } };
+  forAll(() => {
+    payOffice(state, company, weekPnl);
+    payGrowthOfficer(state, company, weekPnl);
+    payExecutives(state, company, weekPnl);
+    runFeatures(state, { pnlFor, say: news });
+  });
   settleGroup(state);
   updateCreditLine(state);
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
-    serviceLoans(e, pnlFor(e));
-    serviceCreditLine(state, e, pnlFor(e));
+    forAll(() => { serviceLoans(e, pnlFor(e)); serviceCreditLine(state, e, pnlFor(e)); });
   }
   // Loan payments can empty one company while the others have money: no overdraft interest for that.
   settleGroup(state);
   cfoCovers(state, company, (t, tone) => news(t, tone));
   settleGroup(state);
-  for (const e of Object.values(state.entities)) if (e.kind === "company") chargeOverdraft(e, pnlFor(e));
+  forAll(() => { for (const e of Object.values(state.entities)) if (e.kind === "company") chargeOverdraft(e, pnlFor(e)); });
   runRoastery(state, company, weekPnl, news);
   runFarms(state, company, weekPnl, (t, tone) => news(t, tone));
   tickResearch(state, company, weekPnl, (t, tone) => news(t, tone));
   tickFarmMarket(state);
-  payPremiums(state, weekPnl);
-  runLegal(state, weekPnl, (t, tone, x) => news(t, tone, x));
+  forAll(() => { payPremiums(state, weekPnl); runLegal(state, weekPnl, (t, tone, x) => news(t, tone, x)); });
   runCases(state, (t, tone, x) => news(t, tone, x));
   runCfo(state, company, (t, tone) => news(t, tone));
 
@@ -1201,9 +1218,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   state.boardResults = [];
   state.week += 1;
 
-  const pnl: ReportLine[] = PNL_LABELS
-    .filter(([a]) => (weekPnl[a] ?? 0) !== 0)
-    .map(([a, label]) => ({ label, amount: -(weekPnl[a] ?? 0) }));
+  const pnl = linesOf(weekPnl);
   const subs = [
     { e: state.dining ? state.entities[state.dining.companyId] : undefined, pnl: diningPnl, start: diningCashStart, icon: "🍽️" },
     { e: state.property ? state.entities[state.property.companyId] : undefined, pnl: propPnl, start: propCashStart, icon: "🏢" },
@@ -1217,6 +1232,10 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     // Rent your own cafés and restaurants pay your property company cancels out inside the group.
     const all = (a: Account) => (weekPnl[a] ?? 0) + subs.reduce((t, x) => t + (x.pnl[a] ?? 0), 0) + (a === "revenue" ? intraRent + aiLicense : a === "rent" ? -intraRent : a === "fees" ? -aiLicense : 0);
     const rev = (p: Partial<Record<Account, Cents>>) => -((p.revenue ?? 0) + (p.other_income ?? 0));
+    // The tax of the first company goes by what each half of it earned.
+    const before = preTaxProfitOf(weekPnl), hqBefore = preTaxProfitOf(hqPnl), tax = weekPnl.corporate_tax ?? 0, hqTax = before ? Math.round(tax * (hqBefore / before)) : 0;
+    if (hqTax) hqPnl.corporate_tax = hqTax;
+    const cafes = Object.fromEntries((Object.keys(weekPnl) as Account[]).map((k) => [k, (weekPnl[k] ?? 0) - (hqPnl[k] ?? 0)])) as Partial<Record<Account, Cents>>;
     group = {
       revenue: rev(weekPnl) + subs.reduce((t, x) => t + rev(x.pnl), 0) - intraRent - aiLicense,
       netProfit: profitOf(weekPnl) + subs.reduce((t, x) => t + profitOf(x.pnl), 0),
@@ -1224,9 +1243,11 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       cashEnd: company.ledger.cash + subs.reduce((t, x) => t + x.e.ledger.cash, 0),
       pnl: PNL_LABELS.filter(([a]) => all(a) !== 0).map(([a, label]) => ({ label, amount: -all(a) })),
       parts: [
-        { name: company.name, icon: "☕", revenue: rev(weekPnl), netProfit: profitOf(weekPnl), cashChange: company.ledger.cash - cashStart },
-        ...subs.map((x) => ({ name: x.e.name, icon: x.icon, revenue: rev(x.pnl), netProfit: profitOf(x.pnl), cashChange: x.e.ledger.cash - x.start })),
+        { name: company.name, icon: "☕", revenue: rev(cafes), netProfit: profitOf(cafes), cashChange: company.ledger.cash - cashStart, pnl: linesOf(cafes, "☕") },
+        ...subs.map((x) => ({ name: x.e.name, icon: x.icon, revenue: rev(x.pnl), netProfit: profitOf(x.pnl), cashChange: x.e.ledger.cash - x.start, pnl: linesOf(x.pnl, x.icon) })),
+        ...(Object.values(hqPnl).some(Boolean) ? [{ name: "Head office", icon: "🏛️", revenue: rev(hqPnl), netProfit: profitOf(hqPnl), cashChange: 0, pnl: linesOf(hqPnl, "🏛️") }] : []),
       ],
+      ...(intraRent + aiLicense ? { between: intraRent + aiLicense } : {}),
       cashFlow: cashBridge(prev, [company, ...subs.map((x) => x.e)], profitOf(weekPnl) + subs.reduce((t, x) => t + profitOf(x.pnl), 0), state.money?.came),
     };
   }
@@ -1249,9 +1270,9 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       warnings,
   };
   report.digest = weekDigest(prev, state, report);
-  state.digestMemo = { week: reportWeek, lines: digestLines(report) };
+  state.digestMemo = { week: reportWeek, lines: digestLines(report), ...(group ? { parts: group.parts.map((p) => ({ icon: p.icon, net: p.netProfit, lines: p.pnl ?? [] })) } : {}) };
   const whole = group ?? report;
-  closeMoneyWeek(state, { week: reportWeek, mid, revenue: whole.revenue ?? 0, profit: whole.netProfit, pnl: whole.pnl, flow: cashBridge(books, [company, ...subs.map((x) => x.e)], whole.netProfit, state.money?.came) });
+  closeMoneyWeek(state, { week: reportWeek, mid, revenue: whole.revenue ?? 0, profit: whole.netProfit, pnl: whole.pnl, ...(group ? { parts: group.parts.map(({ name, icon, revenue, netProfit }) => ({ name, icon, revenue, netProfit })), ...(group.between ? { between: group.between } : {}) } : {}), flow: cashBridge(books, [company, ...subs.map((x) => x.e)], whole.netProfit, state.money?.came) });
   return { state, report };
 }
 

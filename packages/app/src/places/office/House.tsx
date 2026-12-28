@@ -2,7 +2,7 @@ import { useState } from "react";
 import { TowerLobby, TowerRoof } from "../../components/OfficeParts";
 import { useApp, type Department } from "../../store";
 import { Icon } from "../../ui/Icon";
-import { Portrait } from "../../ui/Portrait";
+import { You } from "../../ui/You";
 import { RoomArt } from "./RoomArt";
 import { floorsOf, isSmall, SMALL_FLOORS, type Floor } from "./rooms";
 
@@ -25,7 +25,7 @@ export function House() {
           <div key={f.id} className={`tower-floor ${on ? "open" : ""}`}>
             <button onClick={() => tap(f)} aria-expanded={only ? undefined : on}>
               <RoomArt rooms={f.rooms} />
-              {f.id === "desk" && <Portrait name={game.playerName || "You"} role="player" size={50} />}
+              {f.id === "desk" && <You size={50} />}
               <span className="tower-tag"><b>{f.name}</b><small>{f.line}</small><Wait n={f.waits} /><Icon name="next" size={18} /></span>
             </button>
             {on && !only && <div className={`house-rooms n${f.rooms.length}`}>{f.rooms.map((r) => (

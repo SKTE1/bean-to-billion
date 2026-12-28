@@ -34,9 +34,11 @@ import { ExchangePlace, ListedPlace } from "../places/ExchangePlace";
 import { SkipConfirm } from "../components/SkipConfirm";
 import { usdShort } from "../lib/format";
 import { useTheme } from "../lib/settings";
+import { AvatarEditor } from "../components/AvatarEditor";
+import { Duel } from "../components/Duel";
 import { groupCash, signed } from "../map/text";
 import { Icon } from "../ui/Icon";
-import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
 import { ShopPlace } from "../places/ShopPlace";
 import { OfficePlace } from "../places/OfficePlace";
 import { BankPlace } from "../places/BankPlace";
@@ -60,6 +62,7 @@ export function GameShell() {
   const showReport = useApp((s) => s.showWeekReport);
   const showEvents = useApp((s) => s.showEvents);
   const menuOpen = useApp((s) => s.menuOpen);
+  const face = useApp((s) => s.face), setFace = useApp((s) => s.setFace), act = useApp((s) => s.act);
   const citySheet = useApp((s) => s.citySheet);
   const sheet = useApp((s) => s.sheet);
   const viewCity = useApp((s) => s.viewCity) ?? game.startCity;
@@ -83,7 +86,9 @@ export function GameShell() {
       {showEvents && <EventPopup />}
       {!showEvents && showReport && <WeekReportSheet />}
       {game.party && !covered && !sheet && !game.gameOver && <Party />}
-      {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !game.gameOver && <Moment />}
+      {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !face && !game.gameOver && <Moment />}
+      <Duel ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
+      {face && <AvatarEditor name={game.playerName || "You"} from={game.avatar} onClose={() => setFace(false)} onDone={(look) => { act({ type: "setAvatar", look }); setFace(false); }} />}
       <Toast />
     </div>
   );
@@ -170,7 +175,7 @@ function TopBar() {
     <header className="hud-top">
       <div className="purse">
         <button className="purse-face" onClick={() => setSheet({ kind: "networth" })} aria-label={`${game.playerName}: your net worth`}>
-          <Portrait name={game.playerName || "You"} size={46} role="player" />
+          <You size={46} />
           {meetings > 0 && <i className="dot-badge">{meetings}</i>}
         </button>
         <button className="purse-cash" aria-label={`${usdShort(cash)}. See where your money came from`} onClick={() => setSheet({ kind: "money" })}>

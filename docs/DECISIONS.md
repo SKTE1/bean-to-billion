@@ -534,6 +534,19 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.62.0 — Finals you play, a stage, a ribbon, your year, and your own face
+
+- **Why:** the moments of 0.61.0 were liked, and the player asked for all five ideas that were left. Each of them is kept for the biggest things only. A popup for every hotel would soon be a popup nobody reads.
+- **The final is yours (`bigmatch.ts`).** You see the first half, hear what the bench saw, and say what the team does after the break. Every plan has nights on which it is right: "everybody forward" helps against tired legs and hurts against a team that waits for it. Saying nothing wins as often as before, the right answer adds five to eight points in a hundred. What you saw is what the season writes down. Only for a cup of the continent, one-match play-off finals and national cups that are not decided beforehand, one at a time.
+- **A new model on a stage (`stage.ts`), only when it is a real step.** A film is safe and small, a live demo is bigger, questions from the audience are the biggest and the most likely to go wrong. How good the model is decides the odds.
+- **A ribbon for your biggest hotel, building, stadium or AI campus.** You, a child from the street, or a star who costs money and sometimes doesn't turn up. At least three quarters of the size of your biggest one, and it has to cost something the group can feel.
+- **Your year (`yearbook.ts`)** at New Year: a name for the year, a normal week in it, what your company is made of, what people remember, and one wish out of three for the next year. The wishes are made from where you stand now, so they are never done already. Reaching one gives a little fame and a place in the trophy room.
+- **The trophy room (`trophies.ts`)** is a floor in the head office. It also finds the cups, monuments, rivals and milestones from before it existed. A club you sold keeps its own cups.
+- **Your own face (`avatar.ts`, `AvatarEditor.tsx`).** Hair, face, beard, clothes and what is behind you, chosen at the start. In this version also in Settings, because running games never had the choice. It is seen wherever you are: the map, the office, the board, a duel, the stage.
+- **A rival's challenge opens the week (`Duel.tsx`).** It used to be a line on the desk that was easy to miss. The cross puts it away as a button on the map, and it comes back in the last week you can answer. In a week with another big moment it waits on the map: one is enough. How often rivals come has not changed.
+- **The week report counts per company.** The lines were still those of one café (ingredients, spoilage, rent), so a group with seven businesses could not see where its money came from. Now: sales, costs and what is left for every company, a tap for its own lines, and "What changed most" by company. Lawyers, insurance, chiefs and loans for the whole group stand apart as "Head office", because they made the cafés look like a loss. What companies pay each other is taken out once, below the list.
+- **Not done on purpose:** a face for who has not chosen one yet stays open for the next version, where the choice goes back to the start of a game.
+
 ## v0.61.0 — Six big moments, and lawyers who want their part
 
 - **Why the moments:** winning a cup with a club was the one time the game stopped and gave you something to look at. The player asked for more of that, also outside sports.

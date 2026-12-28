@@ -451,3 +451,18 @@ Three saves of big groups, 60 to 90 weeks, one to two seeds each, answers picked
 - One small café in the golden run, two years, nobody answers: about $1,500 less than before.
 - A first version had 33 moments in 150 weeks, nine of them bells. That is why there is a gap between all of them now, not only between two of one kind.
 - Not looked into: a group that grows from small to big with the new prices, and more than two years.
+
+## v0.62.0 — Five new moments
+
+Two saves of big groups, 40 weeks, four seeds each, with this version and with 0.61.0. Answers picked at random. "Worth" is what the main company is worth at the end, "a good week" the average of the last 13 weeks.
+
+| Save | Worth, 0.61.0 | Worth, now | A good week, 0.61.0 | A good week, now |
+|---|---|---|---|---|
+| Big group | $224.3B | $226.6B | $354M | $358M |
+| Middle | $31.2B | $31.2B | $62.5M | $62.9M |
+
+- The difference is about 1%. The four seeds of the big group lie between $196B and $248B, so this says that nothing broke, not that the moments are worth 1%.
+- The same runs had 5 to 8 moments in 40 weeks, against 3 to 6 before: one in about six weeks. The big group once saw the longer run of 112 weeks: 2 or 3 finals, 2 launches, 2 years.
+- A challenge of a rival came 8 to 11 times in 100 weeks in three saves, as often as before. Only the popup is new.
+- Finals, 700 per case: two equal teams, nothing said, 42% to 58% won; a team that is 8 points better 64% to 80%. The test keeps it there.
+- Not looked into: small companies over many years, and a player who always gives the best answer.

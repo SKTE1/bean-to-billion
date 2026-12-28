@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { CITIES, CITY_ORDER, type CityDef, type CityId } from "@b2b/engine";
+import { CITIES, CITY_ORDER, type Avatar, type CityDef, type CityId } from "@b2b/engine";
 import { useApp } from "../store";
 import { Art } from "../ui/Art";
 import { Icon, IconTile } from "../ui/Icon";
-import { Portrait } from "../ui/Portrait";
+import { AvatarEditor } from "../components/AvatarEditor";
+import { avatarFor, Portrait } from "../ui/Portrait";
 
 const LEVEL = ["", "Easy start", "Moderate", "Challenging", "Hard", "Brutal"];
 
@@ -29,7 +30,7 @@ function traitsOf(c: CityDef) {
 export function NewGameScreen() {
   const go = useApp((s) => s.go), start = useApp((s) => s.start);
   const [city, setCity] = useState<CityId>("lisbon");
-  const [companyName, setCompanyName] = useState("Bean & Co."), [playerName, setPlayerName] = useState("");
+  const [companyName, setCompanyName] = useState("Bean & Co."), [playerName, setPlayerName] = useState(""), [look, setLook] = useState<Avatar>(), [mirror, setMirror] = useState(false), me = playerName.trim() || "Founder";
   const reel = useRef<HTMLDivElement>(null), rest = useRef(0);
   useEffect(() => () => clearTimeout(rest.current), []);
 
@@ -72,15 +73,16 @@ export function NewGameScreen() {
           </div>
           <h3>And who are you?</h3>
           <div className="ng-you">
-            <Portrait name={playerName.trim() || "Founder"} role="player" size={72} />
+            <button className="av-you" onClick={() => setMirror(true)} aria-label="Choose how you look"><Portrait name={me} role="player" size={84} look={look ?? avatarFor(me)} /><i><Icon name="edit" size={16} /></i></button>
             <label className="field"><span>Your name</span><input value={playerName} maxLength={24} placeholder="Founder" autoComplete="off" onChange={(e) => setPlayerName(e.target.value)} /></label>
           </div>
           <label className="field"><span>Name of your company</span><input value={companyName} maxLength={28} placeholder="Bean & Co." autoComplete="off" onChange={(e) => setCompanyName(e.target.value)} /></label>
         </section>
       </div>
       <footer className="ng-foot">
-        <button className="btn primary" onClick={() => start({ city, companyName: companyName.trim() || "Bean & Co.", playerName: playerName.trim() || "Founder" })}>Start in {c.name}</button>
+        <button className="btn primary" onClick={() => start({ city, companyName: companyName.trim() || "Bean & Co.", playerName: me, avatar: look ?? avatarFor(me) })}>Start in {c.name}</button>
       </footer>
+      {mirror && <AvatarEditor name={me} from={look} onClose={() => setMirror(false)} onDone={(x) => { setLook(x); setMirror(false); }} />}
     </main>
   );
 }

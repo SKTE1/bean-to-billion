@@ -3,7 +3,7 @@ import { PARTY_MARKS, partnerCafes, rankOn, richList, netWorth, type GameState }
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
 import { Icon } from "../ui/Icon";
-import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
 import { plural } from "../places/office/parts";
 import { Confetti } from "./Confetti";
 
@@ -37,7 +37,7 @@ export function Party() {
     <div className={`party ${big ? "big" : ""}`} role="dialog" aria-modal="true" aria-label={`You are worth ${t.big}`} onClick={big ? undefined : done}>
       <Confetti count={big ? 70 : 36} over={big ? 3 : 0.9} />
       <div ref={card} tabIndex={-1} className="party-card" onClick={(e) => e.stopPropagation()}>
-        <span className="party-face"><Portrait name={game.playerName || "You"} role="player" size={big ? 104 : 78} /><i><Icon name={big ? "crown" : "trophy"} size={big ? 30 : 23} /></i></span>
+        <span className="party-face"><You size={big ? 104 : 78} /><i><Icon name={big ? "crown" : "trophy"} size={big ? 30 : 23} /></i></span>
         <small>{game.playerName ? `${game.playerName}, you are worth` : "You are worth"}</small>
         <h2>{t.big}</h2>
         <p>{t.line}</p>

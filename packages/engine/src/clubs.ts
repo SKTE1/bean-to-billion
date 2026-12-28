@@ -9,6 +9,9 @@ import { MAX_SQUAD, NORMAL, SETTLE, SHAPES, STAR, STEEP, bestShape, billFor, lev
 import { gapOf } from "./economy";
 import { groupMoney, managersPay } from "./groupCash";
 import { payTaxNow } from "./finance";
+import { finishNight } from "./bigmatch";
+import { cutRibbon } from "./stage";
+import { remember } from "./trophies";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
@@ -74,6 +77,7 @@ export interface Club {
   works?: { what: ClubWorks; weeksLeft: number };
   season?: Season; /** The season before this one, with all its finals. */ past?: Past; titles: { week: number; name: string }[];
   history: ClubWeek[]; districtId: string; lot?: string;
+  /** The final of this week, when you played it yourself. */ tonight?: import("./bigmatch").Tonight;
 }
 export interface SportGroup { companyId: string; founded: number; /** Money of the group goes into stadiums, academies and training grounds too, where a chair may build. */ helps?: boolean }
 
@@ -431,7 +435,7 @@ function letGo(s: GameState, e: Entity, c: Club, id: string, say: Say, by?: stri
 /** Prize money, straight to the club. */
 const prize = (e: Entity, part: number, c: Club, pnl: Pnl): Cents => { const x = cents(cupYear(c) * part); if (x > 0) post(e, [["cash", x], ["other_income", -x]], pnl); return x; };
 function title(s: GameState, c: Club, name: string, fans: number, brand: number): void {
-  c.titles.push({ week: s.week, name }); c.fans = clamp(c.fans + fans, 0, 0.97);
+  c.titles.push({ week: s.week, name }); remember(s, { kind: "cup", head: name, sub: c.name, club: c.name, color: c.color, sport: c.sport, ...(brand >= 0.06 ? { big: true } : {}) }); c.fans = clamp(c.fans + fans, 0, 0.97);
   if (s.brand[c.city] !== undefined) s.brand[c.city] = Math.min(0.95, Math.round((s.brand[c.city]! + brand) * 1000) / 1000);
 }
 /** What happened in the play-offs this week. Who wins the final is the champion: that news comes with the end of the season. */
@@ -580,12 +584,13 @@ export function runClubs(s: GameState, say: Say): Pnl {
   }
   const ended: Record<string, string[]> = {}, move = () => { if (seasonWeek({ sport: "football" }, s.week) === SPORTS.football.weeks - 1) for (const L of Object.values(LEAGUES)) if (L.div === 1) upAndDown(s, L.id, ended, say); };
   if (!e || e.bankrupt) { move(); return pnl; }
+  finishNight(s);
   for (const c of myClubs(s)) {
     const p: Pnl = {}, S = SPORTS[c.sport], w = seasonWeek(c, s.week), r = Rng.fromSeed(s.seed, `luck:${c.id}:${s.week}`);
     if (!c.squad) takeSquad(s, c);
     if (c.chair) expense(e, "wages", c.chair.salaryWeek, p);
     if (s.week % 4 === 0) chairWorks(s, e, c, say);
-    if (c.works && (c.works.weeksLeft -= 1) <= 0) { if (c.works.what === "seats") { c.seats = nextSeats(c); say(`🎉 The bigger stadium of ${c.name} is open: ${c.seats.toLocaleString("en-US")} seats.`, "good"); } else if (c.works.what === "ground") { c.ground = (c.ground ?? 0) + 1; say(`🎉 The new training ground of ${c.name} is open.`, "good"); } else { c.academy++; say(`🎉 The new academy of ${c.name} is open.`, "good"); } delete c.works; }
+    if (c.works && (c.works.weeksLeft -= 1) <= 0) { if (c.works.what === "seats") { const cost = buildCost(c, "seats"); c.seats = nextSeats(c); cutRibbon(s, { what: "stadium", id: c.id, name: `${c.name} stadium`, city: c.city, size: c.seats, line: `${c.seats.toLocaleString("en-US")} seats`, cost, best: Math.max(0, ...myClubs(s).map((x) => (x.id === c.id ? 0 : x.seats))), companyId: e.id, look: { kind: "office", floors: 1, level: 1, extras: [], color: c.color, sport: c.sport } }); say(`🎉 The bigger stadium of ${c.name} is open: ${c.seats.toLocaleString("en-US")} seats.`, "good"); } else if (c.works.what === "ground") { c.ground = (c.ground ?? 0) + 1; say(`🎉 The new training ground of ${c.name} is open.`, "good"); } else { c.academy++; say(`🎉 The new academy of ${c.name} is open.`, "good"); } delete c.works; }
     if (w === 0 || (w !== null && !c.season)) newSeason(s, c);
     if (w !== null) for (const x of c.squad!) if ((x.hurt ?? 0) <= s.week && r.chance(0.006 * (1 - FEWER_HURT * (c.ground ?? 0)))) { x.hurt = s.week + r.int(3, 14); if (x.lvl >= STAR) say(`🤕 ${x.name} of ${c.name} is hurt: out for ${x.hurt - s.week} weeks.`, "bad"); }
     // Tickets come in during the season, half of them on season cards; the rest is spread over the year.

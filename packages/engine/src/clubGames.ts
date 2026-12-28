@@ -14,7 +14,7 @@ export interface Row { name: string; won: number; drawn: number; lost: number; f
 /** A cup you are in: the round you play next, or where it ended. */
 export interface CupRun { round: number; out?: boolean; won?: boolean; games: Match[] }
 export interface EuroRun extends CupRun { /** 1 is the cup of the champions, 2 the one for who came behind them. */ tier: 1 | 2; /** You and three others; the best two go on. */ group: (Row & { rating: number })[] }
-export interface Season { no: number; rows: Row[]; last: Match[]; cup?: CupRun; euro?: EuroRun; playOffs?: PlayOffs }
+export interface Season { no: number; rows: Row[]; last: Match[]; cup?: CupRun; euro?: EuroRun; playOffs?: PlayOffs; /** Finals you saw on the big screen. */ watched?: ("cup" | "euro" | "playoffs")[] }
 /** The season that ended: kept until the next one has ended, so that you can look back at every final. */
 export interface Past extends Season { /** Its last week. */ week: number; league: string; place: number; champion: string; /** How far it came in the play-offs. */ reach?: string }
 
@@ -184,8 +184,48 @@ function knock(c: Club, r: Rng, gap: number, vs: string, home: boolean, week: nu
 function playOffs(s: GameState, c: Club, x: Season, w: number, week: number, levels = levelsOf(s, c, x.no)): PlayOffEvent[] {
   const L = leagueOf(c), k = w - leagueWeeks(c);
   if (!L.playOffs || k < 0) return [];
-  return playOffWeek(L, (x.playOffs ??= { rounds: [] }), order(x.rows), k, c.name, (h, a, key, neutral) => game(c.sport, rng(s, c, x.no, `po:${key}`), (levels.get(h) ?? 62) - (levels.get(a) ?? 62) + (neutral ? 0 : EDGE)),
+  const t = c.tonight?.week === s.week && c.tonight.comp === "playoffs" ? c.tonight : undefined;
+  if (t) { delete c.tonight; (x.watched ??= []).push("playoffs"); }
+  return playOffWeek(L, (x.playOffs ??= { rounds: [] }), order(x.rows), k, c.name, (h, a, key, neutral) => t && neutral && (h === c.name || a === c.name) ? (h === c.name ? [t.us, t.them] : [t.them, t.us]) : game(c.sport, rng(s, c, x.no, `po:${key}`), (levels.get(h) ?? 62) - (levels.get(a) ?? 62) + (neutral ? 0 : EDGE)),
     (h, a, x1, x2, label) => { const home = h === c.name; x.last = [...x.last, { week, vs: home ? a : h, home, us: home ? x1 : x2, them: home ? x2 : x1, comp: "playoffs" as const, round: label }].slice(-8); });
+}
+
+/** Whom a club meets in a round of the national cup: the same draw every time you ask. */
+function cupFoe(s: GameState, c: Club, x: Season, at: number) {
+  const r = rng(s, c, x.no, `cup:${at}`), all = inCup(s, c, x.no), n = all.length, [lo, hi] = CUP_DRAW[at]!, foe = r.pick(all.slice(Math.floor(n * lo), Math.ceil(n * hi)));
+  return { r, foe, home: at < 4 && r.chance(0.5) };
+}
+/** And in a knock-out round of the cup between countries, when it is no other club of yours. */
+function euroFoe(s: GameState, c: Club, eu: EuroRun, no: number, late: number) {
+  const r = rng(s, c, no, `euro:${late}`), met = new Set([...eu.games.map((m) => m.vs), ...notFree(s, c, eu, no)]), pool = abroad(c, eu.tier).filter((t) => !met.has(t.name)), foe = winnerOfOther(s, c, eu, no, late) ?? r.pick(pool.slice(0, Math.max(5, 16 - 4 * late)));
+  return { r, foe, home: late < 3 && r.chance(0.5) };
+}
+/** A final that was played on the big screen already. */
+function playedTonight(s: GameState, c: Club, comp: "cup" | "euro"): (Match & { through: boolean }) | null {
+  const t = c.tonight;
+  if (t?.week !== s.week || t.comp !== comp) return null;
+  delete c.tonight; ((c.season!.watched) ??= []).push(comp);
+  return { week: s.week, vs: t.vs, home: false, us: t.us, them: t.them, comp, ...(t.pens !== undefined ? { pens: t.pens } : {}), through: t.pens ?? t.us > t.them };
+}
+/** One match for a cup, on neutral ground. */
+export interface BigNight { comp: "cup" | "euro" | "playoffs"; cup: string; vs: string; /** How much better your team is. */ gap: number; tier?: 1 | 2 }
+/** The final this club plays in so many weeks, when one match decides it and the other team is not yours too. */
+export function bigNight(s: GameState, c: Club, ahead: number): BigNight | null {
+  const x = c.season, w = seasonWeek(c, s.week + ahead), mine = (name: string) => clubs(s).some((o) => o.since !== undefined && o.name === name), L = leagueOf(c), T = topOf(c);
+  if (!x || !w || seasonNo(c, s.week + ahead) !== x.no) return null;
+  const eu = x.euro, last = EURO_ROUNDS.length - 1;
+  if (eu && !eu.out && !eu.won && eu.round === last && w === EURO_WEEKS[last] && !drawnFoe(s, c, eu, x.no, last)) { const { foe } = euroFoe(s, c, eu, x.no, last); return mine(foe.name) ? null : { comp: "euro", cup: CONTINENT[T.region!][eu.tier - 1]!, vs: foe.name, gap: abroadLevel(s, c) - foe.rating, tier: eu.tier }; }
+  if (x.cup && !x.cup.out && !x.cup.won && x.cup.round === 4 && w === CUP_WEEKS[4]) { const { foe } = cupFoe(s, c, x, 4); return mine(foe.name) ? null : { comp: "cup", cup: T.cup!, vs: foe.name, gap: strength(s, c) - foe.level }; }
+  const k = w - leagueWeeks(c), P = L.playOffs;
+  if (!P || k < 0) return null;
+  const { round } = roundAt(P, k), R = P.rounds[round];
+  if (round !== P.rounds.length - 1 || R?.best !== 1) return null;
+  // The round before it has to be played first: until then nobody knows who meets whom.
+  if (round > 0 && !x.playOffs?.rounds[round - 1]?.every((t) => winnerOf(t, P.rounds[round - 1]!.best))) return null;
+  let hit: BigNight | null = null;
+  const levels = levelsOf(s, c, x.no), of = (n: string) => levels.get(n) ?? 62;
+  playOffWeek(L, structuredClone(x.playOffs ?? { rounds: [] }), order(x.rows), k, c.name, (h, a) => { if (h === c.name || a === c.name) { const vs = h === c.name ? a : h; hit = { comp: "playoffs", cup: L.name, vs, gap: of(c.name) - of(vs) }; } return [1, 0]; }, () => {});
+  return hit && !mine((hit as BigNight).vs) ? hit : null;
 }
 
 export type GameEvent = { kind: "cup" | "euro"; what: "through" | "out" | "won" | "group"; round: string; vs?: string; match?: Match; place?: number; /** How many rounds were won before this one. */ step: number } | (PlayOffEvent & { kind: "playoffs" });
@@ -196,11 +236,10 @@ export function playWeek(s: GameState, c: Club, w: number): GameEvent[] {
   playOffs(s, c, x, w, s.week).forEach((ev) => out.push({ ...ev, kind: "playoffs" }));
   const cup = x.cup, at = CUP_WEEKS.indexOf(w);
   if (cup && !cup.out && !cup.won && at === cup.round) {
-    const r = rng(s, c, x.no, `cup:${at}`), all = inCup(s, c, x.no), n = all.length, [lo, hi] = CUP_DRAW[at]!, foe = r.pick(all.slice(Math.floor(n * lo), Math.ceil(n * hi))), home = at < 4 && r.chance(0.5);
-    const m = knock(c, r, me - foe.level + (at === 4 ? 0 : home ? EDGE : -EDGE), foe.name, home, s.week, "cup"), { through, ...match } = m;
+    const { r, foe, home } = cupFoe(s, c, x, at), m = playedTonight(s, c, "cup") ?? knock(c, r, me - foe.level + (at === 4 ? 0 : home ? EDGE : -EDGE), foe.name, home, s.week, "cup"), { through, ...match } = m;
     cup.games.push(match); keep(match);
     if (!through) cup.out = true; else if (at === 4) cup.won = true; else cup.round++;
-    out.push({ kind: "cup", what: !through ? "out" : cup.won ? "won" : "through", round: CUP_ROUNDS[at]!, vs: foe.name, match, step: at });
+    out.push({ kind: "cup", what: !through ? "out" : cup.won ? "won" : "through", round: CUP_ROUNDS[at]!, vs: match.vs, match, step: at });
   }
   const eu = x.euro, day = GROUP_WEEKS.indexOf(w), late = EURO_WEEKS.indexOf(w), mine = abroadLevel(s, c);
   if (eu && day >= 0) {
@@ -220,8 +259,7 @@ export function playWeek(s: GameState, c: Club, w: number): GameEvent[] {
       goOn(eu, x, m, late);
       goOn(y.euro!, y, { ...m, vs: c.name, home: !home && late < 3, us: m.them, them: m.us, ...(m.pens !== undefined ? { pens: !m.pens } : {}) }, late);
     } else if (eu.games.length === GROUP_WEEKS.length + late) {
-      const r = rng(s, c, x.no, `euro:${late}`), met = new Set([...eu.games.map((m) => m.vs), ...notFree(s, c, eu, x.no)]), pool = abroad(c, eu.tier).filter((t) => !met.has(t.name)), foe = winnerOfOther(s, c, eu, x.no, late) ?? r.pick(pool.slice(0, Math.max(5, 16 - 4 * late))), home = late < 3 && r.chance(0.5);
-      const { through: _, ...match } = knock(c, r, mine - foe.rating + (late === 3 ? 0 : home ? 1 : -1), foe.name, home, s.week, "euro");
+      const { r, foe, home } = euroFoe(s, c, eu, x.no, late), { through: _, ...match } = playedTonight(s, c, "euro") ?? knock(c, r, mine - foe.rating + (late === 3 ? 0 : home ? 1 : -1), foe.name, home, s.week, "euro");
       goOn(eu, x, match, late);
     }
     const match = eu.games.at(-1)!;

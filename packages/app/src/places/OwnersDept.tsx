@@ -8,6 +8,7 @@ import { useApp } from "../store";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
 import { usd0, usdShort } from "../lib/format";
 import { change, Fold, KV, Locked, Section, weeks } from "./office/parts";
 
@@ -84,7 +85,7 @@ function Decide() {
   const game = useApp((s) => s.game)!, setSheet = useApp((s) => s.setSheet), co = game.entities[game.mainCompanyId]!, m = game.boards[co.id]?.meeting, log = game.boards[co.id]?.log ?? [];
   return (
     <div className={`card ${m ? "highlight" : ""}`}>
-      <div className="wr-row"><Portrait name={game.playerName || "You"} role="player" size={52} /><span className="wr-mid"><b>You decide alone</b><small>Dividends, prices, new cities, big hires and debt: each once every {OWNER_COOLDOWN} weeks. A board comes when you go public.</small></span></div>
+      <div className="wr-row"><You size={52} /><span className="wr-mid"><b>You decide alone</b><small>Dividends, prices, new cities, big hires and debt: each once every {OWNER_COOLDOWN} weeks. A board comes when you go public.</small></span></div>
       {m ? <button className="btn primary" onClick={() => setSheet({ kind: "meeting", companyId: co.id })}>Finish your decision ({m.decisions.length})</button> : <button className="btn primary" onClick={() => setSheet({ kind: "agenda", companyId: co.id })}>Make a decision</button>}
       {log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">Week {(l.week % 52) + 1}: {l.text}</p>)}
     </div>

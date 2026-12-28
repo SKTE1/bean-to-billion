@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Desk, Stander } from "../../components/OfficeParts";
 import type { Department } from "../../store";
 
-const TONE: Partial<Record<Department, string>> = { today: "gold", csuite: "violet", hr: "green", growth: "teal", rnd: "blue", market: "rose", chain: "accent", supply: "gold", marketing: "rose", finance: "blue", owners: "gold", floors: "teal", franchise: "accent" };
+const TONE: Partial<Record<Department, string>> = { today: "gold", csuite: "violet", hr: "green", growth: "teal", rnd: "blue", market: "rose", chain: "accent", supply: "gold", marketing: "rose", finance: "blue", owners: "gold", floors: "teal", trophies: "butter", franchise: "accent" };
 const WHITE = "#f4f1ea";
 
 const Window = ({ x, w = 30 }: { x: number; w?: number }) => <g><rect x={x} y={12} width={w} height={24} rx={2.500} fill="var(--of-sky)" /><path d={`M${x} ${36}v-7q${w / 4}-7 ${w / 2}-1t${w / 2}-2v10z`} fill="var(--of-sky2)" /><path d={`M${x + w / 2} 12v24`} stroke="var(--of-frame)" strokeWidth={1.600} /><rect x={x} y={12} width={w} height={24} rx={2.500} fill="none" stroke="var(--of-frame)" strokeWidth={2} /></g>;
@@ -25,6 +25,13 @@ function Inside({ id, n }: { id: Department; n: number }): ReactNode {
       <path d="M20 51h7v7h-7z" fill={WHITE} /><path d="M27 53c4 0 4 4 0 4" fill="none" stroke={WHITE} strokeWidth={1.500} /><path d="M22 48c-1.500-3 1.500-3 0-6M25.500 48c-1.500-3 1.500-3 0-6" fill="none" stroke="var(--of-frame)" strokeWidth={1.200} strokeLinecap="round" />
       <Plant x={-62} /><Plant x={146} />
       <path d="M62 74V50h34v24z" fill="var(--of-wood)" /><path d="M62 62h34" stroke="var(--of-wall)" strokeWidth={1.500} /><path d="M66 61V53M70 61v-7M74 61v-9M79 61v-6M84 61v-8M67 73v-8M72 73v-7M88 73v-8" stroke={c} strokeWidth={3} />
+    </>;
+    case "trophies": return <>
+      <path d="M-150 16h118v54h-118z" fill="var(--of-wood)" /><path d="M-146 20h110v21h-110zM-146 45h110v21h-110z" fill="color-mix(in srgb, var(--of-wood) 45%, #2a1712)" />
+      {Array.from({ length: Math.min(9, n) }, (_, i) => { const x = -134 + (i % 5) * 21.500, y = i < 5 ? 41 : 66; return <g key={i} transform={`translate(${x} ${y})`} fill={i % 4 === 2 ? "#d9dee6" : "#f3c452"}><path d="M-5-16H5v5c0 5-2 7-5 7s-5-2-5-7zM-1.500-5h3v3h-3zM-4.500-2.500h9V0h-9z" /></g>; })}
+      <Lamp x={0} />{[-14, 12, 38].map((x, i) => <g key={x}><path d={`M${x} 14h20v26H${x}z`} fill="var(--gold)" /><path d={`M${x + 2.500} 16.500h15v21h-15z`} fill={["var(--rose)", "var(--of-paper)", "var(--teal)"][i]} /><circle cx={x + 10} cy={25} r={3.600} fill={WHITE} opacity={.85} /></g>)}
+      <Stander x={-2} i={3} tone="accent" /><Plant x={78} />
+      <path d="M96 54h44v20H96z" fill="var(--of-wood)" /><path d="M92 50h52v5H92z" fill="var(--caramel)" /><path d="M108 28h20v7c0 8-4 11-10 11s-10-3-10-11zM115 46h6v4h-6z" fill="#f3c452" /><path d="M108 30h-5c0 6 2 9 6 10M128 30h5c0 6-2 9-6 10" fill="none" stroke="#c98a26" strokeWidth={2.200} />
     </>;
     case "csuite": return <><Lamp x={0} /><rect x={-20} y={13} width={40} height={16} rx={2} fill="var(--of-paper)" /><path d="M-15 24l8-5 8 3 12-6" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" />
       {[-36, -18, 0, 18, 36].map((x, i) => i < n ? <Sitter key={x} x={x} i={i + 2} tone={["blue", "green", "rose", "violet", "gold"][i]!} /> : <path key={x} d={`M${x - 5} 57V47q0-3 5-3t5 3v10z`} fill="var(--of-ghost)" opacity={.7} />)}<Table x={-46} w={92} /></>;

@@ -4,6 +4,7 @@ import { useApp } from "../../store";
 import { usd0 } from "../../lib/format";
 import { Icon } from "../../ui/Icon";
 import { CountUp } from "../CountUp";
+import { Changes, Companies } from "./Companies";
 import { feeling } from "./feeling";
 import { brief, Fold, WeekBars, minus, signed, signedShort, tone } from "./parts";
 
@@ -12,7 +13,7 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
   const d = report.digest, g = report.group, f = feeling(game, report, d);
   const profit = g?.netProfit ?? report.netProfit, revenue = g?.revenue ?? report.revenue ?? 0, cash = g?.cashEnd ?? report.cashEnd, moved = cash - (g?.cashStart ?? report.cashStart);
   const swing = d?.result.before == null ? null : profit - d.result.before, wallet = (report.walletEnd ?? 0) - (report.walletStart ?? 0);
-  const lines = g?.pnl ?? report.pnl, flow = (g?.cashFlow ?? report.cashFlow ?? []).filter((l, i) => i === 0 || Math.abs(l.amount) >= 100);
+  const flow = (g?.cashFlow ?? report.cashFlow ?? []).filter((l, i) => i === 0 || Math.abs(l.amount) >= 100);
   const row = (label: string, v: number, k = label) => <div key={k} className="wr-kv"><span>{label}</span><b>{signed(v)}</b></div>;
   return (
     <section className={`wr-hero m-${f.mood}`}>
@@ -32,11 +33,12 @@ export function Hero({ game, report }: { game: GameState; report: WeekReport }) 
       {more && <div className="wr-books">
         {!!d?.result.reasons.length && <>
           <h4>What changed most</h4>
-          {d.result.reasons.slice(0, 4).map((r) => <div key={r.text} className="wr-kv"><span>{r.text}</span><b className={tone(r.amount)}>{signedShort(r.amount)}</b></div>)}
+          <Changes list={d.result.reasons.slice(0, 4)} />
         </>}
-        <h4>Sales and costs</h4>
-        {lines.map((l) => row(l.label, l.amount))}
-        <div className="wr-kv total"><span>Result</span><b>{signed(profit)}</b></div>
+        <h4>{g ? "Every company" : "Sales and costs"}</h4>
+        {g ? <Companies parts={g.parts} between={g.between} revenue={revenue} profit={profit} /> : <>
+          {report.pnl.map((l) => row(l.label, l.amount))}
+          <div className="wr-kv total"><span>Result</span><b>{signed(profit)}</b></div></>}
         {flow.length > 0 && <>
           <h4>Where the cash went</h4>
           {g && <p>All your companies together. There is {minus(cash)} now</p>}

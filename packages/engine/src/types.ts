@@ -787,6 +787,11 @@ export interface GameState {
   /** Big moments: calls, verdicts, the bell; see shows.ts. */
   shows?: ShowState;
   topMark?: Cents;
+  /** How you look; see avatar.ts. */
+  avatar?: import("./avatar").Avatar;
+  /** The trophy room, and a page for every year. */
+  shelf?: import("./trophies").Trophy[];
+  years?: import("./yearbook").YearPage[];
   supply: { shelves?: import("./shelves").Shelves; roastery: Roastery | null; farms: Plantation[]; forSale: FarmOffer[]; /** The list of farms has been opened once. */ farmsOpen?: boolean; greenIndex: number; /** Green beans of your own farms that wait for the roastery, in kilos. */ green: Record<BeanTier, number>; coverage: number; /** The part of each kind you roast that comes from your own farms, 0..1. */ ownShare: Record<BeanTier, number> };
   cmoMemo: { brandPeak: Partial<Record<CityId, number>>; rivalStores: Partial<Record<CityId, number>>; lastCampaign: Partial<Record<CityId, number>> };
   applicants: Applicant[];
@@ -821,6 +826,7 @@ export interface NewGameOptions {
   startCity: CityId;
   playerName: string;
   companyName: string;
+  avatar?: import("./avatar").Avatar;
 }
 
 export interface Fitout {
@@ -981,7 +987,8 @@ export interface WeekReport {
     revenue: Cents; netProfit: Cents; cashStart: Cents; cashEnd: Cents; pnl: ReportLine[];
     /** Why the cash of the whole group moved differently from its result. */
     cashFlow?: ReportLine[];
-    parts: { name: string; icon: string; revenue: Cents; netProfit: Cents; cashChange: Cents }[];
+    parts: { name: string; icon: string; revenue: Cents; netProfit: Cents; cashChange: Cents; /** Its own sales and costs, in the words of its trade. */ pnl?: ReportLine[] }[];
+    /** Rent and licences your companies pay each other: in their sales and in their costs, not in those of the group. */ between?: Cents;
   };
   news: NewsItem[];
   warnings: string[];

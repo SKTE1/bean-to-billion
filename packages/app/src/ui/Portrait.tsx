@@ -1,3 +1,5 @@
+import { AVATAR_PARTS, type Avatar } from "@b2b/engine";
+
 /**
  * Faces of the people in the game, drawn in code: always the same for the same name.
  * On a 64 × 64 field; the head stands around (32, 28).
@@ -44,35 +46,51 @@ const ROLES: Record<string, [Outfit, string]> = {
 };
 const BODY = "M5 65c.6-10 8.5-15 19.5-17 1.8 3.3 4.5 5 7.5 5s5.7-1.7 7.5-5c11 2 18.9 7 19.5 17z";
 
-function Clothes({ kind, main, skin }: { kind: Outfit; main: string; skin: string }) {
+/** `own`: somebody chose the colour, so it goes on what everybody sees. */
+function Clothes({ kind, main, skin, own }: { kind: Outfit; main: string; skin: string; own?: boolean }) {
   const white = "#fdf6ea", dark = "#333a52", v = "M24.5 48 32 60l7.5-12-3-1.5h-9z";
   const line = (d: string, c: string, w = 1.2) => <path d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
   switch (kind) {
     case "chef": return <><path d={BODY} fill={white} /><path d="M32 53v12M25 58h.01M25 62h.01M39 58h.01M39 62h.01" stroke="#c9bda9" strokeWidth={2} strokeLinecap="round" /><path d="M23.5 47.5c5 4 12 4 17 0l1 3.5c-6 4-13 4-19 0zM30 52.5h4l2 5.5-4-1.8-4 1.8z" fill="#cb5a41" /></>;
     case "apron": return <><path d={BODY} fill={main} />{line("M22.5 49 24 57M41.5 49 40 57", "#5a3a28", 2.2)}<path d="M21 56.5c7 1.5 15 1.5 22 0V65H21z" fill="#5a3a28" /><path d="M29 61.2a3.2 2.2-30 0 1 6 0" fill="none" stroke="#f2c98a" strokeWidth={1.3} /></>;
-    case "suit": return <><path d={BODY} fill={dark} /><path d={v} fill={white} /><path d="M30.2 52h3.6l1 9-2.8 4-2.8-4z" fill={main} />{line("M24.5 48 28 60l4 5M39.5 48 36 60l-4 5", "#1f2438")}</>;
+    case "suit": return <><path d={BODY} fill={own ? `color-mix(in srgb, ${main} 58%, ${dark})` : dark} /><path d={v} fill={white} /><path d="M30.2 52h3.6l1 9-2.8 4-2.8-4z" fill={main} />{line("M24.5 48 28 60l4 5M39.5 48 36 60l-4 5", "#1f2438")}</>;
     case "robe": return <><path d={BODY} fill="#2f3040" /><path d="M23.8 47.5c5 4.5 11.4 4.5 16.4 0l1.3 3.7c-6 4-13 4-19 0z" fill={white} /><path d="M29 53h2.6l-.8 9h-3.3zM35 53h-2.6l.8 9h3.3z" fill={white} /></>;
     case "coat": return <><path d={BODY} fill={white} /><path d="M25 48.3 32 58l7-9.7-2.5-1.8h-9z" fill={main} />{line("M24.8 48.2 27.5 58l4.5 7M39.2 48.2 36.5 58 32 65M43 58.5v4M45.5 58.5v4", "#c9bda9", 1.4)}</>;
     case "blazer": return <><path d={BODY} fill={main} /><path d={v} fill={white} />{line("M24.5 48l2.8 9.5L32 62M39.5 48l-2.8 9.5L32 62", "rgba(30,20,20,.35)", 1.5)}</>;
-    case "roll": return <><path d={BODY} fill="#b98a58" /><path d="M25.5 43.5h13V50c1 3-2 15-6.5 15s-7.5-12-6.5-15z" fill={dark} />{line("M24.3 48.5 28 65M39.7 48.5 36 65", "rgba(30,20,20,.3)", 1.5)}</>;
+    case "roll": return <><path d={BODY} fill={own ? main : "#b98a58"} /><path d="M25.5 43.5h13V50c1 3-2 15-6.5 15s-7.5-12-6.5-15z" fill={dark} />{line("M24.3 48.5 28 65M39.7 48.5 36 65", "rgba(30,20,20,.3)", 1.5)}</>;
     case "hoodie": return <><path d={BODY} fill={main} /><path d="M20.5 49.5c3-3.5 5-4 7-3.5 1 3 2.5 4.5 4.5 4.5s3.5-1.5 4.5-4.5c2-.5 4 0 7 3.5-2 5-7 7.5-11.5 7.5s-9.5-2.5-11.5-7.5z" fill="rgba(30,20,20,.22)" />{line("M28.5 55.5v5M35.5 55.5v5", white, 1.4)}</>;
-    case "jacket": return <><path d={BODY} fill="#a8432f" /><path d="M24.5 48c1 7 3 12 7.5 17 4.5-5 6.5-10 7.5-17l-3-1.5h-9z" fill="#fbe6c4" /><path d="M42.5 57.5a2.6 1.9-50 1 0 3.3-4 2.6 1.9-50 1 0-3.3 4z" fill="#f2c14e" /></>;
-    case "shawl": return <><path d={BODY} fill="#3f8a80" /><path d="M14 53c6-4.5 11-5.5 13-5.5 1.5 3 3 4.5 5 4.5s3.5-1.5 5-4.5c2 0 7 1 13 5.5-3 5.5-10 9.5-18 9.5S17 58.5 14 53z" fill="#d9694c" />{line("M20 55.5c3.5 2.5 7.5 3.8 12 3.8s8.5-1.3 12-3.8", "#f4c37d", 1.4)}</>;
+    case "jacket": return <><path d={BODY} fill={own ? main : "#a8432f"} /><path d="M24.5 48c1 7 3 12 7.5 17 4.5-5 6.5-10 7.5-17l-3-1.5h-9z" fill="#fbe6c4" /><path d="M42.5 57.5a2.6 1.9-50 1 0 3.3-4 2.6 1.9-50 1 0-3.3 4z" fill="#f2c14e" /></>;
+    case "shawl": return <><path d={BODY} fill={own ? main : "#3f8a80"} /><path d="M14 53c6-4.5 11-5.5 13-5.5 1.5 3 3 4.5 5 4.5s3.5-1.5 5-4.5c2 0 7 1 13 5.5-3 5.5-10 9.5-18 9.5S17 58.5 14 53z" fill="#d9694c" />{line("M20 55.5c3.5 2.5 7.5 3.8 12 3.8s8.5-1.3 12-3.8", "#f4c37d", 1.4)}</>;
     default: return <><path d={BODY} fill={main} /><path d="M24.3 47.5 32 55l7.7-7.5 1.3 5-5.5 4L32 55l-3.5 1.5-5.5-4z" fill={white} /><path d="M27 47h10l-5 6.5z" fill={skin} /></>;
   }
 }
 
-/** The face of a person in the game. `role` is the job ("manager", "cfo", "chef", "banker"…) and sets clothes and backdrop. */
-export function Portrait({ name, size = 44, role = "", className = "" }: { name: string; size?: number; role?: string; className?: string }) {
-  let h = 2166136261;
-  for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0;
-  /** A number below n; every question gets an answer of its own. */
-  const pick = (n: number, q: number) => (Math.imul(h ^ Math.imul(q + 1, 2654435761), 2246822519) >>> 9) % n;
-  const mentor = role === "mentor", beardy = BEARD.has(name.split(/\s+/)[0]!), old = mentor || role !== "player" && pick(100, 1) < (/^(director|banker|lawyer|investor|executive)$/.test(role) ? 32 : 9);
-  const [skin, shade, tones] = SKIN[mentor ? 4 : pick(SKIN.length, 2)]!;
-  const hair = old ? GREY[mentor ? 1 : pick(2, 3)]! : HAIR[pick(tones, 3)]!, style = HAIRS[mentor ? "bun" : (beardy ? SHORT : ANY)[pick((beardy ? SHORT : ANY).length, 4)]!]!;
+/** Everything about a face that can be drawn. */
+interface Face { skin: string; shade: string; hair: string; brow: string; style: Hair; buzz: boolean; kind: Outfit; tone: string; main: string; /** 0 a full beard, 1 with a moustache, 2 only the chin, 3 only the moustache, more: nothing. */ beard: number; /** 0 round, 1 square, more: none. */ glasses: number; mouth: number; own?: boolean }
+
+/** What you can choose for yourself: the pictures and colours behind the numbers of an `Avatar`. */
+const STYLES = Object.keys(HAIRS), WEAR: Outfit[] = ["jacket", "blazer", "suit", "shirt", "roll", "hoodie", "shawl", "apron"], BACKS = ["accent", "gold", "blue", "teal", "violet", "green", "rose", "butter"], TONES = [...HAIR, ...GREY, "#7a55b5", "#2f8f8a"], BEARDS = [9, 0, 1, 2, 3], GLASSES = [9, 0, 1];
+export const SWATCH = { skin: SKIN.map((s) => s[0]), tone: TONES, color: CLOTH as readonly string[], back: BACKS.map((b) => `var(--${b})`) };
+const chosen = (a: Avatar): Face => { const [skin, shade] = SKIN[a.skin] ?? SKIN[0], hair = TONES[a.tone] ?? HAIR[0], id = STYLES[a.hair] ?? "crop"; return { skin, shade, hair, brow: a.tone === 10 || a.tone === 11 ? "#8b8078" : hair, style: HAIRS[id]!, buzz: id === "buzz", kind: WEAR[a.clothes] ?? "jacket", tone: BACKS[a.back] ?? "accent", main: CLOTH[a.color] ?? CLOTH[0], beard: BEARDS[a.beard] ?? 9, glasses: GLASSES[a.glasses] ?? 9, mouth: 1, own: true }; };
+
+const hashOf = (name: string) => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0; /** A number below n; every question gets an answer of its own. */ return (n: number, q: number) => (Math.imul(h ^ Math.imul(q + 1, 2654435761), 2246822519) >>> 9) % n; };
+/** The face that goes with a name, always the same one. */
+function faceOf(name: string, role: string): Face {
+  const pick = hashOf(name), mentor = role === "mentor", beardy = BEARD.has(name.split(/\s+/)[0]!), old = mentor || role !== "player" && pick(100, 1) < (/^(director|banker|lawyer|investor|executive)$/.test(role) ? 32 : 9);
+  const [skin, shade, tones] = SKIN[mentor ? 4 : pick(SKIN.length, 2)]!, hair = old ? GREY[mentor ? 1 : pick(2, 3)]! : HAIR[pick(tones, 3)]!, id = mentor ? "bun" : (beardy ? SHORT : ANY)[pick((beardy ? SHORT : ANY).length, 4)]!;
   const [kind, tone] = ROLES[role] ?? ["shirt", ["blue", "teal", "violet", "green", "rose", "gold"][pick(6, 5)]!];
-  const beard = beardy ? pick(10, 6) : 9, glasses = mentor ? 0 : pick(11, 7), mouth = pick(4, 8), hat = kind === "chef", brow = old ? "#8b8078" : hair;
+  return { skin, shade, hair, brow: old ? "#8b8078" : hair, style: HAIRS[id]!, buzz: id === "buzz", kind, tone, main: mentor ? CLOTH[1] : CLOTH[pick(CLOTH.length, 9)]!, beard: beardy ? pick(10, 6) : 9, glasses: mentor ? 9 : pick(11, 7), mouth: pick(4, 8) };
+}
+/** The face you had until now, as a first choice to change. */
+export function avatarFor(name: string): Avatar {
+  const pick = hashOf(name), beardy = BEARD.has(name.split(/\s+/)[0]!), skin = pick(SKIN.length, 2), beard = beardy ? pick(10, 6) : 9, glasses = pick(11, 7), list = beardy ? SHORT : ANY;
+  return { skin, hair: STYLES.indexOf(list[pick(list.length, 4)]!), tone: pick(SKIN[skin]![2], 3), beard: Math.max(0, BEARDS.indexOf(beard)), glasses: Math.max(0, GLASSES.indexOf(glasses)), clothes: 0, color: 2, back: 0 };
+}
+export const anyAvatar = (): Avatar => Object.fromEntries((Object.entries(AVATAR_PARTS) as [keyof Avatar, number][]).map(([k, n]) => [k, k === "beard" || k === "glasses" ? (Math.random() < 0.55 ? 0 : Math.floor(Math.random() * n)) : k === "tone" ? Math.floor(Math.random() * (Math.random() < 0.9 ? 10 : n)) : Math.floor(Math.random() * n)])) as unknown as Avatar;
+
+/** The face of a person in the game. `role` is the job ("manager", "cfo", "chef", "banker"…) and sets clothes and backdrop. `look`: a face somebody chose. */
+export function Portrait({ name, size = 44, role = "", className = "", look }: { name: string; size?: number; role?: string; className?: string; look?: Avatar }) {
+  const { skin, shade, hair, brow, style, buzz, kind, tone, main, beard, glasses, mouth, own } = look ? chosen(look) : faceOf(name, role), hat = kind === "chef";
   const face = "M20.3 25.5C20.3 17.3 25 12.5 32 12.5s11.7 4.8 11.7 13c0 9.5-5 16.5-11.7 16.5S20.3 35 20.3 25.5z";
   return (
     <span className={`portrait ${className}`} data-role={role || undefined} style={{ width: size, height: size, background: `color-mix(in srgb, var(--${tone}) var(--face-mix, 34%), var(--surface))` }} aria-hidden>
@@ -81,7 +99,7 @@ export function Portrait({ name, size = 44, role = "", className = "" }: { name:
           {style.back && <path d={style.back} fill={hair} />}
           <path d="M26.5 36h11v11.5c0 3-2.3 5.5-5.5 5.5s-5.5-2.5-5.5-5.5z" fill={skin} />
           <path d="M26.5 39v3.8c3.3 2.3 7.7 2.3 11 0V39z" fill={shade} />
-          <Clothes kind={kind} main={mentor ? CLOTH[1] : CLOTH[pick(CLOTH.length, 9)]!} skin={skin} />
+          <Clothes kind={kind} main={main} skin={skin} own={own} />
           <path d={DOTS("20.3,28.6,2.9 43.7,28.6,2.9")} fill={shade} />
           <path d={face} fill={skin} />
           <path d={DOTS("25,33.2,2.5 39,33.2,2.5")} fill="#e2604a" opacity={0.2} />
@@ -94,7 +112,7 @@ export function Portrait({ name, size = 44, role = "", className = "" }: { name:
           <path d={DOTS("26.9,28,1.75 37.1,28,1.75")} fill="#2b211d" />
           <path d={DOTS("27.5,27.4,.55 37.7,27.4,.55")} fill="#fffaf3" />
           <path d="M24.3 24.5c1.5-1.2 3.5-1.3 5.1-.5M34.6 24c1.6-.8 3.6-.7 5.1.5" fill="none" stroke={brow} strokeWidth={1.5} strokeLinecap="round" />
-          <path d={style.front} fill={hair} opacity={style === HAIRS.buzz ? 0.72 : 1} />
+          <path d={style.front} fill={hair} opacity={buzz ? 0.72 : 1} />
           {style.shine && <path d={style.shine} fill="none" stroke="#fff" opacity={0.22} strokeWidth={1.7} strokeLinecap="round" />}
           {glasses < 2 && <><path d={glasses ? "M22.4 25.3h8.2v4.4a3 3 0 0 1-3 3h-2.2a3 3 0 0 1-3-3zM33.4 25.3h8.2v4.4a3 3 0 0 1-3 3h-2.2a3 3 0 0 1-3-3z" : DOTS("26.7,28.3,4.3 37.3,28.3,4.3")} fill="rgba(255,255,255,.22)" stroke="#3a2c27" strokeWidth={1.3} /><path d="M30.8 27.7c.8-.5 1.6-.5 2.4 0" fill="none" stroke="#3a2c27" strokeWidth={1.3} /></>}
           {hat && <><path d="M21.5 16.5v-5C16 11 14.8 4 20 2.4 21.7-1.5 28-3 31-.5c3.5-2.5 10-1.3 11.7 2.9C48.5 3.8 47.7 11 42.5 11.5v5c-6 2-15 2-21 0z" fill="#fffaf0" /><path d="M21.5 12.5c6 2 15 2 21 0v4c-6 2-15 2-21 0z" fill="#ece0cc" /></>}

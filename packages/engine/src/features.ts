@@ -8,6 +8,7 @@ import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
 import { applyRefit, type RefitDecision } from "./refit";
 import { ensureLots } from "./lots";
 import { applyShow, tickShows, type ShowDecision } from "./shows";
+import { applyAvatar, type AvatarDecision } from "./avatar";
 import { applyShelf, type ShelfDecision } from "./shelves";
 import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
 import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
@@ -27,7 +28,7 @@ export interface FeatureCtx {
   say: Say;
 }
 
-export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision;
+export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision;
 
 /** Returns what went wrong, or null. */
 export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string | null {
@@ -41,6 +42,7 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string
     case "fillShelf": case "leaveShelf": return applyShelf(s, d, say);
     case "partySeen": return applyParty(s);
     case "answerShow": case "closeShow": return applyShow(s, d, say);
+    case "setAvatar": return applyAvatar(s, d);
   }
 }
 
