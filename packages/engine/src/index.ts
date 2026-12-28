@@ -58,6 +58,8 @@ export * from "./regions";
 export * from "./chainlife";
 export * from "./moments";
 export * from "./aiasks";
+export * from "./airace";
+export * from "./debts";
 export * from "./clubs";
 export * from "./squad";
 export * from "./clubGames";

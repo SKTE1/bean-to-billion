@@ -138,8 +138,9 @@ describe("AI lab", () => {
     LOG.push(`after 2y: models ${a.models.map((m) => m.score).join(",")}; rivals ${a.rivals.map((r) => r.score).join(",")}; gpus ${a.history.at(-1)!.gpus}; api/yr ${M(y.reduce((x, k) => x + k.apiRevenue, 0))}; deals/yr ${M(y.reduce((x, k) => x + k.dealRevenue, 0))}; profit/yr ${M(y.reduce((x, k) => x + k.profit, 0))}; share ${y.at(-1)!.share}; value ${M(aiValue(s))}; cash ${M(aiCo(s)!.ledger.cash)}; deals ${a.deals.length}`);
     expect(a.models.length).toBeGreaterThan(1);
     // Renting far more chips than you can sell makes the lab worth less, not more.
-    const crammed = structuredClone(s); crammed.ai!.gpusRented = 60_000;
-    expect(aiValue(crammed)).toBeLessThan(aiValue(s));
+    const busy = structuredClone(s); for (const k of busy.ai!.history) k.apiRevenue *= 8; busy.ai!.models.at(-1)!.score = 90;
+    const crammed = structuredClone(busy); crammed.ai!.gpusRented = 60_000;
+    expect(aiValue(crammed)).toBeLessThan(aiValue(busy));
     expect(sum(s)).toBe(0);
     // Nobody calls before you put it up for sale, and then any number of buyers can bid at once.
     for (let i = 0; i < 30; i++) s = resolveWeek(s, []).state;

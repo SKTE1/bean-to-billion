@@ -2,6 +2,7 @@ import { copyState } from "./copy";
 import { applyApp } from "./aiapp";
 import { answerDeal } from "./aiwork";
 import { answerLab } from "./aiasks";
+import { answerRace } from "./airace";
 import { applyClubs, ensureClubs, newClubs, withPlayOffs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
@@ -9,6 +10,7 @@ import { buyHotel, buyPackage, tickBrokers } from "./brokers";
 import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
 import { closeMoneyWeek, moneyFromBefore, moneyLog, rememberDeed } from "./moneyLog";
 import { cents, mulRate, type Cents } from "./money";
+import type { MoneyNote } from "./moneyNotes";
 import { valuation } from "./ownership";
 import { hqCity } from "./office";
 import { buyBackOwn, buyRest, goPublic, mergeIntoGroup, runGroup, runOwnListing } from "./ipo";
@@ -737,6 +739,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "designChip": { const err = designChip(state, d.name, d.aim, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "startApp": case "setApp": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerRival": case "rivalMove": { const err = applyMogul(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "answerRace": { const err = answerRace(state, d.pick, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerLab": { const err = answerLab(state, d.pick, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x), d.price); if (err) warn(err); return; }
     case "offerCompany": { const err = setOnSale(state, d.kind, d.on); if (err) warn(err); return; }
@@ -1222,7 +1225,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
         { name: company.name, icon: "☕", revenue: rev(weekPnl), netProfit: profitOf(weekPnl), cashChange: company.ledger.cash - cashStart },
         ...subs.map((x) => ({ name: x.e.name, icon: x.icon, revenue: rev(x.pnl), netProfit: profitOf(x.pnl), cashChange: x.e.ledger.cash - x.start })),
       ],
-      cashFlow: cashBridge(prev, [company, ...subs.map((x) => x.e)], profitOf(weekPnl) + subs.reduce((t, x) => t + profitOf(x.pnl), 0)),
+      cashFlow: cashBridge(prev, [company, ...subs.map((x) => x.e)], profitOf(weekPnl) + subs.reduce((t, x) => t + profitOf(x.pnl), 0), state.money?.came),
     };
   }
   const report: WeekReport = {
@@ -1246,7 +1249,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   report.digest = weekDigest(prev, state, report);
   state.digestMemo = { week: reportWeek, lines: digestLines(report) };
   const whole = group ?? report;
-  closeMoneyWeek(state, { week: reportWeek, mid, revenue: whole.revenue ?? 0, profit: whole.netProfit, pnl: whole.pnl, flow: cashBridge(books, [company, ...subs.map((x) => x.e)], whole.netProfit) });
+  closeMoneyWeek(state, { week: reportWeek, mid, revenue: whole.revenue ?? 0, profit: whole.netProfit, pnl: whole.pnl, flow: cashBridge(books, [company, ...subs.map((x) => x.e)], whole.netProfit, state.money?.came) });
   return { state, report };
 }
 
@@ -1257,7 +1260,7 @@ const BUILDERS_FOR: readonly Entity["sector"][] = ["property", "hotels", "ai", "
  * Explain the cash change since `prev`: result plus the items that move cash but not profit (or the other way round).
  * The first company owns the others: money it puts into them stays in the family and is not shown.
  */
-function cashBridge(prev: Pick<GameState, "entities" | "mainCompanyId">, companies: readonly Entity[], profit: Cents): ReportLine[] {
+function cashBridge(prev: Pick<GameState, "entities" | "mainCompanyId">, companies: readonly Entity[], profit: Cents, notes: readonly MoneyNote[] = []): ReportLine[] {
   const moved = (list: readonly Entity[], ...ks: Account[]) => list.reduce((t, e) => t + ks.reduce((q, k) => q + e.ledger[k] - (prev.entities[e.id]?.ledger[k] ?? 0), 0), 0);
   const d = (...ks: Account[]) => moved(companies, ...ks), builds = companies.filter((e) => BUILDERS_FOR.includes(e.sector)), others = companies.filter((e) => !builds.includes(e));
   const vat = -d("vat_payable");
@@ -1268,12 +1271,14 @@ function cashBridge(prev: Pick<GameState, "entities" | "mainCompanyId">, compani
     for (const l of e.loans) if (l.site && !before.some((x) => x.id === l.id)) { direct += l.principal; if (l.builder) builders += l.principal - l.balance; }
     for (const l of before) if (l.builder) builders += l.balance - (e.loans.find((x) => x.id === l.id)?.balance ?? 0);
   }
+  // What was sold leaves the books with its wear, and for less than it was worth there: neither is money.
+  const worn = notes.reduce((t, n) => t + (n.worn ?? 0), 0), loss = notes.reduce((t, n) => t + (n.loss ?? 0), 0);
   const lines: ReportLine[] = [
     { label: "Result this week", amount: profit },
-    { label: "Depreciation (costs no cash)", amount: -d("accum_depreciation") },
+    { label: "Depreciation (costs no cash)", amount: worn - d("accum_depreciation") },
     { label: vat >= 0 ? "Sales tax still to pay" : "Sales tax paid to the tax office", amount: vat },
     { label: "Stock bought vs stock used", amount: -d("inventory") },
-    { label: "Buildings you build or buy", amount: direct - builders - moved(builds, "fixed_assets") },
+    { label: "Buildings you build or buy", amount: direct - builders - moved(builds, "fixed_assets") - worn - loss },
     { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") },
     { label: "Shares and startups", amount: -d("investments") - moved(companies.slice(1), "equity_capital") },
     { label: "Your own shares", amount: companies[0]?.id === prev.mainCompanyId ? -moved(companies.slice(0, 1), "equity_capital") : 0 },

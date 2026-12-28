@@ -208,10 +208,13 @@ const CASH_TEXT: Record<string, [came: string, went: string]> = {
 /** Without this, cash can drop by millions in a week with a profit, and nobody says why. */
 function cashOf(s: GameState, r: Omit<WeekReport, "digest">): Reason[] {
   const g = r.group ?? r, big = Math.max(5_000_00, Math.abs(g.cashStart) * 0.15), cfo = s.executives?.cfo;
-  return (g.cashFlow ?? []).filter((l) => CASH_TEXT[l.label] && Math.abs(l.amount) >= big).map((l) => ({
-    amount: l.amount,
-    text: l.amount < 0 && l.label === "Loans and credit line" && cfo && r.news.some((k) => k.text.includes(`${cfo.name} (CFO)`) && /repaid|paid .* off/.test(k.text)) ? `Your CFO paid back debt` : CASH_TEXT[l.label]![l.amount > 0 ? 0 : 1],
-  })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+  // What was sold gets its own line, by name; the rest of that line is what was built.
+  const named = g === r.group ? (s.money?.came ?? []).filter((x) => x.line && x.amount) : [], rest = (l: ReportLine) => l.amount - named.reduce((t, x) => t + (x.line === l.label ? x.amount - (x.gain ?? 0) : 0), 0);
+  const paid = !!cfo && r.news.some((k) => k.text.includes(`${cfo.name} (CFO)`) && /repaid|paid .* off/.test(k.text));
+  return [
+    ...(g.cashFlow ?? []).filter((l) => CASH_TEXT[l.label]).map((l) => { const amount = rest(l); return { amount, text: paid && amount < 0 && l.label === "Loans and credit line" ? "Your CFO paid back debt" : CASH_TEXT[l.label]![amount > 0 ? 0 : 1] }; }),
+    ...named.map((x) => ({ amount: x.amount, text: x.text })),
+  ].filter((x) => Math.abs(x.amount) >= big).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
 }
 
 /** What moved the result: sales per city and new cafés, and the cost lines. Largest first, at most four. */

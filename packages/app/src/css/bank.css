@@ -1,7 +1,7 @@
 /* Styles of the bank, rates and charts. */
 .bank-over { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 0; padding: 12px 4px; margin-bottom: 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--blue) 11%, var(--surface)); box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
-.bank-over > div { display: flex; flex-direction: column; gap: 1px; padding: 0 10px; min-width: 0; }
-.bank-over > div + div { border-left: 1px solid color-mix(in srgb, var(--blue) 25%, transparent); }
+.bank-over > :is(div, button) { display: flex; flex-direction: column; gap: 1px; padding: 0 10px; min-width: 0; }
+.bank-over > button { border: 0; background: none; color: inherit; font: inherit; text-align: left; align-items: flex-start; } .bank-over > div + :is(div, button) { border-left: 1px solid color-mix(in srgb, var(--blue) 25%, transparent); }
 .bank-over b { font: 800 20px/1.25 var(--round); letter-spacing: -.02em; } .bank-over small { font-size: 11.5px; color: var(--muted); }
 .bank-over p { grid-column: 1 / -1; padding: 6px 10px 0; }
 .bank-tabs { margin-bottom: 14px; }
@@ -46,3 +46,11 @@
 /* Grade: tinted, so that it is readable by day and by night. */
 .rating-big.g-good { --tone: var(--pos); } .rating-big.g-fair { --tone: var(--gold); } .rating-big.g-bad { --tone: var(--neg); }
 .rating-big[class*="g-"] { background: color-mix(in srgb, var(--tone) 18%, var(--surface)); color: color-mix(in srgb, var(--tone) 80%, var(--text)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone) 45%, transparent); }
+
+/* Everything you owe. */
+.debt-kinds { padding-block: 4px; } .debt-kinds > div + div { border-top: 1px solid var(--line); } .debt-kinds > div > .line { width: 100%; min-height: 62px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.debt-kinds .chev { transition: transform .15s; } .debt-kinds .chev.down { transform: rotate(90deg); }
+.debt-list { display: grid; padding: 0 0 10px; } .debt-one > button { display: grid; gap: 4px; width: 100%; min-height: 58px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; } .debt-one + .debt-one { border-top: 1px solid var(--line); }
+.debt-one .meter.thin { display: block; margin: 0; } .debt-one .meter.thin > span { display: block; height: 100%; } .debt-one small { font-size: 12.5px; } .debt-one b { font-variant-numeric: tabular-nums; }
+.debt-pay { display: grid; gap: 8px; padding: 10px 12px 12px; margin-bottom: 10px; border-radius: 14px; background: var(--surface-2); } .debt-pay small { text-align: center; }
+.debt-dot { flex: none; width: 11px; height: 11px; border-radius: 4px; }

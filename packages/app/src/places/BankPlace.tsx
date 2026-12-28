@@ -11,11 +11,12 @@ import { purse } from "../lib/group";
 import { usd0, usdShort } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
+import { BankDebts } from "./BankDebts";
 import { OwnBank } from "./OwnBank";
 import { RatesTab } from "./RatesTab";
 import { RatingTab } from "./RatingTab";
 
-type Tab = "loans" | "credit";
+type Tab = "loans" | "credit" | "debts";
 const rateOf = (l: Loan) => l.annualRate + (l.penalty ?? 0);
 const pc = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
 /** Whole dollars when small, "$4.8M" when big. */
@@ -38,14 +39,14 @@ export function BankPlace() {
     <PlaceFrame title="City Bank" subtitle={purse(game)} icon="bank">
       <div className="bank-over">
         <div><small>Your group is worth</small><b>{short(worth)}</b></div>
-        <div><small>It owes</small><b>{short(owe)}</b></div>
+        <button onClick={() => setTab("debts")}><small>It owes</small><b>{short(owe)}</b></button>
       </div>
       <div className="seg bank-tabs">
-        {([["loans", "Loans", "three offers a week"], ["credit", "Credit", cl ? `${usdShort(cl.limit - cl.drawn)} free` : "closed"]] as const).map(([id, name, sub]) => (
+        {([["loans", "Loans", "three offers a week"], ["credit", "Credit", cl ? `${usdShort(cl.limit - cl.drawn)} free` : "closed"], ["debts", "All debts", owe > 0 ? usdShort(owe) : "none"]] as const).map(([id, name, sub]) => (
           <button key={id} className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}<small>{sub}</small></button>
         ))}
       </div>
-      {tab === "loans" ? <Loans game={game} co={co} /> : <Credit game={game} co={co} />}
+      {tab === "loans" ? <Loans game={game} co={co} /> : tab === "credit" ? <Credit game={game} co={co} /> : <BankDebts game={game} />}
       <div className="card bank-more">
         <button onClick={() => go("rates")}><IconTile name="chart" size={38} tone="blue" /><span className="grow"><b>Interest rates</b><small>{RATE_AREAS.length} central banks and what they may do</small></span><Icon name="next" size={18} /></button>
         <button onClick={() => go("rating")}><IconTile name="shield" size={38} tone="gold" /><span className="grow"><b>Your rating: {rating}</b><small>{(co.credit?.covenant.status ?? "ok") === "ok" ? "A better one means larger and cheaper loans" : "Warning: you owe too much for what you earn"}</small></span><Icon name="next" size={18} /></button>

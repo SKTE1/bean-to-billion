@@ -4,7 +4,7 @@ import { useApp } from "../store";
 import { Head, Item, Picks, plural, usdShort, type Alert } from "./parts";
 
 const NEED = `${BUILD_STAKE * 100}%`, pc = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
-const Fact = ({ label, value, sub }: { label: string; value: ReactNode; sub: ReactNode }) => <div className="fact"><small>{label}</small><b>{value}</b><small>{sub}</small></div>;
+export const Fact = ({ label, value, sub }: { label: string; value: ReactNode; sub: ReactNode }) => <div className="fact"><small>{label}</small><b>{value}</b><small>{sub}</small></div>;
 
 /** What owners of a piece of the bank get, and how far you are. */
 export function BankPerk({ title }: { title: string }) {
