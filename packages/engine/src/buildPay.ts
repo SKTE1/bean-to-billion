@@ -85,8 +85,8 @@ export function bankTakes(s: GameState, siteId: string): { perWeek: Cents; later
     const left = w.toPay + (w.later ?? 0), paid = x.buildCost - left, own = Math.min(left, Math.max(0, Math.round(x.buildCost * (BUILD_FIRST + BUILD_DURING)) - paid));
     return left - own > 0 ? { perWeek: Math.ceil(own / Math.max(1, w.weeksLeft)), later: left - own, backPerWeek: back(left - own), rate } : null;
   }
-  const l = siteLoan(s, siteId)?.l;
-  return l?.builder ? { perWeek: 0, later: l.balance, backPerWeek: back(l.balance), rate } : null;
+  const l = siteDebts(s, siteId).find((y) => y.l.builder)?.l;
+  return l ? { perWeek: 0, later: l.balance, backPerWeek: back(l.balance), rate } : null;
 }
 
 /** The bank takes over what is left to pay. Only when you ask: nothing is ever borrowed by itself. */
@@ -98,7 +98,7 @@ export function bankSite(s: GameState, siteId: string, say: (t: string, tone?: "
   const w = rising(x);
   if (w) { w.toPay = w.toPay + (w.later ?? 0) - offer.later; w.later = offer.later; w.perWeek = offer.perWeek; w.bank = true; }
   else {
-    const { l } = siteLoan(s, siteId)!, cut = ownBankCut(s);
+    const { l } = siteDebts(s, siteId).find((y) => y.l.builder)!, cut = ownBankCut(s);
     delete l.builder;
     Object.assign(l, { annualRate: offer.rate, weeksLeft: x.years * 52, weeklyPayment: offer.backPerWeek, ...(cut ? { bankCut: cut } : {}) });
   }
@@ -120,13 +120,12 @@ export function openSite(s: GameState, e: Entity, siteId: string, w: SiteWorks, 
   return w.bank ? ` The bank pays the last ${usd(later)}. You pay back ${usd(loan.weeklyPayment)} a week, for ${years} years.` : ` You still pay the builders ${usd(loan.weeklyPayment)} a week, for ${weeks} weeks.`;
 }
 
-export function siteLoan(s: GameState, siteId: string): { e: Entity; l: Loan } | null {
-  for (const e of Object.values(s.entities)) { const l = e.loans?.find((x) => x.site === siteId); if (l) return { e, l }; }
-  return null;
-}
+/** Everything still owed on a site. More than one debt when new chips went into a hall that was not paid off. */
+export const siteDebts = (s: GameState, siteId: string): { e: Entity; l: Loan }[] => Object.values(s.entities).flatMap((e) => (e.loans ?? []).filter((l) => l.site === siteId).map((l) => ({ e, l })));
+export const siteLoan = (s: GameState, siteId: string, loanId?: string): { e: Entity; l: Loan } | null => siteDebts(s, siteId).find((x) => !loanId || x.l.id === loanId) ?? null;
 /** Pay it back sooner, without a fine. */
-export function repaySiteLoan(s: GameState, siteId: string, amount: Cents): string | null {
-  const x = siteLoan(s, siteId);
+export function repaySiteLoan(s: GameState, siteId: string, amount: Cents, loanId?: string): string | null {
+  const x = siteLoan(s, siteId, loanId);
   if (!x) return "There is no debt on this building.";
   const { e, l } = x, pay = Math.min(Math.round(amount), l.balance);
   if (pay <= 0) return "Pick an amount.";

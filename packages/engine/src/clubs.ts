@@ -7,7 +7,7 @@ import { CLUBS, CONTINENT, LEAGUES, type ClubDef, type League, type SportId } fr
 import { CUP_ROUNDS, EURO_ROUNDS, closeSeason, landOf, leagueWeeks, seat, divisions, leagueTable, newSeason, others, playWeek, playedOf, roundsIn, seasonNo, seasonWeek, teamsIn, teamsOf, topOf, yourRow, type GameEvent, type Past, type Season } from "./clubGames";
 import { MAX_SQUAD, NORMAL, SETTLE, SHAPES, STAR, STEEP, bestShape, billFor, levelFor, later, makeSquad, market, needs, nextYear, rating, sellPrice, squadValue, starsOf, teamLevel, wageOf, wagesYear, type Player, type Shape, type Target } from "./squad";
 import { gapOf } from "./economy";
-import { groupMoney } from "./groupCash";
+import { groupMoney, managersPay } from "./groupCash";
 import { payTaxNow } from "./finance";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import type { Say } from "./features";
@@ -75,12 +75,13 @@ export interface Club {
   season?: Season; /** The season before this one, with all its finals. */ past?: Past; titles: { week: number; name: string }[];
   history: ClubWeek[]; districtId: string; lot?: string;
 }
-export interface SportGroup { companyId: string; founded: number }
+export interface SportGroup { companyId: string; founded: number; /** Money of the group goes into stadiums, academies and training grounds too, where a chair may build. */ helps?: boolean }
 
 /** What the builders can make bigger or better. */
 export type ClubWorks = "seats" | "academy" | "ground";
 export type ClubDecision =
   | { type: "foundSports"; name: string } | { type: "buyClub"; clubId: string } | { type: "sellClub"; clubId: string }
+  | { type: "setSports"; helps: boolean }
   | { type: "setClub"; clubId: string; budget?: ClubBudget; tickets?: TicketPrice; shape?: Shape; ownShirt?: boolean; purse?: boolean; /** The chair takes over the team, or gives it back to you. */ runs?: boolean; /** The chair never sells this player. */ keep?: { id: string; on: boolean }; /** Give this back to the chair. */ chairSets?: "budget" | "tickets" | "shape" }
   | { type: "buildClub"; clubId: string; what: ClubWorks } | { type: "signPlayer"; clubId: string; playerId: string } | { type: "sellPlayer"; clubId: string; playerId: string } | { type: "returnPlayer"; clubId: string; playerId: string }
   | { type: "hireChair"; clubId: string; bossId: string } | { type: "fireChair"; clubId: string };
@@ -238,6 +239,18 @@ const RIVAL_ASKS = 1.6;
 export const buildCost = (c: Club, what: ClubWorks, academy = c.academy): Cents => Math.round(cents(what === "seats" ? normalSeats(c) * SEAT_STEP * clubTicket(c) * SPORTS[c.sport].home * 5.2 * Math.sqrt(CITIES[c.city].constructionIndex) : what === "ground" ? yearly(c) * (0.03 + 0.02 * (c.ground ?? 0)) : yearly(c) * (0.05 + 0.03 * academy)) / 10_000_00) * 10_000_00;
 /** What a bigger stadium adds a week after tax: nothing as long as there are empty seats. */
 export const seatsGain = (s: GameState, c: Club): Cents => { const a = clubYear(s, c), b = clubYear(s, c, { seats: nextSeats(c) }); return Math.round(cents(afterTax(c.city, b.sales - b.costs - a.sales + a.costs) / 52)); };
+/** A chair builds a bigger stadium when it is earned back in this many years. */
+export const STADIUM_YEARS = 12;
+/** What it does in the long run. A club that takes in more is worth more too, and only the rest of the price has to be earned back. */
+export function seatsPlan(s: GameState, c: Club): { cost: Cents; gain: Cents; worth: Cents; years: number } {
+  const cost = buildCost(c, "seats"), gain = seatsGain(s, c), worth = Math.max(0, worthOf(c, clubYear(s, c, { seats: nextSeats(c) }).sales, c.fans) - worthOf(c, clubYear(s, c).sales, c.fans));
+  return { cost, gain, worth, years: gain > 0 ? Math.max(0, cost - worth) / (gain * 52) : Infinity };
+}
+/** A full stadium of a club where a chair may build, that is worth making bigger. */
+export const wantsSeats = (s: GameState, c: Club): boolean => !!c.chair && c.purse && !c.works && !biggest(c) && clubYear(s, c).full > 0.985 && seatsPlan(s, c).years <= STADIUM_YEARS;
+export const biggest = (c: Club): boolean => nextSeats(c) > normalSeats(c) * 2.05;
+/** Money of the group in one building of a club at most. */
+export const groupHelp = (s: GameState): Cents => (s.sportGroup?.helps ? Math.max(0, Math.round(groupMoney(s) * 0.1)) : 0);
 export const nextSeats = (c: Club): number => c.seats + Math.round((normalSeats(c) * SEAT_STEP) / 500) * 500;
 
 // ───────────────────────── Players come and go ─────────────────────────
@@ -288,6 +301,7 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
     say(`🏟️ ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", { headline: `${co.name} goes into sports`, body: `${e.name} is looking for its first club.`, company: e.name, logo: logo(), tag: "Sports", badge: "you", section: "coffee", importance: 88, kind: "other" });
     return null;
   }
+  if (d.type === "setSports") { if (d.helps) s.sportGroup!.helps = true; else delete s.sportGroup!.helps; return null; }
   const e = sportCo(s), c = s.clubs![d.clubId];
   if (!e) return "Start a sports company first.";
   if (!c) return "Club not found.";
@@ -367,7 +381,9 @@ export function leave(c: Club): void {
   for (const k of ["since", "paid", "from", "chair", "season", "past", "works", "ownShirt", "spent", "gone", "myBudget", "myTickets", "myShape", "squad", "base", "shape", "runs", "moves"] as const) delete c[k];
   Object.assign(c, { budget: "fair", tickets: "fair", history: [], mark: 1.05, purse: true });
 }
-const note = (s: GameState, c: Club, cost: Cents, star?: string, by?: string) => { c.spent = [...(c.spent ?? []).filter((x) => x.week > s.week - 52), { week: s.week, cost, ...(star ? { star } : {}), ...(by ? {} : { mine: true }) }]; };
+/** A stadium is too much for the profit of one year, so a chair saves for it this long. */
+const SAVE_YEARS = 3;
+const note = (s: GameState, c: Club, cost: Cents, star?: string, by?: string) => { c.spent = [...(c.spent ?? []).filter((x) => x.week > s.week - SAVE_YEARS * 52), { week: s.week, cost, ...(star ? { star } : {}), ...(by ? {} : { mine: true }) }]; };
 function pay(s: GameState, e: Entity, c: Club, cost: Cents, star?: string, by?: string): string | null {
   if (e.ledger.cash < cost) return `${e.name} needs ${fmtM(cost)}.`;
   post(e, [["fixed_assets", cost], ["cash", -cost]]); c.paid = (c.paid ?? 0) + cost; note(s, c, cost, star, by);
@@ -377,7 +393,7 @@ function build(s: GameState, e: Entity, c: Club, what: ClubWorks, say: Say, by?:
   if (c.works) return "The builders are already at work.";
   if (what === "academy" && c.academy >= MAX_ACADEMY) return "The academy can't get better.";
   if (what === "ground" && (c.ground ?? 0) >= MAX_GROUND) return "The training ground can't get better.";
-  if (what === "seats" && nextSeats(c) > normalSeats(c) * 2.05) return "The stadium can't get bigger here.";
+  if (what === "seats" && biggest(c)) return "The stadium can't get bigger here.";
   const cost = buildCost(c, what), no = pay(s, e, c, cost, undefined, by);
   if (no) return no;
   c.works = { what, weeksLeft: { seats: SEAT_WEEKS, academy: ACADEMY_WEEKS, ground: GROUND_WEEKS }[what] };
@@ -511,7 +527,7 @@ function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
   const b = c.chair;
   if (!b) return;
   chairSets(s, c);
-  const B = CLUB_BUDGETS[c.budget], y = clubYear(s, c), Y = cents(yearly(c)), spent = (c.spent ?? []).filter((x) => x.week > s.week - 52 && !x.mine).reduce((a, x) => a + x.cost, 0);
+  const B = CLUB_BUDGETS[c.budget], y = clubYear(s, c), Y = cents(yearly(c)), gone = (weeks: number) => (c.spent ?? []).filter((x) => x.week > s.week - weeks && !x.mine).reduce((a, x) => a + x.cost, 0), spent = gone(52);
   const year = c.history.length < 26 ? cents(y.sales + y.prizes - y.costs) : c.history.slice(-52).reduce((a, h) => a + h.profit, 0);
   let budget = Math.min(year - spent + (c.runs && c.myBudget ? B.gift * Y : 0), groupMoney(s) * 0.3);
   const pays = (cost: Cents) => cost <= budget && groupMoney(s) > cost;
@@ -523,10 +539,12 @@ function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
     for (let i = 0; i < 3 && !few() && room() < (c.budget === "big" ? 0 : -0.03) * y.cap; i++) { const all = mayGo(), rich = all.filter((x) => many(x.line) > need[x.line]! + 1), p = (rich.length ? rich : all).sort((x, z) => (loss(x) + 0.05) / x.wage - (loss(z) + 0.05) / z.wage)[0]; if (!p) break; sell(p); }
     if (!few() && b.style === "saver" && s.week % 24 === 0) { const p = mayGo().filter((x) => x.age >= 25 && x.age <= 28).sort((x, z) => sellPrice(c, z) - sellPrice(c, x))[0]; if (p && loss(p) < 0.9) sell(p); }
   }
-  const gain = seatsGain(s, c), seats = buildCost(c, "seats"), may = c.purse && !c.works;
-  if (may && y.full > 0.985 && gain > 0 && seats / gain < 52 * 9 && pays(seats) && !build(s, e, c, "seats", say, b.name)) return;
-  if (may && c.academy < (b.style === "saver" ? 1 : b.style === "winner" ? 2 : MAX_ACADEMY) && pays(buildCost(c, "academy")) && !build(s, e, c, "academy", say, b.name)) return;
-  if (may && (c.ground ?? 0) < (b.style === "saver" ? 1 : MAX_GROUND) && pays(buildCost(c, "ground")) && !build(s, e, c, "ground", say, b.name)) return;
+  // Buildings: from what the club earned, a stadium also from what it saved, and from the group where you said so. Savers stop at the first step, unless the group pays.
+  const may = c.purse && !c.works, help = groupHelp(s), saved = c.history.length < 52 ? budget : Math.min(c.history.reduce((a, h) => a + h.profit, 0) - gone(c.history.length), groupMoney(s) * 0.3);
+  const builds = (what: ClubWorks, cost: Cents, own: Cents) => cost <= Math.max(own, help) && managersPay(s, e, cost) && !build(s, e, c, what, say, b.name);
+  if (wantsSeats(s, c) && builds("seats", buildCost(c, "seats"), Math.max(budget, saved))) return;
+  if (may && c.academy < (help ? MAX_ACADEMY : b.style === "saver" ? 1 : b.style === "winner" ? 2 : MAX_ACADEMY) && builds("academy", buildCost(c, "academy"), budget)) return;
+  if (may && (c.ground ?? 0) < (help ? MAX_GROUND : b.style === "saver" ? 1 : MAX_GROUND) && builds("ground", buildCost(c, "ground"), budget)) return;
   if (!c.runs) return;
   // New players, sometimes in the place of another: who makes the team better for the money, now and in the years after.
   const years = b.style === "winner" ? 1 : 2, oldest = b.style === "winner" ? 30 : b.style === "builder" ? 26 : 28, value = (all: Player[]) => (ideal(c, all) + ideal(c, all.map((p) => later(p, years)))) / 2, now = value(c.squad!), full = c.squad!.length >= MAX_SQUAD[c.sport], free = room(), dear = (b.style === "winner" ? 0.3 : b.style === "builder" ? 0.6 : 1) * clamp(1.2 - (2.5 * free) / y.cap, 0.4, 1), yr = (x: Cents) => (x / 100) * 52;
@@ -544,7 +562,7 @@ function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
       if (score > (best?.score ?? 0.12)) best = { p, score, ...(out ? { out } : {}) };
     }
   }
-  if (best) { if (best.out) sell(best.out); signPlayer(s, e, c, best.p.id, say, b.name); }
+  if (best && managersPay(s, e, Math.max(0, best.p.price - (best.out ? sellPrice(c, best.out) : 0)))) { if (best.out) sell(best.out); signPlayer(s, e, c, best.p.id, say, b.name); }
 }
 
 export function runClubs(s: GameState, say: Say): Pnl {

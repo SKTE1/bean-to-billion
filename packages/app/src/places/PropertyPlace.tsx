@@ -3,7 +3,7 @@ import { START_NEED } from "@b2b/engine";
 import { useMemo, useState } from "react";
 import { careOf, groupMoney, worthDoing } from "@b2b/engine";
 import {
-  CITIES, MONUMENTS, concessionOf, concessionValue, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, bestDesign, buildBankBlocked, buildPay, designCost, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
+  CITIES, MONUMENTS, concessionOf, concessionValue, leftText, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, bestDesign, buildBankBlocked, buildPay, designCost, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
   type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
 } from "@b2b/engine";
@@ -122,7 +122,7 @@ function OwnedSights() {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), ids = Object.keys(game.monuments?.owned ?? {}) as LandmarkId[];
   if (!ids.length) return null;
   return <><h3>Monuments you run</h3><div className="card lines">{ids.map((id) => { const o = concessionOf(game, id)!, r = o.history.at(-1)?.result; return (
-    <Item key={id} icon="monument" tone="gold" title={MONUMENTS[id].name} sub={CITIES[MONUMENTS[id].city].name} right={usdShort(concessionValue(o))} note={r === undefined ? undefined : `${usdShort(r)} a week`} noteTone={goodBad(r ?? 0)} onClick={() => open({ kind: "monument", id })} />); })}</div></>;
+    <Item key={id} icon="monument" tone="gold" title={MONUMENTS[id].name} sub={`${CITIES[MONUMENTS[id].city].name} · ${leftText(o.until - game.week)}`} right={usdShort(concessionValue(o))} note={r === undefined ? undefined : `${usdShort(r)} a week`} noteTone={goodBad(r ?? 0)} onClick={() => open({ kind: "monument", id })} />); })}</div></>;
 }
 
 const bestLayout = (game: NonNullable<ReturnType<typeof useApp.getState>["game"]>, districtId: string, k: BuildingKind) => LAYOUTS_FOR[k].map((l) => ({ l, dem: demandFor(game, districtId, k, l) })).sort((a, b) => b.dem.score - a.dem.score)[0]!;

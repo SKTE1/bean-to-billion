@@ -390,3 +390,20 @@ An existing big save with 19 bought chains and 3 of its own, two years, three se
 - A first version had depots for two thirds of the price. The game then expected 1.8 to 4.2 years to earn a region back, now it is 2.0 to 4.9. Those years are a forecast with all stores open, not a measurement.
 - Eighteen depots cost $3.3M a week together.
 - Not looked into: a group with one or two chains, and what happens after more than two years.
+
+## v0.59.0 — Stadiums that grow, and a team for the upgrades
+
+A big existing save with 11 clubs and 91 hotels, two years, three seeds, nothing pressed. "The group helps" is the new switch.
+
+| After two years | Before | Now | The group helps |
+|---|---|---|---|
+| Seats added, all clubs together | 0 | 13,500 to 20,000 | 40,000 to 64,000 |
+| Worth of the clubs (was $4.83B) | $5.68B to $6.16B | $6.00B to $6.46B | $6.15B to $6.65B |
+| Profit of the clubs a week, last year | $0.9M to $1.7M | −$1.7M to −$0.5M | −$0.3M to $1.4M |
+| Facilities added in the hotels | 66 | 90 or 91 | 90 or 91 |
+| Cash of the group | $43.9B to $51.7B | $43.4B to $51.2B | $42.9B to $50.7B |
+
+- Stadiums are a slow investment, as they should be: about ten years. After two years the money is not back yet.
+- Clubs earn less a week now because a chair who may spend the most really buys the players. Before, a chair could sell a player for a better one and then not have the money in the account of the sports company.
+- Not looked into: more than two years, and a group with one or two small clubs.
+- The cash of the group grows by some $20B a year in this save, most of it from the AI lab, which starts at a profit of about $288M a week. That is not changed here.

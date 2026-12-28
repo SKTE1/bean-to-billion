@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, CARE_YEARS, FACILITY_IDS, applyInstant, careBudget, careChoices, careHands, careOf, groupMoney, hotelCo, hotels, migrateState, newGame, post, resolveWeek, upgradesFor, worthDoing, type Decision, type GameState, type Hotel } from "../src";
+import { ACCOUNTS, CARE_YEARS, FACILITY_IDS, applyInstant, careBudget, careChoices, careHands, careTeam, careOf, groupMoney, hotelCo, hotels, migrateState, newGame, post, resolveWeek, upgradesFor, worthDoing, type Decision, type GameState, type Hotel } from "../src";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 const act = (s: GameState, ...d: Decision[]) => applyInstant(s, d);
@@ -34,13 +34,16 @@ describe("the head of upgrades", () => {
     expect(careOf(s, "hotels").boss!.name).toBe(b.name);
     for (let i = 0; i < 60; i++) {
       s = weeks(s, 1); const c = careOf(s, "hotels"), now = c.jobs.filter((j) => j.week === s.week - 1 || j.week === s.week);
-      expect(now.length).toBeLessThanOrEqual(careHands(b.skill)); expect(groupMoney(s)).toBeGreaterThan(0);
+      expect(now.length).toBeLessThanOrEqual(careTeam(s, "hotels")); expect(groupMoney(s)).toBeGreaterThan(0);
     }
     const c = careOf(s, "hotels");
     expect(c.jobs.length).toBeGreaterThan(2); expect(hotels(s).reduce((a, h) => a + h.facilities.length, 0)).toBeGreaterThan(had + 2);
     expect(careBudget(s, "hotels").spent).toBeLessThanOrEqual(careBudget(s, "hotels").year * 1.6); expect(hotelCo(s)!.loans.length).toBe(0); expect(s.entities[s.mainCompanyId]!.loans.length).toBe(0); expect(sum(s)).toBe(0);
     for (const h of hotels(s)) expect(new Set(h.facilities).size).toBe(h.facilities.length); expect(FACILITY_IDS.length).toBe(8);
     r = act(s, { type: "fireCare", of: "hotels" }); expect(r.warnings).toEqual([]); const n = careOf(r.state, "hotels").jobs.length; expect(careOf(weeks(r.state, 9), "hotels").jobs.length).toBe(n);
+  });
+  it("has a team that grows with the number of places", () => {
+    expect(careHands(0.9)).toBe(5); expect(careHands(0.9, 9)).toBe(5); expect(careHands(0.9, 90)).toBe(14); expect(careHands(0.3, 90)).toBeLessThan(careHands(0.9, 90));
   });
   it("leaves everything alone with nothing to spend, and without a company", () => {
     let s = weeks(withHotels(), 12); s = act(s, { type: "hireCare", of: "hotels", bossId: careChoices(s, "hotels")[0]!.id }, { type: "setCare", of: "hotels", share: 0 }).state;

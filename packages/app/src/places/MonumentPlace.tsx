@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  CITIES, LEAVE_SHARE, MONUMENTS, PART_YEARS, RESTORE_WEEKS, START_YEAR, TICKETS, brandBonus, concessionOf, concessionValue, fameWord, firstPayment, groupMoney, monthOf, monumentBlocked,
+  CITIES, EXTEND_YEARS, LEAVE_SHARE, MONUMENTS, PART_YEARS, RESTORE_WEEKS, TICKETS, brandBonus, concessionOf, concessionValue, fameWord, firstPayment, groupMoney, leftText, longerTerm, monthOf, monumentBlocked,
   monumentCafePrice, monumentForecast, monumentLoan, monumentPrice, monumentSeason, monumentVisitors, neighboursOf, partsOffer, propertyCo, pullOf, restorePrice, ticketPrice,
   type Cents, type Concession, type GameState, type LandmarkId, type MonumentDef, type Neighbour, type TicketLevel,
 } from "@b2b/engine";
@@ -138,7 +138,7 @@ function Offer({ game, m }: { game: GameState; m: MonumentDef }) {
     <>
       <div className="card">
         <div className="row between"><strong>Run it yourself</strong><span className="badge quiet">{m.years} years</span></div>
-        <p className="small muted">The city stays the owner. You sell the tickets, pay the people who work there, and keep what is left.</p>
+        <p className="small muted">The city stays the owner. You sell the tickets, pay the people who work there, and keep what is left. In the last {EXTEND_YEARS} years you can take more years.</p>
         <div className="facts mon-facts">
           <div className="fact"><small>Price</small><b>{usdShort(monumentPrice(m.id))}</b></div>
           <div className="fact"><small>Result a week</small><b className="pos">{usdShort(weekly(f.result))}</b></div>
@@ -158,23 +158,28 @@ function Offer({ game, m }: { game: GameState; m: MonumentDef }) {
 
 function BuyFoot({ id }: { id: LandmarkId }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), cities = useApp((s) => s.setCitySheet);
-  const [parts, setParts] = useState(false);
   const why = monumentBlocked(game, id), m = MONUMENTS[id], e = propertyCo(game);
   if (why) {
     const go = !game.cities.includes(m.city) ? () => { open(null); cities(true); } : !e ? () => open({ kind: "property" }) : null;
     const far = /worth/.test(why);
     return <div className="mon-why"><Icon name="lock" size={20} /><span>{why}</span>{!far && go && <button className="mini dark" onClick={go}>{e || !game.cities.includes(m.city) ? "Cities" : "Found one"}</button>}</div>;
   }
-  const now = firstPayment(id, parts), offer = partsOffer(game, id), can = Math.max(0, groupMoney(game)), short = now - can;
+  return <PayFor id={id} price={monumentPrice(id)} label="Take it over" once={`You run it for ${m.years} years`} buy={(p) => act({ type: "buyMonument", id, parts: p })} />;
+}
+
+/** At once or in parts, and the button. */
+function PayFor({ id, price, label, once, buy }: { id: LandmarkId; price: Cents; label: string; once: string; buy: (parts: boolean) => void }) {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), [parts, setParts] = useState(false);
+  const now = firstPayment(id, parts, price), offer = partsOffer(game, id, price), can = Math.max(0, groupMoney(game)), short = now - can;
   return (
     <div className="stack tight">
       <div className="seg small">
-        <button className={parts ? "" : "on"} onClick={() => setParts(false)}>All at once<small>{usdShort(monumentPrice(id))}</small></button>
-        <button className={parts ? "on" : ""} onClick={() => setParts(true)}>In parts<small>{usdShort(firstPayment(id, true))} now</small></button>
+        <button className={parts ? "" : "on"} onClick={() => setParts(false)}>All at once<small>{usdShort(price)}</small></button>
+        <button className={parts ? "on" : ""} onClick={() => setParts(true)}>In parts<small>{usdShort(firstPayment(id, true, price))} now</small></button>
       </div>
       {short > 0
         ? <button className="btn ghost" onClick={() => open({ kind: "bank" })}>You are {usdShort(short)} short<span className="btn-sub">You have {usdShort(can)} of the {usdShort(now)} it takes now</span></button>
-        : <button className="btn primary" onClick={() => act({ type: "buyMonument", id, parts })}>Take it over · {usdShort(now)}<span className="btn-sub">{parts ? `Then ${usdShort(offer.perWeek)} a week for ${PART_YEARS} years, at ${(offer.rate * 100).toFixed(1)}%` : `Yours for ${MONUMENTS[id].years} years`}</span></button>}
+        : <button className="btn primary" onClick={() => buy(parts)}>{label} · {usdShort(now)}<span className="btn-sub">{parts ? `Then ${usdShort(offer.perWeek)} a week for ${PART_YEARS} years, at ${(offer.rate * 100).toFixed(1)}%` : once}</span></button>}
     </div>
   );
 }
@@ -185,11 +190,12 @@ function Yours({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession 
   const act = useApp((s) => s.act);
   const last = o.history.at(-1), f = monumentForecast(game, m.id), past = o.history.slice(-52), mean = past.length ? Math.round(past.reduce((a, x) => a + x.result, 0) / past.length) : 0;
   const plan = { ticket: o.ticket, cafe: o.cafe, restored: o.restored }, more = (p: Partial<typeof plan>) => monumentForecast(game, m.id, { ...plan, ...p }).result - f.result;
-  const can = groupMoney(game), cafe = monumentCafePrice(m.id), fix = restorePrice(m.id);
+  const t = longerTerm(game, m.id)!, can = groupMoney(game), cafe = monumentCafePrice(m.id), fix = restorePrice(m.id);
   return (
     <>
       <div className="card mon-mine">
-        <div className="row between"><strong>Run by you</strong><span className="badge gold"><Icon name="crown" size={13} />until {START_YEAR + Math.floor(o.until / 52)}</span></div>
+        <div className="row between"><strong>Run by you</strong><span className="badge gold"><Icon name="crown" size={13} />{leftText(t.left)}</span></div>
+        <p className="small muted">The city stays the owner, you run it. {t.opensIn > 0 ? <>In the last {EXTEND_YEARS} years it offers you a longer term. Without one it goes back at the end.</> : "At the end it goes back, unless you take more years."}</p>
         {last ? <div className="mon-now"><b className={last.result >= 0 ? "pos" : "neg"}>{signed(last.result)}</b><span>last week<small>{count(last.visitors)} visitors left {usdShort(last.revenue)}</small></span></div>
           : <p className="small muted">The keys are yours. The first result comes after this week.</p>}
         {o.history.length > 2 && <Sparkline values={o.history.slice(-52).map((x) => x.result)} />}
@@ -199,6 +205,7 @@ function Yours({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession 
           <div className="fact"><small>Value on the books</small><b>{usdShort(concessionValue(o))}</b></div>
         </div>
       </div>
+      {t.opensIn === 0 && <Longer game={game} m={m} />}
       <div className="card">
         <div className="row between"><strong>Ticket price</strong><span className="small muted">result a week</span></div>
         <div className="seg">
@@ -214,6 +221,23 @@ function Yours({ game, m, o }: { game: GameState; m: MonumentDef; o: Concession 
         <div className="line"><IconTile name="heart" tone="rose" size={38} /><span className="grow"><b>Good name in {CITIES[m.city].name}</b><small className="muted">{(brandBonus(m) * 100).toFixed(0)}% more guests for all your cafés here</small></span></div>
       </div>
     </>
+  );
+}
+
+/** The last years: the city offers a new term. */
+function Longer({ game, m }: { game: GameState; m: MonumentDef }) {
+  const act = useApp((s) => s.act), t = longerTerm(game, m.id)!;
+  return (
+    <div className="card">
+      <div className="row between"><strong>Take {t.years} more years</strong>{t.off > 0 && <span className="badge good">{Math.round(t.off * 100)}% off</span>}</div>
+      <p className="small muted">{t.off > 0 ? "The earlier you say yes, the lower the price. " : ""}Your café and the restoration stay.</p>
+      <div className="facts mon-facts">
+        <div className="fact"><small>Price</small><b>{usdShort(t.price)}</b></div>
+        <div className="fact"><small>Result a week</small><b className="pos">{usdShort(weekly(monumentForecast(game, m.id).result))}</b></div>
+        <div className="fact"><small>You then have</small><b>{Math.floor(t.left / 52) + t.years} years</b></div>
+      </div>
+      <PayFor id={m.id} price={t.price} label="Say yes" once={`Without this it goes back in ${t.left >= 104 ? `${Math.floor(t.left / 52)} years` : `${t.left} weeks`}`} buy={(parts) => act({ type: "extendMonument", id: m.id, parts })} />
+    </div>
   );
 }
 

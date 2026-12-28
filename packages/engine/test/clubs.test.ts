@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STAR, WAGE_OVER, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, chairRuns, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
+  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STADIUM_YEARS, STAR, WAGE_OVER, seatsPlan, wantsSeats, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, chairRuns, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
   mayReturn, migrateState, myClubs, needs, newGame, nextSeats, others, placeNow, playedOf, playersForSale, pointsOf, post, resolveWeek, roundsIn, runClubs, sameLeague, seasonWeek, sellPrice, settling, sportsValue, starsOf, strength, teamsIn, teamsOf, upFrom, valuation, wageRoom, wagesYear, yourRow,
   type CityId, type Club, type Decision, type GameState,
 } from "../src/index";
@@ -193,5 +193,27 @@ describe("sports clubs", () => {
   it("has names of its own: every team once, and a kit for each", () => {
     const names = new Set<string>();
     for (const l of Object.values(LEAGUES)) { expect(l.teams.length).toBeGreaterThan(8); expect(l.n % 2).toBe(0); for (const t of l.teams) { expect(t.kit).toBeDefined(); expect(names.has(t.name)).toBe(false); names.add(t.name); } }
+  });
+  it("builds a bigger stadium when it is full and pays off: from what it saved, or with money of the group", () => {
+    let s = chair(own(started(), ID), "winner"); const c = () => s.clubs![ID]!, e = () => s.entities[s.sportGroup!.companyId]!;
+    // Loved, winning, and far too small: it is always full.
+    const small = () => { Object.assign(c(), { seats: Math.round(c().seats * 0.6), fans: 0.9 }); delete c().works; };
+    small();
+    const p = seatsPlan(s, c());
+    expect(p.gain).toBeGreaterThan(0); expect(p.worth).toBeGreaterThan(0); expect(p.years).toBeLessThan(STADIUM_YEARS); expect(wantsSeats(s, c())).toBe(true);
+    expect(wantsSeats(s, { ...c(), purse: false })).toBe(false); expect(wantsSeats(s, { ...c(), chair: null })).toBe(false);
+    // A club that lost money has nothing to build with, however rich the group is.
+    c().history = Array.from({ length: 60 }, (_, i) => ({ week: s.week - 60 + i, sales: 1, profit: -1_000_000_00, fans: 0.9, place: 1 }));
+    const seats = c().seats, poor = only(s, 5);
+    expect(poor.clubs![ID]!.works).toBeUndefined();
+    // What it saved in three years counts, and the money may come from another account of the group.
+    const saved = structuredClone(s); saved.clubs![ID]!.history = Array.from({ length: 150 }, (_, i) => ({ week: s.week - 150 + i, sales: 1, profit: Math.round(p.cost / 100), fans: 0.9, place: 1 }));
+    expect(e().ledger.cash).toBeLessThan(p.cost);
+    expect(only(saved, 5).clubs![ID]!.works?.what).toBe("seats");
+    // One switch: the group pays.
+    const r = act(s, { type: "setSports", helps: true }); expect(r.warnings).toEqual([]); s = only(r.state, 5);
+    expect(c().works?.what).toBe("seats"); expect(sum(s)).toBe(0);
+    s = only(s, 25); expect(c().seats).toBeGreaterThan(seats);
+    expect(act(s, { type: "setSports", helps: false }).state.sportGroup!.helps).toBeUndefined();
   });
 });

@@ -24,6 +24,7 @@ import { listingWaits } from "./startups";
 import { groupMoney, pursesOf } from "./groupCash";
 import { REGIONS } from "./data/regions";
 import { depotCost, depotFits, fullChains, fullText } from "./regions";
+import { EXTEND_YEARS, MONUMENTS, leftText, longerTerm, ownedIds, type LandmarkId } from "./monuments";
 import type { GameState } from "./types";
 
 export type InboxPriority = "urgent" | "opportunity" | "info";
@@ -36,7 +37,7 @@ export type InboxLink =
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string }
   | { kind: "package"; packId: string }
-  | { kind: "stores"; tab: "regions" }
+  | { kind: "stores"; tab: "regions" } | { kind: "monument"; id: LandmarkId }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
 
@@ -105,6 +106,12 @@ export function inboxItems(s: GameState): InboxItem[] {
   if (s.storeGroup && !Object.keys(s.storeGroup.regions ?? {}).length) {
     const full = fullChains(s), r = REGIONS.filter((x) => full.some((c) => c.city === x.city)).sort((a, b) => depotCost(a) - depotCost(b))[0];
     if (r && depotFits(s, r)) out.push({ id: "regions", priority: "opportunity", icon: "🚚", title: fullText(s)!, text: "With a depot they grow on in the rest of the country.", link: { kind: "stores", tab: "regions" } });
+  }
+  // The city offers more years with a monument: told when the talks open, a year before the end, and in the last weeks.
+  for (const id of ownedIds(s)) {
+    const t = longerTerm(s, id)!, since = EXTEND_YEARS * 52 - t.left;
+    if (t.opensIn > 0 || !(since < 4 || (t.left <= 52 && t.left > 48) || t.left <= 8)) continue;
+    out.push({ id: `monument:${id}`, priority: t.left <= 8 ? "urgent" : "opportunity", icon: "🏛️", title: `${MONUMENTS[id].name}: ${leftText(t.left)}`, text: `The city offers you ${t.years} more years. ${t.left <= 52 ? "If you do nothing, it goes back." : "The earlier you say yes, the lower the price."}`, link: { kind: "monument", id } });
   }
   if (lq) out.push({ id: `lab:${s.ai!.ask!.week}`, priority: "urgent", icon: "🤖", title: lq.title, text: `${lq.text} ${within(lq.until, s.ai!.scientist?.name)}`, link: { kind: "ai" } });
   const shop = s.ai?.shop, kind = shop && CHIPS[shop.gen];

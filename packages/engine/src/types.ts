@@ -895,7 +895,7 @@ export type Decision =
   /** `bank`: the bank pays the last part at the opening, for owners of a part of it. */
   | ({ type: "develop"; buildingId: string; name?: string; bank?: boolean } & Design)
   | { type: "bankSite"; siteId: string }
-  | { type: "repaySiteLoan"; siteId: string; amount: Cents }
+  | { type: "repaySiteLoan"; siteId: string; amount: Cents; /** Which one, where a site has more than one debt. */ loanId?: string }
   | { type: "buyBuilding"; listingId: string }
   | { type: "buyHotel"; listingId: string }
   | { type: "buyPackage"; packId: string }
