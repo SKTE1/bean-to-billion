@@ -466,3 +466,18 @@ Two saves of big groups, 40 weeks, four seeds each, with this version and with 0
 - A challenge of a rival came 8 to 11 times in 100 weeks in three saves, as often as before. Only the popup is new.
 - Finals, 700 per case: two equal teams, nothing said, 42% to 58% won; a team that is 8 points better 64% to 80%. The test keeps it there.
 - Not looked into: small companies over many years, and a player who always gives the best answer.
+
+**Bidding for your people**, 250 biddings for each line, a person who likes it with you. "Price" is in normal prices; before, keeping somebody was always possible for about 1.5 of them.
+
+| Rival | How you play | You get the point | The person stays | Price when they stay |
+|---|---|---|---|---|
+| Cold | small steps, never over the line | 83% | 79% | 1.16 |
+| Cold | keep them, whatever it costs | 79% | 100% | 1.21 |
+| Proud | small steps, never over the line | 66% | 44% | 1.20 |
+| Proud | keep them, whatever it costs | 44% | 100% | 1.41 |
+| Sly | small steps, never over the line | 84% | 76% | 1.07 |
+| Sly | keep them, whatever it costs | 76% | 100% | 1.17 |
+
+- One big jump instead of small steps wins a cold or sly rival a bit more often (92%), for a bit more money. Against a proud one it does not help.
+- A first version let the cold one stop in time, always: then you won every bidding.
+- With somebody who does not like it with you, everything is 3 to 16 points lower.

@@ -46,8 +46,8 @@ export function Duel({ ready }: { ready: boolean }) {
             : <>
               <blockquote className="du-says">{quoteOf(game, m)}</blockquote>
               <h2>{q!.title}</h2><p>{q!.text}</p>
-              {q!.kind === "auction" && <BidLine m={m} />}
-              <div className="mom-opts">{q!.options.map((o, i) => <button key={o.label} disabled={o.off || (o.cost ?? 0) > money} onClick={() => pick(i)}><span><b>{o.label}</b><small>{o.sub}</small></span>{!!o.cost && <strong>{usdShort(o.cost)}</strong>}</button>)}</div>
+              {(q!.kind === "auction" || q!.kind === "poach") && <BidLine m={m} />}
+              <div className="mom-opts">{q!.options.map((o, i) => <button key={o.label} disabled={o.off || (o.cost ?? 0) > money} onClick={() => pick(i)}><span><b>{o.label}</b><small>{o.sub}</small>{o.warn && <small className="du-warn">{o.warn}</small>}</span>{!!o.cost && <strong>{usdShort(o.cost)}</strong>}</button>)}</div>
               <small className="muted">{left <= 1 ? "Answer this week" : `You have ${left} weeks`}, or it becomes “{q!.options[q!.quiet]!.label}”</small>
               <button className="du-more" onClick={() => { put(key); open({ kind: "rivals" }); }}>All your rivals<Icon name="next" size={16} /></button></>}
         </div>

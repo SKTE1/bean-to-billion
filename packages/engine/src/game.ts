@@ -50,7 +50,7 @@ import { tickGoals, tickParty } from "./goals";
 import { tickRich } from "./richlist";
 import { stageShows } from "./shows";
 import { okAvatar } from "./avatar";
-import { applyMogul } from "./moguls";
+import { applyMogul, openBids } from "./moguls";
 import { RESEARCH, startResearch, tickResearch } from "./research";
 import { acceptInvestment, buyOutInvestor, buyoutPrice, newOwnership, tickInvestors } from "./ownership";
 import { boardOf, newBoard, ownPrivate, recordNetWorth, requestItem, runBoards, voteMeeting } from "./boards";
@@ -430,6 +430,7 @@ export function migrateState(s: GameState): GameState {
   ensureChains(s);
   ensureClubs(s);
   ensureFeatures(s);
+  openBids(s);
   updateCreditLine(s);
   dropTooBig(s);
   dropWeak(s);
