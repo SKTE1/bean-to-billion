@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { bellChoices, callAnswers, CALLS, groupMoney, type Show } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../places/parts";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
 import { Confetti } from "./Confetti";
+import { FinalNight, Launch, NewYear, Ribbon } from "./BigNights";
+import { calm, End, Money, type Of } from "./momentParts";
 import "../css/moments.css";
+import "../css/nights.css";
 
-type Of<K extends Show["kind"]> = Extract<Show, { kind: K }>;
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** The moment you put away without an answer: others decide next week, and it does not come back before that. */
 let away = "";
 const keyOf = (x: Show) => `${x.kind}${x.week}`;
@@ -23,45 +25,15 @@ export function Moment() {
   return (
     <div ref={box} tabIndex={-1} key={keyOf(x)} className={`mom mom-${x.kind}`} role="dialog" aria-modal="true" aria-label={LABEL[x.kind]}>
       {!x.done && ASKS.includes(x.kind) && <button className="mom-x" aria-label="Not now" onClick={close}><Icon name="close" size={20} /></button>}
-      {x.kind === "call" ? <Phone x={x} answer={answer} close={close} /> : x.kind === "verdict" ? <Court x={x} answer={answer} close={close} /> : x.kind === "bell" ? <Bell x={x} answer={answer} close={close} /> : x.kind === "exit" ? <Sale x={x} close={close} /> : x.kind === "passed" ? <Passed x={x} close={close} /> : <Cover x={x} close={close} />}
+      {x.kind === "call" ? <Phone x={x} answer={answer} close={close} /> : x.kind === "verdict" ? <Court x={x} answer={answer} close={close} /> : x.kind === "bell" ? <Bell x={x} answer={answer} close={close} /> : x.kind === "exit" ? <Sale x={x} close={close} /> : x.kind === "passed" ? <Passed x={x} close={close} /> : x.kind === "cover" ? <Cover x={x} close={close} />
+        : x.kind === "final" ? <FinalNight x={x} answer={answer} close={close} /> : x.kind === "launch" ? <Launch x={x} answer={answer} close={close} /> : x.kind === "ribbon" ? <Ribbon x={x} answer={answer} close={close} /> : <NewYear x={x} answer={answer} close={close} />}
     </div>
   );
 }
 /** These wait for a choice. The others have one button. */
-const ASKS: Show["kind"][] = ["call", "verdict", "bell"];
-const WAITS: Partial<Record<Show["kind"], [string, string]>> = { call: ["call", "Call back"], verdict: ["gavel", "The judge waits"], bell: ["bell", "The bell waits"] };
-const LABEL: Record<Show["kind"], string> = { call: "The phone rings", verdict: "The verdict", bell: "The first day on the exchange", exit: "A startup is sold", passed: "You passed somebody on the rich list", cover: "You are on the cover" };
-
-/** A number that runs up to where it ends. */
-function useCount(to: number, ms = 1500, go = true): number {
-  const [v, set] = useState(() => (calm() ? to : 0));
-  useEffect(() => {
-    if (!go || calm()) { if (go) set(to); return; }
-    let raf = 0; const from = performance.now();
-    const step = (t: number) => { const k = Math.min(1, (t - from) / ms); set(to * (1 - Math.pow(1 - k, 3))); if (k < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [to, ms, go]);
-  return v;
-}
-const Money = ({ to, ms, sign }: { to: number; ms?: number; sign?: boolean }) => { const v = useCount(Math.abs(to), ms); return <>{sign ? (to < 0 ? "−" : "+") : ""}{usdShort(Math.round(v))}</>; };
-
-/** What came of it. */
-function End({ done, close, children, after = 0 }: { done: NonNullable<Show["done"]>; close: () => void; children?: ReactNode; after?: number }) {
-  const [show, set] = useState(after === 0 || calm());
-  useEffect(() => { if (show) return; const t = setTimeout(() => set(true), after); return () => clearTimeout(t); }, [show, after]);
-  if (!show) return <div className="mom-hush"><Icon name="gavel" size={96} /><p>The judge comes back…</p></div>;
-  return (
-    <div className={`mom-end ${done.good === false ? "bad" : done.good ? "good" : ""}`}>
-      {done.good && (done.sum ?? 1) >= 0 && <Confetti count={34} over={1.1} />}
-      <i><Icon name={done.good === false ? "thumb_down" : done.good ? "check" : "handshake"} size={40} /></i>
-      <h2>{done.head}</h2>
-      {!!done.sum && <strong className={done.sum > 0 ? "pos" : "neg"}><Money to={done.sum} sign /></strong>}
-      <p>{done.text}</p>{children}
-      <button className="btn primary" onClick={close}>Back to work</button>
-    </div>
-  );
-}
+const ASKS: Show["kind"][] = ["call", "verdict", "bell", "final", "launch", "ribbon", "year"];
+const WAITS: Partial<Record<Show["kind"], [string, string]>> = { call: ["call", "Call back"], verdict: ["gavel", "The judge waits"], bell: ["bell", "The bell waits"], final: ["trophy", "The final waits"], launch: ["mic", "The stage waits"], ribbon: ["scissors", "The ribbon waits"], year: ["sparkle", "Look back at the year"] };
+const LABEL: Record<Show["kind"], string> = { call: "The phone rings", verdict: "The verdict", bell: "The first day on the exchange", exit: "A startup is sold", passed: "You passed somebody on the rich list", cover: "You are on the cover", final: "The final", launch: "A new AI model", ribbon: "A big opening", year: "Your year" };
 
 function Phone({ x, answer, close }: { x: Of<"call">; answer: (i: number) => void; close: () => void }) {
   const game = useApp((s) => s.game)!, c = x.call, d = CALLS[c.def], [up, pick] = useState(!!x.done), money = groupMoney(game);
@@ -161,7 +133,7 @@ function Passed({ x, close }: { x: Of<"passed">; close: () => void }) {
       <small className="mom-tag">The rich list</small>
       <h2>You passed {p.who}</h2>
       <div className="mom-ladder">
-        <div className="you"><em>{p.rank}</em><Portrait name={game.playerName || "You"} role="player" size={58} /><span><b>{game.playerName || "You"}</b><small>{usdShort(p.worth)}</small></span></div>
+        <div className="you"><em>{p.rank}</em><You size={58} /><span><b>{game.playerName || "You"}</b><small>{usdShort(p.worth)}</small></span></div>
         <div className="them"><em>{p.rank + 1}</em><Portrait name={p.who} role="investor" size={58} /><span><b>{p.who}</b><small>{usdShort(p.theirs)}, from {p.from}</small></span></div>
       </div>
       <blockquote>{p.line}<small>{first}{p.rival ? ", your rival" : ""}</small></blockquote>
@@ -177,7 +149,7 @@ function Cover({ x, close }: { x: Of<"cover">; close: () => void }) {
     <div className="mom-mag">
       <article>
         <header><small>No. {c.issue}</small><h1>The Ladder</h1><small>$6</small></header>
-        <Portrait name={game.playerName || "You"} role="player" size={250} className="mom-big" />
+        <You size={250} className="mom-big" />
         <ul>{c.lines.map((l) => <li key={l}>{l}</li>)}</ul>
         <div><h2>{c.head}</h2><p>{c.sub}</p></div>
       </article>

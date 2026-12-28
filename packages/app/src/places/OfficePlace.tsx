@@ -15,6 +15,7 @@ import { FranchiseDept } from "./FranchiseDept";
 import { FloorsDept } from "./FloorsDept";
 import { House, Neighbours } from "./office/House";
 import { HrDept } from "./office/HrDept";
+import { TrophyRoom } from "./office/TrophyRoom";
 import { MarketingDept } from "./office/MarketingDept";
 import { floorsOf } from "./office/rooms";
 
@@ -52,6 +53,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
       {show === "finance" && <FinanceTab />}
       {show === "marketing" && <MarketingDept />}
       {show === "hr" && <HrDept />}
+      {show === "trophies" && <TrophyRoom />}
       {show === "floors" && <FloorsDept city={city} highlight={noTeam ? dept : undefined} />}
     </PlaceFrame>
   );

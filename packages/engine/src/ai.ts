@@ -13,6 +13,7 @@ import { chipBill, chipChoice, chipMark, chipsMoved, extraWear, gridFull, hallBi
 import { trailing } from "./credit";
 import { execLevel } from "./execs";
 import { debtOf, valuation } from "./ownership";
+import { cutRibbon, launchModel } from "./stage";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -680,6 +681,7 @@ function releaseModel(s: GameState, a: AiState, e: Entity, rng: Rng, say: Say): 
   const name = `${e.name.replace(/\s*AI$/, "").split(/\s+/)[0]}-${n}`;
   const model: AiModel = { id: `m${s.nextId++}`, name, score, week: s.week, efficiency: 1 + (t.focus === "efficiency" ? 0.35 : 0) + Math.min(0.3, a.models.length * 0.04), safety: t.focus === "safety" ? 1 : 0.5, ...(was === undefined ? {} : { was }), hoped, size: t.size, ideas: Math.round(t.research) };
   a.models = [...a.models, model];
+  launchModel(s, a, model, e.name);
   a.training = null;
   a.researchPoints = Math.max(0, a.researchPoints - t.research); // ideas from during the run are for the next model
   // Everyone learns from a finished model.
@@ -723,7 +725,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     delete d.works;
     const debt = openSite(s, e, d.id, w, CHIP_LOAN_YEARS);
     if ("gpus" in d && a.datacenters.some((x) => x.to === d.id)) chipsMoved(s, a, e, d, debt, say);
-    else if ("gpus" in d) { say(`🖥️ ${d.swap ? "New chips" : "Datacenter"} in ${CITIES[d.city].name} ${d.swap ? "are" : "is"} online: ${d.gpus.toLocaleString("en-US")} chips.${debt}`, "good"); delete d.swap; }
+    else if ("gpus" in d) { cutRibbon(s, { what: "hall", id: d.id, name: `${e.name} ${CITIES[d.city].name}`, city: d.city, size: workOf(a, d), line: `${d.gpus.toLocaleString("en-US")} chips`, cost: d.cost, best: Math.max(0, ...a.datacenters.map((x) => (x.id === d.id || x.status !== "online" ? 0 : workOf(a, x)))), companyId: e.id }); say(`🖥️ ${d.swap ? "New chips" : "Datacenter"} in ${CITIES[d.city].name} ${d.swap ? "are" : "is"} online: ${d.gpus.toLocaleString("en-US")} chips.${debt}`, "good"); delete d.swap; }
     else workDone(s, a, e, d, (t, tone, story) => say(`${t}${debt}`, tone, story));
   }
   // Costs.

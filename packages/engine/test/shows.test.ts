@@ -44,7 +44,7 @@ describe("the phone rings", () => {
   });
 
   it("goes on without you when you don't pick up", () => {
-    const s = fresh(); s.shows!.open = { kind: "call", week: s.week, call: ringing(s, "sawdust") };
+    const s = fresh(); s.shows!.open = { kind: "call", week: s.week - 1, call: ringing(s, "sawdust") };
     const later = applyInstant(s, [{ type: "closeShow" }]).state; expect(later.shows!.open).toBeTruthy();
     const r = resolveWeek(later, []); expect(r.state.shows!.open).toBeUndefined(); expect(JSON.stringify(r.report)).toContain("nobody picked up");
     expect(r.state.modifiers.some((m) => m.label === CALLS.sawdust!.title)).toBe(true);

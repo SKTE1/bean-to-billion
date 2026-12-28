@@ -12,6 +12,7 @@ import { trailing } from "./credit";
 import { debtOf } from "./ownership";
 import type { GeneralManager } from "./restaurant";
 import type { Care } from "./upkeep";
+import { cutRibbon } from "./stage";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -593,6 +594,7 @@ export function runHotels(s: GameState, rng: Rng, say: Say): Pnl {
         if (w.facility) { h.facilities = [...h.facilities, w.facility]; say(`✨ ${h.name} opens its new ${FACILITIES[w.facility].label.toLowerCase()}.`, "good"); }
         else if (h.status === "building") {
           h.status = "open"; h.openedWeek = s.week; h.awareness = 0.2;
+          cutRibbon(s, { what: "hotel", id: h.id, name: h.name, city: h.city, size: h.rooms, line: `${h.rooms.toLocaleString("en-US")} rooms`, cost: h.buildCost + h.landCost, best: Math.max(0, ...Object.values(s.hotels ?? {}).map((x) => (x.id === h.id || x.status !== "open" ? 0 : x.rooms))), companyId: e.id, look: { kind: "hotel", floors: h.floors, level: h.stars - 1, extras: h.facilities, stars: h.stars } });
           const rest = openSite(s, e, h.id, w);
           say(`🎉 ${h.name} opens: ${h.rooms} rooms in ${s.districts[h.districtId]?.name}.${rest}`, "good", {
             headline: `${h.name} opens its doors`, body: `A ${STARS[h.stars].label} hotel with ${h.rooms} rooms in ${CITIES[h.city].name}.`, company: e.name,

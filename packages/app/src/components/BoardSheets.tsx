@@ -8,6 +8,7 @@ import { Toggle } from "./ShopCards";
 import { MeterBars } from "./MeterBars";
 import { Icon, IconTile } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
 
 /** Who sits in for you at the meetings of startups and listed companies, or how to get someone. */
 export function RepRow({ children }: { children?: ReactNode }) {
@@ -33,7 +34,7 @@ export function BoardCard({ companyId }: { companyId: string }) {
     <div className={`card ${m ? "highlight" : ""}`}>
       <div className="line"><IconTile name="team" tone="violet" /><span className="grow"><b>Board of directors</b><small className="muted">You hold {seats} of {seatsOf(game, companyId)} seats</small></span></div>
       <div className="seats">
-        {Array.from({ length: seats }, (_, i) => <Portrait key={`y${i}`} name={game.playerName || "You"} role="player" size={42} />)}
+        {Array.from({ length: seats }, (_, i) => <You key={`y${i}`} size={42} />)}
         {dirs.map((d) => <Portrait key={d.id} name={d.name} role="director" size={42} />)}
       </div>
       {m ? (
@@ -73,7 +74,7 @@ function DecisionCard({ companyId, d, choice, onChoose, n, total }: { companyId:
         </button>
       ))}
       {!alone && <><div className="votes">
-        <span className="vote yes"><Portrait name={game.playerName || "You"} role="player" size={40} /><i><Icon name="check" size={13} /></i>You ×{yourSeats(game, companyId)}</span>
+        <span className="vote yes"><You size={40} /><i><Icon name="check" size={13} /></i>You ×{yourSeats(game, companyId)}</span>
         {t.votes.map((v) => <span key={v.director.id} className={`vote ${v.agrees ? "yes" : "no"}`} title={LEANING_TEXT[v.director.leaning]}><Portrait name={v.director.name} role="director" size={40} /><i><Icon name={v.agrees ? "check" : "close"} size={v.agrees ? 13 : 11} /></i><span className="sr">{v.agrees ? "For: " : "Against: "}</span>{v.director.name.split(" ")[0]}</span>)}
       </div>
       <div className={`verdict ${t.passed ? "" : "no"}`}><Icon name={t.passed ? "done" : "warning"} size={20} /><span>{t.passed ? `${t.forSeats} for, ${t.againstSeats} against: this passes` : `${t.forSeats} for, ${t.againstSeats} against: outvoted, so it becomes "${d.options[d.pick]!.label}"`}</span></div></>}

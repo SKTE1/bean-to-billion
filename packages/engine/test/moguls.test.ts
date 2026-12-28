@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  migrateState,
   ACCOUNTS, CLUB_TAX, DUEL, RIVALS_FROM, applyInstant, battleOf, challenger, chest, clubAsk, clubs, groupMoney, inboxItems, movesFor, netWorth, newGame, post, publicShares, resolveWeek, richList, rivals, sameLeague, theirPart,
   type Battle, type Club, type Decision, type ExecRole, type Executive, type GameState, type Mogul,
 } from "../src";
@@ -85,6 +86,25 @@ describe("your rivals", () => {
     u = act(u, { type: "buyClub", clubId: c.id }); expect(u.clubs![c.id]!.mogul).toBeUndefined(); expect(rivals(u)[0]!).toMatchObject({ you: 1, them: 1, owns: [] });
     // Who pays far too much did not win anything.
     const dear = structuredClone(s); rivals(dear)[0]!.battle!.price = Math.round(ask * 1.4); expect(rivals(answer(dear, 2))[0]!).toMatchObject({ you: 1, them: 0 });
+  });
+
+  it("bid against you for your people too, and whoever pays far too much loses the point", () => {
+    const N = 10_000_000_00, base = rich(), start = (price: number, limit: number) => { const s = structuredClone(base); fight(s, { kind: "poach", who: "x-gc", amount: N, price: N * price, limit: N * limit }); return s; };
+    const ask = (s: GameState) => battleOf(s, rivals(s)[0]!)!.options;
+    // One bid is enough: the person stays, and only what you bid is paid.
+    let s = start(0.9, 1), t = answer(s, 0); expect(rivals(t)[0]!).toMatchObject({ you: 1, them: 0 }); expect(t.executives.gc?.id).toBe("x-gc"); expect(groupMoney(s) - groupMoney(t)).toBe(ask(s)[0]!.cost); expect(ask(s)[0]!.warn).toBeUndefined(); expect(t.moguls!.loyal["x-gc"]).toBe(t.week + 104);
+    // They go higher: nothing is paid yet, and it is your turn again.
+    s = start(0.9, 1.6); t = answer(s, 0); expect(groupMoney(t)).toBe(groupMoney(s)); expect(rivals(t)[0]!.battle).toMatchObject({ round: 1, kind: "poach" }); expect(rivals(t)[0]!.battle!.price!).toBeGreaterThan(N * 0.99); expect(battleOf(t, rivals(t)[0]!)!.title).toContain("offers");
+    // Above the line it says so before you do it: you keep them, and lose the point.
+    s = start(1.25, 1.3); expect(ask(s)[0]!.warn).toContain("the point goes to"); t = answer(s, 0); expect(rivals(t)[0]!).toMatchObject({ you: 0, them: 1 }); expect(t.executives.gc?.id).toBe("x-gc"); expect(rivals(t)[0]!.last[0]!.text).toContain("far too much");
+    // And the same for them: they have the person, you have the point.
+    s = start(1.35, 1.6); t = answer(s, 2); expect(rivals(t)[0]!).toMatchObject({ you: 1, them: 0 }); expect(t.executives.gc?.id).not.toBe("x-gc"); expect(sum(t)).toBe(0);
+    s = start(1.2, 1.6); expect(rivals(answer(s, 2))[0]!).toMatchObject({ you: 0, them: 1 });
+    // Something you both want to buy works the same way.
+    s = rich(); const c = free(s), worth = clubAsk(s, c); fight(s, { kind: "auction", thing: { what: "club", id: c.id }, amount: worth, price: Math.round(worth * 1.28), limit: Math.round(worth * 1.3) });
+    expect(ask(s)[0]!.warn).toContain("the point goes to"); t = answer(s, 0); expect(t.clubs![c.id]!.since).toBe(t.week); expect(rivals(t)[0]!).toMatchObject({ you: 0, them: 1 }); expect(rivals(t)[0]!.last[0]!.got).toBeDefined();
+    // A question from before there was a bidding becomes one, for less.
+    s = structuredClone(base); fight(s, { kind: "poach", who: "x-gc", amount: N }); const old = migrateState(structuredClone(s)), b = rivals(old)[0]!.battle!; expect(b.amount).toBe(N * 0.65); expect(b.price!).toBeLessThan(b.amount!); expect(b.limit!).toBeGreaterThan(b.price!);
   });
 
   it("with shares of yours they judge every quarter, and you can buy them back", () => {

@@ -31,7 +31,7 @@ export function rememberDeed(s: GameState, d: Decision, run: () => void, said: (
 const biggest = (list: MoneyNote[]): MoneyNote[] => [...list].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, KEEP);
 
 /** Closes the week in the log. `mid` = the balance after your own decisions, before the week ran. */
-export function closeMoneyWeek(s: GameState, w: Pick<MoneyWeek, "week" | "mid" | "revenue" | "profit" | "flow" | "pnl">): void {
+export function closeMoneyWeek(s: GameState, w: Pick<MoneyWeek, "week" | "mid" | "revenue" | "profit" | "flow" | "pnl" | "parts" | "between">): void {
   const log = moneyLog(s), end = groupMoney(s);
   log.weeks = [...log.weeks, { ...w, start: log.from, end, did: biggest(log.did), came: biggest(log.came) }].slice(-MONEY_WEEKS);
   log.from = end;

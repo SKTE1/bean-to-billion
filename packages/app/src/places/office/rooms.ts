@@ -1,4 +1,4 @@
-import { EXEC_ROLES, RESEARCH, execLocked, franchiseBlocked, partnerCafes, hasDept, inboxItems, stakeOf, type GameState } from "@b2b/engine";
+import { EXEC_ROLES, RESEARCH, execLocked, franchiseBlocked, partnerCafes, hasDept, inboxItems, stakeOf, trophies, wishNow, type GameState } from "@b2b/engine";
 import { groupMoney } from "@b2b/engine";
 import type { Department } from "../../store";
 import { pct, usdShort } from "../../lib/format";
@@ -18,11 +18,13 @@ export function floorsOf(g: GameState): Floor[] {
   const chiefs = EXEC_ROLES.filter((r) => g.executives?.[r]).length, noExec = execLocked(g), cur = g.research?.current, staff = shops.reduce((a, s) => a + s.staff.length, 0);
   const markets = Object.values(g.market ?? {}), total = markets.reduce((a, m) => a + (m?.totalPerDay ?? 0), 0), mine = markets.reduce((a, m) => a + (m?.playerPerDay ?? 0), 0);
   const follow = shops.filter((s) => s.manager && s.followTemplate).length, teams = size("finance") + size("marketing") + size("hr"), last = g.stats?.at(-1), plans = g.proposals.length;
+  const prizes = trophies(g), cups = prizes.filter((t) => t.kind === "cup").length, wish = wishNow(g);
   const today = g.pendingEvents.length + items.length;
   const floor = (id: string, name: string, line: string, rooms: Room[]): Floor => ({ id, name, line, rooms, waits: rooms.reduce((a, r) => a + r.waits, 0), bare: rooms.every((r) => r.locked) });
   const execFact = !noExec ? some(chiefs, "chief") : noExec.includes("office") ? "Needs an office" : "Opens with 3 cafés";
   return [
     { ...floor("desk", "Your desk", today ? `${some(today, "thing")} wait${today === 1 ? "s" : ""} for you` : shops.length ? "All quiet today" : "Find your first café", [room("today", "Your desk", "clipboard", "What needs you today", "", today)]), waits: today },
+    floor("trophies", "Trophy room", prizes.length ? `${prizes.length} ${prizes.length === 1 ? "thing" : "things"} to be proud of` : "The shelves are waiting", [room("trophies", "Trophy room", "trophy", wish ? `${wish.year}: ${wish.goal.label.toLowerCase()}` : "What you won and lived through", some(cups, "cup"), Math.min(9, cups + 1))]),
     floor("people", "People", noExec && !hasDept(g, "hr") ? execFact : chiefs ? `${some(chiefs, "chief")}, ${some(staff, "barista")}` : `${some(staff, "barista")}, no chiefs yet`, [
       room("csuite", "C-suite", "suit", "The chiefs who take work off your hands", execFact, chiefs, !!noExec), team("hr", "HR", "team", "Everyone who works for you", some(staff, "barista")),
       room("franchise", "Franchise", "handshake", "Others who run cafés under your name", g.franchise ? some(partnerCafes(g), "café") : franchiseBlocked(g) ? "Opens with 10 cafés" : "Ready to start", g.franchise ? 2 : 1, !g.franchise && !!franchiseBlocked(g))]),

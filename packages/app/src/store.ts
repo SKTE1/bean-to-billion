@@ -1,13 +1,13 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type CityId, type Decision, type GameState, type LandmarkId, type SportId, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type CityId, type Decision, type GameState, type LandmarkId, type SportId, type WeekReport } from "@b2b/engine";
 import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
 /** "desk" is the building with all floors, "today" the desk itself. */
-export type Department = "desk" | "today" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "owners" | "market" | "finance" | "marketing" | "hr" | "floors" | "franchise";
+export type Department = "desk" | "today" | "chain" | "csuite" | "growth" | "rnd" | "supply" | "owners" | "market" | "finance" | "marketing" | "hr" | "floors" | "franchise" | "trophies";
 /** A building / location on the city map that opens as its own page. */
 export type Place =
   | { kind: "office"; dept: Department }
@@ -73,6 +73,8 @@ interface AppStore {
   showWeekReport: boolean;
   place: Place | null;
   menuOpen: boolean;
+  /** You are changing how you look. */
+  face: boolean;
   toast: { text: string; tone: "good" | "bad" } | null;
   viewCity: CityId | null;
   theme: ThemePref;
@@ -91,11 +93,12 @@ interface AppStore {
   act: (...d: Decision[]) => boolean;
   open: (p: Place | null) => void;
   setMenu: (open: boolean) => void;
+  setFace: (open: boolean) => void;
   selectShop: (id: string) => void;
   closeWeekReport: () => void;
   go: (screen: Screen) => void;
   setTab: (tab: Tab) => void;
-  start: (opts: { city: CityId; companyName: string; playerName: string }) => void;
+  start: (opts: { city: CityId; companyName: string; playerName: string; avatar?: Avatar }) => void;
   load: (state: GameState) => void;
   queue: (...d: Decision[]) => void;
   unqueue: (pred: (d: Decision) => boolean) => void;
@@ -113,6 +116,7 @@ export const useApp = create<AppStore>((set, get) => ({
   showWeekReport: false,
   place: null,
   menuOpen: false,
+  face: false,
   toast: null,
   viewCity: null,
   theme: loadTheme(),
@@ -132,7 +136,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
     // The page of your rivals shows itself what came of it.
-    const quiet = ok && (ds.every((d) => ["answerRival", "rivalMove", "answerShow", "closeShow"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "answerShow", "closeShow", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
+    const quiet = ok && (ds.every((d) => ["answerRival", "rivalMove", "answerShow", "closeShow"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "answerShow", "closeShow", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     saveSoon(AUTOSAVE_SLOT, r.state);
@@ -140,6 +144,7 @@ export const useApp = create<AppStore>((set, get) => ({
   },
   open: (place) => set({ place, menuOpen: false, ...(place?.kind === "shop" ? { selectedShopId: place.shopId } : {}) }),
   setMenu: (menuOpen) => set({ menuOpen }),
+  setFace: (face) => set({ face }),
   selectShop: (id) => set({ selectedShopId: id, place: { kind: "shop", shopId: id } }),
   closeWeekReport: () => set({ showWeekReport: false }),
   go: (screen) => set({ screen }),
@@ -153,8 +158,8 @@ export const useApp = create<AppStore>((set, get) => ({
       : tab === "shop" ? { kind: "agency" } : { kind: "office", dept: "desk" };
     set({ tab, place, menuOpen: false });
   },
-  start: ({ city, companyName, playerName }) => {
-    const game = newGame({ seed: (Math.random() * 2 ** 31) >>> 0, startCity: city, companyName, playerName });
+  start: ({ city, companyName, playerName, avatar }) => {
+    const game = newGame({ seed: (Math.random() * 2 ** 31) >>> 0, startCity: city, companyName, playerName, ...(avatar ? { avatar } : {}) });
     set({ game, viewCity: null, screen: "game", tab: "desk", lastReport: null, pending: [], selectedShopId: null, showWeekReport: false, place: null, menuOpen: false });
     dropWaiting();
     void saveGame(AUTOSAVE_SLOT, game);

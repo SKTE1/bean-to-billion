@@ -12,6 +12,7 @@ import { ownBankCut } from "./banking";
 import { annuityWeeklyPayment, loanRate } from "./finance";
 import { monumentsValue, sightsRent } from "./monuments";
 import type { Care } from "./upkeep";
+import { cutRibbon } from "./stage";
 import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, SegmentId, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -686,6 +687,7 @@ function finishWorks(s: GameState, b: Building, say: Say): void {
     b.completedWeek = s.week;
     b.occupancy = 0.05;
     const e = propertyCo(s), rest = e ? openSite(s, e, b.id, w) : "";
+    if (e && b.kind !== "retail") cutRibbon(s, { what: "building", id: b.id, name: b.name, city: b.city, size: b.m2, line: `${b.m2.toLocaleString("en-US")} m² of ${KINDS[b.kind].label.toLowerCase()}`, cost: b.buildCost + b.landCost, best: Math.max(0, ...buildings(s).map((x) => (x.id === b.id || (x.status !== "let" && x.status !== "premises") ? 0 : x.m2))), companyId: e.id, look: { kind: b.kind, floors: b.floors, level: b.tier, extras: b.modules } });
     say(`🎉 ${b.name} is finished: ${b.m2.toLocaleString("en-US")} m² of ${KINDS[b.kind as BuildingKind].label.toLowerCase()} to let.${rest}`, "good");
     return;
   }

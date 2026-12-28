@@ -17,6 +17,7 @@
 .rv.stack > .card.st-ask:not(.rv-moves) { gap: 10px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent), var(--shadow); } .rv-moves { gap: 10px; } .rv-moves small b { font: inherit; font-weight: 750; } .rv-moves p.tiny { margin: 0; font-size: 13px; }
 
 .rv-bid { padding: 4px 0 34px; position: relative; } .rv-line { position: relative; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--text) 10%, var(--surface)); } .rv-line u { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--caramel); transition: width .4s ease; } .rv-line u.dear { background: var(--neg); }
+.rv-line em { position: absolute; inset: 0 0 0 auto; border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--neg) 32%, var(--surface)); } .rv-line i.top { background: var(--neg); opacity: 1; } .rv-marks small.neg { color: var(--neg); }
 .rv-line i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: .45; } .rv-line b { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 5px var(--text); transition: left .4s ease; }
 .rv-marks small { position: absolute; top: 24px; transform: translateX(-50%); text-align: center; font-size: 12.5px; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 

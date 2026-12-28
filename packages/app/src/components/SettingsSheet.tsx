@@ -4,8 +4,10 @@ import { useApp } from "../store";
 import { BackupCard } from "./BackupCard";
 import { Toggle } from "./ShopCards";
 import type { ThemePref } from "../lib/settings";
-import { IconTile } from "../ui/Icon";
+import { Icon, IconTile } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
+import { canChangeFace } from "./AvatarEditor";
 
 const DAY = { sky: "#8fd0e0", land: "#a9cf7c", road: "#f3e6cd", roof: "#cf6a43", wall: "#f8e3bd", side: "#e2b777", glass: "#8a5a34", paper: "#fbf6ee", ink: "#d8c6ab", key: "#b9482f" };
 const NIGHT = { sky: "#1b2a52", land: "#27465a", road: "#3a4566", roof: "#6d3f56", wall: "#46507a", side: "#333c61", glass: "#ffd27a", paper: "#1e2436", ink: "#434d6d", key: "#f2a65a" };
@@ -42,7 +44,7 @@ export function SettingsSheet() {
   const theme = useApp((s) => s.theme), setTheme = useApp((s) => s.setTheme);
   const mentorOn = useApp((s) => s.mentorOn), setMentor = useApp((s) => s.setMentor);
   const [askSkip, setAskSkip] = useState(() => localStorage.getItem("b2b.skipConfirm") !== "off");
-  const close = useApp((s) => s.setMenu), go = useApp((s) => s.go);
+  const close = useApp((s) => s.setMenu), go = useApp((s) => s.go), game = useApp((s) => s.game), face = useApp((s) => s.setFace);
   return (
     <div className="sheet-backdrop" onClick={() => close(false)}>
       <div className="sheet menu" onClick={(e) => e.stopPropagation()}>
@@ -53,6 +55,7 @@ export function SettingsSheet() {
             {LOOKS.map((o) => <button key={o.id} role="radio" aria-checked={theme === o.id} className={`look ${theme === o.id ? "on" : ""}`} onClick={() => setTheme(o.id)}><Preview look={o.id} />{o.label}</button>)}
           </div>
         </div>
+        {game && canChangeFace(game) && <button className="card set-you" onClick={() => { close(false); face(true); }}><You size={58} /><span className="grow"><b>{game.playerName || "You"}</b><small>Change how you look</small></span><Icon name="next" size={20} /></button>}
         <div className="card lines">
           <div className="set-row"><Portrait name="Rosa" role="mentor" size={40} /><span className="grow"><b>Tips from Rosa</b><small>Your mentor helps you at the office desk</small></span><Toggle on={mentorOn} onChange={setMentor} /></div>
           <div className="set-row"><IconTile name="calendar" tone="blue" /><span className="grow"><b>Ask before a new week</b><small>So you never skip one by accident</small></span><Toggle on={askSkip} onChange={(v) => { localStorage.setItem("b2b.skipConfirm", v ? "on" : "off"); setAskSkip(v); }} /></div>

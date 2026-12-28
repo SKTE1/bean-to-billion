@@ -32,7 +32,7 @@ try {
   await page.evaluate(() => { window.__map.r.render = () => {}; });
   const places = await page.evaluate(() => {
     const s = window.__app.getState().game, first = (o, f = () => true) => Object.values(o ?? {}).filter(f);
-    const out = ["today", "desk", "chain", "csuite", "growth", "rnd", "supply", "owners", "market", "finance", "marketing", "hr", "floors", "franchise"].map((dept) => ({ kind: "office", dept }));
+    const out = ["today", "desk", "trophies", "chain", "csuite", "growth", "rnd", "supply", "owners", "market", "finance", "marketing", "hr", "floors", "franchise"].map((dept) => ({ kind: "office", dept }));
     for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "rivals", "dining", "property", "hotels", "stores", "sports", "ai", "hub"]) out.push({ kind });
     const add = (kind, key, list) => { for (const x of list) if (x?.id) out.push({ kind, [key]: x.id }); };
     const shops = first(s.shops);

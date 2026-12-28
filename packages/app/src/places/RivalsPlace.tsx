@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  CITIES, DUEL, RIVALS_FROM, SPORTS, atStake, STYLES, battleOf, challenger, chest, groupMoney, chestWord, movesFor, netWorth, quoteOf, rivals, theirPart, thingOf, weekToDate,
+  CITIES, DUEL, RIVALS_FROM, SPORTS, TOO_DEAR, atStake, STYLES, battleOf, challenger, chest, groupMoney, chestWord, movesFor, netWorth, quoteOf, rivals, theirPart, thingOf, weekToDate,
   type GameState, type Mogul, type RivalMove,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -11,6 +11,7 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { pct } from "../lib/format";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
 import { Bar, Empty, Facts, Head, plural, usdShort } from "./parts";
 
 const first = (name: string) => name.split(" ")[0]!;
@@ -23,7 +24,7 @@ function Podium({ list, on, onPick }: { list: Mogul[]; on?: string; onPick: (id:
       <svg className="rv-city" viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" aria-hidden><path d="M0 120V78h22V60h18v18h14V44h20v34h16V66h22v-40l8-10 8 10v52h20V54h26v24h12V36h24v42h18V62h20v16h16V30h10V18h6v12h10v48h18V58h22v20h20V48h18v30h12V68h20v52z" /></svg>
       <div className="rv-row">
         {all.map((p) => {
-          const body = <><Portrait name={p.name} role={p.m ? "investor" : "player"} size={56} />{p.m?.battle && <i className="rv-dot" aria-hidden><Icon name="swords" size={14} /></i>}<span className={`rv-block ${p.m ? p.m.style : "you"}`} style={{ height: `calc(56px + (100% - 112px) * ${((p.worth - low) / Math.max(1, top - low)).toFixed(3)})` }}><b>{p.m ? first(p.name) : "You"}</b><small>{usdShort(p.worth)}</small></span></>;
+          const body = <>{p.m ? <Portrait name={p.name} role="investor" size={56} /> : <You size={56} />}{p.m?.battle && <i className="rv-dot" aria-hidden><Icon name="swords" size={14} /></i>}<span className={`rv-block ${p.m ? p.m.style : "you"}`} style={{ height: `calc(56px + (100% - 112px) * ${((p.worth - low) / Math.max(1, top - low)).toFixed(3)})` }}><b>{p.m ? first(p.name) : "You"}</b><small>{usdShort(p.worth)}</small></span></>;
           return p.m ? <button key={p.id} className={`rv-col ${on === p.id ? "on" : ""}`} aria-pressed={on === p.id} aria-label={`${p.name}, worth ${usdShort(p.worth)}${p.m.battle ? ", waits for your answer" : ""}`} onClick={() => onPick(p.id)}>{body}</button> : <div key={p.id} className="rv-col">{body}</div>;
         })}
       </div>
@@ -32,7 +33,7 @@ function Podium({ list, on, onPick }: { list: Mogul[]; on?: string; onPick: (id:
 }
 
 /** The score as dots: five wins decide it. */
-function Score({ m }: { m: Mogul }) {
+export function Score({ m }: { m: Mogul }) {
   const dots = (n: number) => Array.from({ length: DUEL }, (_, i) => <i key={i} className={i < n ? "on" : ""} />);
   return (
     <div className="rv-score" role="img" aria-label={`${m.you} for you, ${m.them} for ${m.name}. ${DUEL} decides it.`}>
@@ -42,12 +43,12 @@ function Score({ m }: { m: Mogul }) {
 }
 
 /** Where the bidding stands between a fair price and far too much. */
-function BidLine({ m }: { m: Mogul }) {
-  const b = m.battle!, fair = b.amount!, at = (x: number) => `${Math.max(2, Math.min(98, ((x / fair - 0.85) / 0.75) * 100))}%`, now = b.price!, dear = now > fair * 1.3;
+export function BidLine({ m }: { m: Mogul }) {
+  const b = m.battle!, fair = b.amount!, top = fair * TOO_DEAR, at = (x: number) => `${Math.max(2, Math.min(98, ((x / fair - 0.7) / 0.9) * 100))}%`, now = b.price ?? fair, dear = now > top;
   return (
-    <div className="rv-bid" role="img" aria-label={`Their bid ${usdShort(now)}, a normal price is ${usdShort(fair)}, above ${usdShort(fair * 1.3)} is too much`}>
-      <div className="rv-line"><u style={{ width: at(now) }} className={dear ? "dear" : ""} /><i style={{ left: at(fair) }} /><i style={{ left: at(fair * 1.3) }} /><b style={{ left: at(now) }} /></div>
-      <div className="rv-marks"><small style={{ left: at(fair) }}>normal<br />{usdShort(fair)}</small><small style={{ left: at(fair * 1.3) }}>too much<br />{usdShort(fair * 1.3)}</small></div>
+    <div className="rv-bid" role="img" aria-label={`Their bid ${usdShort(now)}, a normal price is ${usdShort(fair)}, above ${usdShort(top)} is too much`}>
+      <div className="rv-line"><em style={{ left: at(top) }} /><u style={{ width: at(now) }} className={dear ? "dear" : ""} /><i style={{ left: at(fair) }} /><i className="top" style={{ left: at(top) }} /><b style={{ left: at(now) }} /></div>
+      <div className="rv-marks"><small style={{ left: at(fair) }}>normal<br />{usdShort(fair)}</small><small className="neg" style={{ left: at(top) }}>too much<br />{usdShort(top)}</small></div>
     </div>
   );
 }
@@ -70,9 +71,10 @@ function Moves({ m, onDone }: { m: Mogul; onDone: (id: string) => void }) {
   );
 }
 
+const aThing = (x: string) => `${/^[aeiou]/i.test(x) ? "an" : "a"} ${x}`;
 const WORD = { club: "club", hotel: "hotel", chain: "chain" } as const;
 /** You won the bidding: it is yours, and this is what you paid. Big, so that nobody can miss it. */
-function Won({ m, got, onDone }: { m: Mogul; got: NonNullable<Mogul["last"][number]["got"]>; onDone: () => void }) {
+export function Won({ m, got, onDone }: { m: Mogul; got: NonNullable<Mogul["last"][number]["got"]>; onDone: () => void }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), card = useRef<HTMLDivElement>(null), club = got.what === "club" ? game.clubs?.[got.id] : undefined, chain = got.what === "chain" ? game.chains?.[got.id] : undefined, city = club?.city ?? chain?.city;
   useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
   return (
@@ -80,9 +82,10 @@ function Won({ m, got, onDone }: { m: Mogul; got: NonNullable<Mogul["last"][numb
       <Confetti count={40} />
       <div ref={card} tabIndex={-1} className="party-card rv-won">
         {club ? <Crest name={club.name} color={club.color} size={92} /> : <IconTile name={OWNED[got.what]} tone="gold" size={80} />}
-        <small>You bought a {club ? `${SPORTS[club.sport].label.toLowerCase()} ` : ""}{WORD[got.what]}</small>
+        <small>You bought {aThing(`${club ? `${SPORTS[club.sport].label.replace(/^[A-Z](?=[a-z]+$)/, (x) => x.toLowerCase())} ` : ""}${WORD[got.what]}`)}</small>
         <h2>{got.name} is yours</h2>
         <p>{m.name} stopped bidding. You pay {usdShort(got.paid)}, costs included, and from today it belongs to {game.companyName.replace(/\.$/, "")}.</p>
+        {m.last[0]?.who === "them" && <p className="neg"><b>Far too much, so one for {first(m.name)}: {m.you}–{m.them}.</b></p>}
         <div className="party-facts"><div><Icon name="money" size={20} /><b>{usdShort(got.paid)}</b><small>paid</small></div><div><Icon name="bank" size={20} /><b>{usdShort(groupMoney(game))}</b><small>left</small></div><div><Icon name={city ? "pin" : "trophy"} size={20} /><b>{city ? CITIES[city].name : `${m.you}–${m.them}`}</b><small>{city ? "where it is" : "in the duel"}</small></div></div>
         <button className="btn primary" onClick={() => { onDone(); open(got.what === "club" ? { kind: "club", clubId: got.id } : got.what === "chain" ? { kind: "chain", chainId: got.id } : { kind: "hotels" }); }}>Go and see it</button>
         <button className="btn ghost" onClick={onDone}>Later</button>
@@ -129,7 +132,7 @@ export function RivalsPlace() {
           {m.owns.length > 0 && <div className="rv-owns">{m.owns.slice(-4).map((o) => { const here = o.what !== "hotel" && thingOf(game, o); return <button key={o.id} disabled={!here} onClick={() => open(o.what === "club" ? { kind: "club", clubId: o.id } : { kind: "chain", chainId: o.id })}><Icon name={OWNED[o.what]} size={16} />{o.name}</button>; })}</div>}
           <p className="rv-style"><b>{STYLES[m.style].label}.</b> {STYLES[m.style].text} {m.you - m.them >= 2 ? "Behind now, and that makes them fight harder." : m.tough ? "Richer and tougher than the last one you beat." : m.line}</p></>}
       </div>
-      {q && <ChoiceCard ask={q} until={q.until} extra={q.kind === "auction" && <BidLine m={m} />} foot={`No answer in time counts as “${q.options[q.quiet]!.label}”.`} onPick={(i) => { if (act({ type: "answerRival", rivalId: m.id, pick: i })) result(m.id); }} />}
+      {q && <ChoiceCard ask={q} until={q.until} extra={(q.kind === "auction" || q.kind === "poach") && <BidLine m={m} />} foot={`No answer in time counts as “${q.options[q.quiet]!.label}”.`} onPick={(i) => { if (act({ type: "answerRival", rivalId: m.id, pick: i })) result(m.id); }} />}
       {!q && <Moves m={m} onDone={result} />}
       {m.last.length > 0 && <div className="card rv-past"><Head icon="clock" tone="muted">What happened</Head>
         {m.last.slice(0, all ? 12 : 3).map((l, i) => <div key={i} className={`rv-was ${l.who ?? "none"}`}><Icon name={l.who === "you" ? "check" : l.who === "them" ? "close" : "handshake"} size={16} /><span>{l.text}</span><small className="muted">{weekToDate(l.week)}</small></div>)}

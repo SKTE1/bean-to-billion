@@ -15,20 +15,25 @@ import { Rng } from "./rng";
 import type { RichPerson } from "./richlist";
 import { groupWeek } from "./scale";
 import type { GameState } from "./types";
+import { finalAhead, finalSoon, playOn, type FinalShow } from "./bigmatch";
+import { present, snip, type LaunchShow, type RibbonShow } from "./stage";
+import { remember } from "./trophies";
+import { promise, writeYear, yearDue, type YearPage } from "./yearbook";
 
 /**
  * Big moments: a few times a year something is worth the whole screen. The phone rings, a judge comes back,
  * a company of yours goes to the exchange, somebody buys a startup, you pass a rival on the rich list, or a magazine
- * puts you on the front. One at a time, never two close together, and the game goes on when you say nothing.
+ * puts you on the front. A final of your club, a new model on a stage, a ribbon to cut, and once a year a look back. One at a time, never two close together, and the game goes on when you say nothing.
  */
-export type ShowKind = "call" | "verdict" | "bell" | "exit" | "passed" | "cover";
+export type ShowKind = "call" | "verdict" | "bell" | "exit" | "passed" | "cover" | "final" | "launch" | "ribbon" | "year";
 export interface VerdictShow { side: "you" | "them"; id: string; title: string; text: string; vs: string; icon: CaseTarget | LawKind; /** What it is about. */ sum: Cents; /** What they offer you, or what you pay, to stop now. */ deal: Cents; /** Your chance to win. */ odds: number; /** What you lose, or pay, when the judge says no. */ risk: Cents; /** The part of your lawyers. */ part: number }
 export interface BellShow { id: string; name: string; /** At the start of the day, and at the end. */ from: Cents; to: Cents; path: number[]; /** Your part of it, before and after. */ part: number; /** What you or your representative planned, and who. */ plan: number; by?: string; /** Your own company: what came in. */ raised?: Cents }
 export interface ExitShow { id: string; name: string; value: Cents; got: Cents; cost: Cents; mult: number; part: number }
 export interface PassedShow { who: string; from: string; line: string; rival?: string; style?: MogulStyle; rank: number; was: number | null; worth: Cents; theirs: Cents; /** The next one above you. */ next?: { name: string; gap: Cents } }
 export interface CoverShow { id: string; head: string; sub: string; lines: string[]; issue: number }
 export type Show = { week: number; done?: Outcome & { pick: number; sum?: Cents } } & (
-  | { kind: "call"; call: Call } | { kind: "verdict"; v: VerdictShow } | { kind: "bell"; b: BellShow } | { kind: "exit"; x: ExitShow } | { kind: "passed"; p: PassedShow } | { kind: "cover"; c: CoverShow });
+  | { kind: "call"; call: Call } | { kind: "verdict"; v: VerdictShow } | { kind: "bell"; b: BellShow } | { kind: "exit"; x: ExitShow } | { kind: "passed"; p: PassedShow } | { kind: "cover"; c: CoverShow }
+  | { kind: "final"; f: FinalShow } | { kind: "launch"; l: LaunchShow } | { kind: "ribbon"; r: RibbonShow } | { kind: "year"; y: YearPage });
 export interface ShowState {
   open?: Show;
   /** The week of the last one, of the last that was no call, of each kind, and the week somebody may call. */ last: number; other?: number; seen: Partial<Record<ShowKind, number>>; call: number;
@@ -40,17 +45,20 @@ export type ShowDecision = { type: "answerShow"; pick: number } | { type: "close
 /** Weeks between two calls: about two months, never exactly. Between two of the others, whatever they are; and between two of one kind. */
 export const CALL_WEEKS: readonly [number, number] = [7, 11];
 const APART = 5, OTHERS = 15;
-const AGAIN: Record<ShowKind, number> = { call: 0, verdict: 26, bell: 26, exit: 26, passed: 30, cover: 48 };
+const AGAIN: Record<ShowKind, number> = { call: 0, verdict: 26, bell: 26, exit: 26, passed: 30, cover: 48, final: 8, launch: 26, ribbon: 30, year: 40 };
 
 export const shows = (s: GameState): ShowState => (s.shows ??= { last: s.week - APART, seen: {}, call: Math.max(26, s.week) + Rng.fromSeed(s.seed, `firstcall:${s.week}`).int(4, 9), calls: [], covers: [] });
-const waits = (S: ShowState) => !!S.open && !S.open.done;
+/** Somebody waits for an answer of yours. */
+export const waits = (S: ShowState) => !!S.open && !S.open.done;
 /** Is the stage free for this one? */
-function free(s: GameState, kind: ShowKind): boolean { const S = shows(s); return !waits(S) && s.week - S.last >= APART && s.week - (S.other ?? -999) >= OTHERS && s.week - (S.seen[kind] ?? -999) >= AGAIN[kind]; }
+export function free(s: GameState, kind: ShowKind): boolean { const S = shows(s); return !waits(S) && s.week - S.last >= APART && s.week - (S.other ?? -999) >= OTHERS && s.week - (S.seen[kind] ?? -999) >= AGAIN[kind] && !finalSoon(s); }
 type Fresh = Show extends infer T ? (T extends Show ? Omit<T, "week" | "done"> : never) : never;
-function open(s: GameState, x: Fresh): void {
+export function open(s: GameState, x: Fresh): void {
   const S = shows(s);
   S.open = { ...x, week: s.week } as Show; S.last = s.week; S.seen[x.kind] = s.week;
-  if (x.kind !== "call") { S.other = s.week; S.call = Math.max(S.call, s.week + APART + 1); }
+  // A final and New Year have a date of their own: they keep nobody else away for long.
+  if (x.kind === "final" || x.kind === "year") S.call = Math.max(S.call, s.week + 2);
+  else if (x.kind !== "call") { S.other = s.week; S.call = Math.max(S.call, s.week + APART + 1); }
 }
 
 // ───────────────────────── The verdict ─────────────────────────
@@ -77,12 +85,14 @@ function judge(s: GameState, v: VerdictShow, settle: boolean, say: Say): (Outcom
     if (!x || x.status !== "court") return "This case is over.";
     if (settle) { const sum = takeLast(s, x, say); return { good: true, head: "You shake hands", text: `${v.vs} pays, and nobody has to say who was right.`, sum: yoursOf(s, x, sum) }; }
     const r = ruleCase(s, x, say);
+    if (r.won) remember(s, { kind: "verdict", head: v.title, sub: `Won against ${v.vs}` });
     return r.won ? { good: true, head: "You won!", text: `The judge believes every word. ${v.vs} pays.`, sum: yoursOf(s, x, r.sum) } : { good: false, head: "You lost", text: `The judge does not believe you. You also pay the lawyers of ${v.vs}.`, sum: -r.sum };
   }
   const x = s.legal?.suits.find((y) => y.id === v.id);
   if (!x || x.status !== "court") return "This case is over.";
   if (settle) { const sum = settleLate(s, x, say); return { good: null, head: "You settle", text: `${v.vs} takes the money. No verdict, no headlines.`, sum: -sum }; }
   const r = ruleSuit(s, x, say);
+  if (r.won) remember(s, { kind: "verdict", head: v.title, sub: `Won against ${v.vs}` });
   return r.won ? { good: true, head: "You won!", text: `${v.vs} goes home with nothing.`, sum: 0 } : { good: false, head: "You lost", text: `The judge is on the side of ${v.vs}.`, sum: -r.sum };
 }
 
@@ -115,6 +125,7 @@ function ring(s: GameState, b: BellShow, pick: number, say: Say): (Outcome & { s
   if (sell === undefined) return "Sell all, half or nothing.";
   if (!st?.listing || st.status !== "active") return "It is on the exchange already.";
   const c = listingChoices(s, st)[pick]!;
+  remember(s, { kind: "bell", head: b.name, sub: "You rang the bell of the exchange" });
   st.listing.sell = sell;
   exitStartup(s, st, "listed", st.listing.value, say);
   return { good: true, head: sell === 1 ? "Sold, all of it" : sell ? "Half sold, half yours" : "You keep every share", text: sell === 1 ? `Let others watch the price of ${b.name}.` : `You still hold ${(c.part * 100).toFixed(1)}% of ${b.name}. Now the price moves every week.`, sum: c.cash };
@@ -122,6 +133,7 @@ function ring(s: GameState, b: BellShow, pick: number, say: Say): (Outcome & { s
 /** Your own company is on the exchange. */
 export function ownBell(s: GameState, offer: Cents, first: Cents, raised: Cents, part: number): void {
   const rng = Rng.fromSeed(s.seed, `ownbell:${s.week}`);
+  remember(s, { kind: "bell", head: s.companyName, sub: "The first day on the exchange" });
   open(s, { kind: "bell", b: { id: "own", name: s.companyName, from: offer, to: first, path: firstDay(rng, Math.round((first / offer) * 1000) / 1000), part, plan: 0, raised } });
 }
 
@@ -130,7 +142,7 @@ export function ownBell(s: GameState, offer: Cents, first: Cents, raised: Cents,
 export function bigExit(s: GameState, st: Startup, got: Cents, cost: Cents, value: Cents, part: number): void {
   if (cost <= 0 || !free(s, "exit")) return;
   const mult = got / cost, size = groupWeek(s);
-  if ((mult >= 2 && got - cost >= size * 0.15) || (mult >= 6 && got - cost >= size * 0.05)) open(s, { kind: "exit", x: { id: st.id, name: st.name, value, got, cost, mult, part } });
+  if ((mult >= 2 && got - cost >= size * 0.15) || (mult >= 6 && got - cost >= size * 0.05)) { remember(s, { kind: "exit", head: st.name, sub: `Sold for ${mult >= 10 ? Math.round(mult) : mult.toFixed(1)} times what you paid` }); open(s, { kind: "exit", x: { id: st.id, name: st.name, value, got, cost, mult, part } }); }
 }
 
 const LINES: Record<MogulStyle | "any", string[]> = {
@@ -185,6 +197,7 @@ function newCover(s: GameState, say: Say): void {
   S.covers = [...S.covers, h.id].slice(-12);
   for (const c of s.cities) s.brand[c] = Math.round(Math.min(0.95, (s.brand[c] ?? 0) + 0.01) * 1000) / 1000;
   const more = ["The desk that fits in a bag", "Is water the new coffee?", "Nap rooms: do they pay?", "My first shop: 9 stories", "The meeting that never ended", "Who still uses cash?", "Bosses and their dogs", "Get up at four. Or don't"], first = rng.int(0, more.length - 1);
+  remember(s, { kind: "cover", head: h.head, sub: h.sub });
   open(s, { kind: "cover", c: { id: h.id, head: h.head, sub: h.sub, lines: [more[first]!, more[(first + 3) % more.length]!], issue: 100 + Math.floor(s.week / 4) } });
   say(`📰 You are on the cover of The Ladder: "${h.head}". More people know your name.`, "good");
 }
@@ -195,7 +208,10 @@ function newCover(s: GameState, say: Say): void {
 export function tickShows(s: GameState, c: FeatureCtx): void {
   const S = s.shows;
   if (!S) return;
-  const x = S.open;
+  // What opened this very week stays.
+  const x = S.open && S.open.week < s.week ? S.open : undefined;
+  // The film is ready in any case.
+  if (x?.kind === "launch" && !x.done) present(s, x.l, 0);
   if (x?.kind === "call" && !x.done) {
     const r = takeCall(s, x.call, CALLS[x.call.def]?.quiet ?? 0, (S.after ??= []));
     if (typeof r !== "string") c.say(`📞 ${x.call.title}: nobody picked up. ${r.head}. ${r.text}`, r.good === false ? "bad" : "neutral");
@@ -220,6 +236,9 @@ export function stageShows(s: GameState, say: Say): void {
   if (s.gameOver || openVerdict(s) || waits(S)) return;
   // One party at a time.
   if (s.party) return;
+  // A final waits for nobody, and New Year neither.
+  if (s.week - (S.seen.final ?? -999) >= AGAIN.final) { const f = finalAhead(s); if (f) { open(s, { kind: "final", f }); return; } }
+  if (yearDue(s)) { open(s, { kind: "year", y: writeYear(s) }); return; }
   if (s.week >= S.call && s.week - S.last >= APART) {
     const rng = Rng.fromSeed(s.seed, `ring:${s.week}`), call = newCall(s, rng, S.calls, undefined, S.rang);
     S.call = s.week + rng.int(...CALL_WEEKS);
@@ -238,7 +257,8 @@ export function applyShow(s: GameState, d: ShowDecision, say: Say): string | nul
     return null;
   }
   if (x.done) return "You already chose.";
-  const r = x.kind === "call" ? takeCall(s, x.call, d.pick, (S.after ??= [])) : x.kind === "verdict" ? (d.pick === 0 || d.pick === 1 ? judge(s, x.v, d.pick === 0, say) : "Settle, or wait for the judge.") : x.kind === "bell" ? ring(s, x.b, d.pick, say) : "There is nothing to choose.";
+  const r = x.kind === "call" ? takeCall(s, x.call, d.pick, (S.after ??= [])) : x.kind === "verdict" ? (d.pick === 0 || d.pick === 1 ? judge(s, x.v, d.pick === 0, say) : "Settle, or wait for the judge.") : x.kind === "bell" ? ring(s, x.b, d.pick, say)
+    : x.kind === "final" ? playOn(s, x.f, d.pick) : x.kind === "launch" ? present(s, x.l, d.pick, say) : x.kind === "ribbon" ? snip(s, x.r, d.pick) : x.kind === "year" ? promise(s, x.y.year, d.pick) : "There is nothing to choose.";
   if (typeof r === "string") return r;
   x.done = { ...r, pick: d.pick };
   if (x.kind === "call") say(`📞 ${x.call.title}: ${r.head}. ${r.text}`, r.good === false ? "bad" : r.good ? "good" : "neutral");

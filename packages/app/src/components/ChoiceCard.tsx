@@ -9,7 +9,7 @@ export function ChoiceCard({ ask, until, who, foot, extra, onPick }: { ask: { ic
   return (
     <div className="card st-ask"><Head icon={ask.icon} tone="accent" end={<small className="muted">{left <= 1 ? "this week" : `${left} weeks`}</small>}>{ask.title}</Head>
       <p>{ask.text}</p>{extra}
-      {ask.options.map((o, i) => <button key={o.label} className="st-ask-opt" disabled={o.off || (o.cost ?? 0) > money} onClick={() => onPick(i)}><span className="grow"><b>{o.label}</b><small className="muted">{o.sub}</small></span>{!!o.cost && <b>{usdShort(o.cost)}</b>}</button>)}
+      {ask.options.map((o, i) => <button key={o.label} className="st-ask-opt" disabled={o.off || (o.cost ?? 0) > money} onClick={() => onPick(i)}><span className="grow"><b>{o.label}</b><small className="muted">{o.sub}</small>{o.warn && <small className="neg">{o.warn}</small>}</span>{!!o.cost && <b>{usdShort(o.cost)}</b>}</button>)}
       {(foot || who) && <small className="muted">{foot ?? <>Say nothing, and {who} decides.</>}</small>}</div>
   );
 }

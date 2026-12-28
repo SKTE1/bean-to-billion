@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { usdShort } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { You } from "../ui/You";
 import { Fold } from "./report/parts";
 import { SheetBar } from "./SheetBar";
 
@@ -16,7 +17,7 @@ export function RichSheet() {
   const v = useMemo(() => richView(game), [game]), { rank, full } = v, up = rank && v.was ? v.was - rank : 0, need = full.at(-1)!.worth;
   const near = rank ? full.slice(Math.max(0, rank - 4), rank + 3) : full.slice(-4), movers = [...full].filter((p) => !p.you && p.rank <= 100 && Math.abs(p.up) < 200).sort((a, b) => Math.abs(b.up) / Math.sqrt(b.rank) - Math.abs(a.up) / Math.sqrt(a.rank)).slice(0, 3);
   const row = (p: Person) => {
-    const body = <><span className="rl-no">{p.rank}</span><Portrait name={p.name} role={p.you ? "player" : "investor"} size={38} /><span className="wr-mid"><b>{p.you ? "You" : p.name}</b><small>{p.from}{p.rival && <> · <em className="neg">your rival</em></>}</small></span><span className="right"><b>{usdShort(p.worth)}</b><Move up={p.up} /></span></>;
+    const body = <><span className="rl-no">{p.rank}</span><Portrait name={p.name} role={p.you ? "player" : "investor"} look={p.you ? game.avatar : undefined} size={38} /><span className="wr-mid"><b>{p.you ? "You" : p.name}</b><small>{p.from}{p.rival && <> · <em className="neg">your rival</em></>}</small></span><span className="right"><b>{usdShort(p.worth)}</b><Move up={p.up} /></span></>;
     if (p.rival) return <button key={p.name} className="wr-row" onClick={() => { close(); open({ kind: "rivals" }); }}>{body}</button>;
     return p.listedId ? <button key={p.name} className="wr-row" onClick={() => { close(); open({ kind: "listed", listedId: p.listedId! }); }}>{body}</button> : <div key={p.name + p.rank} className={`wr-row ${p.you ? "you" : ""}`}>{body}</div>;
   };
@@ -25,13 +26,13 @@ export function RichSheet() {
       <div className="sheet" role="dialog" aria-modal="true" aria-label="Rich list" onClick={(e) => e.stopPropagation()}>
         <SheetBar title="Rich list" subtitle={`The ${RICH_SIZE} richest people`} onBack={() => set({ kind: "networth" })} onClose={close} />
         <div className="rl-hero">
-          <span className="rl-face"><Portrait name={game.playerName || "You"} role="player" size={76} />{rank && <i><Icon name="crown" size={20} /></i>}</span>
+          <span className="rl-face"><You size={76} />{rank && <i><Icon name="crown" size={20} /></i>}</span>
           {rank ? <><small>You are number</small><b>{rank}</b><span>{usdShort(v.worth)}{up !== 0 && <> · <em className={up > 0 ? "pos" : "neg"}>{up > 0 ? "up" : "down"} {Math.abs(up)} this month</em></>}</span></>
             : <><small>You are not on it yet</small><b>{usdShort(need - v.worth)}</b><span>more to get in</span><span className="meter"><span style={{ width: `${Math.max(2, Math.min(100, (v.worth / need) * 100))}%`, background: "var(--gold)" }} /></span></>}
           {rank && v.above && <p><Icon name="target" size={16} /> {usdShort(v.gap)} more and you pass {v.above.name}.</p>}
         </div>
 
-        <div className="rl-top">{[full[1]!, full[0]!, full[2]!].map((p) => <div key={p.name} className={`p${p.rank}`}><Portrait name={p.you ? game.playerName || "You" : p.name} role={p.you ? "player" : "investor"} size={p.rank === 1 ? 62 : 50} /><b>{p.you ? "You" : p.name}</b><small>{usdShort(p.worth)}</small><i>{p.rank}</i></div>)}</div>
+        <div className="rl-top">{[full[1]!, full[0]!, full[2]!].map((p) => <div key={p.name} className={`p${p.rank}`}><Portrait name={p.you ? game.playerName || "You" : p.name} role={p.you ? "player" : "investor"} look={p.you ? game.avatar : undefined} size={p.rank === 1 ? 62 : 50} /><b>{p.you ? "You" : p.name}</b><small>{usdShort(p.worth)}</small><i>{p.rank}</i></div>)}</div>
 
         {!(rank && rank <= 10) && <><h3>{rank ? "Around you" : "The last ones on it"}</h3><div className="wr-card rl">{near.map(row)}</div></>}
         <h3>Moved most this month</h3><div className="wr-card rl">{movers.map(row)}</div>

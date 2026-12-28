@@ -100,7 +100,8 @@ describe("restaurant group", () => {
     expect(rb.gm).not.toBeNull();
     expect(rb.chef).not.toBeNull();
     expect(rb.priceLevel).not.toBe(1);
-    expect(report!.group!.parts).toHaveLength(2);
+    // The cafés, the restaurants, and what is paid for both of them.
+    expect(report!.group!.parts.map((p) => p.icon)).toEqual(["☕", "🍽️", "🏛️"]);
     expect(report!.group!.revenue).toBe(report!.group!.parts.reduce((x, p) => x + p.revenue, 0));
     expect(sum(s)).toBe(0);
   });

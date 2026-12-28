@@ -11,7 +11,7 @@ import { buyHotel } from "./brokers";
 import { buyBackOwn, buyBackQuote, ownMarketCap, publicShares } from "./ipo";
 import { labels } from "./labels";
 import { expense, post } from "./ledger";
-import type { Dilemma } from "./moments";
+import type { Choice, Dilemma } from "./moments";
 import { noteMoney } from "./moneyNotes";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
@@ -269,6 +269,31 @@ function stands(s: GameState, m: Mogul, b: Battle): boolean {
   }
 }
 
+/** So much above the normal price is too much: whoever pays it gets what they wanted, and loses the point. */
+export const TOO_DEAR = 1.3;
+/** A person somebody wanted before there was a bidding for people: it goes on as one. */
+export function openBids(s: GameState): void { for (const { battle: b } of rivals(s)) if (b?.kind === "poach" && b.price === undefined) { b.amount = round(b.amount! * 0.65); b.price = round(b.amount * 0.9); b.limit = Math.round(b.amount * 1.15); } }
+/** How much somebody likes it with you, 0..1: the years together, and who looks after your people. */
+const likes = (s: GameState, c: Chief): number => clamp(0.2 + Math.min(0.4, c.weeks / 400) + 0.4 * (c.role === "chro" ? 0 : execSkill(s, "chro")), 0, 1);
+/** You both bid: a bit more, a jump, or leave it. It ends when one of you stops. */
+function bidding(h: Here, x: {
+  more: (p: Cents) => string; jump: (p: Cents) => string; about: string; /** Their bid, the normal price, and how much more you bid at least. */ price: Cents; worth: Cents; step: number; total: (p: Cents) => Cents;
+  /** What happens when they stop. */ wins: (p: Cents) => string; won: (p: Cents, much: boolean) => void; leave: { label: string; sub: string }; left: (much: boolean) => void;
+}): Choice[] {
+  const { s, m, b } = h, me = firstOf(m.name), dear = Math.round(x.worth * TOO_DEAR), step = round(x.price * x.step), big = round(x.price * 1.25), much = x.price > dear;
+  const bid = (p: Cents, k: number) => () => {
+    b.limit = Math.round((b.limit ?? x.worth * 1.1) * k); b.yours = p; b.round += 1; b.week = Math.min(b.week, s.week);
+    const more = round(p * h.rng.range(1.04, 1.1));
+    if (more > b.limit) return x.won(p, p > dear);
+    b.price = more; b.until = Math.max(b.until, s.week + 2); h.say(`⚔️ ${m.name} goes to ${fmtM(more)} for ${x.about}. Your turn.`, "neutral");
+  };
+  const warn = (p: Cents) => (p > dear ? { warn: `Too much: the point goes to ${me}` } : {});
+  return [
+    { label: x.more(step), sub: `If ${me} stops, ${x.wins(step)}`, ...warn(step), cost: x.total(step), run: bid(step, 1) },
+    { label: x.jump(big), sub: m.style === "proud" ? `Makes ${me} angry: they may go further` : `Scares ${me}: they stop sooner`, ...warn(big), cost: x.total(big), run: bid(big, m.style === "proud" ? 1.06 : 0.95) },
+    { label: x.leave.label, sub: much ? `${me} pays far too much: one for you` : `${x.leave.sub}. Above ${fmtM(dear)}: one for you`, run: () => x.left(much) }];
+}
+
 const KINDS: Record<BattleKind, {
   /** Something they can start with now, or null. What they need for it must be in their chest. */ start: (s: GameState, m: Mogul, rng: Rng) => Partial<Battle> | null;
   show: (h: Here) => Dilemma;
@@ -277,17 +302,19 @@ const KINDS: Record<BattleKind, {
     start: (s, m, rng) => {
       const loyal = s.moguls!.loyal, list = chiefs(s).filter((c) => c.weeks >= 26 && c.skill >= 0.6 && (loyal[c.id] ?? 0) <= s.week);
       if (!list.length) return null;
-      const c = rng.pick(list), amount = round(Math.max(c.pay * 40, size(s) * 0.0035 * c.skill) * hard(m));
-      return amount * 1.5 <= m.purse ? { who: c.id, amount } : null;
+      const c = rng.pick(list), amount = round(Math.max(c.pay * 26, size(s) * 0.0023 * c.skill) * hard(m));
+      // How far they go: the cold one stops in time, the proud one often doesn't, and the sly one bluffs nearly half of the time.
+      const most = m.style === "cold" ? rng.range(1.05, 1.55) : m.style === "proud" ? rng.range(1.12, 1.8) : rng.chance(0.45) ? rng.range(0.9, 1.1) : rng.range(1.2, 1.65);
+      return amount * 1.5 <= m.purse ? { who: c.id, amount, price: round(amount * rng.range(0.75, 0.95)), limit: Math.round(Math.min(m.purse, amount * most * (1 + less(m) / 2) * (1 - 0.08 * likes(s, c)))) } : null;
     },
     show: (h) => {
-      const { s, m, b } = h, c = chiefs(s).find((x) => x.id === b.who)!, first = firstOf(c.name), cost = b.amount!, talk = round(cost * 0.2);
-      const p = clamp(0.35 + 0.3 * (c.role === "chro" ? 0 : execSkill(s, "chro")) + Math.min(0.15, c.weeks / 1000) - (m.style === "sly" ? 0.1 : 0) - less(m), 0.2, 0.85);
-      const stays = () => { s.moguls!.loyal[c.id] = s.week + 104; spend(m, cost * 0.3); }, goes = () => { c.leave(); (s.moguls!.gone ??= []).push({ seat: c.seat, week: s.week }); spend(m, cost * 1.5); end(h, "them", `${c.name} now works for ${m.name}`, `${m.name} takes ${c.name} from ${mainOf(s).name}`); };
-      return { icon: "person", title: `${m.name} wants ${c.name}`, text: `${c.title}, skill ${Math.round(c.skill * 100)}. ${first} can get ${fmtM(cost)} there for signing.`, quiet: 2, options: [
-        { label: "Offer the same", sub: `${first} stays, and listens to nobody for two years`, cost, run: () => { pay(h, cost, "wages"); stays(); end(h, "you", `${c.name} stays with you`); } },
-        { label: "A good talk and a raise", sub: `${pct(p)} chance that ${first} stays, for ${fmtM(Math.round(c.pay * 1.2))} a week`, cost: talk, run: () => { pay(h, talk, "wages"); if (h.rng.chance(p)) { c.raise(1.2); stays(); end(h, "you", `${c.name} stays with you`); } else goes(); } },
-        { label: "Let them go", sub: `An empty chair, and one for ${firstOf(m.name)}`, run: goes }] };
+      const { s, m, b } = h, c = chiefs(s).find((x) => x.id === b.who)!, first = firstOf(c.name), me = firstOf(m.name), worth = b.amount!, price = b.price ?? worth;
+      return { icon: "person", title: b.yours ? `${me} offers ${first} ${fmtM(price)}` : `${m.name} wants ${c.name}`, text: `${c.title}, skill ${Math.round(c.skill * 100)}.${b.yours ? "" : ` ${me} offers ${fmtM(price)} for signing.`}${likes(s, c) > 0.6 ? " Likes it with you, and that helps." : ""}`, quiet: 2, options: bidding(h, {
+        more: () => "Offer a bit more", jump: () => "Make a big jump", about: first, price, worth, step: 1.1, total: (p) => p, wins: () => `${first} stays for two years`,
+        won: (p, much) => { pay(h, p, "wages"); s.moguls!.loyal[c.id] = s.week + 104; spend(m, worth * 0.1); end(h, much ? "them" : "you", `${c.name} stays with you for ${fmtM(p)}${much ? ", far too much" : ""}`, much ? `${mainOf(s).name} pays a fortune to keep ${c.name}` : `${c.name} stays at ${mainOf(s).name}`); },
+        leave: { label: "Let them go", sub: `An empty chair, and one for ${me}` },
+        left: (much) => { c.leave(); (s.moguls!.gone ??= []).push({ seat: c.seat, week: s.week }); spend(m, price); end(h, much ? "you" : "them", much ? `${m.name} pays ${fmtM(price)} for ${c.name}, far too much` : `${c.name} now works for ${m.name}`, `${m.name} takes ${c.name} from ${mainOf(s).name}`); },
+      }) };
     },
   },
   player: {
@@ -320,19 +347,17 @@ const KINDS: Record<BattleKind, {
       return { thing: t, amount: x.ask, price: round(x.ask * rng.range(0.92, 1.03)), limit: Math.round(Math.min(m.purse, x.ask * most * (1 + less(m) / 2))) };
     },
     show: (h) => {
-      const { s, m, b } = h, x = thingOf(s, b.thing!)!, me = firstOf(m.name), price = b.price!, worth = b.amount!, dear = Math.round(worth * TOO_DEAR), step = round(price * 1.07), big = round(price * 1.25), total = (p: Cents) => p + Math.round(p * x.tax);
-      const bid = (p: Cents, k: number) => () => {
-        b.limit = Math.round(b.limit! * k); b.yours = p; b.round += 1; b.week = Math.min(b.week, s.week);
-        const more = round(p * h.rng.range(1.04, 1.1));
-        if (more <= b.limit) { b.price = more; b.until = Math.max(b.until, s.week + 2); h.say(`⚔️ ${m.name} goes to ${fmtM(more)} for ${x.name}. Your turn.`, "neutral"); return; }
-        const no = buyAt(s, b.thing!, p, h.say, m.name);
-        if (no) { theyBuy(s, m, b.thing!, price); end(h, "them", `You bid the most for ${x.name}, but could not buy it: ${no.charAt(0).toLowerCase()}${no.slice(1).replace(/\.$/, "")}. It goes to ${m.name}`); return; }
-        spend(m, worth * 0.02); end(h, "you", `You outbid ${m.name} and bought ${x.name} for ${fmtM(total(p))}`, `${mainOf(s).name} outbids ${m.name}`); m.last[0]!.got = { ...b.thing!, name: x.name, paid: total(p) };
-      };
-      return { icon: "gavel", title: b.yours ? `${me} bids ${fmtM(price)}` : `${m.name} bids on ${x.name}`, text: `A ${x.word} in ${CITIES[x.city].name}, normally ${fmtM(worth)}. ${me} offers ${fmtM(price)}. Whoever bids most buys it: win, and it is yours and you pay.`, quiet: 2, options: [
-        { label: `Bid ${fmtM(step)}`, sub: `If ${me} stops, you buy it for ${fmtM(total(step))}, costs included`, cost: total(step), run: bid(step, 1) },
-        { label: `Jump to ${fmtM(big)}`, sub: m.style === "proud" ? `Makes ${me} angry: they may go further. If not, you buy it` : `Scares ${me}: they stop sooner, and then you buy it`, cost: total(big), run: bid(big, m.style === "proud" ? 1.06 : 0.9) },
-        { label: `Leave it to ${me}`, sub: price > dear ? "They pay far too much: one for you" : `One for ${me}. Above ${fmtM(dear)} they pay too much, and it is one for you`, run: () => { theyBuy(s, m, b.thing!, price); end(h, price > dear ? "you" : "them", price > dear ? `${m.name} pays ${fmtM(price)} for ${x.name}, far too much` : `${x.name} goes to ${m.name}`, `${m.name} buys ${x.name}`); } }] };
+      const { s, m, b } = h, x = thingOf(s, b.thing!)!, me = firstOf(m.name), price = b.price!, worth = b.amount!, total = (p: Cents) => p + Math.round(p * x.tax);
+      return { icon: "gavel", title: b.yours ? `${me} bids ${fmtM(price)}` : `${m.name} bids on ${x.name}`, text: `A ${x.word} in ${CITIES[x.city].name}, normally ${fmtM(worth)}. ${me} offers ${fmtM(price)}. Whoever bids most buys it: win, and it is yours and you pay.`, quiet: 2, options: bidding(h, {
+        more: (p) => `Bid ${fmtM(p)}`, jump: (p) => `Jump to ${fmtM(p)}`, about: x.name, price, worth, step: 1.07, total, wins: (p) => `you buy it for ${fmtM(total(p))}, costs included`,
+        won: (p, much) => {
+          const no = buyAt(s, b.thing!, p, h.say, m.name);
+          if (no) { theyBuy(s, m, b.thing!, price); end(h, "them", `You bid the most for ${x.name}, but could not buy it: ${no.charAt(0).toLowerCase()}${no.slice(1).replace(/\.$/, "")}. It goes to ${m.name}`); return; }
+          spend(m, worth * 0.02); end(h, much ? "them" : "you", `You outbid ${m.name} and bought ${x.name} for ${fmtM(total(p))}${much ? ", far too much" : ""}`, `${mainOf(s).name} outbids ${m.name}`); m.last[0]!.got = { ...b.thing!, name: x.name, paid: total(p) };
+        },
+        leave: { label: `Leave it to ${me}`, sub: `One for ${me}` },
+        left: (much) => { theyBuy(s, m, b.thing!, price); end(h, much ? "you" : "them", much ? `${m.name} pays ${fmtM(price)} for ${x.name}, far too much` : `${x.name} goes to ${m.name}`, `${m.name} buys ${x.name}`); },
+      }) };
     },
   },
   stake: {
@@ -405,9 +430,6 @@ const KINDS: Record<BattleKind, {
     },
   },
 };
-/** So much above the normal price is too much. */
-const TOO_DEAR = 1.3;
-
 const rngOf = (s: GameState, m: Mogul, b: Battle) => Rng.fromSeed(s.seed, `rival:${m.id}:${b.week}:${b.round}`);
 /** What goes on between you and a rival now: the question, and until when. */
 export function battleOf(s: GameState, m: Mogul): (Dilemma & { until: number; kind: BattleKind }) | null {

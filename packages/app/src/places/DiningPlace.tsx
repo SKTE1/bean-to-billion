@@ -178,7 +178,7 @@ function RestaurantOverview({ r, go }: { r: Restaurant; go: (t: RTab) => void })
         {h && <Facts rows={[["Average bill", usd0(h.avgTicket)], ["Food cost", `${pct(h.foodCostPct)} of sales`], ["Wages", `${usd0(weeklyStaffCost(r))} a week`]]} />}
       </div>
       <h3>Who runs it</h3>
-      <div className="card lines">{people.map(({ w, duties }) => <Item key={w} pic={<Portrait name={w === "you" ? game.playerName : name(w)} role={w === "you" ? "player" : w} size={42} />} title={name(w)} sub={`Decides ${duties.join(", ")}`} right={w === "you" || w === "manager" ? undefined : <span className="badge quiet">{w.toUpperCase()}</span>} />)}
+      <div className="card lines">{people.map(({ w, duties }) => <Item key={w} pic={<Portrait name={w === "you" ? game.playerName : name(w)} look={w === "you" ? game.avatar : undefined} role={w === "you" ? "player" : w} size={42} />} title={name(w)} sub={`Decides ${duties.join(", ")}`} right={w === "you" || w === "manager" ? undefined : <span className="badge quiet">{w.toUpperCase()}</span>} />)}
         {!r.gm && <Item icon="plus" tone="muted" title="Hire a manager" sub="Picks the chef, sets the team and the hours" onClick={() => go("team")} />}</div>
     </section>
   );

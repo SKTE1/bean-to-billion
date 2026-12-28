@@ -47,7 +47,7 @@ const fmt = (c: Cents) => {
 const partOf = (s: GameState, k: GroupKind): { companyId: string; founded: number } | undefined => ({ ai: s.ai, dining: s.dining, property: s.property, hotels: s.hotelGroup, stores: s.storeGroup, sports: s.sportGroup })[k];
 export const groupCompanyId = (s: GameState, k: GroupKind): string | undefined => partOf(s, k)?.companyId;
 const founded = (s: GameState, k: GroupKind) => partOf(s, k)?.founded ?? s.week;
-const VALUE: Record<GroupKind, (s: GameState) => Cents> = { ai: aiValue, dining: diningValue, property: propertyValue, hotels: hotelsValue, stores: storesValue, sports: sportsValue };
+const VALUE: Record<GroupKind, (s: GameState) => Cents> = { ai: (s) => aiValue(s), dining: (s) => diningValue(s), property: (s) => propertyValue(s), hotels: (s) => hotelsValue(s), stores: (s) => storesValue(s), sports: (s) => sportsValue(s) };
 export const groupCoValue = (s: GameState, k: GroupKind): Cents => VALUE[k](s);
 export const bidsFor = (s: GameState, k: GroupKind) => (s.bids ?? []).filter((b) => b.kind === k).sort((a, b) => b.price - a.price);
 

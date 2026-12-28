@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { usd0 } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { SheetBar } from "./SheetBar";
+import { Companies } from "./report/Companies";
 import { Fold, brief, signed, signedShort, tone } from "./report/parts";
 
 const moved = (w: MoneyWeek) => w.end - w.start;
@@ -25,7 +26,7 @@ export function MoneySheet() {
           <OneWeek w={w} open={w === now} />
           {w.pnl.length > 0 && <div className="wr-card mo-books">
             <Fold open={books} onClick={() => setBooks(!books)}>Sales and costs of that week</Fold>
-            {books && <>{w.pnl.map((l) => <div key={l.label} className="wr-kv"><span>{l.label}</span><b>{signed(l.amount)}</b></div>)}<div className="wr-kv total"><span>Profit</span><b>{signed(w.profit)}</b></div></>}
+            {books && (w.parts ? <Companies parts={w.parts} between={w.between} revenue={w.revenue} profit={w.profit} /> : <>{w.pnl.map((l) => <div key={l.label} className="wr-kv"><span>{l.label}</span><b>{signed(l.amount)}</b></div>)}<div className="wr-kv total"><span>Profit</span><b>{signed(w.profit)}</b></div></>)}
           </div>}
           {report && report.week === w.week && <button className="btn" onClick={() => { close(); useApp.setState({ showWeekReport: true }); }}>Read the whole report</button>}
         </>}

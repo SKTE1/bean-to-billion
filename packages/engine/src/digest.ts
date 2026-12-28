@@ -60,7 +60,7 @@ export type DigestLink =
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
 
 export type Mood = "great" | "good" | "steady" | "down" | "loss";
-export interface Reason { text: string; /** What it did to the result. */ amount: Cents }
+export interface Reason { text: string; /** What it did to the result. */ amount: Cents; /** The company it is about, and what did it there. */ icon?: string; sub?: string }
 export interface DigestResult {
   profit: Cents;
   /** Result of the week before, when it is known. */
@@ -133,7 +133,7 @@ export interface PlaceWeek {
 }
 
 /** Kept in the save: last week's result per line, to say what changed. */
-export interface DigestMemo { week: number; lines: ReportLine[] }
+export interface DigestMemo { week: number; lines: ReportLine[]; /** The same per company, by its icon. */ parts?: { icon: string; net: Cents; lines: ReportLine[] }[] }
 
 const AHEAD = 13;
 const usd = (c: Cents) => (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -158,12 +158,14 @@ function bigDay(c: Club, week: number): BigDay | null {
   const past = c.past?.week === week ? c.past : undefined, x = past ?? c.season;
   if (!x) return null;
   const L = LEAGUES[past?.league ?? c.league]!, top = topOf({ league: L.id }), out: BigDay["finals"] = [];
-  const cup = (name: string, run: CupRun | undefined, at: number) => { const m = run?.games[at]; if (m?.week === week) out.push({ cup: name, vs: m.vs, us: m.us, them: m.them, won: m.pens ?? m.us > m.them, ...(m.pens !== undefined ? { pens: m.pens } : {}) }); };
-  cup(top.cup ?? "", x.cup, CUP_ROUNDS.length - 1);
+  // A final you lost before your own eyes is not told twice; a cup you won is lifted here.
+  const told = (comp: "cup" | "euro" | "playoffs", won: boolean) => !won && !!x.watched?.includes(comp);
+  const cup = (name: string, run: CupRun | undefined, at: number, comp: "cup" | "euro") => { const m = run?.games[at]; if (m?.week === week && !told(comp, m.pens ?? m.us > m.them)) out.push({ cup: name, vs: m.vs, us: m.us, them: m.them, won: m.pens ?? m.us > m.them, ...(m.pens !== undefined ? { pens: m.pens } : {}) }); };
+  cup(top.cup ?? "", x.cup, CUP_ROUNDS.length - 1, "cup");
   // Six matches in the group come before the rounds.
-  if (x.euro) cup(CONTINENT[top.region!][x.euro.tier - 1]!, x.euro, 6 + EURO_ROUNDS.length - 1);
+  if (x.euro) cup(CONTINENT[top.region!][x.euro.tier - 1]!, x.euro, 6 + EURO_ROUNDS.length - 1, "euro");
   const R = L.playOffs?.rounds, t = past && R && x.playOffs?.rounds[R.length - 1]?.[0], me = t ? sideOf(t, c.name) : -1;
-  if (t && me >= 0) { const series = R!.at(-1)!.best > 1, g = t.games?.at(-1) ?? t.won, a = series ? t.won : g; out.push({ cup: L.name, vs: me ? t.a : t.b, us: a[me as 0 | 1], them: a[1 - me]!, won: winnerOf(t, R!.at(-1)!.best) === c.name, ...(series ? { series } : {}) }); }
+  if (t && me >= 0 && !told("playoffs", winnerOf(t, R!.at(-1)!.best) === c.name)) { const series = R!.at(-1)!.best > 1, g = t.games?.at(-1) ?? t.won, a = series ? t.won : g; out.push({ cup: L.name, vs: me ? t.a : t.b, us: a[me as 0 | 1], them: a[1 - me]!, won: winnerOf(t, R!.at(-1)!.best) === c.name, ...(series ? { series } : {}) }); }
   if (!out.length && !past) return null;
   const now = leagueOf(c), move = past && past.league !== c.league ? ((now.div ?? 1) < (L.div ?? 1) ? "up" as const : "down" as const) : undefined;
   return { clubId: c.id, name: c.name, color: c.color, finals: out, ...(past ? { end: { league: L.name, place: past.place, champion: past.champion, ...(past.reach ? { reach: past.reach } : {}), ...(move ? { move, next: now.name } : c.euro && top.region ? { next: CONTINENT[top.region][c.euro - 1]! } : {}) } } : {}) };
@@ -217,9 +219,26 @@ function cashOf(s: GameState, r: Omit<WeekReport, "digest">): Reason[] {
   ].filter((x) => Math.abs(x.amount) >= big).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
 }
 
+const BESIDES = ["Other income", "Prizes and transfers", "Shares, funds and deals"];
+/** "Higher sales", "More prizes and transfers", "Lower costs: rent". */
+function becauseOf(m: { label: string; d: number; income: boolean }): string {
+  const what = m.label.charAt(0).toLowerCase() + m.label.slice(1);
+  return !m.income ? `${m.d < 0 ? "Higher" : "Lower"} costs: ${what}` : BESIDES.includes(m.label) ? `${m.d > 0 ? "More" : "Less"} from ${what}` : `${m.d > 0 ? "Higher" : "Lower"} sales`;
+}
+
 /** What moved the result: sales per city and new cafés, and the cost lines. Largest first, at most four. */
 function reasonsOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, week: number, floor: Cents): Reason[] {
   const out: Reason[] = [], memo = prev.digestMemo, now = digestLines(r);
+  // With several companies: which of them earned more or less, and why.
+  if (r.group && memo?.parts && memo.week === week - 1) {
+    for (const p of r.group.parts) {
+      const was = memo.parts.find((x) => x.icon === p.icon), d = p.netProfit - (was?.net ?? 0);
+      const moves = (p.pnl ?? []).map((l) => ({ label: l.label, d: l.amount - (was?.lines.find((x) => x.label === l.label)?.amount ?? 0), income: l.amount > 0 })).concat((was?.lines ?? []).filter((l) => !p.pnl?.some((x) => x.label === l.label)).map((l) => ({ label: l.label, d: -l.amount, income: l.amount > 0 })));
+      const top = moves.filter((m) => m.label !== "Corporate tax" && Math.sign(m.d) === Math.sign(d)).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+      out.push({ text: p.name, icon: p.icon, amount: d, ...(!was ? { sub: "New in the group" } : top ? { sub: becauseOf(top) } : {}) });
+    }
+    return out.filter((x) => Math.abs(x.amount) >= Math.max(floor, 1_000)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 4);
+  }
   const sales = (l: ReportLine) => l.label.startsWith("Sales");
   const fresh: Shop[] = [], city = new Map<CityId, number>();
   let explained = 0;

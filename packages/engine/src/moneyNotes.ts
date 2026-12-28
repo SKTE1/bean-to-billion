@@ -22,6 +22,8 @@ export interface MoneyWeek {
   revenue: Cents; profit: Cents;
   did: MoneyNote[]; came: MoneyNote[];
   flow: ReportLine[]; pnl: ReportLine[];
+  /** With more than one company: what each sold and kept, and what they paid each other. */
+  parts?: { name: string; icon: string; revenue: Cents; netProfit: Cents }[]; between?: Cents;
   /** Only in weeks from before version 0.39: not every sum has a name, but this was in the news. */
   said?: string[];
 }
