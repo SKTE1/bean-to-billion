@@ -225,4 +225,26 @@ describe("Chips of the AI lab", () => {
     s = weeks(s, 1); expect(campus(s, "lisbon").chips).toBe(8_000); expect(campus(s, "dubai").chips).toBe(50_000); expect(ownGpus(s.ai!)).toBe(58_000); expect(sum(s)).toBe(0);
     expect(s.news.some((x) => /50,000 chips from Lisbon now work in Dubai/.test(x.text))).toBe(true);
   });
+
+  it("the cash overview shows the real money for halls that are sold, not what they once cost", () => {
+    let s = lab([25_000]);
+    const e = Object.values(s.entities).find((x) => x.id === s.ai!.companyId)!, d = s.ai!.datacenters[0]!;
+    d.cost = 900_000_000_00; d.depreciated = 200_000_000_00;
+    post(e, [["fixed_assets", d.cost], ["accum_depreciation", -d.depreciated], ["equity_capital", d.depreciated - d.cost]]);
+    s = ok(s, { type: "clearChips", city: "lisbon", gpus: 25_000, of: "0", to: "dubai" });
+    let flow: { label: string; amount: number }[] = [], row = { cash: 0, net: 0 };
+    for (let i = 0; i < 60 && s.ai!.datacenters.some((x) => x.id === d.id); i++) {
+      const r = resolveWeek(s, []); s = r.state;
+      const g = r.report.group ?? r.report, w = s.money!.weeks.at(-1)!;
+      flow = g.cashFlow ?? []; row = { cash: flow.reduce((t, x) => t + x.amount, 0), net: w.end - w.mid };
+    }
+    const sold = s.money!.weeks.at(-1)!.came.find((x) => /empty halls in Lisbon are sold/.test(x.text))!;
+    expect(sold.amount).toBeGreaterThan(0);
+    expect(sold.worn).toBeGreaterThanOrEqual(200_000_000_00);
+    const of = (l: string) => flow.find((x) => x.label.startsWith(l))?.amount ?? 0;
+    expect(of("Buildings you build")).toBeLessThanOrEqual(sold.amount);
+    expect(of("Depreciation")).toBeGreaterThanOrEqual(0);
+    expect(row.cash).toBe(row.net);
+    expect(Math.abs(sum(s))).toBe(0);
+  });
 });

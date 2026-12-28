@@ -12,6 +12,8 @@ export interface MoneyNote {
   gain?: Cents;
   /** The line of the cash overview it belongs to; without one: shares, startups and other. */
   line?: string;
+  /** Something that left the books: how much of it was worn off already, and what it brought less than the rest was worth. No money, only in the books. */
+  worn?: Cents; loss?: Cents;
 }
 export interface MoneyWeek {
   week: number;
@@ -34,10 +36,10 @@ const add = (list: MoneyNote[], n: MoneyNote): void => {
   const old = list.find((x) => x.text === n.text && x.line === n.line);
   if (!old) { list.push(n); return; }
   old.amount += n.amount;
-  if (n.gain) old.gain = (old.gain ?? 0) + n.gain;
+  for (const k of ["gain", "worn", "loss"] as const) if (n[k]) old[k] = (old[k] ?? 0) + n[k]!;
 };
 /** Something with a name that moved the balance during the week. The same thing twice becomes one line. */
-export function noteMoney(s: GameState, text: string, amount: Cents, more: Pick<MoneyNote, "gain" | "line"> = {}): void {
+export function noteMoney(s: GameState, text: string, amount: Cents, more: Omit<MoneyNote, "text" | "amount"> = {}): void {
   if (s.money && amount !== 0) add(s.money.came, { text, amount, ...more });
 }
 export const noteDeed = (log: MoneyLog, text: string, amount: Cents): void => { if (amount !== 0) add(log.did, { text, amount }); };

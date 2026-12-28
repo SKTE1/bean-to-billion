@@ -25,7 +25,7 @@ export const jobWorld = (s: Pick<GameState, "week">, a: AiState, j: AiJob): Cent
 /** Your part of it: only labs whose model can do it take part, next to people who still do it the old way. */
 export function jobShare(a: AiState, j: AiJob, score: number, price: number, /** Labs that are this close count too: they will be there soon. */ near = 0): number {
   if (score < j.need) return 0;
-  const w = (x: number) => Math.exp(x / 7), others = w(j.need - 4) + a.rivals.reduce((t, r) => t + (r.score >= j.need - near ? w(Math.max(r.score, j.need)) : 0), 0), even = w(score) / (w(score) + others);
+  const w = (x: number) => Math.exp(x / 7), others = w(j.need - 4) + a.rivals.reduce((t, r) => t + (r.score >= j.need - near ? w(Math.max(r.score, j.need)) * (r.pull?.x ?? 1) : 0), 0), even = w(score) / (w(score) + others);
   const pull = price < 1 ? 1.6 * (1 - Math.max(0, Math.min(1, (even - 0.1) / 0.3))) : 1.6, mine = w(score) / Math.pow(price, pull);
   return mine / (mine + others);
 }

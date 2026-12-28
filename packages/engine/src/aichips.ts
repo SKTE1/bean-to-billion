@@ -4,6 +4,7 @@ import { GPU_OWN_COST, GPU_OWN_RUN, aiCo, bestModel, datacenterCost, datacenterW
 import { CITIES } from "./data/cities";
 import { expense, post } from "./ledger";
 import { cents, type Cents } from "./money";
+import { noteMoney } from "./moneyNotes";
 import { Rng } from "./rng";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
@@ -184,9 +185,10 @@ export function awayQuote(s: GameState, city: CityId, gpus: number, mark: string
   return { halls, chips, kind, work: sum((d) => workOf(a, d)), bill: at(city), there: to ? at(to) : 0, back: sum((d) => oldWalls(d) + (to ? 0 : oldChips(a, d))), cost: to ? Math.round(datacenterCost(to, chips) * (1 - CHIP_PART_OF_HALL) + chips * GPU_OWN_COST * MOVING) : 0, weeks: to ? datacenterWeeks(chips) : 0 };
 }
 /** Takes halls out of the books; `kept` is what the chips are still worth when they go along. */
-function empty(a: AiState, e: Entity, halls: Datacenter[], back: Cents, kept: Cents): void {
+function empty(s: GameState, a: AiState, e: Entity, halls: Datacenter[], back: Cents, kept: Cents): void {
   const cost = halls.reduce((x, d) => x + d.cost, 0), worn = halls.reduce((x, d) => x + d.depreciated, 0);
   post(e, [["cash", back], ["fixed_assets", kept - cost], ["accum_depreciation", worn], ["other_income", cost - kept - worn - back]]);
+  noteMoney(s, `The empty halls in ${CITIES[halls[0]!.city].name} are sold`, back, { worn, loss: cost - kept - worn - back, line: "Buildings you build or buy" });
   a.datacenters = a.datacenters.filter((d) => !halls.includes(d));
 }
 /** Sells halls with their chips, or builds halls in another city for them. */
@@ -199,7 +201,7 @@ export function clearChips(s: GameState, city: CityId, gpus: number, mark: strin
   const { first, during, perWeek, later } = buildPay(s, q.cost, q.weeks, bank, CHIP_LOAN_YEARS), no = to && bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (to && e.ledger.cash < first) return `${e.name} needs ${usd(first)} to start.`;
-  if (!to) { empty(a, e, q.halls, q.back, 0); say(`🖥️ ${n(q.chips)} ${q.kind.name} chips in ${CITIES[city].name} are sold, halls and all, for ${usd(q.back)}.`, "good"); return null; }
+  if (!to) { empty(s, a, e, q.halls, q.back, 0); say(`🖥️ ${n(q.chips)} ${q.kind.name} chips in ${CITIES[city].name} are sold, halls and all, for ${usd(q.back)}.`, "good"); return null; }
   post(e, [["fixed_assets", first], ["cash", -first]]);
   const { gen, own } = q.halls[0]!, id = `dc${s.nextId++}`;
   for (const d of q.halls) d.to = id;
@@ -208,9 +210,9 @@ export function clearChips(s: GameState, city: CityId, gpus: number, mark: strin
   return null;
 }
 /** The new halls are ready: the chips drive over in a weekend, and the old halls are sold. */
-export function chipsMoved(a: AiState, e: Entity, d: Datacenter, debt: string, say: Say): void {
+export function chipsMoved(s: GameState, a: AiState, e: Entity, d: Datacenter, debt: string, say: Say): void {
   const halls = a.datacenters.filter((x) => x.to === d.id), back = halls.reduce((x, h) => x + oldWalls(h), 0), kept = halls.reduce((x, h) => x + chipBook(h), 0), from = halls[0]!.city;
-  empty(a, e, halls, back, kept);
+  empty(s, a, e, halls, back, kept);
   d.cost += kept;
   say(`🚚 ${n(d.gpus)} chips from ${CITIES[from].name} now work in ${CITIES[d.city].name}. The empty halls bring ${usd(back)}.${debt}`, "good");
 }

@@ -17,6 +17,7 @@ import { INSOLVENCY_WEEKS } from "./finance";
 import { askText, labels } from "./labels";
 import { storeMoment } from "./chainlife";
 import { labMoment } from "./aiasks";
+import { raceMoment } from "./airace";
 import { battleOf, emptyChairs, rivals } from "./moguls";
 import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
 import { waitsForYou } from "./boards";
@@ -113,6 +114,8 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (t.opensIn > 0 || !(since < 4 || (t.left <= 52 && t.left > 48) || t.left <= 8)) continue;
     out.push({ id: `monument:${id}`, priority: t.left <= 8 ? "urgent" : "opportunity", icon: "🏛️", title: `${MONUMENTS[id].name}: ${leftText(t.left)}`, text: `The city offers you ${t.years} more years. ${t.left <= 52 ? "If you do nothing, it goes back." : "The earlier you say yes, the lower the price."}`, link: { kind: "monument", id } });
   }
+  const race = raceMoment(s);
+  if (race) out.push({ id: `race:${s.ai!.race!.week}`, priority: "urgent", icon: "⚔️", title: race.title, text: `${race.text} ${race.until - s.week <= 1 ? "Answer this week" : `Answer within ${race.until - s.week} weeks`}, or it happens.`, link: { kind: "ai" } });
   if (lq) out.push({ id: `lab:${s.ai!.ask!.week}`, priority: "urgent", icon: "🤖", title: lq.title, text: `${lq.text} ${within(lq.until, s.ai!.scientist?.name)}`, link: { kind: "ai" } });
   const shop = s.ai?.shop, kind = shop && CHIPS[shop.gen];
   if (kind && shop.gen && s.week - shop.since <= 6 && ownGpus(s.ai!) >= 2000) out.push({ id: `chips:${shop.gen}`, priority: "opportunity", icon: "🖥️", title: `${kind.name} chips are in the shops`, text: `${kind.speed} times the work of the first chips, for the same power. See what they can do for your lab.`, link: { kind: "ai", tab: "compute" } });
@@ -171,7 +174,7 @@ export function inboxItems(s: GameState): InboxItem[] {
 
   for (const st of Object.values(s.startups ?? {})) if (listingWaits(s, st)) {
     const w = st.listing!.week - s.week + 1;
-    out.push({ id: `list:${st.id}`, priority: "urgent", icon: "🔔", title: `${st.name} goes to the exchange`, text: `Sell your shares or keep some? You have ${w} week${w === 1 ? "" : "s"}. Without a choice all of them are sold.`, link: { kind: "startup", startupId: st.id } });
+    out.push({ id: `list:${st.id}`, priority: "urgent", icon: "🔔", title: `${st.name} goes to the exchange`, text: `Sell your shares or keep some? ${w < 1 ? "Today is the day." : `You have ${w} week${w === 1 ? "" : "s"}.`} Without a choice all of them are sold.`, link: { kind: "startup", startupId: st.id } });
   }
 
   // ── Opportunities ──

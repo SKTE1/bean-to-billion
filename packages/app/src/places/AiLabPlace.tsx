@@ -1,10 +1,11 @@
 import { useState } from "react";
 import {
-  AI_JOBS, AI_MIN_VALUE, START_NEED, CHIEF_IDEAS, CHIEF_PAY, NEW_NAMES_WEEKS, FOCI, FOCUS_IDS, GPU_RENT_WEEK, RUNS, RUN_IDS, aiBlocked, bidsFor, aiCandidates, aiCo, aiValue, aiWeek, bestModel, chiefBuilds, chiefRents, dealGpus, labBooks, expectedScore, ideasWanted, labTeamPlan, nextModel, researchCost, researchLevel, researchPerWeek, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish, labMoment, scoreRange,
+  AI_JOBS, AI_MIN_VALUE, START_NEED, CHIEF_IDEAS, CHIEF_PAY, NEW_NAMES_WEEKS, FOCI, FOCUS_IDS, GPU_RENT_WEEK, RUNS, RUN_IDS, aiBlocked, bidsFor, aiCandidates, aiCo, aiValue, aiWeek, bestModel, chiefBuilds, chiefRents, dealGpus, labBooks, expectedScore, ideasWanted, labTeamPlan, nextModel, ownIdeas, researchCost, researchLevel, researchPerWeek, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish, labMoment, scoreRange,
   type AiFocus, type AiPatch, type RunSize,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Chips } from "./AiChips";
+import { RaceCard, RaceQuestion, ResearchCard } from "./AiRace";
 import { Sales } from "./AiSales";
 import { SoldNote } from "../components/BidsCard";
 import { ChoiceCard } from "../components/ChoiceCard";
@@ -52,7 +53,7 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
     <PlaceFrame title={e.name} subtitle={m ? `Number ${place} of ${board.length} in the world` : "Your lab has no model yet"} icon="ai">
       <Glance tone="violet" items={[{ label: "Worth", value: usdShort(aiValue(game)), sub: "in your group" }, { label: "Profit last week", value: k ? usdShort(k.profit) : "–", tone: k ? goodBad(k.profit) : undefined, sub: books?.wear ? `${usdShort(books.cash)} in cash` : "the lab alone" }, { label: "Best model", value: m ? m.score.toFixed(1) : "–", sub: `top is ${Math.max(...a.rivals.map((r) => r.score)).toFixed(1)}` }]} />
       <nav className="pg-chain">{steps.map((s) => <button key={s.id} className={tab === s.id ? "on" : ""} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}><IconTile name={s.icon} tone={s.tone} size={42} />{s.dot && <i />}<b>{s.name}</b><small>{s.sub}</small></button>)}</nav>
-      <LabQuestion />
+      <RaceQuestion /><LabQuestion />
       <Alerts list={[
         bids > 0 && tab !== "sales" && { icon: "diamond", tone: "gold", title: `${plural(bids, "buyer")} for your lab`, sub: "Look at the offer", go: () => setTab("sales") },
         !!books && books.profit < 0 && books.cash > 0 && tab !== "sales" && { icon: "money", tone: "gold", title: "A loss on paper only", sub: `${usdShort(books.cash)} came in last week`, go: () => setTab("sales") },
@@ -74,9 +75,8 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
             <button className="btn primary" disabled={!Number.isFinite(weeks)} onClick={() => act({ type: "startTraining", size })}>Train a {RUNS[size].label.toLowerCase()} model</button></>}
           <p className="tiny muted">Every model builds on your best one. More training and more ideas make the step bigger, and luck decides the rest.</p>
         </div>
-        <div className="card"><Head icon="trophy" tone="gold">The best models in the world</Head>
-          <div className="pg-board">{board.map((r, i) => <div key={r.name} className={r.you ? "you" : ""}><span className="rank">{i + 1}</span><b><Icon name={r.icon} size={16} /> {r.name}</b><i><u style={{ width: `${(100 * r.score) / Math.max(100, board[0]!.score)}%` }} /></i><em>{r.score.toFixed(1)}</em></div>)}</div>
-          {!m && <p className="tiny muted">Train your first model to join them and start selling.</p>}</div>
+        <RaceCard />
+        <ResearchCard />
         {a.models.length > 0 && <div className="card lines">{[...a.models].reverse().slice(0, 5).map((x) => <Item key={x.id} icon="box" tone="violet" title={x.name} note={x.was !== undefined ? signedScore(x.score - x.was) : undefined} noteTone="pos" sub={`${weekToDate(x.week)}${x.efficiency > 1.2 ? " · cheap to run" : ""}${x.safety >= 1 ? " · extra safe" : ""}`} right={x.score.toFixed(1)} />)}</div>}
       </section>}
 
@@ -91,7 +91,7 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
         <div className="card"><Head icon="team" tone="rose">{plural(a.researchers.length, "researcher")}</Head>
           {sc && <Setting icon="crown" title={`${first} builds the team`} sub={builds ? "Hires people and replaces the weakest" : "You hire and let people go yourself"}><Toggle on={builds} onChange={(chiefTeam) => set({ chiefTeam })} /></Setting>}
           {plan && <p className={`ai-plan ${plan.tone}`}><Icon name={plan.tone === "warn" ? "warning" : plan.text.startsWith("Looks") ? "search" : "check"} size={16} />{plan.text}.</p>}
-          {builds && <Bar label="Ideas a week" value={researchPerWeek(a) / ideasWanted(a)} word={`${Math.round(researchPerWeek(a))} of ${ideasWanted(a)}`} color="var(--violet)" />}
+          {builds && <Bar label="Ideas a week" value={ownIdeas(a) / ideasWanted(a)} word={`${Math.round(ownIdeas(a))} of ${ideasWanted(a)}`} color="var(--violet)" />}
           <Bar label="New people" value={researchLevel(game).usual} word={`about ${Math.round(researchLevel(game).usual * 100)}`} color="var(--rose)" />
           {builds && <Facts rows={[["Pay of the team", `${usdShort(researchCost(a) - (sc?.salaryWeek ?? 0))} a week`], [`${first} may go up to`, `${usdShort(teamBudget(game, a))} a week`]]} />}
           <p className="tiny muted">The more your lab is worth, the better the people who want to work here. Everyone learns from each new model.</p>

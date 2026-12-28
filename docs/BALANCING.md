@@ -407,3 +407,47 @@ A big existing save with 11 clubs and 91 hotels, two years, three seeds, nothing
 - Clubs earn less a week now because a chair who may spend the most really buys the players. Before, a chair could sell a player for a better one and then not have the money in the account of the sports company.
 - Not looked into: more than two years, and a group with one or two small clubs.
 - The cash of the group grows by some $20B a year in this save, most of it from the AI lab, which starts at a profit of about $288M a week. That is not changed here.
+
+## v0.60.0 — Labs that fight back
+
+The whole game from a big existing save with the best AI lab (1.2 million chips once everything is built), two years. "Nothing done" also means no answer to any attack. "A lot" puts 6% of the sales in research outside the lab and answers every attack.
+
+| After two years | Before (3 seeds) | Now, nothing done (3 seeds) | Now, "A lot" (2 seeds) |
+|---|---|---|---|
+| Share of the market | 74% to 88% | 31% to 46% | 42% to 50% |
+| Profit of the lab a week, last half year | $516M to $652M | $258M to $351M | $322M to $379M |
+| Worth of the lab | $230B to $281B | $91B to $140B | $143B to $168B |
+| Cash of the group | $41B to $51B | $31B to $36B | $32B to $36B |
+
+The lab alone, from a slightly older save, five years, six seeds, profit a week in the first and fifth year:
+
+| Research outside | First year | Fifth year | First place in the fifth year |
+|---|---|---|---|
+| None | $315M | $329M | 22% of the weeks |
+| Some | $308M | $344M | 39% |
+| A lot | $296M | $359M | 64% |
+| All out | $272M | $378M | 81% |
+
+- The lab stays far in profit when nothing is done, it just stops growing. Working for it pays, but slowly: money for research is earned back in two to three years.
+- Four smaller labs from other saves, three years, six seeds, nothing done: the first two years come out within $6M a week of before. In the third year two of them earned about the same, and the two that were nearly first earned 26% and 43% less.
+- A first version followed your lead too closely. Every step you made was undone by theirs, so working for it did not pay at all.
+- Not looked into: more than five years, and a player who also builds more chips along the way.
+
+## v0.61.0 — Six big moments, and lawyers who want their part
+
+Three saves of big groups, 60 to 90 weeks, one to two seeds each, answers picked at random unless it says otherwise. "A good week" is what the whole group earns in a normal week.
+
+| Save | A good week | Moments | Of which calls | Calls, all together | Fixed amount for lawyers | Big cases |
+|---|---|---|---|---|---|---|
+| Big group, seed 7 | $598M | 12 in 90 weeks | 9 | −$341M | $53M | got $335M, paid $150M; $130M for cases against you |
+| The same, seed 8, always the first answer | $700M | 8 in 60 weeks | 6 | −$474M | $35M | got $554M, paid $241M; $176M against you |
+| Middle, seed 7 | $85M | 12 in 90 weeks | 7 | −$19M | $5M | none for you; $28M against you |
+| Middle, seed 9, nobody ever answers | $69M | 10 in 75 weeks | 7 | not split out | $4M | $5M paid; $21M against you |
+| Another big one, seed 7 | $389M | 13 in 90 weeks | 9 | −$21M | $38M | got $355M, paid $154M; $153M against you |
+
+- One moment in seven to eight weeks, so about one in two months.
+- Calls cost up to about 1% of the profit of the same weeks. They are a story with a price, not a way to earn.
+- From a big win the lawyers keep about 40% to 45%: 30% of the sum, and the weeks in court. Before, the same firm cost $3,500 a week and 0.4% of the sum for every week in court.
+- One small café in the golden run, two years, nobody answers: about $1,500 less than before.
+- A first version had 33 moments in 150 weeks, nine of them bells. That is why there is a gap between all of them now, not only between two of one kind.
+- Not looked into: a group that grows from small to big with the new prices, and more than two years.

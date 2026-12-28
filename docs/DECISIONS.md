@@ -534,6 +534,30 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.61.0 — Six big moments, and lawyers who want their part
+
+- **Why the moments:** winning a cup with a club was the one time the game stopped and gave you something to look at. The player asked for more of that, also outside sports.
+- **Six of them (`shows.ts`, `Moment.tsx`):** somebody calls and you answer (20 calls, three answers each), the last word before a verdict, the bell on the exchange, a startup sold for many times your money, somebody you pass on the rich list, and the cover of a magazine that fits how you play.
+- **About once in two months, never exactly.** Seven to eleven weeks between two calls, at least fifteen between two of the others, and half a year or more before the same kind comes back. One thing at a time, and never in the first half year. The same call does not come back within 40 weeks, so a small company gets fewer of them instead of the same ones.
+- **You see at once what your answer did.** The chances stand on the button. Amounts are counted in weeks of what that company earns, so a call matters as much to one café as to a big group, and none can ruin you.
+- **Nothing has to be answered.** The cross puts it away; a button on the map brings it back that same week. After that it goes on without you: the phone gets its quiet answer, the judge rules, the shares are sold as you had planned.
+- **The verdict: a sum for sure, or the judge.** The last offer is three quarters of what the case is worth on paper, or anything up to a little more, so neither choice is always right. Cases that the insurance pays have nothing to choose and stay away.
+- **The bell delays a listing by one week**, only when your part of it matters. The price moves on the first day before you choose, so waiting is a real risk.
+- **Lawyers: a fixed amount that grows with your sales, and a part of every win or settlement** (20% for a firm, 30% for a top firm). They cost $3,500 a week whatever they won, also for a group that sells for hundreds of millions. No lawyers means paying by the hour, dear in court, but all you win is yours.
+- **The firm that starts a case finishes it**, for its price and with its odds. Otherwise you would send them away the week before the money comes.
+- **Big cases, about one in 30 to 52 weeks** and as often against you as for you, from a group that earns $300K a week. They are about half to one and a half weeks of the whole group. Small claims stayed the same, but they no longer meant anything to a big company.
+
+## v0.60.0 — Labs that fight back, and all your debts on one page
+
+- **Why:** a player with the best AI lab stayed first for good, without doing anything: more than three quarters of the market after four years. The other labs moved up a little by chance, and that was all.
+- **Every lab has its own way (`airace.ts`).** One wants the best model, one is good and cheap, one hunts big clients, one is on every phone. They bring out models with a name and a date, and the page tells when one is coming. Labs behind you hurry, and the bigger your share the bigger their steps. Labs that are ahead of a young lab take it easy, so a new lab is not harder than before.
+- **Now and then one goes after a part of what you sell:** half the price, your clients, your app, or first place. You get four weeks and three answers. Nobody answers for you, and silence is the third answer. Which answer is best depends on how far your model is ahead: with a big lead you can trust your model, with a small one you pay.
+- **Only for labs that sell for $5M a week or more** and have 15% of the market. A small lab is not worth a fight.
+- **Research outside the lab** is the way to stay in front: a part of your sales for more ideas, so every model is a bigger step. It costs profit first and pays back later.
+- **Not done on purpose: other labs that lure away your people.** That needs its own say from the player.
+- **One page for everything you owe (`debts.ts`, tab "All debts" of the bank).** Loans on buildings only stood on the page of each building, so nobody could see the total. Now: the total, what it costs a week, how much of that is interest, the same per company, and every loan with a button to pay it off. What the bank or the builders still wait for stands apart as "Comes when it opens", because it is not a debt yet but it will be.
+- **What was sold shows the money it brought.** The cash overview took a sold hall at what it once cost, and hid the difference in "Depreciation" and "Other". A move of chips read "Buildings sold +$2.1B" while $0.7B came in. Now the sale has its own line with its own name, and wear and book losses stay out of it (`MoneyNote.worn` and `loss`).
+
 ## v0.59.0 — Years you can add, chips you can swap, stadiums that grow
 
 - **A monument says how long you still have it**, "92 years left" instead of a year on the calendar, with one line on how it works: the city stays the owner.

@@ -42,7 +42,7 @@ function AllSales({ open, go }: { open: (p: Part) => void; go: (tab: LabTab) => 
     { id: "chips", icon: "server", tone: "blue", color: "var(--s-chips)", name: b.chips ? "Chips sold and rented out" : "Chips rented out", now: b.sublet + b.chips, sub: b.chips ? `${ownChip(a)?.name ?? "Your chip"} brings ${usdShort(b.chips)}, making it paid` : out ? `${n(out)} chips you don't need now` : sublets(a) ? "All your chips are busy" : "Switched off", on: () => go("compute") },
     { id: "own", icon: "cup", tone: "rose", color: "var(--s-own)", name: "Your own companies", now: b.companies, sub: a.license ? "AI helps your staff" : "Switched off", on: () => open("own") },
   ];
-  const sum = rows.reduce((x, r) => x + r.now, 0), usual = sum - b.projects, before = h.at(-14), was = before ? before.apiRevenue + before.dealRevenue + (before.appSales ?? 0) + (before.subletRevenue ?? 0) + (before.chipSales ?? 0) - (before.chipCosts ?? 0) + before.licenseRevenue : 0, costs = b.people + b.power + b.rent + b.appCosts;
+  const sum = rows.reduce((x, r) => x + r.now, 0), usual = sum - b.projects, before = h.at(-14), was = before ? before.apiRevenue + before.dealRevenue + (before.appSales ?? 0) + (before.subletRevenue ?? 0) + (before.chipSales ?? 0) - (before.chipCosts ?? 0) + before.licenseRevenue : 0, costs = b.people + b.outside + b.power + b.rent + b.appCosts;
   return (
     <section className="stack">
       {bidsFor(game, "ai").length > 0 && <SaleCard kind="ai" />}
@@ -54,7 +54,7 @@ function AllSales({ open, go }: { open: (p: Part) => void; go: (tab: LabTab) => 
       {more.length > 0 && <div className="card"><Head icon="up" tone="green">How to sell more</Head>{more.map((x) => <More key={x.id} x={x} open={open} go={go} />)}</div>}
       <div className="card"><Head icon="money" tone="teal">What is left</Head>
         <div className="ai-books">
-          <Row label="Sales" x={sum} /><Row label={`Salaries (${plural(a.researchers.length + (a.scientist ? 1 : 0), "person", "people")})`} x={-b.people} /><Row label="Power and care" x={-b.power} /><Row label="Rented chips" x={-b.rent} /><Row label="App shops and advertising" x={-b.appCosts} />
+          <Row label="Sales" x={sum} /><Row label={`Salaries (${plural(a.researchers.length + (a.scientist ? 1 : 0), "person", "people")})`} x={-b.people} /><Row label="Research outside your lab" x={-b.outside} /><Row label="Power and care" x={-b.power} /><Row label="Rented chips" x={-b.rent} /><Row label="App shops and advertising" x={-b.appCosts} />
           {costs > 0 && <Row label="Came in" x={b.cash} sum />}
           <Row label="Wear of your chips" x={-b.wear} /><Row label="Profit" x={b.profit} sum />
         </div>

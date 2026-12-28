@@ -8,6 +8,7 @@ import { payTaxNow, taxOnGain } from "./finance";
 import { floatStartup } from "./marketNews";
 import type { BoardDecision, BoardFact, BoardOption, CompanyBoard, Director, Leaning, Tag } from "./boards";
 import type { GameState, NewsItem, Story } from "./types";
+import { bigExit, ringBell } from "./shows";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
@@ -431,6 +432,7 @@ export function exitStartup(s: GameState, st: Startup, kind: "sold" | "listed", 
     noteMoney(s, exitText(st.name, kind, sell), yours - tax);
     if (byRep) noteSale(s, { week: s.week, kind: kind === "sold" ? "buyer" : "listing", id: st.id, name: st.name, part: k * sell, got: yours - tax, cost, why: kind === "sold" ? `A buyer paid ${fmt(value)} for all of it` : sell < 1 ? "Went to the exchange: half is still yours" : "Went to the exchange: best price on the first day" });
     const mult = cost > 0 ? yours / cost : 0;
+    if (kind === "sold") bigExit(s, st, yours - tax, cost, value, k);
     say(`🎉 ${st.name} ${kind === "sold" ? "was bought" : "listed on the exchange"} at ${fmt(value)}. ${fmt(yours)} goes to your company${bonus ? ` (incl. +${Math.round(bonus * 1000) / 10}% exit bonus)` : ""}: ${mult.toFixed(1)}× your money.${tax ? ` Tax on the profit: ${fmt(tax)}.` : ""}${kept?.text ?? ""}`, mult >= 1 ? "good" : "bad",
       storyOf(s, st, { headline: kind === "sold" ? `${st.name} is sold for ${fmt(value)}` : `${st.name} lists on the exchange at ${fmt(value)}`, body: `Your company gets ${fmt(yours)} for ${(k * sell * 100).toFixed(1)}%${bonus ? `, including a backer bonus of +${Math.round(bonus * 100)}%` : ""}: ${mult.toFixed(1)}× your money.${kept?.text ?? ""}`, badge: "hold", kind: "sale", chip: { label: kind === "sold" ? "Sale" : "Listing", amount: value }, importance: 95 }));
   } else if (kept) {
@@ -482,7 +484,7 @@ export function runStartups(s: GameState, say: Say): void {
     st.cash -= netBurn(st);
 
     // On its way to the exchange: nothing else happens until that day.
-    if (st.listing) { if (s.week >= st.listing.week) exitStartup(s, st, "listed", st.listing.value, say); continue; }
+    if (st.listing) { if (s.week >= st.listing.week && !ringBell(s, st)) exitStartup(s, st, "listed", st.listing.value, say); continue; }
     if (st.round && s.week >= st.round.closesWeek) closeRound(s, st, say);
     if (st.status !== "active") continue;
     if (!kept(s, st) && !st.round) { delete s.startups[st.id]; continue; }

@@ -31,7 +31,7 @@ export function MoneySheet() {
         </>}
         <div className="mo-go">
           {hasDept(game, "finance") && <button className="menu-item" onClick={() => go({ kind: "office", dept: "finance" })}><IconTile name="chart" tone="gold" /><span className="wr-mid"><b>Finance</b><small>Results, cash and the balance</small></span><Icon name="next" size={18} className="chev" /></button>}
-          <button className="menu-item" onClick={() => go({ kind: "bank" })}><IconTile name="bank" tone="teal" /><span className="wr-mid"><b>Bank</b><small>Loans and your credit line</small></span><Icon name="next" size={18} className="chev" /></button>
+          <button className="menu-item" onClick={() => go({ kind: "bank" })}><IconTile name="bank" tone="teal" /><span className="wr-mid"><b>Bank</b><small>Loans, credit and all you owe</small></span><Icon name="next" size={18} className="chev" /></button>
         </div>
       </div>
     </div>

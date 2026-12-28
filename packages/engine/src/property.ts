@@ -704,7 +704,7 @@ function sale(s: GameState, e: Entity, b: Building, pnl: Pnl, rng: Rng, say: Say
   const accum = Math.min(Math.max(0, -e.ledger.accum_depreciation), b.depreciated);
   const gain = price - fees - (book - accum);
   post(e, [["cash", price - fees], ["fixed_assets", -book], ["accum_depreciation", accum], ["other_income", -gain]], pnl);
-  noteMoney(s, `${b.name} is sold`, price - fees, { gain, line: "Buildings you build or buy" });
+  noteMoney(s, `${b.name} is sold`, price - fees, { gain, worn: accum, line: "Buildings you build or buy" });
   // Its own loan goes first, then its share of the mortgages: paid off from the sale.
   const own = e.loans.find((l) => l.site === b.id);
   if (own) repaySiteLoan(s, b.id, Math.min(own.balance, Math.max(0, e.ledger.cash)));

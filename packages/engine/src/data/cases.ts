@@ -51,6 +51,7 @@ export interface CaseDef {
   /** Weeks in court. */
   weeks: [number, number];
   minCafes?: number;
+  /** About the whole group: rare, and worth about a week of what it earns. No letters, only the court. */ big?: true;
   when?: (c: CaseScene) => boolean;
   /** Dollars, for cases that depend on something of yours instead of `range`. */
   amount?: (c: CaseScene) => number;
@@ -233,4 +234,30 @@ export const CASES: CaseDef[] = [
     texts: ["{p} sold your restaurants a famous wine. A guest who owns the vineyard sent it back.", "The labels of {p} are printed in a garage in {city}. The wine is too, more or less."],
     range: [12_000, 85_000], grow: 0.5, strength: [0.45, 0.75], weeks: [7, 13],
     start: [cost("foodCost", 3, 8)], win: [name(2)], lose: [name(-2)] },
+
+  // ── Big ones: about the whole group, once in a long while. Hard to win without good lawyers.
+  { id: "lab_copied", big: true, who: "money", title: "Another lab copied your model", names: ["Tessera Labs", "Bluewick Research"], when: (c) => !!c.s.ai?.models.length,
+    texts: ["The new model of {p} makes the same three mistakes as yours. It even says sorry the same way.", "Somebody asked the model of {p} who made it. It said: {co}."],
+    range: [0, 0], grow: 0, strength: [0.2, 0.45], weeks: [11, 18], start: [], win: [name(2)], lose: [name(-2)] },
+  { id: "soft_steel", big: true, who: "builder", title: "The steel in your buildings is too soft", names: ["Halvorsen Steel", "Corvo Metalworks"], when: (c) => Object.keys(c.s.hotels ?? {}).length + Object.keys(c.s.buildings ?? {}).length >= 5,
+    texts: ["{p} sold you the good steel and sent the cheap kind. All your buildings need extra beams.", "An engineer bent a beam of {p} by hand. She is strong, but not that strong."],
+    range: [0, 0], grow: 0, strength: [0.25, 0.5], weeks: [12, 18], start: [], win: [name(1)], lose: [name(-2)] },
+  { id: "paid_lies", big: true, who: "press", title: "They bet on your fall, and then lied", names: ["Finch & Vulture Capital", "Nightjar Partners"], when: (c) => !!c.s.ownListing,
+    texts: ["{p} bet that your share would fall. The next day it sent the papers a report full of made-up numbers.", "The shocking report about {co} was written by {p}, that got rich the day it came out."],
+    range: [0, 0], grow: 0, strength: [0.2, 0.45], weeks: [10, 16], start: [guests(-1, 4)], win: [name(3)], lose: [name(-2)] },
+  { id: "secret_price", big: true, who: "supplier", title: "Five suppliers, one secret price", names: ["The Tuesday Club", "Unimerca and four others"],
+    texts: ["{p} met every Tuesday to agree what you pay for milk, paper and cups. The waiter wrote it all down.", "For six years {p} raised their prices on the same day, by the same cent. Now you know why."],
+    range: [0, 0], grow: 0, strength: [0.3, 0.55], weeks: [12, 18], start: [], win: [cost("milkCost", -5, 26)], lose: [cost("milkCost", 3, 13)] },
+  { id: "tv_money", big: true, who: "press", title: "The TV money never came", names: ["Channel Seven Sports", "Matchday TV"], when: (c) => Object.values(c.s.clubs ?? {}).some((x) => x.since !== undefined),
+    texts: ["{p} showed every match of your clubs for two seasons, and says the bill was in the wrong language.", "{p} sold your matches to 40 countries and forgot to tell you."],
+    range: [0, 0], grow: 0, strength: [0.3, 0.55], weeks: [10, 16], start: [], win: [name(1)], lose: [name(-1)] },
+  { id: "dead_chips", big: true, who: "supplier", title: "A ship full of dead chips", names: ["Pacific Wafer", "Grand Lagoon Electronics"], when: (c) => (c.s.ai?.datacenters.length ?? 0) > 0,
+    texts: ["{p} sent you chips that stop at lunch and never start again. It calls that a feature.", "One in four chips of {p} is an empty box with a nice sticker."],
+    range: [0, 0], grow: 0, strength: [0.3, 0.55], weeks: [11, 17], start: [], win: [name(1)], lose: [name(-1)] },
+  { id: "spy_office", big: true, who: "rival", title: "A spy in your head office", names: ["Copperfield Foods", "The Ostrander Group"],
+    texts: ["The new man on the third floor sent all your plans to {p}. His plant was a camera.", "{p} opened next to every place you were about to open. Now you know who told them."],
+    range: [0, 0], grow: 0, strength: [0.2, 0.5], weeks: [11, 18], start: [], win: [name(2)], lose: [name(-1)] },
+  { id: "no_payout", big: true, who: "money", title: "The insurer does not pay", names: ["Polder & Partners", "Seven Seas Insurance"],
+    texts: ["A storm hit your warehouses. {p} says that wind is not weather.", "After eleven years of paying {p}, you asked for something back. They found page 214."],
+    range: [0, 0], grow: 0, strength: [0.3, 0.55], weeks: [10, 16], start: [], win: [name(1)], lose: [name(-1)] },
 ];

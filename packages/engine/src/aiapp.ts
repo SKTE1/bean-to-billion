@@ -1,3 +1,4 @@
+import { FREE_PART } from "./airace";
 import { SUBLET_WEEK, aiCo, aiWeek, apiShare, bestModel, dealGpus, sublets, totalGpus, type AiModel, type AiState } from "./ai";
 import { groupMoney } from "./groupCash";
 import { expense, post } from "./ledger";
@@ -13,7 +14,7 @@ type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 type Pnl = Partial<Record<Account, Cents>>;
 export type AppPrice = "low" | "fair" | "high";
 export type AppPush = "none" | "some" | "big" | "huge";
-export interface AiApp { name: string; since: number; /** Weeks until it is in the shops. */ ready: number; users: number; price: AppPrice; push: AppPush; /** Chips it may use: more people than they can answer don't get in. */ chips: number; best?: number }
+export interface AiApp { name: string; since: number; /** Weeks until it is in the shops. */ ready: number; users: number; price: AppPrice; push: AppPush; /** Chips it may use: more people than they can answer don't get in. */ chips: number; best?: number; /** Free for everybody until this week, because another lab gives its app away. */ free?: number }
 
 export const APP_PRICES: Record<AppPrice, { label: string; month: number; /** Part of the people that pays. */ pay: number; reach: number; grow: number }> = { low: { label: "Low", month: 9, pay: 0.055, reach: 1.1, grow: 1.4 }, fair: { label: "Normal", month: 19, pay: 0.036, reach: 1, grow: 1 }, high: { label: "High", month: 39, pay: 0.019, reach: 0.6, grow: 0.75 } };
 export const APP_PUSH: Record<AppPush, { label: string; week: Cents; reach: number }> = { none: { label: "None", week: 0, reach: 0.35 }, some: { label: "Some", week: cents(1_000_000), reach: 0.6 }, big: { label: "Big", week: cents(3_000_000), reach: 0.82 }, huge: { label: "Everywhere", week: cents(8_000_000), reach: 1 } };
@@ -92,7 +93,7 @@ export function runApp(s: GameState, a: AiState, e: Entity, pnl: Pnl, say: Say):
     say(`📱 ${p.name} is in the shops.`, "good", { headline: `Everybody can talk to ${p.name}`, body: `${e.name} opens its model to ordinary people. The first lines are long.`, company: e.name, logo: { icon: "📱", color: "#5b3fb0" }, tag: "AI", badge: "you", section: "coffee", importance: 88, kind: "other" });
     return { sales: 0, costs: 0 };
   }
-  const reach = appReach(s, p.price, p.push), room = Math.min(p.chips, Math.max(0, totalGpus(a) - (dealGpus(a) - appChips(a)))) * peoplePerChip(bestModel(s)), sales = appSales(p.users, p.price), push = APP_PUSH[p.push].week;
+  const reach = appReach(s, p.price, p.push), room = Math.min(p.chips, Math.max(0, totalGpus(a) - (dealGpus(a) - appChips(a)))) * peoplePerChip(bestModel(s)), sales = Math.round(appSales(p.users, p.price) * ((p.free ?? 0) > s.week ? FREE_PART : 1)), push = APP_PUSH[p.push].week;
   if (sales) post(e, [["cash", sales], ["revenue", -sales]], pnl);
   const fee = Math.round(sales * APP_FEE);
   if (fee) expense(e, "fees", fee, pnl);
