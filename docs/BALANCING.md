@@ -428,7 +428,7 @@ The lab alone, from a slightly older save, five years, six seeds, profit a week 
 | A lot | $296M | $359M | 64% |
 | All out | $272M | $378M | 81% |
 
-- The lab stays far in profit when nothing is done, it just stops growing. Working for it pays, but slowly: money for research is earned back in about two years.
+- The lab stays far in profit when nothing is done, it just stops growing. Working for it pays, but slowly: money for research is earned back in two to three years.
 - Four smaller labs from other saves, three years, six seeds, nothing done: the first two years come out within $6M a week of before. In the third year two of them earned about the same, and the two that were nearly first earned 26% and 43% less.
 - A first version followed your lead too closely. Every step you made was undone by theirs, so working for it did not pay at all.
 - Not looked into: more than five years, and a player who also builds more chips along the way.
