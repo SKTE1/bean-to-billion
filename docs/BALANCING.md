@@ -407,3 +407,28 @@ A big existing save with 11 clubs and 91 hotels, two years, three seeds, nothing
 - Clubs earn less a week now because a chair who may spend the most really buys the players. Before, a chair could sell a player for a better one and then not have the money in the account of the sports company.
 - Not looked into: more than two years, and a group with one or two small clubs.
 - The cash of the group grows by some $20B a year in this save, most of it from the AI lab, which starts at a profit of about $288M a week. That is not changed here.
+
+## v0.60.0 — Labs that fight back
+
+The whole game from a big existing save with the best AI lab (1.2 million chips once everything is built), two years. "Nothing done" also means no answer to any attack. "A lot" puts 6% of the sales in research outside the lab and answers every attack.
+
+| After two years | Before (3 seeds) | Now, nothing done (3 seeds) | Now, "A lot" (2 seeds) |
+|---|---|---|---|
+| Share of the market | 74% to 88% | 31% to 46% | 42% to 50% |
+| Profit of the lab a week, last half year | $516M to $652M | $258M to $351M | $322M to $379M |
+| Worth of the lab | $230B to $281B | $91B to $140B | $143B to $168B |
+| Cash of the group | $41B to $51B | $31B to $36B | $32B to $36B |
+
+The lab alone, from a slightly older save, five years, six seeds, profit a week in the first and fifth year:
+
+| Research outside | First year | Fifth year | First place in the fifth year |
+|---|---|---|---|
+| None | $315M | $329M | 22% of the weeks |
+| Some | $308M | $344M | 39% |
+| A lot | $296M | $359M | 64% |
+| All out | $272M | $378M | 81% |
+
+- The lab stays far in profit when nothing is done, it just stops growing. Working for it pays, but slowly: money for research is earned back in about two years.
+- Four smaller labs from other saves, three years, six seeds, nothing done: the first two years come out within $6M a week of before. In the third year two of them earned about the same, and the two that were nearly first earned 26% and 43% less.
+- A first version followed your lead too closely. Every step you made was undone by theirs, so working for it did not pay at all.
+- Not looked into: more than five years, and a player who also builds more chips along the way.
