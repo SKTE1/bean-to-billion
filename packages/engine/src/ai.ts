@@ -12,7 +12,7 @@ import { moodFactor, runLabAsks, type AiAsk, type AiAskKind, type AiMood } from 
 import { perkOf, type PerkId } from "./aiperks";
 import { extraCost, extraFactor, payExtra, runRace, runRivals, type ExtraResearch, type LabRace, type LabStyle } from "./airace";
 import { appShort, jobsNow, openJobs, type AiJobId } from "./aijobs";
-import { chipBill, chipChoice, chipMark, chipsMoved, extraWear, gridFull, hallBill, hallCost, nearbyFactor, runChipShop, sellChips, sparePay, workDone, workOf, type ChipShop, type LabWork, type OwnChip } from "./aichips";
+import { chipBill, chipChoice, chipMark, chipsMoved, extraWear, gridFull, hallBill, hallCost, nearbyFactor, runChipShop, sellChips, sparePay, workDone, workOf, type ChipShop, type LabWork, type OwnChip, chipCount } from "./aichips";
 import { trailing } from "./credit";
 import { execLevel } from "./execs";
 import { debtOf, valuation } from "./ownership";
@@ -102,8 +102,8 @@ export const RUNS: Record<RunSize, { label: string; gpuWeeks: number; text: stri
   large: { label: "Large", gpuWeeks: 60_000, text: "Competes with the big labs' mid-range." },
   frontier: { label: "Frontier", gpuWeeks: 200_000, text: "A top model while the market is young. Months of a big fleet." },
   giant: { label: "Giant", gpuWeeks: 700_000, text: "For labs with tens of thousands of chips of their own." },
-  record: { label: "Record", gpuWeeks: 2_000_000, text: "Takes a fleet of 80,000 chips half a year." },
-  colossal: { label: "Colossal", gpuWeeks: 6_000_000, text: "The biggest there is. For labs with half a million chips free to train." },
+  record: { label: "Record", gpuWeeks: 2_000_000, text: "Keeps a very big fleet of chips busy for half a year." },
+  colossal: { label: "Colossal", gpuWeeks: 6_000_000, text: "The biggest there is. Only for the largest labs in the world." },
 };
 export const RUN_IDS = Object.keys(RUNS) as RunSize[];
 
@@ -759,7 +759,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
   const sublet = subletChips(s), subletRevenue = sparePay(sublet, SUBLET_WEEK);
   if (subletRevenue > 0) {
     post(e, [["cash", subletRevenue], ["revenue", -subletRevenue]], pnl);
-    if (!a.history.at(-1)?.sublet) say(`🖥️ ${e.name} rents out ${sublet.toLocaleString("en-US")} chips that have nothing to do, until you need them.`, "good");
+    if (!a.history.at(-1)?.sublet) say(`🖥️ ${e.name} rents out ${chipCount(a, sublet).toLocaleString("en-US")} chips that have nothing to do, until you need them.`, "good");
   }
   const { weekly: dealRev, once } = runWork(s, a, e, pnl, say), app = runApp(s, a, e, pnl, say), own = sellChips(s, e, pnl);
   // Research outside the lab is paid from the sales of this week. Paid before them, it stopped whenever you had just spent your money.

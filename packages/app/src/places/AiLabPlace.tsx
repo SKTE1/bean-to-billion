@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  AI_JOBS, AI_MIN_VALUE, START_NEED, CHIEF_IDEAS, CHIEF_PAY, NEW_NAMES_WEEKS, FOCI, FOCUS_IDS, GPU_RENT_WEEK, RUNS, RUN_IDS, aiBlocked, bidsFor, aiCandidates, aiCo, aiValue, aiWeek, bestModel, chiefBuilds, chiefRents, dealGpus, labBooks, expectedScore, ideasWanted, labTeamPlan, nextModel, ownIdeas, researchCost, researchLevel, perksNow, researchPerWeek, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish, labMoment, scoreRange,
+  AI_JOBS, AI_MIN_VALUE, CRISES, START_NEED, CHIEF_IDEAS, CHIEF_PAY, NEW_NAMES_WEEKS, FOCI, FOCUS_IDS, GPU_RENT_WEEK, RUNS, RUN_IDS, aiBlocked, bidsFor, aiCandidates, aiCo, aiValue, aiWeek, bestModel, chiefBuilds, chiefRents, chipCount, crisisNow, dealGpus, hard, labBooks, expectedScore, ideasWanted, labTeamPlan, nextModel, ownIdeas, researchCost, researchLevel, perksNow, researchPerWeek, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish, labMoment, scoreRange,
   type AiFocus, type AiPatch, type RunSize,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -21,7 +21,7 @@ import { Alerts, Bar, By, Facts, Glance, Head, Item, Person, Picks, Setting, Sta
 type Tab = "people" | "compute" | "model" | "sales";
 const FOCUS_ICON: Record<AiFocus, string> = { scale: "chart", reasoning: "bulb", efficiency: "bolt", safety: "shield" };
 const n = (x: number) => x.toLocaleString("en-US");
-const short = (x: number) => (x >= 10_000 ? `${Math.round(x / 1000)}k` : n(x));
+const short = (x: number) => (x >= 1e6 ? `${(x / 1e6).toFixed(1).replace(/\.0$/, "")}M` : x >= 10_000 ? `${Math.round(x / 1000)}k` : n(x));
 
 /** The AI lab as a chain: people have ideas, computers train them, the model gets a score, and customers pay for it. */
 export function AiLabPlace({ start }: { start?: "compute" }) {
@@ -46,9 +46,10 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
   const offers = a.deals.filter((d) => d.status === "offer"), active = a.deals.filter((d) => d.status === "active"), bids = bidsFor(game, "ai").length, news = offers.length + bids;
   const sales = books ? books.customers + books.contracts + books.projects + books.app + books.sublet + books.companies + books.chips : 0, done = run ? run.done / run.gpuWeeks : 0, by = sc && <By>{sc.name}</By>;
   const steps: { id: Tab; icon: string; tone: Tone; name: string; sub: string; dot?: boolean }[] = [
-    { id: "people", icon: "microscope", tone: "rose", name: "People", sub: String(a.researchers.length + (sc ? 1 : 0)) }, { id: "compute", icon: "server", tone: "blue", name: "Chips", sub: short(totalGpus(a)) },
+    { id: "people", icon: "microscope", tone: "rose", name: "People", sub: String(a.researchers.length + (sc ? 1 : 0)) }, { id: "compute", icon: "server", tone: "blue", name: "Chips", sub: short(chipCount(a, totalGpus(a))) },
     { id: "model", icon: "ai", tone: "violet", name: "Model", sub: run ? `${Math.round(done * 100)}% done` : m ? m.score.toFixed(1) : "none yet", dot: perks > 0 }, { id: "sales", icon: "handshake", tone: "green", name: "Sales", sub: news ? `${news} new` : k ? usdShort(sales) : "$0", dot: news > 0 },
   ];
+  const crash = crisisNow(game), still = hard(game, "ai");
   const gpus = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare), weeks = gpus ? Math.ceil(RUNS[size].gpuWeeks / gpus) : Infinity;
   return (
     <PlaceFrame title={e.name} subtitle={m ? `Number ${place} of ${board.length} in the world` : "Your lab has no model yet"} icon="ai">
@@ -56,6 +57,7 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
       <nav className="pg-chain">{steps.map((s) => <button key={s.id} className={tab === s.id ? "on" : ""} aria-pressed={tab === s.id} onClick={() => setTab(s.id)}><IconTile name={s.icon} tone={s.tone} size={42} />{s.dot && <i />}<b>{s.name}</b><small>{s.sub}</small></button>)}</nav>
       <RaceQuestion /><LabQuestion />
       <Alerts list={[
+        crash && still < 0.85 && { icon: CRISES[crash.kind].icon, tone: "accent", title: `${CRISES[crash.kind].name}: customers stay away`, sub: `Only ${Math.round(still * 100)}% of them still buy. They come back when it is over`, go: () => useApp.getState().open({ kind: "world" }) },
         bids > 0 && tab !== "sales" && { icon: "diamond", tone: "gold", title: `${plural(bids, "buyer")} for your lab`, sub: "Look at the offer", go: () => setTab("sales") },
         !!books && books.profit < 0 && books.cash > 0 && tab !== "sales" && { icon: "money", tone: "gold", title: "A loss on paper only", sub: `${usdShort(books.cash)} came in last week`, go: () => setTab("sales") },
         perks > 0 && tab !== "model" && { icon: "spark", tone: "violet", title: `Your AI can learn ${plural(perks, "new thing")}`, sub: "You choose what", go: () => setTab("model") },
@@ -68,12 +70,12 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
           <Head icon="flask" tone="violet" end={by}>{run ? "Training now" : "Train a new model"}</Head>
           {run ? <>
             <div className="pg-run"><span>{RUNS[run.size].label} model, <Icon name={FOCUS_ICON[run.focus]} size={15} /> {FOCI[run.focus].label.toLowerCase()}</span><b>{pct(done)}</b><i><u style={{ width: `${Math.max(2, done * 100)}%` }} /></i></div>
-            <Facts rows={[["Ready in", Number.isFinite(weeksToFinish(a)) ? plural(weeksToFinish(a), "week") : "never: no chips"], ["Chips at work", n(tg)], ["Expected score", scores(scoreRange(a, run.size, run.focus, run.research))]]} />
+            <Facts rows={[["Ready in", Number.isFinite(weeksToFinish(a)) ? plural(weeksToFinish(a), "week") : "never: no chips"], ["Chips at work", n(chipCount(a, tg))], ["Expected score", scores(scoreRange(a, run.size, run.focus, run.research))]]} />
             {!sc && <SureButton yes="Yes, stop it" onYes={() => act({ type: "cancelTraining" })}>Stop this training</SureButton>}
           </> : sc ? <NextModelCard name={first!} /> : <>
             <Picks cols={3} value={size} onPick={setSize} options={RUN_IDS.map((r) => ({ id: r, label: RUNS[r].label, sub: `score ${expectedScore(a, r).toFixed(0)}` }))} />
             <p className="small muted">{RUNS[size].text}</p>
-            <Facts rows={[["Takes", Number.isFinite(weeks) ? `about ${plural(weeks, "week")} on ${n(gpus)} chips` : "rent chips first"], ["Expected score", scores(scoreRange(a, size))], ["Ideas of your team in it", `${Math.round(a.researchPoints)} points`]]} />
+            <Facts rows={[["Takes", Number.isFinite(weeks) ? `about ${plural(weeks, "week")} on ${n(chipCount(a, gpus))} chips` : "rent chips first"], ["Expected score", scores(scoreRange(a, size))], ["Ideas of your team in it", `${Math.round(a.researchPoints)} points`]]} />
             <button className="btn primary" disabled={!Number.isFinite(weeks)} onClick={() => act({ type: "startTraining", size })}>Train a {RUNS[size].label.toLowerCase()} model</button></>}
           <p className="tiny muted">Every model builds on your best one. More training and more ideas make the step bigger, and luck decides the rest.</p>
         </div>
@@ -174,7 +176,7 @@ function NextModelCard({ name }: { name: string }) {
         <div className="fact"><small>Ideas</small><b>{Math.round(ideas)}</b><small>+{Math.round(researchPerWeek(game.ai!))} a week</small></div>
       </div>
       <Item icon={icon} tone={tone} title={x.waits === "no" ? `${name} starts it next week` : x.waits === "money" ? "Waiting for money" : x.weeks ? `More ideas first, about ${plural(x.weeks, "week")}` : "Your team is at its limit"}
-        sub={x.waits === "no" ? `A ${label(x.size)} model, the biggest your chips can train` : x.waits === "money" ? `It starts once there is ${usdShort(x.need ?? 0)} on your balance, to pay the bills of the group` : x.bigger ? `Or go bigger: with ${n(x.bigger.chips)} chips free for training, a ${label(x.bigger.size)} model scores about ${x.bigger.score.toFixed(0)}` : "This is the biggest model there is. More chips do not help now"} />
+        sub={x.waits === "no" ? `A ${label(x.size)} model, the biggest your chips can train` : x.waits === "money" ? `It starts once there is ${usdShort(x.need ?? 0)} on your balance, to pay the bills of the group` : x.bigger ? `Or go bigger: with ${n(chipCount(game.ai!, x.bigger.chips))} chips free for training, a ${label(x.bigger.size)} model scores about ${x.bigger.score.toFixed(0)}` : "This is the biggest model there is. More chips do not help now"} />
     </>
   );
 }

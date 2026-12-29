@@ -1,5 +1,6 @@
 import { aiCo, bestModel, dealGpus, totalGpus, type AiState, type EnterpriseDeal } from "./ai";
 import { freePeople, isBuilding, kindOf, workNow, worksOut } from "./aiwork";
+import { chipCount } from "./aichips";
 import { expense, post } from "./ledger";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
@@ -34,7 +35,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 const ASKS: Record<AiAskKind, { can: (d: EnterpriseDeal, a: AiState, s: GameState) => boolean; show: (h: Here) => Dilemma }> = {
   more: { can: (d) => runs(d) && d.weeksLeft > 8 && d.gpus > 0 && !["grow", "pilot", "results"].includes(kindOf(d)), show: (h) => {
-    const { d } = h, chips = Math.round((d.gpus * 0.8) / 100) * 100, short = chips > chipsFree(h), no = `You need ${chips.toLocaleString("en-US")} free chips for that`, bigger = (x: number) => { d.perWeek = Math.round((d.perWeek * x) / 1_000_00) * 1_000_00; d.gpus += chips; h.say(`📈 ${d.client} wants more: ${fmtM(d.perWeek)} a week now.`, "good"); };
+    const { d } = h, chips = Math.round((d.gpus * 0.8) / 100) * 100, short = chips > chipsFree(h), no = `You need ${chipCount(h.a, chips).toLocaleString("en-US")} free chips for that`, bigger = (x: number) => { d.perWeek = Math.round((d.perWeek * x) / 1_000_00) * 1_000_00; d.gpus += chips; h.say(`📈 ${d.client} wants more: ${fmtM(d.perWeek)} a week now.`, "good"); };
     return { icon: "up", title: `${d.client} wants nearly twice as much`, text: `Everybody there uses it now. They have ${fmtM(d.perWeek)} a week with you today.`, quiet: 1, options: [
       { label: "At the normal price", sub: short ? no : `3 in 5 that they pay ${fmtM(d.perWeek * 1.8)} a week. Otherwise it stays as it is`, off: short, run: () => { if (h.rng.chance(0.6)) bigger(1.8); else h.say(`${d.client} finds it too dear, and leaves it as it is.`, "neutral"); } },
       { label: "Cheaper for more", sub: short ? no : `${fmtM(d.perWeek * 1.5)} a week, for sure`, off: short, run: () => bigger(1.5) },
@@ -73,7 +74,7 @@ const ASKS: Record<AiAskKind, { can: (d: EnterpriseDeal, a: AiState, s: GameStat
     return { icon: "wallet", title: `${d.client} can't pay for now`, text: "A bad year. They want to keep the AI, it is the one thing that works there.", quiet: 0, options: [
       { label: "Give them time", sub: "Nothing for 10 weeks, then 15% more until the end", run: () => { d.pause = 10; d.perWeek = Math.round((d.perWeek * 1.15) / 1_000_00) * 1_000_00; h.say(`🤝 ${d.client} gets ten weeks of air.`, "good"); } },
       { label: "Half the price", sub: `${fmtM(d.perWeek * 0.55)} a week until the end`, run: () => { d.perWeek = Math.round((d.perWeek * 0.55) / 1_000_00) * 1_000_00; } },
-      { label: "Then it stops", sub: d.gpus ? `${d.gpus.toLocaleString("en-US")} chips are free again` : "The contract ends", run: () => { stop(h); h.say(`👋 The work for ${d.client} stops.`, "neutral"); } }] };
+      { label: "Then it stops", sub: d.gpus ? `${chipCount(h.a, d.gpus).toLocaleString("en-US")} chips are free again` : "The contract ends", run: () => { stop(h); h.say(`👋 The work for ${d.client} stops.`, "neutral"); } }] };
   } },
   person: { can: (d, a) => (runs(d) || isBuilding(d)) && a.researchers.length >= 4, show: (h) => {
     const { d, a, x } = h, r = a.researchers.find((y) => y.id === x.who) ?? a.researchers[0]!, first = r.name.split(" ")[0]!, fee = round(r.salaryWeek * 90), go = () => { a.researchers = a.researchers.filter((y) => y !== r); };
@@ -85,7 +86,7 @@ const ASKS: Record<AiAskKind, { can: (d: EnterpriseDeal, a: AiState, s: GameStat
   out: { can: (d) => runs(d) && d.weeksLeft > 26 && kindOf(d) !== "pilot", show: (h) => {
     const { d } = h, half = round(d.perWeek * d.weeksLeft * 0.4);
     return { icon: "door", title: `${d.client} wants to stop early`, text: `A new boss there wants to do it all differently. The contract still runs for ${d.weeksLeft} weeks.`, quiet: 0, options: [
-      { label: "Let them buy it off", sub: `${fmtM(half)} at once${d.gpus ? `, and ${d.gpus.toLocaleString("en-US")} free chips` : ""}`, run: () => { get(h, half); stop(h); h.say(`💰 ${d.client} buys off its contract for ${fmtM(half)}.`, "good"); } },
+      { label: "Let them buy it off", sub: `${fmtM(half)} at once${d.gpus ? `, and ${chipCount(h.a, d.gpus).toLocaleString("en-US")} free chips` : ""}`, run: () => { get(h, half); stop(h); h.say(`💰 ${d.client} buys off its contract for ${fmtM(half)}.`, "good"); } },
       { label: "A deal is a deal", sub: "3 in 5 that they pay to the end. Otherwise it goes to court, and you get nothing", run: () => { if (h.rng.chance(0.6)) h.say(`${d.client} keeps to the contract.`, "neutral"); else { stop(h); h.say(`⚖️ The judge lets ${d.client} go.`, "bad"); } } },
       { label: "One more quarter", sub: "13 weeks at the full price, and they come back sooner", run: () => { d.weeksLeft = 13; } }] };
   } },

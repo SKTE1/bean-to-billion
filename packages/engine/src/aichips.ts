@@ -71,6 +71,12 @@ export const ownChip = (a: AiState, id?: string): OwnChip | undefined => (id ? a
 export const chipIn = (a: AiState, d: Datacenter): ChipKind => (d.own ? ownChip(a, d.own) : undefined) ?? CHIPS[d.gen ?? 0]!;
 /** A hall counted in chips of the first kind. */
 export const workOf = (a: AiState, d: Datacenter): number => r100(d.gpus * chipIn(a, d).speed * (1 + perkOf(a, "chips")));
+/** So many chips of your own do this much work. Everything inside the lab counts in chips of the first kind; what a player sees are the chips that really stand there. */
+export function chipCount(a: AiState, work: number): number {
+  const on = a.datacenters.filter((d) => d.status === "online"), halls = on.length ? on : a.datacenters, all = halls.reduce((x, d) => x + workOf(a, d), a.gpusRented), real = (work * (halls.reduce((x, d) => x + d.gpus, a.gpusRented) || 1)) / (all || 1);
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, Math.abs(real)))) - 2);
+  return Math.round(real / step) * step;
+}
 /** Weeks until the next kind, or null after the last one; only a guess until it is announced. */
 export const nextKind = (s: GameState): { kind: ChipKind; weeks: number; sure: boolean } | null => { const x = chipShop(s), kind = CHIPS[x.gen + 1]; return kind ? { kind, weeks: Math.max(1, x.next - s.week), sure: x.next - s.week <= SOON } : null; };
 /** The chip you would buy: your own if you say so, and otherwise the newest in the shops. */
