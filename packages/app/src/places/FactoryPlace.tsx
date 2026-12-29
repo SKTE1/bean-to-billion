@@ -7,16 +7,20 @@ import { useApp } from "../store";
 import { ChoiceCard } from "../components/ChoiceCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { FactoryArt, PRODUCT_LOOK } from "../ui/FactoryArt";
+import { Icon } from "../ui/Icon";
 import { PayPlan, SitePay } from "./BuildPay";
 import { fitWord } from "./IndustryPlace";
 import { OwnLine, WaitNote } from "./OwnParts";
 import { Alerts, Bar, Facts, Glance, Head, Picks, SureButton, Works, goodBad, plural, signed, usdShort } from "./parts";
 import "../css/industry.css";
 
-const SIZES = [1, 2, 3] as const;
-/** The three sizes next to each other: what stands, what they build, and what could come. */
+/** What stands and what comes next to it, nothing more: a size you can't choose yet would only look like a locked button. */
 function Sizes({ product, level, busy, next }: { product: ProductId; level: number; busy?: number; next?: number }) {
-  return <div className="in-sizes">{SIZES.map((x) => { const state = x === busy ? "site" : x <= level ? "on" : "plan"; return <div key={x} className={`${state} ${x === next ? "next" : ""}`}><FactoryArt product={product} size={x} state={state} /><b>{PRODUCTS[product].sizes[x - 1]!.name}</b><small>{x === busy ? "being built" : x === level ? "you have this" : `${usdShort(PRODUCTS[product].sizes[x - 1]!.out * 100)} a week`}</small></div>; })}</div>;
+  const come = busy ?? next, card = (x: number) => {
+    const state = x === busy ? "site" : x <= level ? "on" : "plan", S = PRODUCTS[product].sizes[x - 1]!;
+    return <div className={`${state} ${x === next ? "next" : ""}`}><FactoryArt product={product} size={x as 1 | 2 | 3} state={state} /><b>{S.name}</b>{(level > 0 || x === busy) && <small>{x === busy ? "being built" : x === level ? "you have this" : "the next step"}</small>}</div>;
+  };
+  return <div className={`in-sizes ${level && come ? "two" : ""}`}>{level > 0 && card(level)}{level > 0 && come && <Icon name="next" size={18} />}{come && card(come)}</div>;
 }
 /** The factory of one city, or the field where one can stand. The map above shows it. */
 export function FactoryPlace({ city, product }: { city: CityId; product?: ProductId }) {

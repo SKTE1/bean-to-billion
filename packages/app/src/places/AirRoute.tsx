@@ -76,7 +76,7 @@ export function AirRoutePlace({ routeId }: { routeId: string }) {
             <p className="tiny muted">{orderText(r.plane, how, buy!.get, buy!.have, buildWeeks(game, r.plane, buy!.get)).replace(/^./, (x) => x.toUpperCase())}.{how === "used" && " Second-hand planes drink more and wear out sooner."}</p>
             <button className="btn primary" disabled={!!why} onClick={() => { if (act({ type: "setRoute", routeId: r.id, n, how })) setHow("new"); }}>{why ?? `Add ${planeCount(more, r.plane)}${cost ? ` for ${usdShort(cost)}` : ""}`}</button></>}
           {more < 0 && <><p className="small">{planeCount(-more, r.plane)} will stand on the ground until you use or sell {more === -1 ? "it" : "them"}. The route then brings <b className={goodBad(then!.profit)}>{signed(then!.profit)}</b> a week.</p><button className="btn" onClick={() => act({ type: "setRoute", routeId: r.id, n })}>Take {-more} off this route</button></>}
-          {more === 0 && wise && wise.back > 0.08 && <button className="btn small ghost" onClick={() => setN(all.length + wise.n)}>{planeCount(wise.n, r.plane)} more would bring {signed(wise.week)} a week</button>}
+          {more === 0 && wise && <button className="btn small ghost" onClick={() => setN(all.length + wise.n)}>{planeCount(wise.n, r.plane)} more would bring {signed(wise.week)} a week{Math.abs(fuelNow(game) - 1) > 0.1 ? " with fuel as usual" : ""}</button>}
         </div>
         <div className="card"><Head icon="receipt" tone="blue" end={<small className="muted">{w && up ? "last week" : "expected"}</small>}>Where the money goes</Head><Spent w={w && up ? w : now} /></div>
         <Others foe={r.foe} x={r.foeX} war={r.war} known={r.known} />

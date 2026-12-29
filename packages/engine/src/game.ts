@@ -729,7 +729,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err) warn(err);
       return;
     }
-    case "foundAir": case "setAir": case "openRoute": case "setRoute": case "closeRoute": case "sellPlanes": case "fixFuel": case "hireAirBoss": case "fireAirBoss": case "answerAir":
+    case "foundAir": case "setAir": case "openRoute": case "setRoute": case "addPlanes": case "bestTickets": case "closeRoute": case "sellPlanes": case "fixFuel": case "hireAirBoss": case "fireAirBoss": case "answerAir":
     case "bidAirport": case "leaveAuction": case "setAirport": case "growAirport": case "sellAirport": {
       const err = applyAir(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "air", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);

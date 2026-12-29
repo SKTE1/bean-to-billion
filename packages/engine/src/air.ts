@@ -8,7 +8,7 @@ import { payTaxNow } from "./finance";
 import { AIRLINES, AIRPORTS, AIR_STYLES, LIVERIES, PLANES, flightsFor, flyersBetween, hoursFor, kmBetween, money, usualFare, type AirStyle, type PlaneHow, type PlaneId } from "./airdata";
 import { airportWeek, airportWorth, applyAirport, ownAirport, runAirports, type Airport, type AirportDecision, type Auction } from "./airports";
 import { answerAir, moodPull, runAirAsks, type AirAsk, type AirMood } from "./airasks";
-import { growAir } from "./airplan";
+import { growAir, wishAir } from "./airplan";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import { oilPrice } from "./energydata";
 import { planeStays } from "./megadata";
@@ -33,13 +33,14 @@ export interface Route {
 }
 export interface RouteWeek { flights: number; seats: number; pax: number; full: number; fare: number; sales: Cents; fuel: Cents; crew: Cents; upkeep: Cents; airports: Cents; care: Cents; selling: Cents; lease: Cents; wear: Cents; profit: Cents }
 export interface AirWeek { week: number; pax: number; sales: Cents; profit: Cents; /** The airports in it. */ airports: Cents }
+export interface AirAskPlanes { week: number; until: number; routes: number; n: number; cost: Cents; /** More profit a week. */ gain: Cents }
 export interface AirState {
   companyId: string; founded: number; livery: string; style: AirStyle; planes: Plane[]; routes: Route[]; n: number;
   /** Take-offs a week you may make in a city, and how many are free to buy. */
   slots: Partial<Record<CityId, number>>; free: Partial<Record<CityId, number>>;
   /** What people think of you, 0..1. */ name: number; pay: AirPay; /** Of the crew, 0..1. */ mood: number;
   /** 1 = the usual price of fuel, with the last year. */ fuel: number; fuelPast: number[]; /** The oil of your own fields covers it. */ ownFuel?: true; /** Agreed for a year. */ fixed?: { price: number; until: number };
-  boss: Boss | null; /** The boss buys planes from what the airline earns, and what is ready for that. */ grow?: true; kitty?: Cents; /** A city that sells its airport because you asked for it. */ nextCity?: CityId; airports: Partial<Record<CityId, Airport>>; /** Airports of somebody else. */ taken: Partial<Record<CityId, { by: string; week: number }>>; auction?: Auction; nextSale: number;
+  boss: Boss | null; /** The boss buys planes from what the airline earns, and what is ready for that. */ grow?: true; kitty?: Cents; /** What the boss asked you for: more planes than they may buy alone. */ wish?: AirAskPlanes; nextWish?: number; /** A city that sells its airport because you asked for it. */ nextCity?: CityId; airports: Partial<Record<CityId, Airport>>; /** Airports of somebody else. */ taken: Partial<Record<CityId, { by: string; week: number }>>; auction?: Auction; nextSale: number;
   ask?: AirAsk; nextAsk: number; /** What it was about last time. */ seen?: AirAsk["kind"]; moods?: AirMood[]; /** Nobody flies until this week. */ strike?: number; /** These stay on the ground for a check. */ checked?: { type: PlaneId; until: number };
   history: AirWeek[]; /** The best place in the world so far. */ top?: number;
 }
@@ -48,6 +49,8 @@ export type AirDecision =
   | { type: "setAir"; livery?: string; style?: AirStyle; pay?: AirPay; grow?: boolean }
   | { type: "openRoute"; a: CityId; b: CityId; plane: PlaneId; n: number; how: PlaneHow; price?: number }
   | { type: "setRoute"; routeId: string; n?: number; how?: PlaneHow; /** null = the boss sets it again. */ price?: number | null }
+  | { type: "addPlanes"; /** New planes for several routes in one go. */ list: { routeId: string; n: number }[] }
+  | { type: "bestTickets"; /** The price that brings the most, on these routes. */ routes: string[] }
   | { type: "closeRoute"; routeId: string }
   | { type: "sellPlanes"; plane: PlaneId; how: PlaneHow; n: number }
   | { type: "fixFuel" } | { type: "hireAirBoss"; bossId: string } | { type: "fireAirBoss" } | { type: "answerAir"; pick: number }
@@ -88,6 +91,13 @@ export function slotsFor(s: GameState, a: CityId, b: CityId, n: number): { need:
   const x = s.air!, km = kmBetween(a, b), need = [a, b].map((c) => [c, Math.max(0, Math.ceil(x.routes.reduce((t, r) => t + (r.a === c || r.b === c ? planesOn(x, r.id).length * perPlane(kmBetween(r.a, r.b)) : 0), 0) + n * perPlane(km) - (x.slots[c] ?? 0) - 1e-6))] as [CityId, number]);
   const full = need.find(([c, k]) => k > Math.floor(x.free[c] ?? 0));
   return { need: need.filter(([, k]) => k > 0), cost: need.reduce((t, [c, k]) => t + k * slotPrice(s, c), 0), ...(full ? { full: { city: full[0], free: Math.floor(x.free[full[0]] ?? 0) } } : {}) };
+}
+/** The airline as it is with `n` planes more on a route: for a plan about several routes at a time. */
+export function withPlanes(s: GameState, r: Pick<Route, "id" | "a" | "b" | "plane">, n: number): GameState {
+  const a = s.air!, slots = { ...a.slots }, free = { ...a.free }, there = hangar(a, r.plane).slice(0, n);
+  for (const [c, k] of slotsFor(s, r.a, r.b, n).need) { slots[c] = (slots[c] ?? 0) + k; free[c] = Math.max(0, (free[c] ?? 0) - k); }
+  const more = Array.from({ length: n - there.length }, (_, i): Plane => ({ id: `plan:${r.id}:${i}`, type: r.plane, how: "new", price: planePrice(r.plane, "new"), worn: 0, since: s.week, route: r.id }));
+  return { ...s, air: { ...a, slots, free, planes: [...a.planes.map((p) => (there.includes(p) ? { ...p, route: r.id } : p)), ...more] } };
 }
 /** How many planes more fit in at both airports today. */
 export function planesFit(s: GameState, a: CityId, b: CityId): number { let n = 0; while (n < 60 && !slotsFor(s, a, b, n + 1).full) n++; return n; }
@@ -261,6 +271,31 @@ export function applyAir(s: GameState, d: AirDecision, coValue: Cents, make: Mak
       }
       return null;
     }
+    case "addPlanes": {
+      const list = d.list.filter((x) => x.n >= 1);
+      if (!list.length) return "Choose a route first.";
+      // All of it or nothing: the same places and the same money can't be used twice.
+      let then = s, total = 0, n = 0;
+      for (const x of list) {
+        const r = then.air!.routes.find((y) => y.id === x.routeId);
+        if (!r) return "Route not found.";
+        const why = flyBlocked(then, r.a, r.b, r.plane, x.n, "new");
+        if (why) return `${routeName(r)}: ${why}`;
+        total += slotsFor(then, r.a, r.b, x.n).cost + planesFor(then, r.plane, x.n, "new").cost; n += x.n; then = withPlanes(then, r, x.n);
+      }
+      if (e.ledger.cash < total) return `This costs ${fmtM(total)}.`;
+      const had = e.ledger.cash;
+      for (const x of list) { const why = applyAir(s, { type: "setRoute", routeId: x.routeId, n: planesOn(a, x.routeId).length + x.n, how: "new" }, coValue, make, say); if (why) return why; }
+      delete a.wish;
+      say(`🛫 ${e.name} puts ${n} more plane${n === 1 ? "" : "s"} on ${list.length} full route${list.length === 1 ? "" : "s"}, for ${fmtM(had - e.ledger.cash)}.`, "good");
+      return null;
+    }
+    case "bestTickets": {
+      const list = a.routes.filter((r) => d.routes.includes(r.id));
+      if (!list.length) return "Route not found.";
+      for (const r of list) { delete r.back; r.price = bestPrice((price) => routeAhead(s, r, { price })); }
+      return null;
+    }
     case "closeRoute": {
       const r = a.routes.find((x) => x.id === d.routeId);
       if (!r) return "Route not found.";
@@ -368,6 +403,7 @@ export function runAir(s: GameState, say: Say): Pnl {
     say(`🏆 ${e.name} carries more people than ${passed.name}: number ${rank} in the world.`, "good", airStory(s, rank === 1 ? `${e.name} is the biggest airline in the world` : `${e.name} flies past ${passed.name}`, rank === 1 ? `Nobody carries more people. ${passed.name} was number one for as long as anybody can remember.` : `Number ${rank} in the world now. ${AIRLINES[rank - 2]!.name} is the next one ahead.`, rank === 1 ? 99 : 78));
   }
   growAir(s, a, profit + ports.profit + wear, say);
+  wishAir(s, a);
   runAirAsks(s, a, e, say, pnl);
   return pnl;
 }

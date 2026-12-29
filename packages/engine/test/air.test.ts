@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportWeek, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
-  routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState,
+  routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems,
 } from "../src/index";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -104,7 +104,45 @@ describe("an airline", () => {
     const s = flying(), list = routeIdeas(s, 800_000_000_00); expect(list.length).toBeGreaterThan(3);
     for (const x of list) { expect(x.cost).toBeLessThanOrEqual(800_000_000_00); expect(isFlown(s, x.a, x.b)).toBeFalsy(); expect(s.cities.includes(x.a) || s.cities.includes(x.b)).toBe(true); expect(slotsFor(s, x.a, x.b, x.n).full).toBeFalsy(); }
     for (let i = 1; i < list.length; i++) expect(list[i - 1]!.back).toBeGreaterThanOrEqual(list[i]!.back);
-    expect(routeIdea(s, "madrid", "dubai")).toBeTruthy(); expect(morePlanes(s, s.air!.routes[0]!)).toBeTruthy();
+    expect(routeIdea(s, "madrid", "dubai")).toBeTruthy();
+    // One more plane is only worth a word when it pays for itself, and as many as that go in one order.
+    const r = s.air!.routes[0]!; for (const pays of [0.01, 0.05, PLANE_PAYS]) { const m = morePlanes(s, r, Infinity, pays); if (m) expect(m.back).toBeGreaterThanOrEqual(pays * 0.99); }
+    expect(morePlanes(s, r, Infinity, 10)).toBeNull();
+  });
+});
+
+describe("all routes in one go", () => {
+  /** Four full routes from Madrid with one plane each, and planes that fly already. */
+  const busy = (money = 20_000_000_000_00) => {
+    let s = calm(flying(money));
+    for (const c of ["dubai", "osaka", "london"] as const) { s.air!.free[c] = 400; s = ok(s, { type: "openRoute", a: "madrid", b: c, plane: routeIdea(s, "madrid", c)!.plane, n: 1, how: "new" }); }
+    s.air!.free.madrid = s.air!.free.new_york = 400;
+    return only(calm(s), 60, (x) => { x.air!.fuel = 1; x.air!.nextWish = 9_999; });
+  };
+  it("names the full routes where more planes pay, and orders them with one tap", () => {
+    const s = busy(), p = airPlan(s); expect(p.planes.length).toBeGreaterThan(0);
+    const good = p.planes.filter((x) => x.good), cost = good.reduce((c, x) => c + x.cost, 0); expect(good.length).toBeGreaterThan(0);
+    for (const x of p.planes) { expect(x.route.last!.full).toBeGreaterThanOrEqual(FULL); expect(x.week).toBeGreaterThan(0); expect(x.good ? x.back : 1).toBeGreaterThanOrEqual(PLANE_PAYS * 0.99); }
+    const r = ok(s, { type: "addPlanes", list: good.map((x) => ({ routeId: x.route.id, n: x.n })) }); expect(r.air!.planes.length - s.air!.planes.length).toBe(good.reduce((c, x) => c + x.n, 0)); expect(groupMoney(s) - groupMoney(r)).toBe(cost); expect(sum(r)).toBe(0);
+    // Who waits for planes is not asked again for ones that hardly pay.
+    const then = airPlan(r); expect(then.planes.every((x) => x.good || !good.some((y) => y.route.id === x.route.id))).toBe(true); expect(then.coming.length).toBeGreaterThan(0);
+  });
+  it("orders all of it or nothing", () => {
+    const s = busy(), list = s.air!.routes.map((r) => ({ routeId: r.id, n: 3 })), poor = structuredClone(s); for (const e of Object.values(poor.entities)) if (e.ledger.cash > 0) post(e, [["cash", 50_000_000_00 - e.ledger.cash], ["equity_capital", e.ledger.cash - 50_000_000_00]]);
+    const r = act(poor, { type: "addPlanes", list }); expect(r.warnings.length).toBe(1); expect(r.state.air!.planes.length).toBe(poor.air!.planes.length);
+    s.air!.free.madrid = 0; s.air!.slots.madrid = slotsUsed(s.air!, "madrid"); const q = act(s, { type: "addPlanes", list }); expect(q.warnings[0]).toMatch(/room/); expect(q.state.air!.planes.length).toBe(s.air!.planes.length); no(s, { type: "addPlanes", list: [] });
+    expect(airPlan(s).planes).toEqual([]); expect(airPlan(s).packed.length).toBeGreaterThan(0);
+  });
+  it("finds a ticket price of your own that is wrong, and leaves the others alone", () => {
+    let s = busy(); expect(airPlan(s).tickets).toEqual([]); const id = s.air!.routes[0]!.id; s = ok(s, { type: "setRoute", routeId: id, price: 0.7 });
+    const t = airPlan(s).tickets; expect(t.map((x) => x.route.id)).toEqual([id]); expect(t[0]!.price).toBeGreaterThan(0.7);
+    const before = routeAhead(s, s.air!.routes[0]!).profit, r = ok(s, { type: "bestTickets", routes: [id] }); expect(routeAhead(r, r.air!.routes[0]!).profit - before).toBeCloseTo(t[0]!.week, -4); expect(r.air!.routes[0]!.mine).toBe(true); expect(airPlan(r).tickets).toEqual([]); expect(groupMoney(r)).toBe(groupMoney(s));
+  });
+  it("comes to your desk now and then, not every week, and goes once you did it", () => {
+    let s = busy(); s.air!.nextWish = s.week; const seen: number[] = [];
+    s = only(s, 60, (x) => { x.air!.fuel = 1; if (x.air!.wish?.week === x.week - 1) seen.push(x.week); }); expect(seen.length).toBeGreaterThanOrEqual(2); expect(seen.length).toBeLessThanOrEqual(7);
+    s = busy(); s.air!.nextWish = s.week; s = only(s, 1); expect(s.air!.wish!.n).toBeGreaterThan(0); expect(inboxItems(s).some((x) => x.id.startsWith("planes:"))).toBe(true);
+    s = ok(s, { type: "addPlanes", list: airPlan(s).planes.filter((x) => x.good).map((x) => ({ routeId: x.route.id, n: x.n })) }); expect(inboxItems(s).some((x) => x.id.startsWith("planes:"))).toBe(false);
   });
 });
 

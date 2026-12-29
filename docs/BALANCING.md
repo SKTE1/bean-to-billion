@@ -702,3 +702,18 @@ One find of a billion barrels in deep water, a normal platform, with the price s
 | $90 | 26% | 45% |
 
 - The table of 0.66.0 measured the same way of playing against all money put in on the first day. That says less, because most of it goes out in the third and fourth year.
+
+### More planes for full routes in 0.72.0
+
+Two saves with an airline, two years. "The boss" means nobody touches the airline; "the list" means ordering what the page ticks, for at most half of the money, and taking the ticket prices it proposes. The profit is that of the routes, a week, over the last eight weeks.
+
+| Airline | Seed | Boss, before | Boss, now | With the list | Spent through the list |
+|---|---|---|---|---|---|
+| 22 routes, 41 planes | 0 | $53.2M | $51.8M | $63.6M | $5.8B |
+| 22 routes, 41 planes | 1 | $59.1M | $57.4M | $70.6M | $5.1B |
+| Small, 9 planes | 0 | $6.2M | $6.2M | $10.6M | $2.5B |
+
+- So the list is worth the look, and it is no free money: about 9 to 13% a year on what it costs, a little less than a good hotel.
+- The boss alone does about 3% less than before on the large airline: with cheap fuel, as in these runs, counting with the usual price means fewer planes. When fuel gets dear again that is the safer side.
+- At the start of the large save fuel is 31% dearer than usual. 13 of 22 routes are full; at that price one more plane pays on one of them, at the usual price on four.
+- Not measured: more than two seeds, and a whole price war on a route.

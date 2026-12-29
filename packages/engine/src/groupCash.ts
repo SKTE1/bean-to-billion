@@ -142,7 +142,7 @@ type Unpaid =
   | "buildFactory" | "growFactory" | "sellFactory" | "setIndustry" | "takeOrder" | "leaveOffer" | "fireIndustryBoss"
   | "buildPart" | "pausePart" | "sellMega" | "setFare" | "setLaunch" | "fireMegaBoss"
   | "foundEnergy" | "fixOil" | "fireEnergyBoss" | "stopDrill" | "sellBlock" | "shareFind" | "restField" | "sellPlant"
-  | "foundAir" | "sellPlanes" | "closeRoute" | "fireAirBoss" | "leaveAuction" | "setAirport" | "sellAirport" | "fixFuel"
+  | "foundAir" | "sellPlanes" | "closeRoute" | "fireAirBoss" | "bestTickets" | "leaveAuction" | "setAirport" | "sellAirport" | "fixFuel"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "setClub" | "setSports" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "pickPerk" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "closeShow" | "goFinal" | "setAvatar" | "setLobby" | "askFavour" | "hearingSay" | "letGo" | "crisisPlan" | "closeCrisis" | "spreadCash" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
   | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setLabel" | "dropService" | "closeRegion" | "setStorePlan" | "fireCeo" | "stopLabel" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
@@ -161,7 +161,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "buildDatacenter": case "swapChips": case "clearChips": case "buildPark": case "designChip": case "startApp": case "answerLab": case "answerRace": return s.ai?.companyId;
     case "answerShow": return s.shows?.open?.kind === "call" ? s.shows.open.call.companyId : s.shows?.open?.kind === "ribbon" ? s.shows.open.r.companyId : undefined;
     case "buyClub": case "buildClub": case "signPlayer": case "returnPlayer": case "hireChair": return s.sportGroup?.companyId;
-    case "openRoute": case "setRoute": case "setAir": case "hireAirBoss": case "answerAir": case "bidAirport": case "growAirport": return s.air?.companyId;
+    case "openRoute": case "setRoute": case "addPlanes": case "setAir": case "hireAirBoss": case "answerAir": case "bidAirport": case "growAirport": return s.air?.companyId;
     case "launch": case "hireMegaBoss": case "answerMega": return s.mega?.companyId;
     case "hireIndustryBoss": case "answerIndustry": return s.industry?.companyId;
     case "setEnergy": case "hireEnergyBoss": case "answerEnergy": case "buyBlock": case "studyBlock": case "drill": case "buildField": case "cleanField": case "buildPlant": case "askAtom": return s.energy?.companyId;
