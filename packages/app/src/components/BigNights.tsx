@@ -5,6 +5,8 @@ import { usdShort } from "../places/parts";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { You } from "../ui/You";
+import { useApp } from "../store";
+import { FactoryArt } from "../ui/FactoryArt";
 import { Crest, kitOf } from "./Crest";
 import { calm, End, Money, useCount, type Of } from "./momentParts";
 import { WORTH } from "./worth";
@@ -128,12 +130,12 @@ const Score = ({ to }: { to: number }) => <>{useCount(to, 1700).toFixed(1)}</>;
 
 /** A stadium in the colour of the club, or a hall full of chips, in the same street as the other buildings. */
 function Site({ r }: { r: RibbonShow }) {
-  const L = r.look;
+  const L = r.look, fac = useApp((s) => (r.what === "factory" ? s.game?.industry?.factories.find((f) => f.id === r.id) : undefined));
   if (L && L.kind && r.what !== "stadium") return <BuildingDrawing kind={L.kind} floors={L.floors} level={L.level} extras={(L.extras ?? []) as never} stars={L.stars} />;
   return (
     <figure className="draw lv3"><svg viewBox="0 0 360 210" aria-hidden>
       <circle cx="306" cy="42" r="17" className="d-sun" /><path d="M24 60c0-9 13-11 17-4 6-5 17-1 16 6 7 1 7 10 0 10H27c-9 0-10-10-3-12z" className="d-cloud" /><path d="M0 178V132h26v-18h30v26h22v-34h34v44h136v-30h28v14h26v-34h30v22h28v56z" className="d-far" /><path d="M0 178h360v32H0z" className="d-ground" /><path d="M0 193h360v17H0z" className="d-road" />
-      {r.what === "stadium" ? <g><path d="M52 178V108q128-36 256 0v70z" className="d-wall" /><path d="M46 112q134-46 268 0l-7 16q-127-40-254 0z" fill={L?.color ?? "var(--accent)"} />{Array.from({ length: 11 }, (_, i) => <path key={i} d={`M${66 + i * 22} 178v-${34 + 6 * Math.sin((i / 10) * Math.PI)}a7 7 0 0 1 14 0v${34 + 6 * Math.sin((i / 10) * Math.PI)}z`} className="d-win" />)}{[78, 282].map((x) => <g key={x}><path d={`M${x} 104V52`} stroke="var(--d-trim)" strokeWidth="4" /><path d={`M${x - 13} 44h26v13h-26z`} className="d-gold" /></g>)}</g>
+      {fac ? <FactoryArt product={fac.product} size={(fac.level || 1) as 1 | 2 | 3} at={{ x: 66, y: 13, width: 228, height: 167 }} /> : r.what === "stadium" ? <g><path d="M52 178V108q128-36 256 0v70z" className="d-wall" /><path d="M46 112q134-46 268 0l-7 16q-127-40-254 0z" fill={L?.color ?? "var(--accent)"} />{Array.from({ length: 11 }, (_, i) => <path key={i} d={`M${66 + i * 22} 178v-${34 + 6 * Math.sin((i / 10) * Math.PI)}a7 7 0 0 1 14 0v${34 + 6 * Math.sin((i / 10) * Math.PI)}z`} className="d-win" />)}{[78, 282].map((x) => <g key={x}><path d={`M${x} 104V52`} stroke="var(--d-trim)" strokeWidth="4" /><path d={`M${x - 13} 44h26v13h-26z`} className="d-gold" /></g>)}</g>
         : <g><path d="M44 178V92h272v86z" className="d-wall" /><path d="M38 84h284v11H38z" className="d-trim" />{Array.from({ length: 8 }, (_, i) => <g key={i}><path d={`M${58 + i * 31} 108h23v48h-23z`} className="d-win" />{[0, 1, 2, 3].map((k) => <circle key={k} cx={64 + i * 31} cy={115 + k * 11} r="1.900" fill={(i + k) % 3 ? "#5fbf7a" : "#f0b24d"} />)}</g>)}{[90, 180, 270].map((x) => <path key={x} d={`M${x - 18} 84V68h36v16z`} className="d-wall2" />)}<path d="M166 178v-18h28v18z" className="d-door" /></g>}
     </svg></figure>
   );
@@ -144,7 +146,7 @@ export function Ribbon({ x, answer, close }: Ask<"ribbon">) {
     [<You key="y" size={56} />, "You do it", `${CITIES[r.city].name} learns your name`], [<Portrait key="k" name="Mila Adair" size={56} />, "A child from the street", "The neighbours will come"], [<Portrait key="s" name="Rafael Star" role="executive" size={56} />, "A star", "The whole city, if the star comes", usdShort(r.star)],
   ];
   return (
-    <div className="mom-card rb"><small className="mom-tag">{r.record ? `Your biggest ${{ hotel: "hotel", building: "building", stadium: "stadium", hall: "AI campus" }[r.what]} ever` : "It opens today"}</small>
+    <div className="mom-card rb"><small className="mom-tag">{r.record ? `Your biggest ${{ hotel: "hotel", building: "building", stadium: "stadium", hall: "AI campus", factory: "factory" }[r.what]} ever` : "It opens today"}</small>
       <h2>{r.name}</h2><p>{r.line}, {CITIES[r.city].name}</p>
       <div className={`rb-site ${cut ? "cut" : ""}`}><Site r={r} />
         <button className="rb-band" disabled={!x.done || cut} onClick={() => snip(true)} aria-label="Cut the ribbon"><i /><i /><b><svg viewBox="0 0 60 44" aria-hidden><path d="M30 20C18 2 2 4 5 16s16 10 25 4c9 6 22 8 25-4S42 2 30 20z" /><path d="M28 22 16 42l9-2 5-14 5 14 9 2-12-20z" /><circle cx="30" cy="20" r="5.500" /></svg></b>{x.done && !cut && <em><Icon name="scissors" size={34} /></em>}</button>

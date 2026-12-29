@@ -17,8 +17,8 @@ describe.each(Object.keys(SPECS) as PlanCity[])("the view on %s", (city) => {
       if (du) expect(Math.abs(c.u - u) + W / 2 / c.scale).toBeCloseTo(w / 2, 6);
     }
   });
-  it("can show the airport, the power field and the big plans free from the buttons", () => {
-    for (const id of ["airport", "air", "energy", "mega"] as const) {
+  it("can show the airport and every field outside the city free from the buttons", () => {
+    for (const id of ["airport", "air", "energy", "mega", "industry"] as const) {
       const c = cam(), l = plan.sites[id]!, [u, v] = uv(l.x, l.z);
       // Pull it towards the middle of the free part of the screen, as far as the map allows.
       c.moveTo(...c.inside(u, v + (BOTTOM - TOP) / 2 / c.scale / 0.6)); const [x, y] = c.toScreen(l.x, 0, l.z);

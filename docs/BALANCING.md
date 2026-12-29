@@ -655,3 +655,30 @@ The three plans in a standstill, two years after it started:
 - Saving gives more cash while it is scarce, and a company that is worth a little less afterwards. Taking their place is the other way round. None of the three is always best.
 - In the first version profit fell by 40% and cash simply grew on. The bills of the first day, the money locked in a bank and a deeper fall for the AI lab make cash scarce for the first months.
 - Nobody was ruined in some thirty runs. A group with a lot of loans and almost no cash was not looked into.
+
+## 0.71.0: factories of your own
+
+Four factories, one of each product in its best city, built at once and each made bigger once. They cost $28B to $29B together. 85 weeks, of which the first 30 to 60 are building. Profit before tax, as a part of the cost, over the last 26 weeks.
+
+| Save and seed | Your companies first, nothing new built | Everything to the world |
+|---|---|---|
+| $60B, seed 0 | 15% a year, $1.0B saved | 20% |
+| the same, seed 1 | – | 16% |
+| the same, seed 2 | – | 28% |
+| $355B, seed 0 | – | 40%, with chips scarce |
+| the same, seed 1 | 19% a year, $1.1B saved | 25% |
+| the same, seed 2 | – | 22% |
+
+Somebody who keeps building: an AI hall of 25,000 chips every six weeks.
+
+| Save and seed | Answers | Halls | Saved on them | Sooner | Weeks with a site waiting |
+|---|---|---|---|---|---|
+| $355B, seed 0 | careful | 7, $15.9B | $3.1B, 19% | 6 weeks | 0 |
+| the same, seed 1 | always the cheapest | 8, $18.2B | $3.6B, 20% | 6 weeks | 4 |
+| $60B, seed 2 | careful | 8, $17.3B | $3.7B, 21% | 7 weeks | 0 |
+| the same, seed 3 | always the cheapest | 8, $17.3B | $3.6B, 21% | 7 weeks | 7, up to five sites at once |
+
+- The factories themselves then earn almost nothing: what they make goes to your own halls for 70% of the price. The money shows up as cheaper halls. So "your companies first" is worth it for whoever builds, and "all to the world" for whoever doesn't.
+- In the first version the store room always filled up to sixteen weeks of work. Without anything to build that was $5.5B of steel and planes that nobody asked for, and a return of 10% instead of 15%. Now it keeps what your companies used lately, and at least four weeks (`storeRoom`).
+- Five to nine questions in 85 weeks for four factories. A strike you let run costs four to seven weeks.
+- Not measured: ten factories at the largest size. The world pays less for more than it needs, so the last ones bring much less.

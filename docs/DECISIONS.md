@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.71.0: factories of your own
+
+- **Why.** One more company that only brings money would be boring: a large group has enough of it. So the factories make exactly what the other companies buy elsewhere now: building material, goods for stores, chips and planes. That makes a group of loose companies one machine, with everything that can go wrong with a machine.
+- **What it gives.** Your companies pay a third less for the part your factories can make, and it is ready up to 30% sooner. Every page where you build or order says so before you press the button (`ownDeal`): hotels, houses, AI halls, big projects, planes and new factories. What a factory cannot make in that time is not promised, so one steel works does not build a spaceport.
+- **What it costs.** They count on it. When a factory stands still and its store room is empty, the building sites wait, planes land later and shelves stay empty (`waitsFor`, `shelfShort`). A store room holds weeks of work, so a short stop hurts nobody and a long strike hurts everybody.
+- **Nine questions.** A strike with a drum and soup, a grain of dust in the clean room, a mine under water, robots, an idea on a lunch box. Doing nothing is allowed and is often the expensive answer.
+- **The rest goes to the world, or to nobody you like.** The price of each product swings, and the world pays less for more than it needs. Rivals may buy only if you say so: they pay well and get stronger with it. Those who may not have to wait at somebody else's door, and that slows them down.
+- **Big orders with a last day.** They pay better than the world, but come before your own companies. Too late means a quarter back. The page says whether you can make it.
+- **One factory in every city, three sizes.** Each city is good at something: chips in Osaka, planes in Paris, steel in Sydney. So it is worth looking at more than one city, and nobody covers the world with the same factory.
+- **On the map.** A field outside every city, apart from the airport and the power. Each size adds a part that you see: ovens, then a furnace, then a long glowing hall; two rows of docks, then a store room as high as a church. No smoke when it stands still.
+- **Not a trick for money.** A buyer pays at most 5% more than what is still in the books. It was 15%, and then building and selling at once was better than running it.
+
 ## v0.70.1: the chips you have are the chips you see
 
 - **One way of counting.** The lab counts everything in chips of the first kind, because a hall with new chips does several times the work of an old one. The pages showed that number: a million real chips looked like 4.8 million, next to a list of datacenters that added up to one million. Now every page, contract and warning shows chips that really stand there (`chipCount`). Contracts simply need fewer of them once you have better ones, which is what a player expects. Inside the engine nothing changed.

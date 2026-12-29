@@ -77,7 +77,7 @@ export const unit = (s: GameState): Cents => { const x = Math.max(1_000_000_00, 
 export const lobbyCost = (s: GameState, size: LobbySize): Cents => { const x = worthOf(s) * LOBBY[size].of; if (!x) return 0; const p = 10 ** (Math.floor(Math.log10(x)) - 1); return Math.round(x / p) * p; };
 
 /** Worth so much, a company has its market nearly to itself. */
-const GIANT: Record<GroupKind, Cents> = { ai: 300e11, stores: 40e11, sports: 25e11, air: 50e11, energy: 50e11, mega: 120e11, property: 60e11, hotels: 60e11, dining: 30e11 };
+const GIANT: Record<GroupKind, Cents> = { ai: 300e11, stores: 40e11, sports: 25e11, air: 50e11, energy: 50e11, mega: 120e11, industry: 90e11, property: 60e11, hotels: 60e11, dining: 30e11 };
 const KINDS = Object.keys(GIANT) as GroupKind[];
 const citiesOf = (s: GameState, k: GroupKind): CityId[] => {
   switch (k) {
@@ -86,6 +86,7 @@ const citiesOf = (s: GameState, k: GroupKind): CityId[] => {
     case "air": return s.air ? [...(Object.keys(s.air.airports) as CityId[]).flatMap((c) => [c, c, c, c]), ...s.air.routes.flatMap((r) => [r.a, r.b])] : [];
     case "energy": return s.energy?.plants.map((p) => p.city) ?? [];
     case "mega": return s.mega?.projects.map((p) => p.city) ?? [];
+    case "industry": return s.industry?.factories.map((f) => f.city) ?? [];
     case "property": return Object.values(s.buildings ?? {}).map((x) => x.city);
     case "hotels": return Object.values(s.hotels ?? {}).map((x) => x.city);
     case "dining": return Object.values(s.restaurants ?? {}).map((x) => x.city);
@@ -104,10 +105,12 @@ export function reign(s: GameState, k: GroupKind, b: BlocId): number {
   const part = partIn(s, k, b);
   if (!part) return 0;
   const big = groupCoValue(s, k) / GIANT[k];
+  // Who keeps things from others that only they can make is looked at twice.
+  if (k === "industry") return clamp(big * Math.min(1, part * 2) * (1 - 0.6 * Math.min(0, s.industry?.fed.chips ?? 0)), 0, 1);
   return clamp(k === "ai" ? Math.max(big, (aiPart(s) - 0.25) / 0.35) : big * Math.min(1, part * 2), 0, 1);
 }
 export const topReigns = (s: GameState, b: BlocId): { kind: GroupKind; x: number }[] => KINDS.map((kind) => ({ kind, x: reign(s, kind, b) })).filter((x) => x.x > 0.02).sort((p, q) => q.x - p.x);
-export const reignText = (s: GameState, k: GroupKind): string => (k === "ai" ? `${Math.round(aiPart(s) * 100)}% of everybody who pays for AI pays you` : { stores: "Your stores are on every corner", sports: "Too many clubs with one owner", air: "You decide who flies, and from where", energy: "Your power is in every socket", mega: "You build what countries build", property: "Everybody rents from you", hotels: "Everybody sleeps in your beds", dining: "Everybody eats at your table" }[k]);
+export const reignText = (s: GameState, k: GroupKind): string => (k === "ai" ? `${Math.round(aiPart(s) * 100)}% of everybody who pays for AI pays you` : { stores: "Your stores are on every corner", sports: "Too many clubs with one owner", air: "You decide who flies, and from where", energy: "Your power is in every socket", mega: "You build what countries build", industry: "Nobody can build without you", property: "Everybody rents from you", hotels: "Everybody sleeps in your beds", dining: "Everybody eats at your table" }[k]);
 
 // ───────────────────────── Seats ─────────────────────────
 

@@ -16,6 +16,8 @@ import { debtOf } from "./ownership";
 import type { GeneralManager } from "./restaurant";
 import type { Care } from "./upkeep";
 import { cutRibbon } from "./stage";
+import { HOUSE_USES } from "./industrydata";
+import { ownDeal, takeOwn, waitsFor } from "./ownwork";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -252,17 +254,18 @@ export function buildHotel(s: GameState, hotelId: string, d: HotelDesign & { nam
   if (bad) return bad;
   const c = hotelDesignCost(h.city, h.landM2, d);
   if (c.rooms < 10) return "Too small: a hotel needs at least 10 rooms. Add floors.";
-  const { first, during, perWeek, later } = buildPay(s, c.total, c.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
+  const own = ownDeal(s, c.total, c.weeks, HOUSE_USES), { first, during, perWeek, later } = buildPay(s, own.cost, own.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
-  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(c.total)}).`;
+  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(own.cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
   const facilities = [...new Set(d.facilities)];
   Object.assign(h, {
     status: "building", stars: d.stars, floors: d.floors, rooms: c.rooms, suitePct: d.suitePct, facilities, name: d.name?.trim() || h.name,
-    buildCost: c.total, works: { weeksLeft: c.weeks, toPay: during, perWeek, what: `${STARS[d.stars].label} hotel`, later, ...(d.bank ? { bank: true } : {}) },
+    buildCost: own.cost, works: { weeksLeft: own.weeks, toPay: during, perWeek, what: `${STARS[d.stars].label} hotel`, later, ...(d.bank ? { bank: true } : {}) },
     staff: recommendedHotelStaff({ ...h, stars: d.stars, rooms: c.rooms, facilities }, 0.7),
   });
-  say(`🏗️ Building starts at ${h.address}: a ${STARS[d.stars].label} hotel with ${c.rooms} rooms, open in about ${c.weeks} weeks.`, "good");
+  takeOwn(s, own, h.id, h.name);
+  say(`🏗️ Building starts at ${h.address}: a ${STARS[d.stars].label} hotel with ${c.rooms} rooms, open in about ${own.weeks} weeks.`, "good");
   return null;
 }
 
@@ -583,7 +586,8 @@ export function runHotels(s: GameState, rng: Rng, say: Say): Pnl {
   runHotelExecs(s, e, pnl, say);
   for (const h of hotels(s)) {
     if (h.status === "open") manageHotel(s, h);
-    if (h.works) {
+    if (h.works && waitsFor(s, h.id)) { if (h.status !== "open") continue; }
+    else if (h.works) {
       const w = h.works;
       if (w.perWeek > 0) {
         const pay = Math.min(w.perWeek, w.toPay);

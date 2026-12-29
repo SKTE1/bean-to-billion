@@ -35,7 +35,7 @@ try {
   const spot = () => page.evaluate(() => { const m = window.__map, v = m.r.view, [x, y] = v.toScreen(0, 0, 0); return [...m.layer.items.values()].filter((i) => !i.s.group && i.s.form !== "dot").map((i) => [x + i.s.x * v.zoom, y + i.s.y * v.zoom - 20 - i.s.lift]).find((p) => p[0] > 40 && p[0] < 320 && p[1] > 120 && p[1] < 620); });
 
   // Swipe to the land outside the city until it goes no further: every field there comes free from the bars, and a touch on it opens its page.
-  const outside = await page.evaluate(() => { const m = window.__map; return m.wish.pins.filter((p) => "site" in p.at && ["airport", "air", "energy", "mega", "isle"].includes(p.at.site)).map((p) => ({ key: p.key, at: p.at })); });
+  const outside = await page.evaluate(() => { const m = window.__map; return m.wish.pins.filter((p) => "site" in p.at && ["airport", "air", "energy", "mega", "industry", "isle"].includes(p.at.site)).map((p) => ({ key: p.key, at: p.at })); });
   for (const pin of outside) {
     await home(); const seen = () => page.evaluate((p) => { const m = window.__map, l = m.r.plan.sites[p.at.site], [x, y] = m.r.view.toScreen(l.x, 0, l.z); return [x, y]; }, pin);
     for (let i = 0; i < 26; i++) { const [x, y] = await seen(), dx = Math.max(-150, Math.min(150, 195 - x)), dy = Math.max(-230, Math.min(230, 400 - y)); if (Math.hypot(dx, dy) < 25) break; await drag([195 - dx / 2, 420 - dy / 2], [195 + dx / 2, 420 + dy / 2], 6, 90); await send("touchEnd"); await wait(420); }

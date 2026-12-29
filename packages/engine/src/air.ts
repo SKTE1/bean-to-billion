@@ -1,3 +1,4 @@
+import { ownDeal, takeOwn, type OwnDeal } from "./ownwork";
 import { hard } from "./crisisdata";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -23,7 +24,7 @@ import { CITIES } from "./data/cities";
 export type AirPay = "low" | "fair" | "good";
 export const AIR_PAY: Record<AirPay, { label: string; x: number; mood: number }> = { low: { label: "Low", x: 0.9, mood: 0.28 }, fair: { label: "Normal", x: 1, mood: 0.58 }, good: { label: "Good", x: 1.13, mood: 0.82 } };
 
-export interface Plane { id: string; type: PlaneId; how: PlaneHow; /** What you paid, or what it is worth when you rent it. */ price: Cents; worn: Cents; /** The week it flies from: later than now while it is being built. */ since: number; route?: string }
+export interface Plane { id: string; type: PlaneId; how: PlaneHow; /** What you paid, or what it is worth when you rent it. */ price: Cents; worn: Cents; /** The week it flies from: later than now while it is being built. */ since: number; route?: string; /** Your own factory makes it: the order it belongs to. */ due?: string }
 export interface Route {
   id: string; a: CityId; b: CityId; plane: PlaneId; /** 1 = the usual ticket price. */ price: number; /** You set the price yourself. */ mine?: true;
   /** How many people know that you fly here, 0..1. */ known: number; since: number;
@@ -104,16 +105,19 @@ export function buildWeeks(s: GameState, type: PlaneId, n: number): [number, num
   return [PLANES[type].weeks + Math.floor(line / LINE), PLANES[type].weeks + Math.floor((line + Math.max(0, n - 1)) / LINE)];
 }
 /** What it takes to put `n` planes more on a route: first those that stand still, then new, second-hand or rented ones. */
-export function planesFor(s: GameState, type: PlaneId, n: number, how: PlaneHow): { have: number; get: number; cost: Cents; week: Cents } {
+export function planesFor(s: GameState, type: PlaneId, n: number, how: PlaneHow): { have: number; get: number; cost: Cents; week: Cents; own?: OwnDeal } {
   const have = Math.min(n, hangar(s.air!, type).length), get = n - have;
+  if (how === "new" && get > 0) { const own = ownDeal(s, get * planePrice(type, how), buildWeeks(s, type, get)[1], { planes: 1 }); return { have, get, cost: own.cost, week: 0, own }; }
   return { have, get, cost: how === "lease" ? 0 : get * planePrice(type, how), week: how === "lease" ? get * leaseWeek(type) : 0 };
 }
 function getPlanes(s: GameState, a: AirState, e: Entity, type: PlaneId, n: number, how: PlaneHow, route: string): void {
   const there = hangar(a, type).sort((x, y) => x.since - y.since || y.price - x.price).slice(0, n), more = n - there.length;
   for (const p of there) p.route = route;
+  const { own } = planesFor(s, type, n, how), faster = own ? own.weeks / (own.weeks + own.sooner) : 1, due = own?.parts.length ? `planes:${s.week}:${a.n}` : undefined, price = own ? Math.round(own.cost / Math.max(1, more)) : planePrice(type, how);
+  if (own && due) takeOwn(s, own, due, more === 1 ? `A new ${PLANES[type].name}` : `${more} new ${PLANES[type].name}s`);
   const [first] = buildWeeks(s, type, 1), line = a.planes.filter((p) => p.type === type && p.how === "new" && p.since > s.week + PLANES[type].weeks).length % LINE;
-  for (let i = 0; i < more; i++) a.planes.push({ id: `p${a.n++}`, type, how, price: planePrice(type, how), worn: 0, since: how === "new" ? s.week + first + Math.floor((line + i) / LINE) : s.week, route });
-  const cost = how === "lease" ? 0 : more * planePrice(type, how);
+  for (let i = 0; i < more; i++) a.planes.push({ id: `p${a.n++}`, type, how, price, worn: 0, since: how === "new" ? s.week + Math.max(1, Math.round((first + Math.floor((line + i) / LINE)) * faster)) : s.week, route, ...(due ? { due } : {}) });
+  const cost = how === "lease" ? 0 : more * price;
   if (cost > 0) post(e, [["fixed_assets", cost], ["cash", -cost]]);
 }
 
@@ -335,7 +339,7 @@ export function runAir(s: GameState, say: Say): Pnl {
   for (const r of a.routes) {
     if (r.war !== undefined && r.war <= s.week) { delete r.war; if (r.back) { r.price = r.back.price; if (!r.back.mine) delete r.mine; delete r.back; } say(`🏳️ ${foeName(r.foe)} stops the price war between ${CITIES[r.a].name} and ${CITIES[r.b].name}.`, "good"); }
     if (a.boss && !r.mine && (s.week - r.since) % 4 === 0) r.price = bossPrice(s, r);
-    r.foeX = clamp(r.foeX + (1 - r.foeX) * 0.01 + rng.normal(0, 0.012), 0.7, 1.45);
+    r.foeX = clamp(r.foeX + (1 + 0.12 * (s.industry?.fed.planes ?? 0) - r.foeX) * 0.01 + rng.normal(0, 0.012), 0.7, 1.45);
     const on = planesOn(a, r.id).filter((p) => flies(s, p)), still = a.checked?.type === r.plane;
     if (!on.length) continue;
     const w = fly(s, asFlying(a, r, on), { week: s.week, luck: clamp(rng.normal(1, 0.035), 0.88, 1.12), part: a.strike !== undefined ? 0 : still ? 0.35 : 1 });

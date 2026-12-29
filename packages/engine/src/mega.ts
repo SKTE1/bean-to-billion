@@ -1,3 +1,4 @@
+import { ownDeal, takeOwn, waitsFor, type OwnDeal } from "./ownwork";
 import { hard } from "./crisisdata";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
@@ -54,13 +55,14 @@ export const megaBlocked = (s: GameState, coValue: Cents): string | null => (!s.
 
 // ───────────────────────── Building ─────────────────────────
 
-export interface PartPlan { def: PartDef; cost: Cents; /** With a bad day. */ worst: Cents; start: Cents; perWeek: Cents; weeks: number; late: number }
+export interface PartPlan { def: PartDef; /** What your own factories do for it. */ own: OwnDeal; cost: Cents; /** With a bad day. */ worst: Cents; start: Cents; perWeek: Cents; weeks: number; late: number }
 /** A tenth on the first day, the rest week by week. */
 const START = 0.1;
 export function partPlan(s: GameState, kind: MegaKind, id: string, builder: Builder, city?: CityId): PartPlan {
   const def = partDef(kind, id), B = MEGA_BUILDERS[builder], p = projectOf(s, kind), where = p?.city ?? city, k = kind === "rail" ? 1 : PLACE[where!]?.cost ?? 1;
   const cost = Math.round(money(def.cost * k * B.price * (p?.own ? 0.94 : 1)) / 50_000_000_00) * 50_000_000_00, weeks = Math.round(def.weeks * B.time), bad = B.bad[1] * (1 - 0.35 * (s.mega?.boss?.skill ?? 0));
-  return { def, cost, worst: Math.round(cost * (1 + bad)), start: Math.round(cost * START), perWeek: Math.round((cost * (1 - START)) / weeks), weeks, late: Math.round(weeks * bad * 0.8) };
+  const own = ownDeal(s, cost, weeks, id === "rocket" || id === "big" ? { planes: 0.35, chips: 0.05 } : { stone: 0.35 });
+  return { def, own, cost: own.cost, worst: Math.round(own.cost * (1 + bad)), start: Math.round(own.cost * START), perWeek: Math.round((own.cost * (1 - START)) / own.weeks), weeks: own.weeks, late: Math.round(own.weeks * bad * 0.8) };
 }
 /** Parts that nobody started yet, with what is in the way. */
 export const partsLeft = (p: MegaProject | undefined, kind: MegaKind): { def: PartDef; wait?: string }[] => MEGA[kind].parts.filter((d) => !p?.parts.some((q) => q.id === d.id)).map((def) => (def.needs && !openParts(p).includes(def.needs) ? { def, wait: partName(kind, def.needs) } : { def }));
@@ -93,6 +95,7 @@ export function applyMega(s: GameState, d: MegaDecision, coValue: Cents, make: M
     const B = MEGA_BUILDERS[d.builder], rng = Rng.fromSeed(s.seed, `megapart:${d.kind}:${d.part}:${s.week}`), at = rng.range(0, 1) * 0.6 + rng.range(0, 1) * 0.4, bad = (B.bad[0] + (B.bad[1] - B.bad[0]) * at) * (p.own ? 0.6 : 1);
     post(e, [["fixed_assets", plan.start], ["cash", -plan.start]]);
     p.paid += plan.start; p.parts.push({ id: d.part, builder: d.builder, cost: plan.cost, first: plan.cost, paid: plan.start, weeks: plan.weeks, said: plan.weeks, done: 0, bad: Math.round(bad * 1000) / 1000, started: s.week });
+    takeOwn(s, plan.own, `mega:${d.kind}:${d.part}`, def.name);
     say(`🏗️ Work starts: ${def.name.toLowerCase()}. ${plan.weeks} weeks, they say.`, "good", !had ? megaStory(s, d.kind === "rail" ? "A line through half of Europe" : d.kind === "isle" ? `${CITIES[city].name} gets a new island` : `A road to space from ${CITIES[city].name}`, `${e.name} starts on ${M.name.toLowerCase()}. ${d.kind === "isle" ? "The fish were not asked." : d.kind === "rail" ? "Ministers fight about who may stand in the picture." : "The neighbours bought earplugs, and a very good telescope."}`, 96, M.emoji) : undefined);
     return null;
   }
@@ -214,7 +217,7 @@ export function runMega(s: GameState, say: Say): Pnl {
   for (const p of m.projects) {
     // Workers go home when the group can't pay its other bills any more: nobody borrows for this by itself.
     for (const q of inWork(p)) {
-      if (q.paused) continue;
+      if (q.paused || waitsFor(s, `mega:${p.kind}:${q.id}`)) continue;
       const bill = billOf(q);
       if (groupMoney(s) < bill + groupWeeklyCosts(s) || !groupCovers(s, e, bill)) {
         q.dry = (q.dry ?? 0) + 1; if (q.dry % 4 === 1) say(`🚧 No money for the builders of ${megaTitle(p)}: they went home. ${fmtM(bill)} a week and they come back.`, "bad");

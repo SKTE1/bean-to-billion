@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   MOST_RENTED, CHIPS, CHIP_AIMS, CHIP_LOAN_YEARS, CHIP_MARGIN, CHIP_PART, CITIES, DC_SIZES, GPU_RENT_WEEK, NEARBY, NEARBY_LEAST, NEARBY_PART, POWER, REGION, REGIONS, RUNS, SUBLET_WEEK, DESIGN_IDEAS, DESIGN_WEEKS,
-  appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipCount, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, chipsOn, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteDebts, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
+  appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipCount, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, chipsOn, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, hallDeal, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteDebts, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
   type Campus, type ChipAim, type ChipKind, type CityId, type Decision,
 } from "@b2b/engine";
+import { OwnLine, WaitNote } from "./OwnParts";
 import { useApp } from "../store";
 import { Stepper, Toggle } from "../components/ShopCards";
 import { usd0 } from "../lib/format";
@@ -129,6 +130,7 @@ function CampusPage({ city, back }: { city: CityId; back: () => void }) {
           { id: "away", icon: "truck", tone: "rose", label: "Take chips away", sub: can.away ? "sell or move them" : c.halls.some((d) => d.to) ? "on the move" : idle ? "halls not ready" : "first pay the loan", off: !can.away }]} cols={2} />}
       </div>
       {shown === "swap" ? <SwapPlan c={c} /> : shown === "hall" ? <HallPlan c={c} /> : shown === "park" ? <ParkPlan c={c} /> : shown === "away" ? <AwayPlan c={c} /> : null}
+      {sites.map((d) => <WaitNote key={`w${d.id}`} id={d.id} />)}
       {sites.map((d) => <SitePay key={d.id} siteId={d.id} named={"gpus" in d ? `${n(d.gpus)} ${chipIn(a, d).name} chips` : "Power of your own"} open="it runs" until="it runs" />)}
       {owed.length > 0 && <Owed list={owed} />}
     </section>
@@ -178,6 +180,7 @@ function SwapPlan({ c }: { c: Campus }) {
         <Facts rows={[["The old chips bring", usdShort(q.back)], q.toDebt > 0 && ["Goes to the loan on them", `−${usdShort(q.toDebt)}`], q.debt > 0 && ["Left of that loan", usdShort(q.debt)], ["Extra work of 1,000 chips", usdShort(each * q.kind.speed), !hall || each <= hall ? "pos" : "neg"], !!hall && ["1,000 chips in a new hall", usdShort(hall * q.kind.speed)]]} />
         {q.debt > 0 && <p className="tiny muted">You keep paying {usdShort(q.debtPerWeek)} a week for that loan. It does not have to be paid off first.</p>}
         {hurts && <Item icon="warning" tone="accent" title={`${Math.round(gone * 100)}% of your customers can't be served`} sub={`They use ${short(chipCount(a, busy))} chips, and ${short(chipCount(a, missing))} are missing while these stand still${still ? `. ${still === 1 ? "One other city stands" : `${still} other cities stand`} still already` : ""}. Better: a smaller part, or one city at a time`} />}
+        <OwnLine deal={q.own} />
         <Pay cost={q.cost} weeks={q.weeks} sure={hurts ? "Do it anyway" : undefined} decision={(bank) => ({ type: "swapChips", city: c.city, gpus: q.chips, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Put them in</Pay></>}
     </div>
   );
@@ -206,6 +209,7 @@ function AwayPlan({ c }: { c: Campus }) {
           <Facts rows={[["New halls and trucks", usdShort(q.cost)], ["The empty halls bring", usdShort(q.back), "pos"], ["Power and care a week", `${usdShort(q.bill)} → ${usdShort(q.there)}`, q.there <= q.bill ? "pos" : "neg"], ["Ready in", plural(q.weeks, "week")]]} />
           <Item icon="check" tone="green" title="Nothing stands still" sub={`They work in ${CITIES[c.city].name} until the halls in ${CITIES[to!].name} are ready`} />
           {q.kind.speed < now.speed && <p className="tiny muted">The same work with {short(fresh)} new {now.name} chips costs {usdShort(hallCost(to!, fresh, now))} there, and takes less of the grid.</p>}
+          <OwnLine deal={q.own} />
           <Pay cost={q.cost} weeks={q.weeks} decision={(bank) => ({ type: "clearChips", city: c.city, gpus: q.chips, of: mark, to: to!, ...(bank ? { bank } : {}) })}>Move them</Pay>
         </>}
       </>}
@@ -216,7 +220,7 @@ function AwayPlan({ c }: { c: Campus }) {
 
 function HallPlan({ c }: { c: Campus }) {
   const game = useApp((s) => s.game)!, a = game.ai!, [own, setOwn] = useState(!!ownChip(a)), kind = chipChoice(game, own), fits = DC_SIZES.filter((g) => !gridFull(game, c.city, g, kind)), [want, setSize] = useState<number>(() => fits.filter((g) => hallCost(c.city, g, kind) <= groupMoney(game) * 0.4).at(-1) ?? DC_SIZES[0]), gpus = fits.find((g) => g === want) ?? fits.at(-1) ?? DC_SIZES[0];
-  const cost = hallCost(c.city, gpus, kind), weeks = datacenterWeeks(gpus), u = datacenterUse(game, c.city, gpus, own), rent = u.work * GPU_RENT_WEEK, faster = Number.isFinite(u.run.then) && u.run.then < u.run.now ? ` A ${RUNS[u.run.size].label.toLowerCase()} model would take ${plural(u.run.then, "week")}${Number.isFinite(u.run.now) ? ` instead of ${u.run.now}` : ""}.` : "";
+  const deal = hallDeal(game, c.city, gpus, kind), { cost, weeks } = deal, u = datacenterUse(game, c.city, gpus, own), rent = u.work * GPU_RENT_WEEK, faster = Number.isFinite(u.run.then) && u.run.then < u.run.now ? ` A ${RUNS[u.run.size].label.toLowerCase()} model would take ${plural(u.run.then, "week")}${Number.isFinite(u.run.now) ? ` instead of ${u.run.now}` : ""}.` : "";
   return (
     <div className="card"><Head icon="crane" tone="gold">{c.halls.length ? "More halls" : "Build here"}</Head>
       <KindPick own={own} onPick={setOwn} />
@@ -227,6 +231,7 @@ function HallPlan({ c }: { c: Campus }) {
         sub={<>Customers{u.app > 0 && " and your app"} can use {short(chipCount(a, u.wanted))} of your {short(chipCount(a, u.mine))}. Between two models the new ones cost {usdShort((u.costs * u.idle) / u.work)} a week and bring {u.sublet ? usdShort(u.sublet) : "nothing"}.{!u.never && faster}</>} />
         : u.app > 0 ? <Item icon="check" tone="green" title="Your app can use them" sub={a.app?.all ? "It is nearly full, and takes the new ones by itself" : "It is nearly full. Give it the new chips on the page Sales once they run"} />
         : bestModel(game) ? <Item icon="check" tone="green" title="Your customers need them all" sub={`Saves ${usdShort(rent - u.costs)} a week on renting`} /> : null}
+      <OwnLine deal={deal} />
       <Pay cost={cost} weeks={weeks} off={!fits.length} decision={(bank) => ({ type: "buildDatacenter", city: c.city, gpus, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Build it</Pay>
     </div>
   );

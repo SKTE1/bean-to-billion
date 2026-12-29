@@ -54,7 +54,7 @@ export function Hits({ rows }: { rows: { e: Entity; part: number }[] }) {
   return <div className="wd-hit">{rows.map(({ e, part }) => <div key={e.id} className={part > 1.005 ? "up" : ""}><span>{e.name}</span><b className={part < 0.995 ? "neg" : part > 1.005 ? "pos" : "muted"}>{Math.abs(part - 1) < 0.005 ? "the same" : `${part < 1 ? "−" : "+"}${pct(part - 1)}`}</b><i><u style={{ width: `${Math.min(100, (part > 1 ? 1 / part : part) * 100)}%` }} /></i></div>)}</div>;
 }
 
-export const SHORT: Partial<Record<NonNullable<Entity["sector"]>, string>> = { ai: "AI lab", stores: "Stores", sports: "Clubs", air: "Airline", energy: "Energy", mega: "Big works", property: "Property", hotels: "Hotels", dining: "Restaurants" };
+export const SHORT: Partial<Record<NonNullable<Entity["sector"]>, string>> = { ai: "AI lab", stores: "Stores", sports: "Clubs", air: "Airline", energy: "Energy", mega: "Big works", industry: "Factories", property: "Property", hotels: "Hotels", dining: "Restaurants" };
 const PLANS: CrisisPlan[] = ["hold", "save", "push"];
 const LATER = (x: number) => (x ? `${x > 0 ? "+" : "−"}${pct(x)} customers the year after` : "");
 /** Three ways to live through it. `worst`: the money at the worst moment, for the day it starts. */

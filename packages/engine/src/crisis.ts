@@ -23,6 +23,7 @@ const EMOJI: Record<CrisisKind, string> = { freeze: "🥶", oil: "🛢️", bank
 export function sectorOf(s: GameState, e: Entity): HardSector | null {
   switch (e.sector) {
     case "ai": case "dining": case "hotels": case "property": case "air": case "sports": case "mega": return e.sector;
+    case "industry": return "mega";
     case "stores": { const by = { food: 0, beauty: 0, home: 0 }; for (const c of Object.values(s.chains ?? {})) if (c.since !== undefined) by[c.kind] += c.history.at(-1)?.sales ?? 0; return (Object.keys(by) as (keyof typeof by)[]).sort((a, b) => by[b] - by[a])[0]!; }
     case "energy": return null;
     default: return "coffee";

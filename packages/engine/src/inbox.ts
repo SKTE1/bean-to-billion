@@ -1,5 +1,7 @@
 import { airMoment } from "./airasks";
 import { energyMoment } from "./energyasks";
+import { industryMoment } from "./industryasks";
+import { orderLate } from "./industryorders";
 import { megaMoment } from "./megaasks";
 import { BLOCS } from "./politics";
 import { CRISES } from "./crisisdata";
@@ -133,6 +135,9 @@ export function inboxItems(s: GameState): InboxItem[] {
   const mm = megaMoment(s);
   if (mm) out.push({ id: `mega:${s.mega!.ask!.week}`, priority: "urgent", icon: MEGA[s.mega!.ask!.on].emoji, title: mm.title, text: `${mm.text} ${within(mm.until, s.mega!.boss?.name)}`, link: { kind: "mega", project: s.mega!.ask!.on } });
   for (const p of s.mega?.projects ?? []) if (inWork(p).some((q) => q.dry)) out.push({ id: `dry:${p.kind}`, priority: "urgent", icon: "🚧", title: "The builders went home", text: `There is no money for ${megaTitle(p)}. They come back as soon as there is.`, link: { kind: "mega", project: p.kind } });
+  const iq = industryMoment(s), I = s.industry;
+  if (iq) out.push({ id: `industry:${I!.ask!.week}`, priority: "urgent", icon: "🏭", title: iq.title, text: `${iq.text} ${within(iq.until, I!.boss?.name)}`, link: { kind: "industry" } });
+  for (const o of I?.orders ?? []) if (orderLate(s, o) > 0 && o.due - s.week <= 6) out.push({ id: `order:${o.id}`, priority: "urgent", icon: "📦", title: `The order of ${o.who} will be late`, text: `${o.due - s.week} weeks left. Being late costs ${fmtM(o.fine)}.`, link: { kind: "industry" } });
   const en = energyMoment(s), E = s.energy;
   if (en) out.push({ id: `energy:${E!.ask!.week}`, priority: "urgent", icon: "⚡", title: en.title, text: `${en.text} ${within(en.until, E!.boss?.name)}`, link: { kind: "energy" } });
   for (const b of E?.blocks ?? []) {

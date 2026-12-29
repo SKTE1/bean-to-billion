@@ -3,6 +3,7 @@ import { CHAIN_KINDS, chainForecast, chains, storeCo, storesBlocked } from "./st
 import { sportsBlocked } from "./clubs";
 import { airBlocked } from "./air";
 import { energyBlocked } from "./energy";
+import { industryBlocked } from "./industry";
 import { hotelListingForecast } from "./brokers";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -378,6 +379,7 @@ function sectorIdeas(state: GameState): Omit<Proposal, "id" | "week" | "confiden
     ["sports", !state.sportGroup && !sportsBlocked(state, v), "Take over a sports club", "Full stands, a title now and then, and a name the whole city knows. A chair runs it day to day.", START_NEED.sports],
     ["air", !state.air && !airBlocked(state, v), "Start an airline", "Draw routes between your cities, and one day buy the airport too. It costs a fortune and can go wrong, but the whole world sees your name.", START_NEED.air],
     ["energy", !state.energy && !energyBlocked(state, v), "Start an energy company", "Drill for oil, which is a gamble, or build wind and sun, which is not. Your AI chips and your planes can run on it.", START_NEED.energy],
+    ["industry", !state.industry && !industryBlocked(state, v) && [state.ai, state.air, state.storeGroup, state.hotelGroup].filter(Boolean).length > 1, "Build your own factories", "Your companies buy chips, planes, steel and soap from others. What you make yourself costs less and is there sooner, but everything hangs together then.", START_NEED.industry],
     ["ai", !state.ai && !aiBlocked(state, v), "Start an AI lab", "A model that serves the API market and makes your own companies leaner.", START_NEED.ai],
   ];
   return ideas.filter(([sec, ok]) => ok && !taken.has(sec)).map(([sector, , title, note, upfront]) => ({
@@ -414,7 +416,7 @@ export function pruneProposals(state: GameState): void {
       case "building": return !!state.property?.listings.some((l) => l.id === p.buildingListingId);
       case "hotel": return !!state.hotelGroup && (p.places ? p.places.length > 1 : p.hotelListingId ? !!state.brokers?.hotels.some((l) => l.id === p.hotelListingId) && !contestedBy(state, p.hotelListingId) : state.landPlots.some((l) => l.id === p.plotId));
       case "chain": { const c = state.chains?.[p.chainId ?? ""]; return !!state.storeGroup && !!c && c.since === undefined && c.eager !== undefined && !contestedBy(state, c.id); }
-      case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : p.sector === "stores" ? !state.storeGroup : p.sector === "sports" ? !state.sportGroup : p.sector === "air" ? !state.air : p.sector === "energy" ? !state.energy : !state.ai;
+      case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : p.sector === "stores" ? !state.storeGroup : p.sector === "sports" ? !state.sportGroup : p.sector === "air" ? !state.air : p.sector === "energy" ? !state.energy : p.sector === "industry" ? !state.industry : !state.ai;
     }
   });
 }

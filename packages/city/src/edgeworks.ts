@@ -8,19 +8,19 @@ import type { CityStyle } from "./styles";
 const BRAND = ["#d9573f", "#3d6fa3", "#2f8f83", "#e0a43a", "#8b5fa8", "#5c8a4a"] as const;
 
 /** A truck with a box, its back to the doors. */
-function truck(b: MeshBuilder, x: number, z: number, color: string): void {
+export function truck(b: MeshBuilder, x: number, z: number, color: string): void {
   b.paint("#3a3f47", "plain").box(x, 0.02, z, 0.2, 0.06, 0.66, { foot: 0 });
   b.paint("#f4f1e8", "plain").box(x, 0.08, z - 0.09, 0.24, 0.27, 0.48, { foot: 0.05 });
   b.paint(color, "plain").box(x, 0.06, z + 0.26, 0.23, 0.2, 0.15, { foot: 0.05 }).paint("#5d7c92", "plain").box(x, 0.15, z + 0.34, 0.19, 0.08, 0.012, { foot: 0 });
 }
 /** A round chimney with two rings. */
-function stack(b: MeshBuilder, x: number, z: number, h: number, r: number, wall: string): void {
+export function stack(b: MeshBuilder, x: number, z: number, h: number, r: number, wall: string): void {
   b.paint(wall, "brick").cyl(x, 0, z, r, h, { r2: r * 0.72, seg: 10 }); b.paint("#d9573f", "plain").cyl(x, h * 0.86, z, r * 0.8, 0.09, { seg: 10 }).paint("#f4f1e8", "plain").cyl(x, h * 0.93, z, r * 0.78, 0.09, { seg: 10 });
   // A little steam.
   b.paint("#ffffff", "plain").sway(0.7); for (const [k, q] of [[0.1, 0.8], [0.3, 1.15], [0.55, 1.4]] as const) b.ball(x + k * 0.55, h + 0.1 + k, z - k * 0.2, r * q, 6, 4); b.sway(0);
 }
 /** A round tank with a ladder, a rail and a coloured band. */
-function tank(b: MeshBuilder, x: number, z: number, r: number, h: number, color: string): void {
+export function tank(b: MeshBuilder, x: number, z: number, r: number, h: number, color: string): void {
   b.paint("#e4e2da", "plain").cyl(x, 0, z, r * 1.1, 0.04, { seg: 16 }).paint("#f4f3ee", "metal").cyl(x, 0.04, z, r, h, { seg: 16, cap: false }).paint("#dfe3e2", "metal").cyl(x, h + 0.04, z, r * 1.03, r * 0.2, { r2: 0.05, seg: 16 });
   b.paint(color, "plain").cyl(x, h * 0.66, z, r * 1.015, h * 0.14, { seg: 16, cap: false }); b.paint("#8a9299", "plain").box(x + r * 0.72, 0.04, z + r * 0.72, 0.07, h, 0.03, { foot: 0 });
 }

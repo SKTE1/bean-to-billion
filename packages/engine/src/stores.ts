@@ -1,3 +1,5 @@
+import { OWN_PRICE } from "./industrydata";
+import { SHORT_BITE, shelfPart, shelfShort } from "./ownwork";
 import { cheap, hard } from "./crisisdata";
 import { contestBlocked, takenBack } from "./contest";
 import { Rng } from "./rng";
@@ -138,7 +140,9 @@ export function chainWeek(s: GameState, c: StoreChain, t: Try = {}, luck = 1, se
   const sales = city + far;
   const gross = K.gross + K.own * ((t.ownBrand ?? c.ownBrand) / 0.5) + (own ? own.margin : CHAIN_PRICES[t.price ?? c.price].margin) + (c.since !== undefined ? buyingPower(s) : 0.003) + (X?.margin ?? 0) + add("margin");
   const costs = far * HAUL + ref * (n + farCosts) * K.fixed * (own?.fixed ?? 1) * (1 - 0.05 * boss) * (X?.fixed ?? 1) * (taken ? PLANS[planOf(s)].fixed : 1) * (1 + add("costs")) + sales * K.moves;
-  return { sales: cents(sales), goods: cents(sales * (1 - gross)), costs: cents(costs), profit: cents(sales * gross - costs) };
+  // What your own factory makes costs less; what stands still there leaves holes on the shelves.
+  const mine = c.since !== undefined && !t.plain, hole = mine ? 1 - SHORT_BITE * shelfShort(s) : 1, goods = sales * (1 - gross) * hole, less = mine ? goods * shelfPart(s) * (1 - OWN_PRICE) : 0;
+  return { sales: cents(sales * hole), goods: cents(goods - less), need: cents(sales * (1 - gross)), costs: cents(costs), profit: cents(sales * hole - goods + less - costs) };
 }
 
 /** How much shoppers here look at prices: more in a poor city and in bad times. */
@@ -401,4 +405,6 @@ export function runStores(s: GameState, say: Say): Pnl {
   return pnl;
 }
 
+/** What all your chains together buy in a week, for the usual price. */
+export const storeGoods = (s: GameState): Cents => (s.storeGroup ? myChains(s).reduce((x, c) => x + (c.stores || c.out ? chainWeek(s, c).need : 0), 0) : 0);
 export const storesUpstream = (s: GameState): Cents => sisterUpstream(s, storeCo(s), Math.max(1_000_000_00, myChains(s).reduce((a, c) => a + chainWeek(s, c).costs, 0) * 2));

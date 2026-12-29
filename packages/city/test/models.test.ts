@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIRFIELDS, ENERGY_FIELD, ISLE, MEGA_FIELD, planFor, type LandmarkId } from "@b2b/plan";
+import { AIRFIELDS, ENERGY_FIELD, INDUSTRY_FIELD, ISLE, MEGA_FIELD, planFor, type LandmarkId } from "@b2b/plan";
 import { MeshBuilder } from "../src/mesh";
 import { MODELS, drawModel, type ModelId } from "../src/models";
 import { monument } from "../src/monuments";
@@ -18,7 +18,7 @@ const check = (b: MeshBuilder, w: number, d: number, name: string, maxTris: numb
 };
 
 describe("models of the game", () => {
-  it.each((Object.keys(MODELS) as ModelId[]).filter((id) => !["airport", "energy", "mega", "isle"].includes(id)))("%s fits its lot in every size", (id) => {
+  it.each((Object.keys(MODELS) as ModelId[]).filter((id) => !["airport", "energy", "mega", "isle", "industry"].includes(id)))("%s fits its lot in every size", (id) => {
     for (const [w, d] of [[1.3, 1.5], [1.9, 1.9], [3.2, 2.8], [4.6, 4.4]] as const) for (const progress of [undefined, 0, 0.5]) {
       const b = new MeshBuilder();
       drawModel(b, id, { w, d, seed: 0.37, style: STYLES.lisbon, floors: 6, progress });
@@ -42,6 +42,16 @@ describe("the power field", () => {
     const { w, d } = ENERGY_FIELD, size = (look: string, progress?: number) => { const b = new MeshBuilder(); drawModel(b, "energy", { w, d, seed: 0.37, style: STYLES.london, floors: 1, look, progress, accent: "#2f7d6b" }); check(b, w, d, look, 30000); return b.geometry().index!.count; };
     const empty = size(""), full = size("6.4.2.0.0.0.1"); expect(full).toBeGreaterThan(empty * 2);
     for (const progress of [0, 0.5, 0.97]) { size("0.0.0.6.4.2.1", progress); size("1.1.1.1.1.1.1", progress); }
+  });
+});
+
+describe("the field for a factory", () => {
+  const { w, d } = INDUSTRY_FIELD, size = (look: string, progress?: number) => { const b = new MeshBuilder(); drawModel(b, "industry", { w, d, seed: 0.37, style: STYLES.osaka, floors: 1, look, progress, accent: "#8a5a3c" }); check(b, w, d, look, 30000); return b.geometry().getAttribute("position").count; };
+  it.each(["stone", "goods", "chips", "planes"] as const)("%s grows, and fits its field in every size", (kind) => {
+    const n = [0, 1, 2, 3].map((l) => size(`${kind}.${l}.0.1`)); expect(size("plan")).toBeGreaterThan(0); expect(n[1]!).toBeGreaterThan(n[0]!); expect(n[3]!).toBeGreaterThan(n[1]!); expect(new Set(n).size).toBe(4);
+    for (const l of [0, 1, 2]) for (const p of [0, 0.4, 0.97]) size(`${kind}.${l}.1.1`, p);
+    // No smoke when it stands still.
+    expect(size(`${kind}.3.0.0`)).toBeLessThan(n[3]! + 1);
   });
 });
 

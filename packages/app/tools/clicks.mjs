@@ -33,7 +33,7 @@ try {
   const places = await page.evaluate(() => {
     const s = window.__app.getState().game, first = (o, f = () => true) => Object.values(o ?? {}).filter(f);
     const out = ["today", "desk", "trophies", "chain", "csuite", "growth", "rnd", "supply", "owners", "market", "finance", "marketing", "hr", "floors", "franchise"].map((dept) => ({ kind: "office", dept }));
-    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "politics", "world", "rivals", "dining", "property", "hotels", "stores", "sports", "air", "energy", "mega", "ai", "hub"]) out.push({ kind });
+    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "politics", "world", "rivals", "dining", "property", "hotels", "stores", "sports", "air", "energy", "mega", "industry", "ai", "hub"]) out.push({ kind });
     const add = (kind, key, list) => { for (const x of list) if (x?.id) out.push({ kind, [key]: x.id }); };
     const add2 = (kind, key, list) => { for (const x of list) if (x) out.push({ kind, [key]: x }); }, shops = first(s.shops);
     add("shop", "shopId", [shops.find((x) => x.status === "open"), shops.find((x) => x.status !== "open" && x.status !== "closed")]); add("restyle", "shopId", [shops.find((x) => x.status === "open")]);
@@ -50,6 +50,8 @@ try {
     if (s.politics) add2("politics", "bloc", ["europe", "america", "asia"]);
     if (s.mega) add2("mega", "project", ["rail", "isle", "space"]);
     if (s.energy) { for (const tab of ["oil", "power", "company"]) out.push({ kind: "energy", tab }); add("block", "id", s.energy.blocks.filter((x, i, l) => l.findIndex((z) => z.state === x.state) === i)); add2("plants", "city", [...new Set([s.energy.plants[0]?.city, "lisbon", "london"])]); }
+    if (s.industry) for (const tab of ["orders", "company"]) out.push({ kind: "industry", tab });
+    add2("factory", "city", [...new Set([...(s.industry?.factories ?? []).slice(0, 3).map((f) => f.city), s.cities.find((c) => !s.industry?.factories.some((f) => f.city === c))])]);
     const cl = Object.values(s.clubs ?? {}); add("club", "clubId", [cl.find((x) => x.since !== undefined), cl.find((x) => x.since === undefined && s.cities.includes(x.city))]);
     // For sale: a loose hotel, one out of a package, and a package of each kind.
     add("hotelListing", "listingId", [false, true].map((pack) => flat(s.brokers?.hotels).find((x) => !!x.pack === pack))); add("buildingListing", "listingId", [false, true].map((pack) => flat(s.property?.listings).find((x) => !!x.pack === pack)));

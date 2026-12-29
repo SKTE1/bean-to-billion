@@ -37,7 +37,7 @@ export const rivalTakes = (s: GameState, c: StoreChain, t: { liked?: number; ser
 /** Where the rival is heading: up where people don't love your stores or where you have one on every corner. */
 export function rivalGoal(s: GameState, c: StoreChain): number {
   const base = Rng.fromSeed(s.seed, `rivalbase:${c.city}:${c.kind}`).range(0.42, 0.75), full = c.stores / roomFor(c).best;
-  return clamp(base + 0.6 * (0.65 - c.liked) + 0.2 * clamp(full - 0.9, 0, 0.6) - 0.25 * servicesDo(s, c).guard - PLANS[planOf(s)].rival, 0.05, 0.95);
+  return clamp(base + 0.6 * (0.65 - c.liked) + 0.2 * clamp(full - 0.9, 0, 0.6) - 0.25 * servicesDo(s, c).guard - PLANS[planOf(s)].rival + 0.15 * (s.industry?.fed.goods ?? 0), 0.05, 0.95);
 }
 
 // ───────────────────────── What the stores offer ─────────────────────────

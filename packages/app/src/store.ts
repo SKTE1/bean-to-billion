@@ -1,6 +1,6 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type SportId, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type ProductId, type SportId, type WeekReport } from "@b2b/engine";
 import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
@@ -38,6 +38,8 @@ export type Place =
   | { kind: "energy"; tab?: "oil" | "power" | "company" }
   | { kind: "block"; id: string }
   | { kind: "plants"; city: CityId }
+  | { kind: "industry"; tab?: "make" | "orders" | "company" }
+  | { kind: "factory"; city: CityId; product?: ProductId }
   | { kind: "mega"; project?: MegaKind; /** The station of the railway you came from. */ city?: CityId }
   | { kind: "chain"; chainId: string }
   | { kind: "label"; labelId: string }

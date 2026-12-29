@@ -130,7 +130,7 @@ export class Stage {
     if (back) { this.leaveWhole(); void this.goTo(back); return; }
     this.above = this.now(); this.on.whole(true);
     // The fixed buildings stand together in the middle of the picture.
-    const plan = planFor(this.city!), us = Object.values(plan.sites).filter((l) => !["airport", "air", "energy", "mega", "isle"].includes(l.site!)).map((l) => uv(l.x, l.z)[0]);
+    const plan = planFor(this.city!), us = Object.values(plan.sites).filter((l) => !["airport", "air", "energy", "mega", "industry", "isle"].includes(l.site!)).map((l) => uv(l.x, l.z)[0]);
     void this.goTo({ u: (Math.min(...us) + Math.max(...us)) / 2, v: plan.bounds.v, zoom: 0 });
   }
   private leaveWhole(): void { if (this.above) { this.above = null; this.on.whole(false); } }

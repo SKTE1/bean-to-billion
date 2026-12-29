@@ -8,6 +8,8 @@ import { chainWorth } from "./stores";
 import { clubWorth } from "./clubs";
 import { airportName, airportWorth } from "./airports";
 import { PLANTS } from "./energydata";
+import { PRODUCTS } from "./industrydata";
+import { factoryWorth } from "./industry";
 import { plantWorth } from "./plants";
 import { megaTitle, megaWorth } from "./mega";
 import { CITIES } from "./data/cities";
@@ -155,6 +157,7 @@ const QUESTIONS: Q[] = [
   { of: "stores", text: "Why is milk cheaper with you than at the farm?", answers: { facts: "“We lose two cents on every litre. Page 14.”", plain: "“Because we buy a lot of it.”", promise: "“Farmers get five cents more, from tomorrow on.”", joke: "“We asked the cow, and she was fine with it.”" } },
   { of: "sports", text: "What if two of your clubs play each other?", answers: { facts: "“It happened 6 times. They won 3 each.”", plain: "“Then I sit at home, and I am nervous twice.”", joke: "“Then I always win, and I always lose.”", praise: "“You saw that match? You really know football.”" } },
   { of: "air", text: "My flight was 11 hours late. Was that you?", answers: { facts: "“92.4% leave on time. Yours was the other one.”", plain: "“Yes. I am sorry.”", promise: "“Everybody who waits three hours flies free the next time.”", joke: "“You had eleven hours of holiday more.”" } },
+  { of: "industry", text: "Everything around me was made by you. Even this chair?", answers: { facts: "“The steel, yes. The wood is from somebody else.”", plain: "“Yes. Is it comfortable?”", joke: "“Don't lean back too far.”", promise: "“From next year on, a third of what we make is for small companies.”" } },
   { of: "energy", text: "Why does my mother pay more for light than for bread?", answers: { facts: "“62% of the bill is tax and cables.”", plain: "“She shouldn't.”", promise: "“Everybody over 70 gets a fixed price.”", praise: "“She must be proud that you ask.”" } },
 ];
 function stage(s: GameState, p: Probe): Hearing {
@@ -249,6 +252,7 @@ export function pieces(s: GameState): Piece[] {
     : o.sector === "sports" ? Object.values(s.clubs ?? {}).filter((c) => c.since !== undefined && at(c.city)).map((c) => ({ icon: "trophy", label: c.name, sub: CITIES[c.city].name, price: clubWorth(s, c), decision: { type: "sellClub", clubId: c.id } as Decision }))
       : o.sector === "air" && s.air ? (Object.keys(s.air.airports) as CityId[]).filter(at).map((c) => ({ icon: "plane", label: airportName(c), sub: CITIES[c].name, price: airportWorth(s, c), decision: { type: "sellAirport", city: c } as Decision }))
         : o.sector === "energy" && s.energy ? s.energy.plants.filter((p) => at(p.city) && p.ready <= s.week).map((p) => ({ icon: "bolt", label: PLANTS[p.kind].name, sub: CITIES[p.city].name, price: plantWorth(s, p), decision: { type: "sellPlant", id: p.id } as Decision }))
+          : o.sector === "industry" && s.industry ? s.industry.factories.filter((f) => at(f.city) && f.level > 0 && !f.works).map((f) => ({ icon: "factory", label: PRODUCTS[f.product].one, sub: CITIES[f.city].name, price: factoryWorth(s, f), decision: { type: "sellFactory", id: f.id } as Decision }))
           : o.sector === "mega" && s.mega ? s.mega.projects.filter((p) => at(p.city)).map((p) => ({ icon: "crane", label: megaTitle(p), sub: CITIES[p.city].name, price: megaWorth(s, p), decision: { type: "sellMega", kind: p.kind } as Decision })) : [];
   return list.sort((x, y) => y.price - x.price).slice(0, 3).map((x) => ({ ...x, price: Math.round(x.price * HASTE) }));
 }
