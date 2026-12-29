@@ -86,7 +86,7 @@ export interface SportGroup { companyId: string; founded: number; /** Money of t
 export type ClubWorks = "seats" | "academy" | "ground";
 export type ClubDecision =
   | { type: "foundSports"; name: string } | { type: "buyClub"; clubId: string } | { type: "sellClub"; clubId: string }
-  | { type: "setSports"; helps: boolean }
+  | { type: "setSports"; helps?: boolean; /** One aim for every club where the chair runs the team; or every chair picks for their own club again. */ budget?: ClubBudget | "chairs" }
   | { type: "setClub"; clubId: string; budget?: ClubBudget; tickets?: TicketPrice; shape?: Shape; ownShirt?: boolean; purse?: boolean; /** The chair takes over the team, or gives it back to you. */ runs?: boolean; /** The chair never sells this player. */ keep?: { id: string; on: boolean }; /** Give this back to the chair. */ chairSets?: "budget" | "tickets" | "shape" }
   | { type: "buildClub"; clubId: string; what: ClubWorks } | { type: "signPlayer"; clubId: string; playerId: string } | { type: "sellPlayer"; clubId: string; playerId: string } | { type: "returnPlayer"; clubId: string; playerId: string }
   | { type: "hireChair"; clubId: string; bossId: string } | { type: "fireChair"; clubId: string };
@@ -237,11 +237,39 @@ function ahead(s: GameState, c: Club, share: number, t: { tickets?: TicketPrice;
 }
 /** What new players cost a year above what sold ones bring: they get older. */
 const RENEW = 0.05;
+/** The same for a club of yours, by its academy: the talents of a good one are sold for more than the new players cost. */
+const RENEWS = [0.05, 0.035, -0.01, -0.06];
 /** Where the club stands after a few years with this budget for players: strength, the usual place, and what a week brings after tax. */
 export function budgetAhead(s: GameState, c: Club, budget: ClubBudget): { strength: number; place: number; week: Cents } {
-  const B = CLUB_BUDGETS[budget], a = ahead(s, c, B.share);
-  return { strength: rating(c, a.level), place: Math.round(a.place), week: Math.round(cents(afterTax(c.city, a.year - (RENEW + B.gift) * yearly(c) - ((c.chair?.salaryWeek ?? 0) * 52) / 100) / 52)) };
+  const B = CLUB_BUDGETS[budget], a = ahead(s, c, B.share), gift = c.chair && !c.myBudget && budget === c.budget ? 0 : B.gift;
+  return { strength: rating(c, a.level), place: Math.round(a.place), week: Math.round(cents(afterTax(c.city, a.year - (RENEWS[c.academy]! + gift) * yearly(c) - ((c.chair?.salaryWeek ?? 0) * 52) / 100) / 52)) };
 }
+/** What all clubs with a chair who runs the team bring together after a few years with one aim, and how many of them usually end first. */
+export function clubsAhead(s: GameState, budget: ClubBudget | "chairs" | "now"): { week: Cents; first: number; of: number } {
+  const list = myClubs(s).filter(chairRuns).map((c) => {
+    const t: Club = { ...c };
+    if (budget === "chairs") { delete t.myBudget; chairSets(s, t); } else if (budget !== "now") { t.budget = budget; t.myBudget = true; }
+    return budgetAhead(s, t, t.budget);
+  });
+  return { week: list.reduce((a, x) => a + x.week, 0), first: list.filter((x) => x.place === 1).length, of: list.length };
+}
+/** Weeks before the books of a club say what a year brings: until then it is what to expect. */
+const A_YEAR = 52;
+export interface ClubBooks { /** Everything that came in, prize money too. */ income: Cents; prizes: Cents; players: Cents; staff: Cents; stadium: Cents; left: Cents; /** Of a real year, not what to expect. */ real: boolean }
+/** Where the money of a whole year goes: a year is the only fair measure, because tickets come in the season and prize money at the end of it. */
+export function clubBooks(s: GameState, list: Club[]): ClubBooks {
+  const T: ClubBooks = { income: 0, prizes: 0, players: 0, staff: 0, stadium: 0, left: 0, real: true };
+  for (const c of list) {
+    const y = clubYear(s, c), boss = ((c.chair?.salaryWeek ?? 0) * 52) / 100, h = c.history.slice(-A_YEAR), real = h.length >= A_YEAR;
+    const prizes = real ? (c.prizes ?? []).filter((x) => x.week >= s.week - A_YEAR).reduce((a, x) => a + x.sum, 0) : cents(y.prizes), income = prizes + (real ? h.reduce((a, x) => a + x.sales, 0) : cents(y.sales)), left = real ? h.reduce((a, x) => a + x.profit, 0) : income - cents(y.costs + boss);
+    const players = y.players + y.fine + y.bonus, staff = y.staff + boss, all = y.costs + boss, out = income - left;
+    T.income += income; T.prizes += prizes; T.left += left; T.players += Math.round((out * players) / all); T.staff += Math.round((out * staff) / all); if (!real) T.real = false;
+  }
+  T.stadium = T.income - T.left - T.players - T.staff;
+  return T;
+}
+/** What the club brings in an average week of the year, with its prize money. */
+export const clubResult = (s: GameState, c: Club): Cents => Math.round(clubBooks(s, [c]).left / A_YEAR);
 const afterTax = (city: CityId, x: number) => x - Math.max(0, x) * CITIES[city].corporateTax;
 /** Per week, after tax: as it runs today, and after about two seasons with a good chair and an academy. */
 export function clubForecast(s: GameState, c: Club) {
@@ -339,7 +367,11 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
     say(`🏟️ ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", { headline: `${co.name} goes into sports`, body: `${e.name} is looking for its first club.`, company: e.name, logo: logo(), tag: "Sports", badge: "you", section: "coffee", importance: 88, kind: "other" });
     return null;
   }
-  if (d.type === "setSports") { if (d.helps) s.sportGroup!.helps = true; else delete s.sportGroup!.helps; return null; }
+  if (d.type === "setSports") {
+    if (d.helps) s.sportGroup!.helps = true; else if (d.helps === false) delete s.sportGroup!.helps;
+    if (d.budget) for (const x of myClubs(s).filter(chairRuns)) { if (d.budget === "chairs") { delete x.myBudget; chairSets(s, x); } else if (CLUB_BUDGETS[d.budget]) { x.budget = d.budget; x.myBudget = true; } }
+    return null;
+  }
   const e = sportCo(s), c = s.clubs![d.clubId];
   if (!e) return "Start a sports company first.";
   if (!c) return "Club not found.";

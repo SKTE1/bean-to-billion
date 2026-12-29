@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STADIUM_YEARS, STAR, WAGE_OVER, seatsPlan, wantsSeats, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, chairRuns, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
+  ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STADIUM_YEARS, STAR, WAGE_OVER, seatsPlan, wantsSeats, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, chairRuns, clubAsk, clubBooks, clubResult, clubsAhead, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
   mayReturn, migrateState, myClubs, needs, newGame, nextSeats, others, placeNow, playedOf, playersForSale, pointsOf, post, resolveWeek, roundsIn, runClubs, sameLeague, seasonWeek, sellPrice, settling, sportsValue, starsOf, strength, teamsIn, teamsOf, upFrom, valuation, wageRoom, wagesYear, yourRow,
   BONUS, CUP_MONEY, OLD_MONEY, prizeFor, toWin, wonLately,
   type CityId, type Club, type Decision, type GameState,
@@ -264,5 +264,27 @@ describe("sports clubs", () => {
     expect(c().works?.what).toBe("seats"); expect(sum(s)).toBe(0);
     s = only(s, 25); expect(c().seats).toBeGreaterThan(seats);
     expect(act(s, { type: "setSports", helps: false }).state.sportGroup!.helps).toBeUndefined();
+  });
+  it("counts the prize money in what a club brings, over a whole year", () => {
+    let s = chair(own(started(), ID), "winner"); const c = () => s.clubs![ID]!;
+    // In the first year: what to expect.
+    const y = clubYear(s, c()), hope = clubBooks(s, [c()]); expect(hope.real).toBe(false); expect(y.prizes).toBeGreaterThan(0);
+    expect(hope.left / 100).toBeCloseTo(y.sales + y.prizes - y.costs - (c().chair!.salaryWeek * 52) / 100, -2);
+    // After that: what really came in and went out, to the cent.
+    s = only(s, 60); const k = clubBooks(s, [c()]), h = c().history.slice(-52); expect(k.real).toBe(true); expect(k.prizes).toBe(c().prizes!.filter((x) => x.week >= s.week - 52).reduce((a, x) => a + x.sum, 0)); expect(k.prizes).toBeGreaterThan(0);
+    expect(k.left).toBe(h.reduce((a, x) => a + x.profit, 0)); expect(k.players + k.staff + k.stadium + k.left).toBe(k.income); expect(k.income).toBe(h.reduce((a, x) => a + x.sales, 0) + k.prizes);
+    expect(clubResult(s, c())).toBe(Math.round(k.left / 52)); expect(k.players).toBeGreaterThan(k.staff);
+    const r = resolveWeek(s, []); expect(r.report.group!.parts.find((p) => p.icon === "🏟️")!.usual).toBe(clubResult(r.state, r.state.clubs![ID]!));
+  });
+  it("gives all clubs one aim at once, and back to the chairs", () => {
+    let s = chair(own(started(20_000_000_000_00), ID), "winner"); const other = clubs(s).find((c) => c.city === "madrid" && c.sport !== "football" && c.since === undefined)!.id; s = chair(own(s, other), "winner", other);
+    const mine = () => myClubs(s);
+    const [low, fair, big] = (["low", "fair", "big"] as const).map((b) => clubsAhead(s, b)); expect(low!.of).toBe(2); expect(low!.week).toBeGreaterThan(fair!.week); expect(fair!.week).toBeGreaterThan(big!.week); expect(low!.first).toBeLessThanOrEqual(big!.first);
+    const r = act(s, { type: "setSports", budget: "low" }); expect(r.warnings).toEqual([]); s = r.state; expect(mine().map((c) => [c.budget, c.myBudget])).toEqual([["low", true], ["low", true]]); expect(clubsAhead(s, "now")).toEqual(low);
+    // The chairs keep to it, and the other switch of the company stays as it was.
+    s = only(act(s, { type: "setSports", helps: true }).state, 9); s = act(s, { type: "setSports", budget: "low" }).state; expect(mine().every((c) => c.budget === "low")).toBe(true); expect(s.sportGroup!.helps).toBe(true);
+    s = act(s, { type: "setSports", budget: "chairs" }).state; expect(mine().every((c) => !c.myBudget)).toBe(true); expect(mine().every((c) => c.budget !== "low")).toBe(true);
+    // Who runs the team without a chair is left alone.
+    s = act(s, { type: "setClub", clubId: other, runs: false }).state; const b = s.clubs![other]!.budget; s = act(s, { type: "setSports", budget: "top" }).state; expect(s.clubs![ID]!.budget).toBe("top"); expect(s.clubs![other]!.budget).toBe(b);
   });
 });

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
-  CITIES, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubForecast, clubTicket, clubYear, clubs, euroFor, groupHelp, groupMoney, landOf, leagueOf, myClubs, reachOf, sameLeague, seasonWeek, seat, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, wantsSeats, weeksToStart,
-  type Cents, type CityId, type Club, type SportId,
+  CITIES, CLUB_BUDGETS, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubBooks, clubForecast, clubResult, clubTicket, clubYear, clubs, clubsAhead, euroFor, groupHelp, groupMoney, landOf, leagueOf, myClubs, reachOf, sameLeague, seasonWeek, seat, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, wantsSeats, weeksToStart,
+  type CityId, type Club, type ClubBudget, type GameState, type SportId,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Crest } from "../components/Crest";
@@ -10,15 +10,14 @@ import { SaleCard, SoldNote } from "../components/BidsCard";
 import { Toggle } from "../components/ShopCards";
 import { rulesOf } from "./ClubMatches";
 import { pct } from "../lib/format";
-import { Alerts, Bar, Empty, Glance, Head, Item, Seg, Setting, StartCompany, Tabs, goodBad, plural, usdShort, yearsBack, type Alert } from "./parts";
+import { Icon } from "../ui/Icon";
+import { Alerts, Bar, Empty, Glance, Head, Item, Picks, Seg, Setting, StartCompany, Tabs, goodBad, plural, signed, usdShort, yearsBack, type Alert } from "./parts";
 import "../css/sports.css";
 
 export const BALL: Record<SportId, string> = { football: "ball", basketball: "hoopball", gridiron: "ovalball", baseball: "baseball", rugby: "ovalball", cricket: "baseball", aussie: "ovalball" };
 export const nth = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
 export const love = (x: number) => (x >= 0.75 ? ["Everybody's club", "pos"] : x >= 0.58 ? ["Loved", "pos"] : x >= 0.42 ? ["Followed", "warn-text"] : ["Few fans", "neg"]) as [string, string];
 const years = (cost: number, week: number) => (week > 0 ? cost / (week * 52) : Infinity);
-/** What the club brings in an ordinary week, with its chair paid and the whole year taken together. */
-export const aWeek = (y: { sales: number; costs: number }, c: Club): Cents => Math.round(((y.sales - y.costs) * 100) / 52) - (c.chair?.salaryWeek ?? 0);
 const DIVISION = ["", "", "2nd division", "3rd division"];
 /** What the last season was good for. */
 export const placeOf = (c: Club) => `Last season ended ${nth(c.place)}${c.euro && topOf(c).region ? `: good for the ${CONTINENT[topOf(c).region!][c.euro - 1]}` : ""}.`;
@@ -39,26 +38,62 @@ export function SportsPlace({ at }: { at?: At }) {
       </PlaceFrame>
     );
   }
-  const week = list.reduce((a, c) => a + aWeek(clubYear(game, c), c), 0), go = (c: Club) => open({ kind: "club", clubId: c.id }), titles = list.reduce((a, c) => a + c.titles.length, 0);
-  const wait = game.sportGroup?.helps ? 0 : list.filter((c) => wantsSeats(game, c)).length, alone = list.find((c) => !c.chair), over = list.find((c) => { const w = wageRoom(game, c); return w.fine > w.cap * 0.02; }), loss = list.find((c) => aWeek(clubYear(game, c), c) < 0);
+  const books = clubBooks(game, list), week = Math.round(books.left / 52), go = (c: Club) => open({ kind: "club", clubId: c.id }), titles = list.reduce((a, c) => a + c.titles.length, 0);
+  const wait = game.sportGroup?.helps ? 0 : list.filter((c) => wantsSeats(game, c)).length, alone = list.find((c) => !c.chair), over = list.find((c) => { const w = wageRoom(game, c); return w.fine > w.cap * 0.02; }), worst = [...list].sort((a, b) => clubResult(game, a) - clubResult(game, b))[0], loss = worst && clubResult(game, worst) < 0 ? worst : undefined;
   const alerts: (Alert | false)[] = [
     !!alone && { icon: "suit", tone: "blue", title: `${alone.name} has no chair`, sub: "You buy the players yourself", go: () => go(alone) },
     !!over && { icon: "wallet", tone: "neg", title: `${over.name} pays a fine`, sub: "Wages are above what the league allows", go: () => go(over) },
-    !!loss && loss !== over && { icon: "trend_down", tone: "neg", title: `${loss.name} costs money`, sub: "More goes out than comes in", go: () => go(loss) },
+    !!loss && loss !== over && { icon: "trend_down", tone: "neg", title: `${loss.name} costs ${usdShort(-clubResult(game, loss))} a week`, sub: whyLoss(game, loss), go: () => go(loss) },
   ];
   return (
     <PlaceFrame title={e.name} subtitle={list.length ? plural(list.length, "club") : "No club yet"} icon="trophy">
-      <Glance tone="blue" items={[{ label: "Worth", value: usdShort(sportsValue(game)), sub: "in your group" }, { label: "Profit a week", value: usdShort(week), tone: goodBad(week), sub: "over a whole year" }, { label: "Trophies", value: titles, sub: titles ? "with you" : "none yet" }]} />
+      <Glance tone="blue" items={[{ label: "Worth", value: usdShort(sportsValue(game)), sub: "in your group" }, { label: "Profit a week", value: usdShort(week), tone: goodBad(week), sub: books.real ? "past year" : "over a year" }, { label: "Trophies", value: titles, sub: titles ? "with you" : "none yet" }]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Your clubs", list.length], ["buy", "Take over", clubs(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).length]]} />
       {tab === "mine" && <section className="stack">
         <SaleCard kind="sports" />
         <Alerts list={alerts} />
         {wait > 0 && <GroupHelps wait={wait} />}
+        {list.length > 0 && <MoneyCard list={list} />}
+        {list.filter(chairRuns).length > 1 && <AimCard list={list.filter(chairRuns)} />}
         {list.length ? <div className="stack">{list.map((c) => <ClubCard key={c.id} c={c} onClick={() => go(c)} />)}{!wait && list.some((c) => c.chair && c.purse) && <GroupHelps />}</div>
           : <><Empty icon="trophy" title="No club yet">Big ones and small ones in every city. You can have one in each country and sport.</Empty><button className="btn primary" onClick={() => setTab("buy")}>See the clubs</button></>}
       </section>}
       {tab === "buy" && <ToTakeOver at={at} />}
     </PlaceFrame>
+  );
+}
+
+/** The biggest reason why a club costs money. */
+function whyLoss(game: GameState, c: Club): string {
+  const k = clubBooks(game, [c]), missed = c.ownShirt ? Math.round(((clubYear(game, c, { ownShirt: false }).sponsors - clubYear(game, c).sponsors) * 100) / 52) : 0;
+  return missed > -k.left / 52 / 3 ? `Your name on the shirts costs it ${usdShort(missed)} a week in sponsors` : `Players take ${pct(k.players / k.income)} of what comes in`;
+}
+
+/** Out of every hundred dollars that come in: who gets them, and what is left. */
+function MoneyCard({ list }: { list: Club[] }) {
+  const game = useApp((s) => s.game)!, b = clubBooks(game, list), of = Math.max(b.income, b.income - b.left);
+  const parts = ([["Players", b.players, "var(--sp-players)"], ["Staff", b.staff, "var(--sp-staff)"], ["Stadiums", b.stadium, "var(--sp-stadium)"], ["Left", Math.max(0, b.left), "var(--sp-left)"]] as const).map(([name, x, color]) => ({ name, x, color, part: x / of }));
+  return (
+    <div className="card"><Head icon="money" tone="green" end={<small className="muted">{usdShort(b.income / 52)} a week</small>}>Where $100 goes</Head>
+      <div className="sharebar of-tall" role="img" aria-label={parts.map((x) => `${x.name} ${pct(x.part)}`).join(", ")}>{parts.filter((x) => x.x > 0).map((x) => <i key={x.name} style={{ width: `${x.part * 100}%`, background: x.color }} />)}</div>
+      <div className="sp-hundred">{parts.map((x) => <span key={x.name}><b className={x.name === "Left" ? goodBad(b.left) : ""}>{x.name === "Left" && b.left < 0 ? `−$${Math.round((-b.left / of) * 100)}` : `$${Math.round(x.part * 100)}`}</b><small><i style={{ background: x.color }} />{x.name}</small></span>)}</div>
+      <p className="tiny muted">{b.real ? "The past year of all your clubs" : "What to expect over a year"}, with {usdShort(b.prizes)} of prize money. Tickets come in the season and prizes at the end of it, so in many weeks a club makes a loss.</p>
+    </div>
+  );
+}
+
+type Aim = ClubBudget | "chairs";
+const AIMS: [Aim, string, string][] = [["chairs", "Auto", "suit"], ["low", CLUB_BUDGETS.low.label, "coins"], ["fair", CLUB_BUDGETS.fair.label, "handshake"], ["big", CLUB_BUDGETS.big.label, "trophy"]];
+/** One aim for all clubs with a chair who runs the team: more profit, or more trophies. */
+function AimCard({ list }: { list: Club[] }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), first = list[0]!, same = list.every((c) => !!c.myBudget === !!first.myBudget && (!c.myBudget || c.budget === first.budget)), value: Aim | null = same ? (first.myBudget ? first.budget : "chairs") : null;
+  const now = useMemo(() => clubsAhead(game, "now"), [game]), then = useMemo(() => AIMS.map(([id]) => clubsAhead(game, id)), [game]);
+  return (
+    <div className="card"><Head icon="target" tone="gold" end={<small className="muted">{plural(list.length, "club")}</small>}>What to go for</Head>
+      <Picks<Aim> value={value} onPick={(budget) => act({ type: "setSports", budget })} options={AIMS.map(([id, label, icon], i) => { const d = then[i]!.week - now.week, is = value === id || Math.abs(d) < 100_000_00; return {
+        id, label, icon, tone: id === "low" ? "green" : id === "big" ? "gold" : id === "fair" ? "teal" : "blue", sub: <span className="sp-aims"><i className={is ? "muted" : goodBad(d)}>{is ? "as now" : signed(d)}</i><i><Icon name="trophy" size={13} />{then[i]!.first}</i></span> }; })} />
+      <p className="tiny muted">Profit a week against now, and how many clubs usually end first. The chairs change their teams little by little: it takes about two years.{value === null ? " Now it is not the same at every club." : ""}</p>
+    </div>
   );
 }
 
@@ -71,7 +106,7 @@ export function GroupHelps({ wait = 0 }: { /** Full stadiums that wait for money
 export const Form = ({ c }: { c: Club }) => <span className="sp-form">{((c.season ?? c.past)?.last ?? []).slice(-5).map((m, i) => { const r = m.us > m.them || m.pens ? "W" : m.us < m.them || m.pens === false ? "L" : "D"; return <i key={i} className={r}>{r}</i>; })}</span>;
 
 function ClubCard({ c, onClick }: { c: Club; onClick: () => void }) {
-  const game = useApp((s) => s.game)!, w = aWeek(clubYear(game, c), c), on = seasonWeek(c, game.week) !== null, at = seat(c, c.season), reach = c.season?.playOffs ? reachOf(c.league, c.season, c.name) : null;
+  const game = useApp((s) => s.game)!, w = clubResult(game, c), on = seasonWeek(c, game.week) !== null, at = seat(c, c.season), reach = c.season?.playOffs ? reachOf(c.league, c.season, c.name) : null;
   return (
     <button className="card sp-card" onClick={onClick}>
       <Crest name={c.name} color={c.color} size={50} />

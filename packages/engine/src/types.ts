@@ -1007,7 +1007,7 @@ export interface WeekReport {
     revenue: Cents; netProfit: Cents; cashStart: Cents; cashEnd: Cents; pnl: ReportLine[];
     /** Why the cash of the whole group moved differently from its result. */
     cashFlow?: ReportLine[];
-    parts: { name: string; icon: string; revenue: Cents; netProfit: Cents; cashChange: Cents; /** Its own sales and costs, in the words of its trade. */ pnl?: ReportLine[] }[];
+    parts: { name: string; icon: string; revenue: Cents; netProfit: Cents; cashChange: Cents; /** Its own sales and costs, in the words of its trade. */ pnl?: ReportLine[]; /** What an average week of the past year brought, where weeks go up and down with the season. */ usual?: Cents }[];
     /** Rent and licences your companies pay each other: in their sales and in their costs, not in those of the group. */ between?: Cents;
   };
   news: NewsItem[];

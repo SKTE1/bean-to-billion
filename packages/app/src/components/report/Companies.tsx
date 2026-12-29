@@ -9,7 +9,7 @@ export const COMPANY: Record<string, [icon: string, tone: Tone, to: Place, label
   "☕": ["cup", "accent", { kind: "office", dept: "today" }, "Coffee"], "🍽️": ["dining", "rose", { kind: "dining" }, "Restaurants"], "🏢": ["building", "blue", { kind: "property" }, "Property"], "🏨": ["hotel", "violet", { kind: "hotels" }, "Hotels"],
   "🤖": ["ai", "teal", { kind: "ai" }, "AI lab"], "🛍️": ["cart", "rose", { kind: "stores" }, "Stores"], "🏟️": ["trophy", "blue", { kind: "sports" }, "Clubs"], "✈️": ["plane", "teal", { kind: "air" }, "Airline"], "⚡": ["bolt", "green", { kind: "energy" }, "Energy"], "🏗️": ["crane", "violet", { kind: "mega" }, "Works"], "🏭": ["factory", "gold", { kind: "industry" }, "Factories"], "🏛️": ["suit", "gold", { kind: "office", dept: "csuite" }, "Head office"],
 };
-type Part = { name: string; icon: string; revenue: Cents; netProfit: Cents; pnl?: ReportLine[] };
+type Part = { name: string; icon: string; revenue: Cents; netProfit: Cents; pnl?: ReportLine[]; usual?: Cents };
 /** Four columns side by side: from a hundred on without the part behind the point. */
 const tight = (t: string) => t.replace(/(\d{3})\.(\d)(?=[KMBT])/, (_, a: string, b: string) => String(Number(a) + (Number(b) >= 5 ? 1 : 0)));
 const cost = (v: Cents) => (Math.abs(v) < 100 ? "–" : tight(brief(v)));
@@ -23,7 +23,7 @@ export function Companies({ parts, between = 0, revenue, profit }: { parts: Part
       {list.map((p) => { const c = COMPANY[p.icon], shown = on === p.icon; return (
         <div key={p.icon} className={`co-one ${shown ? "on" : ""}`}>
           <button className="co-row" role="row" disabled={!p.pnl?.length} aria-expanded={shown} onClick={() => open(shown ? null : p.icon)}>
-            <span role="cell"><IconTile name={c?.[0] ?? "building"} tone={c?.[1] ?? "muted"} size={30} /><b>{c?.[3] ?? p.name}</b></span><span role="cell">{cost(p.revenue)}</span><span role="cell">{cost(p.revenue - p.netProfit)}</span><b role="cell" className={tone(p.netProfit)}>{tight(signedShort(p.netProfit))}</b>
+            <span role="cell"><IconTile name={c?.[0] ?? "building"} tone={c?.[1] ?? "muted"} size={30} /><span className="co-name"><b>{c?.[3] ?? p.name}</b>{p.usual !== undefined && <small>usually <i className={tone(p.usual)}>{tight(signedShort(p.usual))}</i></small>}</span></span><span role="cell">{cost(p.revenue)}</span><span role="cell">{cost(p.revenue - p.netProfit)}</span><b role="cell" className={tone(p.netProfit)}>{tight(signedShort(p.netProfit))}</b>
           </button>
           {shown && <div className="co-lines">{p.pnl!.map((l) => <div key={l.label} className="wr-kv"><span>{l.label}</span><b>{signedShort(l.amount)}</b></div>)}</div>}
         </div>); })}
