@@ -116,7 +116,7 @@ describe("flights", () => {
     const back = reframe(reframe(a, 852, 247, l), 247, 852, l);
     expect(back.v).toBeCloseTo(a.v);
   });
-  it("stay on the map", () => { expect(within({ u: 99, v: -99, zoom: 1 }, l, 390, 844, 40, 50).u).toBeLessThan(40); });
+  it("stay on the map", () => { expect(within({ u: 99, v: -99, zoom: 1 }, l, 390, 844, { midU: 0, midV: 0, halfU: 40, halfV: 50 }).u).toBeLessThan(40); });
 });
 
 describe("what stands on the map", () => {

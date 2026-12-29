@@ -21,7 +21,7 @@ export interface Streets { ways: Way[]; crossings: Crossing[] }
 
 interface Line { pts: Vec[]; at: number[]; len: number; width: number; kind: Way["kind"]; bridge?: Bridge; cuts: { s: number; n: number }[] }
 
-const DRIVE = new Set<RoadKind>(["street", "avenue", "boulevard", "tram"]);
+const DRIVE = new Set<RoadKind>(["street", "avenue", "boulevard", "tram", "motorway"]);
 
 function measure(pts: readonly Vec[]): number[] {
   const at = [0];
@@ -138,7 +138,7 @@ export function drivable(plan: CityPlan): boolean[] {
   const p = [0, 0, 0, 0];
   open.set(plan, (ok = streetsOf(plan).ways.map((w) => {
     if (w.kind === "bridge") return true;
-    const own = w.kind === "boulevard" || w.kind === "tram", x = w.pts.map((q) => q[0]), z = w.pts.map((q) => q[1]);
+    const own = w.kind === "boulevard" || w.kind === "tram" || w.kind === "motorway", x = w.pts.map((q) => q[0]), z = w.pts.map((q) => q[1]);
     const x0 = Math.min(...x) - 3, x1 = Math.max(...x) + 3, z0 = Math.min(...z) - 3, z1 = Math.max(...z) + 3;
     const near = plan.lots.filter((l) => l.form !== "empty" && l.x > x0 && l.x < x1 && l.z > z0 && l.z < z1);
     for (let s = w.a; s <= w.b; s += 0.45) {

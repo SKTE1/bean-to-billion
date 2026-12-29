@@ -27,7 +27,7 @@ export function deckOf(plan: CityPlan, g: Bridge): Deck {
   for (let t = 0; t <= len; t += 0.2) {
     const x = g.a[0] + (dx * t) / len, z = g.a[1] + (dz * t) / len, [u, v] = uv(x, z);
     if (plan.shore(x, z) < 0) { w0 = Math.min(w0, t); w1 = t; }
-    if (Math.abs(u) < plan.w / 2 && Math.abs(v) < plan.h / 2) seen = t;
+    if (Math.abs(u - plan.bounds.u) < plan.bounds.w / 2 && Math.abs(v - plan.bounds.v) < plan.bounds.h / 2) seen = t;
   }
   if (w0 > w1) { w0 = len * 0.25; w1 = len * 0.75; }
   const rise = Math.min(RISE[g.style], 0.12 + (w1 - w0) * 0.06), run = Math.max(1.3, rise * 4.6), up = Math.max(0, w0 - run + 0.4), down = Math.min(len, w1 + run - 0.4);

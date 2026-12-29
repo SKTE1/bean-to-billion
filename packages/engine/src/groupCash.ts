@@ -152,7 +152,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "buildDatacenter": case "swapChips": case "clearChips": case "buildPark": case "designChip": case "startApp": case "answerLab": case "answerRace": return s.ai?.companyId;
     case "answerShow": return s.shows?.open?.kind === "call" ? s.shows.open.call.companyId : s.shows?.open?.kind === "ribbon" ? s.shows.open.r.companyId : undefined;
     case "buyClub": case "buildClub": case "signPlayer": case "returnPlayer": case "hireChair": return s.sportGroup?.companyId;
-    case "openRoute": case "setRoute": case "setAir": case "hireAirBoss": case "answerAir": case "bidAirport": case "buildTerminal": case "openAirShops": return s.air?.companyId;
+    case "openRoute": case "setRoute": case "setAir": case "hireAirBoss": case "answerAir": case "bidAirport": case "growAirport": return s.air?.companyId;
     case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": case "startLabel": case "setFormula": case "openLabel": case "askCity": case "hireCeo": case "answerLabel": case "convertChain": case "answerStores": case "addService": case "openRegion": case "openOut": return s.storeGroup?.companyId;
     case "hireCare": case "fireCare": return (d.of === "hotels" ? s.hotelGroup : s.property)?.companyId;
     default: d.type satisfies Unpaid; return undefined;

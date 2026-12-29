@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SPECS, generate, inside, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
+import { AIRFIELDS, SPECS, STRIP_WIDTH, generate, inside, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
 
 const CITIES = Object.keys(SPECS) as PlanCity[];
 const DISTRICTS: PlanDistrict[] = ["old_town", "business", "university", "residential", "shopping"];
-const SITES: SiteId[] = ["office", "bank", "exchange", "hub", "fund", "law", "dining", "property", "hotels", "ai", "roastery", "stores", "sports", "air"];
+const SITES: SiteId[] = ["office", "bank", "exchange", "hub", "fund", "law", "dining", "property", "hotels", "ai", "roastery", "stores", "sports"];
 
 describe.each(CITIES)("city plan of %s", (city) => {
   const p = planFor(city);
@@ -32,6 +32,17 @@ describe.each(CITIES)("city plan of %s", (city) => {
       expect(Math.abs(v), s).toBeLessThan(p.h / 2 - 3);
     }
   });
+  it("has its airport outside the city: on dry land, beyond the last street, with nothing on it", () => {
+    const a = p.sites.airport!, air = p.sites.air!, b = p.bounds, f = AIRFIELDS[city], [u, v] = uv(a.x, a.z);
+    expect([a.w, a.d]).toEqual([f.w, f.d]);
+    expect(Math.abs(v)).toBeGreaterThan(p.h / 2 + 4); expect(Math.abs(v - b.v)).toBeLessThan(b.h / 2); expect(Math.abs(u) + a.w / 2).toBeLessThan(b.w / 2 + 4);
+    for (const x of [-0.5, 0, 0.5]) for (const z of [-0.5, 0, 0.5]) expect(p.shore(a.x + x * a.w, a.z + z * a.d), "dry land").toBeGreaterThan(0.3);
+    expect(p.lots.filter((l) => !l.site?.startsWith("air") && Math.abs(l.x - a.x) < (a.w + l.w) / 2 && Math.abs(l.z - a.z) < (a.d + l.d) / 2).map((l) => l.id)).toEqual([]);
+    expect(Math.abs(air.x - a.x) + air.w / 2).toBeLessThan(a.w / 2); expect(Math.abs(air.z - a.z) + air.d / 2).toBeLessThan(a.d / 2);
+    for (const h of f.halls) { expect(Math.abs(h.x) + h.w / 2, "hall").toBeLessThanOrEqual(f.w / 2); expect(Math.abs(h.z) + h.d / 2, "hall").toBeLessThanOrEqual(f.d / 2); }
+    for (const s of f.strips) { const [w, d] = s.side ? [STRIP_WIDTH, s.length] : [s.length, STRIP_WIDTH]; expect(Math.abs(s.x) + w / 2, "runway").toBeLessThanOrEqual(f.w / 2 + 0.3); expect(Math.abs(s.z) + d / 2, "runway").toBeLessThanOrEqual(f.d / 2 + 0.3); }
+    expect(f.start.halls).toBeLessThanOrEqual(f.halls.length); expect(f.start.strips).toBeLessThanOrEqual(f.strips.length);
+  });
   it("has a ground for every stadium, a whole block that nothing else uses", () => {
     expect(p.arenas.length).toBe(SPECS[city].arenas ?? 2);
     for (const a of p.arenas) {
@@ -39,7 +50,7 @@ describe.each(CITIES)("city plan of %s", (city) => {
       expect(Math.min(a.w, a.d)).toBeGreaterThan(3.6); expect(a.play).toBe(false);
       expect(Math.abs(u)).toBeLessThan(p.w / 2 - 3); expect(Math.abs(v)).toBeLessThan(p.h / 2 - 3);
       expect(p.lots.filter((l) => l !== a && on(l))).toEqual([]); expect(p.props.filter(on)).toEqual([]);
-      for (const b of [...Object.values(p.sites), ...p.landmarks, ...p.arenas.filter((x) => x !== a)]) expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(4);
+      for (const b of [...SITES.map((s) => p.sites[s]!), ...p.landmarks, ...p.arenas.filter((x) => x !== a)]) expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(4);
     }
   });
   it("shows its three monuments and keeps houses out of them, out of the water and out of each other", () => {

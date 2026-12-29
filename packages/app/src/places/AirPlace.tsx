@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, morePlanes, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, usedLeft, valuation, worldPax, worldRank,
+  AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, morePlanes, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, usedLeft, valuation, worldPax, worldRank,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -9,7 +9,9 @@ import { ChoiceCard } from "../components/ChoiceCard";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Toggle } from "../components/ShopCards";
 import { AirMap, type AirLine, type AirSpot } from "../ui/AirMap";
+import { Art } from "../ui/Art";
 import { Icon } from "../ui/Icon";
+import { airportPic } from "./AirportPlace";
 import { LineChart } from "../ui/LineChart";
 import { PlaneArt } from "../ui/PlaneArt";
 import { nth } from "./SportsPlace";
@@ -138,10 +140,10 @@ function Ports({ a }: { a: AirState }) {
   return (
     <section className="stack">
       {sale && <button className="card air-sale" onClick={() => open({ kind: "airport", city: sale.city })}><i><Icon name="gavel" size={30} /></i><span className="grow"><b>{on ? `The bidding for ${airportName(sale.city)} is on` : `${airportName(sale.city)} is for sale`}</b><small>{on ? (sale.until - game.week <= 1 ? "This is the last week" : `${sale.until - game.week} weeks left`) : `It starts in ${plural(sale.opens - game.week, "week")}. Experts say ${usdShort(sale.low)} to ${usdShort(sale.high)}`}</small></span><Icon name="next" size={18} /></button>}
-      {mine.length > 0 && <><h3>Your airports</h3><div className="card lines">{mine.map((c) => { const w = airportWeek(game, c); return <Item key={c} icon="tower" tone="gold" title={airportName(c)} sub={a.airports[c]!.works ? `${a.airports[c]!.works!.what === "terminal" ? "New terminal" : "Your shops"}: ${plural(a.airports[c]!.works!.weeksLeft, "week")}` : `${flown(c)} of your routes`} right={<span className={goodBad(w)}>{signed(w)}</span>} note="a week" onClick={() => open({ kind: "airport", city: c })} />; })}</div></>}
+      {mine.length > 0 && <><h3>Your airports</h3><div className="card lines">{mine.map((c) => { const w = airportWeek(game, c); return <Item key={c} pic={<Art name={airportPic(c)} className="ap-pic" />} title={airportName(c)} sub={a.airports[c]!.works ? `Building: ${plural(a.airports[c]!.works!.weeksLeft, "week")}` : `${flown(c)} of your routes`} right={<span className={goodBad(w)}>{signed(w)}</span>} note="a week" onClick={() => open({ kind: "airport", city: c })} />; })}</div></>}
       {!mine.length && !sale && <p className="small muted">Cities sell an airport only now and then, about once a year, to who bids the most. You hear it weeks ahead.</p>}
       <h3>{mine.length ? "The others" : "The airports of the world"}</h3>
-      <div className="card lines">{rest.map((c) => <Item key={c} pic={<span className="st-flag" aria-hidden>{CITIES[c].flag}</span>} title={CITIES[c].name} sub={flown(c) ? `${plural(flown(c), "route")} of yours` : a.taken[c] ? `Owned by ${a.taken[c]!.by}` : "Owned by the city"} right={`${AIRPORTS[c].pax}M`} note="passengers a year" onClick={() => open({ kind: "airport", city: c })} />)}</div>
+      <div className="card lines">{rest.map((c) => <Item key={c} pic={<Art name={airportPic(c)} className="ap-pic" />} title={CITIES[c].name} sub={flown(c) ? `${plural(flown(c), "route")} of yours` : a.taken[c] ? `Owned by ${a.taken[c]!.by}` : "Owned by the city"} right={usdShort(airportWorth(game, c))} note={`${AIRPORTS[c].pax}M a year`} onClick={() => open({ kind: "airport", city: c })} />)}</div>
     </section>
   );
 }

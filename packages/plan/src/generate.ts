@@ -1,5 +1,6 @@
 import { Rand, ellipse, hash2, inside, lineDist, polyArea, polyBox, polyDist, segDist, smooth, toXZ, uv, xz } from "./geom";
 import { Outline } from "./outline";
+import { addOutskirts } from "./outskirts";
 import type {
   Area, Block, Bridge, BuildForm, CityPlan, CitySpec, GroundKind, Lot, Pattern, PlanDistrict, Prop, PropKind, Road, RoadKind,
   SiteId, Vec, ZoneSpec,
@@ -426,16 +427,14 @@ export function generate(spec: CitySpec): CityPlan {
   const scarce = (d: PlanDistrict) => lots.filter((l) => l.play && l.size === "l" && l.district === d).length <= 8;
   const crowded = (a: Lot, b: Lot, du: number, dv: number) => { const [u, v] = uv(a.x - b.x, a.z - b.z); return Math.abs(u) < du && Math.abs(v) < dv; };
   const used: Lot[] = [];
-  /** Houses and plots between a lot and the viewer: with many of them you never see what stands there. */
-  const hidden = (l: Lot) => lots.reduce((a, q) => { const [u, v] = uv(q.x - l.x, q.z - l.z); return q !== l && v > 0.8 && v < 9 && Math.abs(u) < 3.2 ? a + (1 - v / 11) * (1 - Math.abs(u) / 5) * (q.play ? 1.5 : 0.6 + q.floors * 0.15) : a; }, 0);
-  const settle = (id: SiteId, ds: PlanDistrict[], view = 0) => {
+  const settle = (id: SiteId, ds: PlanDistrict[]) => {
     let best: Lot | undefined, bs = -Infinity;
     for (const l of lots) {
       if (!l.play || l.site || Math.min(l.w, l.d) < 1.7 || !inMap(l.x, l.z, -5)) continue;
       const at = ds.indexOf(l.district);
       const spread = used.length ? Math.min(...used.map((q) => Math.hypot(q.x - l.x, q.z - l.z))) : 99;
       if (spread < 4.5 || (l.size === "l" && scarce(l.district))) continue;
-      const s = (at < 0 ? -4 : 2 - at) - outside(l) * 9 - used.reduce((a, q) => a + (crowded(l, q, 6, 9.5) ? 12 : crowded(l, q, 14, 8) ? 3 : 0), 0) + Math.min(l.w, l.d) * (id === "roastery" ? 0.1 : 0.5) + (l.face === 0 ? 0.4 : 0) - Math.hypot(l.x - start[0], l.z - start[1]) * 0.055 + (id === "roastery" ? -1.5 : 1) * l.prime - (view ? hidden(l) * view : 0);
+      const s = (at < 0 ? -4 : 2 - at) - outside(l) * 9 - used.reduce((a, q) => a + (crowded(l, q, 6, 9.5) ? 12 : crowded(l, q, 14, 8) ? 3 : 0), 0) + Math.min(l.w, l.d) * (id === "roastery" ? 0.1 : 0.5) + (l.face === 0 ? 0.4 : 0) - Math.hypot(l.x - start[0], l.z - start[1]) * 0.055 + (id === "roastery" ? -1.5 : 1) * l.prime;
       if (s > bs) { bs = s; best = l; }
     }
     if (best) { best.site = id; best.play = false; sites[id] = best; used.push(best); }
@@ -471,14 +470,16 @@ export function generate(spec: CitySpec): CityPlan {
     if (!best) break;
     best.ground = "plaza"; best.pattern = "plaza"; arena(best.x, best.z, best.w - 0.3, best.d - 0.3, best.district);
   }
-  // The airline came later still: after the stadiums, so that everything that was there stays where it was.
-  used.push(...arenas); settle("air", ["residential", "university", "business", "shopping", "old_town"], 1.6); used.length = 0;
+  // Everything stands. Outside the city comes the land with the airport.
+  const boatLanes: Vec[][] = (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ));
+  const outer = addOutskirts({ city: spec.city, seed: spec.seed, w: W, h: H, edge: EDGE - 0.4, blocks, areas, roads, bridges, lots, props: clean, boatLanes, shore });
+  sites.air = outer.air; sites.airport = outer.airport;
   const ground = [...areas].sort((a, b) => a.lift - b.lift);
   return {
     city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts,
-    boatLanes: (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ)), shore, hasWater,
+    boatLanes, shore: outer.shore, bounds: outer.bounds, hasWater,
     groundAt: (x, z) => {
-      if (shore(x, z) < 0) return "water";
+      if (outer.shore(x, z) < 0) return "water";
       for (let i = ground.length - 1; i >= 0; i--) if (inside(x, z, ground[i]!.poly)) return ground[i]!.ground;
       for (const b of blocks) if (Math.abs(b.x - x) < b.w / 2 && Math.abs(b.z - z) < b.d / 2) return b.ground;
       return "asphalt";

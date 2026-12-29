@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, AIRLINES, AIRPORTS, AIR_MIN_VALUE, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportWeek, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
+  ACCOUNTS, AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportWeek, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
   routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState,
 } from "../src/index";
 
@@ -77,7 +77,7 @@ describe("an airline", () => {
     const about: Record<string, string> = { union: "crew", fault: "merlin", snow: "madrid", baby: r.id, places: "madrid", film: "film", video: "video", trader: "fuel", night: "madrid" };
     let seen = 0;
     for (const kind of kinds) for (const pick of [0, 1, 2]) {
-      const t = structuredClone(s); if (kind === "night") t.air!.airports.madrid = { since: s.week, paid: 1, worn: 0, level: 0, fee: "fair", history: [] };
+      const t = structuredClone(s); if (kind === "night") t.air!.airports.madrid = { since: s.week, paid: 1, worn: 0, halls: 0, runways: 0, fee: "fair", history: [] };
       if (kind === "video") t.air!.routes[0]!.last!.full = 0.95;
       t.air!.ask = { kind, week: t.week, until: t.week + 4, id: about[kind] }; if (!airMoment(t)) continue;
       const x = act(t, { type: "answerAir", pick }); expect(sum(x.state), `${kind} ${pick}`).toBe(0); expect(x.state.air!.ask, `${kind} ${pick}`).toBeUndefined(); seen++;
@@ -120,11 +120,17 @@ describe("airports", () => {
     const never = only(s, 5); expect(never.air!.auction).toBeUndefined(); expect(never.air!.taken[city]).toBeTruthy();
   });
   it("can't be bought with money you don't have", () => { const s = forSale(1_200_000_000_00); const r = act(s, { type: "bidAirport", step: 0 }); expect(r.warnings.length).toBe(1); expect(r.state.air!.auction!.log).toEqual([]); });
-  it("earn every week, grow with a terminal and shops, and can be sold", () => {
+  it("earn every week, grow with halls, runways, a tower, a train and shops, and can be sold", () => {
     let s = forSale(); const city = s.air!.auction!.city; while (s.air!.auction) s = ok(s, { type: "bidAirport", step: 1 });
     const a = airportWeek(s, city); expect(a).toBeGreaterThan(0); expect(airportWorth(s, city)).toBeGreaterThan(a * 52 * 8); expect(airGuests(s, city)).toBeGreaterThan(1); expect(airGuests(s, "osaka")).toBe(1);
-    s = ok(s, { type: "openAirShops", city }); expect(no(s, { type: "buildTerminal", city })).toBeTruthy(); s = calm(only(calm(s), 60)); expect(s.air!.airports[city]!.shops).toBe(true); expect(sum(s)).toBe(0);
-    s = ok(s, { type: "buildTerminal", city }); s = only(s, 130); expect(s.air!.airports[city]!.level).toBe(1);
+    const free = s.air!.free[city] ?? 0;
+    for (const what of ["shops", "hall", "tower", "runway", "train"] as const) {
+      const had = airHas(s.air!.airports[city]!, what); if (had >= airMax(city, what)) continue;
+      const plan = airWorks(s, city).find((x) => x.what === what)!, cash = groupMoney(s); expect(plan.cost).toBeGreaterThan(0);
+      s = ok(s, { type: "growAirport", city, what }); expect(cash - groupMoney(s)).toBe(plan.cost); expect(no(s, { type: "growAirport", city, what: "hall" })).toBeTruthy();
+      s = calm(only(calm(s), AIR_WORKS[what].weeks)); expect(airHas(s.air!.airports[city]!, what), what).toBe(had + 1); expect(s.air!.airports[city]!.works).toBeUndefined(); expect(sum(s)).toBe(0);
+    }
+    expect(s.air!.free[city]!).toBeGreaterThan(free); expect(airportWeek(s, city)).toBeGreaterThan(a); expect(no(s, { type: "growAirport", city, what: "tower" })).toBeTruthy();
     const before = groupMoney(s); s = ok(s, { type: "sellAirport", city }); expect(groupMoney(s)).toBeGreaterThan(before); expect(s.air!.airports[city]).toBeUndefined();
   });
 });

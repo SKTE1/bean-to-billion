@@ -1,5 +1,5 @@
 import { Mesh, PCFShadowMap, PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer, type BufferGeometry, type MeshLambertMaterial } from "three";
-import { uv, xz, type CityPlan, type LandmarkId, type Lot } from "@b2b/plan";
+import { AIRFIELDS, uv, xz, type Bounds, type CityPlan, type LandmarkId, type Lot } from "@b2b/plan";
 import { filler, CURB } from "./buildings";
 import { COS, IsoCamera, PX, SIN } from "./camera";
 import { bridgeMesh } from "./bridges";
@@ -10,6 +10,7 @@ import { Lights, type Theme } from "./lights";
 import { cityMaterial, makeUniforms, waterMaterial, type CityUniforms } from "./material";
 import { MeshBuilder } from "./mesh";
 import { drawModel, type ModelId } from "./models";
+import { readLook } from "./models/airport";
 import { monument } from "./monuments";
 import { prop } from "./props";
 import { STYLES } from "./styles";
@@ -36,6 +37,7 @@ export interface Picked { kind: "object" | "landmark"; id: string }
 interface Chunk { tile: GroundTile; ground?: Mesh; city?: Mesh; dirty: boolean; lots: Lot[]; plan: CityPlan }
 
 const TILE_U = 20, TILE_V = 26;
+const at3 = (b: Bounds): [number, number, number] => { const [x, z] = xz(b.u, b.v); return [x, 0, z]; };
 /** Zoomed out further than this, small parts are hidden; closer than the second, everything shows. */
 const FAR_ZOOM = 0.66, CLOSE_ZOOM = 1.15;
 
@@ -121,17 +123,17 @@ export class CityRenderer {
     this.clear();
     this.plan = plan;
     const st = STYLES[plan.city];
-    this.look(); this.u.uHalf.value.set(plan.w / 2, plan.h / 2);
+    this.look(); const m0 = plan.bounds; this.u.uBounds.value.set(m0.u, m0.v, m0.w / 2, m0.h / 2);
     const gm = groundMap(plan);
     this.u.uGround.value.dispose(); this.u.uGround.value = gm.texture; this.u.uGroundRect.value.copy(gm.rect);
     this.sea.visible = plan.hasWater;
-    this.sea.geometry.dispose(); this.sea.geometry = new PlaneGeometry(plan.w + 14, plan.h + 14).rotateX(-Math.PI / 2).rotateY(Math.PI / 4);
-    this.view.setBounds(plan.w, plan.h);
+    this.sea.geometry.dispose(); this.sea.geometry = new PlaneGeometry(m0.w + 14, m0.h + 14).rotateX(-Math.PI / 2).rotateY(Math.PI / 4).translate(...at3(m0));
+    this.view.setBounds(m0);
     const s = at ?? { u: uv(plan.start[0], plan.start[1])[0], v: uv(plan.start[0], plan.start[1])[1] };
     this.view.moveTo(s.u, s.v, s.zoom ?? 1);
-    const nu = Math.ceil((plan.w + 6) / TILE_U), nv = Math.ceil((plan.h + 6) / TILE_V), lw = (plan.w + 6) / nu, lh = (plan.h + 6) / nv;
+    const nu = Math.ceil((m0.w + 6) / TILE_U), nv = Math.ceil((m0.h + 6) / TILE_V), lw = (m0.w + 6) / nu, lh = (m0.h + 6) / nv, tu = m0.u - m0.w / 2 - 3, tv = m0.v - m0.h / 2 - 3;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const tile = { u0: -plan.w / 2 - 3 + i * lw, v0: -plan.h / 2 - 3 + j * lh, u1: -plan.w / 2 - 3 + (i + 1) * lw, v1: -plan.h / 2 - 3 + (j + 1) * lh };
+      const tile = { u0: tu + i * lw, v0: tv + j * lh, u1: tu + (i + 1) * lw, v1: tv + (j + 1) * lh };
       this.chunks.push({ tile, dirty: true, plan, lots: plan.lots.filter((l) => this.inTile(tile, l.x, l.z)) });
     }
     const b = new MeshBuilder(); b.cull = true; for (const g of plan.bridges) bridgeMesh(b, plan, st, g); this.addExtra(b);
@@ -147,7 +149,7 @@ export class CityRenderer {
       if (performance.now() - t0 > 14) { this.dirty = true; await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
     }
     if (job !== this.building) return;
-    this.traffic = new Traffic(plan, st, this.mat, this.scene);
+    this.traffic = new Traffic(plan, st, this.mat, this.scene); this.flights();
     this.shadowAt[0] = 1e9; this.dirty = true;
   }
 
@@ -188,7 +190,7 @@ export class CityRenderer {
         const w = l.face % 2 ? l.d : l.w, d = l.face % 2 ? l.w : l.d;
         b.top = 0;
         if (o) drawModel(b, o.model, { w, d, seed: l.seed, style: st, floors: o.floors, look: o.look, accent: o.accent, progress: o.progress });
-        else drawModel(b, l.site ?? "stadium", { w, d, seed: l.seed, style: st });
+        else drawModel(b, l.site ?? "stadium", { w, d, seed: l.seed, style: st, ...(l.site === "airport" ? { look: this.plan!.city } : {}) });
         this.tops.set(o ? o.id : l.site ?? l.id, b.top);
         b.pop();
       } else filler(b, l, st);
@@ -216,6 +218,13 @@ export class CityRenderer {
     this.byLot = next; this.objects = new Map(list.map((o) => [o.id, o]));
     for (const c of this.chunks) if (!c.dirty && c.lots.some((l) => changed.has(l.id))) this.build(c);
     if (changed.size) { this.shadowAt[0] = 1e9; this.dirty = true; }
+    if (this.plan && changed.has(this.plan.sites.airport.id)) this.flights();
+  }
+
+  /** Who flies from the airport: a few others, and you as soon as you have an airline. */
+  private flights(): void {
+    const o = this.plan && this.byLot.get(this.plan.sites.airport.id), l = readLook(o?.look, this.plan?.city);
+    this.traffic?.setFlights([o?.accent ?? "#6b7a8f", "#c2556b", ...(l.own && o?.accent ? [o.accent] : ["#3a4fa3"])], AIRFIELDS[l.city].strips.slice(0, l.runways));
   }
 
   /** What is under a tap: a game object or a monument (hits its whole height). */

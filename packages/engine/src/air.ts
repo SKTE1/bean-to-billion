@@ -326,7 +326,7 @@ export function runAir(s: GameState, say: Say): Pnl {
   if (!a || !e || e.bankrupt) return pnl;
   const rng = Rng.fromSeed(s.seed, `air:${s.week}`);
   tickFuel(s, a, say);
-  for (const c of Object.keys(AIRPORTS) as CityId[]) { const f = AIRPORTS[c].frees; if (rng.chance(0.5)) a.free[c] = Math.min(f * 9, (a.free[c] ?? 0) + rng.range(0.4, 1.6) * f * (ownAirport(s, c) ? 1.5 + 0.5 * a.airports[c]!.level : 1)); }
+  for (const c of Object.keys(AIRPORTS) as CityId[]) { const f = AIRPORTS[c].frees; if (rng.chance(0.5)) a.free[c] = Math.max(a.free[c] ?? 0, Math.min(f * 9, (a.free[c] ?? 0) + rng.range(0.4, 1.6) * f * (ownAirport(s, c) ? 0.9 + 0.6 * a.airports[c]!.runways + (a.airports[c]!.tower ? 0.3 : 0) : 1))); }
   const came = a.planes.filter((p) => p.since === s.week && p.how === "new");
   for (const type of new Set(came.map((p) => p.type))) { const n = came.filter((p) => p.type === type).length; say(`✈️ ${n === 1 ? `A new ${PLANES[type].name} lands` : `${n} new ${PLANES[type].name}s land`} at ${e.name}.`, "good"); }
   if (a.strike !== undefined && a.strike <= s.week) { delete a.strike; say(`🛫 The strike is over: ${e.name} flies again.`, "good"); }

@@ -35,17 +35,17 @@ export const LIVERIES: { id: string; a: string; b: string }[] = [
 ];
 
 /** Where the airport lies, how much it draws, how many people pass there in a year (millions) and what the right to one more take-off a week costs (dollars). */
-export const AIRPORTS: Record<CityId, { at: [lat: number, lon: number]; pull: number; pax: number; slot: number; /** Free places a week, on average. */ frees: number }> = {
-  lisbon: { at: [38.7, -9.1], pull: 0.72, pax: 33, slot: 0.35e6, frees: 7 },
-  madrid: { at: [40.4, -3.7], pull: 0.95, pax: 58, slot: 0.45e6, frees: 8 },
-  brussels: { at: [50.8, 4.4], pull: 0.68, pax: 25, slot: 0.4e6, frees: 7 },
-  osaka: { at: [34.7, 135.5], pull: 0.95, pax: 31, slot: 0.6e6, frees: 6 },
-  dubai: { at: [25.2, 55.3], pull: 1.25, pax: 86, slot: 0.6e6, frees: 8 },
-  paris: { at: [48.9, 2.4], pull: 1.25, pax: 70, slot: 0.9e6, frees: 5 },
-  sydney: { at: [-33.9, 151.2], pull: 0.9, pax: 41, slot: 0.6e6, frees: 5 },
-  london: { at: [51.5, -0.1], pull: 1.5, pax: 81, slot: 1.6e6, frees: 3 },
-  los_angeles: { at: [34, -118.2], pull: 1.2, pax: 76, slot: 0.9e6, frees: 5 },
-  new_york: { at: [40.7, -74], pull: 1.5, pax: 63, slot: 1.3e6, frees: 4 },
+export const AIRPORTS: Record<CityId, { at: [lat: number, lon: number]; pull: number; /** Millions of passengers a year. */ pax: number; /** What one of them brings, against an ordinary airport: long flights and big spenders. */ rich: number; slot: number; /** Free places a week, on average. */ frees: number }> = {
+  lisbon: { at: [38.7, -9.1], pull: 0.72, pax: 33, rich: 0.95, slot: 0.35e6, frees: 7 },
+  madrid: { at: [40.4, -3.7], pull: 0.95, pax: 58, rich: 1, slot: 0.45e6, frees: 8 },
+  brussels: { at: [50.8, 4.4], pull: 0.68, pax: 25, rich: 0.92, slot: 0.4e6, frees: 7 },
+  osaka: { at: [34.7, 135.5], pull: 0.95, pax: 31, rich: 1, slot: 0.6e6, frees: 6 },
+  dubai: { at: [25.2, 55.3], pull: 1.25, pax: 86, rich: 1.2, slot: 0.6e6, frees: 8 },
+  paris: { at: [48.9, 2.4], pull: 1.25, pax: 70, rich: 1.2, slot: 0.9e6, frees: 5 },
+  sydney: { at: [-33.9, 151.2], pull: 0.9, pax: 41, rich: 1.05, slot: 0.6e6, frees: 5 },
+  london: { at: [51.5, -0.1], pull: 1.5, pax: 81, rich: 1.32, slot: 1.6e6, frees: 3 },
+  los_angeles: { at: [34, -118.2], pull: 1.2, pax: 76, rich: 1.15, slot: 0.9e6, frees: 5 },
+  new_york: { at: [40.7, -74], pull: 1.5, pax: 63, rich: 1.32, slot: 1.3e6, frees: 4 },
 };
 
 /** The others in the air, from the biggest down: passengers a week. All made up. */
@@ -86,7 +86,10 @@ export function airGuests(s: Pick<GameState, "air">, city: CityId): number {
   const a = s.air;
   if (!a) return 1;
   const flown = a.routes.reduce((x, r) => x + (r.a === city || r.b === city ? (r.last?.pax ?? 0) / 2 : 0), 0), full = 26_000 * AIRPORTS[city].pull;
-  return 1 + 0.07 * (1 - Math.exp((-1.6 * flown) / full)) + (a.airports[city] ? 0.02 + 0.01 * a.airports[city]!.level : 0);
+  return 1 + 0.07 * (1 - Math.exp((-1.6 * flown) / full)) + (a.airports[city] ? airportPull(a.airports[city]!) : 0);
 }
+
+/** What an airport of your own adds to the visitors of its city. */
+export const airportPull = (p: { halls: number; runways: number; train?: true }): number => 0.008 + 0.007 * p.halls + 0.005 * p.runways + (p.train ? 0.01 : 0);
 
 export const money = (x: number): Cents => Math.round(x * 100);

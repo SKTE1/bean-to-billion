@@ -339,7 +339,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     for (const x of first.values()) add(x.week, "plane", x.n === 1 ? `A new ${PLANES[x.type].name} arrives` : `${x.n} new ${PLANES[x.type].name}s arrive`, "Straight from the factory", link);
     if (A.auction) add(A.auction.opens > w ? A.auction.opens : A.auction.until - 1, "gavel", A.auction.opens > w ? `The bidding for ${airportName(A.auction.city)} starts` : `Last week to bid for ${airportName(A.auction.city)}`, "Who bids the most gets it", { needsYou: A.auction.opens <= w, link: { kind: "airport", city: A.auction.city } });
     if (A.fixed) add(A.fixed.until, "fire", "Your fixed fuel price ends", "From then on you pay the price of the day.", link);
-    for (const [city, p] of Object.entries(A.airports) as [CityId, Airport][]) if (p.works) add(done(p.works.weeksLeft), "crane", p.works.what === "terminal" ? `The new terminal in ${CITIES[city].name} opens` : `Your cafés open at ${airportName(city)}`, "At your own airport", { link: { kind: "airport", city } });
+    for (const [city, p] of Object.entries(A.airports) as [CityId, Airport][]) if (p.works) add(done(p.works.weeksLeft), "crane", `${{ hall: "New hall", runway: "New runway", tower: "New tower", shops: "Your cafés", train: "The train" }[p.works.what]} at ${airportName(city)} ready`, "At your own airport", { link: { kind: "airport", city } });
   }
   if (aq) add(aq.until, "plane", aq.title, "Last week to decide", { needsYou: true, link: { kind: "air" } });
   const sq = storeMoment(s), lq = labMoment(s);

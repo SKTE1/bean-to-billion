@@ -1,9 +1,10 @@
 import { DynamicDrawUsage, InstancedMesh, type Material, type Scene } from "three";
-import { Rand, type CityPlan, type Vec } from "@b2b/plan";
+import { Rand, type AirStrip, type CityPlan, type Vec } from "@b2b/plan";
 import { CURB } from "./buildings";
 import { deckOf } from "./bridges";
 import { lighten, MeshBuilder } from "./mesh";
 import { car, hullShape } from "./props";
+import { jet } from "./models/air";
 import { WATER_Y } from "./shore";
 import { along, drivable, streetsOf, type Way } from "./streets";
 import type { CityStyle, VehicleKind } from "./styles/types";
@@ -61,6 +62,8 @@ function boat(b: MeshBuilder, kind: number, st: CityStyle): void {
   b.paint("#fff1c4", "plain").glow(1).box(0, kind === 1 ? 0.5 : 0.2, 0.36, 0.05, 0.05, 0.05, { foot: 0 });
 }
 
+/** A plane that starts or lands: it rolls over the runway, and climbs away over the map (or comes in from there). */
+interface Flight extends Mover { x: number; z: number; /** Along the runway: +x, or towards the viewer. */ dx: number; dz: number; length: number; /** Seconds of one round, and where in it this one starts. */ round: number; from: number; lands: boolean }
 interface Mover { mesh: InstancedMesh; slot: number }
 /** The part of the map on screen, in screen axes: middle and half size. */
 export interface Window { u: number; v: number; hu: number; hv: number }
@@ -86,12 +89,14 @@ export class Traffic {
   private readonly walkers: Walker[] = [];
   private readonly boats: Walker[] = [];
   private readonly meshes: InstancedMesh[] = [];
+  private flights: Flight[] = [];
+  private hangar: InstancedMesh[] = [];
   private readonly r: Rand;
   private view: Window = { u: 0, v: 0, hu: 0, hv: 0 };
   private readonly p = new Float64Array(5);
   private readonly q = new Float64Array(5);
 
-  constructor(private readonly plan: CityPlan, st: CityStyle, mat: Material, private readonly scene: Scene) {
+  constructor(private readonly plan: CityPlan, st: CityStyle, private readonly mat: Material, private readonly scene: Scene) {
     const net = streetsOf(plan), good = drivable(plan), r = (this.r = new Rand(plan.lots.length * 7 + 11)), hand = LEFT.has(plan.city) ? -1 : 1;
     this.busy = new Uint8Array(net.crossings.length);
     this.nodes = net.crossings.map(() => []);
@@ -99,7 +104,7 @@ export class Traffic {
       if (!good[i]) { this.lanes.push(null); continue; }
       const from = dir > 0 ? way.from : way.to;
       if (from >= 0) this.nodes[from]!.push(this.lanes.length);
-      this.lanes.push({ way, dir, start: dir > 0 ? way.a : way.len - way.b, end: dir > 0 ? way.b : way.len - way.a, node: dir > 0 ? way.to : way.from, cars: [], side: (way.green ? (way.green + way.width / 2) / 2 : way.width * 0.23) * hand, y: way.kind === "boulevard" || way.kind === "tram" ? HIGH : LOW });
+      this.lanes.push({ way, dir, start: dir > 0 ? way.a : way.len - way.b, end: dir > 0 ? way.b : way.len - way.a, node: dir > 0 ? way.to : way.from, cars: [], side: (way.green ? (way.green + way.width / 2) / 2 : way.width * 0.23) * hand, y: way.kind === "boulevard" || way.kind === "tram" || way.kind === "motorway" ? HIGH : LOW });
     } });
     // Vehicles.
     const fleet = st.vehicles?.length ? st.vehicles : FLEET, total = fleet.reduce((a, f) => a + f.weight, 0), rows: Car[][] = fleet.map(() => []);
@@ -142,6 +147,28 @@ export class Traffic {
     this.step(0, 0, { u: 0, v: 0, hu: 0, hv: 0 });
   }
 
+  /** Planes over the airport: `colors` = one for every kind that flies, `strips` = its runways. */
+  setFlights(colors: readonly string[], strips: readonly AirStrip[]): void {
+    for (const m of this.hangar) { this.scene.remove(m); m.geometry.dispose(); m.dispose(); this.meshes.splice(this.meshes.indexOf(m), 1); }
+    this.flights = []; this.hangar = [];
+    const at = this.plan.sites.airport, round = 26, all: Flight[] = [];
+    // One lands and one starts on every runway, never at the same moment.
+    strips.forEach((q, i) => { for (const lands of [false, true]) all.push({ mesh: null as never, slot: 0, x: at.x + q.x, z: at.z + q.z, dx: q.side ? 0 : 1, dz: q.side ? 1 : 0, length: q.length, round, from: (i * 7.3 + (lands ? 0 : 13)) % round, lands }); });
+    colors.forEach((c, k) => { const rows = all.filter((_, i) => i % colors.length === k), had = this.meshes.length; this.make(rows, this.mat, (b) => jet(b, 0, 0, 0, 0.72, c, -Math.PI / 2, false)); this.hangar.push(...this.meshes.slice(had)); });
+    this.flights = all;
+  }
+  private fly(time: number): void {
+    for (const f of this.flights) {
+      const L = f.length;
+      const t = ((time + f.from) % f.round) / f.round, run = f.lands ? 1 - t / 0.5 : t / 0.5;
+      if (run < 0 || run > 1) continue;
+      // `run` = 0 stands still at one end; it speeds up, leaves the ground at a third and climbs away. Landing is the same backwards.
+      const way = run * run * 46, s = -L / 2 + 1 + way, up = Math.max(0, way - L * 0.62), y = CURB + 0.05 + up * up * 0.011, slope = Math.min(0.34, up * 0.022);
+      const m = f.lands ? -s : s, tilt = f.lands ? -slope * 0.5 : slope, k = Math.max(0.001, Math.min(1, run / 0.08, (1 - run) / 0.06));
+      this.put(f, f.x + f.dx * m, y, f.z + f.dz * m, f.dx, tilt, f.dz, k, 9);
+    }
+  }
+
   private make(rows: Mover[], mat: Material, draw: (b: MeshBuilder) => void): void {
     if (!rows.length) return;
     const b = new MeshBuilder(); b.seed = 200; draw(b);
@@ -152,9 +179,9 @@ export class Traffic {
   }
 
   /** Write place and direction into the next free instance when it is on screen; `k` = size. */
-  private put(o: Mover, x: number, y: number, z: number, dx: number, dy: number, dz: number, k: number): void {
+  private put(o: Mover, x: number, y: number, z: number, dx: number, dy: number, dz: number, k: number, high = 0): void {
     const w = this.view;
-    if (k < 0.01 || Math.abs((x - z) * Math.SQRT1_2 - w.u) > w.hu + 1.2 || Math.abs((x + z) * Math.SQRT1_2 - w.v) > w.hv + 2.5) return;
+    if (k < 0.01 || Math.abs((x - z) * Math.SQRT1_2 - w.u) > w.hu + 1.2 || Math.abs((x + z) * Math.SQRT1_2 - w.v) > w.hv + 2.5 + high * 1.4) return;
     const a = o.mesh.instanceMatrix.array, i = o.mesh.count++ * 16;
     a[i] = dz * k; a[i + 1] = 0; a[i + 2] = -dx * k; a[i + 3] = 0;
     a[i + 4] = 0; a[i + 5] = k; a[i + 6] = 0; a[i + 7] = 0;
@@ -244,6 +271,7 @@ export class Traffic {
     }
     if (folk) this.walk(this.walkers, dt, time);
     this.walk(this.boats, dt, time);
+    this.fly(time);
     for (const m of this.meshes) { m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; } }
   }
 

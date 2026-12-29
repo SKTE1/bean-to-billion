@@ -16,7 +16,7 @@ const grids = new WeakMap<CityPlan, ShoreGrid>(), lines = new WeakMap<CityPlan, 
 export function shoreGrid(plan: CityPlan): ShoreGrid {
   let g = grids.get(plan);
   if (g) return g;
-  const step = 0.6, u0 = -plan.w / 2 - MAP_MARGIN, v0 = -plan.h / 2 - MAP_MARGIN, nu = Math.ceil((-2 * u0) / step) + 1, nv = Math.ceil((-2 * v0) / step) + 1;
+  const step = 0.6, m = plan.bounds, u0 = m.u - m.w / 2 - MAP_MARGIN, v0 = m.v - m.h / 2 - MAP_MARGIN, nu = Math.ceil((m.w + 2 * MAP_MARGIN) / step) + 1, nv = Math.ceil((m.h + 2 * MAP_MARGIN) / step) + 1;
   const d = new Float32Array(nu * nv).fill(99);
   grids.set(plan, (g = { step, nu, nv, u0, v0, d }));
   if (!plan.hasWater) return g;

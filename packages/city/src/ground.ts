@@ -1,5 +1,5 @@
 import { polyBox, uv, xz, type CityPlan, type GroundKind, type Vec } from "@b2b/plan";
-import { darken, lighten, type MeshBuilder } from "./mesh";
+import { darken, lighten, mix, type MeshBuilder, type Rgb } from "./mesh";
 import type { LayerName } from "./layers";
 import type { CityStyle } from "./styles";
 import { CURB } from "./buildings";
@@ -8,7 +8,7 @@ import { along, piece, streetsOf } from "./streets";
 export { WATER_Y } from "./shore";
 
 /** Colour and tile of every kind of ground. */
-export function groundPaint(st: CityStyle, k: GroundKind): { color: string; layer: LayerName } {
+export function groundPaint(st: CityStyle, k: GroundKind): { color: string | Rgb; layer: LayerName } {
   const g = st.ground;
   switch (k) {
     case "asphalt": return { color: g.asphalt, layer: "asphalt" };
@@ -20,6 +20,7 @@ export function groundPaint(st: CityStyle, k: GroundKind): { color: string; laye
     case "forest": return { color: g.forest, layer: "grass" };
     case "sand": return { color: g.sand, layer: "sand" };
     case "dirt": return { color: g.dirt, layer: "gravel" };
+    case "crop": return { color: mix(g.sand, "#d9b24a", 0.55), layer: "grass" };
     case "wood": return { color: "#c79e72", layer: "wood" };
     case "dock": return { color: g.dock, layer: "paving" };
     case "court": return { color: "#d98d66", layer: "plain" };
@@ -66,6 +67,15 @@ export function groundChunk(b: MeshBuilder, plan: CityPlan, st: CityStyle, t: Gr
     const g = groundPaint(st, a.ground), edge = a.ground === "sand" || a.ground === "forest" ? g.color : st.ground.quay;
     b.paint(edge, "plain").prism(a.poly, 0, a.lift, { foot: 0.1, top: g });
   }
+  // The rows on a field.
+  b.detail("near");
+  for (const a of plan.areas) if (a.ground === "crop") {
+    const q = polyBox(a.poly);
+    if (!mine((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2)) continue;
+    b.paint(darken(groundPaint(st, "crop").color, 0.12), "grass");
+    for (let z = q.z0 + 0.3; z < q.z1 - 0.1; z += 0.42) ribbon(b, [[q.x0 + 0.12, z], [q.x1 - 0.12, z]], 0.13, a.lift + 0.012);
+  }
+  b.detail("auto");
   // Markings.
   for (const r of plan.roads) {
     if (r.kind === "path") {
@@ -73,11 +83,11 @@ export function groundChunk(b: MeshBuilder, plan: CityPlan, st: CityStyle, t: Gr
       if (mine(m[0], m[1])) { b.paint(lighten(st.ground.dirt, 0.3), "gravel"); ribbon(b, r.pts, r.width, 0.105); }
       continue;
     }
-    if (r.kind === "boulevard" || r.kind === "promenade" || r.kind === "tram") {
+    if (r.kind === "boulevard" || r.kind === "promenade" || r.kind === "tram" || r.kind === "motorway") {
       const m = r.pts[r.pts.length >> 1]!;
       if (!mine(m[0], m[1])) continue;
       const w = r.width;
-      b.paint(st.ground.paving, "paving"); ribbon(b, r.pts, w + 0.75, CURB + 0.016);
+      b.paint(st.ground.paving, "paving"); ribbon(b, r.pts, w + (r.kind === "motorway" ? 0.3 : 0.75), CURB + 0.016);
       if (r.kind === "promenade") continue;
       b.paint(asphalt.color, asphalt.layer); ribbon(b, r.pts, w, CURB + 0.024);
     }
@@ -96,7 +106,7 @@ export function groundChunk(b: MeshBuilder, plan: CityPlan, st: CityStyle, t: Gr
 
 /** Lane lines between the crossings, and crosswalks where streets meet. */
 function markings(b: MeshBuilder, plan: CityPlan, st: CityStyle, mine: (x: number, z: number) => boolean): void {
-  const { ways, crossings } = streetsOf(plan), p = [0, 0, 0, 0], high = (k: string) => k === "boulevard" || k === "tram";
+  const { ways, crossings } = streetsOf(plan), p = [0, 0, 0, 0], high = (k: string) => k === "boulevard" || k === "tram" || k === "motorway";
   for (const w of ways) {
     if (w.kind === "bridge") continue;
     const main = w.kind !== "street";
