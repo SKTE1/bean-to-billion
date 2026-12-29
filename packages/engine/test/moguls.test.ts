@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   migrateState,
-  ACCOUNTS, CLUB_TAX, DUEL, RIVALS_FROM, applyInstant, battleOf, challenger, chest, clubAsk, clubs, groupMoney, inboxItems, movesFor, netWorth, newGame, post, publicShares, resolveWeek, richList, rivals, sameLeague, theirPart,
+  ACCOUNTS, CLUB_TAX, DUEL, RIVALS_FROM, applyInstant, battleOf, challenger, chest, clubAsk, clubs, groupMoney, inboxItems, movesFor, netWorth, newGame, post, publicShares, resolveWeek, richList, rivals, sameLeague, chiefs, signingFee, theirPart,
   type Battle, type Club, type Decision, type ExecRole, type Executive, type GameState, type Mogul,
 } from "../src";
 
@@ -27,6 +27,7 @@ function listed(s: GameState): GameState {
   s.ownListing = { price: Math.round(5_000_000_000_00 / co.sharesOutstanding), sentiment: 0, ticker: "BEAN", history: [], reportsAt: 5, listedWeek: 0, expectedQ: 0, lastQ: 0 } as never;
   return s;
 }
+const myClub = (s: GameState): Club => clubs(s).find((c) => c.since !== undefined)!;
 const free = (s: GameState): Club => clubs(s).find((c) => c.since === undefined && c.city === "madrid" && !sameLeague(s, c))!;
 const fight = (s: GameState, b: Partial<Battle> & Pick<Battle, "kind">): Mogul => { const m = rivals(s)[0]!; m.battle = { week: s.week, until: s.week + 4, round: 0, amount: 10_000_000_00, ...b }; m.purse = m.worth; return m; };
 const answer = (s: GameState, pick: number) => act(s, { type: "answerRival", rivalId: rivals(s)[0]!.id, pick });
@@ -117,6 +118,18 @@ describe("your rivals", () => {
     // Every share on the exchange bought back: with a rival in it, the company is still listed.
     const none = act(t, { type: "buyBackOwn", shares: publicShares(t) }); expect(publicShares(none)).toBe(0); expect(none.ownListing).toBeDefined();
     const u = weeks(t, 60), told = u.moguls!.list[0]!; expect(told.last.some((l) => l.text.includes("quarter"))).toBe(true); expect(theirPart(u, told)).toBe(0); expect(all(u)).toBe(u.entities[u.mainCompanyId]!.sharesOutstanding); expect(sum(u)).toBe(0);
+  });
+
+  it("bids for a chief in step with what they run, not with what you own", () => {
+    const s = rich(), M = 1_000_000_00, chair = { id: "ch", style: "winner", name: "Alex Chair", skill: 0.8, salaryWeek: 30_000_00, since: 0 }; myClub(s).chair = chair as never;
+    const of = (t: GameState, id: string) => chiefs(t).find((c) => c.id === id)!, worth = netWorth(s);
+    const cfo = signingFee(s, of(s, "x-cfo")), small = signingFee(s, of(s, "ch")); expect(cfo).toBeGreaterThan(5 * M); expect(cfo).toBeLessThan(worth * 0.0025); expect(small).toBeLessThan(cfo * 0.35);
+    // Forty times as rich: a chief costs a few times as much, not forty times, and the chair of the same small club nothing more.
+    const big = structuredClone(s); post(big.entities[big.mainCompanyId]!, [["cash", worth * 39], ["equity_capital", -worth * 39]]);
+    expect(signingFee(big, of(big, "x-cfo"))).toBeLessThan(cfo * 7); expect(signingFee(big, of(big, "x-cfo"))).toBeLessThan(150 * M); expect(signingFee(big, of(big, "ch"))).toBeLessThan(small * 1.5);
+    // A bid from before is brought back to what is fair.
+    const old = structuredClone(big); fight(old, { kind: "poach", who: "ch", amount: 600 * M, price: 540 * M, limit: 900 * M }); const b = rivals(migrateState(old))[0]!.battle!;
+    expect(b.amount!).toBeLessThan(20 * M); expect(b.price!).toBeLessThan(b.amount!); expect(b.limit!).toBeGreaterThan(b.amount!);
   });
 
   it("five wins: you choose a prize and they go; five for them: it starts again, and it hurts", () => {

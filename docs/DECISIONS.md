@@ -534,6 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.64.0: the money of real sport, and bids for chiefs in proportion
+
+- **Every competition has money of its own**, after real figures of 2024 and 2025: how much a normal club takes in, which part of that is tickets, television, sponsors and shirts, and how much richer a giant is than a small club. In England half comes from television, in Japan and the Gulf from sponsors, and in Portugal and Spain a few clubs have most of it. A ticket costs what follows from that, so stadiums stay the size they were.
+- **Prizes are the same for a big and a small club.** In a table every place pays; in competitions with play-offs only who gets there. The national cup is about the honour. The cups between countries pay in fixed amounts: for taking part, for every win in the group and for every round, and more for a country with a big television market. In Portugal the Champions Cup pays fourteen times what the title does, just for taking part.
+- **The players get 35% of all prize money**, as they do in real life. Without that every club in the Champions Cup was a money machine.
+- **What a buyer pays.** Half of the prize money counts in what a club is worth, and who sells a club that can play in Europe asks at least seven and a half years of what it can earn. Who is in the chair no longer changes the value: a buyer brings somebody of their own.
+- **Teams stay as strong as they were.** Wages, and what players cost, move along with what a club takes in. A club that is above the limit after the change gets 26 weeks without a fine.
+- **Saving on wages goes slowly.** The chair only swaps for somebody at most five points weaker, and stops for the month when the team would lose more than one point.
+- **A bid for a chief goes by who they are.** It went by what the whole group is worth, so a very rich player paid hundreds of millions for the chair of a small club. Now it is at least a year's pay, and more for who runs more: four times as big a company costs twice as much. The best of the largest group cost 60 to 100 million. Rivals only come for somebody who matters. A bid that was already running is brought back to this.
+
 ## v0.63.1: a chair who gets under the wage limit
 
 - **What was wrong.** A chair who runs the team only sold players when there were some to spare, and never one bought in the past year. A small squad full of stars therefore stayed above the limit for good, with a fine every week, whoever was chair.

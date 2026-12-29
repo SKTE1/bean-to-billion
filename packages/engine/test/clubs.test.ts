@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STADIUM_YEARS, STAR, WAGE_OVER, seatsPlan, wantsSeats, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, chairRuns, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
   mayReturn, migrateState, myClubs, needs, newGame, nextSeats, others, placeNow, playedOf, playersForSale, pointsOf, post, resolveWeek, roundsIn, runClubs, sameLeague, seasonWeek, sellPrice, settling, sportsValue, starsOf, strength, teamsIn, teamsOf, upFrom, valuation, wageRoom, wagesYear, yourRow,
-  toWin, wonLately,
+  BONUS, CUP_MONEY, OLD_MONEY, prizeFor, toWin, wonLately,
   type CityId, type Club, type Decision, type GameState,
 } from "../src/index";
 
@@ -204,6 +204,40 @@ describe("sports clubs", () => {
     const at = (city: string, place: number) => euroFor({ league: `football:${city}` }, place);
     expect([1, 4, 5, 6, 7].map((p) => at("madrid", p))).toEqual([1, 1, 2, 2, undefined]); expect([1, 2, 3, 4].map((p) => at("brussels", p))).toEqual([1, 2, 2, undefined]); expect([2, 3, 4, 5].map((p) => at("lisbon", p))).toEqual([1, 2, 2, undefined]);
     expect(euroFor({ league: "football:madrid:2" }, 1)).toBeUndefined(); expect(euroFor({ league: "basketball:us" }, 1)).toBeUndefined(); expect(upFrom({ league: "football:madrid:2" })).toBe(3); expect(upFrom({ league: "football:madrid" })).toBe(0); expect(downFrom({ league: "football:brussels" })).toBe(2);
+  });
+  it("has the money of the real world: prizes do not depend on how big a club is", () => {
+    const all = clubs(resolveWeek(start(), []).state), at = (league: string) => all.filter((c) => c.league === league), top = (league: string) => at(league).sort((a, b) => b.size - a.size)[0]!, M = 1_000_000_00;
+    for (const L of Object.values(LEAGUES)) { expect(L.pay.from.reduce((a, x) => a + x, 0)).toBeCloseTo(1, 5); expect(L.pay.first).toBeGreaterThan(0); expect(OLD_MONEY[L.id]).toBeGreaterThan(0); }
+    // In a table every place pays, and a better place never pays less. In the play-offs only who gets there.
+    for (const id of ["football:london", "football:lisbon", "football:brussels:2"]) { const L = { league: id }, x = Array.from({ length: teamsIn(L) }, (_, i) => prizeFor(L, i + 1)); for (let i = 1; i < x.length; i++) expect(x[i]!).toBeLessThan(x[i - 1]!); expect(x.at(-1)!).toBeGreaterThan(0); }
+    expect(prizeFor({ league: "gridiron:us" }, 1)).toBeGreaterThan(prizeFor({ league: "gridiron:us" }, 2)); expect(prizeFor({ league: "gridiron:us" }, 20)).toBe(0);
+    const [big, small] = [at("football:london")[0]!, at("football:london")[1]!]; expect(big.size).not.toBe(small.size); expect(toWin(big).league).toEqual(toWin(small).league);
+    // England pays its champion tens of millions, Portugal a few: there the Champions Cup is what makes a club rich.
+    expect(toWin(top("football:london")).league[0]!).toBeGreaterThan(50 * M);
+    const lisbon = { ...top("football:lisbon"), euro: 1 as const, season: undefined } as Club, w = toWin(lisbon); expect(w.league[0]!).toBeLessThan(5 * M); expect(w.cup).toBeLessThan(w.league[0]!); expect(w.euro!.start).toBeGreaterThan(w.league[0]! * 5); expect(w.euro!.most).toBeGreaterThan(100 * M);
+    expect(toWin({ ...lisbon, euro: 2 } as Club).euro!.most).toBeLessThan(w.euro!.most * 0.4); expect(CUP_MONEY.asia[0].start).toBeLessThan(CUP_MONEY.europe[1].start);
+    // Television in England, sponsors in Osaka.
+    const s = resolveWeek(start(), []).state, y = (league: string) => clubYear(s, { ...clubs(s).find((c) => c.league === league)!, size: 1 }); expect(y("football:london").tv).toBeGreaterThan(y("football:london").sponsors); expect(y("football:osaka").sponsors).toBeGreaterThan(y("football:osaka").tv * 2);
+  });
+  it("gives the players a part of the prize money", () => {
+    const run = () => { let s = own(started(), ID); const c = s.clubs![ID]!; c.euro = 1; delete c.season; for (const p of c.squad!) p.lvl = p.pot = 92; s = only(s, 52); return s.clubs![ID]!; }, c = run();
+    const euro = (c.prizes ?? []).filter((x) => x.what === "euro").reduce((a, x) => a + x.sum, 0); expect(euro).toBeGreaterThan(40_000_000_00); expect(BONUS).toBeLessThan(0.5);
+    // What a year brings counts it: with a cup between countries the limit for wages is higher, and so are the costs.
+    const s = own(started(), ID), club = s.clubs![ID]!, plain = clubYear(s, { ...club, euro: undefined }), rich = clubYear(s, { ...club, euro: 1 }); expect(rich.cap).toBeGreaterThan(plain.cap); expect(rich.bonus - plain.bonus).toBeCloseTo(BONUS * (rich.prizes - plain.prizes), 0);
+  });
+  it("brings a club of an older version to the new money: as strong, wages as heavy, and time to get under the limit", () => {
+    const s = own(started(), ID), old = structuredClone(s) as GameState & { schemaVersion: number }, c = old.clubs![ID]!, x = (LEAGUES[c.league]!.money * c.size ** (LEAGUES[c.league]!.pay.gap - 1)) / OLD_MONEY[c.league]!;
+    // The wages of before the change, and a team that costs far too much.
+    for (const p of c.squad!) p.wage = Math.round((p.wage * 1.6) / x); c.base = Math.round(c.base! / x); c.free = 0; old.schemaVersion = 48;
+    const up = migrateState(old), n = up.clubs![ID]!; expect(strength(up, n)).toBeCloseTo(strength(s, s.clubs![ID]!), 5); expect(n.base! / s.clubs![ID]!.base!).toBeCloseTo(1, 2);
+    expect(wagesYear(n) / wagesYear(s.clubs![ID]!)).toBeCloseTo(1.6, 1); expect(wageRoom(up, n).now).toBeGreaterThan(wageRoom(up, n).cap); expect(n.free!).toBeGreaterThan(up.week + 20); expect(up.news.at(-1)!.text).toContain("real world"); expect(sum(up)).toBe(0);
+  });
+  it("saves wages without ruining the team: a little a month", () => {
+    let s = chair(own(started(), ID), "winner"); s = act(s, { type: "setClub", clubId: ID, runs: true, purse: true, budget: "big" }).state; const c = () => s.clubs![ID]!; expect(chairRuns(c())).toBe(true);
+    const w = wageRoom(s, c()), k = (w.cap * 1.3) / w.now; for (const p of c().squad!) p.wage = Math.round(p.wage * k); c().free = 0;
+    const first = strength(s, c()); let last = first;
+    for (let m = 0; m < 8; m++) { s = only(s, 4); const now = strength(s, c()); expect(last - now).toBeLessThan(2.5); last = now; }
+    expect(wageRoom(s, c()).now / wageRoom(s, c()).cap).toBeLessThan(1.06); expect(last).toBeGreaterThan(first - 4);
   });
   it("has names of its own: every team once, and a kit for each", () => {
     const names = new Set<string>();

@@ -39,22 +39,23 @@ export const NORMAL = 62, STAR = 74, SETTLE = 12, MAX_SQUAD: Record<SportId, num
 export const STEEP = 0.092;
 const BILL = 0.55, BENCH = 6;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
-const money = (c: Pick<Club, "league">) => LEAGUES[c.league]!.money * 1e6;
+/** What players are paid follows what a club takes in: a giant pays more for the same player. */
+const money = (c: Pick<Club, "league" | "size">) => { const L = LEAGUES[c.league]!; return L.money * 1e6 * c.size ** (L.pay.gap - 1); };
 /** What players of a sport weigh together: the first team, and a cheaper bench. */
 const heads = (sport: SportId) => { const L = LINES[sport], first = L.reduce((a, l) => a + l.need, 0), all = L.reduce((a, l) => a + l.squad, 0); return first + (all - first) * Math.exp(-STEEP * BENCH); };
 /** What a whole squad costs a year in dollars when its first team is this good, and the other way round. */
-export const billFor = (c: Pick<Club, "league">, lvl: number): number => BILL * money(c) * Math.exp(STEEP * (lvl - NORMAL));
-export const levelFor = (c: Pick<Club, "league">, bill: number): number => NORMAL + Math.log(Math.max(bill, 1) / (BILL * money(c))) / STEEP;
+export const billFor = (c: Pick<Club, "league" | "size">, lvl: number): number => BILL * money(c) * Math.exp(STEEP * (lvl - NORMAL));
+export const levelFor = (c: Pick<Club, "league" | "size">, bill: number): number => NORMAL + Math.log(Math.max(bill, 1) / (BILL * money(c))) / STEEP;
 /** What a player of this quality is paid a week here. */
-export const wageOf = (c: Pick<Club, "league" | "sport">, lvl: number): Cents => Math.round(cents((BILL * money(c) * Math.exp(STEEP * (lvl - NORMAL))) / heads(c.sport) / 52) / 100_00) * 100_00;
+export const wageOf = (c: Pick<Club, "league" | "sport" | "size">, lvl: number): Cents => Math.round(cents((BILL * money(c) * Math.exp(STEEP * (lvl - NORMAL))) / heads(c.sport) / 52) / 100_00) * 100_00;
 export const rating = (c: Pick<Club, "league">, lvl: number): number => Math.min(97, Math.round(lvl + LEAGUES[c.league]!.norm - NORMAL));
 const YEARS = (age: number) => (age <= 21 ? 1.7 : age <= 24 ? 1.55 : age <= 27 ? 1.3 : age <= 29 ? 0.95 : age <= 31 ? 0.6 : age <= 33 ? 0.28 : 0.05);
 /** What another club pays: years of wages, more for who is young and still gets better. */
-export const priceOf = (c: Pick<Club, "league" | "sport">, p: Pick<Player, "lvl" | "pot" | "age">): Cents => Math.max(50_000_00, Math.round((wageOf(c, p.age <= 23 ? p.lvl + (p.pot - p.lvl) * 0.6 : p.lvl) * 52 * YEARS(p.age)) / 50_000_00) * 50_000_00);
+export const priceOf = (c: Pick<Club, "league" | "sport" | "size">, p: Pick<Player, "lvl" | "pot" | "age">): Cents => Math.max(50_000_00, Math.round((wageOf(c, p.age <= 23 ? p.lvl + (p.pot - p.lvl) * 0.6 : p.lvl) * 52 * YEARS(p.age)) / 50_000_00) * 50_000_00);
 /** What you get when you sell: the agent and the league take a part. */
 export const SELL_PART = 0.9;
-export const sellPrice = (c: Pick<Club, "league" | "sport">, p: Pick<Player, "lvl" | "pot" | "age">): Cents => Math.round(priceOf(c, p) * SELL_PART);
-export const squadValue = (c: Pick<Club, "league" | "sport" | "squad">): Cents => (c.squad ?? []).reduce((a, p) => a + sellPrice(c, p), 0);
+export const sellPrice = (c: Pick<Club, "league" | "sport" | "size">, p: Pick<Player, "lvl" | "pot" | "age">): Cents => Math.round(priceOf(c, p) * SELL_PART);
+export const squadValue = (c: Pick<Club, "league" | "sport" | "squad" | "size">): Cents => (c.squad ?? []).reduce((a, p) => a + sellPrice(c, p), 0);
 /** Dollars a year for all players. */
 export const wagesYear = (c: Pick<Club, "squad">): number => ((c.squad ?? []).reduce((a, p) => a + p.wage, 0) / 100) * 52;
 export const starsOf = (c: Pick<Club, "squad">): Player[] => (c.squad ?? []).filter((p) => p.lvl >= STAR);
@@ -79,10 +80,10 @@ const FIRST = ["Tiago", "Ruben", "Mateo", "Iker", "Jonas", "Lucas", "Moussa", "K
 const LAST = ["Vidal", "Sorrento", "Okafor", "Lindqvist", "Marchetti", "Duarte", "Verhaegen", "Castro", "Mbaye", "Whitlock", "Rhodes", "Carver", "Hollis", "Tanabe", "Morishita", "Haddad", "Farouk", "Brennan", "Kowalski", "Petrov", "Navarro", "Lemaire", "Osei", "Bergman", "Silva", "Novak", "Almeida", "Janssens", "Keita", "Romero", "Dubois", "Hartley", "Ferrante", "Aydin", "Sakura", "Pereira", "Nilsen", "Diallo"];
 export const newName = (rng: Rng, taken: Set<string>): string => { let n = ""; for (let i = 0; i < 20; i++) { n = `${rng.pick(FIRST)} ${rng.pick(LAST)}`; if (!taken.has(n)) break; } taken.add(n); return n; };
 const round1 = (x: number) => Math.round(x * 10) / 10;
-export const makePlayer = (c: Pick<Club, "league" | "sport">, id: string, name: string, ln: number, age: number, lvl: number, pot: number, since: number): Player => ({ id, name, line: ln, age, lvl: round1(lvl), pot: round1(Math.max(pot, lvl)), wage: wageOf(c, lvl), paid: 0, since });
+export const makePlayer = (c: Pick<Club, "league" | "sport" | "size">, id: string, name: string, ln: number, age: number, lvl: number, pot: number, since: number): Player => ({ id, name, line: ln, age, lvl: round1(lvl), pot: round1(Math.max(pot, lvl)), wage: wageOf(c, lvl), paid: 0, since });
 
 /** The squad a club of this strength has: a first team, a bench a little less good, some young and some old. */
-export function makeSquad(s: Pick<GameState, "seed" | "week">, c: Pick<Club, "id" | "sport" | "league" | "shape">, lvl: number, tag = "squad"): Player[] {
+export function makeSquad(s: Pick<GameState, "seed" | "week">, c: Pick<Club, "id" | "sport" | "league" | "shape" | "size">, lvl: number, tag = "squad"): Player[] {
   const rng = Rng.fromSeed(s.seed, `${tag}:${c.id}:${s.week}`), names = new Set<string>(), out: Player[] = [], need = needs(c);
   LINES[c.sport].forEach((l, i) => { for (let k = 0; k < l.squad; k++) {
     const first = k < need[i]!, age = first ? rng.int(21, 31) : rng.chance(0.55) ? rng.int(18, 22) : rng.int(24, 33), at = lvl + (first ? rng.range(-3.5, 3.5) : -BENCH + rng.range(-2.5, 2));

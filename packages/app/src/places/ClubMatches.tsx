@@ -1,10 +1,11 @@
 import { useState } from "react";
 import {
-  CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, LEAGUES, SPORTS, asItStands, downFrom, euroFor, groupTable, leagueOf, leagueWeeks, matchesLeft, nextCup, playedOf, pointsOf, seasonWeek, seat, sideOf, tables, toWin, topOf, upFrom, weeksToStart, winnerOf, wonLately, yourTie,
+  BONUS, CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, LEAGUES, SPORTS, asItStands, downFrom, euroFor, groupTable, leagueOf, leagueWeeks, matchesLeft, nextCup, playedOf, pointsOf, seasonWeek, seat, sideOf, tables, toWin, topOf, upFrom, weeksToStart, winnerOf, wonLately, yourTie,
   type Club, type CupRun, type Match, type Past, type Row, type Season, type Tie,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Crest } from "../components/Crest";
+import { pct } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { Form, nth, placeOf, BALL } from "./SportsPlace";
 import { Empty, Head, Item, Seg, plural, usdShort } from "./parts";
@@ -63,13 +64,14 @@ export function MatchesTab({ c }: { c: Club }) {
 /** What there is to win, and what came in over the past year. */
 function PrizeCard({ c }: { c: Club }) {
   const game = useApp((s) => s.game)!, w = toWin(c), top = topOf(c), got = wonLately(game, c), tier = c.season?.euro?.tier ?? c.euro;
-  const cups = [...(w.cup ? [[top.cup!, w.cup, "cup"] as const] : []), ...(w.euro && tier ? [[CONTINENT[top.region!][tier - 1]!, w.euro, "euro"] as const] : [])];
+  const L = leagueOf(c), names = L.playOffs ? ["Champion", "Final lost", "Semi-final"] : ["1st", "2nd", "3rd"];
+  const cups = [...(w.euro && tier ? [["euro", CONTINENT[top.region!][tier - 1]!, `${usdShort(w.euro.start)} for taking part, up to ${usdShort(w.euro.most)}`] as const] : []), ...(w.cup ? [["cup", top.cup!, `Up to ${usdShort(w.cup)}: it is about the honour`] as const] : [])];
   return (
     <div className="card"><Head icon="coins" tone="gold" end={got > 0 ? <small className="pos">{usdShort(got)} in the past year</small> : undefined}>Prize money</Head>
-      <div className="sp-podium">{w.league.map((v, i) => <span key={i} className={`p${i + 1}`}><small>{nth(i + 1)}</small><b>{usdShort(v)}</b></span>)}</div>
-      <p className="tiny muted">For the first three places of the {leagueOf(c).name}.</p>
-      {cups.length > 0 && <div className="lines">{cups.map(([name, v, what]) => <Item key={what} icon={what === "cup" ? "trophy" : "world"} tone={what === "cup" ? "gold" : "blue"} title={name} sub={`Up to ${usdShort(v)}: every round you win pays${wonLately(game, c, what) ? `. ${usdShort(wonLately(game, c, what))} in the past year` : ""}`} />)}</div>}
-      <p className="tiny muted">It goes straight to your sports company.</p>
+      <div className="sp-podium">{w.league.map((v, i) => <span key={i} className={`p${i + 1}`}><small>{names[i]}</small><b>{usdShort(v)}</b></span>)}</div>
+      <p className="tiny muted">{L.playOffs ? `Full stadiums in the play-offs of the ${L.name}.` : `Every place of the ${L.name} pays${w.last >= 100_000_00 ? `: the last one gets ${usdShort(w.last)}` : ", the lower the less"}.`}</p>
+      {cups.length > 0 && <div className="lines">{cups.map(([what, name, text]) => { const x = wonLately(game, c, what); return <Item key={what} icon={what === "cup" ? "trophy" : "world"} tone={what === "cup" ? "gold" : "blue"} title={name} sub={text}>{x > 0 && <b className="pos">{usdShort(x)}</b>}</Item>; })}</div>}
+      <p className="tiny muted">It goes to your sports company, and the players get {pct(BONUS)} of it as a bonus.</p>
     </div>
   );
 }

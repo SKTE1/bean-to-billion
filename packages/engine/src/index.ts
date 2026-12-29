@@ -72,7 +72,7 @@ export * from "./clubs";
 export * from "./squad";
 export * from "./clubGames";
 export * from "./playoffs";
-export { ABROAD, CLUBS, CONTINENT, KITS, LEAGUES, type Kit, type League, type Pattern, type SportId } from "./data/clubs";
+export { ABROAD, CLUBS, CONTINENT, CUP_MONEY, KITS, LEAGUES, OLD_MONEY, type Kit, type League, type Pattern, type SportId } from "./data/clubs";
 export * from "./aiwork";
 export * from "./aiapp";
 export * from "./aijobs";

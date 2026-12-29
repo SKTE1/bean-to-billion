@@ -515,3 +515,31 @@ One big group with fifteen clubs, all run by a chair, 104 weeks. The same seed w
 - The worst club, with fifteen players and wages at 119% of the limit, is at 103% after two weeks and below 100% after six. Its strength goes from 85 to 83, and it wins as many trophies as before.
 - What is left of the fines: a club on "All in", which goes above the limit on purpose, and in seed 2 a club whose chair had left.
 - Not looked into: clubs that nobody runs but the player.
+
+## v0.64.0: the money of real sport
+
+Two groups, 104 weeks, only the clubs; the same seed with the engine of 0.63.0 and with this one.
+
+| | Seed | Before | Now |
+|---|---|---|---|
+| Fifteen clubs: profit | 1 | $410M | $522M |
+| | 2 | $346M | $596M |
+| Fifteen clubs: fines | 1 | $90.6M | $19.1M |
+| | 2 | $112.3M | $10.5M |
+| Fifteen clubs: trophies | 1 and 2 | 15 and 16 | 15 and 16 |
+| Two clubs: profit | 1 | $22M | $102M |
+| Two clubs: fines | 1 | $12.0M | $3.0M |
+
+- Most of the difference is the fines that are gone (see 0.63.1). In the group with two clubs the rest is the Champions Cup: that club was in it both years.
+- Without the bonus for the players the fifteen clubs made $818M and $897M. That was too much.
+- **Buying a club** (41 for sale in one game): the middle one brings 7.2% a year of what it costs after two good seasons, it was 8.0%. The best is 12.7% (was 11.7%), a middling Belgian club that can reach Europe.
+- **Strength while saving on wages.** Four football teams with wages 24% above the limit: below it after 12 to 24 weeks. The top two stay first all along, and lose between one and five points of their rating on the way.
+- **Bids for a chief**, before what a tough rival adds:
+
+| Group worth | Finance chief | Boss of the stores | Chair of the largest club | Before, for anybody |
+|---|---|---|---|---|
+| $20B | $21M | $10M | $2M | about $45M |
+| $188B | $64M | $18M | $7M | about $400M |
+
+- Not looked into: many seasons in a row in the lowest divisions, and a player who picks the team without a chair.
+
