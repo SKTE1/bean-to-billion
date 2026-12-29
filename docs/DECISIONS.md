@@ -534,6 +534,15 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.76.0: Pro, and an app page that says why
+
+- **The app page shows the past year.** A line with the sales per week. The weeks in which the app was free for everybody (an answer to a lab that gives its app away) are shaded, and while it lasts a line says how many weeks are left and what it costs. Before, sales just fell by 30% and nothing on the page said why. The question itself now names the price in money too.
+- **Pro is where a better model pays for the app itself.** From score 160 the app can have a dearer plan, $99 or $199 a month, for $50M once. More people take it the better the model is. Until now a better model mostly brought customers, and an app that nearly everybody had could not grow.
+- **It is no free money.** One person with Pro asks as much of the chips as 40 others ($199: 100 others). When all chips are busy, customers go without, and the page says what that costs. They also want the best model: at $99 nobody is left when the best rival is 7.5 points ahead, at $199 already when it is 2 points ahead, and all of them only come with a lead of 5 ($99) or 8 ($199) points. They come slowly and leave twice as fast; the news says so once per half year.
+- **The page adds up:** sales, minus the shops and the chips, minus what customers miss, is what is left. Below score 160 it is one line with the score it needs.
+- **People with Pro keep paying in the weeks the app is free.** Free is for the ordinary app.
+- An app without Pro plays exactly as before, and so does a running game until the player starts it (`aipro.ts`).
+
 ## v0.75.0: for somebody who never played it
 
 - **Parts of the game appear one after the other.** A new game shows cafés, a bank and your office. The exchange comes at a worth of $500K, restaurants at $1M, the hub at $2M, property at $5M, and so on up to the big projects at $10B; the roastery with three cafés, the law firm with the first case (`unlock.ts`). At most one new part a week, with a popup that says what it is and what you need to begin. What appeared stays, also when you get poorer. What you own or start yourself is there at once.

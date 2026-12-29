@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
-  AI_JOBS, APP_COST, CRISES, APP_PRICES, APP_PUSH, APP_WEEKS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT, WORK, WORK_PRICES,
-  aiMarket, aiWeek, appAhead, appChips, appRoom, chipCount, apiShare, bestModel, bidChance, bidsFor, boostStrength, busyPeople, chiefRents, crisisNow, groupMoney, hard, isBuilding, jobsNow, kindOf, labBooks, ownChip, moodsOf, revenuePerGpu, sublets, subletChips, totalGpus, wary, waysToSell, weekToDate, workBlocked, worksOut,
-  type AppPrice, type AppPush, type EnterpriseDeal, type GameState, type SellMore, type WorkKind, type WorkPrice,
+  AI_JOBS, APP_COST, CRISES, APP_PRICES, APP_PUSH, APP_WEEKS, FREE_PART, FREE_WEEKS, PRO_COST, PRO_NEED, PRO_PLANS, BOOST_SALES, BOOST_WAGES, LICENSE_CUT, WORK, WORK_PRICES,
+  aiMarket, aiWeek, appAhead, appChips, appLead, appRoom, proAhead, chipCount, apiShare, bestModel, bidChance, bidsFor, boostStrength, busyPeople, chiefRents, crisisNow, groupMoney, hard, isBuilding, jobsNow, kindOf, labBooks, ownChip, moodsOf, revenuePerGpu, sublets, subletChips, totalGpus, wary, waysToSell, weekToDate, workBlocked, worksOut,
+  type AppPrice, type AppPush, type ProPlan, type EnterpriseDeal, type GameState, type SellMore, type WorkKind, type WorkPrice,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { SaleCard } from "../components/BidsCard";
@@ -73,6 +73,7 @@ function More({ x, open, go }: { x: SellMore; open: (p: Part) => void; go: (tab:
   if (x.id === "chips") return <Item icon="server" tone="blue" title="More chips" sub={`Customers wait: ${n(real(x.chips!))} chips short`} right={up(x.gain)} note={note} onClick={() => go("compute")} />;
   if (x.id === "app") return <Item icon="phone" tone="violet" title="An app for everybody" sub={`With ${short(real(x.chips!))} chips that are free now`} right={up(x.gain)} note={note} onClick={() => open("app")} />;
   if (x.id === "appChips") return <Item icon="phone" tone="violet" title="More chips for your app" sub={`It is full. With ${short(real(x.chips!))} more chips`} right={up(x.gain)} note={note} onClick={() => (a.app?.all ? go("compute") : open("app"))} />;
+  if (x.id === "pro") return <Item icon="crown" tone="violet" title="A Pro plan in your app" sub="For people who work with it all day" right={up(x.gain)} note="in time" onClick={() => open("app")} />;
   if (x.id === "job") return <Item icon={x.job!.icon} tone={x.job!.tone} title={`Teach it to ${x.job!.label.toLowerCase()}`} sub={`At score ${x.job!.need}: you have ${m.score.toFixed(1)}`} right={up(x.gain)} note="in time" onClick={() => open("world")} />;
   return <Item icon="ai" tone="violet" title="A better model" sub="Three points more" right={up(x.gain)} note={note} onClick={() => go("model")} />;
 }
@@ -129,6 +130,7 @@ function AppCard() {
     <div className="card ai-app"><Head icon="phone" tone="violet" end={p && !p.ready ? <b className="pos">{signed(k?.appSales ?? 0)} a week</b> : undefined}>{p ? p.name : "An app for everybody"}</Head>
       {!p && <p className="small muted">Now only companies buy from you. With an app, ordinary people can talk to {m.name} too: most for nothing, some pay every month.</p>}
       {p?.ready ? <Works word="Building the app" weeksLeft={p.ready} /> : p ? <Facts rows={[["People who use it", people(p.users)], ["Of them pay", people(p.users * APP_PRICES[p.price].pay)], ["Shops and advertising", `${usdShort(-(k?.appCosts ?? 0))} a week`], ["Chips it uses", `${n(real(use))} of ${short(real(totalGpus(a)))}`]]} /> : null}
+      {p && !p.ready && <AppYear />}
       <p className="sp-ask">Price a month</p>
       <Picks<AppPrice> value={now.price} onPick={(v) => choose({ price: v })} options={(Object.keys(APP_PRICES) as AppPrice[]).map((id) => ({ id, label: `$${APP_PRICES[id].month}`, sub: `${(APP_PRICES[id].pay * 100).toFixed(1)}% pays` }))} />
       <p className="sp-ask">Advertising</p>
@@ -140,8 +142,45 @@ function AppCard() {
       {!all && rest < 10_000 && rest < room * 0.15 && <p className="small warn-text">Without a new model the others pass you, and people leave.</p>}
       <div className="ai-ahead"><small>In {x.weeks >= 400 ? "many years" : `about ${plural(x.weeks, "week")}`}</small><b>{people(x.users)} people</b><span className={goodBad(x.left)}>{signed(x.left)} a week after costs</span>{x.full && <small>More people want it than your chips can answer.</small>}</div>
       {leaves && <Item icon="ai" tone="violet" title={bad ? "People stop using it" : "People leave for others"} sub={bad ? `${CRISES[crash.kind].name} does that, not your chips. They come back when it is over, sooner with a better model` : m.score > top + 0.5 ? `The best rival is only ${(m.score - top).toFixed(1)} points behind you. A better model brings them back, more chips do not` : "Others have a better model now. A new one of yours brings people back, more chips do not"} />}
+      {p && !p.ready && <Pro />}
       {p ? <SureButton yes={`Close ${p.name}?`} onYes={() => act({ type: "stopApp" })}>Close the app</SureButton>
         : <button className="btn primary" disabled={groupMoney(game) < APP_COST} onClick={() => act({ type: "startApp", price, push, chips, ...(auto ? { all: true } : {}) })}>Build it: {usdShort(APP_COST)}, {APP_WEEKS} weeks</button>}
+    </div>
+  );
+}
+
+/** What the app brought in the past year, and why it was less for a while. */
+function AppYear() {
+  const game = useApp((s) => s.game)!, a = game.ai!, p = a.app!, h = a.history.filter((x) => x.appSales).slice(-52), end = p.free ?? 0, left = end - game.week, seen = end > (h[0]?.week ?? Infinity);
+  if (h.length < 4) return null;
+  return <>
+    {left > 0 && <Item icon="tag" tone="rose" title={`Free for everybody: ${plural(left, "more week")}`} sub={`${pct(1 - FREE_PART)} less from the app, and nobody leaves for the free one`} />}
+    <LineChart height={130} from={0} band={seen ? [end - FREE_WEEKS, end - 1] : undefined} series={[{ name: "Sales of the app", color: "var(--violet)", points: h.map((x) => [x.week, x.appSales!] as const) }]} format={usdShort} label={weekToDate} />
+    {seen && left <= 0 && <p className="tiny muted ap-free"><i />It was free for {FREE_WEEKS} weeks, because another lab gave its app away.</p>}
+  </>;
+}
+
+/** The dearer plan: what it brings, what it asks, and whether your lead is big enough for it. */
+function Pro() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, p = a.app!, m = bestModel(game)!, now = p.pro, [pick, setPick] = useState<ProPlan>("pro"), real = (x: number) => n(chipCount(a, x));
+  const top = a.rivals.reduce((x, r) => (r.score > x.score ? r : x));
+  if (m.score < PRO_NEED && !now) return <Item icon="lock" tone="muted" title="A Pro plan" sub={`For people who work with it all day. From score ${PRO_NEED}: you have ${m.score.toFixed(1)}`} />;
+  const plan = now?.plan ?? pick, P = PRO_PLANS[plan], x = proAhead(game, plan), lead = appLead(game), enough = lead >= P.lead[1], none = lead <= P.lead[0], last = a.history.at(-1)?.proSales ?? 0;
+  return (
+    <div className="ap-pro">
+      <p className="sp-ask">{now ? `${p.name} Pro` : "A Pro plan"}</p>
+      <p className="small muted">For people who work with it all day. They pay more, one of them asks as much of your chips as {P.use} others, and they want the best model there is.</p>
+      <Picks<ProPlan> value={plan} onPick={(v) => (now ? act({ type: "setPro", plan: v }) : setPick(v))} options={(Object.keys(PRO_PLANS) as ProPlan[]).map((id) => ({ id, label: `$${PRO_PLANS[id].month}`, sub: id === "pro" ? "more people" : "only for a clear lead" }))} />
+      <Facts rows={[
+        ...(now ? [["Pay for it now", people(now.users)], ["It brings a week", signed(last), "pos"]] as [string, string, string?][] : []),
+        [now ? "In time" : "Would pay for it", people(x.users)], ["Chips for them", real(x.chips)], ["Sales a week", `+${usdShort(x.sales)}`], ["Shops and chips", usdShort(x.left + x.lost - x.sales), "neg"],
+        ...(x.lost > 0 ? [["Your customers miss those chips", usdShort(-x.lost), "neg"]] as [string, string, string][] : []),
+        ["Left a week", signed(x.left), x.left >= 0 ? "pos" : "neg"],
+        [`Ahead of ${top.name}`, `${lead.toFixed(1)} points${enough ? "" : none ? ", too little" : `, ${P.lead[1]} is better`}`, enough ? "pos" : "neg"],
+      ]} />
+      {x.lost > x.sales * 0.2 && <p className="small warn-text">All your chips are busy. With more chips, Pro brings more.</p>}
+      {now ? <SureButton yes={`Stop ${p.name} Pro?`} onYes={() => act({ type: "setPro", plan: "none" })}>Stop Pro</SureButton>
+        : <button className="btn primary" disabled={groupMoney(game) < PRO_COST} onClick={() => act({ type: "setPro", plan })}>Start Pro: {usdShort(PRO_COST)}</button>}
     </div>
   );
 }

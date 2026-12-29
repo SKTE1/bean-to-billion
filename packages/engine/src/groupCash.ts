@@ -158,7 +158,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "openRestaurant": return s.dining?.companyId;
     case "buyLand": case "develop": case "buyBuilding": case "buyPremises": case "renovate": return s.property?.companyId;
     case "buyHotel": case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;
-    case "buildDatacenter": case "swapChips": case "clearChips": case "buildPark": case "designChip": case "startApp": case "answerLab": case "answerRace": return s.ai?.companyId;
+    case "buildDatacenter": case "swapChips": case "clearChips": case "buildPark": case "designChip": case "startApp": case "setPro": case "answerLab": case "answerRace": return s.ai?.companyId;
     case "answerShow": return s.shows?.open?.kind === "call" ? s.shows.open.call.companyId : s.shows?.open?.kind === "ribbon" ? s.shows.open.r.companyId : undefined;
     case "buyClub": case "buildClub": case "signPlayer": case "returnPlayer": case "hireChair": return s.sportGroup?.companyId;
     case "openRoute": case "setRoute": case "addPlanes": case "setAir": case "hireAirBoss": case "answerAir": case "bidAirport": case "growAirport": return s.air?.companyId;

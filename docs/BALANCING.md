@@ -764,3 +764,22 @@ Somebody who does exactly what Rosa says: takes the best place on the list they 
 - Rosa speaks up when less is left than four weeks of losses, or less than $6K. Three weeks with a profit came in week 8 to 16 in the first five cities and in week 10 to 23 in the dear ones.
 - What a beginner sees when (five games in Lisbon, Brussels, New York and Osaka, 120 weeks): law firm in week 9 or 10, exchange 17 to 26, restaurants 26 to 54, roastery 46 to 60, hub 54 to 81, property 93 to 118. Money and worth are the same to the cent with and without the parts.
 - Not looked into: somebody who changes prices at random, or who hires far too many people.
+
+## Pro in the app in 0.76.0
+
+Six labs, one year each, the same start with and without Pro ($99). "Ahead" is what the page promised on the first day; it takes about a year to fill up. One run each, and the luck differs once Pro runs, so the profit of a pair is a rough number. Amounts a week.
+
+| Score, lead over the best rival | Ahead | Left from the app without | With Pro | Profit of the lab without | With Pro |
+|---|---|---|---|---|---|
+| 185, +8 | +$16M | $126M | $141M | $370M | $383M |
+| 198, +9 | +$30M | $129M | $150M | $476M | $494M |
+| 198, +8, all chips busy | +$7M | $79M | $88M | $276M | $285M |
+| 212, +3 | +$18M | $80M | $95M | $358M | $372M |
+| 230, +9 | +$32M | $128M | $157M | $1,179M | $1,206M |
+| 249, +14, nearly all chips busy | +$18M | $190M | $244M | $1,757M | $1,810M |
+
+- So Pro adds 11% to 28% to what the app leaves, and 2% to 4% to the profit of the lab.
+- $199 in the same labs: $97M at 212 (+3), $162M at 230 (+9), $245M at 249 (+14) left from the app, about the same as $99. Its sales swing more: in the last lab $63M, $98M, $82M, $94M a week per quarter, against $50M, $75M, $84M, $90M.
+- In the lab at 198 (+8) a rival went 4 points ahead for a while; there Pro stayed at $18M a week for half a year.
+- What it asks: 0.5% to 2.3% of the chips of the five big labs, but 37% ($99) or 55% ($199) in the small one that is full. There Pro brings more than the customers it pushes out only while they pay little: at a price of 0.7 it is about even, above that the page shows a loss.
+- Not looked into: a lab that stays below its rivals for years, and Pro with the $9 or $39 price for everybody else.

@@ -93,6 +93,7 @@ export * from "./playoffs";
 export { ABROAD, CLUBS, CONTINENT, CUP_MONEY, KITS, LEAGUES, OLD_MONEY, type Kit, type League, type Pattern, type SportId } from "./data/clubs";
 export * from "./aiwork";
 export * from "./aiapp";
+export * from "./aipro";
 export * from "./aijobs";
 export * from "./aiperks";
 export * from "./aichips";
