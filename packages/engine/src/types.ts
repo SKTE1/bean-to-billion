@@ -68,7 +68,7 @@ export interface Entity {
   id: EntityId;
   name: string;
   kind: "holding" | "company";
-  sector: "holding" | "coffee" | "dining" | "property" | "hotels" | "ai" | "stores" | "sports" | "air";
+  sector: "holding" | "coffee" | "dining" | "property" | "hotels" | "ai" | "stores" | "sports" | "air" | "energy";
   hqCity: CityId;
   /** shareholderId ("player" or an EntityId) -> shares */
   shareholders: Record<string, number>;
@@ -372,7 +372,7 @@ export interface ExecCandidate {
 }
 
 export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "chain" | "found";
-export type GroupSector = "dining" | "property" | "hotels" | "ai" | "stores" | "sports" | "air";
+export type GroupSector = "dining" | "property" | "hotels" | "ai" | "stores" | "sports" | "air" | "energy";
 
 /** A ready-to-sign expansion plan from the Growth Officer: anywhere in the group. */
 export interface Proposal {
@@ -755,6 +755,10 @@ export interface GameState {
   sportGroup?: import("./clubs").SportGroup;
   /** Your airline, and the airports that are yours. */
   air?: import("./air").AirState;
+  /** Your energy company: oil fields, sun, wind and nuclear plants. */
+  energy?: import("./energy").EnergyState;
+  /** The price of oil in the world. */
+  oil?: import("./energydata").OilState;
   clubs?: Record<string, import("./clubs").Club>;
   /** Football teams that went up or down, per country: the division they play in now. */
   clubMoves?: Record<string, Record<string, number>>;
@@ -920,6 +924,7 @@ export type Decision =
   | import("./labels").LabelDecision
   | import("./clubs").ClubDecision
   | import("./air").AirDecision
+  | import("./energy").EnergyDecision
   | import("./aiapp").AppDecision
   | { type: "foundHotels"; name: string; /** Moves money in the books at once; not needed, it pays from the balance of the group. */ capital?: Cents }
   | { type: "fundHotels"; amount: Cents }

@@ -8,6 +8,7 @@ import { airportWeek, airportWorth, applyAirport, ownAirport, runAirports, type 
 import { answerAir, moodPull, runAirAsks, type AirAsk, type AirMood } from "./airasks";
 import { growAir } from "./airplan";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
+import { oilPrice } from "./energydata";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
 import { CITIES } from "./data/cities";
@@ -34,7 +35,7 @@ export interface AirState {
   /** Take-offs a week you may make in a city, and how many are free to buy. */
   slots: Partial<Record<CityId, number>>; free: Partial<Record<CityId, number>>;
   /** What people think of you, 0..1. */ name: number; pay: AirPay; /** Of the crew, 0..1. */ mood: number;
-  /** 1 = the usual price of fuel, with the last year. */ fuel: number; fuelPast: number[]; /** Agreed for a year. */ fixed?: { price: number; until: number };
+  /** 1 = the usual price of fuel, with the last year. */ fuel: number; fuelPast: number[]; /** The oil of your own fields covers it. */ ownFuel?: true; /** Agreed for a year. */ fixed?: { price: number; until: number };
   boss: Boss | null; /** The boss buys planes from what the airline earns, and what is ready for that. */ grow?: true; kitty?: Cents; airports: Partial<Record<CityId, Airport>>; /** Airports of somebody else. */ taken: Partial<Record<CityId, { by: string; week: number }>>; auction?: Auction; nextSale: number;
   ask?: AirAsk; nextAsk: number; /** What it was about last time. */ seen?: AirAsk["kind"]; moods?: AirMood[]; /** Nobody flies until this week. */ strike?: number; /** These stay on the ground for a check. */ checked?: { type: PlaneId; until: number };
   history: AirWeek[]; /** The best place in the world so far. */ top?: number;
@@ -68,7 +69,8 @@ export const leaseWeek = (type: PlaneId): Cents => Math.round((planePrice(type, 
 export const planeWorth = (p: Plane): Cents => (p.how === "lease" ? 0 : Math.round(Math.max(p.price * 0.05, p.price - p.worn) * 0.9));
 /** What a seller asks to keep the price the same for a year. They look ahead too: very cheap or very dear fuel never stays that way. */
 export const fuelFix = (s: GameState): number => Math.round(Math.pow(s.air!.fuel, 0.65) * FUEL_FIX * 100) / 100;
-export const fuelNow = (s: GameState, a: AirState = s.air!): number => (a.fixed && a.fixed.until > s.week ? a.fixed.price : a.fuel);
+export const OWN_FUEL = 0.85;
+export const fuelNow = (s: GameState, a: AirState = s.air!): number => (a.fixed && a.fixed.until > s.week ? a.fixed.price : a.fuel) * (a.ownFuel ? OWN_FUEL : 1);
 export const routeName = (r: Pick<Route, "a" | "b">): string => `${CITIES[r.a].name} – ${CITIES[r.b].name}`;
 export const bossSkill = (a: AirState): number => a.boss?.skill ?? 0.3;
 
@@ -201,7 +203,7 @@ export function applyAir(s: GameState, d: AirDecision, coValue: Cents, make: Mak
     const why = airBlocked(s, coValue);
     if (why) return why;
     const e = foundSister(s, "air", d.name || `${co.name.replace(/[.\s]+$/, "")} Air`, make), rng = Rng.fromSeed(s.seed, `airstart:${s.week}`), home = s.hqCity ?? s.startCity;
-    s.air = { companyId: e.id, founded: s.week, livery: LIVERIES.some((l) => l.id === d.livery) ? d.livery! : LIVERIES[0]!.id, style: "normal", planes: [], routes: [], n: 1, slots: {}, free: Object.fromEntries((Object.keys(AIRPORTS) as CityId[]).map((c) => [c, Math.round(AIRPORTS[c].frees * rng.range(4, 7) + (c === home ? 30 : 0))])), name: 0.35, pay: "fair", mood: 0.6, fuel: Math.round(rng.range(0.88, 1.15) * 100) / 100, fuelPast: [], boss: null, airports: {}, taken: {}, nextSale: s.week + rng.int(5, 9), nextAsk: s.week + rng.int(8, 13), history: [] };
+    s.air = { companyId: e.id, founded: s.week, livery: LIVERIES.some((l) => l.id === d.livery) ? d.livery! : LIVERIES[0]!.id, style: "normal", planes: [], routes: [], n: 1, slots: {}, free: Object.fromEntries((Object.keys(AIRPORTS) as CityId[]).map((c) => [c, Math.round(AIRPORTS[c].frees * rng.range(4, 7) + (c === home ? 30 : 0))])), name: 0.35, pay: "fair", mood: 0.6, fuel: oilPrice(s), fuelPast: s.oil?.past ?? [], boss: null, airports: {}, taken: {}, nextSale: s.week + rng.int(5, 9), nextAsk: s.week + rng.int(8, 13), history: [] };
     say(`✈️ ${co.name.replace(/\.$/, "")} starts ${e.name}.`, "good", airStory(s, `${co.name} takes off`, `${e.name} is looking for planes, crew and a first route. The others in the air are not amused.`, 92));
     return null;
   }
@@ -307,15 +309,9 @@ function bossPrice(s: GameState, r: Route): number {
 // ───────────────────────── Every week ─────────────────────────
 
 type Pnl = Partial<Record<Account, Cents>>;
-/** Fuel follows the world: it drifts, comes back slowly, and jumps now and then. */
+/** The agreed price ends one day. What fuel costs in the world: `world.ts`. */
 function tickFuel(s: GameState, a: AirState, say: Say): void {
-  const rng = Rng.fromSeed(s.seed, `fuel:${s.week}`), was = a.fuel;
-  let l = Math.log(a.fuel) * 0.982 + rng.normal(0, 0.026);
-  if (rng.chance(0.012)) l += rng.range(0.28, 0.55); else if (rng.chance(0.009)) l -= rng.range(0.2, 0.35);
-  a.fuel = Math.round(clamp(Math.exp(l), 0.5, 2.6) * 100) / 100; a.fuelPast = [...a.fuelPast, a.fuel].slice(-104);
   if (a.fixed && a.fixed.until <= s.week) { delete a.fixed; say("⛽ Your fixed fuel price has ended. From now on you pay the price of the day.", "neutral"); }
-  if (a.fuel > was * 1.22) say(`⛽ Fuel is suddenly ${Math.round((a.fuel / was - 1) * 100)}% dearer.${a.fixed ? " You don't feel it: your price is fixed." : ""}`, a.fixed ? "neutral" : "bad", { ...airStory(s, "Oil price jumps overnight", "A closed strait and an empty storage tank: whoever flies pays the bill. Airlines without a fixed price have a hard year ahead.", 84), badge: undefined, section: "markets" });
-  else if (a.fuel < was * 0.85) say("⛽ Fuel is a lot cheaper this week.", "good");
 }
 export const worldPax = (a: AirState): number => a.history.at(-1)?.pax ?? 0;
 /** Your place among the airlines of the world, by passengers. */

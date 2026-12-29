@@ -5,6 +5,7 @@ import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { SUPERMARKETS } from "./shelves";
 import { gapOf } from "./economy";
+import { energyGuests } from "./energydata";
 import { groupMoney, raiseCash } from "./groupCash";
 import { payTaxNow } from "./finance";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, stillYoung, type Boss, type MakeEntity } from "./sisters";
@@ -125,7 +126,7 @@ export function chainWeek(s: GameState, c: StoreChain, t: Try = {}, luck = 1, se
   const K = CHAIN_KINDS[c.kind], n = t.stores ?? c.stores, { best } = roomFor(c), ref = K.sales * cityLevel(c.city), own = labelEffect(s, c, { ...t.formula, known: t.known, grip: t.grip, plain: t.plain }), boss = t.boss ?? own?.skill ?? (c.since !== undefined ? s.storeGroup?.boss?.skill ?? 0 : 0.35);
   // Another chain of yours next door sells to the same people.
   const beside = c.since === undefined ? 0 : 0.5 * chains(s).reduce((a, x) => a + (x !== c && x.id !== c.id && x.since !== undefined && x.city === c.city && x.kind === c.kind ? x.stores : 0), 0), all = Math.max(1, n + beside);
-  const crowd = Math.pow(best / all, all > best ? 0.34 : t.fresh || (c.label && c.id !== `${c.city}-${c.kind}`) ? 0 : 0.1), mood = clamp(1 + 0.05 * gapOf(s, c.city) * K.economy, 0.8, 1.12);
+  const crowd = Math.pow(best / all, all > best ? 0.34 : t.fresh || (c.label && c.id !== `${c.city}-${c.kind}`) ? 0 : 0.1), mood = clamp(1 + 0.05 * gapOf(s, c.city) * K.economy, 0.8, 1.12) * (c.since === undefined ? 1 : energyGuests(s));
   // A chain you took over has a rival, extra services and good and bad times of its own.
   const taken = c.since !== undefined && !c.label, X = taken || t.services ? servicesDo(s, c, t.services) : null, now = taken && !t.plain ? modsOf(s, c) : [], add = (k: "sales" | "margin" | "costs") => now.reduce((a, m) => a + (m[k] ?? 0), 0);
   const away = taken || t.rival !== undefined ? rivalTakes(s, c, t) : 0, drawn = (1 - away) * (1 + (X?.sales ?? 0)) * Math.max(0.3, 1 + add("sales")) * (c.spot ? 1.04 : 1);

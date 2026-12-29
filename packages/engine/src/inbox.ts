@@ -1,4 +1,6 @@
 import { airMoment } from "./airasks";
+import { energyMoment } from "./energyasks";
+import { blockName, nextOdds } from "./oil";
 import { airportName } from "./airports";
 import { ownGpus } from "./ai";
 import { CHIPS } from "./aichips";
@@ -38,7 +40,7 @@ export type InboxLink =
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
-  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId }
+  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string }
   | { kind: "package"; packId: string }
   | { kind: "stores"; tab: "regions" } | { kind: "monument"; id: LandmarkId }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
@@ -105,6 +107,13 @@ export function inboxItems(s: GameState): InboxItem[] {
   // Something came up at a chain of your own.
   const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
   if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });
+  const en = energyMoment(s), E = s.energy;
+  if (en) out.push({ id: `energy:${E!.ask!.week}`, priority: "urgent", icon: "⚡", title: en.title, text: `${en.text} ${within(en.until, E!.boss?.name)}`, link: { kind: "energy" } });
+  for (const b of E?.blocks ?? []) {
+    if (b.state === "look") out.push({ id: `look:${b.id}:${b.layer}`, priority: "urgent", icon: "⛏️", title: `${blockName(b)}: deeper, or stop?`, text: `Nothing so far. The next layer has a chance of ${Math.round(nextOdds(b) * 100)}%.`, link: { kind: "block", id: b.id } });
+    if (b.state === "found") out.push({ id: `found:${b.id}`, priority: "opportunity", icon: "🛢️", title: `Oil at ${blockName(b)}`, text: `${Math.round(b.size! * b.share).toLocaleString("en-US")} million barrels for you. Build a platform, or sell the find.`, link: { kind: "block", id: b.id } });
+    if (b.state === "empty") out.push({ id: `empty:${b.id}`, priority: "opportunity", icon: "🧹", title: `${blockName(b)} is empty`, text: "Clean it up, or leave it there.", link: { kind: "block", id: b.id } });
+  }
   const aq = airMoment(s), sale = s.air?.auction;
   if (aq) out.push({ id: `air:${s.air!.ask!.week}`, priority: "urgent", icon: "✈️", title: aq.title, text: `${aq.text} ${within(aq.until, s.air!.boss?.name)}`, link: { kind: "air" } });
   if (sale) {

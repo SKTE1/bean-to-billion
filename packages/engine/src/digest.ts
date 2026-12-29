@@ -9,6 +9,9 @@ import { sideOf, winnerOf } from "./playoffs";
 import { CONTINENT, LEAGUES } from "./data/clubs";
 import { PLANES, type PlaneId } from "./airdata";
 import { airMoment } from "./airasks";
+import { energyMoment } from "./energyasks";
+import { PLANTS } from "./energydata";
+import { blockName } from "./oil";
 import { airportName, type Airport } from "./airports";
 import { starsOf } from "./squad";
 import { myChains } from "./stores";
@@ -59,7 +62,8 @@ export interface BigDay {
 export type DigestLink =
   | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "label"; labelId: string } | { kind: "club"; clubId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
-  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" | "air" }
+  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" | "air" | "energy" }
+  | { kind: "block"; id: string } | { kind: "plants"; city: CityId }
   | { kind: "airport"; city: CityId }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
 
@@ -332,6 +336,21 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (left !== null) add(w + left, "trophy", `The season of ${x.name} starts`, leagueOf(x).name, link);
     else if (x.season) { const L = leagueOf(x), on = L.playOffs && leagueWeeks(x) - (seasonWeek(x, w) ?? 0); if (on && on > 0) add(w + on, "trophy", `The play-offs of the ${L.name} start`, `For the best of ${L.halves ? "the East and the West" : "the table"}`, link); add(w + Math.max(0, seasonLeft(x, w) - 1), "trophy", L.playOffs ? `The final of the ${L.name}` : `Last match of ${x.name}`, `The ${L.name} ends`, link); for (const n of nextCup(s, x)) if (n.weeks >= 0) add(w + n.weeks, "trophy", `${x.name} plays in the ${n.cup}`, n.round, link); }
   }
+  const E = s.energy, en = energyMoment(s);
+  if (E) {
+    for (const b of E.blocks) {
+      const link = { link: { kind: "block" as const, id: b.id } };
+      if (b.state === "drilling") add(b.until, "drill", `The drill reaches its depth at ${blockName(b)}`, "Oil, or nothing", link);
+      if (b.state === "study") add(b.until, "search", `The study of ${blockName(b)} is ready`, "Then you know the chance better", link);
+      if (b.state === "look") add(b.until, "drill", `${blockName(b)}: deeper, or stop?`, "Last week to decide", { needsYou: true, ...link });
+      if (b.state === "building") add(b.until, "oil", `First oil from ${blockName(b)}`, "The platform is ready", link);
+      if (b.state === "empty") add(b.until, "oil", `${blockName(b)} is cleaned up`, "Unless you leave it there", link);
+    }
+    for (const p of E.plants) if (p.ready > w) add(p.ready, p.kind === "atom" ? "atom" : p.kind, `The ${PLANTS[p.kind].name.toLowerCase()} in ${CITIES[p.city].name} opens`, p.late ? `${p.late} weeks later than planned` : "First power for the city", { link: { kind: "plants", city: p.city } });
+    for (const [city, v] of Object.entries(E.votes) as [CityId, { until: number; yes?: true; again?: number }][]) if (v.until > w && !v.yes) add(v.until, "vote", `${CITIES[city].name} votes about a nuclear plant`, "Yes or no", { link: { kind: "plants", city } });
+    if (E.fixed) add(E.fixed.until, "oil", "Your agreed oil price ends", "From then on you get the price of the day.", { link: { kind: "energy" } });
+  }
+  if (en) add(en.until, "bolt", en.title, "Last week to decide", { needsYou: true, link: { kind: "energy" } });
   const A = s.air, aq = airMoment(s);
   if (A) {
     const link = { link: { kind: "air" as const } }, first = new Map<string, { week: number; n: number; type: PlaneId }>();
@@ -405,7 +424,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (f.phase !== "closed") add(f.closeBy, "fund", `${f.name} closes`, "Everything left is sold and paid out.", { link: { kind: "funds" } });
   }
   for (const o of s.ownership?.offers ?? []) add(done(o.weeksLeft), "handshake", `Offer of ${o.name} runs out`, `For ${pct(o.stake)} of ${co.name}.`, { amount: o.amount, needsYou: true, link: { kind: "office", dept: "owners" } });
-  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab", stores: "stores", sports: "sports clubs", air: "airline" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: b.kind } });
+  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab", stores: "stores", sports: "sports clubs", air: "airline", energy: "energy company" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: b.kind } });
 
   // People, law and contracts.
   for (const o of s.poachOffers ?? []) add(done(o.weeksLeft), "mail", `${o.chainName} wants ${o.managerName}`, s.executives?.chro ? "Your people officer answers this." : `Match ${Math.round(o.raise * 100)}% more pay, or they leave.`, { needsYou: !s.executives?.chro, link: { kind: "shop", shopId: o.shopId } });

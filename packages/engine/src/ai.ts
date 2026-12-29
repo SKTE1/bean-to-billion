@@ -68,7 +68,7 @@ export interface AiState {
   models: AiModel[];
   training?: TrainingRun | null;
   datacenters: Datacenter[];
-  /** The chips in the shops, power parks and chip designs, and the chips you designed; see aichips.ts. */ shop?: ChipShop; extras?: LabWork[]; ownChips?: OwnChip[];
+  /** The chips in the shops, power parks and chip designs, and the chips you designed; see aichips.ts. */ shop?: ChipShop; extras?: LabWork[]; ownChips?: OwnChip[]; /** Chips that power plants of the group can carry, per city. */ grid?: Partial<Record<CityId, number>>;
   rivals: RivalLab[];
   deals: EnterpriseDeal[];
   app?: AiApp; // your own app for ordinary people

@@ -15,6 +15,7 @@ import { runDailyStock } from "./duties";
 import { beanCostPerG, ownRoastQuality } from "./roastery";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
+import { energyGuests } from "./energydata";
 import { crowdMix, sightsFactor } from "./monuments";
 import { lookDemand } from "./looks";
 import type {
@@ -202,7 +203,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
-    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * known * economyDemand(state, shop.city, s) * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
+    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * known * economyDemand(state, shop.city, s) * energyGuests(state) * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIRFIELDS, SPECS, STRIP_WIDTH, generate, inside, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
+import { AIRFIELDS, ENERGY_FIELD, SPECS, STRIP_WIDTH, generate, inside, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
 
 const CITIES = Object.keys(SPECS) as PlanCity[];
 const DISTRICTS: PlanDistrict[] = ["old_town", "business", "university", "residential", "shopping"];
@@ -42,6 +42,14 @@ describe.each(CITIES)("city plan of %s", (city) => {
     for (const h of f.halls) { expect(Math.abs(h.x) + h.w / 2, "hall").toBeLessThanOrEqual(f.w / 2); expect(Math.abs(h.z) + h.d / 2, "hall").toBeLessThanOrEqual(f.d / 2); }
     for (const s of f.strips) { const [w, d] = s.side ? [STRIP_WIDTH, s.length] : [s.length, STRIP_WIDTH]; expect(Math.abs(s.x) + w / 2, "runway").toBeLessThanOrEqual(f.w / 2 + 0.3); expect(Math.abs(s.z) + d / 2, "runway").toBeLessThanOrEqual(f.d / 2 + 0.3); }
     expect(f.start.halls).toBeLessThanOrEqual(f.halls.length); expect(f.start.strips).toBeLessThanOrEqual(f.strips.length);
+  });
+  it("has room for power outside the city, next to nothing else", () => {
+    const e = p.sites.energy!, a = p.sites.airport!, b = p.bounds, [u, v] = uv(e.x, e.z);
+    expect([e.w, e.d]).toEqual([ENERGY_FIELD.w, ENERGY_FIELD.d]); expect(Math.abs(v)).toBeGreaterThan(p.h / 2 + 4); expect(Math.abs(v - b.v)).toBeLessThan(b.h / 2); expect(Math.abs(u) + 8).toBeLessThan(b.w / 2);
+    for (const x of [-0.5, 0, 0.5]) for (const z of [-0.5, 0, 0.5]) expect(p.shore(e.x + x * e.w, e.z + z * e.d), "dry land").toBeGreaterThan(0.2);
+    expect(Math.abs(e.x - a.x) > (e.w + a.w) / 2 + 1 || Math.abs(e.z - a.z) > (e.d + a.d) / 2 + 1).toBe(true);
+    const on = (q: { x: number; z: number }) => Math.abs(q.x - e.x) < e.w / 2 && Math.abs(q.z - e.z) < e.d / 2;
+    expect(p.lots.filter((l) => l !== e && on(l)).map((l) => l.id)).toEqual([]); expect(p.props.filter(on)).toEqual([]); expect(p.roads.filter((r) => r.pts.some(([x, z]) => on({ x, z })))).toEqual([]);
   });
   it("has a ground for every stadium, a whole block that nothing else uses", () => {
     expect(p.arenas.length).toBe(SPECS[city].arenas ?? 2);
