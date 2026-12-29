@@ -112,7 +112,7 @@ describe("play-offs", () => {
     const old = structuredClone(s), c = old.clubs![HOOPS]!; old.schemaVersion = 47; c.season!.rows = c.season!.rows.slice(0, 12); if (!c.season!.rows.some((r) => r.name === c.name)) c.season!.rows[0] = s.clubs![HOOPS]!.season!.rows.find((r) => r.name === c.name)!; c.place = 6;
     const up = migrateState(old), x = up.clubs![HOOPS]!;
     expect(x.season!.rows).toHaveLength(30); expect(x.season!.rows.every((r) => playedOf(r) > 15)).toBe(true); expect(x.place).toBe(14); expect(seat(x, x.season).of).toBe(15);
-    expect(up.news.at(-1)!.text).toMatch(/30 teams, an East Conference and a West Conference/); expect(sum(up)).toBe(0);
+    expect(up.news.at(-2)!.text).toMatch(/30 teams, an East Conference and a West Conference/); expect(sum(up)).toBe(0);
     expect(aSeason(up, HOOPS).playOffs!.rounds).toHaveLength(4);
   });
 });

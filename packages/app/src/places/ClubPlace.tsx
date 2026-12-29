@@ -117,12 +117,12 @@ function RunsCard({ c, toChair }: { c: Club; toChair: () => void }) {
 
 /** What the league allows in wages. */
 function WageCard({ c }: { c: Club }) {
-  const game = useApp((s) => s.game)!, w = wageRoom(game, c), over = w.now > w.cap, scale = w.most * 1.04;
+  const game = useApp((s) => s.game)!, w = wageRoom(game, c), over = w.now > w.cap, scale = w.most * 1.04, first = chairRuns(c) ? c.chair!.name.split(" ")[0] : null, kept = c.squad!.filter((p) => p.keep).length;
   return (
     <div className="card"><Head icon="wallet" tone={over ? "gold" : "green"} end={<small className={over ? "neg" : "muted"}>{pct(w.now / w.cap)} of the limit</small>}>Wages</Head>
       <div className="sp-cap" role="img" aria-label={`${usdShort(w.now)} of ${usdShort(w.cap)}`}><u className={over ? "over" : ""} style={{ width: `${Math.min(100, (w.now / scale) * 100)}%` }} /><i style={{ left: `${(w.cap / scale) * 100}%` }} /></div>
       <div className="sp-cap-text"><span><b>{usdShort(w.now)}</b> <small className="muted">a week</small></span><small className="muted">limit {usdShort(w.cap)}</small></div>
-      <p className="tiny muted">{over ? w.free > 0 ? <span className="warn-text">Above the limit. The league gives you {plural(w.free, "week")} to bring it down, then the same amount comes on top as a fine. </span> : <span className="neg">Above the limit: the league asks {usdShort(w.fine)} a week as a fine. </span> : null}The limit grows with what the club takes in: a better place, more fans, a fuller stadium.</p>
+      <p className="tiny muted">{over ? w.free > 0 ? <span className="warn-text">Above the limit. The league gives you {plural(w.free, "week")} to bring it down, then the same amount comes on top as a fine. </span> : <span className="neg">Above the limit: the league asks {usdShort(w.fine)} a week as a fine. </span> : null}{over && first ? c.budget === "top" ? "You chose All in, and that goes above the limit on purpose. " : `${first} brings it down: up to three players a month go, or make place for a cheaper one${kept ? `. Not the ${kept === 1 ? "one" : kept} you want to keep` : ""}. ` : ""}The limit grows with what the club takes in: a better place, more fans, a fuller stadium.</p>
     </div>
   );
 }

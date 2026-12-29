@@ -4,7 +4,7 @@ import { answerDeal } from "./aiwork";
 import { answerLab } from "./aiasks";
 import { perkPays, pickPerk, runPerks, speedWorks } from "./aiperks";
 import { answerRace } from "./airace";
-import { applyClubs, ensureClubs, newClubs, withPlayOffs, runClubs, sportCo, sportsUpstream } from "./clubs";
+import { applyClubs, ensureClubs, newClubs, realMoney, withPlayOffs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
 import { buyHotel, buyPackage, tickBrokers } from "./brokers";
@@ -425,6 +425,7 @@ export function migrateState(s: GameState): GameState {
     s.schemaVersion = 47;
   }
   if (s.schemaVersion === 47) { withPlayOffs(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 48; }
+  if (s.schemaVersion === 48) { realMoney(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 49; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];

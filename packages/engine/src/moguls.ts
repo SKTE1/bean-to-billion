@@ -1,8 +1,8 @@
 import { perkOf } from "./aiperks";
-import { fillChiefs } from "./ai";
+import { aiValue, fillChiefs } from "./ai";
 import { netWorth } from "./boards";
 import { contestedBy, type Thing } from "./contest";
-import { CLUB_TAX, applyClubs, clubAsk, clubs, myClubs, sameLeague } from "./clubs";
+import { CLUB_TAX, applyClubs, clubAsk, clubWorth, clubs, myClubs, sameLeague } from "./clubs";
 import { CITIES } from "./data/cities";
 import { EXEC_INFO, EXEC_ROLES, execSkill, fillShortlists } from "./execs";
 import type { FeatureCtx, Say } from "./features";
@@ -18,7 +18,7 @@ import type { Cents } from "./money";
 import { Rng } from "./rng";
 import { clamp, fmtM } from "./sisters";
 import { sellPrice, type Player } from "./squad";
-import { CHAIN_TAX, applyStores, chainAsk, chains, takenOver } from "./stores";
+import { CHAIN_TAX, applyStores, chainAsk, chainWorth, chains, takenOver } from "./stores";
 import type { Account, CityId, Entity, GameState } from "./types";
 
 type Pnl = Partial<Record<Account, Cents>>;
@@ -96,21 +96,27 @@ const size = (s: GameState): Cents => Math.max(5_000_000_00, netWorth(s));
 
 // ───────────────────────── People they can lure away ─────────────────────────
 
-interface Chief { /** Which chair: a role, "scientist", "boss", or "club:" and "label:" with the id. */ seat: string; id: string; name: string; role: string; title: string; skill: number; pay: Cents; weeks: number; leave: () => void; raise: (k: number) => void }
+interface Chief { /** Which chair: a role, "scientist", "boss", or "club:" and "label:" with the id. */ seat: string; id: string; name: string; role: string; title: string; skill: number; pay: Cents; weeks: number; /** What everything they run is worth. */ runs: () => Cents; leave: () => void; raise: (k: number) => void }
 /** Everybody who runs something for you. */
 export function chiefs(s: GameState): Chief[] {
   const out: Chief[] = [], M = (x: Cents, k: number) => Math.round(x * k);
   for (const r of EXEC_ROLES) {
     const e = s.executives?.[r];
-    if (e) out.push({ seat: r, id: e.id, name: e.name, role: r, title: EXEC_INFO[r].title, skill: e.skill, pay: e.salaryWeek, weeks: s.week - e.hiredWeek, leave: () => { delete s.executives[r]; fillShortlists(s); }, raise: (k) => { e.salaryWeek = M(e.salaryWeek, k); } });
+    if (e) out.push({ seat: r, id: e.id, name: e.name, role: r, title: EXEC_INFO[r].title, skill: e.skill, pay: e.salaryWeek, weeks: s.week - e.hiredWeek, runs: () => size(s), leave: () => { delete s.executives[r]; fillShortlists(s); }, raise: (k) => { e.salaryWeek = M(e.salaryWeek, k); } });
   }
   const a = s.ai, x = a?.scientist, G = s.storeGroup, b = G?.boss;
-  if (a && x) out.push({ seat: "scientist", id: x.id, name: x.name, role: "scientist", title: "Chief Scientist", skill: x.skill, pay: x.salaryWeek, weeks: 99, leave: () => { a.scientist = null; fillChiefs(s); }, raise: (k) => { x.salaryWeek = M(x.salaryWeek, k); } });
-  if (G && b) out.push({ seat: "boss", id: b.id, name: b.name, role: "executive", title: "Boss of your stores", skill: b.skill, pay: b.salaryWeek, weeks: s.week - (b.since ?? 0), leave: () => { G.boss = null; }, raise: (k) => { b.salaryWeek = M(b.salaryWeek, k); } });
-  for (const c of myClubs(s)) { const h = c.chair; if (h) out.push({ seat: `club:${c.id}`, id: h.id, name: h.name, role: "executive", title: `Chair of ${c.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), leave: () => { c.chair = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
-  for (const l of labels(s)) { const h = l.ceo; if (h) out.push({ seat: `label:${l.id}`, id: h.id, name: h.name, role: "executive", title: `CEO of ${l.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), leave: () => { l.ceo = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
+  if (a && x) out.push({ seat: "scientist", id: x.id, name: x.name, role: "scientist", title: "Chief Scientist", skill: x.skill, pay: x.salaryWeek, weeks: 99, runs: () => aiValue(s), leave: () => { a.scientist = null; fillChiefs(s); }, raise: (k) => { x.salaryWeek = M(x.salaryWeek, k); } });
+  if (G && b) out.push({ seat: "boss", id: b.id, name: b.name, role: "executive", title: "Boss of your stores", skill: b.skill, pay: b.salaryWeek, weeks: s.week - (b.since ?? 0), runs: () => takenOver(s).reduce((a, c) => a + chainWorth(s, c), 0), leave: () => { G.boss = null; }, raise: (k) => { b.salaryWeek = M(b.salaryWeek, k); } });
+  for (const c of myClubs(s)) { const h = c.chair; if (h) out.push({ seat: `club:${c.id}`, id: h.id, name: h.name, role: "executive", title: `Chair of ${c.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), runs: () => clubWorth(s, c), leave: () => { c.chair = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
+  for (const l of labels(s)) { const h = l.ceo; if (h) out.push({ seat: `label:${l.id}`, id: h.id, name: h.name, role: "executive", title: `CEO of ${l.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), runs: () => chains(s).reduce((a, c) => a + (c.label === l.id ? chainWorth(s, c) : 0), 0), leave: () => { l.ceo = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
   return out;
 }
+
+/**
+ * What it takes to win somebody over, as in the real world: at least a year's pay, and more for who runs more, but not in step with
+ * it. Four times as big a company pays twice as much. The best of a group of two hundred billion cost about 65 million.
+ */
+export const signingFee = (s: GameState, c: Pick<Chief, "pay" | "skill" | "runs">): Cents => Math.max(c.pay * 52, Math.min(size(s) * 0.0023, 150_00 * Math.sqrt(Math.max(0, c.runs()) / 100)) * c.skill);
 
 export interface EmptyChair { seat: string; title: string; link: { kind: "office"; dept: "csuite" } | { kind: "ai" | "stores" } | { kind: "club"; clubId: string } | { kind: "label"; labelId: string } }
 /** Chairs that are still empty since a rival took who sat there: what is missing, and where you find somebody new. */
@@ -273,7 +279,16 @@ function stands(s: GameState, m: Mogul, b: Battle): boolean {
 /** So much above the normal price is too much: whoever pays it gets what they wanted, and loses the point. */
 export const TOO_DEAR = 1.3;
 /** A person somebody wanted before there was a bidding for people: it goes on as one. */
-export function openBids(s: GameState): void { for (const { battle: b } of rivals(s)) if (b?.kind === "poach" && b.price === undefined) { b.amount = round(b.amount! * 0.65); b.price = round(b.amount * 0.9); b.limit = Math.round(b.amount * 1.15); } }
+export function openBids(s: GameState): void {
+  for (const m of rivals(s)) {
+    const b = m.battle, c = b?.kind === "poach" ? chiefs(s).find((x) => x.id === b.who) : undefined;
+    if (!b || !c) continue;
+    if (b.price === undefined) { b.amount = round(b.amount! * 0.65); b.price = round(b.amount * 0.9); b.limit = Math.round(b.amount * 1.15); }
+    // It once went by what you own instead of by who they want.
+    const fair = signingFee(s, c) * Math.sqrt(hard(m)), x = fair / b.amount!;
+    if (x < 0.5) { b.amount = round(b.amount! * x); b.price = round(b.price * x); b.limit = Math.round((b.limit ?? b.amount) * x); if (b.yours) b.yours = round(b.yours * x); }
+  }
+}
 /** How much somebody likes it with you, 0..1: the years together, and who looks after your people. */
 const likes = (s: GameState, c: Chief): number => clamp(0.2 + Math.min(0.4, c.weeks / 400) + 0.4 * (c.role === "chro" ? 0 : execSkill(s, "chro")), 0, 1);
 /** You both bid: a bit more, a jump, or leave it. It ends when one of you stops. */
@@ -303,7 +318,8 @@ const KINDS: Record<BattleKind, {
     start: (s, m, rng) => {
       const loyal = s.moguls!.loyal, list = chiefs(s).filter((c) => c.weeks >= 26 && c.skill >= 0.6 && (loyal[c.id] ?? 0) <= s.week);
       if (!list.length) return null;
-      const c = rng.pick(list), amount = round(Math.max(c.pay * 26, size(s) * 0.0023 * c.skill) * hard(m));
+      // They only come for somebody who matters: not for the chair of a small club when the whole group is worth billions.
+      const fees = list.map((x) => ({ x, fee: signingFee(s, x) })), top = Math.max(...fees.map((f) => f.fee)), { x: c, fee } = rng.pick(fees.filter((f) => f.fee >= top * 0.12)), amount = round(fee * Math.sqrt(hard(m)));
       // How far they go: the cold one stops in time, the proud one often doesn't, and the sly one bluffs nearly half of the time.
       const most = m.style === "cold" ? rng.range(1.05, 1.55) : m.style === "proud" ? rng.range(1.12, 1.8) : rng.chance(0.45) ? rng.range(0.9, 1.1) : rng.range(1.2, 1.65);
       return amount * 1.5 <= m.purse ? { who: c.id, amount, price: round(amount * rng.range(0.75, 0.95)), limit: Math.round(Math.min(m.purse, amount * most * (1 + less(m) / 2) * (1 - 0.08 * likes(s, c)) * (1 - perkOf(s.ai, "rivals")))) } : null;
