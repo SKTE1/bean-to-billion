@@ -701,6 +701,8 @@ export interface GameState {
   entities: Record<EntityId, Entity>;
   districts: Record<string, DistrictState>;
   listings: Listing[];
+  /** Which way of spreading offers over the city this game has seen (see `ensureLots`). */
+  spread?: number;
   landPlots: LandPlot[];
   /** Office space per city; the head office is in hqCity. */
   offices: Partial<Record<CityId, OfficeState>>;

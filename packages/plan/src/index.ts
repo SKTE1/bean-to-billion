@@ -16,6 +16,7 @@ export * from "./types";
 export * from "./geom";
 export { generate } from "./generate";
 export { OUTSKIRTS } from "./outskirts";
+export { HEART_FORMS, isHeart } from "./hearts";
 export { ENERGY_FIELD, INDUSTRY_FIELD, ISLE, MEGA_FIELD } from "./outskirts";
 export { AIRFIELDS, STRIP_WIDTH, taxiZ, type AirHall, type AirStrip, type Airfield } from "./airfields";
 

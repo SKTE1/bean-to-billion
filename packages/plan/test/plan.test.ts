@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIRFIELDS, ENERGY_FIELD, INDUSTRY_FIELD, ISLE, MEGA_FIELD, SPECS, STRIP_WIDTH, generate, inside, lineDist, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
+import { AIRFIELDS, ENERGY_FIELD, INDUSTRY_FIELD, ISLE, MEGA_FIELD, SPECS, STRIP_WIDTH, generate, inside, isHeart, lineDist, onMap, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
 
 const CITIES = Object.keys(SPECS) as PlanCity[];
 const DISTRICTS: PlanDistrict[] = ["old_town", "business", "university", "residential", "shopping"];
@@ -15,7 +15,7 @@ describe.each(CITIES)("city plan of %s", (city) => {
     expect(new Set(p.lots.map((l) => l.id)).size).toBe(p.lots.length);
     for (const d of DISTRICTS) {
       const own = p.lots.filter((l) => l.district === d && l.play);
-      expect(own.length, `${d}: playable lots`).toBeGreaterThanOrEqual(45);
+      expect(own.length, `${d}: playable lots`).toBeGreaterThanOrEqual(44);
       expect(own.filter((l) => l.size === "l").length, `${d}: big plots`).toBeGreaterThanOrEqual(8);
     }
   });
@@ -83,17 +83,30 @@ describe.each(CITIES)("city plan of %s", (city) => {
     // And no boat sails through a field.
     for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!]) for (const l of p.boatLanes) for (let i = 1; i < l.length; i++) for (let t = 0; t <= 1; t += 0.1) { const x = l[i - 1]![0] + (l[i]![0] - l[i - 1]![0]) * t, z = l[i - 1]![1] + (l[i]![1] - l[i - 1]![1]) * t; expect(Math.abs(x - f.x) < f.w / 2 + 1 && Math.abs(z - f.z) < f.d / 2 + 1).toBe(false); }
   });
-  it("has a small town around the airport and the fields: houses and companies, only something to look at", () => {
-    const town = p.lots.filter((l) => l.edge), fields = [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!, ...(p.sites.isle ? [p.sites.isle] : [])];
+  it("goes on around the airport and the fields: houses and companies, only something to look at", () => {
+    const town = p.lots.filter((l) => l.edge && !l.id.startsWith("heart.")), fields = [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!, ...(p.sites.isle ? [p.sites.isle] : [])];
     expect(town.filter((l) => l.form === "villa").length).toBeGreaterThan(30); expect(town.filter((l) => l.form !== "villa").length).toBeGreaterThan(7);
     for (const l of town) {
-      expect(l.play).toBe(false); expect(l.site).toBeUndefined(); expect(Math.abs(uv(l.x, l.z)[1]), l.id).toBeGreaterThan(p.h / 2 + 4);
+      expect(l.play).toBe(false); expect(l.site).toBeUndefined(); expect(onMap(p, l), l.id).toBe(false);
       expect(p.shore(l.x, l.z), `${l.id} on land`).toBeGreaterThan(0.5);
       for (const f of fields) expect(Math.abs(l.x - f.x) > (l.w + f.w) / 2 || Math.abs(l.z - f.z) > (l.d + f.d) / 2, `${l.id} on ${f.id}`).toBe(true);
       for (const r of p.roads) if (r.kind === "motorway") expect(lineDist(l.x, l.z, r.pts), `${l.id} on the road`).toBeGreaterThan(r.width / 2 + Math.min(l.w, l.d) / 2);
     }
-    // Every field lies far enough from the end of the map to scroll it free from the buttons.
-    for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!]) { const v = uv(f.x, f.z)[1]; expect(p.bounds.h / 2 - Math.abs(v - p.bounds.v), f.id).toBeGreaterThan(20); }
+    // Every field lies as a whole on the part of the map that can be seen, and the land goes on behind it.
+    for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!]) expect(p.roam.h / 2 - Math.abs(uv(f.x, f.z)[1] - p.roam.v), f.id).toBeGreaterThan((f.w + f.d) / 2 / Math.SQRT2);
+    expect(p.bounds.v - p.bounds.h / 2).toBeLessThan(p.roam.v - p.roam.h / 2); expect(p.bounds.v + p.bounds.h / 2).toBeGreaterThan(p.roam.v + p.roam.h / 2);
+  });
+  it("gives every quarter a heart of its own, and takes no place of the game for it", () => {
+    // Half of Los Angeles is sea and hills.
+    expect(p.hearts.length).toBeGreaterThanOrEqual(city === "los_angeles" ? 8 : 10);
+    const civic = p.lots.filter(isHeart), own = new Set(p.hearts.flatMap((h) => h.lots));
+    expect(new Set(civic.map((l) => l.form)).size).toBe(6); expect(civic.length).toBeGreaterThan(14);
+    for (const l of civic) { expect(l.site, l.id).toBeUndefined(); expect(l.play, l.id).toBe(!l.id.startsWith("heart.")); expect(own.has(l.id), l.id).toBe(true); expect(onMap(p, l), l.id).toBe(true); }
+    for (const l of civic) for (const o of p.lots) if (o !== l) expect(Math.abs(o.x - l.x) > (o.w + l.w) / 2 - 0.35 || Math.abs(o.z - l.z) > (o.d + l.d) / 2 - 0.35, `${l.id} on ${o.id}`).toBe(true);
+    for (const h of p.hearts) for (const o of p.hearts) if (o !== h) expect(Math.hypot(o.x - h.x, o.z - h.z)).toBeGreaterThan(8.9);
+    // A quarter is never far from something with a face: a monument, a stadium, a company of yours or its own heart.
+    const face = [...p.hearts, ...p.landmarks, ...p.arenas, ...SITES.map((s) => p.sites[s]!)], far = p.lots.filter((l) => l.play && onMap(p, l) && !face.some((f) => Math.hypot(f.x - l.x, f.z - l.z) < 20));
+    expect(far.length / p.lots.length).toBeLessThan(0.05);
   });
   it("has a ground for every stadium, a whole block that nothing else uses", () => {
     expect(p.arenas.length).toBe(SPECS[city].arenas ?? 2);

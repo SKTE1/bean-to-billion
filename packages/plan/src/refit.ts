@@ -13,7 +13,7 @@ export const rectUV = (x0: number, z0: number, x1: number, z1: number): Vec[] =>
 export const corners = (r: Rect): Vec[] => [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
 export const within = (r: Rect, x: number, z: number, m = 0): boolean => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
 const WALK = 0.32;
-const slab = (b: Block, m = 0): Rect => rect(b.x - b.w / 2 + m, b.z - b.d / 2 + m, b.x + b.w / 2 - m, b.z + b.d / 2 - m);
+export const slab = (b: Block, m = 0): Rect => rect(b.x - b.w / 2 + m, b.z - b.d / 2 + m, b.x + b.w / 2 - m, b.z + b.d / 2 - m);
 
 function filter<T>(xs: T[], keep: (x: T) => boolean): void {
   let n = 0;
@@ -51,7 +51,7 @@ export function along(pts: readonly Vec[], off: number, step: number, f: (x: num
 }
 
 /** Free space on a small raster: gives the biggest free rectangle and marks it as taken. */
-class Raster {
+export class Raster {
   private readonly busy: Uint8Array;
   readonly nx: number; readonly nz: number; blocked = 0;
   private readonly sx: number; private readonly sz: number;
@@ -76,7 +76,7 @@ class Raster {
   free(x: number, z: number): boolean { const i = Math.floor((x - this.r.x0) / this.sx), j = Math.floor((z - this.r.z0) / this.sz); return i >= 0 && j >= 0 && i < this.nx && j < this.nz && !this.busy[j * this.nx + i]; }
 }
 
-interface Site { d: PlanDraft; b: Block; id: string; n: number; r: Rand; floors: number; prime: number }
+export interface Site { d: Pick<PlanDraft, "lots" | "props">; b: Block; id: string; n: number; r: Rand; floors: number; prime: number }
 function house(s: Site, x: number, z: number, w: number, d: number, face: Lot["face"], form: BuildForm, floors: number, corner = false): void {
   const m = Math.min(w, d);
   s.d.lots.push({
@@ -91,7 +91,7 @@ const pieces = (r: Rand, len: number, lo: number, hi: number): [number, number][
 };
 
 /** Build a free rectangle: a row, two rows or a ring of houses, or a few big plots where the block had those. */
-function fill(s: Site, q: Rect): void {
+export function fill(s: Site, q: Rect): void {
   const W = q.x1 - q.x0, D = q.z1 - q.z0, r = s.r, big = s.b.pattern === "towers" || s.b.pattern === "mall" || s.b.pattern === "plots" || s.b.pattern === "estate" || s.b.pattern === "campus";
   const loose = s.b.pattern === "garden", f = () => s.floors + r.range(-0.7, 0.8);
   if (big && Math.min(W, D) >= 2.3) {
@@ -117,7 +117,7 @@ function fill(s: Site, q: Rect): void {
   else for (const { c, t } of rows(D, W)) pieces(r, D, 1.3, 1.9).forEach(([z, dd], i, a) => house(s, q.x0 + c, q.z0 + z, t - gap, dd - gap, c + t / 2 > W - 0.1 ? 1 : 3, "row", f(), i === 0 || i === a.length - 1));
 }
 
-const siteOf = (d: PlanDraft, b: Block, id: string, own: readonly Lot[]): Site => ({
+export const siteOf = (d: Site["d"], b: Block, id: string, own: readonly Lot[]): Site => ({
   d, b, id, n: 0, r: new Rand(Math.floor(hash2(Math.round(b.x * 10), Math.round(b.z * 10)) * 1e9)),
   floors: own.length ? own.reduce((a, l) => a + l.floors, 0) / own.length : { old_town: 3, shopping: 4, business: 7, university: 3, residential: 2 }[b.district],
   prime: own.length ? own.reduce((a, l) => a + l.prime, 0) / own.length : 0.35,

@@ -1,4 +1,4 @@
-import { hash2, lotById, metersBetween, onMap, planFor, type Lot } from "@b2b/plan";
+import { hash2, isHeart, lotById, metersBetween, onMap, planFor, type Lot } from "@b2b/plan";
 import { CLUBS, type SportId } from "./data/clubs";
 import type { CityId, GameState } from "./types";
 
@@ -48,16 +48,24 @@ const MISMATCH: Record<Need, Record<Lot["size"], number>> = {
   unit: { s: 0, m: 0.1, l: 1.2 }, big_unit: { m: 0, l: 0.3, s: 0.8 }, plot: { l: 0, m: 0.7, s: 2 },
 };
 
+/** How far around a lot others count as neighbours. */
+const CROWD = 9;
+
 /** Pick a free lot that suits the place. The same place in the same town always gets the same one. */
 export function findLot(s: GameState, p: Placed, need: Need, want: number, used: ReadonlySet<string> = usedLots(s, p.city)): string | undefined {
   const kind = p.districtId.slice(p.districtId.indexOf(":") + 1), key = text(`${s.seed}/${p.id}`);
   let best: string | undefined, score = Infinity;
-  const plan = planFor(p.city);
+  const plan = planFor(p.city), near = [...used].flatMap((id) => { const l = lotById(p.city, id); return l ? [l] : []; });
   for (const l of plan.lots) {
     if (l.site || l.edge || l.arena !== undefined || used.has(l.id)) continue;
     // Never leave the district while it has room; a back street, or a spot beyond the edge of
     // the map, only when nothing else is left.
-    const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5;
+    let v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5 + (isHeart(l) ? 0.9 : 0);
+    if (v >= score) continue;
+    // Spread over the whole district: not where the streets are full already, while others are empty.
+    let crowd = 0; for (const o of near) { const far = Math.hypot(o.x - l.x, o.z - l.z); if (far < CROWD) crowd += 1 - far / CROWD; }
+    // Less than the wrong size of plot, and far less than another district.
+    v += 1.9 * (1 - Math.exp(-crowd * 0.6));
     if (v < score) { score = v; best = l.id; }
   }
   return best;
@@ -70,6 +78,8 @@ export const lotForPlot = (s: GameState, p: Placed): string | undefined => findL
 export function ensureLots(s: GameState): void {
   const used = new Map<CityId, Set<string>>();
   const missing: Spot[] = [];
+  // Before 0.79 everything on offer stood close to the middle. Once, all offers look for a spot again. What you own stays.
+  if (!s.spread) { for (const x of [...s.listings, ...s.landPlots, ...(s.property?.listings ?? []), ...(s.brokers?.hotels ?? [])]) delete x.lot; s.spread = 1; }
   for (const spot of spots(s)) {
     const { p } = spot, u = used.get(p.city) ?? used.set(p.city, new Set()).get(p.city)!;
     const lot = p.lot && !u.has(p.lot) ? lotById(p.city, p.lot) : undefined;

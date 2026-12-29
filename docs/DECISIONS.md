@@ -534,6 +534,19 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.79.0: cities without a seam
+
+The airport, the factories, the energy field and the field for big plans were added around finished cities, and it showed: a strip of loose houses and concrete decks behind the last street. They also stopped under the buttons, and whole quarters far from the monuments had nothing but rows of houses.
+
+- **The street plan of a city goes on past its old edge** (`outskirts.ts`, `edgetown.ts`): first blocks of the city itself, then houses with gardens and works around the fields, then farmland to the horizon. Fields lie in the street plan, as big blocks. Nothing inside the old edge moved: every lot of the game kept its name and its place, only lots that were already off the map are now scenery.
+- **An empty field is land, not a deck** (`models/meadow.ts`): crops, an orchard, a pond; dunes and camels in the desert. The deck comes with what you build.
+- **The map ends where the buttons end.** The camera knows how many pixels the bars cover (`IsoCamera.pad`) and lets the last bit of land come free from them, at every zoom. `plan.bounds` is all that is drawn, `plan.roam` is what you can reach; the land goes on behind it.
+- **Every quarter has a heart** (`hearts.ts`, `quarter.ts`): a church in the style of the city (a mosque in Dubai, a temple with a gate in Osaka), a school with a yard, a market hall, and a clinic, fire station or cinema. New buildings are only scenery. The others stand on lots of the game that keep their id and can still be used; `findLot` takes them last. Not in big parks, not on beaches, not against hills.
+- **Offers spread over their district.** `findLot` counts who stands within nine units already. Two offers now stand about 9 to 12 units apart instead of 3 to 4.5 in the big districts. A running game looks once for new spots for everything on offer (`state.spread`); what anybody owns stays where it is.
+- Names of quarters only stand on land, and the same name never shows twice on one phone screen.
+- The map draws 9 to 15% more triangles and a city opens at most a quarter of a second later (measured on four cities).
+- **The coffee award says which café it is about**, and the button no longer names a price before inflation: it said $600 and took $651.
+
 ## v0.78.0: a bank in every country
 
 - **A loan has the rate of the country where you borrow.** All loans followed the country where the game began, whatever you owned and wherever the head office stood. Now the bank of the city on the map lends at the rate of its own central bank, and the bank page shows all your banks side by side: the rate of a long loan and the most you can borrow. A tap goes there.

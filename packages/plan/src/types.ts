@@ -22,7 +22,9 @@ export type GroundKind =
 /** What kind of ordinary building fills a lot when nothing of the game stands there. */
 export type BuildForm = "row" | "block" | "tower" | "villa" | "hall" | "campus" | "empty"
   /** Outside the city: a factory with a chimney, a warehouse with trucks at the doors, tanks with pipes, and silos. */
-  | "works" | "depot" | "tanks" | "silos";
+  | "works" | "depot" | "tanks" | "silos"
+  /** What a quarter has of its own, in the style of the city. */
+  | "church" | "school" | "market" | "clinic" | "firehouse" | "cinema";
 
 export interface Lot {
   /** Stable name: saves refer to it. Keep ids stable when a layout changes. */
@@ -46,7 +48,7 @@ export interface Lot {
   site?: SiteId;
   /** Ground of a stadium: a whole block, nothing else can stand here. 0 is the biggest of the city. */
   arena?: number;
-  /** Outside the city, only something to look at. */
+  /** Only something to look at: outside the city, or the church on the square of a quarter. */
   edge?: true;
 }
 
@@ -63,7 +65,7 @@ export interface Bridge { a: Vec; b: Vec; width: number; style: BridgeStyle; nam
 
 export type PropKind =
   | "tree" | "tree2" | "cypress" | "palm" | "pine" | "bush" | "hedge" | "flowers" | "lamp" | "bench" | "fountain" | "kiosk"
-  | "umbrella" | "boat" | "sailboat" | "ship" | "crane" | "container" | "flag" | "statue" | "rock" | "hill" | "pitch" | "pool" | "car"
+  | "umbrella" | "boat" | "sailboat" | "ship" | "crane" | "container" | "flag" | "statue" | "rock" | "hill" | "pitch" | "pool" | "car" | "playground" | "stalls"
   /** Things only one city has; its style file draws them (`props` in CityStyle). */
   | `x_${string}`;
 export interface Prop { kind: PropKind; x: number; z: number; rot: number; s: number; seed: number }
@@ -84,8 +86,12 @@ export interface CityPlan {
   city: PlanCity;
   /** Size of the city along the screen axes, with [0, 0] in the middle. */
   w: number; h: number;
-  /** The whole map: the city and the land with the airport on one side of it. */
+  /** The whole map that is drawn: the city, the land with the airport on one side of it, and what fades away behind that. */
   bounds: Bounds;
+  /** The part that a finger can bring under the free middle of the screen, between the buttons. */
+  roam: Bounds;
+  /** How long before the upper and the lower edge of `bounds` the land begins to fade. */
+  soft: readonly [number, number];
   /** Camera start [x, z]. */
   start: Vec;
   blocks: Block[];
@@ -98,6 +104,8 @@ export interface CityPlan {
   sites: Record<SiteId, Lot>;
   /** Grounds for the stadiums, one for every sport of the city. */
   arenas: Lot[];
+  /** The middle of every quarter with a church, a school and a market of its own. `square` = around a small square or park. */
+  hearts: { x: number; z: number; square: boolean; lots: string[] }[];
   /** Centre of every district [x, z], for labels. */
   districts: Record<PlanDistrict, Vec>;
   /** Loops or lines boats sail along. */

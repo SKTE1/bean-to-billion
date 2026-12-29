@@ -1,10 +1,12 @@
 import { Rand, ellipse, hash2, inside, lineDist, polyArea, polyBox, polyDist, segDist, smooth, toXZ, uv, xz } from "./geom";
+import { addHearts } from "./hearts";
 import { Outline } from "./outline";
 import { addOutskirts } from "./outskirts";
 import type {
   Area, Block, Bridge, BuildForm, CityPlan, CitySpec, GroundKind, Lot, Pattern, PlanDistrict, Prop, PropKind, Road, RoadKind,
   SiteId, Vec, ZoneSpec,
 } from "./types";
+import type { Line } from "./edgetown";
 
 /** How far the city is built beyond the visible map edge, so the border never shows. */
 const EDGE = 5;
@@ -22,7 +24,6 @@ const DEFAULT_FLOORS: Record<PlanDistrict, [number, number]> = {
   old_town: [2, 4], shopping: [3, 5], business: [6, 18], university: [2, 5], residential: [1, 3],
 };
 
-interface Line { at: number; w: number }
 
 function gridLines(r: Rand, range: [number, number], street: number, avenue: number, every: number, half: number, shift: number): Line[] {
   // Grow outwards from the middle so the centre never changes when the map gets bigger.
@@ -38,6 +39,17 @@ function gridLines(r: Rand, range: [number, number], street: number, avenue: num
     }
   }
   return out.sort((a, b) => a.at - b.at);
+}
+
+/** The same lines, further out: with numbers of their own, so that the city keeps its streets when the land around it grows. */
+function onward(lines: Line[], r: Rand, range: [number, number], street: number, avenue: number, every: number, half: number, shift: number): Line[] {
+  const out = [...lines];
+  for (const dir of [1, -1]) {
+    const far = dir > 0 ? out.at(-1)! : out[0]!;
+    let at = far.at, prev = far.w, n = lines.filter((l) => (l.at - shift) * dir > 0.01).length;
+    while (Math.abs(at) < half) { n += 1; const w = every && n % every === 0 ? avenue : street; at += dir * (r.range(range[0], range[1]) + prev / 2 + w / 2); prev = w; if (dir > 0) out.push({ at, w }); else out.unshift({ at, w }); }
+  }
+  return out;
 }
 
 /** Outline of all street blocks whose middle lies in `poly`, streets between them included, with rounded corners. */
@@ -231,6 +243,8 @@ export function generate(spec: CitySpec): CityPlan {
   // ── Blocks and lots ──
   const blocks: Block[] = [];
   const lots: Lot[] = [];
+  /** Houses of the last blocks that stand beyond the old edge of the map: only something to look at. */
+  const beyond: Lot[] = [];
   let bi = 0;
   // Every district keeps a few blocks with big plots free for land, hotels and own buildings.
   const forced = new Map<string, Pattern>();
@@ -275,7 +289,12 @@ export function generate(spec: CitySpec): CityPlan {
     let li = 0;
     const lot = (x: number, z: number, lw: number, ld: number, face: Lot["face"], form: BuildForm, floors: number, corner = false) => {
       const n = li++;
-      if (!free(x, z, lw, ld) || !inMap(x, z)) return;
+      if (!free(x, z, lw, ld)) return;
+      if (!inMap(x, z)) {
+        const m = Math.min(lw, ld), seed = hash2(Math.round(x * 31), Math.round(z * 37));
+        beyond.push({ id: `${id}.${n}`, x, z, w: lw, d: ld, face, district: zone.district, form, floors: Math.max(1, Math.round(floors)), size: m >= 2.2 ? "l" : m >= 1.65 ? "m" : "s", seed, corner, prime: 0, play: false, edge: true });
+        return;
+      }
       const avenue = (face === 0 && e.w > g.street * 1.3) || (face === 1 && b.w > g.street * 1.3);
       const m = Math.min(lw, ld);
       lots.push({
@@ -470,14 +489,25 @@ export function generate(spec: CitySpec): CityPlan {
     if (!best) break;
     best.ground = "plaza"; best.pattern = "plaza"; arena(best.x, best.z, best.w - 0.3, best.d - 0.3, best.district);
   }
+  // Every quarter without a face of its own gets one. Not in the big parks, the gardens and on the beach: those are something already.
+  const grand = areas.filter((a) => Math.abs(polyArea(a.poly)) > 90);
+  const hearts = addHearts({
+    seed: spec.seed, blocks, lots, props: clean, landmarks, scarce, seen: [...landmarks, ...Object.values(sites), ...arenas], inside: (x, z) => inMap(x, z, -4) && shore(x, z) > 1.5,
+    free: (x, z, w, d) => [-0.5, 0, 0.5].every((i) => [-0.5, 0, 0.5].every((j) => { const a = x + i * w, b = z + j * d; return shore(a, b) > 1 && !keepOut.some((k) => hits(k, a, b, 0.3)) && !grand.some((k) => inside(a, b, k.poly)) && !boulevards.some((v) => lineDist(a, b, v.pts) < v.width / 2 + 0.3) && !bridges.some((v) => segDist(a, b, v.a, v.b).d < v.width / 2 + 0.4); })),
+  });
   // Everything stands. Outside the city comes the land with the airport.
   const boatLanes: Vec[][] = (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ));
-  const outer = addOutskirts({ city: spec.city, seed: spec.seed, w: W, h: H, edge: EDGE - 0.4, blocks, areas, roads, bridges, lots, props: clean, boatLanes, shore });
+  const more = new Rand(spec.seed * 17 + 3), wide = half + 48;
+  const outer = addOutskirts({
+    city: spec.city, seed: spec.seed, w: W, h: H, edge: EDGE - 0.4, blocks, areas, roads, bridges, lots, props: clean, boatLanes, shore, beyond, street: g.street, tree, zoneAt, landmarks,
+    xs: onward(xs, more, g.x, g.street, av, every, wide, g.offset?.[0] ?? 0), zs: onward(zs, more, g.z, g.street, av, g.crossEvery ?? every, wide, g.offset?.[1] ?? 0),
+    known: (x, z, w, d) => inMap(x, z, Math.max(w, d) / 2 + EDGE),
+  });
   sites.air = outer.air; sites.airport = outer.airport; sites.energy = outer.energy; sites.mega = outer.mega; sites.industry = outer.industry; if (outer.isle) sites.isle = outer.isle;
   const ground = [...areas].sort((a, b) => a.lift - b.lift);
   return {
-    city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts,
-    boatLanes, shore: outer.shore, bounds: outer.bounds, hasWater,
+    city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts, hearts,
+    boatLanes, shore: outer.shore, bounds: outer.bounds, roam: outer.roam, soft: outer.soft, hasWater,
     groundAt: (x, z) => {
       if (outer.shore(x, z) < 0) return "water";
       for (let i = ground.length - 1; i >= 0; i--) if (inside(x, z, ground[i]!.poly)) return ground[i]!.ground;

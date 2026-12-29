@@ -2,6 +2,7 @@ import { AIRFIELDS, STRIP_WIDTH, taxiZ, type AirHall, type AirStrip, type Airfie
 import { darken, lighten, mix, type MeshBuilder, type P2, type V3 } from "../mesh";
 import { jet } from "./air";
 import { GOLD, IRON, bit, deck, disc, flag, lamp, lit, sign, slab, tree, vault } from "./kit";
+import { desert } from "./meadow";
 import type { ModelCtx, ModelFn } from "./types";
 import { crane, digger, heap, works } from "./works";
 
@@ -143,7 +144,7 @@ function gates(f: Airfield, halls: number, busy: number): [number, number, numbe
 
 /** An airport outside the city: runways, an apron, glass halls and a tower, laid out as in `AIRFIELDS`. What is added later has a place of its own, so that you see it grow. */
 export const airport: ModelFn = (b, c) => {
-  const { w, d, style: st } = c, l = readLook(c.look), f = AIRFIELDS[l.city], look = DRESS[l.city], livery = c.accent ?? "#2f6fb0", own = l.own ? livery : look.edge, edge = own, lawn = mix(st.ground.lawn, st.ground.grass, 0.4), at = (k: AirWork) => l.work === k;
+  const { w, d, style: st } = c, l = readLook(c.look), f = AIRFIELDS[l.city], look = DRESS[l.city], livery = c.accent ?? "#2f6fb0", own = l.own ? livery : look.edge, edge = own, lawn = desert(c) ? mix(st.ground.sand, st.ground.lawn, 0.3) : mix(st.ground.lawn, st.ground.grass, 0.4), at = (k: AirWork) => l.work === k;
   const tz = taxiZ(f), half = w / 2 - 1.1, zb = -d / 2;
   deck(b, 0, 0.03, 0, w, d, lawn, "grass");
   const bands = Math.round(w / 1.8); b.detail("near"); for (let i = 0; i < bands; i++) deck(b, -w / 2 + ((i + 0.5) / bands) * w, 0.034, (tz + d / 2) / 2, w / bands / 2, d / 2 - tz, lighten(lawn, 0.09), "grass"); b.detail("auto");

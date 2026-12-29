@@ -1,7 +1,8 @@
-import { Rand, type Lot } from "@b2b/plan";
+import { Rand, type BuildForm, type Lot } from "@b2b/plan";
 import { darken, lighten, mix, type MeshBuilder, type Rgb } from "./mesh";
 import { edgeWorks } from "./edgeworks";
 import type { LayerName } from "./layers";
+import { quarterHouse } from "./quarter";
 import type { CityStyle, RoofKind } from "./styles";
 
 /** Height of the sidewalk: buildings stand on it. */
@@ -106,6 +107,9 @@ export function parasol(b: MeshBuilder, x: number, y: number, z: number, r: numb
   b.paint(color, "stripes").cyl(x, y + 0.2, z, r, 0.1, { r2: 0.01, seg: 8, bays: 4 });
 }
 
+/** What gets the small things of the city on its roof and at its door. */
+const ORDINARY: ReadonlySet<BuildForm> = new Set(["row", "block", "tower", "villa", "hall", "campus"]);
+
 /** The ordinary building on a lot. Local axes: the front is +z, the lot is `w` wide and `d` deep. */
 export function filler(b: MeshBuilder, lot: Lot, st: CityStyle): void {
   const w = lot.face % 2 ? lot.d : lot.w, d = lot.face % 2 ? lot.w : lot.d;
@@ -155,9 +159,10 @@ export function filler(b: MeshBuilder, lot: Lot, st: CityStyle): void {
       break;
     }
     case "works": case "depot": case "tanks": case "silos": edgeWorks(b, r, st, lot.form, w, d); break;
+    case "church": case "school": case "market": case "clinic": case "firehouse": case "cinema": top = quarterHouse(b, r, st, lot.form, w, d); break;
     case "empty": break;
   }
-  if (lot.form !== "empty" && (!lot.edge || lot.form === "villa")) st.touch?.(b, lot, { w, d, h: top }, r);
+  if (ORDINARY.has(lot.form)) st.touch?.(b, lot, { w, d, h: top }, r);
   b.pop();
   b.seed = 0;
 }

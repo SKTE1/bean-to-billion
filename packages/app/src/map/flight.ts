@@ -43,10 +43,10 @@ export function between(a: View, b: View, t: number): View {
 /** Milliseconds for a flight: short hops are quick, a flight over the whole city takes a little longer. */
 export const flightTime = (a: View, b: View) => Math.round(clamp(300 + Math.hypot(a.u - b.u, a.v - b.v) * 7 + Math.abs(Math.log2(b.zoom / a.zoom)) * 90, 360, 900));
 
-/** The map: its middle and half its size, along the screen axes. */
-export interface Edges { midU: number; midV: number; halfU: number; halfV: number }
-/** The nearest view that does not look over the edge of the map. */
-export function within(a: View, l: Lens, w: number, h: number, e: Edges): View {
-  const k = l.px * a.zoom, mu = Math.max(0, e.halfU - w / 2 / k), mv = Math.max(0, e.halfV - h / 2 / k / l.sin);
-  return { zoom: a.zoom, u: clamp(a.u, e.midU - mu, e.midU + mu), v: clamp(a.v, e.midV - mv, e.midV + mv) };
+/** The map: its middle and half its size, along the screen axes, and the pixels at the top and the bottom of the screen that buttons cover. */
+export interface Edges { midU: number; midV: number; halfU: number; halfV: number; pad?: readonly [number, number] }
+/** The nearest view that does not look over the edge of the map: that edge may come as far as the buttons. */
+export function within(a: View, l: Lens, w: number, h: number, e: Edges, [top, low] = e.pad ?? [0, 0]): View {
+  const k = l.px * a.zoom, ky = k * l.sin, mu = Math.max(0, e.halfU - w / 2 / k), v0 = e.midV - e.halfV + (h / 2 - top) / ky, v1 = e.midV + e.halfV - (h / 2 - low) / ky;
+  return { zoom: a.zoom, u: clamp(a.u, e.midU - mu, e.midU + mu), v: v0 > v1 ? (v0 + v1) / 2 : clamp(a.v, v0, v1) };
 }

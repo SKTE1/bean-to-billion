@@ -68,10 +68,13 @@ export const eventDef = (id: string) => BY_ID.get(id);
 
 function fill(text: string, c: EventContext): string {
   const staff = c.shop?.staff[0]?.name ?? "your barista";
+  // An event of a whole city can be about your best café there: say which one it is.
+  const best = Object.values(c.state.shops).filter((s) => s.city === c.city && s.status === "open").sort((a, b) => b.rating - a.rating)[0];
   return text
     .replaceAll("{shop}", c.shop?.name ?? "your café")
     .replaceAll("{district}", c.district?.name ?? (c.shop ? c.state.districts[c.shop.districtId]?.name ?? "" : ""))
     .replaceAll("{city}", CITIES[c.city].name)
+    .replaceAll("{best}", best?.name ?? "Your café").replaceAll("{stars}", (best?.rating ?? 4.5).toFixed(1))
     .replaceAll("{staff}", staff);
 }
 

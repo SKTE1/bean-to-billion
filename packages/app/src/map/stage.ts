@@ -1,6 +1,6 @@
 import type { CityRenderer, Gestures, MapObject, Theme } from "@b2b/city";
 import type { CityId } from "@b2b/engine";
-import { AIRFIELDS, lotById, planFor, uv, type CityPlan } from "@b2b/plan";
+import { AIRFIELDS, lotById, planFor, uv, xz, type CityPlan } from "@b2b/plan";
 import { bandHeight, between, flightTime, reframe, stripView, within, type Lens, type Thing, type View } from "./flight";
 import { MarkerLayer, type Hit } from "./layer";
 import { districtSpots, firstLook, type Filter, type Mark } from "./markers";
@@ -33,6 +33,8 @@ export interface StageEvents {
 
 /** Guess for the height of something that is not built yet. */
 const TOP = 1.4;
+/** The same for the strip above a page: its own buttons, and the edge of the paper. */
+const STRIP = [58, 34] as const;
 
 /** The living map without React: the renderer, the camera's flights, the markers and the fingers. */
 export class Stage {
@@ -107,7 +109,7 @@ export class Stage {
     this.size = [w, h];
     document.documentElement.style.setProperty("--band", `${bandHeight(h)}px`);
     this.halt();
-    this.r.setBand(null); this.r.resize(w, h);
+    this.r.setBand(null); this.r.view.pad = this.bars(); this.r.resize(w, h);
     const spot = this.wish?.spot;
     if (spot && this.city) { this.jump(this.strip(spot)); this.settleBand(); }
   }
@@ -131,7 +133,7 @@ export class Stage {
     this.above = this.now(); this.on.whole(true);
     // The fixed buildings stand together in the middle of the picture.
     const plan = planFor(this.city!), us = Object.values(plan.sites).filter((l) => !["airport", "air", "energy", "mega", "industry", "isle"].includes(l.site!)).map((l) => uv(l.x, l.z)[0]);
-    void this.goTo({ u: (Math.min(...us) + Math.max(...us)) / 2, v: plan.bounds.v, zoom: 0 });
+    void this.goTo({ u: (Math.min(...us) + Math.max(...us)) / 2, v: plan.roam.v, zoom: 0 });
   }
   private leaveWhole(): void { if (this.above) { this.above = null; this.on.whole(false); } }
   /** Where the camera is now. */
@@ -158,7 +160,7 @@ export class Stage {
     // Let the browser draw the curtain before the heavy work starts.
     this.wait = setTimeout(() => {
       const plan = planFor(w.city), now = this.wish!;
-      r.view.setBounds(plan.bounds);
+      r.view.setBounds(plan.roam); r.view.pad = this.bars();
       if (now.spot) r.view.slack = 1e3;
       void r.setCity(plan, now.spot ? this.strip(now.spot) : back ?? this.first(plan)).then(() => { if (this.city === w.city) this.lift(); });
       r.setObjects(now.objects);
@@ -194,7 +196,8 @@ export class Stage {
     const flat = (x: number, y: number, z: number): [number, number] => { const [u, v] = uv(x, z); return [u * px, (v * sin - y * cos) * px]; };
     let q = this.quarters.get(this.city);
     if (!q) this.quarters.set(this.city, (q = districtSpots(plan)));
-    const districts = q.map((d) => { const [x, y] = flat(d.x, 1, d.z); return { name: w.names[d.kind] ?? "", x, y }; });
+    const dry = (x: number, y: number) => plan.shore(...xz(x / px, y / px / sin)) > 1;
+    const districts = q.map((d) => { const [x, y] = flat(d.x, 1, d.z); return { name: w.names[d.kind] ?? "", x, y, dry }; });
     this.layer.sync(this.marks(), districts, w.filter);
     this.layer.sleep(!!w.spot);
     this.layer.view(this.r.view);
@@ -232,12 +235,14 @@ export class Stage {
     if (!t) return this.now();
     const a = stripView(t, this.lens, w, h, band);
     // Stay on the map, judged by the strip: the rest is under the paper.
-    return reframe(within(reframe(a, h, band, this.lens), this.lens, w, band, v), band, h, this.lens);
+    return reframe(within(reframe(a, h, band, this.lens), this.lens, w, band, v, STRIP), band, h, this.lens);
   }
   private inside(a: View): View { const [w, h] = this.size, v = this.r.view; return within({ ...a, zoom: Math.max(v.fitZoom, Math.min(v.maxZoom, a.zoom)) }, this.lens, w, h, v); }
   private jump(to: View): void { const v = this.r.view; v.slack = 1e3; v.moveTo(to.u, to.v, to.zoom); this.r.moved(); }
   /** From now on draw the strip only; the picture in it stays where it is. */
-  private settleBand(): void { this.r.setBand(bandHeight(this.size[1])); this.r.view.slack = 0; this.r.moved(); }
+  private settleBand(): void { this.r.setBand(bandHeight(this.size[1])); this.r.view.pad = STRIP; this.r.view.slack = 0; this.r.moved(); }
+  /** What the buttons take from the screen, with a little air: measured, because every phone has its own clock and home bar. */
+  private bars(): readonly [number, number] { const px = (q: string, or: number) => (document.querySelector<HTMLElement>(q)?.offsetHeight || or) + 12; return [px(".hud-top", 122), px(".hud-bottom", 92)]; }
 
   private halt(): void { if (this.flying) { this.job++; this.flying = false; this.r.view.slack = 0; } }
   private fly(to: View, ms = flightTime(this.now(), to)): Promise<void> {
@@ -258,14 +263,14 @@ export class Stage {
   /** A page opens: its place glides up into the strip while the paper slides over the rest. */
   private toStrip(s: Spot): void {
     this.layer.sleep(true);
-    this.r.view.slack = 1e3; this.r.setBand(null);
+    this.r.view.slack = 1e3; this.r.setBand(null); this.r.view.pad = this.bars();
     void this.fly(this.strip(s), Math.min(620, flightTime(this.now(), this.strip(s)))).then(() => { this.r.view.slack = 1e3; this.settleBand(); this.cheer(); });
   }
   /** The page is gone: back to where the player was. */
   private back(): void {
     const home = this.home;
     this.home = null;
-    this.r.view.slack = 1e3; this.r.setBand(null);
+    this.r.view.slack = 1e3; this.r.setBand(null); this.r.view.pad = this.bars();
     this.layer.sleep(false);
     if (this.party?.city === this.city) return this.cheer(); // straight on to the new place
     if (!home) { this.r.view.slack = 0; this.r.moved(); return; }

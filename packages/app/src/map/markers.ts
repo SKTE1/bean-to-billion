@@ -122,7 +122,7 @@ const badgeOn = (b: Box): Box => ({ x0: b.x1 - 12, x1: b.x1 + 8, y0: b.y0 - 8, y
 const GAP = 4;
 const meet = (a: Box, b: Box) => a.x0 < b.x1 + GAP && b.x0 < a.x1 + GAP && a.y0 < b.y1 + GAP && b.y0 < a.y1 + GAP;
 
-export interface District { name: string; x: number; y: number }
+export interface District { name: string; x: number; y: number; /** Is this point part of the city, and not water? */ dry?: (x: number, y: number) => boolean }
 export interface Arranged { shown: Shown[]; districts: District[] }
 
 /** Work out one zoom step. `measure` tells how wide the text of a marker is. */
@@ -206,7 +206,7 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
     const names: District[] = [];
     if (z < DISTRICT_ZOOM) for (const d of districts) {
       const w = d.name.length * 9.4 + 8;
-      const spot = [[0, 0], [0, -26], [0, 26], [-34, -14], [34, 14], [0, -52], [0, 52], [-56, 0], [56, 0], [0, -78], [0, 78]].map(([dx, dy]): Box => ({ x0: d.x * z + dx! - w / 2, x1: d.x * z + dx! + w / 2, y0: d.y * z + dy! - 9, y1: d.y * z + dy! + 9, of: null })).find(free);
+      const spot = [[0, 0], [0, -26], [0, 26], [-34, -14], [34, 14], [0, -52], [0, 52], [-56, 0], [56, 0], [0, -78], [0, 78]].map(([dx, dy]): Box => ({ x0: d.x * z + dx! - w / 2, x1: d.x * z + dx! + w / 2, y0: d.y * z + dy! - 9, y1: d.y * z + dy! + 9, of: null })).find((b) => free(b) && (d.dry?.((b.x0 + b.x1) / 2 / z, (b.y0 + b.y1) / 2 / z) ?? true));
       if (!spot) continue;
       boxes.push(spot); names.push({ name: d.name, x: (spot.x0 + spot.x1) / 2 / z, y: (spot.y0 + spot.y1) / 2 / z });
     }
@@ -249,7 +249,8 @@ export function districtSpots(plan: CityPlan): { kind: PlanDistrict; x: number; 
       const near = lots.filter((b) => Math.hypot(best.x - b.x, best.z - b.z) < 9);
       const x = near.reduce((a, b) => a + b.x, 0) / near.length, z = near.reduce((a, b) => a + b.z, 0) / near.length;
       out.push({ kind, x, z });
-      lots = lots.filter((b) => Math.hypot(x - b.x, z - b.z) > 30);
+      // So far that both names are never read at once on a phone.
+      lots = lots.filter((b) => Math.hypot(x - b.x, z - b.z) > 55);
     }
   }
   return out;

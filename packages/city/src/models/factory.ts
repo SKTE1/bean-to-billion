@@ -3,6 +3,7 @@ import { darken, lighten, mix, type MeshBuilder, type P2, type Rgb } from "../me
 import { stack, tank, truck } from "../edgeworks";
 import { jet } from "./air";
 import { IRON, bit, deck, disc, flag, lamp, lit, slab, tree } from "./kit";
+import { meadow } from "./meadow";
 import type { ModelCtx, ModelFn } from "./types";
 import { crane, digger, heap } from "./works";
 
@@ -150,8 +151,7 @@ function site(b: MeshBuilder, c: ModelCtx, w: number, d: number, own: string, p:
 /** The field for a factory outside a city: grass and a sign at first, then a part more with every size. */
 export const industry: ModelFn = (b, c) => {
   const l = readFactory(c.look), st = c.style, grass = mix(st.ground.lawn, st.ground.grass, 0.5), own = l.kind ? TINT[l.kind] : c.accent ?? "#7d8a99", p = Math.min(0.99, Math.max(0.03, c.progress ?? 0.5)), have = l.level + (l.busy ? 1 : 0);
-  deck(b, 0, 0.03, 0, W, D, grass, "grass");
-  if (!l.kind) { for (const [x, z] of [[-5.6, 3.9], [-3.1, -3.6], [1.2, -4.2], [5.4, -2.2], [3.6, 3.7], [-5.9, -1.2], [-1.2, -0.4], [4.4, -4.4]] as const) tree(b, c, x, z, 0.8); if (c.look !== undefined) { b.paint(IRON).beam([1.1, 0.03, 4.2], [1.1, 0.62, 4.2], 0.04).beam([-0.5, 0.03, 4.2], [-0.5, 0.62, 4.2], 0.04); bit(b.paint("#fffdf6"), 0.3, 0.34, 4.2, 1.8, 0.6, 0.04); bit(b.paint(own), 0.3, 0.4, 4.225, 1.6, 0.48, 0.01); } return; }
+  if (!l.kind) { const room = c.look === undefined ? 0 : 1.5; b.push().move(0, 0, -room / 2); meadow(b, c, W, D - room); b.pop(); if (c.look !== undefined) { b.paint(IRON).beam([1.1, 0.03, 4.2], [1.1, 0.62, 4.2], 0.04).beam([-0.5, 0.03, 4.2], [-0.5, 0.62, 4.2], 0.04); bit(b.paint("#fffdf6"), 0.3, 0.34, 4.2, 1.8, 0.6, 0.04); bit(b.paint(own), 0.3, 0.4, 4.225, 1.6, 0.48, 0.01); } return; }
   // The road through the gate, with a sign and lamps.
   deck(b, 0, 0.032, 4.15, W - 0.5, 1.5, "#b9b4a8", "asphalt"); deck(b, 1.2, 0.0325, 0.4, 0.75, 7, "#b9b4a8", "asphalt"); b.paint("#fffaf0"); for (let i = 0; i < 9; i++) deck(b, -6 + i * 1.5, 0.036, 4.15, 0.6, 0.06, "#fffaf0", "plain" as never);
   BUILD[l.kind].forEach((f, i) => {

@@ -22,6 +22,8 @@ export class IsoCamera {
   halfU = 50; halfV = 60; /** Its middle. */ midU = 0; midV = 0; minZoom = 0.4; maxZoom = 2.6;
   /** Extra room beyond the map edge (units): for the soft edge under a finger and while a page slides over the map. */
   slack = 0;
+  /** CSS pixels at the top and at the bottom of the screen that buttons cover: the edge of the map can be pulled free from them, at every zoom. */
+  pad: readonly [number, number] = [0, 0];
 
   get scale(): number { return PX * this.zoom; }
   setSize(w: number, h: number): void { this.width = w; this.height = h; this.apply(); }
@@ -35,18 +37,21 @@ export class IsoCamera {
     const dx = sx - this.width / 2, dy = sy - this.height / 2;
     this.moveTo(this.u + dx / a - dx / b, this.v + (dy / a - dy / b) / SIN, z);
   }
-  /** How far the middle of the view may go from the middle of the map at this zoom, without slack. */
-  get reach(): [number, number] { return [Math.max(0, this.halfU - this.width / 2 / this.scale), Math.max(0, this.halfV - this.height / 2 / this.scale / SIN)]; }
+  /** Where the middle of the view may be at this zoom, without slack: from and to along u, from and to along v. */
+  get reach(): [number, number, number, number] {
+    const mu = Math.max(0, this.halfU - this.width / 2 / this.scale), k = this.scale * SIN, a = this.midV - this.halfV + (this.height / 2 - this.pad[0]) / k, b = this.midV + this.halfV - (this.height / 2 - this.pad[1]) / k, m = (a + b) / 2;
+    return a > b ? [this.midU - mu, this.midU + mu, m, m] : [this.midU - mu, this.midU + mu, a, b];
+  }
   /** The nearest point the middle of the view may be at. The middle of the map is not always zero: land outside the city lies on one side. */
   inside(u: number, v: number): [number, number] {
-    const [mu, mv] = this.reach;
-    return [this.midU + Math.max(-mu, Math.min(mu, u - this.midU)), this.midV + Math.max(-mv, Math.min(mv, v - this.midV))];
+    const [a, b, c, d] = this.reach;
+    return [Math.max(a, Math.min(b, u)), Math.max(c, Math.min(d, v))];
   }
   private apply(): void {
     this.zoom = Math.max(this.fitZoom, Math.min(this.maxZoom, this.zoom));
     const hw = this.width / 2 / this.scale, hh = this.height / 2 / this.scale;
-    const mu = this.reach[0] + this.slack, mv = this.reach[1] + this.slack;
-    this.u = this.midU + Math.max(-mu, Math.min(mu, this.u - this.midU)); this.v = this.midV + Math.max(-mv, Math.min(mv, this.v - this.midV));
+    const [a, b, e, d] = this.reach, s = this.slack;
+    this.u = Math.max(a - s, Math.min(b + s, this.u)); this.v = Math.max(e - s, Math.min(d + s, this.v));
     const [x, z] = xz(this.u, this.v), c = this.cam;
     c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh;
     c.position.set(x + (FAR * COS) / Math.SQRT2, FAR * SIN, z + (FAR * COS) / Math.SQRT2);
