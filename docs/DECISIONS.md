@@ -534,6 +534,13 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.63.1: a chair who gets under the wage limit
+
+- **What was wrong.** A chair who runs the team only sold players when there were some to spare, and never one bought in the past year. A small squad full of stars therefore stayed above the limit for good, with a fine every week, whoever was chair.
+- **Swapping.** The chair can now let somebody on a high wage make place for a cheaper player on the same line, up to three a month, with the least harm to the team for the money. The squad does not get smaller. Players you want to keep stay out of it.
+- **A little below.** Once above the limit the chair goes on until there is some room, and a new player never brings the club far above it again. "All in" still goes above it: that is what it is for.
+- **Prize money in sight.** The Matches tab shows what the first three places and the cups pay, and what came in over the past year. It was paid all along, but only the news said so.
+
 ## v0.63.0: what the AI does for the group
 
 - **Money for research outside the lab stays on.** It was paid before the sales of the week came in, and with too little on the balance the choice was thrown away. Whoever spent their money before "Next week" had to switch it on again every week. Now the sales of the week pay for it. When there really is nothing, it waits a week, says so once, and goes on by itself.

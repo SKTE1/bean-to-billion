@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, CITIES, CLUBS, CLUB_TAX, LEAGUES, MAX_SQUAD, SPORTS, SPORTS_MIN_VALUE, STADIUM_YEARS, STAR, WAGE_OVER, seatsPlan, wantsSeats, addsNow, trained, applyInstant, budgetAhead, buildCost, chairChoices, chairRuns, clubAsk, clubFame, clubWorth, clubYear, clubs, divisions, downFrom, euroFor, firstTeam, groupMoney, leagueOf, leagueTable,
   mayReturn, migrateState, myClubs, needs, newGame, nextSeats, others, placeNow, playedOf, playersForSale, pointsOf, post, resolveWeek, roundsIn, runClubs, sameLeague, seasonWeek, sellPrice, settling, sportsValue, starsOf, strength, teamsIn, teamsOf, upFrom, valuation, wageRoom, wagesYear, yourRow,
+  toWin, wonLately,
   type CityId, type Club, type Decision, type GameState,
 } from "../src/index";
 
@@ -121,6 +122,20 @@ describe("sports clubs", () => {
     t = act(t, { type: "setClub", clubId: ID, runs: false }).state; const now = ids(t); expect(ids(only(t, 12)).filter((i) => !now.includes(i))).toEqual([]);
     // A game from before: only a club where you signed nobody goes to the chair.
     const old = structuredClone(s); old.schemaVersion = 46; delete c(old).runs; c(old).purse = true; expect(c(migrateState(old)).runs).toBeUndefined(); const o2 = structuredClone(old); o2.schemaVersion = 46; for (const p of c(o2).squad!) delete p.mine; expect(c(migrateState(o2)).runs).toBe(true);
+  });
+  it("gets under the limit with a small and dear squad too: the chair swaps stars for cheaper players", () => {
+    let s = chair(own(started(), ID), "winner"); const c = (t = s) => t.clubs![ID]!, n = needs(c()); s = act(s, { type: "setClub", clubId: ID, runs: true }).state;
+    // Just enough players on every line, all of them signed by you and good, on wages far above what the club can pay.
+    c().squad = n.flatMap((k, line) => c().squad!.filter((p) => p.line === line).slice(0, k)); for (const p of c().squad!) { p.age = 25; p.mine = true; p.own = undefined; } const w0 = wageRoom(s, c()), up = (w0.cap * 1.24) / w0.now; for (const p of c().squad!) p.wage = Math.round(p.wage * up);
+    c().free = 0; expect(wageRoom(s, c()).fine).toBeGreaterThan(0); const size = c().squad!.length, t = only(s, 26), w = wageRoom(t, c(t));
+    expect(w.now).toBeLessThan(w.cap * 1.03); expect(c(t).squad!.length).toBeGreaterThanOrEqual(size); needs(c(t)).forEach((k, i) => expect(c(t).squad!.filter((p) => p.line === i).length).toBeGreaterThanOrEqual(k)); expect(sum(t)).toBe(0);
+  });
+  it("remembers the prize money of the past year, and says what there is to win", () => {
+    let s = own(started(), ID); const c = (t = s) => t.clubs![ID]!, e = (t = s) => t.entities[t.sportGroup!.companyId]!, w = toWin(c()); expect(w.league[0]).toBeGreaterThan(w.league[1]!); expect(w.cup).toBeGreaterThan(0); expect(wonLately(s, c())).toBe(0);
+    for (const p of c().squad!) { p.lvl += 12; p.pot += 12; } const before = e().ledger.other_income; s = only(s, 52);
+    // Only prizes: nobody bought or sold a player.
+    expect(wonLately(s, c())).toBeGreaterThan(0); expect(wonLately(s, c())).toBe((["league", "cup", "euro"] as const).reduce((a, k) => a + wonLately(s, c(), k), 0)); expect(before - e().ledger.other_income).toBe(wonLately(s, c()));
+    const later = only(s, 60); expect(c(later).prizes!.every((x) => x.week >= later.week - 53)).toBe(true);
   });
   it("lets the chair spend only what the club earned, and nothing when you say so", () => {
     for (const style of ["winner", "builder", "saver"] as const) {

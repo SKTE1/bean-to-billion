@@ -498,3 +498,20 @@ Two saves of big groups, 40 weeks, four seeds each, with this version and with 0
 - A bit of everything brings about half of that (seed 7: +4% and +5%).
 - One more level brings the very big group between $0.2M (cafés) and $4M (stores) a week. With the first numbers the app brought $5M and the cafés $0.06M, and that is no choice.
 - Not looked into: the new things to sell above a score of 175, and the choices without a price (ideas, secrets, court, rivals, the teams).
+
+## v0.63.1: fines for wages above the limit
+
+One big group with fifteen clubs, all run by a chair, 104 weeks. The same seed with the old and the new chair.
+
+| | Seed | Before | Now |
+|---|---|---|---|
+| Fines of all clubs | 1 | $78.8M | $13.9M |
+| | 2 | $85.9M | $16.1M |
+| Profit of all clubs | 1 | $531M | $644M |
+| | 2 | $428M | $595M |
+| Trophies | 1 | 15 | 13 |
+| | 2 | 16 | 16 |
+
+- The worst club, with fifteen players and wages at 119% of the limit, is at 103% after two weeks and below 100% after six. Its strength goes from 85 to 83, and it wins as many trophies as before.
+- What is left of the fines: a club on "All in", which goes above the limit on purpose, and in seed 2 a club whose chair had left.
+- Not looked into: clubs that nobody runs but the player.

@@ -76,7 +76,7 @@ export interface Club {
   chair?: Chair | null; /** May the chair build with what the club earned? */ purse: boolean; /** The chair runs the team: buys, sells and picks how it stands. Else all of that is up to you. */ runs?: boolean; /** Who the chair bought and sold, newest first. */ moves?: ClubMove[]; /** Spent and got back in the past year. */ spent?: { week: number; cost: Cents; star?: string; /** Paid by you: not from what the chair may spend. */ mine?: boolean }[];
   gone?: Gone[]; /** You set these yourself, also when there is a chair. */ myBudget?: boolean; myTickets?: boolean; myShape?: boolean;
   works?: { what: ClubWorks; weeksLeft: number };
-  season?: Season; /** The season before this one, with all its finals. */ past?: Past; titles: { week: number; name: string }[];
+  season?: Season; /** The season before this one, with all its finals. */ past?: Past; titles: { week: number; name: string }[]; /** Prize money of the past year. */ prizes?: { week: number; what: PrizeFor; sum: Cents }[];
   history: ClubWeek[]; districtId: string; lot?: string;
   /** The final of this week, when you played it yourself. */ tonight?: import("./bigmatch").Tonight;
 }
@@ -186,10 +186,17 @@ export function clubYear(s: GameState, c: Club, t: Try = {}) {
   const players = t.wages ?? (c.squad ? wagesYear(c) : Math.min(cap, billFor(c, c.level - coaching(0.5, c.academy)))), fine = t.wages === undefined && s.week < (c.free ?? 0) ? 0 : Math.max(0, players - cap), staff = STAFF * (0.35 * Y + 0.65 * sales), stadium = Y * STADIUM * (0.4 + 0.6 * (seats / normalSeats(c))), academy = Y * (0.012 * (t.academy ?? c.academy) + 0.006 * (c.ground ?? 0));
   return { tickets, tv, sponsors, shirts, players, fine, staff, stadium, academy, sales, prizes, cap, costs: players + fine + staff + stadium + academy, full };
 }
+export type PrizeFor = "league" | "cup" | "euro";
 /** Prize money at the end of a season. */
 export const prizeFor = (c: Club, place: number): Cents => cents(yearly(c) * (place === 1 ? 0.09 : place === 2 ? 0.055 : place === 3 ? 0.035 : place <= 5 ? 0.015 : 0));
 /** Prize money of the cups, as a part of a normal year in this competition. */
 const CUP_PRIZE = [0.003, 0.005, 0.01, 0.015, 0.03], EURO_PRIZE = [0.03, 0.04, 0.05, 0.06, 0.09], EURO_START = 0.06, EURO_WIN = 0.01;
+const all = (x: number[]) => x.reduce((a, v) => a + v, 0);
+/** What there is to win this season: for the first three places, and for who wins every match of a cup. */
+export const toWin = (c: Club): { league: Cents[]; cup: Cents; euro: Cents } => ({ league: [1, 2, 3].map((p) => prizeFor(c, p)), cup: topOf(c).cup ? cents(cupYear(c) * all(CUP_PRIZE)) : 0, euro: cents(cupYear(c) * (all(EURO_PRIZE) + EURO_START + 6 * EURO_WIN) * euroPay(c.season?.euro?.tier ?? c.euro)) });
+/** What the club won in the past year. */
+export const wonLately = (s: GameState, c: Club, what?: PrizeFor): Cents => (c.prizes ?? []).filter((x) => x.week >= s.week - 52 && (!what || x.what === what)).reduce((a, x) => a + x.sum, 0);
+const gotPrize = (s: GameState, c: Club, what: PrizeFor, sum: Cents) => { c.prizes = [...(c.prizes ?? []).filter((x) => x.week >= s.week - 52), { week: s.week, what, sum }]; };
 
 /** Wages a week, the most the league allows without a fine, and the very most. */
 export function wageRoom(s: GameState, c: Club): { now: Cents; cap: Cents; most: Cents; fine: Cents; /** Weeks without a fine for a new owner. */ free: number } {
@@ -383,7 +390,7 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
 }
 /** The club goes on without you. */
 export function leave(c: Club): void {
-  for (const k of ["since", "paid", "from", "chair", "season", "past", "works", "ownShirt", "spent", "gone", "myBudget", "myTickets", "myShape", "squad", "base", "shape", "runs", "moves"] as const) delete c[k];
+  for (const k of ["since", "paid", "from", "chair", "season", "past", "works", "ownShirt", "spent", "gone", "myBudget", "myTickets", "myShape", "squad", "base", "shape", "runs", "moves", "prizes"] as const) delete c[k];
   Object.assign(c, { budget: "fair", tickets: "fair", history: [], mark: 1.05, purse: true });
 }
 /** A stadium is too much for the profit of one year, so a chair saves for it this long. */
@@ -434,7 +441,7 @@ function letGo(s: GameState, e: Entity, c: Club, id: string, say: Say, by?: stri
 // ───────────────────────── The week ─────────────────────────
 
 /** Prize money, straight to the club. */
-const prize = (e: Entity, part: number, c: Club, pnl: Pnl): Cents => { const x = cents(cupYear(c) * part); if (x > 0) post(e, [["cash", x], ["other_income", -x]], pnl); return x; };
+const prize = (s: GameState, e: Entity, part: number, c: Club, what: PrizeFor, pnl: Pnl): Cents => { const x = cents(cupYear(c) * part); if (x > 0) { post(e, [["cash", x], ["other_income", -x]], pnl); gotPrize(s, c, what, x); } return x; };
 function title(s: GameState, c: Club, name: string, fans: number, brand: number): void {
   c.titles.push({ week: s.week, name }); remember(s, { kind: "cup", head: name, sub: c.name, club: c.name, color: c.color, sport: c.sport, ...(brand >= 0.06 ? { big: true } : {}) }); c.fans = clamp(c.fans + fans, 0, 0.97);
   if (s.brand[c.city] !== undefined) s.brand[c.city] = Math.min(0.95, Math.round((s.brand[c.city]! + brand) * 1000) / 1000);
@@ -456,7 +463,7 @@ function tableDone(c: Club, say: Say): void {
 /** What happened in the cups this week, with the money it brings. */
 function cupNews(s: GameState, e: Entity, c: Club, ev: GameEvent, pnl: Pnl, say: Say): void {
   if (ev.kind === "playoffs") return playOffNews(c, ev, say);
-  const L = topOf(c), tier = c.season!.euro?.tier ?? 1, cup = ev.kind === "cup" ? L.cup! : CONTINENT[L.region!][tier - 1]!, m = ev.match, how = m ? ` ${m.us}–${m.them}${m.pens !== undefined ? " after penalties" : ""}` : "", got = ev.what === "out" ? 0 : prize(e, ev.kind === "cup" ? CUP_PRIZE[ev.step]! : EURO_PRIZE[ev.step]! * euroPay(tier), c, pnl);
+  const L = topOf(c), tier = c.season!.euro?.tier ?? 1, cup = ev.kind === "cup" ? L.cup! : CONTINENT[L.region!][tier - 1]!, m = ev.match, how = m ? ` ${m.us}–${m.them}${m.pens !== undefined ? " after penalties" : ""}` : "", got = ev.what === "out" ? 0 : prize(s, e, ev.kind === "cup" ? CUP_PRIZE[ev.step]! : EURO_PRIZE[ev.step]! * euroPay(tier), c, ev.kind, pnl);
   if (ev.what === "won") {
     title(s, c, cup, ev.kind === "cup" ? 0.03 : tier === 1 ? 0.08 : 0.05, ev.kind === "cup" ? 0.015 : tier === 1 ? 0.06 : 0.03);
     say(`🏆 ${c.name} wins the ${cup}!`, "good", story(c, ev.kind === "cup" ? `The ${cup} goes to ${CITIES[c.city].name}` : tier === 1 ? `${c.name} are the best of them all!` : `${c.name} win the ${cup}!`, `${ev.vs} loses the final${how}.${myClubs(s).some((o) => o.name === ev.vs) ? " Both clubs are yours, so the cup could only come home." : ""} It brings ${fmtM(got)}.`, ev.kind === "cup" ? 90 : 98));
@@ -469,7 +476,7 @@ function endSeason(s: GameState, e: Entity, c: Club, pnl: Pnl, say: Say): void {
   const past = closeSeason(s, c), { place } = past, won = prizeFor(c, place), before = c.place, L = leagueOf(c), final = c.season!.last.at(-1), n = teamsIn(c), best = !!c.season!.euro?.won, div = L.div ?? 1, cont = topOf(c).region;
   // Who wins a cup plays abroad too, also from a lower place or division.
   settle(c, place); if (best) c.euro = 1; else if (!c.euro && c.season!.cup?.won && cont) c.euro = 2;
-  if (won > 0) post(e, [["cash", won], ["other_income", -won]], pnl);
+  if (won > 0) { post(e, [["cash", won], ["other_income", -won]], pnl); gotPrize(s, c, "league", won); }
   const next = c.euro ? ` Next season it plays in the ${CONTINENT[cont!][c.euro - 1]}.` : "";
   if (place === 1) {
     title(s, c, L.name, 0.06, 0.04 / div);
@@ -527,6 +534,18 @@ function chairSets(s: GameState, c: Club): void {
   if (!c.myTickets) c.tickets = y.full > 0.97 ? (b.style === "saver" || crowd(s, c, { tickets: "high" }) > 0.95 ? "high" : "fair") : y.full < 0.7 ? "low" : "fair";
   if (c.runs && !c.myShape && c.sport === "football") c.shape = bestShape(LATER, c);
 }
+/** The best swap to save wages: a player on a high wage out, somebody cheaper for the same line in, with the least harm to the team for the money. */
+function cheaper(s: GameState, c: Club, pays: (net: Cents) => boolean): { out: Player; p: Target; lost: number; saves: Cents } | undefined {
+  const all = c.squad!, now = ideal(c, all), outs = all.filter((x) => !x.keep), dear = outs.filter((x) => x.mine || !x.paid || s.week - x.since >= 26), ins = playersForSale(s, c).filter((p) => !p.no && p.age <= 30);
+  let best: { out: Player; p: Target; lost: number; saves: Cents } | undefined, top = Infinity;
+  for (const out of dear.length ? dear : outs) for (const p of ins) {
+    const saves = out.wage - p.wage;
+    if (p.line !== out.line || saves < out.wage * 0.15 || !pays(p.price - sellPrice(c, out))) continue;
+    const lost = now - ideal(c, [...all.filter((x) => x !== out), p]), per = (Math.max(0, lost) + 0.05) / saves;
+    if (per < top) { top = per; best = { out, p, lost, saves }; }
+  }
+  return best;
+}
 /** The chair builds, and buys and sells players when they run the team, from what the club earned in the past year. Without that nobody comes or goes unless you say so. */
 function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
   const b = c.chair;
@@ -540,8 +559,13 @@ function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
   // Nobody goes from a line that has nobody to spare, or in the year after the chair bought them.
   const mayGo = () => c.squad!.filter((p) => !p.keep && (p.mine || !p.paid || s.week - p.since >= 52) && many(p.line) > need[p.line]!), few = () => c.squad!.length <= need.reduce((a, x) => a + x, 0) + 4;
   if (c.runs) {
-    // Too much in wages: who is missed least for the money goes first, up to three a month. A saver also sells players at their best price.
-    for (let i = 0; i < 3 && !few() && room() < (c.budget === "big" ? 0 : -0.03) * y.cap; i++) { const all = mayGo(), rich = all.filter((x) => many(x.line) > need[x.line]! + 1), p = (rich.length ? rich : all).sort((x, z) => (loss(x) + 0.05) / x.wage - (loss(z) + 0.05) / z.wage)[0]; if (!p) break; sell(p); }
+    // Too much in wages: who is missed least for the money goes first, up to three a month. When nobody can be spared, or when it helps more, a dear player makes place for a cheaper one.
+    for (let i = 0; i < 3 && room() < (c.budget !== "big" ? -0.03 : i ? 0.02 : 0) * y.cap; i++) {
+      const all = few() ? [] : mayGo(), rich = all.filter((x) => many(x.line) > need[x.line]! + 1), per = (out: Player, lost: number, wage: number) => (Math.max(0, lost) + 0.05) / wage;
+      const p = (rich.length ? rich : all).sort((x, z) => per(x, loss(x), x.wage) - per(z, loss(z), z.wage))[0], swap = cheaper(s, c, (net) => net <= 0 || pays(net));
+      if (swap && (!p || per(swap.out, swap.lost, swap.saves) < per(p, loss(p), p.wage)) && managersPay(s, e, Math.max(0, swap.p.price - sellPrice(c, swap.out)))) { sell(swap.out); budget -= swap.p.price; signPlayer(s, e, c, swap.p.id, say, b.name); }
+      else if (p) sell(p); else break;
+    }
     if (!few() && b.style === "saver" && s.week % 24 === 0) { const p = mayGo().filter((x) => x.age >= 25 && x.age <= 28).sort((x, z) => sellPrice(c, z) - sellPrice(c, x))[0]; if (p && loss(p) < 0.9) sell(p); }
   }
   // Buildings: from what the club earned, a stadium also from what it saved, and from the group where you said so. Savers stop at the first step, unless the group pays.
@@ -562,7 +586,7 @@ function chairWorks(s: GameState, e: Entity, c: Club, say: Say): void {
     for (const out of new Set([...(full ? [] : [undefined]), spare, line[0], line[1], old])) {
       if (!out && full) continue;
       const net = p.price - (out ? sellPrice(c, out) : 0), wages = yr(p.wage) - (out ? yr(out.wage) : 0);
-      if (!pays(net) || (wages > 0 && wages > free + 0.02 * y.cap && !((few() || bare) && !out && wages < 0.03 * y.cap))) continue;
+      if (!pays(net) || (wages > 0 && wages > free + (B.share < WAGE_CAP ? 0.02 : 0) * y.cap && !((few() || bare) && !out && wages < 0.03 * y.cap))) continue;
       const score = value([...c.squad!.filter((x) => x !== out), p]) - now - (dear * 6 * net) / Y - (dear * 8 * wages) / yearly(c) + (!out ? (few() ? 0.4 : 0) + bare : 0);
       if (score > (best?.score ?? 0.12)) best = { p, score, ...(out ? { out } : {}) };
     }
@@ -603,8 +627,8 @@ export function runClubs(s: GameState, say: Say): Pnl {
       const eu = c.season.euro, wins = eu?.games.filter((m) => m.us > m.them).length ?? 0, first = eu && !eu.games.length;
       for (const ev of playWeek(s, c, w)) cupNews(s, e, c, ev, p, say);
       if (leagueOf(c).playOffs && w === leagueWeeks(c) - 1) tableDone(c, say);
-      if (first && eu!.games.length) prize(e, EURO_START * euroPay(eu!.tier), c, p);
-      if (eu && w < 20) prize(e, EURO_WIN * euroPay(eu.tier) * (eu.games.filter((m) => m.us > m.them).length - wins), c, p);
+      if (first && eu!.games.length) prize(s, e, EURO_START * euroPay(eu!.tier), c, "euro", p);
+      if (eu && w < 20) prize(s, e, EURO_WIN * euroPay(eu.tier) * (eu.games.filter((m) => m.us > m.them).length - wins), c, "euro", p);
       if (w === S.weeks - 1) { ended[c.league] = leagueTable(s, c).map((x) => x.name); endSeason(s, e, c, p, say); }
     }
     c.level = strength(s, c);

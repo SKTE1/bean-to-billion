@@ -1,13 +1,13 @@
 import { useState } from "react";
 import {
-  CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, LEAGUES, SPORTS, asItStands, downFrom, euroFor, groupTable, leagueWeeks, matchesLeft, nextCup, playedOf, pointsOf, seasonWeek, seat, sideOf, tables, topOf, upFrom, weeksToStart, winnerOf, yourTie,
+  CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, LEAGUES, SPORTS, asItStands, downFrom, euroFor, groupTable, leagueOf, leagueWeeks, matchesLeft, nextCup, playedOf, pointsOf, seasonWeek, seat, sideOf, tables, toWin, topOf, upFrom, weeksToStart, winnerOf, wonLately, yourTie,
   type Club, type CupRun, type Match, type Past, type Row, type Season, type Tie,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Crest } from "../components/Crest";
 import { Icon } from "../ui/Icon";
 import { Form, nth, placeOf, BALL } from "./SportsPlace";
-import { Empty, Head, Seg, plural } from "./parts";
+import { Empty, Head, Item, Seg, plural, usdShort } from "./parts";
 
 /** The matches of a club: the last one, the tables, the cups, the play-offs, and the season before. */
 
@@ -54,8 +54,23 @@ export function MatchesTab({ c }: { c: Club }) {
         <div className="card"><Head icon="world" tone="blue">Your group</Head><Rows rows={groupTable(x.euro)} zone={(i) => (i < 2 ? "euro1" : "")} /><p className="tiny muted">The best two go on.</p></div></>
         : <Empty icon="world" title={CONTINENT[top.region!][(tier ?? 1) - 1]!}>You play in it next season.</Empty>)}
       {c.season && c.past && !back && <button className="btn small ghost" onClick={() => { setBack(true); document.querySelector(".place-scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }}>Look back at last season</button>}
+      <PrizeCard c={c} />
       <Trophies c={c} />
     </section>
+  );
+}
+
+/** What there is to win, and what came in over the past year. */
+function PrizeCard({ c }: { c: Club }) {
+  const game = useApp((s) => s.game)!, w = toWin(c), top = topOf(c), got = wonLately(game, c), tier = c.season?.euro?.tier ?? c.euro;
+  const cups = [...(w.cup ? [[top.cup!, w.cup, "cup"] as const] : []), ...(w.euro && tier ? [[CONTINENT[top.region!][tier - 1]!, w.euro, "euro"] as const] : [])];
+  return (
+    <div className="card"><Head icon="coins" tone="gold" end={got > 0 ? <small className="pos">{usdShort(got)} in the past year</small> : undefined}>Prize money</Head>
+      <div className="sp-podium">{w.league.map((v, i) => <span key={i} className={`p${i + 1}`}><small>{nth(i + 1)}</small><b>{usdShort(v)}</b></span>)}</div>
+      <p className="tiny muted">For the first three places of the {leagueOf(c).name}.</p>
+      {cups.length > 0 && <div className="lines">{cups.map(([name, v, what]) => <Item key={what} icon={what === "cup" ? "trophy" : "world"} tone={what === "cup" ? "gold" : "blue"} title={name} sub={`Up to ${usdShort(v)}: every round you win pays${wonLately(game, c, what) ? `. ${usdShort(wonLately(game, c, what))} in the past year` : ""}`} />)}</div>}
+      <p className="tiny muted">It goes straight to your sports company.</p>
+    </div>
   );
 }
 
