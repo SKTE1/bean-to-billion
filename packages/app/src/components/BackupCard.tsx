@@ -27,17 +27,21 @@ export function useRestore() {
   return { pick: () => ref.current?.click(), input, msg, setMsg };
 }
 
+/** The game as a file on the phone. */
+export function saveCopy(game: GameState): void {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(game)], { type: "application/json" }));
+  a.download = `bean-to-billion-${game.companyName.replace(/\W+/g, "-").toLowerCase()}-w${game.week + 1}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 export function BackupCard() {
   const game = useApp((s) => s.game)!;
   const { pick, input, msg, setMsg } = useRestore();
 
   const exportSave = () => {
-    const blob = new Blob([JSON.stringify(game)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `bean-to-billion-${game.companyName.replace(/\W+/g, "-").toLowerCase()}-w${game.week + 1}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveCopy(game);
     setMsg("Backup saved. Keep it in Files or iCloud Drive.");
   };
 

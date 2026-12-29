@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { CRISES, skyNow } from "@b2b/engine";
+import { CRISES, partsAhead, skyNow } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import "../css/world.css";
-import { AROUND, YOURS, inFilter, townFilters, type Filter, type FilterDef } from "./markers";
+import { AROUND, YOURS, inFilter, kindsNow, townFilters, type Filter, type FilterDef } from "./markers";
 import type { MapPin } from "./scene";
 
 const SKY = { quiet: ["sun", "Quiet"], watch: ["cloud", "Clouds"], storm: ["warning", "A storm in the air"], crisis: ["world", ""] } as const;
@@ -13,9 +13,15 @@ function Sky() {
   return sky && <button className={`map-tool sky ${sky.mood}`} onClick={() => open({ kind: "world" })} aria-label={`The world: ${sky.mood === "crisis" ? CRISES[sky.kind].name : SKY[sky.mood][1]}${waits ? ", needs you" : ""}`}><Icon name={sky.mood === "crisis" ? CRISES[sky.kind].icon : SKY[sky.mood][0]} size={22} />{waits && <i>1</i>}</button>;
 }
 
+/** Under the list: what will stand in it later. */
+function Later() {
+  const game = useApp((s) => s.game)!, how = useApp((s) => s.setHow), next = partsAhead(game);
+  return next.length > 0 && <button className="find-later" onClick={() => how("road")}><Icon name="lock" size={17} /><span>{next.length === 1 ? "One more thing comes later" : `${next.length} more things come later`}</span><Icon name="next" size={15} /></button>;
+}
+
 /** Small buttons at the edge of the map: what to show or find, and the whole city. */
 export function MapTools({ filter, onFilter, pins, whole, onWhole }: { /** The whole city shows. */ whole: boolean; onWhole: () => void; filter: Filter; onFilter: (f: Filter) => void; pins: readonly MapPin[] }) {
-  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), kinds = kindsNow(useApp((s) => s.game)!);
   const town = townFilters(pins), now = [...YOURS, ...town, ...AROUND].find((f) => f.id === filter);
   // A touch anywhere else closes the list.
   useEffect(() => {
@@ -43,8 +49,9 @@ export function MapTools({ filter, onFilter, pins, whole, onWhole }: { /** The w
       {open && (
         <div className="map-find" role="menu" aria-label="Show on the map">
           {group("In town", town, (f) => `k-site s-${f.id.slice(5)}`)}
-          {group("Yours", YOURS, () => "k-mine")}
-          {group("Around", AROUND, (f) => `k-${f.id === "sights" ? "sight" : f.id === "rivals" ? "rival" : f.id}`)}
+          {group("Yours", kinds.yours, () => "k-mine")}
+          {group("Around", kinds.around, (f) => `k-${f.id === "sights" ? "sight" : f.id === "rivals" ? "rival" : f.id}`)}
+          <Later />
         </div>
       )}
       <div className="map-buttons">

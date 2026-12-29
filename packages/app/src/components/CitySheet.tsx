@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, CITY_ORDER, cityEntryCost, type CityId } from "@b2b/engine";
+import { CITIES, CITY_ORDER, cityEntryCost, partOpen, type CityId } from "@b2b/engine";
 import { SheetBar } from "./SheetBar";
 import { useApp } from "../store";
 import { CITY_LEVEL, cityFacts, cityWords, type CityFacts } from "../lib/cities";
@@ -73,8 +73,8 @@ function Counts({ f }: { f: Pick<CityFacts, (typeof KINDS)[number][0]> }) {
 }
 
 function CityCard({ f, here }: { f: CityFacts; here: boolean }) {
-  const go = useApp((s) => s.setViewCity), c = CITIES[f.id];
-  const offers = [f.toRent && `${f.toRent} to rent`, f.plots && many(f.plots, "plot"), f.forSale && `${f.forSale} for sale`].filter(Boolean).join(", ");
+  const go = useApp((s) => s.setViewCity), c = CITIES[f.id], land = partOpen(useApp((s) => s.game)!, "property");
+  const offers = [f.toRent && `${f.toRent} to rent`, land && f.plots && many(f.plots, "plot"), f.forSale && `${f.forSale} for sale`].filter(Boolean).join(", ");
   return (
     <button className={`ct-card ${here ? "here" : ""}`} onClick={() => go(f.id)} aria-label={`${c.name}. Go there`}>
       <span className="ct-pic">

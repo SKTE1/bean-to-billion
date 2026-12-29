@@ -4,6 +4,7 @@ import { cents, type Cents } from "./money";
 import type { Say } from "./features";
 import { passSomebody } from "./shows";
 import type { GameState } from "./types";
+import { partOpen } from "./unlockdata";
 
 /**
  * The 500 richest people of the world. Most fortunes go up and down by themselves, always the same way
@@ -81,7 +82,7 @@ export function tickRich(s: GameState, say: Say): void {
   if (mark) {
     const head = mark === 1 ? `${s.playerName || "You"} is the richest person in the world` : mark === RICH_SIZE ? `New on the rich list: ${s.playerName || "you"}, number ${rank}` : `${s.playerName || "You"} is one of the ${mark} richest people in the world`;
     say(`👑 Rich list: you are number ${rank}.`, "good", { ...story, headline: head, body: `${usd(worth)}, made with coffee. ${top}`, badge: "you", importance: mark <= 100 ? 95 : 91, logo: { icon: "👑", color: "#c8873a" }, chip: { label: "Your worth", amount: worth } });
-  } else {
+  } else if (partOpen(s, "exchange")) {
     // Otherwise the most remarkable move near the top, best of all of someone behind a listed company.
     const places = new Map(old.map((p, i) => [p.name, i + 1]));
     const moves = list.slice(0, 60).map((p, i) => ({ p, to: i + 1, by: (places.get(p.name) ?? RICH_SIZE + 1) - (i + 1) })).filter((m) => m.by !== 0).sort((a, b) => Math.abs(b.by) / Math.sqrt(b.to) * (b.p.listedId ? 2 : 1) - Math.abs(a.by) / Math.sqrt(a.to) * (a.p.listedId ? 2 : 1));

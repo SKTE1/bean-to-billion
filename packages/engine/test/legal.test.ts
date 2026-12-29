@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, applyInstant, claimEventCost, claimSize, inboxItems, legal, premium, resolveWeek, settleOffer, totalPremium, yearTotals, type GameState, type Lawsuit, Rng, valuation,
+  ACCOUNTS, applyInstant, claimEventCost, claimSize, inboxItems, legal, post, premium, resolveWeek, settleOffer, totalPremium, yearTotals, type GameState, type Lawsuit, Rng, valuation,
 } from "../src";
 import { play } from "./helpers";
 
@@ -41,6 +41,11 @@ describe("lawsuits", () => {
     const s = play(20).state;
     const most = Math.max(50_000_00, valuation(s).equity * 0.15);
     for (let i = 0; i < 200; i++) expect(claimSize(s, "trademark", "new_york", Rng.fromSeed(i, "claim"))).toBeLessThanOrEqual(most + 1);
+    // One guest with a broken chair asks even less, but a big chain pays the usual amounts.
+    const guest = (g: GameState) => Array.from({ length: 200 }, (_, i) => claimSize(g, "injury", "new_york", Rng.fromSeed(i, "claim")));
+    expect(Math.max(...guest(s))).toBeLessThanOrEqual(Math.max(6_000_00, valuation(s).equity * 0.05) + 1);
+    const co = s.entities[s.mainCompanyId]!; post(co, [["cash", 50_000_000_00], ["equity_capital", -50_000_000_00]]);
+    expect(Math.max(...guest(s))).toBeGreaterThan(60_000_00);
   });
 
   it("settling pays the offer, and liability insurance pays most of it", () => {

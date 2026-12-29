@@ -56,6 +56,7 @@ import { dropTooBig, dropWeak, hireGrowthOfficer, refusePlan, payGrowthOfficer, 
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
+import { openOwned, tickParts } from "./unlock";
 import { tickRich } from "./richlist";
 import { stageShows } from "./shows";
 import { okAvatar } from "./avatar";
@@ -158,6 +159,7 @@ export function newGame(opts: NewGameOptions): GameState {
     proposals: [],
     poachOffers: [],
     goals: {},
+    parts: {},
     market: {},
     brand: {},
     news: [],
@@ -991,6 +993,7 @@ export function applyInstant(prev: GameState, decisions: Decision[]): { state: G
       state.news.push({ week: state.week, text: t, tone, scope: "company", ...(story ? { story } : {}) });
     }), () => news[said]);
   }
+  openOwned(state);
   // The last word on money: nothing you do may cost more than the balance in the top bar.
   const over = overspent(prev, state, decisions);
   return over ? { state: prev, warnings: [over], news: [] } : { state, warnings, news };
@@ -1235,6 +1238,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   tickInvestors(state, (t, tone) => news(t, tone));
   tickGoals(state, (t, tone) => news(t, tone));
   tickParty(state, news);
+  tickParts(state);
   tickRich(state, news);
   stageShows(state, news);
 

@@ -265,15 +265,17 @@ function scale(s: GameState): number {
   return Math.max(1, Math.sqrt(n / 3));
 }
 
-/** A business claim is never more than this share of what the company is worth: one letter must not end a young chain. */
+/** A claim is never more than this share of what the company is worth: one letter must not end a young chain. */
 const MAX_CLAIM_SHARE = 0.15;
+/** One person asks less than a company: this counts for whoever has only a few cafés, above that the usual amounts are lower. */
+const MAX_PERSON_SHARE = 0.05;
 
 export function claimSize(s: GameState, kind: LawKind, city: CityId, rng: Rng): Cents {
   if (kind === "shareholders") return Math.round(companyValue(s) * rng.range(0.005, 0.02));
   const [low, high] = KINDS[kind].range;
   const personal = kind === "injury" || kind === "food" || kind === "dismissal";
   const claim = cents(rng.range(low, high) * level(city) * (personal ? 1 : scale(s)));
-  return personal ? claim : Math.min(claim, Math.max(cents(low), Math.round(companyValue(s) * MAX_CLAIM_SHARE)));
+  return Math.min(claim, Math.max(cents(low), Math.round(companyValue(s) * (personal ? MAX_PERSON_SHARE : MAX_CLAIM_SHARE))));
 }
 
 /** The judge has spoken. */

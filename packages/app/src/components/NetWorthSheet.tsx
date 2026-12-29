@@ -9,6 +9,7 @@ import { Portrait } from "../ui/Portrait";
 import { Logo } from "./OutcomeSheet";
 import { Item, plural } from "../places/parts";
 import { WORTH, sisters } from "./worth";
+import { NextPart } from "./NewPart";
 
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 const part = (x: number) => (x > 0 && x < 0.005 ? "<1%" : `${Math.round(x * 100)}%`);
@@ -111,6 +112,7 @@ export function NetWorthSheet() {
         <SheetBar title="Net worth" subtitle={game.playerName} onClose={close} />
         <WorthCard game={game} change={change} />
         {hist.length >= 3 && <div className="card"><span className="small muted">The last {Math.min(hist.length, 104)} weeks</span><Sparkline values={hist.map((h) => h.total)} /></div>}
+        <NextPart />
         <RichList />
         <Rivals />
         <button className="menu-item" onClick={() => useApp.getState().setSheet({ kind: "money" })}><IconTile name="wallet" tone="teal" /><span className="wr-mid"><b>Your money, week by week</b><small>What came in and went out, five weeks back</small></span><Icon name="next" size={18} className="chev" /></button>

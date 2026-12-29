@@ -4,9 +4,11 @@ import { AUTOSAVE_SLOT, canLoadVersion, useApp } from "../store";
 import { getMeta, loadGame, type SaveMeta } from "../lib/saveStore";
 import { applyTheme } from "../lib/settings";
 import { usdShort } from "../lib/format";
-import { useRestore } from "../components/BackupCard";
+import { saveCopy, useRestore } from "../components/BackupCard";
+import { HowTo } from "../components/HowTo";
 import { Art } from "../ui/Art";
 import { Icon } from "../ui/Icon";
+import { Portrait } from "../ui/Portrait";
 
 /** The name of the game; the o of "Billion" is a coffee bean. */
 export function Wordmark() {
@@ -24,7 +26,7 @@ export function Wordmark() {
 
 export function TitleScreen() {
   const go = useApp((s) => s.go), load = useApp((s) => s.load), theme = useApp((s) => s.theme);
-  const [meta, setMeta] = useState<SaveMeta | null>(null);
+  const [meta, setMeta] = useState<SaveMeta | null>(null), [ask, setAsk] = useState(false), [kept, setKept] = useState(false), how = useApp((s) => s.setHow);
   const { pick, input, msg } = useRestore();
 
   useEffect(() => { getMeta(AUTOSAVE_SLOT).then(setMeta).catch(() => setMeta(null)); }, []);
@@ -32,6 +34,7 @@ export function TitleScreen() {
   useEffect(() => applyTheme(theme), [theme]);
 
   const resume = async () => { const state = await loadGame(AUTOSAVE_SLOT); if (state) load(state); };
+  const keep = async () => { const state = await loadGame(AUTOSAVE_SLOT); if (state) { saveCopy(state); setKept(true); } };
   const ok = !!meta && canLoadVersion(meta.schemaVersion);
 
   return (
@@ -50,13 +53,25 @@ export function TitleScreen() {
             <span className="go"><Icon name="play" size={22} /></span>
           </button>
         )}
-        <button className={ok ? "btn" : "btn primary"} onClick={() => go("newGame")}>New game</button>
+        <button className={ok ? "btn" : "btn primary"} onClick={() => (ok ? setAsk(true) : go("newGame"))}>New game</button>
         <div className="title-foot">
+          <button onClick={() => how("top")}><Icon name="book" size={19} />How to play</button>
           <button onClick={pick}><Icon name="download" size={19} />Load a backup</button>
-          <span>Version 0.74.0</span>
         </div>
+        <span className="title-version">Version 0.75.0</span>
         {input}
       </div>
+      {ask && meta && (
+        <div className="confirm-backdrop" onClick={() => setAsk(false)}>
+          <div className="confirm" role="dialog" aria-modal="true" aria-labelledby="new-title" onClick={(e) => e.stopPropagation()}>
+            <div className="confirm-top"><Portrait name="Rosa" role="mentor" size={64} /><h2 id="new-title">Start all over?</h2></div>
+            <p>There is one game on this phone. A new one replaces <b>{meta.companyName}</b>, week {meta.week + 1}{meta.worth !== undefined ? `, worth ${usdShort(meta.worth)}` : ""}. Somebody else wants to play? Better on their own phone.</p>
+            <button className="btn" onClick={keep}><span className="row"><Icon name={kept ? "check" : "upload"} size={18} />{kept ? "Copy saved" : "Save a copy first"}</span></button>
+            <div className="row"><button className="btn primary grow" onClick={() => setAsk(false)}>Keep playing</button><button className="btn grow" onClick={() => go("newGame")}>Start new</button></div>
+          </div>
+        </div>
+      )}
+      <HowTo />
     </main>
   );
 }

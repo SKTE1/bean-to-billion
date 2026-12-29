@@ -1,4 +1,4 @@
-import { EXEC_ROLES, RESEARCH, execLocked, franchiseBlocked, partnerCafes, hasDept, inboxItems, stakeOf, trophies, wishNow, type GameState } from "@b2b/engine";
+import { partOpen, EXEC_ROLES, RESEARCH, execLocked, franchiseBlocked, partnerCafes, hasDept, inboxItems, stakeOf, trophies, wishNow, type GameState } from "@b2b/engine";
 import { groupMoney } from "@b2b/engine";
 import type { Department } from "../../store";
 import { pct, usdShort } from "../../lib/format";
@@ -43,6 +43,11 @@ export function floorsOf(g: GameState): Floor[] {
   ];
 }
 
-/** Before the first café the building is small: what you need now, and scaffolding for the rest. */
-export const isSmall = (g: GameState) => Object.keys(g.shops).length === 0;
-export const SMALL_FLOORS = ["desk", "growth", "teams"];
+/** The building grows with the company: what you need now, and scaffolding for the rest. */
+export function smallHouse(g: GameState): { floors: string[]; soon: string } | null {
+  const n = Object.values(g.shops).filter((s) => s.status !== "closed").length, teams = Object.values(g.offices ?? {}).some((o) => o?.floors.length);
+  if (!Object.keys(g.shops).length) return { floors: ["desk", "growth", "teams"], soon: "More floors come with your first café" };
+  // Only for whoever started with the step by step game; somebody with chiefs or an own office has them all.
+  if (!g.parts || n >= 3 || partOpen(g, "roastery") || teams || Object.keys(g.executives ?? {}).length) return null;
+  return n < 2 ? { floors: ["desk", "growth", "money"], soon: "The next floor comes with your second café" } : { floors: ["desk", "growth", "cafes", "money"], soon: "The rest of the building comes with your third café" };
+}

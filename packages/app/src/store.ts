@@ -2,7 +2,7 @@ import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
 import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type ProductId, type SportId, type WeekReport } from "@b2b/engine";
 import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
-import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
+import { loadMentor, loadSeen, loadTheme, saveMentor, saveSeen, saveTheme, type ThemePref } from "./lib/settings";
 
 export type Screen = "title" | "newGame" | "game";
 export type Tab = "desk" | "shop" | "city" | "finance";
@@ -95,6 +95,12 @@ interface AppStore {
   viewCity: CityId | null;
   theme: ThemePref;
   mentorOn: boolean;
+  /** Tips and steps of the guide you put away, each with the number of its game. */
+  seen: string[];
+  see: (id: string) => void;
+  /** The page that explains the game, and where on it. */
+  how: null | "top" | "road";
+  setHow: (at: null | "top" | "road") => void;
   /** Event decision pop-ups shown before the weekly report. */
   showEvents: boolean;
   setTheme: (t: ThemePref) => void;
@@ -141,6 +147,10 @@ export const useApp = create<AppStore>((set, get) => ({
   viewCity: null,
   theme: loadTheme(),
   mentorOn: loadMentor(),
+  seen: loadSeen(),
+  see: (id) => { const key = `${id}${get().game?.seed ?? ""}`, seen = get().seen; if (!seen.includes(key)) { const next = [...seen, key].slice(-60); saveSeen(next); set({ seen: next }); } },
+  how: null,
+  setHow: (how) => set({ how }),
   showEvents: false,
   setTheme: (theme) => { saveTheme(theme); set({ theme }); },
   setMentor: (mentorOn) => { saveMentor(mentorOn); set({ mentorOn }); },
@@ -156,7 +166,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
     // The page of your rivals shows itself what came of it.
-    const quiet = ok && (ds.every((d) => ["bidAirport", "answerRival", "rivalMove", "answerShow", "closeShow", "goFinal"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "answerShow", "closeShow", "goFinal", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
+    const quiet = ok && (ds.every((d) => ["bidAirport", "answerRival", "rivalMove", "answerShow", "closeShow", "goFinal"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "partSeen", "answerShow", "closeShow", "goFinal", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     saveSoon(AUTOSAVE_SLOT, r.state);

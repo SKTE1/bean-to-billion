@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { START_YEAR, groupMoney } from "@b2b/engine";
+import { START_YEAR, groupMoney, partOpen } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
+import { FirstWeeks } from "./Coach";
 import { SheetBar } from "./SheetBar";
 import { Agenda } from "./report/Agenda";
 import { Finals } from "./report/Finals";
@@ -29,7 +30,8 @@ export function WeekReportSheet() {
         {report.warnings.map((w, i) => <div key={i} className="wr-warn"><Icon name="warning" size={20} /><span>{w}</span></div>)}
         {groupMoney(game) < 0 && !game.gameOver && <button className="btn" onClick={() => { close(); open({ kind: "bank" }); }}>Go to the bank</button>}
         <Hero game={game} report={report} />
-        <Paper game={game} report={report} />
+        <FirstWeeks report={report} />
+        {partOpen(game, "exchange") && <Paper game={game} report={report} />}
         <Stood game={game} report={report} i={2} />
         {market && <Market market={market} i={3} />}
         {!!d?.people.length && <People people={d.people} i={4} />}

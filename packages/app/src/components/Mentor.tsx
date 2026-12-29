@@ -1,8 +1,9 @@
-import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import type { GameState } from "@b2b/engine";
 import { useApp, type Tab } from "../store";
 import { Portrait } from "../ui/Portrait";
+import { alarm } from "../lib/guide";
+import { useStep } from "./Coach";
 
 interface Tip { id: string; title: string; text: string; tab?: Tab; action?: string }
 
@@ -26,29 +27,21 @@ function nextTip(g: GameState, lastProfit: number | null): Tip | null {
 }
 
 export function Mentor() {
-  const game = useApp((s) => s.game)!;
-  const report = useApp((s) => s.lastReport);
-  const setTab = useApp((s) => s.setTab);
-  const mentorOn = useApp((s) => s.mentorOn);
-  const setMentor = useApp((s) => s.setMentor);
-  const hidden = !mentorOn;
-  const [dismissed, setDismissed] = useState<string[]>(() => JSON.parse(localStorage.getItem("b2b.mentor.seen") ?? "[]"));
-  if (hidden || game.gameOver) return null;
-  const tip = nextTip(game, report?.netProfit ?? null);
-  if (!tip || dismissed.includes(tip.id + game.seed)) return null;
-  const dismiss = () => {
-    const next = [...dismissed, tip.id + game.seed];
-    setDismissed(next);
-    localStorage.setItem("b2b.mentor.seen", JSON.stringify(next.slice(-60)));
-  };
+  const game = useApp((s) => s.game)!, report = useApp((s) => s.lastReport), setTab = useApp((s) => s.setTab), open = useApp((s) => s.open), mentorOn = useApp((s) => s.mentorOn), setMentor = useApp((s) => s.setMentor), seen = useApp((s) => s.seen), see = useApp((s) => s.see), guided = !!useStep();
+  if (!mentorOn || game.gameOver) return null;
+  // What cannot wait comes first. While Rosa walks along on the map, that is all she says here.
+  const known = (id: string) => seen.includes(id + game.seed), now = game.parts ? alarm(game) : null, warn = now && !known(now.id) ? now : null, tip = warn ? null : guided ? null : nextTip(game, report?.netProfit ?? null), say = warn ?? tip;
+  if (!say || known(say.id)) return null;
+  const dismiss = () => see(say.id);
   return (
     <div className="card mentor">
       <div className="row">
         <Portrait name="Rosa" role="mentor" size={56} />
-        <div className="grow bubble"><small className="muted">Rosa, your mentor</small><b>{tip.title}</b><p className="small">{tip.text}</p></div>
+        <div className="grow bubble"><small className="muted">Rosa, your mentor</small><b>{say.title}</b><p className="small">{say.text}</p></div>
       </div>
       <div className="row">
-        {tip.tab && <button className="mini dark" onClick={() => setTab(tip.tab!)}>{tip.action ?? "Show me"}</button>}
+        {warn && <button className="mini dark" onClick={() => open(warn.place)}>{warn.label}</button>}
+        {tip?.tab && <button className="mini dark" onClick={() => setTab(tip.tab!)}>{tip.action ?? "Show me"}</button>}
         <button className="mini" onClick={dismiss}>Got it</button>
         <span className="grow" />
         <button className="link tiny" onClick={() => setMentor(false)}>Turn off tips</button>

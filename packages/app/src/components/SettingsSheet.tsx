@@ -44,7 +44,7 @@ export function SettingsSheet() {
   const theme = useApp((s) => s.theme), setTheme = useApp((s) => s.setTheme);
   const mentorOn = useApp((s) => s.mentorOn), setMentor = useApp((s) => s.setMentor);
   const [askSkip, setAskSkip] = useState(() => localStorage.getItem("b2b.skipConfirm") !== "off");
-  const close = useApp((s) => s.setMenu), go = useApp((s) => s.go), game = useApp((s) => s.game), face = useApp((s) => s.setFace);
+  const close = useApp((s) => s.setMenu), go = useApp((s) => s.go), game = useApp((s) => s.game), face = useApp((s) => s.setFace), how = useApp((s) => s.setHow);
   return (
     <div className="sheet-backdrop" onClick={() => close(false)}>
       <div className="sheet menu" onClick={(e) => e.stopPropagation()}>
@@ -56,8 +56,9 @@ export function SettingsSheet() {
           </div>
         </div>
         {game && canChangeFace(game) && <button className="card set-you" onClick={() => { close(false); face(true); }}><You size={58} /><span className="grow"><b>{game.playerName || "You"}</b><small>Change how you look</small></span><Icon name="next" size={20} /></button>}
+        <button className="card set-you" onClick={() => { close(false); how("top"); }}><IconTile name="book" tone="gold" size={46} /><span className="grow"><b>How to play</b><small>The whole game on one page</small></span><Icon name="next" size={20} /></button>
         <div className="card lines">
-          <div className="set-row"><Portrait name="Rosa" role="mentor" size={40} /><span className="grow"><b>Tips from Rosa</b><small>Your mentor helps you at the office desk</small></span><Toggle on={mentorOn} onChange={setMentor} /></div>
+          <div className="set-row"><Portrait name="Rosa" role="mentor" size={40} /><span className="grow"><b>Tips from Rosa</b><small>Your mentor helps you with your first cafés</small></span><Toggle on={mentorOn} onChange={setMentor} /></div>
           <div className="set-row"><IconTile name="calendar" tone="blue" /><span className="grow"><b>Ask before a new week</b><small>So you never skip one by accident</small></span><Toggle on={askSkip} onChange={(v) => { localStorage.setItem("b2b.skipConfirm", v ? "on" : "off"); setAskSkip(v); }} /></div>
         </div>
         <BackupCard />

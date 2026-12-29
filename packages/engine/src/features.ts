@@ -10,6 +10,7 @@ import { ensureLots } from "./lots";
 import { applyShow, tickShows, type ShowDecision } from "./shows";
 import { applyAvatar, type AvatarDecision } from "./avatar";
 import { applyShelf, type ShelfDecision } from "./shelves";
+import { applyPart, type PartDecision } from "./unlock";
 import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
 import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
 import { applyCrisis, tickCrises, type CrisisDecision } from "./crisis";
@@ -32,7 +33,7 @@ export interface FeatureCtx {
   say: Say;
 }
 
-export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision | PoliticsDecision | CrisisDecision;
+export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision | PoliticsDecision | CrisisDecision | PartDecision;
 
 /** Returns what went wrong, or null. */
 export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d: import("./types").Decision) => void): string | null {
@@ -45,6 +46,7 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d
     case "startFranchise": case "setFranchise": case "answerPartner": case "helpPartner": case "endPartner": return applyFranchise(s, d, say);
     case "fillShelf": case "leaveShelf": return applyShelf(s, d, say);
     case "partySeen": return applyParty(s);
+    case "partSeen": return applyPart(s);
     case "answerShow": case "closeShow": case "goFinal": return applyShow(s, d, say);
     case "setAvatar": return applyAvatar(s, d);
     case "setLobby": case "askFavour": case "answerState": case "answerProbe": case "hearingSay": case "settleFine": case "letGo": return applyPolitics(s, d, say, run);

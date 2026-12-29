@@ -1,3 +1,4 @@
+import { partOpen, type GameState } from "@b2b/engine";
 import { uv, type CityPlan, type PlanDistrict, type SiteId } from "@b2b/plan";
 import type { IconName } from "../ui/Icon";
 import type { MapPin, PinKind } from "./scene";
@@ -18,6 +19,12 @@ export const AROUND: readonly FilterDef[] = [
   { id: "rent", label: "To rent", icon: "key" }, { id: "buy", label: "For sale", icon: "tag" }, { id: "land", label: "Land", icon: "land" },
   { id: "rivals", label: "Rivals", icon: "swords" }, { id: "sights", label: "Sights", icon: "monument" },
 ];
+/** The kinds that exist for this player already. */
+export function kindsNow(game: GameState): { yours: FilterDef[]; around: FilterDef[] } {
+  const on = { restaurants: "dining", hotels: "hotels", buildings: "property", stores: "stores", clubs: "sports", buy: "property", land: "property", sights: "property" } as const;
+  const show = (f: FilterDef) => (f.id === "rivals" ? !game.parts || Object.keys(game.shops).length > 0 : !(f.id in on) || partOpen(game, on[f.id as keyof typeof on]));
+  return { yours: YOURS.filter(show), around: AROUND.filter(show) };
+}
 export const townFilters = (pins: readonly MapPin[]): FilterDef[] => pins.flatMap((p) => ("site" in p.at ? [{ id: `site:${p.at.site}` as const, label: p.name, icon: p.icon }] : []));
 
 /** Markers of one family can join in a group; institutions and sights always stand for themselves. */
@@ -212,11 +219,12 @@ export function openGroup(members: readonly Mark[], zoom: number, w: number, h: 
 
 /**
  * Where the map opens (pixels at zoom 1). Usually at the best view of the city (`best`); when none of your places can be
- * seen from there, at the place of yours with the most others around it. Null = the best view.
+ * seen from there, at the place of yours with the most others around it. With another choice on the map it is about those
+ * places. Null = the best view.
  */
-export function firstLook(marks: readonly Mark[], best: { x: number; y: number }, w: number, h: number): { x: number; y: number } | null {
+export function firstLook(marks: readonly Mark[], filter: Filter, best: { x: number; y: number }, w: number, h: number): { x: number; y: number } | null {
   const near = (a: { x: number; y: number }, m: Mark) => Math.abs(a.x - m.x) < w / 2 - 30 && Math.abs(a.y - m.y) < h / 2 - 110;
-  const mine = marks.filter((m) => m.pin.kind === "mine");
+  const mine = marks.filter((m) => (filter === "all" ? m.pin.kind === "mine" : inFilter(m.pin, filter)));
   if (!mine.length || mine.some((m) => near(best, m))) return null;
   let top = mine[0]!, most = 0;
   for (const a of mine) { const n = mine.filter((m) => near(a, m)).length; if (n > most) { most = n; top = a; } }
