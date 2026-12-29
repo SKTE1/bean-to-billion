@@ -145,7 +145,8 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (b.state === "found") out.push({ id: `found:${b.id}`, priority: "opportunity", icon: "🛢️", title: `Oil at ${blockName(b)}`, text: `${Math.round(b.size! * b.share).toLocaleString("en-US")} million barrels for you. Build a platform, or sell the find.`, link: { kind: "block", id: b.id } });
     if (b.state === "empty") out.push({ id: `empty:${b.id}`, priority: "opportunity", icon: "🧹", title: `${blockName(b)} is empty`, text: "Clean it up, or leave it there.", link: { kind: "block", id: b.id } });
   }
-  const aq = airMoment(s), sale = s.air?.auction;
+  const aq = airMoment(s), sale = s.air?.auction, want = s.air?.wish;
+  if (want && want.until > s.week && want.cost <= groupMoney(s)) out.push({ id: `planes:${want.week}`, priority: "opportunity", icon: "🛫", title: want.routes === 1 ? "A full route wants more planes" : `${want.routes} full routes want more planes`, text: `${s.air!.boss ? `${s.air!.boss.name} asks for` : "It would take"} ${want.n} plane${want.n === 1 ? "" : "s"} for ${fmtM(want.cost)}. ${want.n === 1 ? "It brings" : "They bring"} ${fmtM(want.gain)} more a week.`, link: { kind: "air" } });
   if (aq) out.push({ id: `air:${s.air!.ask!.week}`, priority: "urgent", icon: "✈️", title: aq.title, text: `${aq.text} ${within(aq.until, s.air!.boss?.name)}`, link: { kind: "air" } });
   if (sale) {
     const open = sale.opens <= s.week, left = sale.until - s.week;

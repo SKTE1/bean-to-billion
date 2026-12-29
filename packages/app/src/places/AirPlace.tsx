@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, morePlanes, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, usedLeft, valuation, worldPax, worldRank,
+  AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, usedLeft, valuation, worldPax, worldRank,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -11,6 +11,7 @@ import { Toggle } from "../components/ShopCards";
 import { AirMap, type AirLine, type AirSpot } from "../ui/AirMap";
 import { Art } from "../ui/Art";
 import { Icon } from "../ui/Icon";
+import { AirWishes } from "./AirWishes";
 import { airportPic } from "./AirportPlace";
 import { LineChart } from "../ui/LineChart";
 import { PlaneArt } from "../ui/PlaneArt";
@@ -73,14 +74,13 @@ export function fuelWord(s: GameState): [text: string, tone: string, short: stri
 
 function Routes({ a }: { a: AirState }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), q = airMoment(game), sale = a.auction, idle = hangar(a).filter((p) => flies(game, p)).length;
-  const list = [...a.routes].sort((x, y) => (y.last?.profit ?? -1) - (x.last?.profit ?? -1)), bad = list.find((r) => r.last && r.known > 0.8 && r.last.profit < 0), full = a.grow ? undefined : list.find((r) => (r.last?.full ?? 0) > 0.93 && r.war === undefined && (morePlanes(game, r)?.back ?? 0) > 0.09), war = list.find((r) => r.war !== undefined);
+  const list = [...a.routes].sort((x, y) => (y.last?.profit ?? -1) - (x.last?.profit ?? -1)), bad = list.find((r) => r.last && r.known > 0.8 && r.last.profit < 0), war = list.find((r) => r.war !== undefined);
   const alerts: (Alert | false)[] = [
     !!sale && { icon: "gavel", tone: "gold", title: sale.opens <= game.week ? `Bid for ${airportName(sale.city)}` : `${airportName(sale.city)} is for sale`, sub: sale.opens <= game.week ? `${sale.until - game.week <= 1 ? "The last week" : `${sale.until - game.week} weeks left`}` : `The bidding starts in ${plural(sale.opens - game.week, "week")}`, go: () => open({ kind: "airport", city: sale.city }) },
     a.strike !== undefined && { icon: "megaphone", tone: "neg", title: "The crew is on strike", sub: `Nobody flies for ${plural(a.strike - game.week, "week")} more` },
     !!a.checked && { icon: "warning", tone: "neg", title: `Most ${PLANES[a.checked.type].name}s stay on the ground`, sub: `${plural(a.checked.until - game.week, "more week")} of checks` },
     !!war && { icon: "swords", tone: "accent", title: `${foeName(war.foe)} throws with prices`, sub: routeName(war), go: () => open({ kind: "airRoute", routeId: war.id }) },
     !!bad && { icon: "trend_down", tone: "neg", title: `${routeName(bad)} loses money`, sub: `${usdShort(-bad.last!.profit)} a week`, go: () => open({ kind: "airRoute", routeId: bad.id }) },
-    !!full && { icon: "up", tone: "green", title: `${routeName(full)} is full`, sub: "More planes would pay there", go: () => open({ kind: "airRoute", routeId: full.id }) },
     idle > 0 && { icon: "pause", tone: "muted", title: `${plural(idle, "plane")} ${idle === 1 ? "stands" : "stand"} still`, sub: "Put them on a route, or sell them", go: undefined },
   ];
   return (
@@ -88,6 +88,7 @@ function Routes({ a }: { a: AirState }) {
       {(onSale(game, "air") || bidsFor(game, "air").length > 0) && <SaleCard kind="air" />}
       {q && <ChoiceCard ask={q} until={q.until} who={a.boss?.name} onPick={(pick) => act({ type: "answerAir", pick })} />}
       <Alerts list={alerts} />
+      <AirWishes a={a} />
       {list.length > 0 && <div className="card lines">{list.map((r) => <RouteLine key={r.id} r={r} />)}</div>}
       {!list.length && <Empty icon="plane" title="No route yet">Choose two cities. One of them must be a city where you have a business.</Empty>}
       <Ideas />

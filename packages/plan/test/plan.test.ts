@@ -67,6 +67,22 @@ describe.each(CITIES)("city plan of %s", (city) => {
     for (const o of [p.sites.airport!, p.sites.energy!, p.sites.mega!]) expect(Math.abs(f.x - o.x) > (f.w + o.w) / 2 + 1 || Math.abs(f.z - o.z) > (f.d + o.d) / 2 + 1).toBe(true);
     const on = (q: { x: number; z: number }) => Math.abs(q.x - f.x) < f.w / 2 && Math.abs(q.z - f.z) < f.d / 2; expect(p.lots.filter((l) => l !== f && on(l)).map((l) => l.id)).toEqual([]); expect(p.props.filter(on)).toEqual([]);
   });
+  it("lets nobody build on a lonely island: every field has land or bridges all the way to the city", () => {
+    const key = (x: number, z: number) => `${x},${z}`, dry = (x: number, z: number) => { const [u, v] = uv(x, z); return Math.abs(u) < p.w / 2 + 2 && Math.abs(v - p.bounds.v) < p.bounds.h / 2 && p.shore(x, z) > 0.2; }, home = (x: number, z: number) => Math.abs(uv(x, z)[1]) < p.h / 2 - 2;
+    // Both ends of a bridge, a step onto the land.
+    const ends = p.bridges.map((b) => { const l = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) || 1, dx = (b.b[0] - b.a[0]) / l, dz = (b.b[1] - b.a[1]) / l; return [[b.a[0] - dx * 1.2, b.a[1] - dz * 1.2], [b.b[0] + dx * 1.2, b.b[1] + dz * 1.2]].map(([x, z]) => [Math.round(x!), Math.round(z!)] as const); });
+    for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!]) {
+      const seen = new Set<string>(), todo: (readonly [number, number])[] = [[Math.round(f.x), Math.round(f.z)]]; let there = false;
+      while (todo.length && !there) {
+        const [x, z] = todo.pop()!; if (seen.has(key(x, z))) continue; seen.add(key(x, z)); if (home(x, z)) there = true;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (!seen.has(key(x + a, z + b)) && dry(x + a, z + b)) todo.push([x + a, z + b]);
+        for (const [a, b] of ends) { if (Math.abs(a![0] - x) + Math.abs(a![1] - z) < 2) todo.push(b!); if (Math.abs(b![0] - x) + Math.abs(b![1] - z) < 2) todo.push(a!); }
+      }
+      expect(there, f.id).toBe(true);
+    }
+    // And no boat sails through a field.
+    for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!]) for (const l of p.boatLanes) for (let i = 1; i < l.length; i++) for (let t = 0; t <= 1; t += 0.1) { const x = l[i - 1]![0] + (l[i]![0] - l[i - 1]![0]) * t, z = l[i - 1]![1] + (l[i]![1] - l[i - 1]![1]) * t; expect(Math.abs(x - f.x) < f.w / 2 + 1 && Math.abs(z - f.z) < f.d / 2 + 1).toBe(false); }
+  });
   it("has a small town around the airport and the fields: houses and companies, only something to look at", () => {
     const town = p.lots.filter((l) => l.edge), fields = [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!, ...(p.sites.isle ? [p.sites.isle] : [])];
     expect(town.filter((l) => l.form === "villa").length).toBeGreaterThan(30); expect(town.filter((l) => l.form !== "villa").length).toBeGreaterThan(7);

@@ -534,6 +534,17 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.72.0: all full routes in one go
+
+- **Why it stayed silent.** The airline page said "this route is full" for one route at a time, and not at all once the boss was allowed to buy planes. But what the boss may spend is a part of the profit, and a large plane costs far more than that. So the full routes of a big airline were nobody's job.
+- **One list, one button.** The Routes tab now looks at every route at once (`airPlan`): how many planes more, what they cost, what they bring and how soon they are paid back. The ones that pay well and fit in the money are ticked beforehand. One button orders them all, or nothing when it doesn't fit (`addPlanes`). Two routes from the same airport share the room there, so everything on the list can really be done together.
+- **Full is not the same as worth it.** The first plane takes the best passengers, the next one the rest. So the page also says how many full routes should stay as they are, how many wait for planes that are being built, and where the airport has no room left.
+- **With fuel at its usual price.** A new plane comes after months and flies for 25 years, so the price of fuel in this week says little. The page says what it would bring today as well. The boss counts the same way.
+- **Your own ticket prices.** Who sets a price keeps it, also when the world changes. The page shows which ones are far off, and puts them right for free with one button (`bestTickets`).
+- **The boss asks.** Now and then (every 9 to 18 weeks) the boss puts the full routes on your desk, only when they pay and the group can afford them.
+- **A size you can't choose is not shown.** The page of a new factory showed all three sizes, two of them grey. That looked like locked buttons, while a factory simply starts small and grows. Now you see what you are going to build, and later what stands there with the one next step beside it.
+- **No factory on a lonely island.** In Los Angeles and Osaka the field for a factory found no room on land and got an island in the sea, without any way to reach it. In Los Angeles it now lies on the coast, with a road from the motorway to the gate. Osaka is a city of islands in a bay, so there a road and a bridge come from the island of the airport. Whoever has a factory there already keeps it, it only stands somewhere better. A test walks from every field to the city, over land and bridges.
+
 ## v0.71.0: factories of your own
 
 - **Why.** One more company that only brings money would be boring: a large group has enough of it. So the factories make exactly what the other companies buy elsewhere now: building material, goods for stores, chips and planes. That makes a group of loose companies one machine, with everything that can go wrong with a machine.
