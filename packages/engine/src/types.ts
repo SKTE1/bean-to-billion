@@ -759,6 +759,8 @@ export interface GameState {
   energy?: import("./energy").EnergyState;
   /** The railway, the island and the spaceport. */
   mega?: import("./mega").MegaState; megaHint?: true;
+  /** What three parliaments think of you. */
+  politics?: import("./politics").PoliticsState;
   /** The price of oil in the world. */
   oil?: import("./energydata").OilState;
   clubs?: Record<string, import("./clubs").Club>;

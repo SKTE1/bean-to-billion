@@ -1,6 +1,9 @@
 import { airMoment } from "./airasks";
 import { energyMoment } from "./energyasks";
 import { megaMoment } from "./megaasks";
+import { BLOCS } from "./politics";
+import { hearingNow, probeMoment } from "./probe";
+import { stateMoment } from "./politicsasks";
 import { MEGA } from "./megadata";
 import { inWork, megaTitle } from "./mega";
 import { blockName, nextOdds } from "./oil";
@@ -43,7 +46,7 @@ export type InboxLink =
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
-  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string } | { kind: "mega"; project?: import("./megadata").MegaKind }
+  | { kind: "law" } | { kind: "politics" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string } | { kind: "mega"; project?: import("./megadata").MegaKind }
   | { kind: "package"; packId: string }
   | { kind: "stores"; tab: "regions" } | { kind: "monument"; id: LandmarkId }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
@@ -110,6 +113,13 @@ export function inboxItems(s: GameState): InboxItem[] {
   // Something came up at a chain of your own.
   const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
   if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });
+  // Governments: what they ask, an investigation, and what is still open from it.
+  const G = s.politics, pq = probeMoment(s), aq2 = stateMoment(s), gov = { kind: "politics" as const };
+  if (pq) out.push({ id: `probe:${G!.probe!.id}:${pq.kind}`, priority: "urgent", icon: "🏛️", title: pq.title, text: `${pq.text} ${within(pq.until, s.executives?.gc?.name)}`, link: gov });
+  if (G?.probe?.step?.kind === "hearing" && hearingNow(s)!.asks.some((q) => q.pick === undefined)) out.push({ id: `hearing:${G.probe.id}`, priority: "urgent", icon: "🏛️", title: "You are invited to a hearing", text: `Three members of the parliament want to ask you something. ${G.probe.step.until - s.week <= 1 ? "This is the last week you can come." : `You can come for ${G.probe.step.until - s.week} weeks.`}`, link: gov });
+  if (G?.verdict?.fine) out.push({ id: `fine:${G.verdict.id}`, priority: "urgent", icon: "🏛️", title: `A fine from ${BLOCS[G.verdict.bloc].label}`, text: "Pay it now, in 52 weeks, or go to a judge.", link: gov });
+  if (G?.order) out.push({ id: `order:${G.order.week}`, priority: "urgent", icon: "✂️", title: "A part of your company has to go", text: `${BLOCS[G.order.bloc].label} gives you ${Math.max(1, G.order.until - s.week)} more weeks to choose which part.`, link: gov });
+  if (aq2) out.push({ id: `state:${G!.ask!.week}`, priority: "opportunity", icon: "🏛️", title: aq2.title, text: `${aq2.text} ${aq2.until - s.week <= 1 ? "Decide this week." : `Decide within ${aq2.until - s.week} weeks.`}`, link: gov });
   const mm = megaMoment(s);
   if (mm) out.push({ id: `mega:${s.mega!.ask!.week}`, priority: "urgent", icon: MEGA[s.mega!.ask!.on].emoji, title: mm.title, text: `${mm.text} ${within(mm.until, s.mega!.boss?.name)}`, link: { kind: "mega", project: s.mega!.ask!.on } });
   for (const p of s.mega?.projects ?? []) if (inWork(p).some((q) => q.dry)) out.push({ id: `dry:${p.kind}`, priority: "urgent", icon: "🚧", title: "The builders went home", text: `There is no money for ${megaTitle(p)}. They come back as soon as there is.`, link: { kind: "mega", project: p.kind } });

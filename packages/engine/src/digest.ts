@@ -1,3 +1,4 @@
+import { fmtM } from "./sisters";
 import { storeMoment } from "./chainlife";
 import { labMoment } from "./aiasks";
 import { askText, labels } from "./labels";
@@ -11,6 +12,9 @@ import { PLANES, type PlaneId } from "./airdata";
 import { airMoment } from "./airasks";
 import { energyMoment } from "./energyasks";
 import { megaMoment } from "./megaasks";
+import { BLOCS } from "./politics";
+import { probeMoment, theirName } from "./probe";
+import { stateMoment } from "./politicsasks";
 import { MEGA } from "./megadata";
 import { cargoOf, inWork, partName, projectOf, weeksLeft } from "./mega";
 import { PLANTS } from "./energydata";
@@ -66,7 +70,7 @@ export type DigestLink =
   | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "label"; labelId: string } | { kind: "club"; clubId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
   | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" | "air" | "energy" }
-  | { kind: "mega"; project?: import("./megadata").MegaKind }
+  | { kind: "mega"; project?: import("./megadata").MegaKind } | { kind: "politics" }
   | { kind: "block"; id: string } | { kind: "plants"; city: CityId }
   | { kind: "airport"; city: CityId }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
@@ -353,6 +357,19 @@ function agendaOf(s: GameState): AgendaItem[] {
     for (const p of E.plants) if (p.ready > w) add(p.ready, p.kind === "atom" ? "atom" : p.kind, `The ${PLANTS[p.kind].name.toLowerCase()} in ${CITIES[p.city].name} opens`, p.late ? `${p.late} weeks later than planned` : "First power for the city", { link: { kind: "plants", city: p.city } });
     for (const [city, v] of Object.entries(E.votes) as [CityId, { until: number; yes?: true; again?: number }][]) if (v.until > w && !v.yes) add(v.until, "vote", `${CITIES[city].name} votes about a nuclear plant`, "Yes or no", { link: { kind: "plants", city } });
     if (E.fixed) add(E.fixed.until, "oil", "Your agreed oil price ends", "From then on you get the price of the day.", { link: { kind: "energy" } });
+  }
+  const G = s.politics, gov = { kind: "politics" as const };
+  if (G) {
+    const P = G.probe, x = probeMoment(s), q = stateMoment(s), where = P && BLOCS[P.bloc].label;
+    if (x) add(x.until, "gavel", x.title, "Last week to decide", { needsYou: true, link: gov });
+    if (P?.step?.kind === "hearing") add(P.step.until, "gavel", "Your hearing", "The last week you can come", { needsYou: true, link: gov });
+    if (P) add(Math.max(P.vote, w), "vote", `${where} votes about you`, theirName(s, P.sector), { link: gov });
+    if (q) add(q.until, "monument", q.title, "Last week to decide", { needsYou: true, link: gov });
+    if (G.order) add(G.order.until, "tag", "A part of your company has to go", "After this they choose", { needsYou: true, link: gov });
+    for (const f of G.fines) if (f.appeal !== undefined) add(f.appeal, "gavel", "The judge about your fine", fmtM(f.total), { link: gov });
+    for (const r of G.rules) add(r.until, "receipt", r.why === "tax" ? `The tax for giants in ${BLOCS[r.bloc].label} ends` : `Your promise to ${BLOCS[r.bloc].label} ends`, "From then on you pay nothing extra.", { link: gov });
+    if (G.deal) add(G.deal.until, "receipt", `Your tax deal with ${BLOCS[G.deal.bloc].label} ends`, "From then on you pay the normal tax.", { link: gov });
+    if (G.contract) add(G.contract.until, "ai", `The contract with ${BLOCS[G.contract.bloc].label} ends`, `${fmtM(G.contract.perWeek)} a week`, { link: gov });
   }
   const mm = megaMoment(s), fly = projectOf(s, "space")?.space?.launch;
   for (const p of s.mega?.projects ?? []) for (const q of inWork(p)) if (!q.paused && !q.dry) add(w + weeksLeft(q), MEGA[p.kind].icon, `${partName(p.kind, q.id)} is ready`, q.told ? "The date is fixed now" : "If nothing goes wrong", { link: { kind: "mega", project: p.kind } });

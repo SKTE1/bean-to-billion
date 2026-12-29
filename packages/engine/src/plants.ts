@@ -1,3 +1,4 @@
+import { friendsHelp } from "./politics";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -44,7 +45,7 @@ export function plantPlan(s: GameState, city: CityId, kind: PlantId): PlantPlan 
 }
 /** The best places for sun and wind, the best first. */
 export const plantIdeas = (s: GameState): (PlantPlan & { city: CityId })[] => (Object.keys(CITY_POWER) as CityId[]).flatMap((city) => (["sun", "wind"] as const).map((k) => ({ city, ...plantPlan(s, city, k) }))).filter((p) => p.room > 0).sort((a, b) => b.back - a.back);
-export const voteOdds = (s: GameState, city: CityId, how: 0 | 1 | 2): number => clamp(CITY_POWER[city].likes + ASKING[how].plus + ((s.energy?.image ?? 0.55) - 0.55) * 0.5, 0.04, 0.96);
+export const voteOdds = (s: GameState, city: CityId, how: 0 | 1 | 2): number => clamp(CITY_POWER[city].likes + ASKING[how].plus + ((s.energy?.image ?? 0.55) - 0.55) * 0.5 + friendsHelp(s, city), 0.04, 0.96);
 /** What a buyer pays: years of profit, and never much more than a new one costs. */
 export const plantWorth = (s: GameState, p: Plant): Cents => {
   const left = p.paid - p.worn;

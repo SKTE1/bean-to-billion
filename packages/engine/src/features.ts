@@ -12,6 +12,7 @@ import { applyAvatar, type AvatarDecision } from "./avatar";
 import { applyShelf, type ShelfDecision } from "./shelves";
 import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
 import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
+import { applyPolitics, tickPolitics, type PoliticsDecision } from "./politics";
 import type { Account, Entity, GameState, NewsItem, Story } from "./types";
 
 /**
@@ -23,15 +24,17 @@ import type { Account, Entity, GameState, NewsItem, Story } from "./types";
  */
 export type Say = (text: string, tone?: NewsItem["tone"], story?: Story) => void;
 export interface FeatureCtx {
+  /** Something that is decided for the player, as if they did it. */
+  run?: (d: import("./types").Decision) => void;
   /** This week's profit and loss of a company: book with `expense(e, account, amount, pnlFor(e))`. */
   pnlFor: (e: Entity) => Partial<Record<Account, Cents>>;
   say: Say;
 }
 
-export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision;
+export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision | PoliticsDecision;
 
 /** Returns what went wrong, or null. */
-export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string | null {
+export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d: import("./types").Decision) => void): string | null {
   switch (d.type) {
     case "buyMonument": case "setMonument": case "monumentCafe": case "restoreMonument": case "payMonument": case "extendMonument": case "leaveMonument": return applyMonument(s, d, say);
     case "setTeam": return applyTeam(s, d, say);
@@ -43,11 +46,12 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say): string
     case "partySeen": return applyParty(s);
     case "answerShow": case "closeShow": return applyShow(s, d, say);
     case "setAvatar": return applyAvatar(s, d);
+    case "setLobby": case "askFavour": case "answerState": case "answerProbe": case "hearingSay": case "settleFine": case "letGo": return applyPolitics(s, d, say, run);
   }
 }
 
 /** Runs every week, after shops, restaurants, buildings and hotels, before interest and taxes. */
-export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickMoguls(s, c); tickShows(s, c); }
+export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickPolitics(s, c); tickMoguls(s, c); tickShows(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
 export function ensureFeatures(s: GameState): void { ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

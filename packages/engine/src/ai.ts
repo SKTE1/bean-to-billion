@@ -1,3 +1,4 @@
+import { keptCustomers } from "./politics";
 import { CHIP_LOAN_YEARS, buildBankBlocked, buildPay, openSite, type SiteWorks } from "./buildPay";
 import { START_NEED, groupMoney, groupCovers, mayManagersSpend, peopleLeave } from "./groupCash";
 import { cents, type Cents } from "./money";
@@ -482,7 +483,7 @@ export function aiWeek(s: GameState): AiWeek {
   const m = bestModel(s);
   if (!m) return { apiRevenue: 0, share: 0, demand: 0, basic: 0, capacity: 0 };
   const share = apiShare(s);
-  const mood = moodFactor(s) * wary(a) * nearbyFactor(a), basic = Math.round(aiMarket(s) * share * mood), demand = basic + Math.round(jobsNow(s).reduce((x, j) => x + j.demand, 0) * mood);
+  const mood = moodFactor(s) * wary(a) * nearbyFactor(a) * keptCustomers(s), basic = Math.round(aiMarket(s) * share * mood), demand = basic + Math.round(jobsNow(s).reduce((x, j) => x + j.demand, 0) * mood);
   const capacity = servingGpus(a) * revenuePerGpu(a, m);
   return { apiRevenue: Math.min(demand, capacity), share, demand, basic, capacity };
 }

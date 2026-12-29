@@ -1,6 +1,6 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type SportId, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type SportId, type WeekReport } from "@b2b/engine";
 import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
@@ -20,6 +20,7 @@ export type Place =
   | { kind: "exchange" }
   | { kind: "funds" }
   | { kind: "law" }
+  | { kind: "politics"; bloc?: BlocId }
   | { kind: "rivals" }
   | { kind: "dining" }
   | { kind: "property" }
@@ -85,6 +86,8 @@ interface AppStore {
   face: boolean;
   /** You are in the control room of your spaceport. */
   countdown: boolean;
+  /** You go to a parliament yourself, from its page. */
+  summons: boolean;
   toast: { text: string; tone: "good" | "bad" } | null;
   viewCity: CityId | null;
   theme: ThemePref;
@@ -105,6 +108,7 @@ interface AppStore {
   setMenu: (open: boolean) => void;
   setFace: (open: boolean) => void;
   setCountdown: (open: boolean) => void;
+  setSummons: (open: boolean) => void;
   selectShop: (id: string) => void;
   closeWeekReport: () => void;
   go: (screen: Screen) => void;
@@ -129,6 +133,7 @@ export const useApp = create<AppStore>((set, get) => ({
   menuOpen: false,
   face: false,
   countdown: false,
+  summons: false,
   toast: null,
   viewCity: null,
   theme: loadTheme(),
@@ -158,6 +163,7 @@ export const useApp = create<AppStore>((set, get) => ({
   setMenu: (menuOpen) => set({ menuOpen }),
   setFace: (face) => set({ face }),
   setCountdown: (countdown) => set({ countdown }),
+  setSummons: (summons) => set({ summons }),
   selectShop: (id) => set({ selectedShopId: id, place: { kind: "shop", shopId: id } }),
   closeWeekReport: () => set({ showWeekReport: false }),
   go: (screen) => set({ screen }),

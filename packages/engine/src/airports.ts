@@ -89,11 +89,11 @@ function announce(s: GameState, a: AirState, say: Say): void {
   const can = (Object.keys(AIRPORTS) as CityId[]).filter((c) => s.cities.includes(c) && !a.airports[c] && (!a.taken[c] || s.week - a.taken[c]!.week > 156));
   if (!can.length) { a.nextSale = s.week + 26; return; }
   // The first one is a small one: you have to start somewhere.
-  const small = can.filter((c) => AIRPORTS[c].pax < 45), city = rng.pick(!mine && small.length ? small : can), worth = airportWorth(s, city), mid = worth * rng.range(0.93, 1.07), round = (x: number) => Math.round(x / 10_000_000_00) * 10_000_000_00, opens = s.week + rng.int(8, 13);
+  const small = can.filter((c) => AIRPORTS[c].pax < 45), city = a.nextCity && can.includes(a.nextCity) ? a.nextCity : rng.pick(!mine && small.length ? small : can), worth = airportWorth(s, city), mid = worth * rng.range(0.93, 1.07), round = (x: number) => Math.round(x / 10_000_000_00) * 10_000_000_00, opens = s.week + rng.int(8, 13);
   const one = rng.pick(FUNDS), names = [one, rng.pick(FUNDS.filter((x) => x !== one))], rich = s.moguls?.list ?? [], m = rich.length ? rng.pick(rich) : undefined;
   const others: Bidder[] = [...names.map((name) => ({ name })), m ? { name: m.name, mogul: m.id } : { name: rng.pick(FUNDS.filter((x) => !names.includes(x))) }].map((o) => ({ ...o, limit: round(worth * clamp(rng.normal("mogul" in o ? 1.06 : 1, 0.16), 0.74, 1.45)) }));
   a.auction = { city, opens, until: opens + 3, low: round(mid * 0.84), high: round(mid * 1.18), start: round(mid * 0.72), bid: 0, others, log: [] };
-  a.nextSale = opens + rng.int(34, 70);
+  delete a.nextCity; a.nextSale = opens + rng.int(34, 70);
   say(`🏛️ ${CITIES[city].name} sells its airport: the bidding starts in ${opens - s.week} weeks.`, "neutral", airStory(s, `${CITIES[city].name} sells its airport`, `The city needs the money for trams. In ${opens - s.week} weeks the airport goes to who bids the most. Experts say it is worth ${fmtM(a.auction.low)} to ${fmtM(a.auction.high)}.`, 88));
 }
 /** You are out, or never came: the others settle it. */

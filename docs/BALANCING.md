@@ -610,3 +610,20 @@ A very rich group builds one project completely, all parts as soon as they can s
 - A spaceport loses four rockets in about 45 launches. In the first version the big rocket never got its first four good flights, so the walk on the moon never came; what your people learn with the small one now counts a little for the big one.
 - All four stretches of the railway at once ask about $1.3B a week. The save this was measured with earns about $0.5B a week, so its $10B lasts three months and then the builders wait. That is meant to be so.
 - Not looked into: all three at the same time over ten years.
+
+## 0.68.0: governments
+
+A late save of a very large group ($366B, 59% of the AI market) plays four years without other decisions. "Nothing" answers letters and pays, but has no people in the capitals. "Fair" keeps an office in all three, answers their questions and says the right things at a hearing. "Deals" always makes a deal on the first day.
+
+| Plan | Runs | Investigations in 4 years | Ends with | Fines and taxes | People and presents | Had to let go of |
+|---|---|---|---|---|---|---|
+| Nothing | 4 | 2 or 3 | fine 0, tax 3, a part 6, free 1 | $3B to $16B | none | up to two parts |
+| Fair | 4 | 0 to 2 | fine 3 | $0 to $8B | $3B to $7B | nothing |
+| Everything bought (a whole house in each) | 2 | 0 | | none | $14B to $16B | nothing |
+| Deals | 2 | 3 or 5 | deal | $12B and $17B | none | nothing |
+
+- In money the first two are close, in what is left of the company they are not: letting go of half of the customers in a part of the world takes years to win back.
+- Always buying a deal was the cheapest plan in the first version ($9B against $15B). A deal now gets half as dear again every time.
+- Selling a part because you have to paid 80% of a year of its sales. That was nearly a present, so it is 45% now. These runs still had 80% for the first two seeds.
+- A group of $24B had no investigation in five years, one of $48B had two.
+- How much the whole group is worth after four years goes from $180B to $910B from seed to seed, mostly because of the AI race. So this measurement says little about the worth itself.

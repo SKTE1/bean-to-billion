@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.68.0: too big for three parliaments
+
+- **Why governments.** Above twenty billion nothing pushed back any more. Now Europe, America and Asia-Pacific each have a parliament of sixty seats, and every seat is for you, against you or doesn't know. How rich you are and how much of a market you own costs seats. Jobs, coffee, favours and a good name win them.
+- **You see it coming.** The page shows the seats as they are, where they go when nothing changes, and why. An investigation only starts when far more seats are against you than for you, and never within eight weeks of the warning.
+- **An investigation is a story, not a bill.** A letter with three ways to answer (open every door, forty lawyers, a deal), then something that comes up, then a hearing, and then the vote. Half a year in all.
+- **At the hearing you look at who asks.** Three members, one question each, three answers. One loves numbers, another can't stand them, a third laughs at every joke. The doubters listen, and the page says what would happen if they voted today.
+- **The vote is counted on the screen.** The doubters stand up one after the other. More than half against you is a fine, a lot more is a tax for giants for two years, and three quarters means that a part of a company has to go. You choose which part, or they do when you wait too long.
+- **A fine is never a wall.** Pay it today with 10% off, pay in 52 weeks, or go to a judge who may make it smaller, or dearer. What you can't pay waits and grows a little. Nothing is borrowed.
+- **Influence is bought openly or earned.** Your own people in a capital cost money every week and win seats slowly. Capitals also ask you for things: a bridge, a school, a statue, a job for a nephew. Whoever helps can ask something back: a year of trouble for a rival, a tax deal, a contract, a thicker cable, or an end to an investigation. Every favour can end up in a newspaper.
+- **A deal is the easy way out, and it gets dearer every time.** In the first version always making a deal was the cheapest plan of all.
+- **Popups wait for each other.** A challenge of a rival and a letter from a parliament could lie on top of each other. The second one now shows after the first is gone.
+
 ## v0.67.0: three things no company builds in a normal life
 
 - **Why megaprojects.** A group that earns half a billion a week could buy everything and never had to choose. A railway, an island and a spaceport cost 21 to 45 billion each, take one to three years and are paid week by week. Two at the same time is more than most groups earn, and that is the point.

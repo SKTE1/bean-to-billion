@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  BLOCS, BLOC_IDS, VOTES, lead, politicsWaits, votesOf,
   COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, adviseSettle, casesToAnswer, claimLoad, courtFeesPerWeek, firmsPaid, legal, liveCases, loseChance, myCases, policyBlocked, premium, retainer, settleOffer, totalPremium, weekToDate,
   type Counsel, type Deductible, type LawKind, type Lawsuit, type PolicyId,
 } from "@b2b/engine";
@@ -7,6 +8,7 @@ import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Toggle } from "../components/ShopCards";
 import { usd0 } from "../lib/format";
+import { Hall } from "../ui/HallArt";
 import { Icon, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { CaseCard, PastCase } from "./CaseCard";
@@ -93,11 +95,12 @@ function Lawsuits() {
 
 /** Law and insurance: what protects you, what it costs, and who is after you. */
 export function LawPlace() {
-  const game = useApp((s) => s.game)!, suits = game.legal?.suits ?? [], waiting = suits.filter((x) => x.status === "open"), live = suits.filter((x) => x.status === "open" || x.status === "court"), ins = game.insurance, mine = liveCases(game), decide = casesToAnswer(game).length;
+  const game = useApp((s) => s.game)!, suits = game.legal?.suits ?? [], waiting = suits.filter((x) => x.status === "open"), live = suits.filter((x) => x.status === "open" || x.status === "court"), ins = game.insurance, open = useApp((s) => s.open), P = game.politics, worst = P && [...BLOC_IDS].sort((a, b) => lead(P.blocs[b]) - lead(P.blocs[a]))[0], mine = liveCases(game), decide = casesToAnswer(game).length;
   const [tab, setTab] = useState<"insurance" | "legal" | "sue">(waiting.length ? "legal" : decide || mine.length ? "sue" : "insurance"), can = POLICY_IDS.filter((id) => ins?.policies[id] || !policyBlocked(game, id)), held = can.filter((id) => ins?.policies[id]), open_ = can.filter((id) => !ins?.policies[id]);
   return (
     <PlaceFrame title="Law and insurance" subtitle="So one bad day stays one bad day" icon="law">
       <Glance tone={open_.length ? "gold" : "green"} items={[{ label: "Insured", value: `${held.length} of ${can.length}`, sub: `${usd0(totalPremium(game))} a week` }, { label: "Insurance paid", value: usdShort(ins?.paidOut ?? 0), sub: `you paid ${usdShort(ins?.premiumsPaid ?? 0)}` }, { label: "Cases", value: live.length + mine.length || "None", tone: waiting.length ? "neg" : "", sub: waiting.length + decide ? `${waiting.length + decide} to decide` : live.length + mine.length ? "running" : "all quiet" }]} />
+      {P && <button className="gv-bloc" onClick={() => open({ kind: "politics" })}><Hall {...votesOf(P.blocs[worst!])} /><span><b className="t">Governments</b><small>{politicsWaits(game) ? `${plural(politicsWaits(game), "thing")} for you to decide` : P.probe ? `${BLOCS[P.probe.bloc].label} looks into you` : `${BLOCS[worst!].label}: ${votesOf(P.blocs[worst!]).against} of ${VOTES} seats against you`}</small></span></button>}
       <Tabs value={tab} onPick={setTab} options={[["insurance", "Insurance"], ["legal", waiting.length ? `Against you · ${waiting.length}` : "Against you"], ["sue", decide ? `You sue · ${decide}` : "You sue"]]} />
       {tab === "insurance" && open_.length > 0 && <Alerts list={[{ icon: "shield", tone: "gold", title: "Not insured yet", sub: open_.map((id) => POLICY[id].name.toLowerCase()).join(", ") }]} />}
       {tab === "insurance" ? <Insurance /> : tab === "legal" ? <Lawsuits /> : <YouSue />}

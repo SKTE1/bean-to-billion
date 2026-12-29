@@ -32,6 +32,7 @@ import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, 
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
+import { taxCut } from "./politics";
 import { defaultLook, lookCost } from "./looks";
 import { BUILDERS, maxSeats } from "./refit";
 export { maxSeats };
@@ -952,7 +953,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       return;
     }
     default: {
-      const err = applyFeature(state, d, (t, tone, story) => news(t, tone, story));
+      const err = applyFeature(state, d, (t, tone, story) => news(t, tone, story), (x) => applyDecision(state, x, warn, news));
       if (err) warn(err);
     }
   }
@@ -1105,7 +1106,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     payOffice(state, company, weekPnl);
     payGrowthOfficer(state, company, weekPnl);
     payExecutives(state, company, weekPnl);
-    runFeatures(state, { pnlFor, say: news });
+    runFeatures(state, { pnlFor, say: news, run: (x) => applyDecision(state, x, () => undefined, news) });
   });
   settleGroup(state);
   updateCreditLine(state);
@@ -1130,11 +1131,11 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const endOfQuarter = (state.week + 1) % 13 === 0;
   const endOfYear = (state.week + 1) % 52 === 0;
   // Taxes are paid as you go, every week.
-  if (!endOfQuarter) for (const e of Object.values(state.entities)) if (e.kind === "company") settleTaxes(e, pnlFor(e));
+  if (!endOfQuarter) for (const e of Object.values(state.entities)) if (e.kind === "company") settleTaxes(e, pnlFor(e), taxCut(state, e));
   if (endOfQuarter) {
     for (const e of Object.values(state.entities)) {
       if (e.kind !== "company") continue;
-      const { tax } = quarterEnd(e, pnlFor(e));
+      const { tax } = quarterEnd(e, pnlFor(e), taxCut(state, e));
       if (e.id === state.mainCompanyId) news(`Quarter closed: ${fmt(tax)} corporate tax this quarter, paid week by week.`);
       testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }

@@ -99,7 +99,7 @@ export const hallBill = (a: AiState, d: Pick<Datacenter, "city" | "gpus">, kind:
 /** Power and care of everything that runs. */
 export const chipBill = (a: AiState): Cents => a.datacenters.reduce((x, d) => x + (d.status === "online" ? hallBill(a, d, chipIn(a, d)) : 0), 0);
 export function campus(s: GameState, city: CityId): Campus {
-  const a = s.ai!, halls = a.datacenters.filter((d) => d.city === city), park = parkIn(a, city), used = usedIn(a, city), room = Math.round(POWER[city].room * (park?.status === "online" ? 1 + PARK_ROOM : 1)) + (a.grid?.[city] ?? 0);
+  const a = s.ai!, halls = a.datacenters.filter((d) => d.city === city), park = parkIn(a, city), used = usedIn(a, city), room = Math.round(POWER[city].room * (park?.status === "online" ? 1 + PARK_ROOM : 1)) + (a.grid?.[city] ?? 0) + (s.politics?.grid?.[city] ?? 0);
   return { city, halls, chips: halls.reduce((x, d) => x + d.gpus, 0), used, room, free: Math.max(0, room - used), work: halls.reduce((x, d) => x + workOf(a, d), 0), bill: halls.reduce((x, d) => x + hallBill(a, d, chipIn(a, d)), 0), ...(park ? { park } : {}) };
 }
 /** Every city with halls of yours, the biggest first. */

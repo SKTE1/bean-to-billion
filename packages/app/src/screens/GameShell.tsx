@@ -5,6 +5,8 @@ import { EnergyPlace } from "../places/EnergyPlace";
 import { PlantsPlace } from "../places/PlantsPlace";
 import { Drill } from "../components/Drill";
 import { Countdown } from "../components/Countdown";
+import { Summons } from "../components/Summons";
+import { PoliticsPlace } from "../places/PoliticsPlace";
 import { MegaPlace } from "../places/MegaPlace";
 import { AirRoutePlace, NewRoutePlace } from "../places/AirRoute";
 import { AirportPlace } from "../places/AirportPlace";
@@ -99,6 +101,7 @@ export function GameShell() {
       {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !face && !game.gameOver && <Moment />}
       <Hammer ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "airport"} />
       <Drill ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "block" && !auctionOpen(game)} />
+      <Summons ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Countdown ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Duel ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       {face && <AvatarEditor name={game.playerName || "You"} from={game.avatar} onClose={() => setFace(false)} onDone={(look) => { act({ type: "setAvatar", look }); setFace(false); }} />}
@@ -141,6 +144,7 @@ function PlaceView({ place }: { place: Place }) {
     case "exchange": return <ExchangePlace />;
     case "funds": return <FundsPlace />;
     case "law": return <LawPlace />;
+    case "politics": return <PoliticsPlace bloc={place.bloc} />;
     case "rivals": return <RivalsPlace />;
     case "dining": return <DiningPlace />;
     case "property": return <PropertyPlace />;

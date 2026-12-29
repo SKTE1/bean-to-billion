@@ -1,4 +1,5 @@
 import type { MapObject } from "@b2b/city";
+import { politicsWaits } from "@b2b/engine";
 import { AIR_WORKS, MEGA, cargoOf, megaMoment, openParts, projectOf, weeksLeft, type MegaPart, type MegaProject, PLANTS, energyMoment, plantsIn, runs, type PlantId, firstDay, liveryOf, airMoment, auctionOpen, perksNow, labMoment, storeMoment, labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
@@ -141,14 +142,14 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
     const next = legs.length ? soon(legs) : here && soon(here.parts), l = here?.space?.launch, up = l && l.week <= game.week, asks = m && megaMoment(game) ? 1 : 0, lead = next && { weeks: weeksLeft(next), note: next.paused || next.dry ? "work stopped" : weeksText(weeksLeft(next), "ready") };
     const look = legs.length ? ["rail", legs.some((q) => q.opened !== undefined) ? Math.max(1, openParts(rail).length) : 0, next ? 1 : 0].join(".") : here ? ["space", stage(here, "ground"), stage(here, "halls"), stage(here, "rocket"), stage(here, "big"), up ? (cargoOf(l).big ? 2 : 1) : 0].join(".") : seat ? "plan" : "", accent = "#7a4d8f";
     if (look) objects.push({ id: "site:mega", lot: "site.mega", model: "mega", accent: m ? accent : undefined, progress: next && built(weeksLeft(next), next.weeks), look });
-    if (seat) site("mega", { icon: "crane", own: !!m || undefined, badge: bids("mega") + asks + (projectOf(game, "space")?.space?.launch?.week ?? Infinity <= game.week ? 1 : 0) || undefined, name: m ? "Big works" : "Big plans", place: { kind: "mega" }, ...lead });
+    if (seat) site("mega", { icon: "crane", own: !!m || undefined, badge: bids("mega") + asks + ((projectOf(game, "space")?.space?.launch?.week ?? Infinity) <= game.week ? 1 : 0) || undefined, name: m ? "Big works" : "Big plans", place: { kind: "mega" }, ...lead });
     else if (legs.length) site("mega", { icon: "train", own: true, name: "Your railway", place: { kind: "mega", project: "rail", city }, ...(lead ?? result(rail!.last?.profit)) });
     else if (here) site("mega", { icon: "rocket", own: true, badge: up ? 1 : undefined, name: "Your spaceport", place: { kind: "mega", project: "space" }, ...(lead ?? result(here.last?.profit)) });
     if (sea) { const n = soon(sea.parts); objects.push({ id: "site:isle", lot: "site.isle", model: "isle", accent, progress: n && built(weeksLeft(n), n.weeks), look: [sea.style ?? "port", ...MEGA.isle.parts.map((d) => stage(sea, d.id))].join(".") }); site("isle", { icon: "island", own: true, name: "Your island", place: { kind: "mega", project: "isle" }, ...(n ? { weeks: weeksLeft(n), note: n.paused || n.dry ? "work stopped" : weeksText(weeksLeft(n), "ready") } : result(sea.last?.profit)) }); } }
   if (seat) site("air", { icon: "plane", own: !!game.air || undefined, badge: bids("air") + (airMoment(game) ? 1 : 0) + (auctionOpen(game) ? 1 : 0) || undefined, name: game.air ? "Airline" : "Fly", place: { kind: "air" } });
   if (seat) site("stores", { icon: "cart", own: !!game.storeGroup || undefined, badge: bids("stores") + labels(game).filter((l) => l.ask).length + (storeMoment(game) ? 1 : 0) || undefined, name: "Stores", place: { kind: "stores" } });
   if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (labMoment(game) ? 1 : 0) + (perksNow(game).free ? 1 : 0) : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
-  if (seat) site("law", { icon: "law", badge: suitsToAnswer(game).length + casesToAnswer(game).length || undefined, name: "Law", place: { kind: "law" } });
+  if (seat) site("law", { icon: "law", badge: suitsToAnswer(game).length + casesToAnswer(game).length + politicsWaits(game) || undefined, name: game.politics ? "Law and governments" : "Law", place: { kind: "law" } });
   // The roastery stays where you built it. When the head office moved on, the second factory stands there.
   const roast = game.supply?.roastery, second = !!roast && roast.city !== city, has = !!roast && (!second || roast.size >= SECOND_FACTORY);
   if (seat || roast?.city === city) site("roastery", { icon: "roastery", own: has || undefined, name: !roast ? "Roastery" : !second ? "Your roastery" : has ? "Your second factory" : roast.size === SECOND_FACTORY - 1 ? "Second factory to buy" : "Roastery", place: { kind: "office", dept: "supply" } });
@@ -189,6 +190,7 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "office": if (place.dept === "supply") return site("roastery", viewCity === hq ? hq : game.supply?.roastery?.city ?? hq);
     // falls through
     case "bank": case "exchange": case "hub": case "law": return site(place.kind);
+    case "politics": return site("law", hq);
     case "listed": return site("exchange");
     case "startup": return site("hub");
     case "agency": case "land": return site("property");
