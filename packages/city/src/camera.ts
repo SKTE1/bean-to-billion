@@ -37,6 +37,11 @@ export class IsoCamera {
   }
   /** How far the middle of the view may go from the middle of the map at this zoom, without slack. */
   get reach(): [number, number] { return [Math.max(0, this.halfU - this.width / 2 / this.scale), Math.max(0, this.halfV - this.height / 2 / this.scale / SIN)]; }
+  /** The nearest point the middle of the view may be at. The middle of the map is not always zero: land outside the city lies on one side. */
+  inside(u: number, v: number): [number, number] {
+    const [mu, mv] = this.reach;
+    return [this.midU + Math.max(-mu, Math.min(mu, u - this.midU)), this.midV + Math.max(-mv, Math.min(mv, v - this.midV))];
+  }
   private apply(): void {
     this.zoom = Math.max(this.fitZoom, Math.min(this.maxZoom, this.zoom));
     const hw = this.width / 2 / this.scale, hh = this.height / 2 / this.scale;

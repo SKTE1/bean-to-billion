@@ -37,9 +37,9 @@ export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents
   // ── Moving the camera ──
   const grab = () => { free.u = v.u; free.v = v.v; free.zoom = v.zoom; };
   /** Beyond the edge the map follows less and less. */
-  const soft = (x: number, m: number) => { const over = Math.abs(x) - m, room = (v.width * 0.3) / v.scale; return over <= 0 ? x : Math.sign(x) * (m + room * (1 - 1 / (1 + (over * 0.6) / room))); };
-  const show = () => { v.slack = 1e3; v.moveTo(v.u, v.v, free.zoom); const [mu, mv] = v.reach; v.moveTo(soft(free.u, mu), soft(free.v, mv), free.zoom); t.moved(); };
-  const outside = () => { const [mu, mv] = v.reach; return Math.abs(free.u) > mu + 1e-3 || Math.abs(free.v) > mv + 1e-3; };
+  const soft = (x: number, edge: number) => { const over = x - edge, room = (v.width * 0.3) / v.scale; return edge + Math.sign(over) * room * (1 - 1 / (1 + (Math.abs(over) * 0.6) / room)); };
+  const show = () => { v.slack = 1e3; v.moveTo(v.u, v.v, free.zoom); const [eu, ev] = v.inside(free.u, free.v); v.moveTo(soft(free.u, eu), soft(free.v, ev), free.zoom); t.moved(); };
+  const outside = () => { const [eu, ev] = v.inside(free.u, free.v); return Math.abs(free.u - eu) > 1e-3 || Math.abs(free.v - ev) > 1e-3; };
   const pan = (dx: number, dy: number) => { free.u -= dx / v.scale; free.v -= dy / (v.scale * SIN); };
   const zoom = (f: number, x: number, y: number) => {
     const z = Math.max(v.fitZoom, Math.min(v.maxZoom, free.zoom * f)), a = v.scale, b = (a / v.zoom) * z, dx = x - v.width / 2, dy = y - v.height / 2;
@@ -58,8 +58,8 @@ export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents
     if (!outside()) { v.slack = 0; return; }
     const from = { u: v.u, v: v.v }, t0 = now();
     run(() => {
-      const [mu, mv] = v.reach, k = on.still ? 1 : Math.min(1, (now() - t0) / 340), e = 1 - Math.pow(1 - k, 3);
-      free.u = from.u + (Math.max(-mu, Math.min(mu, from.u)) - from.u) * e; free.v = from.v + (Math.max(-mv, Math.min(mv, from.v)) - from.v) * e;
+      const to = v.inside(from.u, from.v), k = on.still ? 1 : Math.min(1, (now() - t0) / 340), e = 1 - Math.pow(1 - k, 3);
+      free.u = from.u + (to[0] - from.u) * e; free.v = from.v + (to[1] - from.v) * e;
       v.moveTo(free.u, free.v, free.zoom); t.moved();
       if (k >= 1) v.slack = 0;
       return k < 1;
@@ -173,7 +173,7 @@ export function mapGestures(el: HTMLElement, t: GestureTarget, on: GestureEvents
     // Two fingers on a trackpad come in small steps and move the map; a mouse wheel turns in big ones and zooms.
     if (e.deltaMode === 0 && (dx !== 0 || Math.abs(dy) < 40 || n - lastPad < 350)) {
       lastPad = n; rest(); t.halt?.(); grab(); pan(-dx, -dy);
-      const [mu, mv] = v.reach; free.u = Math.max(-mu, Math.min(mu, free.u)); free.v = Math.max(-mv, Math.min(mv, free.v));
+      [free.u, free.v] = v.inside(free.u, free.v);
       show(); v.slack = 0;
       return;
     }

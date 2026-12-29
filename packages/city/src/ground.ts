@@ -77,14 +77,17 @@ export function groundChunk(b: MeshBuilder, plan: CityPlan, st: CityStyle, t: Gr
   }
   b.detail("auto");
   // Markings.
+  // A road belongs to the tile of its middle, or of the point closest to it that lies on the map.
+  const { bounds: map } = plan, over = (p: Vec) => { const [u, v] = uv(p[0], p[1]); return Math.max(0, Math.abs(u - map.u) - map.w / 2) + Math.max(0, Math.abs(v - map.v) - map.h / 2); };
+  const middle = (pts: readonly Vec[]) => { const m = pts[pts.length >> 1]!; return over(m) > 0 ? pts.reduce((a, p) => (over(p) < over(a) ? p : a), m) : m; };
   for (const r of plan.roads) {
     if (r.kind === "path") {
-      const m = r.pts[r.pts.length >> 1]!;
+      const m = middle(r.pts);
       if (mine(m[0], m[1])) { b.paint(lighten(st.ground.dirt, 0.3), "gravel"); ribbon(b, r.pts, r.width, 0.105); }
       continue;
     }
     if (r.kind === "boulevard" || r.kind === "promenade" || r.kind === "tram" || r.kind === "motorway") {
-      const m = r.pts[r.pts.length >> 1]!;
+      const m = middle(r.pts);
       if (!mine(m[0], m[1])) continue;
       const w = r.width;
       b.paint(st.ground.paving, "paving"); ribbon(b, r.pts, w + (r.kind === "motorway" ? 0.3 : 0.75), CURB + 0.016);
