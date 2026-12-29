@@ -534,6 +534,14 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.74.0: a comfort airline asks comfort prices
+
+- **It already asked more, but nobody could see it.** Comfort tickets were 36% dearer than usual, and the page of a route only said "10% above the usual price", meaning usual for comfort. The boss often went under that price to fill the seats. Now the page of a route says what other airlines ask and how much more or less you ask, and the page of the company shows your average ticket next to theirs.
+- **Comfort is really dear now: 60% above the others.** Fewer seats (72% instead of 80%), nearly twice as much for food and care, a somewhat dearer crew. People who fly for comfort look less at the price (`feel`), so the boss asks more on top, and never less than 1.28 times what others ask, also when nobody knows the airline yet.
+- **You have to earn it.** Your name counts more for a comfort airline (`trust`). With a good name it brings more than before; with an unknown name an ordinary airline earns more.
+- **Changing moves every ticket at once.** The boss sets all prices again on the same day. A price you set yourself is a part above or under the usual one, so it moves along.
+- **What the others would bring.** Each of the three kinds shows its ticket price and the profit a week against now, once people know you for it (`styleAhead`). A name changes slowly, about two years.
+
 ## v0.73.0: what the clubs really earn
 
 - **A club without its prize money looked like a loss.** The page of the clubs and that of one club showed sales minus costs "over a whole year", but left the prize money out, while its bonuses for the players and the wages it allows were in the costs. In a group with eighteen clubs the page said −$3.8M a week; the clubs really made +$7.8M. Now all pages show the real result of the past year with prize money (`clubBooks`, `clubResult`); in the first year with you it is what to expect.

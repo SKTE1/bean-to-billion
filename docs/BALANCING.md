@@ -733,3 +733,18 @@ An existing group with eighteen clubs (academy and training ground at their best
 - The forecast is now on the safe side at every aim; before it said −$142M a year where $494M came in. With an academy at level 1 the players cost 3 to 4% of the sales a year, at level 0 4.5%, at level 2 they bring 2%, at level 3 7 to 9%.
 - "Careful" earns most and is worth no less after six years, so for money alone it is the best choice; what you give up are titles. The numbers of the clubs themselves did not change in this version.
 - Not looked into: a group with one or two small clubs.
+
+## Comfort tickets in 0.74.0
+
+What all routes bring in an ordinary week at the best prices and usual fuel, by kind of airline and by name (0 to 1). "Large" has 35 routes and 85 planes, "small" 7 routes and 9 planes.
+
+| | Large, name 0.83 | Large, name 0.5 | Small, name 0.83 | Small, name 0.5 |
+|---|---|---|---|---|
+| Comfort before | $63.0M | $42.1M | $4.7M | $3.0M |
+| Comfort now | $68.5M | $29.0M | $5.1M | $1.9M |
+| For everybody (unchanged; name 0.7 instead of 0.83) | $55.6M | $43.4M | $4.8M | $3.8M |
+
+- Average ticket against other airlines: 1.49 times before, 1.85 times now (large, name 0.83). Passengers 202K before, 178K now; seats taken 95% and 93%.
+- The whole game, same start and same luck: the large comfort airline made $49.2M and $74.4M a week in the first and second half year before, $52.9M and $79.3M now.
+- A small ordinary airline that turns to comfort, 78 weeks, two runs: $3.7M, $4.9M, $5.1M a week per half year (before $4.5M, $5.3M, $5.4M; staying ordinary $5.1M, $5.8M, $5.7M), and $2.3M, $3.2M, $2.5M in a run with dear fuel (before $4.1M, $4.1M, $2.7M; staying ordinary $4.7M, $4.4M, $3.0M). So it is no free win: in the first year and a half it costs money, and it needs a good name, long routes and a well-paid crew.
+- Low fares did not change. For long flights they earn least; not looked into: an airline with only short flights.

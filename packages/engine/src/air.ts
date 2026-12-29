@@ -144,7 +144,7 @@ export function fly(s: GameState, f: Flying, at?: { week: number; luck: number; 
   const a = s.air!, T = PLANES[f.plane], Y = AIR_STYLES[a.style], km = kmBetween(f.a, f.b), n = f.planes.length, old = n ? f.planes.filter((p) => p.how === "used").length / n : 0;
   const skill = bossSkill(a), flights = flightsFor(km) * n * (0.955 + 0.045 * skill) * (at?.part ?? 1), seats = flights * T.seats * Y.seats, far = clamp((km - 900) / 6_500, 0, 1);
   const eco = (["a", "b"] as const).reduce((x, k) => x + (plainDemand(s, f[k], "tourists") + plainDemand(s, f[k], "office")) / 4, 0), many = flyersBetween(f.a, f.b) * planeStays(s, f.a, f.b) * eco * (at ? hard(s, "air") : 1) * (1 + 0.012 * Math.min(40, Math.max(0, (s.week - a.founded) / 52))) * (at ? season(at.week) * at.luck : 1);
-  const pull = seats * (Y.near + (Y.far - Y.near) * far) * (0.72 + 0.75 * a.name) * f.known * hub(f.links) * (1 + moodPull(s)) * f.price ** -1.9, foe = many * 1.02 * f.foeX * (f.war ? 1.7 : 1);
+  const pull = seats * (Y.near + (Y.far - Y.near) * far) * (0.72 + 0.75 * a.name + Y.trust * (a.name - 0.8)) * f.known * hub(f.links) * (1 + moodPull(s)) * f.price ** -Y.feel, foe = many * 1.02 * f.foeX * (f.war ? 1.7 : 1);
   const pax = seats ? Math.min(seats * 0.97, many * (1 + (0.35 * seats) / (seats + many)) * (pull / (pull + foe))) : 0, fare = usualFare(km) * Y.fare * f.price;
   const hours = flights * hoursFor(km), cost = 1.03 - 0.08 * skill, home = (["a", "b"] as const).reduce((x, k) => x + (ownAirport(s, f[k]) ? 0.4 : 1), 0);
   const w = {
@@ -170,6 +170,23 @@ export function newRouteAhead(s: GameState, t: { a: CityId; b: CityId; plane: Pl
 }
 /** The price that brings the most, by trying them. */
 export function bestPrice(run: (price: number) => RouteWeek): number { let best = 1, top = -Infinity; for (let p = 0.6; p < 1.71; p += 0.05) { const x = run(p).profit; if (x > top) { top = x; best = Math.round(p * 100) / 100; } } return best; }
+
+/** How much people like your airline in the end, with this kind of seats, this crew and these planes. */
+export function nameGoal(a: AirState, style: AirStyle = a.style): number {
+  const old = a.planes.length ? a.planes.filter((p) => p.how === "used").length / a.planes.length : 0;
+  return clamp(AIR_STYLES[style].name + 0.28 * (a.mood - 0.55) + 0.22 * (bossSkill(a) - 0.5) - 0.12 * old, 0.1, 0.95);
+}
+/** What all your routes bring in an ordinary week with this kind of seats, at the best prices and once people know you for it. */
+export function styleAhead(s: GameState, style: AirStyle): Cents {
+  const a = s.air!, t: GameState = { ...s, air: { ...a, style, name: nameGoal(a, style) } };
+  return a.routes.reduce((x, r) => (planesOn(a, r.id).length ? x + routeAhead(t, r, { price: bestPrice((price) => routeAhead(t, r, { price })) }).profit : x), 0);
+}
+/** The average ticket of last week, and what other airlines ask for the same flights, in dollars. Null = nobody flew. */
+export function ticketNow(a: AirState): { mine: number; others: number } | null {
+  let pax = 0, mine = 0, others = 0;
+  for (const r of a.routes) if (r.last?.pax) { pax += r.last.pax; mine += r.last.pax * r.last.fare; others += r.last.pax * usualFare(kmBetween(r.a, r.b)); }
+  return pax ? { mine: mine / pax, others: others / pax } : null;
+}
 
 /** Who you meet between two cities: an airline from one of them, or a big one that comes everywhere. */
 export function foeOn(s: GameState, a: CityId, b: CityId): { id: string; x: number } {
@@ -235,6 +252,8 @@ export function applyAir(s: GameState, d: AirDecision, coValue: Cents, make: Mak
         if (e.ledger.cash < cost) return `New seats in every plane cost ${fmtM(cost)}.`;
         if (cost) { expense(e, "maintenance", cost); say(`💺 ${e.name} gets new seats in ${a.planes.length} planes: ${AIR_STYLES[d.style].label.toLowerCase()} from now on.`, "neutral"); }
         a.style = d.style;
+        // Another airline asks another price: whoever runs it sets all tickets at once, your own prices move along with what is usual.
+        if (a.boss) for (const r of a.routes) if (!r.mine) r.price = bossPrice(s, r);
       }
       return null;
     }
@@ -344,7 +363,7 @@ function bossPrice(s: GameState, r: Route): number {
   const n = planesOn(s.air!, r.id).length;
   if (!n) return r.price;
   const a = s.air!, best = bestPrice((price) => fly(s, { ...asFlying(a, r, planesOn(a, r.id)), known: Math.max(0.7, r.known), price })), off = Rng.fromSeed(s.seed, `airprice:${r.id}:${Math.floor(s.week / 4)}`).normal(0, 0.14 * (1 - bossSkill(a)));
-  return Math.round(clamp(best + off, 0.6, 1.7) * 100) / 100;
+  return Math.round(clamp(best + off, AIR_STYLES[a.style].least, 1.7) * 100) / 100;
 }
 
 // ───────────────────────── Every week ─────────────────────────
@@ -393,9 +412,8 @@ export function runAir(s: GameState, say: Say): Pnl {
   cost("wages", a.planes.length || a.routes.length ? money(60_000 + 3_500 * a.planes.length + 9_000 * a.routes.length) + (a.boss?.salaryWeek ?? 0) : a.boss?.salaryWeek ?? 0);
 
   const ports = runAirports(s, a, e, pnl, say);
-  const Y = AIR_STYLES[a.style], old = a.planes.length ? a.planes.filter((p) => p.how === "used").length / a.planes.length : 0;
   a.mood = clamp(a.mood + (AIR_PAY[a.pay].mood - a.mood) * 0.03 + rng.normal(0, 0.012), 0.02, 0.98);
-  a.name = clamp(a.name + (clamp(Y.name + 0.28 * (a.mood - 0.55) + 0.22 * (bossSkill(a) - 0.5) - 0.12 * old, 0.1, 0.95) - a.name) * 0.02, 0.05, 0.97);
+  a.name = clamp(a.name + (nameGoal(a) - a.name) * 0.02, 0.05, 0.97);
   a.history = [...a.history, { week: s.week, pax, sales: sales + ports.sales, profit: profit + ports.profit, airports: ports.profit }].slice(-156);
   const rank = worldRank(a);
   if (pax > 0 && rank < (a.top ?? AIRLINES.length + 1)) {
