@@ -43,7 +43,7 @@ const LAST = 40;
 const FUNDS = ["Crown Pension Fund", "Harborline Infra", "Northgate Capital", "Longview Trust", "Granite Roads", "The Teachers' Fund", "Blue Pier Holdings"];
 
 export const ownAirport = (s: Pick<GameState, "air">, city: CityId): boolean => !!s.air?.airports[city];
-export const airportName = (city: CityId): string => `${CITIES[city].name} Airport`;
+export const airportName = (city: CityId): string => `${CITIES[city].name} airport`;
 
 /** How sharply the smallest counts. */
 const QUEUE = 9;

@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.65.0: an airline, and airports outside the city
+
+- **Why an airline.** A rich player could buy everything at once, and nothing was scarce any more. Planes cost a fortune, margins are thin, the factory makes three a week, and places to take off come free only now and then. An airport can't be bought at all until its city wants to sell.
+- **You draw routes, people decide.** A route is two cities, a kind of plane, how many and a price. Who flies follows from how many people travel between the two, the distance, your price, your name and the others who fly there. Cheap seats do best on short flights, comfort on long ones.
+- **Four things go wrong.** Fuel drifts and jumps, and at twice the usual price there is nothing left; a price for a year can be agreed, a little dearer. A crew that is paid badly goes on strike. A new route starts half empty. An airline from one of the two cities can throw with prices.
+- **A boss like the other companies have.** They set the prices, answer questions you leave, and with one switch put what the airline earns into more planes on full routes. New routes stay with the player: that is the game.
+- **An airport is a bidding war.** The city says it weeks ahead, experts give a range, and three others bid with a limit nobody knows. The winner pays 1% costs. Your own planes land cheaper there and find places more easily, and visitors fill your cafés, hotels and sights.
+- **Airports lie outside the city.** They stood between the houses first. Now there are fields, a motorway and an airport beyond the last street, on an island in the bay in Osaka, and the map goes on that far. No house or shop of a running game moves: only houses beyond the old edge made room.
+- **No two are the same.** Every city has a layout, a roof and a tower of its own. New York, London, Paris, Los Angeles and Dubai start with three or four halls and two or three runways and cost 17 to 25 billion. Lisbon and Brussels have one of each and cost three to five billion. The passengers of the big ones bring more too.
+- **What you build is what you see.** A hall, a runway, a new tower, your own shops and a train each have a place on the field, and a building site while the work goes on. What is too small counts most: a second hall is wasted while the runway is full, and the page says so.
+- **The roastery explains itself.** When the own special beans run out it says so, and what that costs a week. There is a third size of roastery, for groups that sell to more supermarkets than it can roast for.
+
 ## v0.64.0: the money of real sport, and bids for chiefs in proportion
 
 - **Every competition has money of its own**, after real figures of 2024 and 2025: how much a normal club takes in, which part of that is tickets, television, sponsors and shirts, and how much richer a giant is than a small club. In England half comes from television, in Japan and the Gulf from sponsors, and in Portugal and Spain a few clubs have most of it. A ticket costs what follows from that, so stadiums stay the size they were.

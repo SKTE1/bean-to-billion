@@ -158,7 +158,7 @@ export const airport: ModelFn = (b, c) => {
     const p = Math.min(0.96, Math.max(0.04, c.progress ?? 0.5)), L = next.length;
     b.push().move(next.x, 0, next.z); if (next.side) b.turn(-Math.PI / 2);
     deck(b, 0, 0.042, 0, L + 0.5, STRIP_WIDTH + 0.6, st.ground.dirt, "gravel"); if (p > 0.1) runway(b, c, { x: 0, z: 0, length: L }, 0, p);
-    const x = -L / 2 + p * L; digger(b, x + 0.8, 0.045, -0.1, -0.3); digger(b, x + 2.4, 0.045, 0.3, 2.6); for (let i = 0; i < 4; i++) if (x + 1.6 + i * 1.7 < L / 2) heap(b, x + 1.6 + i * 1.7, -0.62, 0.26, "#c9a878"); bit(b.paint("#f0b53c"), x - 0.35, 0.09, 0, 0.3, 0.16, 0.24); b.paint(IRON); for (const k of [-0.2, 0.2]) b.push().move(x - 0.35 + k, 0.13, 0).tilt(Math.PI / 2).cyl(0, -0.14, 0, 0.08, 0.28, { seg: 10 }).pop();
+    const x = -L / 2 + p * L; digger(b, Math.min(x + 0.8, L / 2 - 0.5), 0.045, -0.1, -0.3); if (x + 3 < L / 2) digger(b, x + 2.4, 0.045, 0.3, 2.6); for (let i = 0; i < 4; i++) if (x + 1.6 + i * 1.7 < L / 2) heap(b, x + 1.6 + i * 1.7, -0.62, 0.26, "#c9a878"); bit(b.paint("#f0b53c"), x - 0.35, 0.09, 0, 0.3, 0.16, 0.24); b.paint(IRON); for (const k of [-0.2, 0.2]) b.push().move(x - 0.35 + k, 0.13, 0).tilt(Math.PI / 2).cyl(0, -0.14, 0, 0.08, 0.28, { seg: 10 }).pop();
     b.pop();
   }
   // The halls. A long low one stands on its own between the planes.

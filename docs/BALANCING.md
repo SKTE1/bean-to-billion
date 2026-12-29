@@ -543,3 +543,33 @@ Two groups, 104 weeks, only the clubs; the same seed with the engine of 0.63.0 a
 
 - Not looked into: many seasons in a row in the lowest divisions, and a player who picks the team without a chair.
 
+## 0.65.0: an airline and airports
+
+An airline with $20B to spend (one with $8B), three years, four starting points. The clever player opens the route that brings the most each time, the careless one takes cities, planes and numbers blindly and has no boss. Per year, after tax, of what was spent.
+
+| Player | Last year | Fuel at the usual price | Fuel × 1.6 | Fuel × 2 | Weeks with a loss |
+|---|---|---|---|---|---|
+| Clever, $8B | 13.0% | 16.5% | 9.9% | 5.6% | 15 of 156 |
+| Clever, $20B | 8.1% | 10.6% | 4.3% | 0.1% | 14 |
+| Clever, $20B | 7.8% | 8.8% | 2.4% | -2.3% | 18 |
+| Careless, $20B | 1.5% | 3.2% | -3.3% | -8.1% | 97 |
+
+- The first billions earn the most: the best routes are few and the places at the airports run out. An airline does not grow by itself with money.
+- **Airports**, before tax, on the day the city sells and with everything built that pays:
+
+| City | Costs | A week | A year | Shops | A tower, hall or runway | A week with all of it |
+|---|---|---|---|---|---|---|
+| Brussels | $3.2B | $5.6M | 9.0% | 13.5% | 4 to 8% | $9.4M |
+| Lisbon | $4.6B | $7.7M | 8.7% | 13.5% | 5 to 10% | $13.4M |
+| Osaka | $4.9B | $7.9M | 8.3% | 13.4% | 4 to 14% | $11.6M |
+| Sydney | $7.3B | $11.1M | 8.0% | 13.3% | 6 to 12% | $15.0M |
+| Madrid | $9.1B | $14.6M | 8.3% | 13.3% | 5 to 14% | $23.7M |
+| Los Angeles | $16.8B | $23.6M | 7.3% | 13.2% | 6 to 7% | $35.3M |
+| Paris | $17.1B | $23.1M | 7.0% | 13.2% | 6 to 7% | $32.1M |
+| New York | $19.2B | $23.7M | 6.4% | 13.1% | 6 to 7% | $35.2M |
+| Dubai | $21.1B | $28.6M | 7.0% | 13.2% | 6 to 7% | $40.5M |
+| London | $24.7B | $30.6M | 6.4% | 13.1% | 6 to 7% | $42.8M |
+
+- Eight years later more people fly, and the same works bring 5 to 14%.
+- A first version let the smallest of the three decide alone. Then a new hall brought nothing and the next one 65%, so now what is close to full slows things down a little before it is.
+- Not looked into: an airline of more than $24B, and two airports in one group for many years.
