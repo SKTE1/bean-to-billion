@@ -1,3 +1,4 @@
+import { perkOf } from "./aiperks";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -203,7 +204,7 @@ const gcEdge = (s: GameState) => (s.executives?.gc ? 0.04 + 0.08 * gcSkill(s) : 
 export const settleOffer = (s: GameState, x: Lawsuit): Cents => Math.round(x.claim * (0.15 + x.merit * 0.6) * COUNSEL[lawyersOf(s, x)].settle * gcSettle(s));
 export const loseChance = (s: GameState, x: Lawsuit) => Math.max(0.05, Math.min(0.95, x.merit - counselEdge(s, x)));
 /** What your lawyers add to your chance in any case: the firm you pay and your own General Counsel. */
-export const counselEdge = (s: GameState, x?: { by?: Counsel }) => COUNSEL[lawyersOf(s, x)].edge + gcEdge(s);
+export const counselEdge = (s: GameState, x?: { by?: Counsel }) => COUNSEL[lawyersOf(s, x)].edge + gcEdge(s) + perkOf(s.ai, "court");
 
 /** Settle when that's cheaper than the expected cost of a trial (what a lawyer would advise). */
 const courtCost = (s: GameState, x: Lawsuit) => loseChance(s, x) * x.claim + courtFeesPerWeek(s, x) * 12;

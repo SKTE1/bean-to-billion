@@ -534,6 +534,14 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.63.0: what the AI does for the group
+
+- **Money for research outside the lab stays on.** It was paid before the sales of the week came in, and with too little on the balance the choice was thrown away. Whoever spent their money before "Next week" had to switch it on again every week. Now the sales of the week pay for it. When there really is nothing, it waits a week, says so once, and goes on by itself.
+- **Every five points of score the AI learns one thing for the group, and you choose what.** The last new thing a model could do came at 159, so a better one brought nothing new. Now there are 18 things with five levels each: the cafés, the hotels, the stores, the clubs, the power bill, the builders, the ideas of the lab and more. A better model has more of them to choose from, up to 240. A choice is for good, because a choice you can take back every week is a chore and not a choice. There are 90 levels, and a model of 300 brings 41.
+- **Two ideas fell out.** Cheaper buying for the cafés and cheaper pay at the head office brought a big group next to nothing, so nobody would ever choose them. The rest got numbers that fit the size of what they work on.
+- **Eight more things AI can do**, from 171 (teach every child) to 264, each with customers of its own. The list shows the last three you can do and the next two; the rest folds out.
+- **You choose your face when a game starts**, and no longer in the settings. Who never chose one still can, once.
+
 ## v0.62.0 — Finals you play, a stage, a ribbon, your year, and your own face
 
 - **Why:** the moments of 0.61.0 were liked, and the player asked for all five ideas that were left. Each of them is kept for the biggest things only. A popup for every hotel would soon be a popup nobody reads.

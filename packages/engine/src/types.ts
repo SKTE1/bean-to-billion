@@ -938,6 +938,7 @@ export type Decision =
   | { type: "swapChips"; city: CityId; gpus: number; own?: boolean; bank?: boolean } | { type: "buildPark"; city: CityId; bank?: boolean } | { type: "designChip"; name: string; aim: ChipAim; bank?: boolean }
   | { type: "answerLab"; pick: number }
   | { type: "answerRace"; pick: number }
+  | { type: "pickPerk"; perk: import("./aiperks").PerkId }
   | import("./moguls").MogulDecision
   | { type: "answerDeal"; dealId: string; accept: boolean; /** For a public order. */ price?: import("./aiwork").WorkPrice }
   | { type: "answerBid"; bidId: string; accept: boolean }

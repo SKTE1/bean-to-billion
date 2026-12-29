@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { labMoment, storeMoment, labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
+import { perksNow, labMoment, storeMoment, labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -126,7 +126,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   if (seat) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
   if (seat) site("sports", { icon: "trophy", own: !!game.sportGroup || undefined, badge: bids("sports") || undefined, name: "Sports", place: { kind: "sports" } });
   if (seat) site("stores", { icon: "cart", own: !!game.storeGroup || undefined, badge: bids("stores") + labels(game).filter((l) => l.ask).length + (storeMoment(game) ? 1 : 0) || undefined, name: "Stores", place: { kind: "stores" } });
-  if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (labMoment(game) ? 1 : 0) : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
+  if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (labMoment(game) ? 1 : 0) + (perksNow(game).free ? 1 : 0) : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
   if (seat) site("law", { icon: "law", badge: suitsToAnswer(game).length + casesToAnswer(game).length || undefined, name: "Law", place: { kind: "law" } });
   // The roastery stays where you built it. When the head office moved on, the second factory stands there.
   const roast = game.supply?.roastery, second = !!roast && roast.city !== city, has = !!roast && (!second || roast.size >= SECOND_FACTORY);

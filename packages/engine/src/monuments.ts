@@ -1,3 +1,4 @@
+import { perkPays } from "./aiperks";
 import { METERS_PER_UNIT, planFor, uv, type LandmarkId } from "@b2b/plan";
 import type { FeatureCtx, Say } from "./features";
 import { cents, type Cents } from "./money";
@@ -448,6 +449,7 @@ export function runMonuments(s: GameState, c: FeatureCtx): void {
     const x = moneyFor(m, monumentVisitors(s, id) * clamp(rng.normal(1, 0.04), 0.85, 1.15), o.ticket, !!o.cafe, economyDemand(s, m.city, "office"));
     // Ticket prices are shown without sales tax: the city collects that itself.
     post(e, [["cash", x.revenue], ["revenue", -x.revenue]], pnl);
+    perkPays(s, "sights", e, "revenue", x.revenue, pnl);
     expense(e, "fees", x.city, pnl);
     expense(e, "wages", x.staff, pnl);
     expense(e, "maintenance", x.upkeep, pnl);

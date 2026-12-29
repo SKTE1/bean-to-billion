@@ -1,3 +1,4 @@
+import { perkOf } from "./aiperks";
 import { fillChiefs } from "./ai";
 import { netWorth } from "./boards";
 import { contestedBy, type Thing } from "./contest";
@@ -305,7 +306,7 @@ const KINDS: Record<BattleKind, {
       const c = rng.pick(list), amount = round(Math.max(c.pay * 26, size(s) * 0.0023 * c.skill) * hard(m));
       // How far they go: the cold one stops in time, the proud one often doesn't, and the sly one bluffs nearly half of the time.
       const most = m.style === "cold" ? rng.range(1.05, 1.55) : m.style === "proud" ? rng.range(1.12, 1.8) : rng.chance(0.45) ? rng.range(0.9, 1.1) : rng.range(1.2, 1.65);
-      return amount * 1.5 <= m.purse ? { who: c.id, amount, price: round(amount * rng.range(0.75, 0.95)), limit: Math.round(Math.min(m.purse, amount * most * (1 + less(m) / 2) * (1 - 0.08 * likes(s, c)))) } : null;
+      return amount * 1.5 <= m.purse ? { who: c.id, amount, price: round(amount * rng.range(0.75, 0.95)), limit: Math.round(Math.min(m.purse, amount * most * (1 + less(m) / 2) * (1 - 0.08 * likes(s, c)) * (1 - perkOf(s.ai, "rivals")))) } : null;
     },
     show: (h) => {
       const { s, m, b } = h, c = chiefs(s).find((x) => x.id === b.who)!, first = firstOf(c.name), me = firstOf(m.name), worth = b.amount!, price = b.price ?? worth;
@@ -344,7 +345,7 @@ const KINDS: Record<BattleKind, {
       const list = wanted(s).map((t) => ({ t, x: thingOf(s, t)! })).filter(({ x }) => x.ask * 1.35 <= money && x.ask * 1.2 <= m.purse && x.ask >= Math.min(W * 0.001, money * 0.1)).sort((a, b) => b.x.ask - a.x.ask).slice(0, 8);
       if (!list.length) return null;
       const { t, x } = rng.pick(list), most = m.style === "cold" ? rng.range(1.02, 1.3) : m.style === "proud" ? rng.range(1.25, 1.85) : rng.chance(0.45) ? rng.range(0.98, 1.1) : rng.range(1.15, 1.55);
-      return { thing: t, amount: x.ask, price: round(x.ask * rng.range(0.92, 1.03)), limit: Math.round(Math.min(m.purse, x.ask * most * (1 + less(m) / 2))) };
+      return { thing: t, amount: x.ask, price: round(x.ask * rng.range(0.92, 1.03)), limit: Math.round(Math.min(m.purse, x.ask * most * (1 + less(m) / 2) * (1 - perkOf(s.ai, "rivals")))) };
     },
     show: (h) => {
       const { s, m, b } = h, x = thingOf(s, b.thing!)!, me = firstOf(m.name), price = b.price!, worth = b.amount!, total = (p: Cents) => p + Math.round(p * x.tax);

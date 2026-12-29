@@ -76,6 +76,7 @@ export { ABROAD, CLUBS, CONTINENT, KITS, LEAGUES, type Kit, type League, type Pa
 export * from "./aiwork";
 export * from "./aiapp";
 export * from "./aijobs";
+export * from "./aiperks";
 export * from "./aichips";
 export * from "./brokers";
 export * from "./ai";

@@ -1,3 +1,4 @@
+import { perkOf } from "./aiperks";
 import { GPU_RENT_WEEK, aiCo, aiWeek, apiShare, bestModel, recentSales, researchCost, weeksToFinish, type AiState, type RivalLab } from "./ai";
 import { appSales } from "./aiapp";
 import { isBuilding, kindOf } from "./aiwork";
@@ -70,7 +71,7 @@ export function runRivals(s: GameState, a: AiState, say: Say): void {
     if (s.week < r.next) continue;
     const was = r.score, top = Math.max(lead, ...a.rivals.filter((x) => x !== r).map((x) => x.score));
     r.n = modelNo(r) + 1;
-    r.score = tenth(was + rng.range(...pace.step) * (hurry ? hard : 1) + more + (hurry ? PACE[k.style].chase * Math.max(0, lead - was) : 0));
+    r.score = tenth(was + rng.range(...pace.step) * (hurry ? hard : 1) * (1 - perkOf(a, "secret")) + more + (hurry ? PACE[k.style].chase * Math.max(0, lead - was) : 0));
     r.next = s.week + rng.int(...pace.every);
     const passed = lead > 0 && was <= lead && r.score > lead, best = r.score > top, name = rivalModel(r);
     say(`${r.icon} ${r.name} brings out ${name}: ${r.score.toFixed(1)}${passed ? `. That is better than your ${lead.toFixed(1)}` : lead ? `, against your ${lead.toFixed(1)}` : ""}.`, passed ? "bad" : "neutral", {
@@ -197,11 +198,11 @@ export const EXTRA_IDS = Object.keys(EXTRA) as ExtraResearch[];
 export const extraFactor = (a: AiState): number => 1 + (a.extra ? EXTRA[a.extra].x : 0);
 /** What it costs a week: a part of the sales, and at least as much as your own people would ask for those ideas, twice. */
 export const extraCost = (a: AiState, id = a.extra): Cents => (id ? Math.round(Math.max(EXTRA[id].part * recentSales(a), EXTRA[id].x * 2 * researchCost(a)) / 10_000_00) * 10_000_00 : 0);
-/** Pays for a week of it; when the group can't, it stops. */
+/** Pays for a week of it. When the group can't, there is none this week; what you chose stays, and goes on as soon as there is money. */
 export function payExtra(s: GameState, a: AiState, e: Entity, pnl: Pnl, say: Say): Cents {
   const cost = extraCost(a);
   if (!cost) return 0;
-  if (!groupCovers(s, e, cost) || groupMoney(s) < cost) { delete a.extra; say(`🔬 There is no money for research outside ${e.name} any more.`, "bad"); return 0; }
+  if (!groupCovers(s, e, cost) || groupMoney(s) < cost) { if (a.extraMissed !== s.week - 1) say(`🔬 There is no money for research outside ${e.name} this week. It goes on as soon as there is.`, "bad"); a.extraMissed = s.week; return 0; }
   expense(e, "fees", cost, pnl);
   return cost;
 }

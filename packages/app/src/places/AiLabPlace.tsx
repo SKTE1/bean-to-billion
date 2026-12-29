@@ -1,10 +1,11 @@
 import { useState } from "react";
 import {
-  AI_JOBS, AI_MIN_VALUE, START_NEED, CHIEF_IDEAS, CHIEF_PAY, NEW_NAMES_WEEKS, FOCI, FOCUS_IDS, GPU_RENT_WEEK, RUNS, RUN_IDS, aiBlocked, bidsFor, aiCandidates, aiCo, aiValue, aiWeek, bestModel, chiefBuilds, chiefRents, dealGpus, labBooks, expectedScore, ideasWanted, labTeamPlan, nextModel, ownIdeas, researchCost, researchLevel, researchPerWeek, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish, labMoment, scoreRange,
+  AI_JOBS, AI_MIN_VALUE, START_NEED, CHIEF_IDEAS, CHIEF_PAY, NEW_NAMES_WEEKS, FOCI, FOCUS_IDS, GPU_RENT_WEEK, RUNS, RUN_IDS, aiBlocked, bidsFor, aiCandidates, aiCo, aiValue, aiWeek, bestModel, chiefBuilds, chiefRents, dealGpus, labBooks, expectedScore, ideasWanted, labTeamPlan, nextModel, ownIdeas, researchCost, researchLevel, perksNow, researchPerWeek, teamBudget, totalGpus, trainingGpus, valuation, weekToDate, weeksToFinish, labMoment, scoreRange,
   type AiFocus, type AiPatch, type RunSize,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { Chips } from "./AiChips";
+import { PerksCard } from "./AiPerks";
 import { RaceCard, RaceQuestion, ResearchCard } from "./AiRace";
 import { Sales } from "./AiSales";
 import { SoldNote } from "../components/BidsCard";
@@ -39,14 +40,14 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
     );
   }
   const set = (patch: AiPatch) => act({ type: "setAi", patch }), m = bestModel(game), w = aiWeek(game), k = a.history.at(-1), sc = a.scientist, run = a.training, tg = trainingGpus(a), cands = aiCandidates(game), fresh = a.candWeek + NEW_NAMES_WEEKS - game.week;
-  const books = labBooks(game);
+  const books = labBooks(game), perks = perksNow(game).free;
   const rents = chiefRents(a), builds = chiefBuilds(a), first = sc?.name.split(" ")[0], plan = labTeamPlan(game), moves = a.moves ?? (a.lastMove ? [a.lastMove] : []), team = [...a.researchers].sort((x, y) => y.skill - x.skill);
   const board = [...a.rivals.map((r) => ({ name: r.name, icon: r.icon, score: r.score, you: false })), ...(m ? [{ name: m.name, icon: "ai", score: m.score, you: true }] : [])].sort((x, y) => y.score - x.score), place = board.findIndex((x) => x.you) + 1;
   const offers = a.deals.filter((d) => d.status === "offer"), active = a.deals.filter((d) => d.status === "active"), bids = bidsFor(game, "ai").length, news = offers.length + bids;
   const sales = books ? books.customers + books.contracts + books.projects + books.app + books.sublet + books.companies + books.chips : 0, done = run ? run.done / run.gpuWeeks : 0, by = sc && <By>{sc.name}</By>;
   const steps: { id: Tab; icon: string; tone: Tone; name: string; sub: string; dot?: boolean }[] = [
     { id: "people", icon: "microscope", tone: "rose", name: "People", sub: String(a.researchers.length + (sc ? 1 : 0)) }, { id: "compute", icon: "server", tone: "blue", name: "Chips", sub: short(totalGpus(a)) },
-    { id: "model", icon: "ai", tone: "violet", name: "Model", sub: run ? `${Math.round(done * 100)}% done` : m ? m.score.toFixed(1) : "none yet" }, { id: "sales", icon: "handshake", tone: "green", name: "Sales", sub: news ? `${news} new` : k ? usdShort(sales) : "$0", dot: news > 0 },
+    { id: "model", icon: "ai", tone: "violet", name: "Model", sub: run ? `${Math.round(done * 100)}% done` : m ? m.score.toFixed(1) : "none yet", dot: perks > 0 }, { id: "sales", icon: "handshake", tone: "green", name: "Sales", sub: news ? `${news} new` : k ? usdShort(sales) : "$0", dot: news > 0 },
   ];
   const gpus = Math.floor((totalGpus(a) - dealGpus(a)) * a.trainShare), weeks = gpus ? Math.ceil(RUNS[size].gpuWeeks / gpus) : Infinity;
   return (
@@ -57,6 +58,7 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
       <Alerts list={[
         bids > 0 && tab !== "sales" && { icon: "diamond", tone: "gold", title: `${plural(bids, "buyer")} for your lab`, sub: "Look at the offer", go: () => setTab("sales") },
         !!books && books.profit < 0 && books.cash > 0 && tab !== "sales" && { icon: "money", tone: "gold", title: "A loss on paper only", sub: `${usdShort(books.cash)} came in last week`, go: () => setTab("sales") },
+        perks > 0 && tab !== "model" && { icon: "spark", tone: "violet", title: `Your AI can learn ${plural(perks, "new thing")}`, sub: "You choose what", go: () => setTab("model") },
         !run && !sc && tab !== "model" && { icon: "ai", tone: "violet", title: "The computers have nothing to train", sub: "Start a new model", go: () => setTab("model") },
         w.demand > w.capacity * 1.1 && !!m && !rents && tab !== "sales" && { icon: "door", tone: "gold", title: "More customers than you can serve", sub: "Add chips or raise the price", go: () => setTab("sales") }]} />
 
@@ -75,6 +77,7 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
             <button className="btn primary" disabled={!Number.isFinite(weeks)} onClick={() => act({ type: "startTraining", size })}>Train a {RUNS[size].label.toLowerCase()} model</button></>}
           <p className="tiny muted">Every model builds on your best one. More training and more ideas make the step bigger, and luck decides the rest.</p>
         </div>
+        <PerksCard />
         <RaceCard />
         <ResearchCard />
         {a.models.length > 0 && <div className="card lines">{[...a.models].reverse().slice(0, 5).map((x) => <Item key={x.id} icon="box" tone="violet" title={x.name} note={x.was !== undefined ? signedScore(x.score - x.was) : undefined} noteTone="pos" sub={`${weekToDate(x.week)}${x.efficiency > 1.2 ? " · cheap to run" : ""}${x.safety >= 1 ? " · extra safe" : ""}`} right={x.score.toFixed(1)} />)}</div>}

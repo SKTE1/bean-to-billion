@@ -80,7 +80,7 @@ function More({ x, open, go }: { x: SellMore; open: (p: Part) => void; go: (tab:
 /** Customers all over the world: what your AI can do for them, and whether there are chips enough. */
 function World() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, m = bestModel(game), w = aiWeek(game), sc = a.scientist, rents = chiefRents(a), jobs = jobsNow(game), top = Math.max(1, w.demand, w.capacity);
-  const next = jobs.find((j) => !j.can)?.job.id;
+  const next = jobs.find((j) => !j.can)?.job.id, [all, setAll] = useState(false), can = jobs.filter((j) => j.can).length, seen = all ? jobs : jobs.slice(Math.max(0, can - 3), can + 2);
   return <>
     <div className="card"><Head icon="world" tone="green" end={sc && <By>{sc.name}</By>}>Customers worldwide</Head>
       <Bar label="They want" value={w.demand / top} word={usdShort(w.demand)} color="var(--s-world)" /><Bar label="You can serve" value={w.capacity / top} word={usdShort(w.capacity)} color="var(--s-chips)" />
@@ -91,12 +91,13 @@ function World() {
     <div className="card"><Head icon="bulb" tone="gold">What your AI can do</Head>
       <p className="small muted">A better model can do more, and every new thing has customers of its own. Who is first has them almost alone.</p>
       <ol className="ai-jobs">
-        <li className="can"><IconTile name="mail" tone="green" size={36} /><span className="grow"><b>Talk and write</b><small className="muted">{pct(apiShare(game))} of {usdShort(aiMarket(game))} a week</small></span><b>{usdShort(w.basic)}</b></li>
-        {jobs.map(({ job, can, open, world, share, demand }) => <li key={job.id} className={can ? "can" : job.id === next ? "next" : "far"}><IconTile name={job.icon} tone={can || job.id === next ? job.tone : "muted"} size={36} />
+        {(all || can <= 3) && <li className="can"><IconTile name="mail" tone="green" size={36} /><span className="grow"><b>Talk and write</b><small className="muted">{pct(apiShare(game))} of {usdShort(aiMarket(game))} a week</small></span><b>{usdShort(w.basic)}</b></li>}
+        {seen.map(({ job, can, open, world, share, demand }) => <li key={job.id} className={can ? "can" : job.id === next ? "next" : "far"}><IconTile name={job.icon} tone={can || job.id === next ? job.tone : "muted"} size={36} />
           <span className="grow"><b>{job.label}</b><small className="muted">{can ? world < job.world / 20 ? `Brand new: grows to ${usdShort(job.world)} a week` : `${pct(share)} of ${usdShort(world)}, grows to ${usdShort(job.world)}` : open ? `Others can: ${usdShort(world)} a week now` : job.text}</small></span>
           {can ? <b>{usdShort(demand)}</b> : <span className="ai-need"><Icon name={open ? "warning" : "lock"} size={13} />{job.need}</span>}</li>)}
       </ol>
-      <p className="tiny muted">The number is the score your model needs. {m ? `You have ${m.score.toFixed(1)}.` : ""} {AI_JOBS.length - jobs.filter((j) => j.can).length} steps to go.</p>
+      <button className="wr-fold" aria-expanded={all} onClick={() => setAll(!all)}><span>{all ? "Show fewer" : `All ${jobs.length + 1} things`}</span><Icon name={all ? "minus" : "plus"} size={17} /></button>
+      <p className="tiny muted">The number is the score your model needs. {m ? `You have ${m.score.toFixed(1)}.` : ""} {AI_JOBS.length - can} steps to go.</p>
     </div>
   </>;
 }

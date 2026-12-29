@@ -8,7 +8,7 @@ import type { GameState, NewsItem, Story } from "./types";
  * market, for the labs that can do it. Who gets there first has it almost alone for a while.
  */
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
-export type AiJobId = "code" | "office" | "film" | "science" | "robots" | "company";
+export type AiJobId = "code" | "office" | "film" | "science" | "robots" | "company" | "school" | "builder" | "traffic" | "food" | "energy" | "matter" | "space" | "beyond";
 export interface AiJob { id: AiJobId; label: string; icon: string; tone: "blue" | "violet" | "teal" | "gold" | "rose" | "green"; /** The score a model needs. */ need: number; /** What the whole world pays for it a week, once everybody uses it. */ world: Cents; text: string }
 export const AI_JOBS: readonly AiJob[] = [
   { id: "code", label: "Write software", icon: "laptop", tone: "blue", need: 104, world: cents(40_000_000), text: "Builds apps and websites by itself" },
@@ -17,6 +17,14 @@ export const AI_JOBS: readonly AiJob[] = [
   { id: "science", label: "Find medicines", icon: "microscope", tone: "teal", need: 136, world: cents(90_000_000), text: "Does the work of a laboratory" },
   { id: "robots", label: "Drive robots", icon: "ai", tone: "violet", need: 147, world: cents(115_000_000), text: "Hands in every factory and kitchen" },
   { id: "company", label: "Run a company", icon: "building", tone: "green", need: 159, world: cents(140_000_000), text: "Leads a business from morning to night" },
+  { id: "school", label: "Teach every child", icon: "school", tone: "gold", need: 171, world: cents(170_000_000), text: "A teacher of their own for everybody" },
+  { id: "builder", label: "Build houses", icon: "crane", tone: "rose", need: 182, world: cents(200_000_000), text: "From the drawing to the front door" },
+  { id: "traffic", label: "Run all traffic", icon: "plane", tone: "blue", need: 194, world: cents(235_000_000), text: "Every truck, train and plane on time" },
+  { id: "food", label: "Feed the world", icon: "leaf", tone: "green", need: 206, world: cents(275_000_000), text: "Farms that look after themselves" },
+  { id: "energy", label: "Make clean power", icon: "bolt", tone: "gold", need: 219, world: cents(320_000_000), text: "Power that costs next to nothing" },
+  { id: "matter", label: "Invent materials", icon: "flask", tone: "teal", need: 233, world: cents(370_000_000), text: "Lighter than paper, stronger than steel" },
+  { id: "space", label: "Explore space", icon: "satellite", tone: "violet", need: 248, world: cents(430_000_000), text: "Builds a town on the moon" },
+  { id: "beyond", label: "Think beyond us", icon: "spark", tone: "rose", need: 264, world: cents(500_000_000), text: "Answers to questions nobody asked yet" },
 ];
 /** Weeks in which two thirds of the world gets used to something new. */
 const USED_TO = 75;
