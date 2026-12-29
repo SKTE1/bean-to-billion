@@ -534,6 +534,15 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## A thin iPhone app, as a trial
+
+- **Why.** iOS lays a haze over the top of a web app on the Home Screen and leaves a strip at the bottom. No page can turn that off (tried in 0.26). An app of our own can.
+- **Only a shell** (`ios/`): it shows the website, so a new version of the game needs no new app. What the page cannot do goes through the shell: edges, the share sheet for a copy, the tap in the hand.
+- **No Mac and no paid account.** GitHub builds an unsigned file; AltStore signs it for 7 days at a time. The Home Screen icon stays the normal way to play, also for others.
+- **App-bound domain.** With `WKAppBoundDomains` the page may keep itself for offline play, and iOS does not clear the save of somebody who stays away.
+- **Checked in the simulator** on every change: the map, a page that scrolls under the clock, light and dark, saving and loading a copy, and the game after a restart.
+- **One save per place.** The app and the icon each keep their own game. Moving one goes with a copy in Settings.
+
 ## v0.75.0: for somebody who never played it
 
 - **Parts of the game appear one after the other.** A new game shows cafés, a bank and your office. The exchange comes at a worth of $500K, restaurants at $1M, the hub at $2M, property at $5M, and so on up to the big projects at $10B; the roastery with three cafés, the law firm with the first case (`unlock.ts`). At most one new part a week, with a popup that says what it is and what you need to begin. What appeared stays, also when you get poorer. What you own or start yourself is there at once.
