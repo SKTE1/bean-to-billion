@@ -94,7 +94,7 @@ function Build({ b }: { b: Block }) {
       <Glance tone="gold" items={[{ label: "Oil!", value: barrels(b.size! * b.share), tone: "pos", sub: "barrels for you" }, { label: "It cost", value: usdShort(b.spent), sub: "to find it" }, { label: "A barrel is", value: `$${Math.round(oilNow(game) * BARREL)}`, sub: "today" }]} />
       <div className="card"><Head icon="crane" tone="gold">How big do you build?</Head>
         <Picks<OilPace> value={pace} onPick={setPace} options={plans.map((x) => ({ id: x.id, label: OIL_PACES[x.id].label, sub: `${plural(Math.round(x.years), "year")} of oil` }))} />
-        <Facts rows={[["It costs", usdShort(p.cost)], ["At the price of today", `${signed(now.week)} a week`, goodBad(now.week)], ["When oil gets cheap", `${signed(low.week)} a week`, goodBad(low.week)], ["It brings in all, about", usdShort(p.total), p.total > p.cost ? "pos" : "neg"], ["Ready in", plural(p.weeks, "week")]]} />
+        <Facts rows={[["It costs", usdShort(p.cost)], ["At the price of today", `${signed(now.week)} a week`, goodBad(now.week)], ["When oil gets cheap", `${signed(low.week)} a week`, goodBad(low.week)], ["All the oil brings, about", usdShort(p.total)], ["So you make, about", signed(p.total - p.cost), goodBad(p.total - p.cost)], ["Ready in", plural(p.weeks, "week")], ["Paid back", p.back ? `after ${(p.back / 52).toFixed(1).replace(".0", "")} years` : "never", p.back ? undefined : "neg"]]} />
         <button className="btn primary block" disabled={p.cost > money} onClick={() => act({ type: "buildField", id: b.id, pace })}>Build it, {usdShort(p.cost)}{p.cost > money && <span className="btn-sub">You have {usdShort(money)}</span>}</button>
         <p className="tiny muted">A large one empties the field sooner: more a week, and you need the price of oil to be good in those years.</p></div>
       <Sell b={b} />
@@ -103,7 +103,7 @@ function Build({ b }: { b: Block }) {
 }
 function Sell({ b }: { b: Block }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), w = blockWorth(game, b);
-  return w > 0 ? <div className="card lines"><Item icon="tag" tone="muted" title={b.state === "found" ? "Sell the find" : "Sell it"} sub="Another oil company takes it over"><SureButton yes={`Yes, for ${usdShort(w)}`} onYes={() => act({ type: "sellBlock", id: b.id })}>{usdShort(w)}</SureButton></Item></div> : null;
+  return w > 0 ? <div className="card lines">{b.state === "found" && b.share === 1 && <Item icon="handshake" tone="muted" title="Sell half of it" sub="A partner also pays half of what you build"><SureButton yes={`Yes, for ${usdShort(w / 2)}`} onYes={() => act({ type: "shareFind", id: b.id })}>{usdShort(w / 2)}</SureButton></Item>}<Item icon="tag" tone="muted" title={b.state === "found" ? "Sell the find" : "Sell it"} sub="Another oil company takes it over"><SureButton yes={`Yes, for ${usdShort(w)}`} onYes={() => act({ type: "sellBlock", id: b.id })}>{usdShort(w)}</SureButton></Item></div> : null;
 }
 function Pumping({ b }: { b: Block }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), h = b.history ?? [], left = b.left! / b.size!, day = (b.last?.barrels ?? 0) / 7, shut = b.shut !== undefined && b.shut > game.week;

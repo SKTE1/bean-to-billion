@@ -141,7 +141,7 @@ type Unpaid =
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "extendMonument" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
   | "buildFactory" | "growFactory" | "sellFactory" | "setIndustry" | "takeOrder" | "leaveOffer" | "fireIndustryBoss"
   | "buildPart" | "pausePart" | "sellMega" | "setFare" | "setLaunch" | "fireMegaBoss"
-  | "foundEnergy" | "fixOil" | "fireEnergyBoss" | "stopDrill" | "sellBlock" | "restField" | "sellPlant"
+  | "foundEnergy" | "fixOil" | "fireEnergyBoss" | "stopDrill" | "sellBlock" | "shareFind" | "restField" | "sellPlant"
   | "foundAir" | "sellPlanes" | "closeRoute" | "fireAirBoss" | "leaveAuction" | "setAirport" | "sellAirport" | "fixFuel"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "setClub" | "setSports" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "pickPerk" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "closeShow" | "goFinal" | "setAvatar" | "setLobby" | "askFavour" | "hearingSay" | "letGo" | "crisisPlan" | "closeCrisis" | "spreadCash" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"

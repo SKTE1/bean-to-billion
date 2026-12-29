@@ -548,6 +548,8 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **Every final, not only the ones with an oval ball.** The final you play yourself came only when one match decides it, so never in basketball and baseball, and at most once in eight weeks, while most seasons end in the same month. Now every final of every club of yours stands ready. Are there more on one night, then you choose where to go, and after it you may go to the next one.
 - **A series has its own nights.** In a final of seven matches you are there from the first match in which somebody can win the cup. Loses the one who is ahead, then you can go straight on to the next match. That match is chosen before anybody knows how it ends, otherwise watching would change your chances.
 - **Nobody has to watch.** Who puts it away gets the result as always, with the same chance, and now the report also tells about a final that was lost without you.
+- **Finding oil has to feel like winning.** A field in deep water cost $19 a barrel to build on and only made money above $69, while real ones off the same coast cost about $15 and make money from $25 to $35. So after a gamble of one in three came a second one. Building and pumping are cheaper now, about a quarter: a find earns some 25 to 30% a year at $70, and nothing when oil stays below $45. The rights to drill are priced by what a find is worth, so they went up with it, and most holes are still dry.
+- **A platform you can't pay alone.** Half of a find can go to a partner, who also pays half of the platform. And the page says what you make in the end and after how many years you have your money back, instead of only what comes out of the ground.
 
 ## v0.70.1: the chips you have are the chips you see
 

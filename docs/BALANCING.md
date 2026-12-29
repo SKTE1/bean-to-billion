@@ -682,3 +682,23 @@ Somebody who keeps building: an AI hall of 25,000 chips every six weeks.
 - In the first version the store room always filled up to sixteen weeks of work. Without anything to build that was $5.5B of steel and planes that nobody asked for, and a return of 10% instead of 15%. Now it keeps what your companies used lately, and at least four weeks (`storeRoom`).
 - Five to nine questions in 85 weeks for four factories. A strike you let run costs four to seven weeks.
 - Not measured: ten factories at the largest size. The world pays less for more than it needs, so the last ones bring much less.
+
+### Oil in 0.71.0
+
+A save of a very rich group, five years, up to $90B to spend. The return a year counts every dollar from the week it was spent; fields that still run count for what a buyer pays. All runs together, before tax.
+
+| Way of playing | Build and pump as before | Now |
+|---|---|---|
+| Studies, stops in time, only drills what is worth it (16 runs) | 11.8% a year, 10 of 16 lost money | 14.8% a year, 5 of 16 lost money |
+| Drills everything that is offered (8 runs) | – | 0.3% a year, 4 of 8 lost money |
+
+One find of a billion barrels in deep water, a normal platform, with the price standing still:
+
+| Price of oil | Before | Now |
+|---|---|---|
+| $50 | −10% a year | 6% |
+| $62 | 4% | 19% |
+| $70 | 11% | 27% |
+| $90 | 26% | 45% |
+
+- The table of 0.66.0 measured the same way of playing against all money put in on the first day. That says less, because most of it goes out in the third and fourth year.

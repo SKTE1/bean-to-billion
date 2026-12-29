@@ -22,10 +22,10 @@ export interface Ground {
   /** A spill, in a normal week, and how much people mind oil from here. */ spill: number; dirt: number;
 }
 export const GROUNDS: Record<GroundId, Ground> = {
-  desert: { name: "Desert", text: "Cheap and quick, but the country keeps most of it", layers: [1_600, 2_500, 3_400], chance: 0.46, size: 45, drill: 26e6, build: 15.8, lift: 16, state: 0.55, weeks: 4, works: 24, spill: 0.00025, dirt: 0.55 },
-  coast: { name: "Shallow sea", text: "A steel platform on legs, close to land", layers: [2_100, 3_200, 4_300], chance: 0.41, size: 110, drill: 78e6, build: 18.4, lift: 21, state: 0.42, weeks: 5, works: 32, spill: 0.0006, dirt: 0.9 },
-  deep: { name: "Deep sea", text: "Two kilometres of water first. Big, dear and hard to reach", layers: [3_800, 5_100, 6_400], chance: 0.37, size: 320, drill: 215e6, build: 19.4, lift: 25, state: 0.34, weeks: 7, works: 42, spill: 0.0009, dirt: 1 },
-  ice: { name: "Under the ice", text: "The largest fields there are left. Nobody wants you there", layers: [2_900, 4_000, 5_300], chance: 0.3, size: 600, drill: 410e6, build: 20.6, lift: 28, state: 0.24, weeks: 8, works: 52, spill: 0.0013, dirt: 1.7 },
+  desert: { name: "Desert", text: "Cheap and quick, but the country keeps most of it", layers: [1_600, 2_500, 3_400], chance: 0.46, size: 45, drill: 26e6, build: 11.5, lift: 13.5, state: 0.55, weeks: 4, works: 24, spill: 0.00025, dirt: 0.55 },
+  coast: { name: "Shallow sea", text: "A steel platform on legs, close to land", layers: [2_100, 3_200, 4_300], chance: 0.41, size: 110, drill: 78e6, build: 14, lift: 18, state: 0.42, weeks: 5, works: 32, spill: 0.0006, dirt: 0.9 },
+  deep: { name: "Deep sea", text: "Two kilometres of water first. Big, dear and hard to reach", layers: [3_800, 5_100, 6_400], chance: 0.37, size: 320, drill: 215e6, build: 14.5, lift: 21, state: 0.34, weeks: 7, works: 42, spill: 0.0009, dirt: 1 },
+  ice: { name: "Under the ice", text: "The largest fields there are left. Nobody wants you there", layers: [2_900, 4_000, 5_300], chance: 0.3, size: 600, drill: 410e6, build: 16, lift: 24, state: 0.24, weeks: 8, works: 52, spill: 0.0013, dirt: 1.7 },
 };
 export const GROUND_IDS = Object.keys(GROUNDS) as GroundId[];
 /** Oil lies in one of three layers; deeper there is more of it. The next layers are cheaper: the hole is there already. */
