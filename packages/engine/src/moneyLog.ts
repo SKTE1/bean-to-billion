@@ -49,6 +49,8 @@ export interface MoneyRow { text: string; amount: Cents; /** You did it yourself
 
 const LINE: Record<string, [came: string, went: string]> = {
   "Buildings you build or buy": ["Buildings sold", "Building and buying property"],
+  "Buildings, planes and plants": ["Buildings, planes and plants sold", "The next part of all you are building"],
+  "Buildings and big projects": ["Buildings and projects sold", "The next part of all you are building"],
   "Machines, fit-outs, deposits": ["Machines and deposits back", "New places, machines and deposits"],
   "Your own shares": ["New shares of your company", "Own shares bought back"],
   "Loans and credit line": ["Borrowed from the bank", "Paid back to the bank"],
@@ -57,6 +59,8 @@ const LINE: Record<string, [came: string, went: string]> = {
   "Depreciation (costs no cash)": ["Wear and tear: no money leaves", "Wear and tear"],
   "Stock bought vs stock used": ["Stock used up", "Stock bought"],
 };
+/** With planes, plants or big projects the line of the buildings has another name; a note still points at the first one. */
+const BUILD = "Buildings you build or buy", BUILDS = [BUILD, "Buildings, planes and plants", "Buildings and big projects"];
 const SMALL = "Smaller things", UNKNOWN: [string, string] = ["Money from things you sold, shares or loans", "Things you bought, built or paid back"];
 
 /** Everything that moved the balance, the biggest first. Together it is exactly the change of the balance. */
@@ -71,7 +75,7 @@ export function moneyRows(w: MoneyWeek): MoneyRow[] {
     const profit = w.profit - w.came.reduce((a, n) => a + (n.gain ?? 0), 0);
     week.push(result(profit));
     for (const l of w.flow) if (LINE[l.label]) left.set(l.label, (left.get(l.label) ?? 0) + l.amount);
-    for (const n of w.came) if (n.line) left.set(n.line, (left.get(n.line) ?? 0) - (n.amount - (n.gain ?? 0)));
+    for (const n of w.came) if (n.line) { const line = n.line === BUILD ? BUILDS.find((l) => left.has(l)) ?? BUILD : n.line; left.set(line, (left.get(line) ?? 0) - (n.amount - (n.gain ?? 0))); }
     for (const [label, amount] of left) if (LINE[label]) week.push({ text: LINE[label]![amount > 0 ? 0 : 1], amount, you: false, ...(label.startsWith("Depreciation") ? { paper: true } : {}) });
     const stakes = sum(w.flow.filter((l) => l.label === "Shares and startups" || l.label === "Other")) - w.came.reduce((a, n) => a + (n.line ? 0 : n.amount - (n.gain ?? 0)), 0);
     week.push({ text: stakes > 0 ? "Other income" : "Other costs", amount: stakes, you: false });

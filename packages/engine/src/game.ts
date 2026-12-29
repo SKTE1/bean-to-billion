@@ -13,7 +13,7 @@ import { applyClubs, ensureClubs, newClubs, realMoney, withPlayOffs, runClubs, s
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
 import { buyHotel, buyPackage, tickBrokers } from "./brokers";
-import { bankSite, repaySiteLoan, speedUpWorks } from "./buildPay";
+import { bankSite, bankTakesAll, repaySiteLoan, speedUpWorks } from "./buildPay";
 import { closeMoneyWeek, moneyFromBefore, moneyLog, rememberDeed } from "./moneyLog";
 import { cents, mulRate, type Cents } from "./money";
 import type { MoneyNote } from "./moneyNotes";
@@ -30,7 +30,8 @@ import { buildPark, clearChips, designChip, swapChips } from "./aichips";
 import { type Datacenter, oldAiMarket, repairModel, aiUpstream, applyAiBoost, buildDatacenter, cancelTraining, fillChiefs, fireResearcher, foundAi, fundAi, hireResearcher, runAiLab, setAi, startTraining } from "./ai";
 import { applyCare, runCare } from "./upkeep";
 import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
-import { recordRates } from "./banking";
+import { bankCo, recordRates } from "./banking";
+import { fmtM } from "./sisters";
 import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
 import { taxCut } from "./politics";
@@ -702,7 +703,14 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "foundProperty": { const err = foundProperty(state, d.name, d.capital ?? 0, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "property", hqCity(state), owner), (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "fundProperty": { const err = fundProperty(state, d.amount); if (err) warn(err); return; }
     case "buyLand": { const err = buyLand(state, d.plotId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
-    case "bankSite": { const err = bankSite(state, d.siteId, (t, tone) => news(t, tone)); if (err) warn(err); return; }
+    case "bankSite": {
+      const all = d.siteId === "all" ? bankTakesAll(state) : null, quiet: string[] = [];
+      if (all && !all.ids.length) { warn("There is nothing the bank can take over now."); return; }
+      const err = (all?.ids ?? [d.siteId]).map((id) => bankSite(state, id, (t, tone) => (all && all.ids.length > 1 ? quiet.push(t) : news(t, tone)))).find((x) => x);
+      if (quiet.length) news(`🏦 ${bankCo(state)!.name} pays the rest of ${quiet.length} sites: ${fmtM(all!.later)}. You pay it back from the day they are ready.`, "good");
+      if (err) warn(err);
+      return;
+    }
     case "repaySiteLoan": { const err = repaySiteLoan(state, d.siteId, d.amount, d.loanId); if (err) warn(err); return; }
     case "develop": { const err = develop(state, d.buildingId, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buyBuilding": { const err = buyBuilding(state, d.listingId, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }

@@ -1,5 +1,6 @@
 import { Rand, type Lot } from "@b2b/plan";
 import { darken, lighten, mix, type MeshBuilder, type Rgb } from "./mesh";
+import { edgeWorks } from "./edgeworks";
 import type { LayerName } from "./layers";
 import type { CityStyle, RoofKind } from "./styles";
 
@@ -153,9 +154,10 @@ export function filler(b: MeshBuilder, lot: Lot, st: CityStyle): void {
       b.paint(st.trim, "plain").box(0, 0.08 + H * 0.72, 0, pw, 0.09, 0.42, { foot: 0 }); b.paint(lighten(wall, 0.1), "plain").gable(0, 0.17 + H * 0.72, 0, pw, 0.42, 0.26, { axis: "z", wall: st.trim }); b.pop();
       break;
     }
+    case "works": case "depot": case "tanks": case "silos": edgeWorks(b, r, st, lot.form, w, d); break;
     case "empty": break;
   }
-  if (lot.form !== "empty") st.touch?.(b, lot, { w, d, h: top }, r);
+  if (lot.form !== "empty" && (!lot.edge || lot.form === "villa")) st.touch?.(b, lot, { w, d, h: top }, r);
   b.pop();
   b.seed = 0;
 }

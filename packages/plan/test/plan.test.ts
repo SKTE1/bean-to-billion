@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIRFIELDS, ENERGY_FIELD, ISLE, MEGA_FIELD, SPECS, STRIP_WIDTH, generate, inside, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
+import { AIRFIELDS, ENERGY_FIELD, ISLE, MEGA_FIELD, SPECS, STRIP_WIDTH, generate, inside, lineDist, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
 
 const CITIES = Object.keys(SPECS) as PlanCity[];
 const DISTRICTS: PlanDistrict[] = ["old_town", "business", "university", "residential", "shopping"];
@@ -60,6 +60,18 @@ describe.each(CITIES)("city plan of %s", (city) => {
     expect(p.lots.filter((l) => l !== m && on(m)(l)).map((l) => l.id)).toEqual([]); expect(p.props.filter(on(m))).toEqual([]);
     expect(!!i).toBe(["lisbon", "dubai", "los_angeles", "osaka", "new_york"].includes(city));
     if (i) { expect([i.w, i.d]).toEqual([ISLE.w, ISLE.d]); for (const x of [-0.5, 0, 0.5]) for (const z of [-0.5, 0, 0.5]) expect(p.shore(i.x + x * i.w, i.z + z * i.d), "sea").toBeLessThan(-0.3); expect(p.lots.filter((l) => l !== i && on(i)(l))).toEqual([]); expect(p.props.filter(on(i))).toEqual([]); for (const l of p.boatLanes) for (const [x, z] of l) expect(on(i)({ x, z })).toBe(false); }
+  });
+  it("has a small town around the airport and the fields: houses and companies, only something to look at", () => {
+    const town = p.lots.filter((l) => l.edge), fields = [p.sites.airport!, p.sites.energy!, p.sites.mega!, ...(p.sites.isle ? [p.sites.isle] : [])];
+    expect(town.filter((l) => l.form === "villa").length).toBeGreaterThan(30); expect(town.filter((l) => l.form !== "villa").length).toBeGreaterThan(7);
+    for (const l of town) {
+      expect(l.play).toBe(false); expect(l.site).toBeUndefined(); expect(Math.abs(uv(l.x, l.z)[1]), l.id).toBeGreaterThan(p.h / 2 + 4);
+      expect(p.shore(l.x, l.z), `${l.id} on land`).toBeGreaterThan(0.5);
+      for (const f of fields) expect(Math.abs(l.x - f.x) > (l.w + f.w) / 2 || Math.abs(l.z - f.z) > (l.d + f.d) / 2, `${l.id} on ${f.id}`).toBe(true);
+      for (const r of p.roads) if (r.kind === "motorway") expect(lineDist(l.x, l.z, r.pts), `${l.id} on the road`).toBeGreaterThan(r.width / 2 + Math.min(l.w, l.d) / 2);
+    }
+    // Every field lies far enough from the end of the map to scroll it free from the buttons.
+    for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!]) { const v = uv(f.x, f.z)[1]; expect(p.bounds.h / 2 - Math.abs(v - p.bounds.v), f.id).toBeGreaterThan(20); }
   });
   it("has a ground for every stadium, a whole block that nothing else uses", () => {
     expect(p.arenas.length).toBe(SPECS[city].arenas ?? 2);

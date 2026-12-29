@@ -35,6 +35,8 @@ import { GROUP_KINDS, bidsFor, groupCompanyId, type GroupKind } from "./bids";
 import { waitsForYou } from "./boards";
 import { listingWaits } from "./startups";
 import { groupMoney, pursesOf } from "./groupCash";
+import { billsAhead } from "./debts";
+import { fmtM } from "./sisters";
 import { REGIONS } from "./data/regions";
 import { depotCost, depotFits, fullChains, fullText } from "./regions";
 import { EXTEND_YEARS, MONUMENTS, leftText, longerTerm, ownedIds, type LandmarkId } from "./monuments";
@@ -45,7 +47,7 @@ export type InboxPriority = "urgent" | "opportunity" | "info";
 /** Where tapping an item takes you (mirrors the app's places). */
 export type InboxLink =
   | { kind: "shop"; shopId: string } | { kind: "label"; labelId: string }
-  | { kind: "bank" }
+  | { kind: "bank"; tab?: "debts" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" } | { kind: "politics" } | { kind: "world" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string } | { kind: "mega"; project?: import("./megadata").MegaKind }
@@ -85,6 +87,9 @@ export function inboxItems(s: GameState): InboxItem[] {
     const left = INSOLVENCY_WEEKS - Math.max(...pursesOf(s).map((e) => e.weeksInsolvent));
     out.push({ id: "cash", priority: "urgent", icon: "🚨", title: `You are $${Math.round(-money / 100).toLocaleString("en-US")} short`, text: `Borrow at the bank or sell something. After ${left} week${left === 1 ? "" : "s"} below zero the bank closes your accounts.`, link: { kind: "bank" } });
   }
+  // What you ordered takes more every week than comes in.
+  const ahead = money < 0 ? null : billsAhead(s);
+  if (ahead && ahead.empty !== null && ahead.empty < 26) out.push({ id: "bills", priority: "urgent", icon: "⏳", title: ahead.empty < 2 ? "Your balance is almost empty" : `Your balance is empty in ${ahead.empty} weeks`, text: `What you are building takes ${fmtM(ahead.perWeek)} a week.${ahead.bank.ids.length ? " The bank can pay the rest." : " Don't order more now."}`, link: { kind: "bank", tab: "debts" } });
   const cov = co.credit?.covenant.status;
   if (cov && cov !== "ok") {
     out.push({ id: "covenant", priority: "urgent", icon: "⚠️", title: cov === "breach" ? "Loan covenant broken twice" : "Loan covenant broken", text: "Pay down debt or grow profits before the next quarterly test.", link: { kind: "bank" } });

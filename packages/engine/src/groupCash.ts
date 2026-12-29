@@ -110,9 +110,9 @@ export const groupWeeklyCosts = (s: GameState): Cents => weeklyFixedCosts(s) + d
 export const SAFE_WEEKS = 4;
 export const safeCash = (s: GameState): Cents => groupWeeklyCosts(s) * SAFE_WEEKS;
 
-/** What the group keeps in a normal week, over the last two months: what every company earns, less its loans and its builders. */
-export function weeklySurplus(s: GameState): Cents {
-  const cos = Object.values(s.entities).filter((e) => e.kind === "company" && !e.bankrupt), lately = (e: Entity) => e.credit?.weekly.slice(-8) ?? [];
+/** What the group keeps in a normal week, over the last two months (or fewer weeks): what every company earns, less its loans and its builders. */
+export function weeklySurplus(s: GameState, weeks = 8): Cents {
+  const cos = Object.values(s.entities).filter((e) => e.kind === "company" && !e.bankrupt), lately = (e: Entity) => e.credit?.weekly.slice(-weeks) ?? [];
   // A young company counts from its first week: its costs are there long before its sales.
   return Math.round(cos.reduce((a, e) => a + lately(e).reduce((x, w) => x + w.ebitda, 0) / Math.max(1, lately(e).length) - e.loans.reduce((x, l) => x + l.weeklyPayment, 0), 0) - worksPerWeek(s) - megaBill(s));
 }

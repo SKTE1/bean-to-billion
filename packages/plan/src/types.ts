@@ -20,7 +20,9 @@ export type GroundKind =
   | "asphalt" | "paving" | "plaza" | "cobble" | "grass" | "lawn" | "sand" | "dirt" | "crop" | "wood" | "dock" | "forest" | "court" | "water";
 
 /** What kind of ordinary building fills a lot when nothing of the game stands there. */
-export type BuildForm = "row" | "block" | "tower" | "villa" | "hall" | "campus" | "empty";
+export type BuildForm = "row" | "block" | "tower" | "villa" | "hall" | "campus" | "empty"
+  /** Outside the city: a factory with a chimney, a warehouse with trucks at the doors, tanks with pipes, and silos. */
+  | "works" | "depot" | "tanks" | "silos";
 
 export interface Lot {
   /** Stable name: saves refer to it. Keep ids stable when a layout changes. */
@@ -44,6 +46,8 @@ export interface Lot {
   site?: SiteId;
   /** Ground of a stadium: a whole block, nothing else can stand here. 0 is the biggest of the city. */
   arena?: number;
+  /** Outside the city, only something to look at. */
+  edge?: true;
 }
 
 export interface Block { x: number; z: number; w: number; d: number; ground: GroundKind; district: PlanDistrict; pattern: Pattern }

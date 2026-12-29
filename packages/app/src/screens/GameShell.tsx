@@ -139,7 +139,7 @@ function PlaceView({ place }: { place: Place }) {
   switch (place.kind) {
     case "shop": return <ShopPlace shopId={place.shopId} />;
     case "office": return <OfficePlace dept={place.dept} />;
-    case "bank": return <BankPlace />;
+    case "bank": return <BankPlace tab={place.tab} />;
     case "agency": return <AgencyPlace />;
     case "land": return <LandListPlace />;
     case "plot": return <PlotPlace plotId={place.plotId} />;

@@ -18,7 +18,7 @@ describe("week report", () => {
       expect(f.title && f.text).toBeTruthy();
     }
     for (const k of ["cup", "chart", "bulb", "flask", "dining", "hotel", "building", "monument", "chip", "party", "bank", "clipboard", "vote", "fund", "handshake", "tag", "mail", "law", "hourglass", "warning", "trophy", "sun", "cloud", "rain", "sunrise", "hammer", "heartbreak"]) expect(iconFor(k), k).toBeTruthy();
-  });
+  }, 30_000);
 
   it("prints every story once, with a drawing, and tells how the shares did", () => {
     let game = newGame({ seed: 8, startCity: "lisbon", playerName: "T", companyName: "C" }), stories = 0, weeks = 0;

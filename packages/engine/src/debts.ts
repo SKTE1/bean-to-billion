@@ -1,6 +1,8 @@
 import { bankCo } from "./banking";
 import { GROUP_KINDS, groupCompanyId, type GroupKind } from "./bids";
-import { buildPay, siteOf, type Site } from "./buildPay";
+import { bankTakesAll, buildPay, buildSites, siteOf, type Site } from "./buildPay";
+import { groupMoney, weeklySurplus } from "./groupCash";
+import { billOf, inWork, megaTitle, partName } from "./mega";
 import type { Cents } from "./money";
 import { MONUMENTS, monumentLoan, ownedIds, type LandmarkId } from "./monuments";
 import type { Entity, GameState, Loan } from "./types";
@@ -49,8 +51,8 @@ export function allDebts(s: GameState): Debt[] {
 }
 
 export function debtsToCome(s: GameState): DebtToCome[] {
-  const out: DebtToCome[] = [], add = (kind: DebtKind, id: string) => {
-    const x: Site | undefined = siteOf(s, id), w = x?.status === "building" ? x.works : null, later = w?.later ?? 0;
+  const out: DebtToCome[] = [], sites = new Map(buildSites(s).map((x) => [x.id, x])), add = (kind: DebtKind, id: string) => {
+    const x: Site | undefined = sites.get(id), w = x?.status === "building" ? x.works : null, later = w?.later ?? 0;
     if (!x || !w || later <= 0) return;
     const p = buildPay(s, x.buildCost, w.weeksLeft, !!w.bank, x.years), perWeek = w.bank ? Math.round((p.backPerWeek * later) / Math.max(1, p.later)) : w.perWeek;
     out.push({ id, kind, name: x.name, balance: later, inWeeks: w.weeksLeft, perWeek, weeks: w.bank ? x.years * 52 : Math.ceil(later / Math.max(1, w.perWeek)), rate: w.bank ? p.rate : 0, bank: !!w.bank });
@@ -59,6 +61,50 @@ export function debtsToCome(s: GameState): DebtToCome[] {
   for (const id of Object.keys(s.buildings ?? {})) add("property", id);
   for (const d of [...(s.ai?.datacenters ?? []), ...(s.ai?.extras ?? [])]) add("ai", d.id);
   return out.sort((a, b) => a.inWeeks - b.inWeeks);
+}
+
+/** Something you ordered and still pay every week, from your balance. */
+export interface Bill { id: string; name: string; perWeek: Cents; left: Cents; weeks: number }
+/** A payment for some weeks, from a week on. */
+export interface Flow { perWeek: Cents; from: number; weeks: number }
+export interface BillsAhead {
+  list: Bill[]; perWeek: Cents; left: Cents; weeks: number;
+  /** What your companies keep in a week, before these bills. */
+  earn: Cents;
+  /** What the balance does in a week with all of it. */
+  keeps: Cents;
+  /** Weeks until your balance is empty, when that is before the last bill. */
+  empty: number | null;
+  /** What the bank can take over of it. */
+  bank: ReturnType<typeof bankTakesAll>;
+}
+/** The first week your balance would be empty, up to `weeks` from now. */
+const emptyIn = (have: Cents, earn: Cents, flows: readonly Flow[], weeks: number): number | null => {
+  for (let w = 0; w < weeks; w++) if ((have += earn - flows.reduce((a, f) => a + (w >= f.from && w < f.from + f.weeks ? f.perWeek : 0), 0)) < 0) return w;
+  return null;
+};
+/** What still leaves your balance for what is going up: a big order takes a fifth at once, and the rest week by week. */
+export function billsAhead(s: GameState): BillsAhead {
+  const owing = new Map(Object.values(s.entities).flatMap((e) => e.loans.flatMap((l): [string, Loan][] => (l.site && l.builder ? [[l.site, l]] : []))));
+  const list: Bill[] = buildSites(s).flatMap((x): Bill[] => {
+    const w = x.status === "building" ? x.works : null, own = w ? w.toPay + (w.bank ? 0 : w.later ?? 0) : 0;
+    if (w) return own > 0 && w.perWeek > 0 ? [{ id: x.id, name: x.name, perWeek: w.perWeek, left: own, weeks: Math.ceil(own / w.perWeek) }] : [];
+    const l = owing.get(x.id);
+    return l && l.balance > 0 ? [{ id: x.id, name: x.name, perWeek: l.weeklyPayment, left: l.balance, weeks: Math.ceil(l.balance / Math.max(1, l.weeklyPayment)) }] : [];
+  });
+  for (const p of s.mega?.projects ?? []) for (const q of inWork(p)) if (!q.paused && q.cost > q.paid) list.push({ id: `${p.kind}.${q.id}`, name: `${partName(p.kind, q.id)}, ${megaTitle(p)}`, perWeek: billOf(q), left: q.cost - q.paid, weeks: Math.max(1, q.weeks - q.done) });
+  list.sort((a, b) => b.perWeek - a.perWeek);
+  const sum = (f: (b: Bill) => number) => list.reduce((a, b) => a + f(b), 0), perWeek = sum((b) => b.perWeek), weeks = Math.max(0, ...list.map((b) => b.weeks));
+  // Halls that get new chips earn nothing: then only the last week tells what comes in. Else a week with bad luck must not count too much.
+  const still = s.ai?.datacenters.some((d) => d.swap && d.status === "building"), keeps = Math.min(weeklySurplus(s), weeklySurplus(s, still ? 1 : 4)), earn = keeps + perWeek;
+  return { list, perWeek, left: sum((b) => b.left), weeks, earn, keeps, empty: emptyIn(groupMoney(s), earn, flowsOf(s, list), weeks), bank: bankTakesAll(s) };
+}
+/** The bills, and what the bank wants back once a site it paid for is ready. */
+const flowsOf = (s: GameState, list: readonly Bill[]): Flow[] => [...list.map((b) => ({ perWeek: b.perWeek, from: 0, weeks: b.weeks })), ...debtsToCome(s).filter((d) => d.bank).map((d) => ({ perWeek: d.perWeek, from: d.inWeeks, weeks: d.weeks }))];
+/** Weeks until your balance is empty if you order this as well, or null when you can carry it. */
+export function emptyWith(s: GameState, first: Cents, more: readonly Flow[]): number | null {
+  const b = billsAhead(s);
+  return emptyIn(groupMoney(s) - first, b.earn, [...flowsOf(s, b.list), ...more], Math.min(260, Math.max(b.weeks, ...more.map((f) => f.from + f.weeks))));
 }
 
 /** What you owe in the coming years if you borrow nothing more, once every quarter, with what still becomes a debt. */

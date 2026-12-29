@@ -25,8 +25,8 @@ const short = (c: number) => (Math.abs(c) < 100_000_000 ? usd0(Math.round(c)) : 
 const interestLeft = (balance: number, rate: number, weeks: number) => (balance <= 0 || weeks <= 0 ? 0 : Math.max(0, annuityWeeklyPayment(balance, rate, weeks) * weeks - balance));
 
 /** The bank: three loan offers a week, or the credit line. Rates abroad and your rating are one tap further. */
-export function BankPlace() {
-  const game = useApp((s) => s.game)!, [tab, setTab] = useState<Tab>("loans"), [more, setMore] = useState<"rates" | "rating" | null>(null);
+export function BankPlace({ tab: at }: { tab?: Tab }) {
+  const game = useApp((s) => s.game)!, [tab, setTab] = useState<Tab>(at ?? "loans"), [more, setMore] = useState<"rates" | "rating" | null>(null);
   const co = game.entities[game.mainCompanyId]!, cl = co.creditLine, rating = co.credit?.rating ?? "B";
   const go = (m: typeof more) => { setMore(m); requestAnimationFrame(() => document.querySelector(".place-scroll")?.scrollTo({ top: 0 })); };
   if (more) return (

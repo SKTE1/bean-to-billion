@@ -54,7 +54,7 @@ export function findLot(s: GameState, p: Placed, need: Need, want: number, used:
   let best: string | undefined, score = Infinity;
   const plan = planFor(p.city);
   for (const l of plan.lots) {
-    if (l.site || l.arena !== undefined || used.has(l.id)) continue;
+    if (l.site || l.edge || l.arena !== undefined || used.has(l.id)) continue;
     // Never leave the district while it has room; a back street, or a spot beyond the edge of
     // the map, only when nothing else is left.
     const v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5;

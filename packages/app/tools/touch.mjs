@@ -1,6 +1,6 @@
 /**
  * Plays with the map like a finger does (simulated touches in Chromium) and says what does not work.
- *   node packages/app/tools/touch.mjs --save game.json [--city osaka]
+ *   node packages/app/tools/touch.mjs --save game.json [--city osaka] [--only fields]
  */
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -34,6 +34,16 @@ try {
   const drag = async (from, to, steps = 8, rest = 0) => { await send("touchStart", from); for (let i = 1; i <= steps; i++) { await send("touchMove", [from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps]); await wait(8); } if (rest) await wait(rest); };
   const spot = () => page.evaluate(() => { const m = window.__map, v = m.r.view, [x, y] = v.toScreen(0, 0, 0); return [...m.layer.items.values()].filter((i) => !i.s.group && i.s.form !== "dot").map((i) => [x + i.s.x * v.zoom, y + i.s.y * v.zoom - 20 - i.s.lift]).find((p) => p[0] > 40 && p[0] < 320 && p[1] > 120 && p[1] < 620); });
 
+  // Swipe to the land outside the city until it goes no further: every field there comes free from the bars, and a touch on it opens its page.
+  const outside = await page.evaluate(() => { const m = window.__map; return m.wish.pins.filter((p) => "site" in p.at && ["airport", "air", "energy", "mega", "isle"].includes(p.at.site)).map((p) => ({ key: p.key, at: p.at })); });
+  for (const pin of outside) {
+    await home(); const seen = () => page.evaluate((p) => { const m = window.__map, l = m.r.plan.sites[p.at.site], [x, y] = m.r.view.toScreen(l.x, 0, l.z); return [x, y]; }, pin);
+    for (let i = 0; i < 26; i++) { const [x, y] = await seen(), dx = Math.max(-150, Math.min(150, 195 - x)), dy = Math.max(-230, Math.min(230, 400 - y)); if (Math.hypot(dx, dy) < 25) break; await drag([195 - dx / 2, 420 - dy / 2], [195 + dx / 2, 420 + dy / 2], 6, 90); await send("touchEnd"); await wait(420); }
+    const [x, y] = await seen(); check(`${pin.key}: a finger brings it free from the bars`, x > 60 && x < 330 && y > 230 && y < 600, `${x.toFixed(0)}, ${y.toFixed(0)}`);
+    await page.evaluate(() => { window.__map.layer.hit = () => null; }); await send("touchStart", [x, y]); await send("touchEnd"); await wait(300);
+    check(`${pin.key}: a touch on the ground opens it`, await open()); await page.evaluate(() => { delete window.__map.layer.hit; window.__app.getState().open(null); }); await wait(900);
+  }
+  if (arg("only") === "fields") throw new Error("done");
   await home(); await drag([200, 500], [120, 420]); const a = await now(); await send("touchEnd"); await wait(900); const b = await now();
   check("a fast drag glides on", b.u > a.u + 0.3 && b.v > a.v + 0.3, `${(b.u - a.u).toFixed(1)} units`); check("a drag opens nothing", !(await open()));
   await home(); await drag([200, 500], [120, 420], 8, 200); const c = await now(); await send("touchEnd"); await wait(400); const d = await now();
@@ -58,5 +68,5 @@ try {
   const own = await page.evaluate(async () => { const m = window.__map, p = m.wish.pins.find((x) => x.kind === "mine"); if (!p) return null; m.celebrate(p.key, m.city); await new Promise((r) => setTimeout(r, 1300)); return !!document.querySelector(".mk-party"); });
   if (own !== null) check("a new place is celebrated", own);
   console.log("one frame of moving", await page.evaluate(() => { const m = window.__map, t = performance.now(); for (let i = 0; i < 400; i++) { m.r.view.moveTo(i / 40, i / 40, 0.5 + i / 250); m.layer.view(m.r.view); } return `${((performance.now() - t) / 400).toFixed(3)} ms with ${m.wish.pins.length} places`; }));
-} finally { await browser.close(); await server.close(); release(); }
+} catch (e) { if (e.message !== "done") throw e; } finally { await browser.close(); await server.close(); release(); }
 process.exit(bad ? 1 : 0);
