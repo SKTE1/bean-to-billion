@@ -1,3 +1,5 @@
+import { airMoment } from "./airasks";
+import { airportName } from "./airports";
 import { ownGpus } from "./ai";
 import { CHIPS } from "./aichips";
 import { CITIES } from "./data/cities";
@@ -26,7 +28,7 @@ import { groupMoney, pursesOf } from "./groupCash";
 import { REGIONS } from "./data/regions";
 import { depotCost, depotFits, fullChains, fullText } from "./regions";
 import { EXTEND_YEARS, MONUMENTS, leftText, longerTerm, ownedIds, type LandmarkId } from "./monuments";
-import type { GameState } from "./types";
+import type { CityId, GameState } from "./types";
 
 export type InboxPriority = "urgent" | "opportunity" | "info";
 
@@ -36,7 +38,7 @@ export type InboxLink =
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
-  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string }
+  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId }
   | { kind: "package"; packId: string }
   | { kind: "stores"; tab: "regions" } | { kind: "monument"; id: LandmarkId }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
@@ -103,6 +105,12 @@ export function inboxItems(s: GameState): InboxItem[] {
   // Something came up at a chain of your own.
   const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
   if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });
+  const aq = airMoment(s), sale = s.air?.auction;
+  if (aq) out.push({ id: `air:${s.air!.ask!.week}`, priority: "urgent", icon: "✈️", title: aq.title, text: `${aq.text} ${within(aq.until, s.air!.boss?.name)}`, link: { kind: "air" } });
+  if (sale) {
+    const open = sale.opens <= s.week, left = sale.until - s.week;
+    out.push({ id: `airport:${sale.city}:${sale.opens}:${open}`, priority: open ? "urgent" : "opportunity", icon: "🏛️", title: open ? `Bid for ${airportName(sale.city)}` : `${airportName(sale.city)} is for sale`, text: open ? `${left <= 1 ? "This is the last week." : `${left} weeks left.`} Who bids the most gets it.` : `The bidding starts in ${sale.opens - s.week} week${sale.opens - s.week === 1 ? "" : "s"}. Put money aside.`, link: { kind: "airport", city: sale.city } });
+  }
   // Told as long as no region is open: after that the page of the stores says it.
   if (s.storeGroup && !Object.keys(s.storeGroup.regions ?? {}).length) {
     const full = fullChains(s), r = REGIONS.filter((x) => full.some((c) => c.city === x.city)).sort((a, b) => depotCost(a) - depotCost(b))[0];

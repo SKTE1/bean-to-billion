@@ -426,18 +426,21 @@ export function generate(spec: CitySpec): CityPlan {
   const scarce = (d: PlanDistrict) => lots.filter((l) => l.play && l.size === "l" && l.district === d).length <= 8;
   const crowded = (a: Lot, b: Lot, du: number, dv: number) => { const [u, v] = uv(a.x - b.x, a.z - b.z); return Math.abs(u) < du && Math.abs(v) < dv; };
   const used: Lot[] = [];
-  for (const [id, ds] of PREFER) {
+  /** Houses and plots between a lot and the viewer: with many of them you never see what stands there. */
+  const hidden = (l: Lot) => lots.reduce((a, q) => { const [u, v] = uv(q.x - l.x, q.z - l.z); return q !== l && v > 0.8 && v < 9 && Math.abs(u) < 3.2 ? a + (1 - v / 11) * (1 - Math.abs(u) / 5) * (q.play ? 1.5 : 0.6 + q.floors * 0.15) : a; }, 0);
+  const settle = (id: SiteId, ds: PlanDistrict[], view = 0) => {
     let best: Lot | undefined, bs = -Infinity;
     for (const l of lots) {
       if (!l.play || l.site || Math.min(l.w, l.d) < 1.7 || !inMap(l.x, l.z, -5)) continue;
       const at = ds.indexOf(l.district);
       const spread = used.length ? Math.min(...used.map((q) => Math.hypot(q.x - l.x, q.z - l.z))) : 99;
       if (spread < 4.5 || (l.size === "l" && scarce(l.district))) continue;
-      const s = (at < 0 ? -4 : 2 - at) - outside(l) * 9 - used.reduce((a, q) => a + (crowded(l, q, 6, 9.5) ? 12 : crowded(l, q, 14, 8) ? 3 : 0), 0) + Math.min(l.w, l.d) * (id === "roastery" ? 0.1 : 0.5) + (l.face === 0 ? 0.4 : 0) - Math.hypot(l.x - start[0], l.z - start[1]) * 0.055 + (id === "roastery" ? -1.5 : 1) * l.prime;
+      const s = (at < 0 ? -4 : 2 - at) - outside(l) * 9 - used.reduce((a, q) => a + (crowded(l, q, 6, 9.5) ? 12 : crowded(l, q, 14, 8) ? 3 : 0), 0) + Math.min(l.w, l.d) * (id === "roastery" ? 0.1 : 0.5) + (l.face === 0 ? 0.4 : 0) - Math.hypot(l.x - start[0], l.z - start[1]) * 0.055 + (id === "roastery" ? -1.5 : 1) * l.prime - (view ? hidden(l) * view : 0);
       if (s > bs) { bs = s; best = l; }
     }
     if (best) { best.site = id; best.play = false; sites[id] = best; used.push(best); }
-  }
+  };
+  for (const [id, ds] of PREFER) settle(id, ds);
   // ── Stadiums: one where the city already had one, the others in place of a whole block, a little way out of the middle ──
   const arenas: Lot[] = [], taken: { x: number; z: number; r: number }[] = [...Object.values(sites).map((l) => ({ x: l.x, z: l.z, r: 4.6 })), ...landmarks.map((l) => ({ x: l.x, z: l.z, r: Math.max(l.w, l.d) / 2 + 3.4 }))];
   const arena = (x: number, z: number, w: number, d: number, district: PlanDistrict) => {
@@ -468,6 +471,8 @@ export function generate(spec: CitySpec): CityPlan {
     if (!best) break;
     best.ground = "plaza"; best.pattern = "plaza"; arena(best.x, best.z, best.w - 0.3, best.d - 0.3, best.district);
   }
+  // The airline came later still: after the stadiums, so that everything that was there stays where it was.
+  used.push(...arenas); settle("air", ["residential", "university", "business", "shopping", "old_town"], 1.6); used.length = 0;
   const ground = [...areas].sort((a, b) => a.lift - b.lift);
   return {
     city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts,

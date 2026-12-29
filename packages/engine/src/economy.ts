@@ -1,5 +1,6 @@
 import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
+import { airGuests } from "./airdata";
 import type { CityId, EconomyPhase, EconomyState, GameState, NewsItem, RateArea, SegmentId } from "./types";
 
 /** Which central bank sets the rate in each country. */
@@ -64,7 +65,11 @@ export function gapOf(state: Pick<GameState, "economy">, city: CityId): number {
 }
 
 /** Café demand multiplier for a customer group: ±~7% per unit of output gap. */
-export function economyDemand(state: Pick<GameState, "economy">, city: CityId, s: SegmentId): number {
+export function economyDemand(state: Pick<GameState, "economy" | "air">, city: CityId, s: SegmentId): number {
+  return plainDemand(state, city, s) * (s === "tourists" ? airGuests(state, city) : 1);
+}
+/** Without the visitors your own planes bring: for the planes themselves. */
+export function plainDemand(state: Pick<GameState, "economy">, city: CityId, s: SegmentId): number {
   return 1 + 0.07 * gapOf(state, city) * SEGMENT_CYCLICALITY[s];
 }
 

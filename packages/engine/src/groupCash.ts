@@ -11,6 +11,7 @@ import { packageTotal } from "./brokers";
 import { fundSister } from "./sisters";
 import { storeCo } from "./stores";
 import { sportCo } from "./clubs";
+import { airCo } from "./air";
 import { buyoutPrice } from "./ownership";
 import { launchQuote } from "./funds";
 import { buyBackQuote, buyRestQuote } from "./ipo";
@@ -22,7 +23,7 @@ import { buyBackQuote, buyRestQuote } from "./ipo";
  * Pages must use `groupMoney`, never the cash of one company, to say what is affordable.
  */
 /** What must be on the balance to start a company. It stays yours: the new company pays from the same balance. */
-export const START_NEED: Record<GroupSector, Cents> = { dining: 250_000_00, property: 1_000_000_00, hotels: 5_000_000_00, ai: 20_000_000_00, stores: 4_000_000_00, sports: 20_000_000_00 };
+export const START_NEED: Record<GroupSector, Cents> = { dining: 250_000_00, property: 1_000_000_00, hotels: 5_000_000_00, ai: 20_000_000_00, stores: 4_000_000_00, sports: 20_000_000_00, air: 150_000_000_00 };
 
 type Sub = { id: string; fund: (s: GameState, amount: Cents) => string | null };
 
@@ -33,6 +34,7 @@ const subs = (s: GameState): Sub[] => [
   s.ai && { id: s.ai.companyId, fund: fundAi },
   s.storeGroup && { id: s.storeGroup.companyId, fund: (x: GameState, amount: Cents) => fundSister(x, storeCo(x), amount) },
   s.sportGroup && { id: s.sportGroup.companyId, fund: (x: GameState, amount: Cents) => fundSister(x, sportCo(x), amount) },
+  s.air && { id: s.air.companyId, fund: (x: GameState, amount: Cents) => fundSister(x, airCo(x), amount) },
 ].filter(Boolean) as Sub[];
 
 const spare = (e: Entity | undefined) => (e && !e.bankrupt ? Math.max(0, e.ledger.cash) : 0);
@@ -131,6 +133,7 @@ export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): 
 type Unpaid =
   | "acceptInvestment" | "answerRival" | "rivalMove" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyPackage" | "buyRest" | "cancelTraining"
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "extendMonument" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
+  | "foundAir" | "sellPlanes" | "closeRoute" | "fireAirBoss" | "leaveAuction" | "setAirport" | "sellAirport" | "fixFuel"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "setClub" | "setSports" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
   | "launchFund" | "pickPerk" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "closeShow" | "setAvatar" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
   | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setLabel" | "dropService" | "closeRegion" | "setStorePlan" | "fireCeo" | "stopLabel" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
@@ -149,6 +152,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "buildDatacenter": case "swapChips": case "clearChips": case "buildPark": case "designChip": case "startApp": case "answerLab": case "answerRace": return s.ai?.companyId;
     case "answerShow": return s.shows?.open?.kind === "call" ? s.shows.open.call.companyId : s.shows?.open?.kind === "ribbon" ? s.shows.open.r.companyId : undefined;
     case "buyClub": case "buildClub": case "signPlayer": case "returnPlayer": case "hireChair": return s.sportGroup?.companyId;
+    case "openRoute": case "setRoute": case "setAir": case "hireAirBoss": case "answerAir": case "bidAirport": case "buildTerminal": case "openAirShops": return s.air?.companyId;
     case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": case "startLabel": case "setFormula": case "openLabel": case "askCity": case "hireCeo": case "answerLabel": case "convertChain": case "answerStores": case "addService": case "openRegion": case "openOut": return s.storeGroup?.companyId;
     case "hireCare": case "fireCare": return (d.of === "hotels" ? s.hotelGroup : s.property)?.companyId;
     default: d.type satisfies Unpaid; return undefined;

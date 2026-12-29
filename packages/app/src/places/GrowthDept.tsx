@@ -82,7 +82,7 @@ function Plan({ p }: { p: Proposal }) {
       case "chain": return p.chainId ? { kind: "chain", chainId: p.chainId } : null;
       case "upgrade": return p.upgrades?.length === 1 ? { kind: "shop", shopId: p.upgrades[0]!.shopId } : null;
       case "city": return { kind: "agency" };
-      case "found": return { kind: p.sector === "dining" ? "dining" : p.sector === "property" ? "property" : p.sector === "hotels" ? "hotels" : p.sector === "stores" ? "stores" : p.sector === "sports" ? "sports" : "ai" };
+      case "found": return { kind: p.sector === "dining" ? "dining" : p.sector === "property" ? "property" : p.sector === "hotels" ? "hotels" : p.sector === "stores" ? "stores" : p.sector === "sports" ? "sports" : p.sector === "air" ? "air" : "ai" };
     }
   })();
   const first = p.upgrades?.[0] && game.shops[p.upgrades[0].shopId];

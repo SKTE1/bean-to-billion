@@ -1,5 +1,5 @@
 import type { MapObject } from "@b2b/city";
-import { perksNow, labMoment, storeMoment, labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
+import { airMoment, auctionOpen, perksNow, labMoment, storeMoment, labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -125,6 +125,7 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
   if (seat) site("property", { icon: "property", own: !!game.property || undefined, badge: bids("property") || undefined, name: game.property ? "Properties" : "Property", place: { kind: "property" } });
   if (seat) site("hotels", { icon: "hotel", own: !!game.hotelGroup || undefined, badge: bids("hotels") || undefined, name: game.hotelGroup ? "Hotel group" : "Hotels", place: { kind: "hotels" } });
   if (seat) site("sports", { icon: "trophy", own: !!game.sportGroup || undefined, badge: bids("sports") || undefined, name: "Sports", place: { kind: "sports" } });
+  if (seat) site("air", { icon: "plane", own: !!game.air || undefined, badge: bids("air") + (airMoment(game) ? 1 : 0) + (auctionOpen(game) ? 1 : 0) || undefined, name: game.air ? "Airline" : "Fly", place: { kind: "air" } });
   if (seat) site("stores", { icon: "cart", own: !!game.storeGroup || undefined, badge: bids("stores") + labels(game).filter((l) => l.ask).length + (storeMoment(game) ? 1 : 0) || undefined, name: "Stores", place: { kind: "stores" } });
   if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (labMoment(game) ? 1 : 0) + (perksNow(game).free ? 1 : 0) : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
   if (seat) site("law", { icon: "law", badge: suitsToAnswer(game).length + casesToAnswer(game).length || undefined, name: "Law", place: { kind: "law" } });
@@ -176,6 +177,7 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "property": return site("property", hq);
     case "hotels": return site("hotels", hq);
     case "stores": case "region": case "label": case "newLabel": return site("stores", hq);
+    case "air": case "airRoute": case "newRoute": case "airport": return site("air", hq);
     case "sports": return place.at ? { key: `arena:${place.at.sport}`, city: place.at.city, at: { lot: stadiumOf(place.at.city, place.at.sport)! } } : site("sports", hq);
     case "club": { const c = game.clubs?.[place.clubId]; return lot(c?.since === undefined ? `arena:${c?.sport}` : c.id, c) ?? site("sports", hq); }
     case "chain": return lot(place.chainId, game.chains?.[place.chainId]?.since !== undefined ? game.chains[place.chainId] : undefined) ?? site("stores", hq);

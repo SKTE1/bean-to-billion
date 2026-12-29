@@ -10,7 +10,7 @@ import { Head, plural, usdShort } from "./parts";
 
 /** The same colours as in your net worth. */
 const LOOK: Record<DebtKind, { label: string; icon: string; id: string; one: string }> = {
-  ...(Object.fromEntries((["ai", "dining", "property", "hotels", "stores", "sports"] as const).map((k) => [k, { ...WORTH[k], id: k, one: "loan" }])) as Record<"ai" | "dining" | "property" | "hotels" | "stores" | "sports", { label: string; icon: string; id: string; one: string }>),
+  ...(Object.fromEntries((["ai", "dining", "property", "hotels", "stores", "sports", "air"] as const).map((k) => [k, { ...WORTH[k], id: k, one: "loan" }])) as Record<"ai" | "dining" | "property" | "hotels" | "stores" | "sports" | "air", { label: string; icon: string; id: string; one: string }>),
   monuments: { label: "Monuments", icon: "monument", id: "group", one: "payment plan" },
   company: { label: "Loans of your company", icon: "money", id: "coffee", one: "loan" },
   credit: { label: "Credit line", icon: "wallet", id: "shares", one: "credit line" },

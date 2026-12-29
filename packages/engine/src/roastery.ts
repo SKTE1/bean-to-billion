@@ -26,6 +26,7 @@ export const ROAST_SIZE: (Level & { kg: number; /** Energy, bags and work per ki
   { name: "Coffee factory", cost: 2_000_000, week: 18_000, kg: 25_000, perKg: 0.72 },
   { name: "Two factories", cost: 2_600_000, week: 22_000, kg: 40_000, perKg: 0.62 },
   { name: "Coffee campus", cost: 6_500_000, week: 34_000, kg: 75_000, perKg: 0.54 },
+  { name: "Third factory", cost: 15_000_000, week: 58_000, kg: 120_000, perKg: 0.5 },
 ];
 /** From this size on there are two factories. */
 export const SECOND_FACTORY = 6;

@@ -7,6 +7,7 @@ import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES } from "./data/districts";
 import { seasonFactor } from "./shop";
 import { economyDemand } from "./economy";
+import { airGuests } from "./airdata";
 import { isHotelLand } from "./market";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
@@ -348,7 +349,7 @@ export function hotelDemand(s: GameState, districtId: string, stars: HotelStars,
   const city = CITIES[d.city];
   const mix = DISTRICT_TEMPLATES[d.kind].segmentMix;
   const season = seasonFactor(city, week, "tourists");
-  const leisure = (mix.tourists * 1.6 + mix.snobs * (stars >= 4 ? 0.9 : 0.3) + mix.families * 0.25) * (0.55 + 0.75 * city.tourism) * season;
+  const leisure = (mix.tourists * 1.6 + mix.snobs * (stars >= 4 ? 0.9 : 0.3) + mix.families * 0.25) * (0.55 + 0.75 * city.tourism) * season * airGuests(s, d.city);
   const business = (mix.office * 1.25 + mix.snobs * 0.2) * clamp(economyDemand(s, d.city, "office"), 0.75, 1.2) * (0.7 + 0.5 * city.purchasingPower);
   const own = hotels(s).filter((h) => h.id !== exclude && !h.bought && h.city === d.city && (h.status === "open" || h.status === "building")).reduce((a, h) => a + h.rooms * (h.districtId === districtId ? 1 : 0.25), 0);
   const room = 900 * city.sizeFactor;
