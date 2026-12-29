@@ -16,7 +16,7 @@ function ticks(lo: number, hi: number): number[] {
  * Line chart that fills the width of its card. `format` writes the values, `label` the x axis.
  * Slide a finger over it (or use the arrow keys) to read every point. `from` keeps a value in view, for example 0.
  */
-export function LineChart({ series, height = 140, format = (v) => String(v), label, from, room = 0 }: { series: Series[]; height?: number; format?: (v: number) => string; label?: (x: number) => string; from?: number; /** The axis covers at least this much, so that small changes look small. */ room?: number }) {
+export function LineChart({ series, height = 140, format = (v) => String(v), label, from, room = 0, band }: { series: Series[]; height?: number; format?: (v: number) => string; label?: (x: number) => string; from?: number; /** Weeks in which something was different: a soft patch behind the line. */ band?: [number, number]; /** The axis covers at least this much, so that small changes look small. */ room?: number }) {
   const [at, setAt] = useState<number | null>(null), id = useId();
   const all = series.flatMap((s) => s.points);
   if (all.length < 2) return null;
@@ -37,6 +37,7 @@ export function LineChart({ series, height = 140, format = (v) => String(v), lab
         onPointerDown={read} onPointerMove={(e) => { if (e.pointerType === "mouse" || e.buttons) read(e); }} onPointerLeave={() => setAt(null)} onPointerUp={(e) => { if (e.pointerType !== "mouse") setAt(null); }} onPointerCancel={() => setAt(null)}
         onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); } }} onBlur={() => setAt(null)}>
         {series.length === 1 && <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={series[0]!.color} stopOpacity=".24" /><stop offset="1" stopColor={series[0]!.color} stopOpacity=".03" /></linearGradient></defs>}
+        {band && band[1] > x0 && band[0] < x1 && <rect x={X(Math.max(x0, band[0]))} width={Math.max(3, X(Math.min(x1, band[1])) - X(Math.max(x0, band[0])))} y={TOP - 6} height={B - TOP + 6} rx={4} fill="var(--rose)" opacity=".16" />}
         {grid.map((v) => <g key={v}><line x1={L} x2={R} y1={Y(v)} y2={Y(v)} stroke="var(--line)" strokeWidth={v === from ? 1.6 : 1} /><text x={W - 2} y={Y(v) + 4} textAnchor="end" className="lc-t">{format(v)}</text></g>)}
         {series.length === 1 && <path d={`${path(series[0]!)}V${Y(base)}H${X(series[0]!.points[0]![0])}z`} fill={`url(#${id})`} />}
         {series.map((s) => <path key={s.name} d={path(s)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}

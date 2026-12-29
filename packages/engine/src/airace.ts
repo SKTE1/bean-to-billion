@@ -1,6 +1,6 @@
 import { perkOf } from "./aiperks";
 import { GPU_RENT_WEEK, aiCo, aiWeek, apiShare, bestModel, recentSales, researchCost, weeksToFinish, type AiState, type RivalLab } from "./ai";
-import { appSales } from "./aiapp";
+import { APP_FEE, appSales } from "./aiapp";
 import { isBuilding, kindOf } from "./aiwork";
 import { groupCovers, groupMoney } from "./groupCash";
 import { expense } from "./ledger";
@@ -91,7 +91,8 @@ export interface LabRace { kind: LabStyle; lab: string; week: number; until: num
 export const RACE_WEEKS = 4;
 /** Below this nobody bothers. */
 const FIGHT_SALES: Cents = 5_000_000_00, FIGHT_SHARE = 0.15, FIGHT_USERS = 3_000_000;
-const CHEAP_X = 1.9, CHEAP_WEEKS = 26, FREE_WEEKS = 8;
+const CHEAP_X = 1.9, CHEAP_WEEKS = 26;
+export const FREE_WEEKS = 8;
 /** What is left of the app's sales while you give it away for a while. */
 export const FREE_PART = 0.7;
 const worthAFight = (s: GameState, a: AiState) => recentSales(a) >= FIGHT_SALES && apiShare(s) >= FIGHT_SHARE;
@@ -131,7 +132,7 @@ const FIGHTS: Record<LabStyle, { can: (s: GameState, a: AiState, x?: LabRace) =>
   app: { can: (_s, a) => !!a.app && !a.app.ready && a.app.users >= FIGHT_USERS, show: (h) => {
     const { a, r } = h, p = a.app!, sales = appSales(p.users, p.price), cost = round(sales * 1.5);
     return { icon: "phone", title: `${r.name} gives its app away`, text: `Everything in it is free for everybody. ${p.name} has ${people(p.users)} people, and they look around.`, quiet: 2, options: [
-      { label: "Make yours free for a while", sub: `Nobody leaves. ${FREE_WEEKS} weeks with ${pct(1 - FREE_PART)} less from your app`, run: () => { p.free = h.s.week + FREE_WEEKS; h.say(`📱 ${p.name} is free for ${FREE_WEEKS} weeks.`, "neutral"); } },
+      { label: "Make yours free for a while", sub: `Nobody leaves. ${FREE_WEEKS} weeks with ${pct(1 - FREE_PART)} less: ${fmtM(round(sales * (1 - FREE_PART) * FREE_WEEKS * (1 - APP_FEE)))} in all`, run: () => { p.free = h.s.week + FREE_WEEKS; h.say(`📱 ${p.name} is free for ${FREE_WEEKS} weeks.`, "neutral"); } },
       { label: "Be everywhere", sub: "Adverts and gifts: only 1 in 20 leaves", cost, run: () => { pay(h, cost); p.users = Math.round(p.users * 0.95); } },
       { label: "Wait and see", sub: "3 in 10 people leave", run: () => { p.users = Math.round(p.users * 0.7); h.say(`📱 ${people(p.users * (3 / 7))} people leave ${p.name} for ${r.name}.`, "bad"); } }] };
   } },

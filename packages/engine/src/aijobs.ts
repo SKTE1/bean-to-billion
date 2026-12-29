@@ -1,5 +1,6 @@
 import { aiMarket, aiWeek, apiShare, bestModel, chipNeed, servingGpus, type AiState } from "./ai";
 import { appAhead, appCap, appReach, appRoom, appSales, peoplePerChip } from "./aiapp";
+import { PRO_IDS, proAhead, proLoad } from "./aipro";
 import { cents, type Cents } from "./money";
 import type { GameState, NewsItem, Story } from "./types";
 
@@ -66,10 +67,10 @@ export function openJobs(s: GameState, a: AiState, name: string, say: Say): void
 export function appShort(s: GameState): number {
   const p = s.ai?.app, m = s.ai && bestModel(s);
   if (!p || p.ready || !m) return 0;
-  const each = peoplePerChip(m), cap = appCap(s), can = cap * each, short = Math.ceil((appReach(s, p.price, p.push) - can) / each / 100) * 100;
+  const each = peoplePerChip(m), cap = appCap(s), can = Math.max(0, cap * each - proLoad(p)), short = Math.ceil((appReach(s, p.price, p.push) - can) / each / 100) * 100;
   return short > cap * 0.1 && p.users > can * 0.8 ? short : 0;
 }
-export interface SellMore { id: "chips" | "app" | "appChips" | "job" | "model"; /** What it could bring a week, on top of now. */ gain: Cents; job?: AiJob; /** Chips it takes. */ chips?: number }
+export interface SellMore { id: "chips" | "app" | "appChips" | "pro" | "job" | "model"; /** What it could bring a week, on top of now. */ gain: Cents; job?: AiJob; /** Chips it takes. */ chips?: number }
 /** What would bring the lab more sales now, the most first. */
 export function waysToSell(s: GameState): SellMore[] {
   const a = s.ai, m = a && bestModel(s);
@@ -79,6 +80,7 @@ export function waysToSell(s: GameState): SellMore[] {
   if (!p && room >= 500) { const chips = Math.round((room * 0.6) / 100) * 100, x = appAhead(s, chips, "fair", "big"); if (x.left > 0) out.push({ id: "app", gain: x.sales, chips }); }
   const short = p ? appShort(s) : 0, chips = Math.min(short, 25_000);
   if (p && short) out.push({ id: "appChips", gain: appSales(chips * peoplePerChip(m), p.price), chips });
+  if (p && !p.ready && !p.pro) out.push({ id: "pro", gain: Math.max(...PRO_IDS.map((x) => proAhead(s, x).left)) });
   if (j) out.push({ id: "job", job: j, gain: Math.round(j.world * jobShare(a, j, j.need + 1, a.apiPrice, 6)) });
   // Three points more: a bigger part of what your AI does already.
   const done = (score: number) => aiMarket(s) * apiShare(s, score) + jobsNow(s, score).reduce((x, y) => x + (y.job.need <= m.score ? y.demand : 0), 0);

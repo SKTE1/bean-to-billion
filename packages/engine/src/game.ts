@@ -784,7 +784,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "swapChips": { const err = swapChips(state, d.city, d.gpus, d.own, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "buildPark": { const err = buildPark(state, d.city, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "designChip": { const err = designChip(state, d.name, d.aim, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
-    case "startApp": case "setApp": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "startApp": case "setApp": case "setPro": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerRival": case "rivalMove": { const err = applyMogul(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "pickPerk": { const err = pickPerk(state, d.perk); if (err) warn(err); return; }
     case "answerRace": { const err = answerRace(state, d.pick, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
