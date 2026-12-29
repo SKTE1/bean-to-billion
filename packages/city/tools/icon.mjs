@@ -5,7 +5,7 @@
 import { createServer } from "vite";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { lock } from "./lock.mjs";
 
@@ -14,9 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url)), k = process.argv.indexOf("
 mkdirSync(out, { recursive: true });
 /** The phone cuts the corners off, so the picture fills the square. `maskable` may be cut to a circle: everything a bit smaller. */
 const FULL = { span: 3.52, y: 1.1, x: 0.07, sky: ["#5fbfe0", "#d3f0f2"] }, ROUND = { ...FULL, span: 4.35 };
-const FILES = [["app-icon-180.png", 180, FULL], ["app-icon-192.png", 192, FULL], ["app-icon-512.png", 512, FULL], ["app-icon-maskable-512.png", 512, ROUND], ["app-icon-64.png", 64, FULL],
-  // The iPhone app (ios/) has one big picture; the phone makes the small ones itself.
-  [relative(out, resolve(here, "../../../ios/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png")), 1024, FULL]];
+const FILES = [["app-icon-180.png", 180, FULL], ["app-icon-192.png", 192, FULL], ["app-icon-512.png", 512, FULL], ["app-icon-maskable-512.png", 512, ROUND], ["app-icon-64.png", 64, FULL]];
 const release = await lock("render", 3);
 const server = await createServer({ root: here, configFile: false, logLevel: "error", server: { port: 0, host: "127.0.0.1", hmr: false, fs: { allow: [resolve(here, "../../..")] } }, cacheDir: resolve(here, "../node_modules/.vite-icon") });
 await server.listen();

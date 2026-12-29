@@ -5,7 +5,3 @@ dev-dist/
 .DS_Store
 .env*
 coverage/
-ios/*.xcodeproj
-ios/App/Info.plist
-ios/build*/
-ios/out/

@@ -23,7 +23,6 @@ npm run build
 - `packages/plan` — city plans: water, streets, districts, lots and monuments of the ten cities.
 - `packages/city` — the 3D city (three.js): models, façades, light, renderer. See [docs/CITY_AND_UI_GUIDE.md](docs/CITY_AND_UI_GUIDE.md).
 - `packages/art` — hand-made isometric SVG components + palette.
-- `ios` — thin iPhone app around the website (trial), built by GitHub. See [ios/README.md](ios/README.md).
 - `tools/sim-cli` — headless balancing runs (from M1).
 
 ## Install on iPhone
