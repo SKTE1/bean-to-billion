@@ -4,9 +4,8 @@ import { Icon } from "../ui/Icon";
 import { anyAvatar, avatarFor, Portrait, SWATCH } from "../ui/Portrait";
 import "../css/avatar.css";
 
-/** In version 0.62 a running game can change it too, because it was no choice before. From the next version on only a game without a chosen face can. */
-const ANYTIME = true;
-export const canChangeFace = (g: GameState): boolean => ANYTIME || !g.avatar;
+/** You choose your face when a game starts. Who never did, because their game is older than the choice, still gets one. */
+export const canChangeFace = (g: GameState): boolean => !g.avatar;
 
 const TABS: { id: string; label: string; icon: string; pics?: keyof Avatar; swatch?: "skin" | "tone" | "color" | "back" }[] = [
   { id: "hair", label: "Hair", icon: "scissors", pics: "hair", swatch: "tone" }, { id: "face", label: "Face", icon: "smile", swatch: "skin", pics: "glasses" }, { id: "beard", label: "Beard", icon: "person", pics: "beard" },

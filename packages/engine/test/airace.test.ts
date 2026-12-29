@@ -99,4 +99,20 @@ describe("The race of the AI labs", () => {
     expect(Math.abs(sum(after))).toBe(0);
     expect(act(after, { type: "setAi", patch: { extra: "none" } }).state.ai!.extra).toBeUndefined();
   });
+
+  /** Every company has spent all it had, just before the week ends. */
+  const broke = (s: GameState): GameState => { s = structuredClone(s); for (const e of Object.values(s.entities)) if (e.kind === "company" && e.ledger.cash > 0) post(e, [["fixed_assets", e.ledger.cash], ["cash", -e.ledger.cash]]); return s; };
+  it("research outside the lab goes on when you spent all your money: the sales of the week pay for it", () => {
+    const s = act(weeks(lab(4, 60_000), 6), { type: "setAi", patch: { extra: "most" } }).state, was = s.ai!.researchPoints, after = weeks(broke(s), 1);
+    expect(after.ai!.extra).toBe("most"); expect(after.ai!.extraMissed).toBeUndefined();
+    expect(after.ai!.researchPoints - was).toBeCloseTo(ownIdeas(s.ai!) * 2, 4);
+  });
+  it("without any money it waits a week, says so once, and goes on by itself", () => {
+    const s = act(weeks(lab(), 6), { type: "setAi", patch: { extra: "most" } }).state, poor = broke(s);
+    // No model, so nobody buys anything.
+    const models = poor.ai!.models; poor.ai!.models = []; poor.ai!.deals = []; const one = resolveWeek(poor, []);
+    expect(one.state.ai!.extra).toBe("most"); expect(one.state.ai!.extraMissed).toBe(poor.week); expect(one.report.news.filter((n) => n.text.includes("research outside"))).toHaveLength(1);
+    const rich = structuredClone(one.state); rich.ai!.models = models; post(rich.entities[rich.mainCompanyId]!, [["cash", 5_000_000_000_00], ["fixed_assets", -5_000_000_000_00]]);
+    const two = resolveWeek(rich, []).state; expect(two.ai!.extraMissed).toBe(poor.week); expect(two.ai!.researchPoints - rich.ai!.researchPoints).toBeCloseTo(ownIdeas(rich.ai!) * 2, 4);
+  });
 });

@@ -7,6 +7,7 @@ import { CITIES } from "./data/cities";
 import { APP_WORTH, appChips, runApp, type AiApp } from "./aiapp";
 import { busyPeople, chipsOf, runWork, type WorkBuild, type WorkKind, type WorkPrice, wary } from "./aiwork";
 import { moodFactor, runLabAsks, type AiAsk, type AiAskKind, type AiMood } from "./aiasks";
+import { perkOf, type PerkId } from "./aiperks";
 import { extraCost, extraFactor, payExtra, runRace, runRivals, type ExtraResearch, type LabRace, type LabStyle } from "./airace";
 import { appShort, jobsNow, openJobs, type AiJobId } from "./aijobs";
 import { chipBill, chipChoice, chipMark, chipsMoved, extraWear, gridFull, hallBill, hallCost, nearbyFactor, runChipShop, sellChips, sparePay, workDone, workOf, type ChipShop, type LabWork, type OwnChip } from "./aichips";
@@ -76,7 +77,8 @@ export interface AiState {
   /** What comes up at the contracts (aiasks.ts), what people think of the lab, and researchers who work at a client. */
   ask?: AiAsk; nextAsk?: number; lastAsks?: AiAskKind[]; moods?: AiMood[]; lent?: { n: number; until: number }[];
   /** The race with the other labs (airace.ts): what one of them does to you now, and money for research outside the lab. */
-  race?: LabRace; nextRace?: number; lastRace?: LabStyle; extra?: ExtraResearch;
+  race?: LabRace; nextRace?: number; lastRace?: LabStyle; extra?: ExtraResearch; /** The last week in which there was no money for it. */ extraMissed?: number;
+  /** What your AI does for the rest of the group (aiperks.ts): the levels, and the numbers of last week they work on. */ perks?: Partial<Record<PerkId, number>>; perkBase?: Partial<Record<PerkId, Cents>>;
 }
 
 export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPrice" | "focus" | "license" | "chiefTeam" | "chiefChips" | "sublet" | "chiefSigns">> & { extra?: ExtraResearch | "none" };
@@ -359,7 +361,7 @@ export function fireResearcher(s: GameState, id: string | "scientist"): string |
 export const ownIdeas = (a: AiState) =>
   a.researchers.reduce((x, r) => x + r.skill * (r.specialty === a.focus ? 1.3 : 1), 0) * (1 - busyPeople(a) / Math.max(1, a.researchers.length)) + (a.scientist ? a.scientist.skill * CHIEF_IDEAS : 0);
 /** All ideas of a week, with those from outside. */
-export const researchPerWeek = (a: AiState) => ownIdeas(a) * extraFactor(a);
+export const researchPerWeek = (a: AiState) => ownIdeas(a) * (extraFactor(a) + perkOf(a, "ideas"));
 export const researchCost = (a: AiState): Cents => a.researchers.reduce((x, r) => x + r.salaryWeek, 0) + (a.scientist?.salaryWeek ?? 0);
 
 // ───────────────────────── Compute ─────────────────────────
@@ -738,8 +740,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     if (dep > 0) { post(e, [["depreciation", dep], ["accum_depreciation", -dep]], pnl); d.depreciated += dep; wear += dep; }
   }
   // Research.
-  const outside = payExtra(s, a, e, pnl, say);
-  a.researchPoints += researchPerWeek(a);
+  a.researchPoints += ownIdeas(a) * (1 + perkOf(a, "ideas"));
   // Training.
   const tg = trainingGpus(a);
   if (a.training && tg > 0) {
@@ -757,6 +758,9 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     if (!a.history.at(-1)?.sublet) say(`🖥️ ${e.name} rents out ${sublet.toLocaleString("en-US")} chips that have nothing to do, until you need them.`, "good");
   }
   const { weekly: dealRev, once } = runWork(s, a, e, pnl, say), app = runApp(s, a, e, pnl, say), own = sellChips(s, e, pnl);
+  // Research outside the lab is paid from the sales of this week. Paid before them, it stopped whenever you had just spent your money.
+  const outside = payExtra(s, a, e, pnl, say);
+  if (outside) a.researchPoints += ownIdeas(a) * (extraFactor(a) - 1);
   runLabAsks(s, a, e, (t, tone, story) => say(t, tone ?? "neutral", story), pnl);
   runRace(s, a, e, (t, tone, story) => say(t, tone ?? "neutral", story), pnl);
   const profit = -Object.values(pnl).reduce((x, v) => x + (v ?? 0), 0);

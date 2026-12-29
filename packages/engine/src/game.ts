@@ -2,6 +2,7 @@ import { copyState } from "./copy";
 import { applyApp } from "./aiapp";
 import { answerDeal } from "./aiwork";
 import { answerLab } from "./aiasks";
+import { perkPays, pickPerk, runPerks, speedWorks } from "./aiperks";
 import { answerRace } from "./airace";
 import { applyClubs, ensureClubs, newClubs, withPlayOffs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
@@ -743,6 +744,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
     case "designChip": { const err = designChip(state, d.name, d.aim, !!d.bank, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "startApp": case "setApp": case "stopApp": { const err = applyApp(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerRival": case "rivalMove": { const err = applyMogul(state, d, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
+    case "pickPerk": { const err = pickPerk(state, d.perk); if (err) warn(err); return; }
     case "answerRace": { const err = answerRace(state, d.pick, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerLab": { const err = answerLab(state, d.pick, (t, tone, x) => news(t, tone, x)); if (err) warn(err); return; }
     case "answerDeal": { const err = answerDeal(state, d.dealId, d.accept, (t, tone, x) => news(t, tone, x), d.price); if (err) warn(err); return; }
@@ -1043,6 +1045,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     shopReports.push({ shopId: shop.id, name: shop.name, kpis: res.kpis });
   }
 
+  speedWorks(state);
   const diningPnl = runRestaurants(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const { pnl: propPnl, intraRent } = runProperties(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const hotelPnl = runHotels(state, rng.demand, (t, tone, x) => news(t, tone, x));
@@ -1055,6 +1058,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     ...(state.dining ? [{ e: state.entities[state.dining.companyId]!, pnl: diningPnl }] : []),
     ...(state.hotelGroup ? [{ e: state.entities[state.hotelGroup.companyId]!, pnl: hotelPnl }] : []),
   ].filter((x) => x.e), aiPnl);
+  runPerks(state, { cafes: weekPnl, dining: diningPnl, hotels: hotelPnl, property: propPnl, stores: storePnl, sports: sportPnl });
   const labWeek = state.ai?.history.at(-1); if (labWeek && aiLicense > 0) { labWeek.licenseRevenue = aiLicense; labWeek.profit += aiLicense; }
   tickBids(state, Rng.fromSeed(state.seed, `bids:${state.week}`), (t, tone, x) => news(t, tone, x));
   const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.storeGroup?.companyId ? storePnl : e.id === state.sportGroup?.companyId ? sportPnl : e.id === state.ai?.companyId ? aiPnl : {});
@@ -1080,7 +1084,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "company") continue;
     revalueInventory(state, e);
-    forAll(() => { serviceLoans(e, pnlFor(e)); serviceCreditLine(state, e, pnlFor(e)); });
+    forAll(() => { const pnl = pnlFor(e), was = pnl.interest ?? 0; serviceLoans(e, pnl); serviceCreditLine(state, e, pnl); perkPays(state, "bank", e, "interest", (pnl.interest ?? 0) - was, pnl); });
   }
   // Loan payments can empty one company while the others have money: no overdraft interest for that.
   settleGroup(state);

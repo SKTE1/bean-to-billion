@@ -1,3 +1,4 @@
+import { perkOf } from "./aiperks";
 import { contestBlocked, takenBack } from "./contest";
 import { Rng } from "./rng";
 import { cents, type Cents } from "./money";
@@ -150,7 +151,7 @@ function settle(c: Club, place: number): void { c.place = clamp(place, 1, teamsI
 /** What the chair and the academy add to the players. */
 const coaching = (skill: number, academy: number) => 4 * skill - 1 + 0.7 * academy;
 /** The team as it plays now: its players who are fit, and who leads the club. */
-export const strength = (s: GameState, c: Club): number => (c.squad ? teamLevel(s, c) + coaching(c.chair?.skill ?? 0, c.academy) : c.level);
+export const strength = (s: GameState, c: Club): number => (c.squad ? teamLevel(s, c) + coaching(c.chair?.skill ?? 0, c.academy) + perkOf(s.ai, "coach") : c.level);
 /** The same without new players who still have to learn, and with everybody fit. */
 const LATER = { week: 1e9 };
 const ideal = (c: Pick<Club, "squad" | "sport" | "shape">, squad: Player[]) => teamLevel(LATER, { ...c, squad });

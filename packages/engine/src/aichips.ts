@@ -1,6 +1,7 @@
 import { CHIP_LOAN_YEARS, buildBankBlocked, buildPay, siteDebts, siteLoan, type SiteWorks } from "./buildPay";
 import { loanPayment } from "./credit";
 import { GPU_OWN_COST, GPU_OWN_RUN, aiCo, bestModel, datacenterCost, datacenterWeeks, type AiState, type Datacenter } from "./ai";
+import { perkOf } from "./aiperks";
 import { CITIES } from "./data/cities";
 import { expense, post } from "./ledger";
 import { cents, type Cents } from "./money";
@@ -68,7 +69,7 @@ export const ownChip = (a: AiState, id?: string): OwnChip | undefined => (id ? a
 /** What stands in a hall. */
 export const chipIn = (a: AiState, d: Datacenter): ChipKind => (d.own ? ownChip(a, d.own) : undefined) ?? CHIPS[d.gen ?? 0]!;
 /** A hall counted in chips of the first kind. */
-export const workOf = (a: AiState, d: Datacenter): number => r100(d.gpus * chipIn(a, d).speed);
+export const workOf = (a: AiState, d: Datacenter): number => r100(d.gpus * chipIn(a, d).speed * (1 + perkOf(a, "chips")));
 /** Weeks until the next kind, or null after the last one; only a guess until it is announced. */
 export const nextKind = (s: GameState): { kind: ChipKind; weeks: number; sure: boolean } | null => { const x = chipShop(s), kind = CHIPS[x.gen + 1]; return kind ? { kind, weeks: Math.max(1, x.next - s.week), sure: x.next - s.week <= SOON } : null; };
 /** The chip you would buy: your own if you say so, and otherwise the newest in the shops. */
@@ -91,7 +92,7 @@ const usedIn = (a: AiState, city: CityId): number => Math.round(a.datacenters.re
 const parkFor = (city: CityId, used: number): number => Math.min(1, (POWER[city].room * (1 + PARK_ROOM)) / Math.max(1, used));
 const billPer = (a: AiState, city: CityId): number => GPU_OWN_RUN * (1 - POWER_PART + POWER_PART * POWER[city].price * (parkIn(a, city)?.status === "online" ? 1 - (1 - PARK_BILL) * parkFor(city, usedIn(a, city)) : 1));
 /** Power and care of a hall, a week. */
-export const hallBill = (a: AiState, d: Pick<Datacenter, "city" | "gpus">, kind: ChipKind): Cents => Math.round(d.gpus * kind.slot * billPer(a, d.city));
+export const hallBill = (a: AiState, d: Pick<Datacenter, "city" | "gpus">, kind: ChipKind): Cents => Math.round(d.gpus * kind.slot * billPer(a, d.city) * (1 - perkOf(a, "power")));
 /** Power and care of everything that runs. */
 export const chipBill = (a: AiState): Cents => a.datacenters.reduce((x, d) => x + (d.status === "online" ? hallBill(a, d, chipIn(a, d)) : 0), 0);
 export function campus(s: GameState, city: CityId): Campus {

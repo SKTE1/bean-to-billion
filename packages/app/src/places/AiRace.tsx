@@ -37,6 +37,7 @@ export function ResearchCard() {
   return (
     <div className="card"><Head icon="bulb" tone="violet">Research outside your lab</Head>
       <Picks cols={4} value={now ?? "none"} onPick={set} options={[{ id: "none", label: "None", sub: "$0" }, ...EXTRA_IDS.map((id) => ({ id, label: EXTRA[id].label, sub: usdShort(extraCost(a, id)) }))]} />
+      {now && a.extraMissed === game.week - 1 && <p className="small neg">Not paid last week: there was no money left. It goes on as soon as there is.</p>}
       {now ? <Facts rows={[["Costs", `${usdShort(extraCost(a))} a week`], ["Ideas a week", `${Math.round(own)} + ${Math.round(researchPerWeek(a) - own)}`, "pos"], ["Steps of your models", `${pct(Math.sqrt(1 + EXTRA[now].x) - 1)} bigger`, "pos"]]} />
         : <p className="tiny muted">Universities and small labs work for you. More ideas, so every new model is a bigger step. The price goes with your sales.</p>}
     </div>

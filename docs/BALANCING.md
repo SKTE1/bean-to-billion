@@ -481,3 +481,20 @@ Two saves of big groups, 40 weeks, four seeds each, with this version and with 0
 - One big jump instead of small steps wins a cold or sly rival a bit more often (92%), for a bit more money. Against a proud one it does not help.
 - A first version let the cold one stop in time, always: then you won every bidding.
 - With somebody who does not like it with you, everything is 3 to 16 points lower.
+
+## v0.63.0: what the AI does for the group
+
+"Profit" is that of all companies together before interest and tax, a week, over the last half year of 60 to 90 weeks. The same seed with and without choices.
+
+| Group | Seed | Nothing chosen | Always what brings the most money |
+|---|---|---|---|
+| Very big (score about 170, 14 to 16 choices) | 7 | $422M | $452M (+7%) |
+| | 11 | $751M | $778M (+4%) |
+| | 23 | $530M | $553M (+4%) |
+| Big (score about 131 to 138, 7 or 8 choices) | 7 | $114M | $126M (+11%) |
+| | 11 | $95M | $104M (+9%) |
+| | 23 | $99M | $107M (+8%) |
+
+- A bit of everything brings about half of that (seed 7: +4% and +5%).
+- One more level brings the very big group between $0.2M (cafés) and $4M (stores) a week. With the first numbers the app brought $5M and the cafés $0.06M, and that is no choice.
+- Not looked into: the new things to sell above a score of 175, and the choices without a price (ideas, secrets, court, rivals, the teams).
