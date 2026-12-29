@@ -12,7 +12,7 @@ export type Department = "desk" | "today" | "chain" | "csuite" | "growth" | "rnd
 export type Place =
   | { kind: "office"; dept: Department }
   | { kind: "shop"; shopId: string }
-  | { kind: "bank" }
+  | { kind: "bank"; tab?: "debts" }
   | { kind: "agency" }
   | { kind: "land" }
   | { kind: "plot"; plotId: string }

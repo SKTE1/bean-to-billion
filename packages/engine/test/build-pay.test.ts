@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CHIP_LOAN_YEARS, datacenterCost, datacenterWeeks, inboxItems, ownGpus, BUILD_SOLD_RATE, BUILD_STAKE, applyInstant, bankBuilds, bankBuildsPrice, bankCo, bankTakes, buildBankRoom, buildPay, designCost, hotelDesignCost, migrateState, moneyRows, newGame, post, resolveWeek, siteLoan, valuation,
+  billsAhead, bankTakesAll, emptyWith, groupMoney, worksPerWeek, ACCOUNTS, CHIP_LOAN_YEARS, datacenterCost, datacenterWeeks, inboxItems, ownGpus, BUILD_SOLD_RATE, BUILD_STAKE, applyInstant, bankBuilds, bankBuildsPrice, bankCo, bankTakes, buildBankRoom, buildPay, designCost, hotelDesignCost, migrateState, moneyRows, newGame, post, resolveWeek, siteLoan, valuation,
   type Building, type Design, type GameState, type Hotel, type HotelDesign,
 } from "../src/index";
 
@@ -188,5 +188,62 @@ describe("a datacenter is paid like every other new building", () => {
     expect(x.works).toMatchObject({ weeksLeft: 11, perWeek: 1_000_000_00, toPay: 11_000_000_00, later: 10_000_000_00 });
     expect(x).not.toHaveProperty("weeksLeft");
     expect(x).not.toHaveProperty("toPay");
+  });
+});
+
+describe("what you ordered and still have to pay", () => {
+  const lab = (cash?: number) => act(rich(cash), { type: "foundAi", name: "Lab" }).state;
+  it("lists every bill, for as long as it really runs, and warns before the balance is empty", () => {
+    let s = lab();
+    expect(billsAhead(s)).toMatchObject({ list: [], left: 0, empty: null });
+    for (let i = 0; i < 4; i++) s = act(s, { type: "buildDatacenter", city: "lisbon", gpus: 2000 }).state;
+    const b = billsAhead(s), works = s.ai!.datacenters.map((d) => d.works!);
+    expect(b.list).toHaveLength(4);
+    expect(b.left).toBe(works.reduce((a, w) => a + w.toPay + w.later!, 0));
+    expect(b.perWeek).toBe(worksPerWeek(s));
+    // Nothing comes in yet: with little left on the balance the desk says so, with a way to the page.
+    const co = s.entities[s.mainCompanyId]!, poor = structuredClone(s), take = groupMoney(s) - b.perWeek * 5;
+    post(poor.entities[co.id]!, [["cash", -take], ["equity_capital", take]]);
+    expect(billsAhead(poor).empty).not.toBeNull();
+    expect(inboxItems(poor).find((i) => i.id === "bills")).toMatchObject({ link: { kind: "bank", tab: "debts" } });
+    expect(inboxItems(s).some((i) => i.id === "bills")).toBe(b.empty !== null && b.empty < 26);
+    // Two weeks later exactly two payments are gone.
+    const later = billsAhead(run(s, 2));
+    expect(b.left - later.left).toBe(b.perWeek * 2);
+  });
+
+  it("says before you order whether you can carry it", () => {
+    const s = lab(100_000_000_00), have = groupMoney(s), none = emptyWith(s, 0, []);
+    expect(none === null || none > 50).toBe(true);
+    expect(emptyWith(s, 0, [{ perWeek: Math.round(have / 5), from: 0, weeks: 20 }])).toBeLessThanOrEqual(5);
+    // The same bill from week ten on gives ten weeks more.
+    const at = emptyWith(s, 0, [{ perWeek: Math.round(have / 5), from: 10, weeks: 20 }])!;
+    expect(at).toBeGreaterThanOrEqual(12); expect(at).toBeLessThanOrEqual(15);
+  });
+
+  it("lets the bank pay the rest of everything at once", () => {
+    let s = buyBank(lab(200_000_000_000_00));
+    for (let i = 0; i < 3; i++) s = act(s, { type: "buildDatacenter", city: "lisbon", gpus: 2000 }).state;
+    const before = billsAhead(s), all = bankTakesAll(s), had = groupMoney(s);
+    expect(all.ids).toHaveLength(3);
+    s = act(s, { type: "bankSite", siteId: "all" }).state;
+    expect(groupMoney(s)).toBe(had);
+    expect(s.ai!.datacenters.every((d) => d.works!.bank)).toBe(true);
+    const after = billsAhead(s);
+    expect(before.left - after.left).toBe(all.later);
+    expect(after.perWeek).toBeLessThan(before.perWeek);
+    expect(bankTakesAll(s).ids).toHaveLength(0);
+    // Asking again changes nothing.
+    expect(billsAhead(act(s, { type: "bankSite", siteId: "all" }).state).left).toBe(after.left);
+    books(s);
+  });
+
+  it("has its own line in your money of the week, and every line still adds up", () => {
+    let s = act(lab(200_000_000_000_00), { type: "foundAir", name: "Air" }).state;
+    s = act(s, { type: "buildDatacenter", city: "lisbon", gpus: 2000 }).state;
+    s = run(s, 2);
+    const w = s.money!.weeks.at(-1)!, rows = moneyRows(w), line = rows.find((r) => r.text === "The next part of all you are building");
+    expect(rows.reduce((a, r) => a + r.amount, 0)).toBe(w.end - w.start);
+    expect(line!.amount).toBeLessThanOrEqual(-worksPerWeek(s));
   });
 });

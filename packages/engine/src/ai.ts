@@ -89,6 +89,8 @@ export type AiPatch = Partial<Pick<AiState, "gpusRented" | "trainShare" | "apiPr
 
 export const AI_MIN_VALUE: Cents = 150_000_000_00;
 export const GPU_RENT_WEEK: Cents = 340_00; // a top GPU in the cloud, per week
+/** More chips than this nobody rents out. */
+export const MOST_RENTED = 100_000;
 export const GPU_OWN_COST: Cents = 38_000_00; // per GPU in your own datacenter: chips, network, building
 export const GPU_OWN_RUN: Cents = 55_00; // power, cooling and staff per GPU per week
 const OWN_DEPRECIATION_WEEKS = 4 * 52;
@@ -203,7 +205,7 @@ export function fundAi(s: GameState, amount: Cents): string | null {
 export function setAi(s: GameState, p: AiPatch): string | null {
   const a = s.ai;
   if (!a) return "Found an AI lab first.";
-  if (p.gpusRented !== undefined) a.gpusRented = clamp(Math.round(p.gpusRented / 100) * 100, 0, 100_000);
+  if (p.gpusRented !== undefined) a.gpusRented = clamp(Math.round(p.gpusRented / 100) * 100, 0, MOST_RENTED);
   if (p.trainShare !== undefined) a.trainShare = clamp(Math.round(p.trainShare * 100) / 100, 0, 1);
   if (p.apiPrice !== undefined) a.apiPrice = clamp(Math.round(p.apiPrice * 20) / 20, 0.4, 2.5);
   if (p.focus && FOCI[p.focus]) a.focus = p.focus;
@@ -550,7 +552,7 @@ function runChips(s: GameState, a: AiState, say: Say): void {
   // A very big run goes on your own chips if they manage it in a year: renting tens of thousands to be a bit sooner costs more than it brings.
   const alone = !!run && run.gpuWeeks > RUNS.frontier.gpuWeeks && free * OWN_RUN_WEEKS >= run.gpuWeeks;
   const training = run ? Math.min(Math.floor((alone ? free : room) / 100) * 100, up(run.gpuWeeks / FASTEST_RUN)) : 0, serving = Math.min(customers, most - training);
-  const from = a.gpusRented, to = clamp(up(Math.max(0, training + serving - own) + deals), 0, 100_000);
+  const from = a.gpusRented, to = clamp(up(Math.max(0, training + serving - own) + deals), 0, MOST_RENTED);
   if (to > from && !mayManagersSpend(s, (to - from) * GPU_RENT_WEEK * 12)) return;
   if (training) a.trainShare = Math.min(1, Math.ceil((training / Math.max(1, to + ownGpus(a) - dealGpus(a))) * 100) / 100);
   if (to === from) return;

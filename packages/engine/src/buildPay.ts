@@ -47,14 +47,14 @@ export function buildPay(s: GameState, total: Cents, weeks: number, bank = false
   return { bank, first, during, perWeek, later, rate: 0, backWeeks: Math.ceil(later / perWeek), backPerWeek: perWeek };
 }
 
-const sites = (s: GameState): Site[] => [
+export const buildSites = (s: GameState): Site[] => [
   ...[...Object.values(s.buildings ?? {}), ...Object.values(s.hotels ?? {})].map((x) => ({ id: x.id, name: x.name, status: x.status, buildCost: x.buildCost, works: x.works, years: BUILD_LOAN_YEARS })),
   ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, name: `${x.swap ? "New chips" : "Datacenter"} in ${CITIES[x.city].name}`, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
   ...(s.ai?.extras ?? []).map((x) => ({ id: x.id, name: x.name, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
 ];
 /** What the builders of all sites get in a week now. */
-export const worksPerWeek = (s: GameState): Cents => sites(s).reduce((a, x) => a + (rising(x)?.perWeek ?? 0), 0);
-export const siteOf = (s: GameState, id: string): Site | undefined => sites(s).find((x) => x.id === id);
+export const worksPerWeek = (s: GameState): Cents => buildSites(s).reduce((a, x) => a + (rising(x)?.perWeek ?? 0), 0);
+export const siteOf = (s: GameState, id: string): Site | undefined => buildSites(s).find((x) => x.id === id);
 const rising = (x: Site) => (x.status === "building" ? x.works ?? null : null);
 const siteLoans = (s: GameState): Loan[] => Object.values(s.entities).flatMap((e) => (e.kind === "company" ? e.loans.filter((l) => l.site) : []));
 
@@ -67,7 +67,7 @@ export function bankBuildsPrice(s: GameState): Cents {
 }
 /** What the bank still lends for buildings, less what it lent and promised already. */
 export function buildBankRoom(s: GameState): Cents {
-  const promised = sites(s).reduce((a, x) => a + (rising(x)?.bank ? x.works!.later ?? 0 : 0), 0);
+  const promised = buildSites(s).reduce((a, x) => a + (rising(x)?.bank ? x.works!.later ?? 0 : 0), 0);
   return Math.max(0, Math.round(valuation(s).equity * BUILD_BANK_MOST * bankOpen(s)) - promised - siteLoans(s).reduce((a, l) => a + (l.builder ? 0 : l.balance), 0));
 }
 export function buildBankBlocked(s: GameState, amount: Cents): string | null {
@@ -105,6 +105,14 @@ export function bankSite(s: GameState, siteId: string, say: (t: string, tone?: "
   }
   say(`🏦 ${bankCo(s)!.name} pays the last ${usd(offer.later)} of ${x.name}. You pay it back in ${x.years} years${w ? ", from the opening" : ""}.`, "good");
   return null;
+}
+
+/** Everything the bank would take over now, the biggest first, as long as it has room for it. */
+export function bankTakesAll(s: GameState): { ids: string[]; later: Cents; perWeek: Cents; backPerWeek: Cents; rate: number } {
+  const out = { ids: [] as string[], later: 0, perWeek: 0, backPerWeek: 0, rate: 0 }, room = buildBankRoom(s);
+  const offers = buildSites(s).flatMap((x) => { const o = bankTakes(s, x.id); return o ? [{ id: x.id, ...o }] : []; }).sort((a, b) => b.later - a.later);
+  for (const o of offers) if (!buildBankBlocked(s, o.later) && out.later + o.later <= room) { out.ids.push(o.id); out.later += o.later; out.perWeek += o.perWeek; out.backPerWeek += o.backPerWeek; out.rate = o.rate; }
+  return out;
 }
 
 /** The opening: what is left becomes a debt, to the bank or without interest to the builders. Returns a sentence for the news. */
@@ -149,7 +157,7 @@ export function watchSiteLoans(s: GameState, say: (t: string, tone: "good" | "ba
 
 /** What was already going up when builders became twice as fast: half the weeks left, the same amount a week. */
 export function speedUpWorks(s: GameState): void {
-  for (const x of sites(s)) {
+  for (const x of buildSites(s)) {
     const w = rising(x);
     if (!w || w.later !== undefined) continue;
     w.weeksLeft = Math.max(1, Math.ceil(w.weeksLeft / 2));
