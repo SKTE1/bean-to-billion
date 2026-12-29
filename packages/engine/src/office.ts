@@ -3,6 +3,7 @@ import { newTeam, teamCost } from "./teams";
 import { CITIES } from "./data/cities";
 import { STREET_NAMES } from "./data/districts";
 import { expense, post } from "./ledger";
+import { setHq } from "./owned";
 import type { Account, CityId, Department, Entity, GameState, OfficeState } from "./types";
 
 export const FLOOR_M2 = 150;
@@ -54,7 +55,7 @@ export function rentOfficeFloor(state: GameState, company: Entity, dept: Departm
     state.offices[city] = { city, address: `${10 + (state.seed % 80)} ${streets[0]}`, rentPerFloorWeek: officeFloorRent(state, city), floors: [] };
   }
   // Your first office becomes the head office.
-  if (first) state.hqCity = city;
+  if (first) setHq(state, city);
   post(company, [["deposits", deposit], ["cash", -deposit]]);
   state.offices[city]!.floors.push({ dept, since: state.week, team: newTeam(state, dept, city) });
   newsFn(`${DEPARTMENTS[dept].label} moved into a new office floor in ${CITIES[city].name}${first ? " — your head office" : ""}.`);
@@ -69,7 +70,7 @@ export function closeOfficeFloor(state: GameState, company: Entity, dept: Depart
   if (deposit > 0) post(company, [["cash", deposit], ["deposits", -deposit]]);
   if (o.floors.length === 0) {
     delete state.offices[city];
-    if (hqCity(state) === city) state.hqCity = officeCities(state)[0] ?? state.startCity;
+    if (hqCity(state) === city) setHq(state, officeCities(state)[0] ?? state.startCity);
   }
   return null;
 }
@@ -77,7 +78,7 @@ export function closeOfficeFloor(state: GameState, company: Entity, dept: Depart
 /** Make another city with an office your head office. */
 export function moveHq(state: GameState, city: CityId): string | null {
   if (!officeIn(state, city)) return "Rent an office floor in that city first.";
-  state.hqCity = city;
+  setHq(state, city);
   return null;
 }
 

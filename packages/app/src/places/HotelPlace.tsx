@@ -124,7 +124,7 @@ function Designer({ h }: { h: Hotel }) {
   const [stars, setStarsRaw] = useState<HotelStars>(best), [floors, setFloors] = useState(6), [suites, setSuites] = useState(0), [fac, setFac] = useState<FacilityId[]>([...STARS[best].expects]), [name, setName] = useState(h.name), [bankPays, setBank] = useState(false);
   const setStars = (st: HotelStars) => { setStarsRaw(st); setFac([...new Set([...fac.filter((x) => FACILITIES[x].minStars <= st), ...STARS[st].expects])]); };
   const facilities = fac.filter((x) => FACILITIES[x].minStars <= stars), design = { stars, floors, suitePct: suites / 100, facilities }, size = hotelDesignCost(h.city, h.landM2, design);
-  const own = ownDeal(game, size.total, size.weeks, HOUSE_USES), bank = bankPays && !buildBankBlocked(game, buildPay(game, own.cost, own.weeks, true).later), f = hotelForecast(game, h, design, bank), pay = buildPay(game, own.cost, own.weeks, bank);
+  const own = ownDeal(game, size.total, size.weeks, HOUSE_USES), bank = bankPays && !buildBankBlocked(game, buildPay(game, h.city, own.cost, own.weeks, true).later), f = hotelForecast(game, h, design, bank), pay = buildPay(game, h.city, own.cost, own.weeks, bank);
   const first = pay.first, missing = STARS[stars].expects.filter((x) => !facilities.includes(x)), index = CITIES[h.city].constructionIndex;
   return (
     <section className="stack">
@@ -151,7 +151,7 @@ function Designer({ h }: { h: Hotel }) {
       <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.facilities > 0 && ["Facilities", usdShort(f.facilities)], own.save > 0 && ["From your own factories", `−${usdShort(own.save)}`, "pos"], [<b key="t">To build</b>, usd0(own.cost)], ["Land, already paid", usdShort(h.landCost)], [<b key="a">All together</b>, usdShort(own.cost + h.landCost)], ["Takes", `${own.weeks} weeks`]]} />
         <label className="field">Name<input value={name} onChange={(ev) => setName(ev.target.value)} maxLength={40} /></label></div>
       <OwnLine deal={own} />
-      <PayPlan total={own.cost} weeks={own.weeks} bank={bank} onBank={setBank} />
+      <PayPlan city={h.city} total={own.cost} weeks={own.weeks} bank={bank} onBank={setBank} />
       {f.rooms < 10 && <div className="bank-warn"><Icon name="warning" size={18} /><span>Too small for a hotel: add floors.</span></div>}
       <button className="btn primary" disabled={f.rooms < 10 || groupMoney(game) < first} onClick={() => act({ type: "buildHotel", hotelId: h.id, name, stars, floors, suitePct: suites / 100, facilities, bank })}>
         Build it: {usdShort(first)} now<span className="btn-sub">{groupMoney(game) < first ? `You have only ${usdShort(groupMoney(game))}` : `Then ${usdShort(pay.perWeek)} a week from ${e.name}`}</span></button>

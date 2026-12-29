@@ -23,14 +23,14 @@ const run = (s: GameState, n: number) => { for (let i = 0; i < n; i++) { s = res
 
 describe("what a new building costs a week", () => {
   it("goes up twice as fast, for no more a week than before", () => {
-    const s = rich(), c = hotelDesignCost("new_york", 2500, { stars: 5, floors: 24, suitePct: 0.2, facilities: [] }), p = buildPay(s, c.total, c.weeks);
+    const s = rich(), c = hotelDesignCost("new_york", 2500, { stars: 5, floors: 24, suitePct: 0.2, facilities: [] }), p = buildPay(s, "new_york", c.total, c.weeks);
     expect(c.weeks).toBeLessThanOrEqual(75);
     expect(designCost("new_york", 1000, { ...DESIGN, tier: 3, floors: 20 }).weeks).toBeLessThanOrEqual(50);
     // Four fifths over twice the weeks: what it was when building took twice as long.
     expect(p.perWeek).toBe(Math.ceil((c.total - p.first) / (2 * c.weeks)));
     expect(p.first + p.during + p.later).toBe(c.total);
     expect(p).toMatchObject({ rate: 0, backPerWeek: p.perWeek });
-    const b = buildPay(s, c.total, c.weeks, true);
+    const b = buildPay(s, "new_york", c.total, c.weeks, true);
     expect(b.first + b.during + b.later).toBe(c.total);
     expect(b.later / c.total).toBeCloseTo(0.6, 3);
     expect(b.perWeek).toBeLessThan(p.perWeek * 0.55);

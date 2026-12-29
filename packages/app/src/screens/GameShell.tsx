@@ -35,7 +35,7 @@ import { CityMap } from "../map/CityMap";
 import { MonumentPlace } from "../places/MonumentPlace";
 import { RestylePlace } from "../places/RestylePlace";
 import { WeekReportSheet } from "../components/WeekReportSheet";
-import { Toast } from "../components/Toast";
+import { Toast, Unsaved } from "../components/Toast";
 import { CitySheet } from "../components/CitySheet";
 import { EventPopup } from "../components/EventPopup";
 import { SettingsSheet } from "../components/SettingsSheet";
@@ -117,6 +117,7 @@ export function GameShell() {
       <HowTo />
       {face && <AvatarEditor name={game.playerName || "You"} from={game.avatar} onClose={() => setFace(false)} onDone={(look) => { act({ type: "setAvatar", look }); setFace(false); }} />}
       <Toast />
+      <Unsaved />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { hqCity } from "@b2b/engine";
 import {
   MOST_RENTED, CHIPS, CHIP_AIMS, CHIP_LOAN_YEARS, CHIP_MARGIN, CHIP_PART, CITIES, DC_SIZES, GPU_RENT_WEEK, NEARBY, NEARBY_LEAST, NEARBY_PART, POWER, REGION, REGIONS, RUNS, SUBLET_WEEK, DESIGN_IDEAS, DESIGN_WEEKS,
   appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipCount, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, chipsOn, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, hallDeal, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteDebts, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
@@ -155,10 +156,10 @@ function KindPick({ own, onPick }: { own: boolean; onPick: (own: boolean) => voi
   </>;
 }
 /** How you pay, and the button. */
-function Pay({ cost, weeks, decision, children, off, sure }: { cost: number; weeks: number; decision: (bank: boolean) => Decision; children?: ReactNode; off?: boolean; /** Asks once more, with these words. */ sure?: string }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [wants, setBank] = useState(false), pay = (b: boolean) => buildPay(game, cost, weeks, b, CHIP_LOAN_YEARS), bank = wants && !buildBankBlocked(game, pay(true).later), first = pay(bank).first, [asked, ask] = useState(false);
+function Pay({ city, cost, weeks, decision, children, off, sure }: { city: CityId; cost: number; weeks: number; decision: (bank: boolean) => Decision; children?: ReactNode; off?: boolean; /** Asks once more, with these words. */ sure?: string }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [wants, setBank] = useState(false), pay = (b: boolean) => buildPay(game, city, cost, weeks, b, CHIP_LOAN_YEARS), bank = wants && !buildBankBlocked(game, pay(true).later), first = pay(bank).first, [asked, ask] = useState(false);
   useEffect(() => { ask(false); }, [cost, sure]);
-  return <><PayPlan total={cost} weeks={weeks} bank={bank} onBank={setBank} lend={CHIP_LOAN_YEARS} open="Once it runs" />
+  return <><PayPlan city={city} total={cost} weeks={weeks} bank={bank} onBank={setBank} lend={CHIP_LOAN_YEARS} open="Once it runs" />
     <button className={`btn ${asked ? "danger" : "primary"}`} disabled={off || groupMoney(game) < first} onClick={() => (sure && !asked ? ask(true) : act(decision(bank)))}>{sure && asked ? sure : children}: {usdShort(first)} now</button></>;
 }
 
@@ -181,7 +182,7 @@ function SwapPlan({ c }: { c: Campus }) {
         {q.debt > 0 && <p className="tiny muted">You keep paying {usdShort(q.debtPerWeek)} a week for that loan. It does not have to be paid off first.</p>}
         {hurts && <Item icon="warning" tone="accent" title={`${Math.round(gone * 100)}% of your customers can't be served`} sub={`They use ${short(chipCount(a, busy))} chips, and ${short(chipCount(a, missing))} are missing while these stand still${still ? `. ${still === 1 ? "One other city stands" : `${still} other cities stand`} still already` : ""}. Better: a smaller part, or one city at a time`} />}
         <OwnLine deal={q.own} />
-        <Pay cost={q.cost} weeks={q.weeks} sure={hurts ? "Do it anyway" : undefined} decision={(bank) => ({ type: "swapChips", city: c.city, gpus: q.chips, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Put them in</Pay></>}
+        <Pay city={c.city} cost={q.cost} weeks={q.weeks} sure={hurts ? "Do it anyway" : undefined} decision={(bank) => ({ type: "swapChips", city: c.city, gpus: q.chips, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Put them in</Pay></>}
     </div>
   );
 }
@@ -210,7 +211,7 @@ function AwayPlan({ c }: { c: Campus }) {
           <Item icon="check" tone="green" title="Nothing stands still" sub={`They work in ${CITIES[c.city].name} until the halls in ${CITIES[to!].name} are ready`} />
           {q.kind.speed < now.speed && <p className="tiny muted">The same work with {short(fresh)} new {now.name} chips costs {usdShort(hallCost(to!, fresh, now))} there, and takes less of the grid.</p>}
           <OwnLine deal={q.own} />
-          <Pay cost={q.cost} weeks={q.weeks} decision={(bank) => ({ type: "clearChips", city: c.city, gpus: q.chips, of: mark, to: to!, ...(bank ? { bank } : {}) })}>Move them</Pay>
+          <Pay city={to!} cost={q.cost} weeks={q.weeks} decision={(bank) => ({ type: "clearChips", city: c.city, gpus: q.chips, of: mark, to: to!, ...(bank ? { bank } : {}) })}>Move them</Pay>
         </>}
       </>}
       {owed.length > 0 && <p className="tiny muted">{short(owed.reduce((x, d) => x + d.gpus, 0))} chips can't go yet: pay off the loan on their halls first, below.</p>}
@@ -232,7 +233,7 @@ function HallPlan({ c }: { c: Campus }) {
         : u.app > 0 ? <Item icon="check" tone="green" title="Your app can use them" sub={a.app?.all ? "It is nearly full, and takes the new ones by itself" : "It is nearly full. Give it the new chips on the page Sales once they run"} />
         : bestModel(game) ? <Item icon="check" tone="green" title="Your customers need them all" sub={`Saves ${usdShort(rent - u.costs)} a week on renting`} /> : null}
       <OwnLine deal={deal} />
-      <Pay cost={cost} weeks={weeks} off={!fits.length} decision={(bank) => ({ type: "buildDatacenter", city: c.city, gpus, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Build it</Pay>
+      <Pay city={c.city} cost={cost} weeks={weeks} off={!fits.length} decision={(bank) => ({ type: "buildDatacenter", city: c.city, gpus, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Build it</Pay>
     </div>
   );
 }
@@ -247,7 +248,7 @@ function ParkPlan({ c }: { c: Campus }) {
         <div className="fact"><small>Saves now</small><b className="pos">{usdShort(p.saves)}</b><small>a week</small></div>
         <div className="fact"><small>When it is full</small><b>{usdShort(p.most)}</b><small>a week</small></div>
       </div>
-      <Pay cost={p.cost} weeks={p.weeks} decision={(bank) => ({ type: "buildPark", city: c.city, ...(bank ? { bank } : {}) })}>Build it</Pay>
+      <Pay city={c.city} cost={p.cost} weeks={p.weeks} decision={(bank) => ({ type: "buildPark", city: c.city, ...(bank ? { bank } : {}) })}>Build it</Pay>
     </div>
   );
 }
@@ -270,7 +271,7 @@ function Design({ back }: { back: () => void }) {
         <Facts rows={[[`Next to ${now.name}`, ahead.speed[0] > 1.015 ? `${pc(ahead.speed[0])} to ${pc(ahead.speed[1])} faster` : `${than(ahead.speed[0])} to ${than(ahead.speed[1])}`], ["Price for yourself", `${Math.round((1 - ahead.price) * 100)}% less`, "pos"], ["Selling it brings", `${usdShort(ahead.sales[0])} to ${usdShort(ahead.sales[1])} a week`], ["Ideas it takes", `${DESIGN_IDEAS} of your ${Math.floor(a.researchPoints)}`]]} />
         <p className="tiny muted">How good it gets depends on your Chief Scientist and some luck. The ideas are gone for your next model.</p>
         {!no && <><label className="ch-name"><small>Name</small><input value={name} maxLength={14} onChange={(e) => setName(e.target.value)} /></label>
-          <Pay cost={chipDesignCost(game)} weeks={DESIGN_WEEKS} off={!name.trim()} decision={(bank) => ({ type: "designChip", name, aim, ...(bank ? { bank } : {}) })}>Start</Pay></>}
+          <Pay city={hqCity(game)} cost={chipDesignCost(game)} weeks={DESIGN_WEEKS} off={!name.trim()} decision={(bank) => ({ type: "designChip", name, aim, ...(bank ? { bank } : {}) })}>Start</Pay></>}
       </div>}
     </section>
   );

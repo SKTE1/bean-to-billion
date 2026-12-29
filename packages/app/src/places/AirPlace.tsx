@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, worldPax, worldRank,
+  AIRLINES, BARREL, USUAL_OIL, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, worldPax, worldRank,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -68,7 +68,7 @@ export function AirPlace({ start }: { start?: AirTab }) {
 
 /** What fuel does now: in words, with a tone, and short. */
 export function fuelWord(s: GameState): [text: string, tone: string, short: string] {
-  const x = fuelNow(s), d = Math.round(Math.abs(x - 1) * 100);
+  const x = fuelNow(s) / USUAL_OIL, d = Math.round(Math.abs(x - 1) * 100);
   return [d < 3 ? "The usual price" : `${d}% ${x > 1 ? "dearer" : "cheaper"} than usual`, x > 1.25 ? "neg" : x > 1.08 ? "warn-text" : x < 0.97 ? "pos" : "", d < 3 ? "Fuel as usual" : `Fuel ${x > 1 ? "+" : "−"}${d}%`];
 }
 
@@ -154,13 +154,14 @@ function Ports({ a }: { a: AirState }) {
 const liked = (x: number): [string, string] => (x > 0.75 ? ["Loved", "pos"] : x > 0.58 ? ["Liked", "pos"] : x > 0.42 ? ["Known", "warn-text"] : ["Unknown", "neg"]);
 const crewSays = (x: number): [string, string] => (x > 0.7 ? ["Happy", "pos"] : x > 0.5 ? ["Fine", "warn-text"] : x > 0.35 ? ["Grumbling", "neg"] : ["Angry", "neg"]);
 function Company({ a }: { a: AirState }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [word, tone] = liked(a.name), [crew, ct] = crewSays(a.mood), moods = airMoods(game), refit = a.planes.length * 45_000_000, fixed = a.fixed && a.fixed.until > game.week ? a.fixed : undefined, [fw, ft] = fuelWord(game), past = a.fuelPast.slice(-52), flown = a.routes.length > 0, ahead = useMemo(() => (Object.keys(AIR_STYLES) as AirStyle[]).map((id) => (flown ? styleAhead(game, id) : 0)), [game, flown]), now = ahead[(Object.keys(AIR_STYLES) as AirStyle[]).indexOf(a.style)]!, ticket = ticketNow(a);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [word, tone] = liked(a.name), [crew, ct] = crewSays(a.mood), moods = airMoods(game), refit = a.planes.length * 45_000_000, fixed = a.fixed && a.fixed.until > game.week ? a.fixed : undefined, [fw, ft] = fuelWord(game), past = a.fuelPast.slice(-104), $b = (x: number) => `$${Math.round(x * BARREL)}`, flown = a.routes.length > 0, ahead = useMemo(() => (Object.keys(AIR_STYLES) as AirStyle[]).map((id) => (flown ? styleAhead(game, id) : 0)), [game, flown]), now = ahead[(Object.keys(AIR_STYLES) as AirStyle[]).indexOf(a.style)]!, ticket = ticketNow(a);
   return (
     <section className="stack">
       <div className="card"><Head icon="fire" tone="rose" end={<b className={ft}>{fw}</b>}>Fuel</Head>
-        {past.length > 8 && <LineChart height={104} series={[{ name: "Price of fuel", color: "var(--rose)", points: past.map((v, i) => [i - past.length + 1, v] as const) }]} format={(v) => `${Math.round(v * 100)}%`} label={(x) => (x === 0 ? "now" : `${-x} weeks ago`)} from={0.4} />}
-        {fixed ? <p className="small">You pay {Math.round(fixed.price * 100)}% of the usual price for {plural(fixed.until - game.week, "more week")}, whatever happens. The price of the day is {Math.round(a.fuel * 100)}%.</p>
-          : <><p className="small muted">A quarter of every ticket goes into the tanks. You can agree on a price for a year, so nothing surprises you. {fuelFix(game) > a.fuel ? "It is higher than today: the seller doesn't think this lasts." : "It is lower than today: the seller thinks fuel will get cheaper."}</p><button className="btn" onClick={() => act({ type: "fixFuel" })}>Fix it at {Math.round(fuelFix(game) * 100)}% of the usual price</button></>}
+        <p className="small">It follows the price of oil: <b>{$b(a.fuel)} a barrel</b> now, usual is about {$b(USUAL_OIL)}.{a.ownFuel && <> Yours comes from your own fields, 15% cheaper.</>}</p>
+        {past.length > 8 && <LineChart height={104} series={[{ name: "Price of a barrel", color: "var(--rose)", points: past.map((v, i) => [i - past.length + 1, v] as const) }]} format={$b} label={(x) => (x === 0 ? "now" : `${-x} weeks ago`)} from={0.32} />}
+        {fixed ? <p className="small">You pay {$b(fixed.price)} a barrel for {plural(fixed.until - game.week, "more week")}, whatever happens.</p>
+          : <><p className="small muted">A quarter of every ticket goes into the tanks. You can agree on a price for a year, so nothing surprises you. {fuelFix(game) > a.fuel ? "It is higher than today: the seller doesn't think this lasts." : "It is lower than today: the seller thinks fuel will get cheaper."}</p><button className="btn" onClick={() => act({ type: "fixFuel" })}>Agree on {$b(fuelFix(game))} for a year</button></>}
       </div>
       <div className="card"><Head icon="chair" tone="blue">Who you fly for</Head>
         <Picks<AirStyle> value={a.style} onPick={(style) => act({ type: "setAir", style })} options={(Object.keys(AIR_STYLES) as AirStyle[]).map((id, i) => ({ id, label: AIR_STYLES[id].label, sub: <span className="sp-aims"><i>{id === "normal" ? "Usual tickets" : `Tickets ${AIR_STYLES[id].fare > 1 ? "+" : "−"}${Math.round(Math.abs(AIR_STYLES[id].fare - 1) * 100)}%`}</i>{flown && <i className={id === a.style ? "muted" : goodBad(ahead[i]! - now)}>{id === a.style ? "as now" : signed(ahead[i]! - now)}</i>}</span>, icon: id === "budget" ? "coins" : id === "normal" ? "team" : "crown", tone: id === "budget" ? "green" as const : id === "normal" ? "blue" as const : "gold" as const }))} />

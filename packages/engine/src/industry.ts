@@ -121,7 +121,7 @@ export function applyIndustry(s: GameState, d: IndustryDecision, coValue: Cents,
     if (why) return why;
     if (!s.cities.includes(d.city)) return `First open ${CITIES[d.city].name}.`;
     if (factoryIn(s, d.city)) return `You have a factory in ${CITIES[d.city].name} already. It can grow.`;
-    const plan = factoryPlan(s, d.city, d.product)!, start = buildPay(s, plan.cost, plan.weeks, d.bank), no = d.bank ? buildBankBlocked(s, start.later) : null;
+    const plan = factoryPlan(s, d.city, d.product)!, start = buildPay(s, d.city, plan.cost, plan.weeks, d.bank), no = d.bank ? buildBankBlocked(s, start.later) : null;
     if (no) return no;
     if (groupMoney(s) < start.first) return `You need ${fmtM(start.first)} to start (a fifth of ${fmtM(plan.cost)}).`;
     const first = !s.industry;
@@ -182,7 +182,7 @@ export function applyIndustry(s: GameState, d: IndustryDecision, coValue: Cents,
 }
 export const sizeSite = (f: Factory, to: number): string => `${f.id}.${to}`;
 function startSize(s: GameState, a: IndustryState, e: Entity, f: Factory, plan: FactoryPlan, bank?: boolean): string | null {
-  const { first, during, perWeek, later } = buildPay(s, plan.cost, plan.weeks, bank), no = bank ? buildBankBlocked(s, later) : null;
+  const { first, during, perWeek, later } = buildPay(s, f.city, plan.cost, plan.weeks, bank), no = bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (!groupCovers(s, e, first)) return `You need ${fmtM(first)} to start (a fifth of ${fmtM(plan.cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);

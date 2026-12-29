@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AIRPORTS, AIR_STYLES, AIRLINES, CITIES, PLANES, PLANE_IDS, airCo, bestPrice, buildWeeks, flies, foeName, foeOn, fuelNow, groupMoney, hoursFor, kmBetween, leaseWeek, liveryOf, morePlanes, newRouteAhead, planePrice, planesFit, planesFor, planesOn, routeAhead, routeBlocked, routeCost, routeIdea, slotsFor, usedLeft, usualFare, isFlown,
+  AIRPORTS, USUAL_OIL, usualFuel, AIR_STYLES, AIRLINES, CITIES, PLANES, PLANE_IDS, airCo, bestPrice, buildWeeks, flies, foeName, foeOn, fuelNow, groupMoney, hoursFor, kmBetween, leaseWeek, liveryOf, morePlanes, newRouteAhead, planePrice, planesFit, planesFor, planesOn, routeAhead, routeBlocked, routeCost, routeIdea, slotsFor, usedLeft, usualFare, isFlown,
   type Cents, type CityId, type PlaneHow, type PlaneId, type RouteWeek,
 } from "@b2b/engine";
 import { OwnLine } from "./OwnParts";
@@ -76,7 +76,7 @@ export function AirRoutePlace({ routeId }: { routeId: string }) {
             <p className="tiny muted">{orderText(r.plane, how, buy!.get, buy!.have, buildWeeks(game, r.plane, buy!.get)).replace(/^./, (x) => x.toUpperCase())}.{how === "used" && " Second-hand planes drink more and wear out sooner."}</p>
             <button className="btn primary" disabled={!!why} onClick={() => { if (act({ type: "setRoute", routeId: r.id, n, how })) setHow("new"); }}>{why ?? `Add ${planeCount(more, r.plane)}${cost ? ` for ${usdShort(cost)}` : ""}`}</button></>}
           {more < 0 && <><p className="small">{planeCount(-more, r.plane)} will stand on the ground until you use or sell {more === -1 ? "it" : "them"}. The route then brings <b className={goodBad(then!.profit)}>{signed(then!.profit)}</b> a week.</p><button className="btn" onClick={() => act({ type: "setRoute", routeId: r.id, n })}>Take {-more} off this route</button></>}
-          {more === 0 && wise && <button className="btn small ghost" onClick={() => setN(all.length + wise.n)}>{planeCount(wise.n, r.plane)} more would bring {signed(wise.week)} a week{Math.abs(fuelNow(game) - 1) > 0.1 ? " with fuel as usual" : ""}</button>}
+          {more === 0 && wise && <button className="btn small ghost" onClick={() => setN(all.length + wise.n)}>{planeCount(wise.n, r.plane)} more would bring {signed(wise.week)} a week{Math.abs(fuelNow(game) / USUAL_OIL - 1) > 0.1 ? " with fuel as usual" : ""}</button>}
         </div>
         <div className="card"><Head icon="receipt" tone="blue" end={<small className="muted">{w && up ? "last week" : "expected"}</small>}>Where the money goes</Head><Spent w={w && up ? w : now} /></div>
         <Others foe={r.foe} x={r.foeX} war={r.war} known={r.known} />
@@ -106,7 +106,7 @@ export function NewRoutePlace({ a: from, b: to }: { a?: CityId; b?: CityId }) {
   );
   const km = kmBetween(a, b), fits = PLANE_IDS.filter((t) => PLANES[t].range >= km), P = plane ?? idea?.plane ?? fits[0]!, N = n ?? idea?.n ?? 1, base = { a, b, plane: P, n: N, how }, best = bestPrice((p) => newRouteAhead(game, { ...base, price: p })), $ = price ?? best, w = newRouteAhead(game, { ...base, price: $ }), cost = routeCost(game, base), foe = foeOn(game, a, b), room = planesFit(game, a, b), why = routeBlocked(game, base) ?? (cost.total > money ? `You are ${usdShort(cost.total - money)} short` : null), yearly = (w.profit * YEAR) / Math.max(1, cost.total);
   // Fuel is cheap or dear now: what it would be at the usual price.
-  const plain = Math.abs(fuelNow(game) - 1) > 0.1 ? (newRouteAhead({ ...game, air: { ...x, fuel: 1, fixed: undefined } }, { ...base, price: $ }).profit * YEAR) / Math.max(1, cost.total) : null, later = plain === null ? "if all goes well" : plain > 0.02 ? `${Math.max(1, Math.round(1 / plain))} at the usual fuel price` : "never at the usual fuel price";
+  const plain = Math.abs(fuelNow(game) / USUAL_OIL - 1) > 0.1 ? (newRouteAhead(usualFuel(game), { ...base, price: $ }).profit * YEAR) / Math.max(1, cost.total) : null, later = plain === null ? "if all goes well" : plain > 0.02 ? `${Math.max(1, Math.round(1 / plain))} at the usual fuel price` : "never at the usual fuel price";
   return (
     <PlaceFrame title={`${CITIES[a].name} – ${CITIES[b].name}`} subtitle={trip(a, b)} icon="plane" onBack={back} hero={hero}
       footer={<button className="btn primary" disabled={!!why} onClick={() => { if (act({ type: "openRoute", ...base, ...(price !== null || !x.boss ? { price: $ } : {}) })) open({ kind: "air" }); }}>{why ?? `Open this route for ${usdShort(cost.total)}`}{!why && <span className="btn-sub">{how === "new" && cost.planes.get ? `First plane in ${buildWeeks(game, P, 1)[0]} weeks` : "The first plane leaves this week"}</span>}</button>}>

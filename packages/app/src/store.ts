@@ -1,7 +1,7 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
 import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type ProductId, type SportId, type WeekReport } from "@b2b/engine";
-import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
+import { dropWaiting, onSaved, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadSeen, loadTheme, saveMentor, saveSeen, saveTheme, type ThemePref } from "./lib/settings";
 
 export type Screen = "title" | "newGame" | "game";
@@ -92,6 +92,8 @@ interface AppStore {
   /** You go to a parliament yourself, from its page. */
   summons: boolean;
   toast: { text: string; tone: "good" | "bad" } | null;
+  /** The phone could not keep the last save. */
+  unsaved: boolean;
   viewCity: CityId | null;
   theme: ThemePref;
   mentorOn: boolean;
@@ -144,6 +146,7 @@ export const useApp = create<AppStore>((set, get) => ({
   countdown: false,
   summons: false,
   toast: null,
+  unsaved: false,
   viewCity: null,
   theme: loadTheme(),
   mentorOn: loadMentor(),
@@ -217,6 +220,8 @@ export const useApp = create<AppStore>((set, get) => ({
     await saveGame(AUTOSAVE_SLOT, r.state);
   },
 }));
+
+onSaved((ok) => { if (useApp.getState().unsaved === ok) useApp.setState({ unsaved: !ok }); });
 
 /** Saves we can open (current version, or one migrateState can upgrade). */
 export const canLoadVersion = (v: number) => v >= 5 && v <= SCHEMA_VERSION;

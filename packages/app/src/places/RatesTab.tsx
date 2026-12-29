@@ -1,22 +1,20 @@
 import { useState } from "react";
 import {
-  CENTRAL_BANK, CITIES, PHASE_LABEL, RATE_AREAS, areaCities, areaCountries, areaOf, economyDemand, economyMood, gapLine, loanRate, rateLine, rateOutlook, weekToDate,
+  CENTRAL_BANK, CITIES, PHASE_LABEL, RATE_AREAS, areaCities, areaCountries, economyDemand, economyMood, gapLine, homeArea, loanRate, rateLine, rateOutlook, weekToDate,
   type GameState, type RateArea,
 } from "@b2b/engine";
+import { AREA } from "../lib/areas";
 import { usd0 } from "../lib/format";
 import { Icon } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 
-const AREA: Record<RateArea, { name: string; flag: string }> = {
-  EUR: { name: "Euro", flag: "🇪🇺" }, GBP: { name: "UK", flag: "🇬🇧" }, AED: { name: "UAE", flag: "🇦🇪" }, JPY: { name: "Japan", flag: "🇯🇵" }, AUD: { name: "Australia", flag: "🇦🇺" }, USD: { name: "USA", flag: "🇺🇸" },
-};
 const pc = (x: number) => `${(x * 100).toFixed(2)}%`, pts = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : "±"}${(Math.abs(x) * 100).toFixed(2)}`;
 const mood = (v: number) => (v === 0 ? "normal" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`);
 
 /** The six central banks: their rate over two years, the next meeting, and the economy behind it. */
-export function RatesTab({ game }: { game: GameState }) {
-  const co = game.entities[game.mainCompanyId]!, home = areaOf(co.hqCity);
-  const [area, setArea] = useState<RateArea>(home);
+export function RatesTab({ game, at }: { game: GameState; /** The bank you came from. */ at: RateArea }) {
+  const co = game.entities[game.mainCompanyId]!, home = homeArea(game);
+  const [area, setArea] = useState<RateArea>(at);
   const areas = [...RATE_AREAS].sort((a, b) => Number(b === home) - Number(a === home) || areaCities(game, b).length - areaCities(game, a).length);
   const o = rateOutlook(game, area), cities = areaCities(game, area), countries = areaCountries(area), line = game.banking?.week;
   const avg = gapLine(game, countries[0]!).map(([w], i) => [w, countries.reduce((a, c) => a + (gapLine(game, c)[i]?.[1] ?? 0), 0) / countries.length] as const);
@@ -33,7 +31,7 @@ export function RatesTab({ game }: { game: GameState }) {
         ); })}
       </div>
       <div className="card">
-        <div className="row between"><strong>{CENTRAL_BANK[area]}</strong>{area === home && <span className="badge blue">Sets your rate</span>}</div>
+        <div className="row between"><strong>{CENTRAL_BANK[area]}</strong>{area === home && <span className="badge blue">Your head office</span>}</div>
         <div className="row rate-now"><b>{pc(o.rate)}</b><span className="small muted">{o.yearChange === 0 ? "the same as a year ago" : `${pts(o.yearChange)} points in a year`}</span></div>
         {line !== undefined && <LineChart height={168} room={0.015} series={[{ name: `Rate of the ${CENTRAL_BANK[area]}`, color: "var(--blue)", points: rateLine(game, area), step: true }]} format={(v) => `${(v * 100).toFixed(2)}%`} label={weekToDate} />}
       </div>
@@ -42,7 +40,7 @@ export function RatesTab({ game }: { game: GameState }) {
           <div className="grow"><strong>{o.move === 0 ? "Probably no change" : `A ${o.move > 0 ? "rise" : "cut"} of ${(o.step * 100).toFixed(2)} is ${o.sure === "probably" ? "possible" : o.sure}`}</strong>
             <div className="tiny muted">Next meeting: {o.inWeeks === 0 ? "at the end of this week" : o.inWeeks === 1 ? "next week" : `in ${o.inWeeks} weeks`}, then every six weeks</div></div></div>
         <p className="small">{o.why}</p>
-        {area === home && <p className="small muted">{o.move > 0 ? "A loan now keeps today's rate until the end." : o.move < 0 ? "Waiting can make a new loan cheaper. A loan that runs can be refinanced." : "No reason to hurry with a loan."} A 5-year loan costs you {(loanRate(game, co, 5) * 100).toFixed(1)}%.{debt > 0 && o.move !== 0 ? ` Your credit line would cost ${usd0((debt * o.step) / 52)} a week ${o.move > 0 ? "more" : "less"}.` : ""}</p>}
+        {<p className="small muted">{o.move > 0 ? "A loan now keeps today's rate until the end." : o.move < 0 ? "Waiting can make a new loan cheaper. A loan that runs can be refinanced." : "No reason to hurry with a loan."} A 10-year loan in {AREA[area].at} costs you {(loanRate(game, co, 10, area) * 100).toFixed(1)}%.{area === home && debt > 0 && o.move !== 0 ? ` Your credit line would cost ${usd0((debt * o.step) / 52)} a week ${o.move > 0 ? "more" : "less"}.` : ""}</p>}
       </div>
       <div className="card">
         <strong>The economy there</strong>
@@ -52,7 +50,7 @@ export function RatesTab({ game }: { game: GameState }) {
           <span>World economy</span><b>{PHASE_LABEL[game.economy.phase]}</b>
           {cities.length > 0 && <><span>Guests in your cafés</span><b className={demand >= 0 ? "pos" : "neg"}>{demand >= 0 ? "+" : "−"}{Math.abs(demand * 100).toFixed(1)}%</b></>}
         </div>
-        <p className="tiny muted">{cities.length ? <>Your cities here: {cities.map((c) => CITIES[c].name).join(", ")}.</> : "You have no cafés here yet."} Good times bring tourists and office workers; bad times hit those first.{area !== home && " Your loans follow the rate of your home country."}</p>
+        <p className="tiny muted">{cities.length ? <>Your cities here: {cities.map((c) => CITIES[c].name).join(", ")}.</> : "You have no cafés here yet."} Good times bring tourists and office workers; bad times hit those first. A loan follows the rate of the country where you borrow, your credit the one of your head office.</p>
       </div>
     </section>
   );

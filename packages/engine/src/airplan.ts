@@ -2,6 +2,7 @@ import type { Cents } from "./money";
 import { groupCovers, groupMoney } from "./groupCash";
 import { AIRPORTS, PLANES, PLANE_IDS, kmBetween, type PlaneId } from "./airdata";
 import { applyAir, bestPrice, flies, newRouteAhead, planesFor, planesOn, routeAhead, routeBlocked, routeCost, routeName, slotsFor, isFlown, withPlanes, type AirState, type Route } from "./air";
+import { USUAL_OIL } from "./energydata";
 import { fmtM } from "./sisters";
 import { Rng } from "./rng";
 import type { Say } from "./features";
@@ -52,7 +53,7 @@ export interface MorePlanes { n: number; cost: Cents; /** More profit a week, wi
 /** How many more at once: the factory and the people of one route can't take more. */
 const AT_ONCE = 12;
 /** Fuel as it usually is. A new plane comes in months and flies for 25 years, so the price of this week says little. */
-const usualFuel = (s: GameState): GameState => ({ ...s, air: { ...s.air!, fuel: 1, fixed: undefined } });
+export const usualFuel = (s: GameState): GameState => ({ ...s, air: { ...s.air!, fuel: USUAL_OIL, fixed: undefined } });
 /** What a route brings with `n` planes and the ticket that fits best then: with more seats that is another one. */
 const atBest = (s: GameState, r: Route, n: number): Cents => routeAhead(s, r, { n, price: bestPrice((price) => routeAhead(s, r, { n, price })) }).profit;
 /** More planes on a route you fly: as many as each pay for themselves (`pays`, a part of the price a year), for `max` at most. */

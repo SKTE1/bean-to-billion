@@ -112,6 +112,8 @@ export interface Loan {
   fresh?: boolean;
   /** Discount that is already in `annualRate` because you own a part of the bank. */
   bankCut?: number;
+  /** The part of the world whose bank lent it, and whose rate it follows when you refinance. Without it: where the company began. */
+  area?: RateArea;
 }
 
 // ───────────────────────── Credit & economy ─────────────────────────
@@ -703,6 +705,8 @@ export interface GameState {
   /** Office space per city; the head office is in hqCity. */
   offices: Partial<Record<CityId, OfficeState>>;
   hqCity: CityId;
+  /** Your head office went to a country with another central bank; see owned.ts. */
+  hqMove?: { from: RateArea; to: RateArea; week: number };
   executives: Partial<Record<ExecRole, Executive>>;
   execCandidates: ExecCandidate[];
   /** Share of revenue the CMO spends on marketing. */
@@ -868,7 +872,7 @@ export type Decision =
   | { type: "fire"; shopId: ShopId; baristaId: string }
   | { type: "setFounderHours"; shopId: ShopId; hours: number }
   | { type: "upgradeMachine"; shopId: ShopId; tier: MachineTier }
-  | { type: "takeLoan"; amount: Cents; years: number }
+  | { type: "takeLoan"; amount: Cents; years: number; /** Whose bank lends it. Left out: the country of your head office. */ area?: RateArea }
   | { type: "repayLoan"; loanId: string; amount: Cents }
   | { type: "refinanceLoan"; loanId: string }
   | { type: "hireGrowthOfficer"; tier: GrowthTier }

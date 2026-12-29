@@ -379,7 +379,7 @@ export function buildDatacenter(s: GameState, city: CityId, gpus: number, say: S
   if (!(DC_SIZES as readonly number[]).includes(gpus)) return "Pick a datacenter size.";
   const kind = chipChoice(s, mine), full = gridFull(s, city, gpus, kind);
   if (full) return full;
-  const own = hallDeal(s, city, gpus, kind), { cost, weeks } = own, { first, during, perWeek, later } = buildPay(s, cost, weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
+  const own = hallDeal(s, city, gpus, kind), { cost, weeks } = own, { first, during, perWeek, later } = buildPay(s, city, cost, weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);

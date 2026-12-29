@@ -15,11 +15,14 @@ function open(): Promise<IDBDatabase> {
 
 async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
-  return new Promise((resolve, reject) => {
-    const req = fn(db.transaction(STORE, mode).objectStore(STORE));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const t = db.transaction(STORE, mode), req = fn(t.objectStore(STORE));
+      // It counts once the phone has really kept it: a full phone only says no at the very end.
+      t.oncomplete = () => resolve(req.result);
+      t.onabort = () => reject(t.error ?? req.error);
+    });
+  } finally { db.close(); }
 }
 
 export interface SaveMeta {
@@ -34,8 +37,24 @@ export interface SaveMeta {
   worth?: number;
 }
 
-export const saveGame = (slot: string, state: GameState) =>
-  tx("readwrite", (s) => s.put({ state, savedAt: Date.now() }, slot));
+let turn = 0, tell: (ok: boolean) => void = () => {};
+/** Who wants to know whether the last save worked. */
+export const onSaved = (fn: (ok: boolean) => void): void => { tell = fn; };
+/** Saves the game. A phone can lose its storage for a moment, so it tries three times; true when it is kept. */
+export async function saveGame(slot: string, state: GameState, pause = 700): Promise<boolean> {
+  const mine = ++turn;
+  for (let i = 0; i < 3; i++) {
+    try {
+      await tx("readwrite", (s) => s.put({ state, savedAt: Date.now() }, slot));
+      if (mine === turn) tell(true);
+      return true;
+    } catch { await new Promise((r) => setTimeout(r, pause)); }
+    // A newer save is on its way: an older game may never come after it.
+    if (mine !== turn) return false;
+  }
+  tell(false);
+  return false;
+}
 
 /** Saving a big game takes a moment, so a row of quick taps is saved once, right after the last one, and at once when the app goes to the background. */
 const PAUSE_MS = 500;

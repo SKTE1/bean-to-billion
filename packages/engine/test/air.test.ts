@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportWeek, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
+  ACCOUNTS, AIRLINES, AIRPORTS, USUAL_OIL, usualFuel, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportWeek, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
   routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems, nameGoal, styleAhead, ticketNow, usualFare, type AirStyle,
 } from "../src/index";
 
@@ -85,6 +85,13 @@ describe("an airline", () => {
     // Whoever sells it looks ahead: cheap fuel is not sold for a year at the price of today.
     expect(fuelFix({ ...s, air: { ...s.air!, fuel: 0.6 } })).toBeGreaterThan(0.7); expect(fuelFix({ ...s, air: { ...s.air!, fuel: 1.6 } })).toBeLessThan(1.6);
     expect(only(f, 60).air!.fixed).toBeUndefined();
+  });
+  it("burns fuel at the price of oil, week after week, and plans with the usual one", () => {
+    let s = calm(flying()); const r0 = s.air!.routes[0]!, cost = (x: GameState) => routeAhead(x, r0).fuel;
+    for (let i = 0; i < 30; i++) { s = only(s, 1); expect(s.air!.fuel).toBe(s.oil!.price); }
+    const at = (price: number) => cost({ ...s, air: { ...s.air!, fuel: price, fixed: undefined, ownFuel: undefined } });
+    expect(at(USUAL_OIL * 0.7) / at(USUAL_OIL)).toBeCloseTo(0.7, 3);
+    expect(cost(usualFuel(s))).toBeCloseTo(at(USUAL_OIL), -2);
   });
   it("carries nobody during a strike, and pays half wages", () => {
     const s = calm(flying()), a = only(s, 3), b = structuredClone(a); b.air!.strike = b.week + 3; const x = only(b, 1).air!.routes[0]!.last!, y = only(a, 1).air!.routes[0]!.last!;

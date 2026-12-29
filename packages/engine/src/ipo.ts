@@ -5,6 +5,7 @@ import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { MIN_CONTROL, valuation } from "./ownership";
 import { FEE, LISTED_SECTORS, fairPrice, impactOf, yourShares, type ListedCo } from "./exchange";
+import { groupProfit } from "./bankView";
 import type { GameState, NewsItem, Story } from "./types";
 import { ownBell } from "./shows";
 
@@ -29,6 +30,8 @@ export interface OwnListing {
   /** Week in the 13-week cycle when results come out. */
   reportsAt: number;
   raised: Cents;
+  /** It looks at all your companies together. */
+  whole?: true;
 }
 
 /** Share of the company you can sell to the public (you always keep control). */
@@ -41,8 +44,6 @@ export const IPO_MIN_CAFES = 8;
 export const IPO_MIN_VALUE: Cents = 10_000_000_00;
 
 const openCafes = (s: GameState) => Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === s.mainCompanyId).length;
-const profitOfWeeks = (s: GameState, from: number, to?: number) =>
-  (s.entities[s.mainCompanyId]!.credit?.weekly ?? []).slice(from, to).reduce((a, x) => a + (x.profit ?? 0), 0);
 
 /** What still stands between you and the exchange (null = you can list). */
 export function ipoBlocked(s: GameState): string | null {
@@ -50,7 +51,7 @@ export function ipoBlocked(s: GameState): string | null {
   const weeks = s.entities[s.mainCompanyId]!.credit?.weekly.length ?? 0;
   if (openCafes(s) < IPO_MIN_CAFES) return `The exchange wants at least ${IPO_MIN_CAFES} open cafés (you have ${openCafes(s)}).`;
   if (weeks < 52) return `Investors want a full year of results (${weeks} of 52 weeks).`;
-  if (profitOfWeeks(s, -13) <= 0 || profitOfWeeks(s, -26, -13) <= 0) return "You need a profit in each of the last two quarters.";
+  if (groupProfit(s, -13) <= 0 || groupProfit(s, -26, -13) <= 0) return "You need a profit in each of the last two quarters.";
   if (valuation(s).equity < IPO_MIN_VALUE) return `Your company must be worth at least ${fmt(IPO_MIN_VALUE)} (now ${fmt(valuation(s).equity)}).`;
   return null;
 }
@@ -83,7 +84,7 @@ export function goPublic(s: GameState, float: number, say: Say): string | null {
   const firstDay = Math.round(q.perShare * (1 + rng.range(0.02, 0.18)));
   s.ownListing = {
     ticker: tickerOf(co.name), listedWeek: s.week, price: firstDay, history: [q.perShare, firstDay], sentiment: 0.05,
-    expectedQ: Math.max(1, profitOfWeeks(s, -13)), lastQ: 0, reportsAt: (s.week + 6) % 13, raised: q.raise,
+    expectedQ: Math.max(1, groupProfit(s, -13)), lastQ: 0, whole: true, reportsAt: (s.week + 6) % 13, raised: q.raise,
   };
   ownBell(s, q.perShare, firstDay, q.net, q.yoursAfter);
   // Private offers end here: from now on shares are bought on the exchange.
@@ -162,8 +163,13 @@ export function runOwnListing(s: GameState, say: Say): void {
   const co = s.entities[s.mainCompanyId]!;
   const rng = Rng.fromSeed(s.seed, `own:${s.week}`);
   const before = L.price;
+  // Until 0.78 the exchange only saw the company of the cafés and the head office, and was disappointed by every quarter of a large group.
+  if (!L.whole) {
+    const ago = L.reported === undefined ? 0 : L.reported - s.week;
+    L.whole = true; L.lastQ = groupProfit(s, ago - 13, ago); L.expectedQ = Math.max(1, Math.round(Math.max(L.lastQ, 0) * 1.02)); L.sentiment = Math.max(0, L.sentiment); L.surprise = 0;
+  }
   if (s.week % 13 === L.reportsAt && s.week > L.listedWeek) {
-    const q = profitOfWeeks(s, -13);
+    const q = groupProfit(s, -13);
     const expected = L.expectedQ, surprise = L.expectedQ > 0 ? q / L.expectedQ - 1 : q > 0 ? 0.2 : -0.2;
     L.sentiment = clamp(L.sentiment + clamp(surprise, -0.3, 0.3) * 0.8, -0.35, 0.35);
     L.lastQ = q; L.surprise = surprise; L.reported = s.week;

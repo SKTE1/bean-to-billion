@@ -254,7 +254,7 @@ export function buildHotel(s: GameState, hotelId: string, d: HotelDesign & { nam
   if (bad) return bad;
   const c = hotelDesignCost(h.city, h.landM2, d);
   if (c.rooms < 10) return "Too small: a hotel needs at least 10 rooms. Add floors.";
-  const own = ownDeal(s, c.total, c.weeks, HOUSE_USES), { first, during, perWeek, later } = buildPay(s, own.cost, own.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
+  const own = ownDeal(s, c.total, c.weeks, HOUSE_USES), { first, during, perWeek, later } = buildPay(s, h.city, own.cost, own.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(own.cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
@@ -456,7 +456,7 @@ export function hotelForecast(s: GameState, site: { city: CityId; districtId: st
   // Cash per quarter over 12 years: land, building, a slow first year, then established.
   const curve: number[] = [];
   let cash = -site.landCost;
-  const buildQ = Math.ceil(c.weeks / 13), pay = buildPay(s, c.total, c.weeks, bank);
+  const buildQ = Math.ceil(c.weeks / 13), pay = buildPay(s, site.city, c.total, c.weeks, bank);
   for (let q = 0; q < 48; q++) {
     if (q < buildQ) cash -= (q ? 0 : pay.first) + pay.during / buildQ;
     else cash += (cashYear / 4) * (q - buildQ < 4 ? 0.55 + 0.1 * (q - buildQ) : 1) - pay.backPerWeek * clamp(pay.backWeeks - (q - buildQ) * 13, 0, 13);

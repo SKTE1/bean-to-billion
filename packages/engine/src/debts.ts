@@ -54,7 +54,7 @@ export function debtsToCome(s: GameState): DebtToCome[] {
   const out: DebtToCome[] = [], sites = new Map(buildSites(s).map((x) => [x.id, x])), add = (kind: DebtKind, id: string) => {
     const x: Site | undefined = sites.get(id), w = x?.status === "building" ? x.works : null, later = w?.later ?? 0;
     if (!x || !w || later <= 0) return;
-    const p = buildPay(s, x.buildCost, w.weeksLeft, !!w.bank, x.years), perWeek = w.bank ? Math.round((p.backPerWeek * later) / Math.max(1, p.later)) : w.perWeek;
+    const p = buildPay(s, x.city, x.buildCost, w.weeksLeft, !!w.bank, x.years), perWeek = w.bank ? Math.round((p.backPerWeek * later) / Math.max(1, p.later)) : w.perWeek;
     out.push({ id, kind, name: x.name, balance: later, inWeeks: w.weeksLeft, perWeek, weeks: w.bank ? x.years * 52 : Math.ceil(later / Math.max(1, w.perWeek)), rate: w.bank ? p.rate : 0, bank: !!w.bank });
   };
   for (const id of Object.keys(s.hotels ?? {})) add("hotels", id);

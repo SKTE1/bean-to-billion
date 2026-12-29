@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import type { CityId } from "@b2b/engine";
+import { inArea } from "../lib/areas";
 import { BUILD_LOAN_YEARS, BUILD_SOLD_RATE, BUILD_STAKE, bankBuilds, bankBuildsPrice, bankCo, bankStake, bankTakes, buildBankBlocked, buildBankRoom, buildPay, buildings, emptyWith, groupMoney, hotels, siteLoan, siteOf, type Cents, type GameState } from "@b2b/engine";
 import { useApp } from "../store";
 import { Head, Item, Picks, plural, usdShort, type Alert } from "./parts";
@@ -16,8 +18,8 @@ export function BankPerk({ title }: { title: string }) {
 }
 
 /** On a design: the three moments you pay, and who pays the last part. */
-export function PayPlan({ total, weeks, bank, onBank, lend = BUILD_LOAN_YEARS, open = "Once it is open" }: { total: Cents; weeks: number; bank: boolean; onBank: (on: boolean) => void; /** How many years the bank lends for it. */ lend?: number; open?: string }) {
-  const game = useApp((s) => s.game)!, [asked, ask] = useState(false), c = bankCo(game), may = bankBuilds(game), years = `${lend} years`, theirs = buildPay(game, total, weeks, true, lend), p = bank ? theirs : buildPay(game, total, weeks), no = may ? buildBankBlocked(game, theirs.later) : null;
+export function PayPlan({ city, total, weeks, bank, onBank, lend = BUILD_LOAN_YEARS, open = "Once it is open" }: { /** Its bank lends, at the rate of that country. */ city: CityId; total: Cents; weeks: number; bank: boolean; onBank: (on: boolean) => void; /** How many years the bank lends for it. */ lend?: number; open?: string }) {
+  const game = useApp((s) => s.game)!, [asked, ask] = useState(false), c = bankCo(game), may = bankBuilds(game), years = `${lend} years`, theirs = buildPay(game, city, total, weeks, true, lend), p = bank ? theirs : buildPay(game, city, total, weeks), no = may ? buildBankBlocked(game, theirs.later) : null;
   // Enough for the first part is not enough: the rest comes week by week, on top of all you build already.
   const dry = (y: typeof p) => emptyWith(game, y.first, [{ perWeek: y.perWeek, from: 0, weeks }, { perWeek: y.backPerWeek, from: weeks, weeks: y.bank ? lend * 52 : y.backWeeks }]), empty = groupMoney(game) >= p.first ? dry(p) : null;
   return (
@@ -33,7 +35,7 @@ export function PayPlan({ total, weeks, bank, onBank, lend = BUILD_LOAN_YEARS, o
         <Fact label={open} value={usdShort(p.backPerWeek)} sub={p.bank ? `a week, ${years}` : `a week, ${p.backWeeks} weeks`} />
       </div>
       {empty !== null && <Item icon="warning" tone="accent" title={`Your balance would be empty in ${plural(Math.max(1, empty), "week")}`} sub={!bank && may && !no && dry(theirs) === null ? "With all else you are building, more goes out than comes in. Let the bank pay 60% and you can carry it" : "With all else you are building, more goes out than comes in. Wait a little, or order less"} />}
-      {bank && <p className="tiny muted">{pc(p.rate)} interest a year. Sell your part of the bank and it becomes {pc(p.rate + BUILD_SOLD_RATE)}.</p>}
+      {bank && <p className="tiny muted">{pc(p.rate)} interest a year, the rate in {inArea(city)}. Sell your part of the bank and it becomes {pc(p.rate + BUILD_SOLD_RATE)}.</p>}
     </>
   );
 }
@@ -43,7 +45,7 @@ export function SitePay({ siteId, named, open = "it is open", until = "it opens"
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), site = siteOf(game, siteId), l = siteLoan(game, siteId)?.l, c = bankCo(game);
   const years = `${site?.years} years`, w = site?.status === "building" ? site.works : null, offer = bankTakes(game, siteId);
   if (!site || (!w && !l)) return null;
-  const later = w?.later ?? 0, back = w?.bank ? buildPay(game, site.buildCost, w.weeksLeft, true, site.years) : null, per = back ? Math.round((back.backPerWeek * later) / Math.max(1, back.later)) : w?.perWeek ?? 0;
+  const later = w?.later ?? 0, back = w?.bank ? buildPay(game, site.city, site.buildCost, w.weeksLeft, true, site.years) : null, per = back ? Math.round((back.backPerWeek * later) / Math.max(1, back.later)) : w?.perWeek ?? 0;
   const no = offer && bankBuilds(game) ? buildBankBlocked(game, offer.later) : null;
   return (
     <div className="card">

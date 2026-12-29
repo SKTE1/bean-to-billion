@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { challenger, rivals, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, groupParts, worthSplit, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, richView, stakeOf, startupSeats, startupStakes, valuation, type GameState, type WorthId } from "@b2b/engine";
+import { challenger, rivals, LISTED_SECTORS, SECTORS, activeFunds, groupCompanies, groupParts, worthSplit, yourFundValue, listedSeats, listedStakes, debtOf, netWorth, netWorthParts, ownMarketCap, richView, stakeOf, startupSeats, startupStakes, valuation, type GameState, type WorthId } from "@b2b/engine";
 import { SheetBar } from "./SheetBar";
 import { useApp, type Place } from "../store";
 import { usd0, usdShort } from "../lib/format";
@@ -32,6 +32,8 @@ function Donut({ slices, total, on, onPick }: { slices: Slice[]; total: number; 
 /** What you own in one look: every part of the group, and what you hold outside it. */
 function WorthCard({ game, change }: { game: GameState; change: number }) {
   const [on, setOn] = useState<WorthId>(), { group, outside } = useMemo(() => worthSplit(game), [game]), co = game.entities[game.mainCompanyId]!, total = netWorth(game), mine = stakeOf(co, game.holdingId);
+  // On the exchange your part counts at the price of the share; the bank looks at what the group is worth.
+  const gap = useMemo(() => { const worth = valuation(game).equity, cap = ownMarketCap(game); return cap > 0 && Math.abs(cap / worth - 1) > 0.08 ? { worth, cap } : null; }, [game]);
   const ring = [...group, ...outside].filter((p) => p.value > 0), plus = ring.reduce((a, p) => a + p.value, 0) || 1, all = group.reduce((a, p) => a + p.value, 0), pick = (id: WorthId) => setOn(on === id ? undefined : id), hit = ring.find((p) => p.id === on);
   const row = (p: Slice) => <button key={p.id} className={on === p.id ? "on" : ""} aria-pressed={on === p.id} onClick={() => pick(p.id)}><i className={`w-ink w-${p.id}`} style={{ background: `var(--w-${p.id})` }}><Icon name={WORTH[p.id].icon} size={15} /></i>{WORTH[p.id].label}<b>{usdShort(p.value)}</b><small>{part(Math.max(0, p.value) / plus)}</small></button>;
   return (
@@ -42,6 +44,7 @@ function WorthCard({ game, change }: { game: GameState; change: number }) {
       <div className="worth-list">
         <h4><span>{co.name}{mine < 0.999 && <small>your {pct(mine)}</small>}</span><b>{usdShort(all)}</b><small>{part(Math.max(0, all) / plus)}</small></h4>
         {group.filter((p) => p.value > 0).map(row)}
+        {gap && <p className="tiny muted">The exchange pays {usdShort(gap.cap)} for the whole group now, {gap.cap < gap.worth ? "less" : "more"} than the {usdShort(gap.worth)} it is worth by its profit and what it owns. The price moves that way week by week.</p>}
         {outside.some((p) => p.value !== 0) && <><h4><span>Outside the group</span><b>{usdShort(total - all)}</b><small>{part(Math.max(0, total - all) / plus)}</small></h4>{outside.filter((p) => p.value !== 0).map(row)}</>}
       </div>
     </div>

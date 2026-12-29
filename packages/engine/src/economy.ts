@@ -74,11 +74,11 @@ export function plainDemand(state: Pick<GameState, "economy">, city: CityId, s: 
   return 1 + 0.07 * gapOf(state, city) * SEGMENT_CYCLICALITY[s];
 }
 
-/** Current central-bank rate for an entity's home country. */
+/** The rate of the central bank in the country of a city. */
 export function baseRate(state: Pick<GameState, "economy">, city: CityId): number {
-  const area = RATE_AREA[countryOf(city)] ?? "EUR";
-  return state.economy?.rates[area] ?? NEUTRAL_RATE[area];
+  return rateIn(state, RATE_AREA[countryOf(city)] ?? "EUR");
 }
+export const rateIn = (state: Pick<GameState, "economy">, area: RateArea): number => state.economy?.rates[area] ?? NEUTRAL_RATE[area];
 
 export function economyMood(gap: number): { label: string; tone: "good" | "bad" | "neutral" } {
   if (gap > 0.35) return { label: "Booming", tone: "good" };
