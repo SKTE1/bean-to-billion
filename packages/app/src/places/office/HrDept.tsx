@@ -13,13 +13,13 @@ const face = (m: number) => <span className={`of-face ${m >= 0.6 ? "good" : m < 
 
 /** HR: how people feel, where hands are missing, and every team. */
 export function HrDept() {
-  const game = useApp((s) => s.game)!, pending = useApp((s) => s.pending), queue = useApp((s) => s.queue);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act);
   const [city, setCity] = useState<CityId | null>(null), [team, setTeam] = useState<string | null>(null), [all, setAll] = useState(false);
   const shops = Object.values(game.shops), groups = byCity(shops), staff = shops.flatMap((s) => s.staff), chro = game.executives?.chro;
   const happy = staff.filter((b) => b.morale >= 0.6).length, sad = staff.filter((b) => b.morale < 0.4).length, fine = staff.length - happy - sad, gaps = shops.reduce((a, s) => a + Math.max(0, staffGap(s)), 0), wages = Math.round(staff.reduce((a, b) => a + b.hourlyWage * b.hoursPerWeek, 0));
   // One tap for all cafés you hire for yourself; every applicant goes to one café only.
-  const taken = new Set(pending.flatMap((d) => (d.type === "hire" ? [d.applicantId] : []))), plan: Hire[] = [];
-  for (const s of shops) if (whoDoes(game, s, "hiring") === "you" && staffGap(s) > 0 && !pending.some((d) => d.type === "hire" && d.shopId === s.id)) for (const d of hiringPlan(game, s)) if (d.type === "hire" && !taken.has(d.applicantId)) { taken.add(d.applicantId); plan.push(d); }
+  const taken = new Set<string>(), plan: Hire[] = [];
+  for (const s of shops) if (whoDoes(game, s, "hiring") === "you" && staffGap(s) > 0) for (const d of hiringPlan(game, s)) if (d.type === "hire" && !taken.has(d.applicantId)) { taken.add(d.applicantId); plan.push(d); }
   const need = (s: Shop) => Math.max(0, staffGap(s)) + (s.staff.some((b) => b.morale < 0.4) ? 5 : 0);
   const mix: [number, string, string][] = [[happy, "happy", "var(--pos)"], [fine, "fine", "var(--butter)"], [sad, "unhappy", "var(--neg)"]];
 
@@ -38,7 +38,7 @@ export function HrDept() {
           <div className="share-legend tiny">{mix.map(([n, w, c]) => <span key={w}><i style={{ background: c }} />{n} {w}</span>)}</div></div>}
       </Look>
 
-      {plan.length > 0 && <div className="of-locked"><IconTile name="person" tone="green" /><span className="grow">{plural(plan.length, "applicant fits", "applicants fit")} the open hours.</span><button className="mini dark" onClick={() => queue(...plan)}>Hire {plan.length}</button></div>}
+      {plan.length > 0 && <div className="of-locked"><IconTile name="person" tone="green" /><span className="grow">{plural(plan.length, "applicant fits", "applicants fit")} the open hours.</span><button className="mini dark" onClick={() => act(...plan)}>Hire {plan.length}</button></div>}
       {chro && <div className="wr-card"><div className="wr-row"><Portrait name={chro.name} role="chro" size={46} /><span className="wr-mid"><b>{chro.name} looks after them</b><small>Your CHRO hires, raises pay and answers offers from rivals.</small></span></div></div>}
 
       {shops.length > 0 && <Section title={groups.length > 1 ? "City by city" : "Your teams"} note={groups.length > 1 ? "Tap a city" : "Tap a team"} i={1}>

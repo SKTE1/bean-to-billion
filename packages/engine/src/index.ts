@@ -19,6 +19,7 @@ export * from "./economy";
 export * from "./moguls";
 export * from "./contest";
 export * from "./credit";
+export * from "./bankView";
 export * from "./growth";
 export * from "./tidy";
 export * from "./talent";

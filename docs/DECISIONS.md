@@ -534,6 +534,17 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.77.0: a loan is for building, credit is for a bad week
+
+- **The bank looks at the whole group** (`bankView.ts`). It lent to the company of the cafés and the head office and judged only that one. In a large group that company just pays the bills, so on paper it lost money: a poor rating, dear loans, and a year after every loan a broken agreement, with 1% extra and later a loan that had to be paid back in half the time. The rating, the agreement, the warnings, the CFO and the board now use the results, the debts and the cash of all companies together. A group with one company notices nothing.
+- **Loans run as long as what they pay for:** 2, 5 and 10 years instead of 1, 3 and 5. With five years at most, the payments were higher than what a good hotel brings in, so no loan could carry its own hotel. Loans that run already keep their end date.
+- **The rate rises with the length,** 2.3, 2.7 and 3.1 points above the central bank for a company rated B (was 5.5, 4.5 and 3.8, the longest the cheapest). So a short loan costs the least interest in all, a long one the least a week. The bank always keeps at least a quarter of a point.
+- **The credit line is for emergencies:** 11 points above the central bank (was 6.5), at most 17.5%, just under what a balance below zero costs. It used to ask interest only at nearly the price of a loan, so it was always the better choice. Now a 10-year loan costs less a week than the interest on the same credit, and it ends. What is used already becomes dearer from the first week; the credit page moves it into a loan with one tap.
+- **The amounts did not change:** the bank still lends against the value of the group, times the rating. A group whose rating rises because all companies count can borrow more.
+- **Every offer says when it pays for itself:** "if you buy something that is paid back within 7.4 years", the same number a plan of the growth officer shows.
+- What the bank pays when you build (60%) and mortgages follow the long loan, one point above and one below it.
+- **Your own hours and new baristas count at once.** Both waited for the next week. Who took 40 hours from one café still had none for the other, and a barista you hired did not show in the hours of the team. The card now says how many of the hours are filled, and where your 70 hours go. A barista who did not start yet can leave for free.
+
 ## v0.76.1: the pictures of the airline, energy, megaprojects and factories
 
 - On the net worth page these four companies had no colour of their own since they were added: their pictures were white on white and their part of the ring stayed empty. They are sky blue, yellow, plum and olive now, in light and dark; neighbours in the ring stay apart for colour-blind eyes too.

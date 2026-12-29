@@ -41,7 +41,7 @@ describe("Everything you owe", () => {
 
   it("counts loans and the credit line of your company, and every one can be paid back", () => {
     let s = weeks(start(), 1);
-    s = ok(s, { type: "takeLoan", amount: 1_000_000_00, years: 3 });
+    s = ok(s, { type: "takeLoan", amount: 1_000_000_00, years: 5 });
     const loan = allDebts(s).find((d) => d.kind === "company")!;
     expect(loan).toMatchObject({ main: true, lender: "bank", balance: 1_000_000_00 });
     expect(loan.interest).toBeGreaterThan(0);

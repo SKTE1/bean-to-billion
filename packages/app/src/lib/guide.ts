@@ -57,7 +57,7 @@ export function alarm(g: GameState): Alarm | null {
   const cash = groupMoney(g), co = g.entities[g.mainCompanyId]!;
   const lost = -shops.reduce((a, s) => a + (s.status === "open" ? Math.min(0, s.history.at(-1)?.profit ?? 0) : -s.rentPerWeek), 0);
   if (shops.length && cash < 0) return { id: `red:${Math.floor(g.week / 4)}`, title: "You are below zero", text: "Get back above it within a few weeks, or the game is over. The bank can help: the medium loan is enough.", label: "Go to the bank", place: { kind: "bank" } };
-  if (shops.length && !co.loans.length && cash < Math.max(LOW, 4 * lost) && loanOffer(g, 3) > 0) return { id: `low:${Math.floor(g.week / 8)}`, title: "Your money runs low", text: `Only ${usdShort(cash)} left, and a young café needs time. Borrow a bit now, while the bank still says yes. The medium loan is enough.`, label: "Go to the bank", place: { kind: "bank" } };
+  if (shops.length && !co.loans.length && cash < Math.max(LOW, 4 * lost) && loanOffer(g, 5) > 0) return { id: `low:${Math.floor(g.week / 8)}`, title: "Your money runs low", text: `Only ${usdShort(cash)} left, and a young café needs time. Borrow a bit now, while the bank still says yes. The medium loan is enough.`, label: "Go to the bank", place: { kind: "bank" } };
   const s = shops.find((x) => x.status === "open"), k = s?.history.at(-1);
   if (!s || !k || s.history.length < 3) return null;
   const at: Place = { kind: "shop", shopId: s.id };

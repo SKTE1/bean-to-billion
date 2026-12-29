@@ -66,7 +66,7 @@ describe("credit rating", () => {
     updateCredit(co, 10, { revenue: 0, ebitda: -100_000, interest: 0, negCash: true }, (t) => news.push(t));
     expect(co.credit!.rating).toBe("D");
     expect(news[0]).toMatch(/default/);
-    const r = applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 1 }]);
+    const r = applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 2 }]);
     expect(r.warnings[0]).toMatch(/default/);
   });
 });
@@ -74,7 +74,7 @@ describe("credit rating", () => {
 describe("loan covenant", () => {
   function indebted() {
     const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
-    let st = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 5 }]).state;
+    let st = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 10 }]).state;
     const co = st.entities.co1!;
     // A year of weak results: EBITDA far below the debt.
     co.credit!.weekly = Array.from({ length: 52 }, (_, i) => ({ week: i, revenue: 300_000, ebitda: 5_000, interest: 15_000, negCash: false }));
@@ -113,7 +113,7 @@ describe("loan covenant", () => {
 describe("refinancing", () => {
   it("swaps a loan to a lower rate for a 1% fee", () => {
     let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
-    s = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 5 }]).state;
+    s = applyInstant(s, [{ type: "takeLoan", amount: 2_000_000, years: 10 }]).state;
     const id = s.entities.co1!.loans[0]!.id;
     const old = s.entities.co1!.loans[0]!.annualRate;
     expect(applyInstant(s, [{ type: "refinanceLoan", loanId: id }]).warnings[0]).toMatch(/isn't lower/);

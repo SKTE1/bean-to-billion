@@ -14,7 +14,7 @@ describe("your money, week by week", () => {
     let s = start(), before = groupMoney(s);
     s = applyInstant(s, [open(s)]).state;
     for (let i = 0; i < 9; i++) {
-      if (i === 4) s = applyInstant(s, [{ type: "takeLoan", amount: 10_000_000, years: 5 }]).state;
+      if (i === 4) s = applyInstant(s, [{ type: "takeLoan", amount: 10_000_000, years: 10 }]).state;
       s = resolveWeek(s, i === 6 ? [open(s)] : []).state;
       const w = s.money!.weeks.at(-1)!;
       expect(w.start).toBe(before);
@@ -39,7 +39,7 @@ describe("your money, week by week", () => {
     expect(now.end - now.start).toBe(groupMoney(s) - had);
     expect(total(now)).toBe(now.end - now.start);
     // Refused: nothing happened, so nothing is written down.
-    const refused = applyInstant(s, [{ type: "takeLoan", amount: 9e15, years: 5 }]);
+    const refused = applyInstant(s, [{ type: "takeLoan", amount: 9e15, years: 10 }]);
     expect(refused.warnings.length).toBe(1);
     expect(refused.state.money!.did).toEqual(s.money!.did);
   });

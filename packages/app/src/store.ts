@@ -65,7 +65,7 @@ export const AUTOSAVE_SLOT = "autosave";
 function decisionKey(d: Decision): string {
   switch (d.type) {
     case "setPrice": case "setMenuItem": return `${d.type}:${d.shopId}:${d.item}`;
-    case "setBeanTier": case "setHours": case "setMarketing": case "setFounderHours": case "upgradeMachine":
+    case "setBeanTier": case "setHours": case "setMarketing": case "upgradeMachine":
       return `${d.type}:${d.shopId}`;
     case "setPolicy": return `${d.type}:${d.shopId}:${Object.keys(d.policy).join(",")}`;
     case "openShop": return `open:${d.listingId}`;
@@ -166,7 +166,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
     // The page of your rivals shows itself what came of it.
-    const quiet = ok && (ds.every((d) => ["bidAirport", "answerRival", "rivalMove", "answerShow", "closeShow", "goFinal"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "partSeen", "answerShow", "closeShow", "goFinal", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
+    const quiet = ok && (ds.every((d) => ["bidAirport", "answerRival", "rivalMove", "answerShow", "closeShow", "goFinal"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "setFounderHours", "resolveEvent", "partySeen", "partSeen", "answerShow", "closeShow", "goFinal", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     saveSoon(AUTOSAVE_SLOT, r.state);

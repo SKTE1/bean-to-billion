@@ -35,7 +35,7 @@ import { liveCases, myCases } from "./cases";
 import { ratingOf } from "./credit";
 import { staffGap } from "./duties";
 import { CENTRAL_BANK, RATE_AREA, countryOf } from "./economy";
-import { covenantAtRisk } from "./execDuties";
+import { covenantAtRisk } from "./bankView";
 import { SAFE_WEEKS, groupMoney, groupWeeklyCosts } from "./groupCash";
 import { EXEC_INFO, EXEC_ROLES } from "./execs";
 import { comingUp } from "./marketNews";
@@ -433,7 +433,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     for (const l of e.loans) add(done(l.weeksLeft), "party", `${e.name} pays off a loan`, `That saves ${usd(l.weeklyPayment)} a week from then on.`, { link: { kind: "bank" } });
   }
   const debt = companies.some((e) => e.loans.length > 0 || (e.creditLine?.drawn ?? 0) > 0);
-  if (co.credit?.covenant.firstBorrowWeek != null && co.loans.length) add(inQuarter(12), "clipboard", "The bank checks your debt", covenantAtRisk(co) ? "You are close to the limit. Pay some of it back in time." : "The quarterly test. You are well inside the limit.", { needsYou: covenantAtRisk(co), link: { kind: "bank" } });
+  if (co.credit?.covenant.firstBorrowWeek != null && co.loans.length) add(inQuarter(12), "clipboard", "The bank checks your debt", covenantAtRisk(s) ? "You are close to the limit. Pay some of it back in time." : "The quarterly test. You are well inside the limit.", { needsYou: covenantAtRisk(s), link: { kind: "bank" } });
   if (debt || Object.keys(s.shops).length > 2) {
     const areas = [...new Set(s.cities.map((c) => RATE_AREA[countryOf(c)]!))], next = w + ((5 - (w % 6)) + 6) % 6;
     if (areas.length === 1) add(next, "bank", `${CENTRAL_BANK[areas[0]!]} meets`, `The rate is ${(s.economy.rates[areas[0]!] * 100).toFixed(2)}%. It decides what new loans cost.`, { link: { kind: "bank" } });
@@ -600,7 +600,7 @@ function execWeek(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
         const money = groupMoney(g), weeks = money / Math.max(1, groupWeeklyCosts(g)), rating = ratingOf(x), bad = x.credit?.covenant.status;
         return [
           ...(money < 0 ? [[-2, "let the account go below zero"] as Point] : weeks < SAFE_WEEKS ? [[-0.75, `only ${Math.max(1, Math.round(weeks))} weeks of costs in cash`] as Point] : [[0.75, weeks > 52 ? "enough cash for more than a year of costs" : `cash for ${Math.round(weeks)} weeks of costs`] as Point]),
-          ...(bad && bad !== "ok" ? [[-1.25, "broke the agreement with the bank"] as Point] : covenantAtRisk(x) ? [[-0.5, "debt is close to the limit"] as Point] : []),
+          ...(bad && bad !== "ok" ? [[-1.25, "broke the agreement with the bank"] as Point] : covenantAtRisk(g) ? [[-0.5, "debt is close to the limit"] as Point] : []),
           ...(/^A/.test(rating) ? [[0.5, `the bank rates you ${rating}`] as Point] : /^(CCC|D)$/.test(rating) ? [[-0.75, `the bank rates you only ${rating}`] as Point] : []),
         ];
       };

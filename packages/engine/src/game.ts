@@ -71,6 +71,7 @@ import { addShelfWeek, buildRoastery, growOldRoastery, planRoastery, roastLevel,
 import { ORIGINS, buyPlantation, runFarms, sellPlantation, sortOldBeans, tickFarmMarket } from "./farms";
 import { newSupply, tickGreenMarket } from "./supply";
 import { DEFAULT_EXEC_POLICY, cfoCovers, runCfo, runChro, runCmo, runCoo } from "./execDuties";
+import { bankView } from "./bankView";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, fillShortlists, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
@@ -587,9 +588,11 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       const s = shopOf(d.shopId); if (!s) return;
       const b = s.staff.find((x) => x.id === d.baristaId);
       if (!b) return warn("Barista not found.");
+      s.staff = s.staff.filter((x) => x !== b);
+      // Hired by mistake: who did not start yet gets nothing, and nobody minds.
+      if (b.weeksEmployed === 0) return;
       const severance = mulRate(b.hoursPerWeek * b.hourlyWage * 2, 1 + CITIES[s.city].employerPayrollTax);
       expense(company, "wages", severance);
-      s.staff = s.staff.filter((x) => x !== b);
       for (const o of s.staff) o.morale = Math.max(0, o.morale - 0.05);
       return;
     }
@@ -1158,7 +1161,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       if (e.kind !== "company") continue;
       const { tax } = quarterEnd(e, pnlFor(e), taxCut(state, e));
       if (e.id === state.mainCompanyId) news(`Quarter closed: ${fmt(tax)} corporate tax this quarter, paid week by week.`);
-      testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
+      testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone), e.id === state.mainCompanyId ? bankView(state) : e);
     }
   }
   if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); storesUpstream(state); sportsUpstream(state); airUpstream(state); energyUpstream(state); megaUpstream(state); industryUpstream(state); }
@@ -1189,18 +1192,6 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 
   // The bank looks at this week's results.
   {
-    const pre = preTaxProfitOf(weekPnl);
-    const interest = weekPnl.interest ?? 0;
-    const dep = weekPnl.depreciation ?? 0;
-    updateCredit(company, state.week, {
-      revenue: -((weekPnl.revenue ?? 0) + (weekPnl.other_income ?? 0)),
-      ebitda: pre + interest + dep,
-      interest,
-      negCash: company.ledger.cash < 0,
-      profit: profitOf(weekPnl),
-    }, (t, tone) => news(t, tone));
-  }
-  {
     const dco = state.dining ? state.entities[state.dining.companyId] : undefined;
     if (dco) {
       const pre = preTaxProfitOf(diningPnl);
@@ -1225,6 +1216,19 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       const pre = preTaxProfitOf(propPnl);
       updateCredit(pco, state.week, { revenue: -((propPnl.revenue ?? 0) + (propPnl.other_income ?? 0)), ebitda: pre + (propPnl.interest ?? 0) + (propPnl.depreciation ?? 0), interest: propPnl.interest ?? 0, negCash: pco.ledger.cash < 0, profit: profitOf(propPnl) }, () => {});
     }
+  }
+  // The company that borrows comes last: the bank judges it by what the whole group did this week.
+  {
+    const pre = preTaxProfitOf(weekPnl);
+    const interest = weekPnl.interest ?? 0;
+    const dep = weekPnl.depreciation ?? 0;
+    updateCredit(company, state.week, {
+      revenue: -((weekPnl.revenue ?? 0) + (weekPnl.other_income ?? 0)),
+      ebitda: pre + interest + dep,
+      interest,
+      negCash: company.ledger.cash < 0,
+      profit: profitOf(weekPnl),
+    }, (t, tone) => news(t, tone), () => bankView(state));
   }
   runStartups(state, (t, tone, x) => news(t, tone, x));
   runExchange(state, (t, tone, x) => news(t, tone, x));
