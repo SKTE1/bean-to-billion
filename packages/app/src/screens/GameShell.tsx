@@ -1,5 +1,9 @@
 import { ClubPlace } from "../places/ClubPlace";
 import { AirPlace } from "../places/AirPlace";
+import { BlockPlace } from "../places/BlockPlace";
+import { EnergyPlace } from "../places/EnergyPlace";
+import { PlantsPlace } from "../places/PlantsPlace";
+import { Drill } from "../components/Drill";
 import { AirRoutePlace, NewRoutePlace } from "../places/AirRoute";
 import { AirportPlace } from "../places/AirportPlace";
 import { SportsPlace } from "../places/SportsPlace";
@@ -51,7 +55,7 @@ import { LeasePlace } from "../places/LeasePlace";
 import { LockedPlace } from "../places/LockedPlace";
 import { HubPlace, StartupPlace } from "../places/HubPlace";
 import { LandListPlace, PlotPlace } from "../places/LandPlace";
-import { hasDept, challenger, waitsForYou } from "@b2b/engine";
+import { auctionOpen, hasDept, challenger, waitsForYou } from "@b2b/engine";
 
 export function GameShell() {
   const game = useApp((s) => s.game)!;
@@ -92,6 +96,7 @@ export function GameShell() {
       {game.party && !covered && !sheet && !game.gameOver && <Party />}
       {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !face && !game.gameOver && <Moment />}
       <Hammer ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "airport"} />
+      <Drill ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "block" && !auctionOpen(game)} />
       <Duel ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       {face && <AvatarEditor name={game.playerName || "You"} from={game.avatar} onClose={() => setFace(false)} onDone={(look) => { act({ type: "setAvatar", look }); setFace(false); }} />}
       <Toast />
@@ -148,6 +153,9 @@ function PlaceView({ place }: { place: Place }) {
     case "airRoute": return <AirRoutePlace key={place.routeId} routeId={place.routeId} />;
     case "newRoute": return <NewRoutePlace key={`${place.a}${place.b}`} a={place.a} b={place.b} />;
     case "airport": return <AirportPlace key={place.city} city={place.city} />;
+    case "energy": return <EnergyPlace key={place.tab ?? ""} start={place.tab} />;
+    case "block": return <BlockPlace key={place.id} id={place.id} />;
+    case "plants": return <PlantsPlace key={place.city} city={place.city} />;
     case "stores": return <StoresPlace key={place.tab ?? ""} start={place.tab} city={place.city} />;
     case "region": return <RegionPlace key={place.regionId} regionId={place.regionId} />;
     case "chain": return <ChainPlace chainId={place.chainId} />;

@@ -7,7 +7,7 @@ import { brief, signedShort, tone } from "./parts";
 /** Every company of the group by the sign it has in the report: picture, colour, page and short name. */
 export const COMPANY: Record<string, [icon: string, tone: Tone, to: Place, label: string]> = {
   "☕": ["cup", "accent", { kind: "office", dept: "today" }, "Coffee"], "🍽️": ["dining", "rose", { kind: "dining" }, "Restaurants"], "🏢": ["building", "blue", { kind: "property" }, "Property"], "🏨": ["hotel", "violet", { kind: "hotels" }, "Hotels"],
-  "🤖": ["ai", "teal", { kind: "ai" }, "AI lab"], "🛍️": ["cart", "rose", { kind: "stores" }, "Stores"], "🏟️": ["trophy", "blue", { kind: "sports" }, "Clubs"], "✈️": ["plane", "teal", { kind: "air" }, "Airline"], "🏛️": ["suit", "gold", { kind: "office", dept: "csuite" }, "Head office"],
+  "🤖": ["ai", "teal", { kind: "ai" }, "AI lab"], "🛍️": ["cart", "rose", { kind: "stores" }, "Stores"], "🏟️": ["trophy", "blue", { kind: "sports" }, "Clubs"], "✈️": ["plane", "teal", { kind: "air" }, "Airline"], "⚡": ["bolt", "green", { kind: "energy" }, "Energy"], "🏛️": ["suit", "gold", { kind: "office", dept: "csuite" }, "Head office"],
 };
 type Part = { name: string; icon: string; revenue: Cents; netProfit: Cents; pnl?: ReportLine[] };
 /** Four columns side by side: from a hundred on without the part behind the point. */

@@ -573,3 +573,19 @@ An airline with $20B to spend (one with $8B), three years, four starting points.
 - Eight years later more people fly, and the same works bring 5 to 14%.
 - A first version let the smallest of the three decide alone. Then a new hall brought nothing and the next one 65%, so now what is close to full slows things down a little before it is.
 - Not looked into: an airline of more than $24B, and two airports in one group for many years.
+
+## 0.66.0: the energy company
+
+Measured with a save of a very rich group: 260 weeks, up to $30B to spend, eight runs per way of playing, before tax.
+
+| Way of playing | A year, on average | Worst and best run |
+|---|---|---|
+| Studies, stops in time, only drills what is worth it | 11.3% | −3.1 to 27.7% |
+| Drills everything that is offered | 7.9% | −14.4 to 25.0% |
+| Only sun and wind in the best cities | 6.8% | 6.7 to 7.0% |
+
+- Blind drilling also ruins the name of the company, and that costs the group up to 7% of its guests. That is not in the table.
+- The price of oil over 40 runs: 1.21 on average against the first week, between 0.73 and 2.0 nine times out of ten.
+- A first version brought 20 to 30% a year. Platforms and drilling became dearer, and other companies now bid up to 1.8 times what a place is worth.
+- Not looked into: more than $30B in energy, and what the room for chips is worth to an AI lab that is short of it.
+

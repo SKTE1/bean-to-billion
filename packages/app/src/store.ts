@@ -33,6 +33,9 @@ export type Place =
   | { kind: "airRoute"; routeId: string }
   | { kind: "newRoute"; a?: CityId; b?: CityId }
   | { kind: "airport"; city: CityId }
+  | { kind: "energy"; tab?: "oil" | "power" | "company" }
+  | { kind: "block"; id: string }
+  | { kind: "plants"; city: CityId }
   | { kind: "chain"; chainId: string }
   | { kind: "label"; labelId: string }
   | { kind: "newLabel" }

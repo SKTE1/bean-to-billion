@@ -81,7 +81,7 @@ const ASKS: Record<EnergyAskKind, { about: (s: GameState, a: EnergyState) => str
   } },
   half: { about: (_, a) => a.blocks.filter((b) => (b.state === "found" || b.state === "building") && b.share === 1).map((b) => b.id), show: (h) => {
     const b = field(h), firm = ENERGY_FIRMS[h.rng.int(0, 4)]!, worth = b.state === "found" ? blockWorth(h.s, b) / 0.62 : blockWorth(h.s, b), price = Math.round(worth * 0.5 * 1.12);
-    return { icon: "people", title: `${firm.name} wants half`, text: `Half of ${blockName(b)}, for half of what it costs and a little more. Their boss flew in to say it.`, quiet: 1, options: [
+    return { icon: "handshake", title: `${firm.name} wants half`, text: `Half of ${blockName(b)}, for half of what it costs and a little more. Their boss flew in to say it.`, quiet: 1, options: [
       { label: "Half is enough", sub: `You get ${fmtM(price)} now, and half of the oil`, off: price <= 0, run: () => { const paid = Math.round(b.paid / 2); post(h.e, [["cash", price], ["fixed_assets", -paid], ["other_income", paid - price]], h.pnl); payTaxNow(h.e); b.paid -= paid; b.share = 0.5; h.say(`🤝 ${firm.name} owns half of ${blockName(b)} from now on.`, "neutral"); } },
       { label: "It is all mine", sub: "All of the oil, and all of the risk", run: () => undefined }] };
   } },

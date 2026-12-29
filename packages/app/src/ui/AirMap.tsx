@@ -4,7 +4,7 @@ import { EUROPE, WORLD } from "./worldLand";
 import "../css/air.css";
 
 /** Where a place lies on the flat map of `worldLand`. */
-const onMap = (lat: number, lon: number) => ({ x: ((lon + 528) % 360) / 0.36, y: ((74 - lat) / 0.36) * 1.18 });
+export const onMap = (lat: number, lon: number) => ({ x: ((lon + 528) % 360) / 0.36, y: ((74 - lat) / 0.36) * 1.18 });
 const AT = Object.fromEntries((Object.keys(AIRPORTS) as CityId[]).map((c) => [c, onMap(...AIRPORTS[c].at)])) as Record<CityId, { x: number; y: number }>;
 const NEAR = (Object.keys(AIRPORTS) as CityId[]).filter((c) => AT[c].x > 430 && AT[c].x < 490 && AT[c].y < 125);
 

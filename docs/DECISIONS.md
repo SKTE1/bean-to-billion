@@ -534,6 +534,17 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.66.0: an energy company
+
+- **Drilling is a bet with three layers.** You buy the right to a place, may study it first, and drill. After every dry layer the choice comes back: deeper costs more, the chance is known, and the mud gives a hint that is right more often than not. More than half of the places are dry all the way down. A partner pays half and gets half.
+- **The moment you find out is a scene.** The pipe goes down through the ground, and then there is oil or there is stone. The page of a place shows the same picture: how deep you are, what is left in the field, and what stands on it.
+- **Oil has a price that lives.** It drifts, jumps with wars and storms, and comes back slowly. The same price is what planes pay for fuel. A place that pays at $75 a barrel does not pay at $50, and the page says "not at this price" instead of calling it a bad place. A buyer agrees on a price for a year.
+- **Oil costs you your good name.** Cafés, restaurants and your own stores lose up to 7% of their guests when people hate the company, and win up to 3% when they love it. Ice is worst, wind and sun make up for it, and leaks are remembered for years.
+- **Wind, sun and atoms per city.** Lisbon and Dubai have sun, London and Brussels have wind. A nuclear plant earns well for 45 years, but the city has to vote yes, and it is never ready in time.
+- **Your own power makes room for AI chips.** The grid of a city carries only so many chips. A plant next to that city adds room, and its power costs the lab a third less. That was the reason to build this: the grid of the cheapest city was full, and the only answer was another city.
+- **You see what you build.** Every city has a field along the motorway with rows of panels, windmills that turn and cooling towers, and a building site while the work goes on. A field in a city without your plants only has pylons.
+- **A boss, like the other companies.** They keep leaks down, answer when you don't, and with one switch build wind and sun from what the company earns. Oil stays with the player: that is the game.
+
 ## v0.65.0: an airline, and airports outside the city
 
 - **Why an airline.** A rich player could buy everything at once, and nothing was scarce any more. Planes cost a fortune, margins are thin, the factory makes three a week, and places to take off come free only now and then. An airport can't be bought at all until its city wants to sell.
