@@ -116,6 +116,7 @@ export * from "./features";
 export * from "./unlock";
 export * from "./unlockdata";
 export * from "./buildPay";
+export { HOME_WEEKS, homeArea, homeIn, loanArea, owedIn, ownedIn, type Owned } from "./owned";
 export * from "./politics";
 export * from "./probe";
 export * from "./crisisdata";

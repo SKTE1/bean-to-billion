@@ -1,4 +1,5 @@
 import { ownDeal, takeOwn, type OwnDeal, type Uses } from "./ownwork";
+import { hqCity } from "./office";
 import { CHIP_LOAN_YEARS, buildBankBlocked, buildPay, siteDebts, siteLoan, type SiteWorks } from "./buildPay";
 import { loanPayment } from "./credit";
 import { GPU_OWN_COST, GPU_OWN_RUN, aiCo, bestModel, datacenterCost, datacenterWeeks, type AiState, type Datacenter } from "./ai";
@@ -154,7 +155,7 @@ export function swapChips(s: GameState, city: CityId, gpus: number, own: boolean
   if (!a || !e) return "Found an AI lab first.";
   const q = swapQuote(s, city, gpus, own);
   if (!q) return "There are no older chips to replace here.";
-  const { first, during, perWeek, later } = buildPay(s, q.cost, q.weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
+  const { first, during, perWeek, later } = buildPay(s, city, q.cost, q.weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${usd(first)} to start.`;
   // The building stays in the books; the old chips go out, and what they bring less than their worth is a loss.
@@ -212,7 +213,7 @@ export function clearChips(s: GameState, city: CityId, gpus: number, mark: strin
   if (to && !s.cities.includes(to)) return `First open ${CITIES[to].name}.`;
   const q = awayQuote(s, city, gpus, mark, to);
   if (!q) return to && spareHalls(s, city, mark).length ? `The power grid of ${CITIES[to].name} has no room for these halls.` : "There are no halls here that can go.";
-  const { first, during, perWeek, later } = buildPay(s, q.cost, q.weeks, bank, CHIP_LOAN_YEARS), no = to && bank ? buildBankBlocked(s, later) : null;
+  const { first, during, perWeek, later } = buildPay(s, to ?? city, q.cost, q.weeks, bank, CHIP_LOAN_YEARS), no = to && bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (to && e.ledger.cash < first) return `${e.name} needs ${usd(first)} to start.`;
   if (!to) { empty(s, a, e, q.halls, q.back, 0); say(`🖥️ ${n(q.chips)} ${q.kind.name} chips in ${CITIES[city].name} are sold, halls and all, for ${usd(q.back)}.`, "good"); return null; }
@@ -250,7 +251,7 @@ export function buildPark(s: GameState, city: CityId, bank: boolean, say: Say): 
   return err;
 }
 function startWork(s: GameState, a: AiState, e: Entity, x: Pick<LabWork, "kind" | "name"> & Partial<LabWork>, cost: Cents, weeks: number, bank: boolean): string | null {
-  const { first, during, perWeek, later } = buildPay(s, cost, weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
+  const { first, during, perWeek, later } = buildPay(s, x.city ?? hqCity(s), cost, weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${usd(first)} to start.`;
   post(e, [["fixed_assets", first], ["cash", -first]]);

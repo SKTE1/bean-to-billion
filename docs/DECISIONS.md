@@ -534,6 +534,19 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.78.0: a bank in every country
+
+- **A loan has the rate of the country where you borrow.** All loans followed the country where the game began, whatever you owned and wherever the head office stood. Now the bank of the city on the map lends at the rate of its own central bank, and the bank page shows all your banks side by side: the rate of a long loan and the most you can borrow. A tap goes there.
+- **At home the bank lends against the whole group, elsewhere at most what you own there** (`owned.ts`), minus what you already owe there. Home is the country of the head office. The player asked for this: with only what stands in one country nobody could borrow enough. All banks together still lend no more than before, so a second bank is another price, not more money.
+- **What you own where:** hotels, restaurants, property, stores, clubs, factories and megaprojects count in their city; AI halls, airports and power plants too, for what they are worth themselves. Models, planes and oil at sea count where that company has its seat. Cafés count by their sales. Cash counts at home.
+- **After a move of the head office it takes a year before the new country is home.** Otherwise everybody would move to the country with the lowest rate for a day, borrow, and move back. The office page says so before you move.
+- **The credit line follows the home country.** When the bank pays 60% of a building, the rate of the city where you build counts. A mortgage follows the average of the countries where the let buildings stand. Loans that run keep their rate and their country.
+- "Make it a loan" takes the cheapest bank that lends the whole amount, and names it.
+- With one country nothing changes: same amounts, same rates, no list of banks.
+- **The exchange looks at the whole group** (`groupProfit`). Every quarter it compared the profit of the company of the cafés and the head office with what it expected. In a group with many companies that one only pays the bills, so every quarter was a disaster and the share stood about a third too low, for good. The bank had the same mistake until 0.77. A running game starts with a clean slate and moves up 10% of the way a week.
+- **Net worth says why it differs from the bank.** Your part counts at the price of the share, the bank looks at what the companies are worth. When they are more than 8% apart, the page names both.
+- **The game says so when the phone does not save.** A save that failed was silent, so somebody could play on for hours and lose it all. It now counts as saved only when the phone has really kept it, tries three times, and then shows a warning with a button to save a copy.
+
 ## v0.77.0: a loan is for building, credit is for a bad week
 
 - **The bank looks at the whole group** (`bankView.ts`). It lent to the company of the cafés and the head office and judged only that one. In a large group that company just pays the bills, so on paper it lost money: a poor rating, dear loans, and a year after every loan a broken agreement, with 1% extra and later a loan that had to be paid back in half the time. The rating, the agreement, the warnings, the CFO and the board now use the results, the debts and the cash of all companies together. A group with one company notices nothing.

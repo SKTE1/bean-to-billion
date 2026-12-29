@@ -615,7 +615,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       return;
     }
     case "takeLoan": {
-      const r = takeLoan(state, company, d.amount, d.years);
+      const r = takeLoan(state, company, d.amount, d.years, d.area);
       if (typeof r === "string") return warn(r);
       news(`Bank loan of $${(d.amount / 100).toLocaleString("en-US")} approved at ${(r.annualRate * 100).toFixed(1)}%.`);
       return;

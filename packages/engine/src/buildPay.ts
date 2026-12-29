@@ -3,11 +3,12 @@ import { bankOpen } from "./crisisdata";
 import type { Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { annuityWeeklyPayment, loanRate } from "./finance";
-import { bankCo, bankStake, ownBankCut } from "./banking";
+import { areaOf, bankCo, bankStake, ownBankCut } from "./banking";
 import { loanPayment, ratingOf } from "./credit";
 import { post } from "./ledger";
 import { valuation } from "./ownership";
-import type { Entity, GameState, Loan } from "./types";
+import { hqCity } from "./office";
+import type { CityId, Entity, GameState, Loan } from "./types";
 
 /** A new building: a fifth at the start, then the builders every week. They work twice as fast as you pay, so half of it comes after the opening. */
 export const BUILD_FIRST = 0.2;
@@ -33,15 +34,15 @@ export interface BuildPay {
 }
 /** What a building site still has to pay itself, and what is left for after the opening. */
 export interface SiteWorks { weeksLeft: number; toPay: Cents; perWeek: Cents; later?: Cents; bank?: boolean; paused?: boolean }
-export type Site = { id: string; name: string; status: string; buildCost: Cents; works?: SiteWorks | null; /** How long the bank lends for it. */ years: number };
+export type Site = { id: string; city: CityId; name: string; status: string; buildCost: Cents; works?: SiteWorks | null; /** How long the bank lends for it. */ years: number };
 
-/** Ten years is longer than the usual loans, so it costs a little more. */
-export const buildRate = (s: GameState): number => loanRate(s, s.entities[s.mainCompanyId]!, 10) + 0.01;
+/** Ten years on one building is a bigger risk than a usual loan, so it costs a little more. The bank in the city lends it, at the rate of that country. */
+export const buildRate = (s: GameState, city: CityId): number => loanRate(s, s.entities[s.mainCompanyId]!, 10, areaOf(city)) + 0.01;
 
-export function buildPay(s: GameState, total: Cents, weeks: number, bank = false, years = BUILD_LOAN_YEARS): BuildPay {
+export function buildPay(s: GameState, city: CityId, total: Cents, weeks: number, bank = false, years = BUILD_LOAN_YEARS): BuildPay {
   const first = Math.round(total * BUILD_FIRST), rest = total - first;
   if (bank) {
-    const during = Math.round(total * BUILD_DURING), later = rest - during, rate = buildRate(s), backWeeks = years * 52;
+    const during = Math.round(total * BUILD_DURING), later = rest - during, rate = buildRate(s, city), backWeeks = years * 52;
     return { bank, first, during, perWeek: Math.ceil(during / weeks), later, rate, backWeeks, backPerWeek: annuityWeeklyPayment(later, rate, backWeeks) };
   }
   const perWeek = Math.ceil(rest / (2 * weeks)), during = Math.min(rest, perWeek * weeks), later = rest - during;
@@ -49,10 +50,10 @@ export function buildPay(s: GameState, total: Cents, weeks: number, bank = false
 }
 
 export const buildSites = (s: GameState): Site[] => [
-  ...[...Object.values(s.buildings ?? {}), ...Object.values(s.hotels ?? {})].map((x) => ({ id: x.id, name: x.name, status: x.status, buildCost: x.buildCost, works: x.works, years: BUILD_LOAN_YEARS })),
-  ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, name: `${x.swap ? "New chips" : "Datacenter"} in ${CITIES[x.city].name}`, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
-  ...(s.industry?.factories ?? []).flatMap((f) => f.costs.map((buildCost, i) => ({ id: `${f.id}.${i + 1}`, name: `${PRODUCTS[f.product].one} in ${CITIES[f.city].name}`, status: f.works?.to === i + 1 ? "building" : "open", buildCost, works: f.works?.to === i + 1 ? f.works : undefined, years: BUILD_LOAN_YEARS }))),
-  ...(s.ai?.extras ?? []).map((x) => ({ id: x.id, name: x.name, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
+  ...[...Object.values(s.buildings ?? {}), ...Object.values(s.hotels ?? {})].map((x) => ({ id: x.id, city: x.city, name: x.name, status: x.status, buildCost: x.buildCost, works: x.works, years: BUILD_LOAN_YEARS })),
+  ...(s.ai?.datacenters ?? []).map((x) => ({ id: x.id, city: x.city, name: `${x.swap ? "New chips" : "Datacenter"} in ${CITIES[x.city].name}`, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
+  ...(s.industry?.factories ?? []).flatMap((f) => f.costs.map((buildCost, i) => ({ id: `${f.id}.${i + 1}`, city: f.city, name: `${PRODUCTS[f.product].one} in ${CITIES[f.city].name}`, status: f.works?.to === i + 1 ? "building" : "open", buildCost, works: f.works?.to === i + 1 ? f.works : undefined, years: BUILD_LOAN_YEARS }))),
+  ...(s.ai?.extras ?? []).map((x) => ({ id: x.id, city: x.city ?? hqCity(s), name: x.name, status: x.status, buildCost: x.cost, works: x.works, years: CHIP_LOAN_YEARS })),
 ];
 /** What the builders of all sites get in a week now. */
 export const worksPerWeek = (s: GameState): Cents => buildSites(s).reduce((a, x) => a + (rising(x)?.perWeek ?? 0), 0);
@@ -85,7 +86,7 @@ type Takes = { perWeek: Cents; later: Cents; backPerWeek: Cents; rate: number } 
 export const bankTakes = (s: GameState, siteId: string): Takes => { const x = siteOf(s, siteId); return x ? takesOf(s, x) : null; };
 function takesOf(s: GameState, x: Site): Takes {
   const w = rising(x); if (!w && x.status === "building") return null;
-  const rate = buildRate(s), back = (c: Cents) => annuityWeeklyPayment(c, rate, x.years * 52);
+  const rate = buildRate(s, x.city), back = (c: Cents) => annuityWeeklyPayment(c, rate, x.years * 52);
   if (w) {
     if (w.bank) return null;
     const left = w.toPay + (w.later ?? 0), paid = x.buildCost - left, own = Math.min(left, Math.max(0, Math.round(x.buildCost * (BUILD_FIRST + BUILD_DURING)) - paid));
@@ -113,13 +114,13 @@ export function bankSite(s: GameState, siteId: string, say: (t: string, tone?: "
 }
 
 /** Everything the bank would take over now, the biggest first, as long as it has room for it. */
-export function bankTakesAll(s: GameState): { ids: string[]; later: Cents; perWeek: Cents; backPerWeek: Cents; rate: number } {
-  const out = { ids: [] as string[], later: 0, perWeek: 0, backPerWeek: 0, rate: 0 };
+export function bankTakesAll(s: GameState): { ids: string[]; later: Cents; perWeek: Cents; backPerWeek: Cents } {
+  const out = { ids: [] as string[], later: 0, perWeek: 0, backPerWeek: 0 };
   if (buildBankBlocked(s, 0)) return out;
   const room = buildBankRoom(s);
   const owing = new Set(siteLoans(s).flatMap((l) => (l.builder ? l.site! : [])));
   const offers = buildSites(s).flatMap((x) => { const o = rising(x) || owing.has(x.id) ? takesOf(s, x) : null; return o ? [{ id: x.id, ...o }] : []; }).sort((a, b) => b.later - a.later);
-  for (const o of offers) if (out.later + o.later <= room) { out.ids.push(o.id); out.later += o.later; out.perWeek += o.perWeek; out.backPerWeek += o.backPerWeek; out.rate = o.rate; }
+  for (const o of offers) if (out.later + o.later <= room) { out.ids.push(o.id); out.later += o.later; out.perWeek += o.perWeek; out.backPerWeek += o.backPerWeek; }
   return out;
 }
 
@@ -127,7 +128,7 @@ export function bankTakesAll(s: GameState): { ids: string[]; later: Cents; perWe
 export function openSite(s: GameState, e: Entity, siteId: string, w: SiteWorks, years = BUILD_LOAN_YEARS): string {
   const later = w.later ?? 0;
   if (later <= 0) return "";
-  const rate = w.bank ? buildRate(s) : 0, weeks = w.bank ? years * 52 : Math.max(1, Math.ceil(later / Math.max(1, w.perWeek))), cut = w.bank ? ownBankCut(s) : 0;
+  const rate = w.bank ? buildRate(s, siteOf(s, siteId)?.city ?? hqCity(s)) : 0, weeks = w.bank ? years * 52 : Math.max(1, Math.ceil(later / Math.max(1, w.perWeek))), cut = w.bank ? ownBankCut(s) : 0;
   const loan: Loan = {
     id: `loan${s.nextId++}`, principal: later, balance: later, annualRate: rate, weeklyPayment: w.bank ? annuityWeeklyPayment(later, rate, weeks) : w.perWeek, weeksLeft: weeks,
     secured: true, site: siteId, fresh: true, ...(w.bank ? {} : { builder: true }), ...(cut ? { bankCut: cut } : {}),

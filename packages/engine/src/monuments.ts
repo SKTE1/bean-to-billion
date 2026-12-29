@@ -316,7 +316,7 @@ export const inHand = (id: LandmarkId): Cents => Math.round(monumentPrice(id) * 
 export const firstPayment = (id: LandmarkId, parts: boolean, price = monumentPrice(id)): Cents => (parts ? Math.round(price * DOWN) : price);
 /** Rate and weekly payment when the rest is paid over the years. */
 export function partsOffer(s: GameState, id: LandmarkId, price = monumentPrice(id)): { rest: Cents; rate: number; perWeek: Cents } {
-  const rest = price - firstPayment(id, true, price), rate = mortgageRate(s);
+  const rest = price - firstPayment(id, true, price), rate = mortgageRate(s, MONUMENTS[id].city);
   return { rest, rate, perWeek: annuityWeeklyPayment(rest, rate, PART_YEARS * 52) };
 }
 

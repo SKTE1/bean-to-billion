@@ -805,3 +805,32 @@ A bot that opens every café that pays back within a year, follows good plans an
 
 - $1M for a week, rated B with a central bank at 3.5%: on credit $1,920 before and $2,790 now, interest only; as the longest loan $4,590 before and $2,630 now, and that pays it off.
 - Not looked into: borrowing to buy shares, and a beginner who follows Rosa with the new medium loan (the same amount, 38% less a week).
+
+## Banks per country and the exchange in 0.78.0
+
+A group of about a trillion, rated B, head office in New York. What a 10-year loan costs and the most every bank lends, as a part of what the bank at home lends:
+
+| | Rate | At most |
+|---|---|---|
+| USA (home) | 7.5% | 100% |
+| Euro | 6.3% | 100%: the lab has its seat there |
+| UK | 7.1% | 8% |
+| UAE | 7.3% | 17% |
+| Australia | 7.3% | 10% |
+| Japan | 3.8% | 5% |
+
+- All loans used to cost the 6.3% of the euro countries, and credit 14.5%. Credit is now 15.7%, the rate at home.
+- Japan stays cheap because its central bank is low. It cannot carry a group: what you own there is the limit.
+- Three starters with one to sixty weeks behind them: only the euro bank, the same amounts and rates to the cent.
+
+The value on the exchange against what the companies are worth, one run each, 48 weeks without decisions:
+
+| Group | Start | After 24 weeks | After 48 weeks |
+|---|---|---|---|
+| Around a trillion | 0.66 | 1.00 | 0.92 |
+| Tens of billions | 1.46 | 0.86 | 1.01 |
+| Half that | 0.94 | 0.93 | 1.25 |
+
+- It now moves around the real value, up after a good quarter and down after a bad one, between 0.55 and 1.55. The far ends come in weeks in which the group itself changes a lot in value: the price follows 10% a week.
+- For the largest group the net worth rises about 70% in half a year. That is not new money: the companies were worth it all along, and nothing can be bought with it unless shares are sold.
+- Not looked into: what a year of selling own shares at the higher price does.

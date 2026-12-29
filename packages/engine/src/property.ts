@@ -9,7 +9,7 @@ import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
 import { DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
 import { economyDemand } from "./economy";
-import { ownBankCut } from "./banking";
+import { areaOf, ownBankCut } from "./banking";
 import { annuityWeeklyPayment, loanRate } from "./finance";
 import { monumentsValue, sightsRent } from "./monuments";
 import type { Care } from "./upkeep";
@@ -278,7 +278,7 @@ export function designForecast(s: GameState, plot: { city: CityId; districtId: s
   const invest = cost.total + (plot.price ?? 0);
   // Cash, quarter by quarter: building costs (a fifth up front), then letting up with the agent.
   const curve: number[] = [];
-  const pay = buildPay(s, cost.total, cost.weeks, bank);
+  const pay = buildPay(s, plot.city, cost.total, cost.weeks, bank);
   let cash = -(plot.price ?? 0), o = 0.05;
   for (let w = 0; w < 52 * 12; w++) {
     if (w === 0) cash -= pay.first;
@@ -436,7 +436,7 @@ export function develop(s: GameState, buildingId: string, d: Design & { name?: s
   if (d.floors < 1 || d.floors > KINDS[d.kind].maxFloors) return `${KINDS[d.kind].label}: 1 to ${KINDS[d.kind].maxFloors} floors.`;
   if (d.modules.some((m) => !KINDS[d.kind].modules.includes(m))) return "That option isn't available for this kind of building.";
   if (d.kind !== "mall" && d.floors > 4 && !d.modules.includes("lift")) return "Buildings over 4 floors need lifts.";
-  const c = designCost(b.city, b.landM2, d), own = ownDeal(s, c.total, c.weeks, HOUSE_USES), { first, during, perWeek, later } = buildPay(s, own.cost, own.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
+  const c = designCost(b.city, b.landM2, d), own = ownDeal(s, c.total, c.weeks, HOUSE_USES), { first, during, perWeek, later } = buildPay(s, b.city, own.cost, own.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(own.cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
@@ -586,9 +586,13 @@ export function mortgageRoom(s: GameState): Cents {
   return Math.max(0, Math.floor((v * MAX_LTV * bankOpen(s) - securedDebt(e)) / 10_000_00) * 10_000_00);
 }
 
-export const mortgageRate = (s: GameState) => {
-  const e = propertyCo(s);
-  return e ? Math.max(0.025, loanRate(s, e, 10) - 0.01) : 0.05;
+/** The bank looks at where the buildings stand: one rate for one city, the average of the countries for a mortgage on all of them. */
+export const mortgageRate = (s: GameState, city?: CityId) => {
+  const e = propertyCo(s), at = (c: CityId) => Math.max(0.02, loanRate(s, e!, 10, areaOf(c)) - 0.01);
+  if (!e) return 0.05;
+  if (city) return at(city);
+  const all = buildings(s).filter((b) => b.status === "let" || b.status === "premises").map((b) => [b.city, buildingValue(s, b)] as const), sum = all.reduce((a, [, v]) => a + v, 0);
+  return sum > 0 ? Math.round(all.reduce((a, [c, v]) => a + at(c) * v, 0) / sum * 10_000) / 10_000 : at(e.hqCity);
 };
 
 export function takeMortgage(s: GameState, amount: Cents): string | null {

@@ -40,14 +40,14 @@ function New({ city, start }: { city: CityId; start?: ProductId }) {
 }
 /** What the next size costs, brings and asks, with the button. */
 function Order({ city, p, f, plan, label, why, onGo }: { city: CityId; p: ProductId; f?: Factory; plan: FactoryPlan; label: string; why?: string | null; onGo: (bank: boolean) => void }) {
-  const game = useApp((s) => s.game)!, [wants, setBank] = useState(false), P = PRODUCTS[p], money = groupMoney(game), bank = wants && !buildBankBlocked(game, buildPay(game, plan.cost, plan.weeks, true).later), pay = buildPay(game, plan.cost, plan.weeks, bank), fit = CITY_WORKS[city].fit[p], need = ownNeed(game, p);
+  const game = useApp((s) => s.game)!, [wants, setBank] = useState(false), P = PRODUCTS[p], money = groupMoney(game), bank = wants && !buildBankBlocked(game, buildPay(game, city, plan.cost, plan.weeks, true).later), pay = buildPay(game, city, plan.cost, plan.weeks, bank), fit = CITY_WORKS[city].fit[p], need = ownNeed(game, p);
   return (
     <>
       <div className="card"><Sizes product={p} level={f?.level ?? 0} next={plan.to} />
         <Facts rows={[[f ? "Makes more" : "Makes", <>{usdShort(plan.more)} a week{Math.abs(fit - 1) > 0.015 && <span className={fitWord(fit)[1]}> ({fit > 1 ? "+" : "−"}{Math.round(Math.abs(fit - 1) * 100)}% here)</span>}</>], ["You use now", need > 1_000_000_00 ? `${usdShort(need)} a week` : "Almost nothing"], ["Costs", usdShort(plan.cost)], ["Ready in", plural(plan.weeks, "week")], [<b key="e">Earns</b>, <>{signed(plan.week)} a week<small className="muted"> · {(plan.back * 100).toFixed(0)}% a year</small></>, goodBad(plan.week)]]} />
         <p className="small muted">In an ordinary week, with the price as it usually is. {f ? "It goes on working while they build." : `For: ${P.for[0]!.toLowerCase()}${P.for.slice(1)}. The rest goes to the world.`}</p></div>
       <OwnLine deal={plan.own} />
-      <PayPlan total={plan.cost} weeks={plan.weeks} bank={bank} onBank={setBank} open="Once it runs" />
+      <PayPlan city={city} total={plan.cost} weeks={plan.weeks} bank={bank} onBank={setBank} open="Once it runs" />
       <button className="btn primary block" disabled={!!why || money < pay.first} onClick={() => onGo(bank)}>{label}<span className="btn-sub">{why ?? (money < pay.first ? `You need ${usdShort(pay.first)} to start, you have ${usdShort(money)}` : `${usdShort(pay.first)} now, ready in ${plural(plan.weeks, "week")}`)}</span></button>
     </>
   );

@@ -1,4 +1,6 @@
 import { Step } from "../ui/Step";
+import { areaOf } from "@b2b/engine";
+import { AREA } from "../lib/areas";
 import { useState } from "react";
 import {
   CITIES, DEPARTMENTS, EXEC_INFO, TEAM_CHIEF, TEAM_LOAD, TEAM_MAX, TEAM_PAY, deptEffect, floorDeposit, floorRent, hqCity, officeCities, officeIn, execLocked, chiefPlan, teamChief, teamCost, teamLoad, teamNeed, teamNote, teamPlan, teamPower, teamRunBy,
@@ -57,6 +59,7 @@ export function FloorsDept({ city, highlight }: { city: CityId; highlight?: Depa
         <div className="row between"><strong>{here ? here.address : `No office in ${CITIES[city].name} yet`}</strong>{here && <span className={`badge ${hq === city ? "gold" : "quiet"}`}>{hq === city ? "Head office" : "Regional office"}</span>}</div>
         {here ? <div className="kv"><span>Rent and teams</span><b>{usd0(total)} a week</b></div> : <p className="small muted">Tap a floor to rent it.{mine.length === 0 && " Your first office becomes the head office."}</p>}
         <p className="tiny muted">Marketing and HR help the cafés of their own city. One finance team works for the whole company.{mine.some((c) => c !== city) && " Your other offices are in their own cities on the map."}</p>
+        {here && hq !== city && areaOf(city) !== areaOf(hq) && game.week > 0 && <p className="tiny muted">The bank in the country of your head office lends against your whole group, and sets the rate of your credit. After a move it takes a year before {AREA[areaOf(city)].at} counts.</p>}
         {here && hq !== city && <button className="btn small" onClick={() => act({ type: "moveHq", city })}>Make this the head office</button>}
       </div>
     </section>
