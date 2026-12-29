@@ -215,7 +215,11 @@ export class Stage {
   /** A tap on a building instead of its marker. */
   private building(x: number, y: number): Hit | null {
     const hit = this.r.pick(x, y), key = hit && (hit.kind === "landmark" ? `sight:${hit.id}` : hit.id), pin = key && this.wish?.pins.find((p) => p.key === key);
-    return pin ? { pin } : null;
+    if (pin) return { pin };
+    // A field where nothing stands yet.
+    const [gx, gz] = this.r.view.toGround(x, y), plan = planFor(this.city!);
+    const field = this.wish?.pins.find((p) => { const l = "site" in p.at && plan.sites[p.at.site]; return !!l && Math.max(l.w, l.d) > 10 && Math.abs(gx - l.x) < l.w / 2 && Math.abs(gz - l.z) < l.d / 2; });
+    return field ? { pin: field } : null;
   }
   private open(g: Mark[]): void {
     const to = MarkerLayer.open(g, this.r.view), { px, sin } = this.lens;

@@ -233,6 +233,8 @@ export class CityRenderer {
     let best: Picked | null = null, bz = -Infinity;
     const test = (x: number, z: number, w: number, d: number, h: number, hit: Picked) => {
       const [cx, cy] = this.view.toScreen(x, 0, z), k = this.view.scale;
+      // A whole field, such as the airport: exactly what lies under the finger, so that its neighbour can be touched too.
+      if (Math.max(w, d) > 10) { if ([0, Math.min(h, 1)].some((y) => { const [gx, gz] = this.view.toGround(sx, sy, y); return Math.abs(gx - x) < w / 2 && Math.abs(gz - z) < d / 2; }) && x + z > bz) { bz = x + z; best = hit; } return; }
       const hw = ((w + d) * Math.SQRT1_2) / 2 * k, top = h * Math.sqrt(1 - SIN * SIN) * k, hv = hw * SIN;
       if (Math.abs(sx - cx) < hw * 0.92 && sy < cy + hv * 0.9 && sy > cy - top - hv * 0.9 && x + z > bz) { bz = x + z; best = hit; }
     };
