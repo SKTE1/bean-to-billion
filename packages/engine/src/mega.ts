@@ -9,6 +9,7 @@ import { MEGA_BUILDERS, CARGO, FARES, FLIGHT, ISLE_STYLES, MEGA, MEGA_KINDS, MEG
 import { answerMega, runMegaAsks, type MegaAsk } from "./megaasks";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import type { Pnl } from "./energy";
+import { remember } from "./trophies";
 import type { Say } from "./features";
 import type { CityId, Entity, GameState } from "./types";
 
@@ -160,7 +161,7 @@ function pressButton(s: GameState, m: MegaState, e: Entity, how: "go" | "wait" |
   if (!groupCovers(s, e, cost)) return `A launch costs ${fmtM(cost)}.`;
   expense(e, "cogs", cost, pnl); sp.n++; delete sp.launch;
   if (ok) {
-    post(e, [["cash", pay], ["revenue", -pay]], pnl); sp.good++; if (c.big) sp.bigGood++; sp.streak++; if (c.first) sp.walked = true;
+    post(e, [["cash", pay], ["revenue", -pay]], pnl); sp.good++; if (c.big) sp.bigGood++; sp.streak++; if (c.first) { sp.walked = true; remember(s, { kind: "ribbon", head: "Four people on the moon", sub: `From ${CITIES[p.city].name}` }); }
     const news = c.id === "walk" ? megaStory(s, "Four people walk on the moon", `They flew with ${e.name}, from ${CITIES[p.city].name}. One of them fell over, laughing. The whole world saw it.`, 99, "🌕") : sp.good === 1 ? megaStory(s, `${CITIES[p.city].name} counts to zero`, `The first rocket of ${e.name} goes up, turns, and lands on its own feet. Grown people cry in a car park.`, 97, "🚀") : undefined;
     say(`🚀 ${c.name}: up, and well. ${fmtM(pay)}.`, "good", news);
   } else {
@@ -200,7 +201,8 @@ function openPart(s: GameState, e: Entity, p: MegaProject, q: MegaPart, say: Say
     post(e, [["cash", price], ["fixed_assets", -book], ["other_income", book - price]], pnl); p.paid -= book;
     say(`🔑 The houses on ${def.name.toLowerCase()} are sold: ${fmtM(price)}.`, "good");
   }
-  const all = openParts(p).length === M.parts.length, how = `${late > 0 ? `${late} weeks late` : late < 0 ? `${-late} weeks early` : "On time"}, and ${over > q.first * 0.02 ? `${Math.round((over / q.first) * 100)}% dearer than they said` : "for the price they said"}.`;
+  const all = openParts(p).length === M.parts.length; if (all) remember(s, { kind: "ribbon", head: M.own, sub: p.kind === "rail" ? "Lisbon to London" : CITIES[p.city].name });
+  const how = `${late > 0 ? `${late} weeks late` : late < 0 ? `${-late} weeks early` : "On time"}, and ${over > q.first * 0.02 ? `${Math.round((over / q.first) * 100)}% dearer than they said` : "for the price they said"}.`;
   say(`🎉 ${def.name} is ready. ${how}`, "good", megaStory(s, all ? (p.kind === "rail" ? "Breakfast in Lisbon, dinner in London" : p.kind === "isle" ? "The sea is a little smaller" : "To the moon, twice a month") : p.kind === "rail" ? `The first train ${def.name.replace(" to ", " and ").replace(/^/, "between ")}` : p.kind === "isle" ? `${def.name}: ready` : q.id === "rocket" ? "It stands there, and it points up" : `${def.name}: ready`, `${e.name} opens it with a band, a ribbon and too many speeches. ${how}`, all ? 99 : 90, M.emoji));
 }
 

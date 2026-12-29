@@ -589,3 +589,24 @@ Measured with a save of a very rich group: 260 weeks, up to $30B to spend, eight
 - A first version brought 20 to 30% a year. Platforms and drilling became dearer, and other companies now bid up to 1.8 times what a place is worth.
 - Not looked into: more than $30B in energy, and what the room for chips is worth to an AI lab that is short of it.
 
+
+## 0.67.0: megaprojects
+
+A very rich group builds one project completely, all parts as soon as they can start. Eight runs per builder, six years, the last year counts, before tax.
+
+| Project | Builder | Costs in the end | Dearer than said | Everything open after | A year, average | Worst and best run |
+|---|---|---|---|---|---|---|
+| Railway | cheapest | $52.5B | 34% | 56 weeks | 10.3% | 9.9 to 10.6% |
+| Railway | solid | $50.4B | 13% | 49 weeks | 10.3% | 8.3 to 11.0% |
+| Railway | best | $53.3B | 4% | 37 weeks | 9.7% | 7.3 to 10.3% |
+| Island | cheapest | $26.9B | 36% | 114 weeks | 11.0% | 8.4 to 14.4% |
+| Island | solid | $26.1B | 15% | 101 weeks | 11.6% | 8.1 to 14.6% |
+| Island | best | $28.3B | 6% | 77 weeks | 10.8% | 7.8 to 12.6% |
+| Spaceport | cheapest | $32.8B | 35% | 156 weeks | 8.3% | 0.6 to 12.5% |
+| Spaceport | solid | $32.8B | 18% | 138 weeks | 10.1% | −0.2 to 14.5% |
+| Spaceport | best | $35.0B | 6% | 111 weeks | 9.3% | 3.0 to 11.6% |
+
+- No builder is always the best choice: the solid one is cheapest in the end, the best one opens a year earlier on an island or a spaceport.
+- A spaceport loses four rockets in about 45 launches. In the first version the big rocket never got its first four good flights, so the walk on the moon never came; what your people learn with the small one now counts a little for the big one.
+- All four stretches of the railway at once ask about $1.3B a week. The save this was measured with earns about $0.5B a week, so its $10B lasts three months and then the builders wait. That is meant to be so.
+- Not looked into: all three at the same time over ten years.

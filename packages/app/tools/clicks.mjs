@@ -33,7 +33,7 @@ try {
   const places = await page.evaluate(() => {
     const s = window.__app.getState().game, first = (o, f = () => true) => Object.values(o ?? {}).filter(f);
     const out = ["today", "desk", "trophies", "chain", "csuite", "growth", "rnd", "supply", "owners", "market", "finance", "marketing", "hr", "floors", "franchise"].map((dept) => ({ kind: "office", dept }));
-    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "rivals", "dining", "property", "hotels", "stores", "sports", "air", "energy", "ai", "hub"]) out.push({ kind });
+    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "rivals", "dining", "property", "hotels", "stores", "sports", "air", "energy", "mega", "ai", "hub"]) out.push({ kind });
     const add = (kind, key, list) => { for (const x of list) if (x?.id) out.push({ kind, [key]: x.id }); };
     const add2 = (kind, key, list) => { for (const x of list) if (x) out.push({ kind, [key]: x }); }, shops = first(s.shops);
     add("shop", "shopId", [shops.find((x) => x.status === "open"), shops.find((x) => x.status !== "open" && x.status !== "closed")]); add("restyle", "shopId", [shops.find((x) => x.status === "open")]);
@@ -47,6 +47,7 @@ try {
     // Regions that are open, and some that are not.
     if (s.storeGroup) { const ids = Object.keys(s.storeGroup.regions ?? {}); add("region", "regionId", [...ids.slice(0, 2), ...["lisbon:porto", "brussels:antwerp", "osaka:tokyo", "sydney:perth"].filter((x) => !ids.includes(x)).slice(0, 2)].map((id) => ({ id }))); }
     if (s.air) { for (const tab of ["planes", "airports", "company"]) out.push({ kind: "air", tab }); out.push({ kind: "newRoute" }, { kind: "newRoute", a: s.hqCity ?? s.startCity, b: "dubai" }); add2("airRoute", "routeId", s.air.routes.slice(0, 2).map((r) => r.id)); add2("airport", "city", [...new Set([Object.keys(s.air.airports)[0], s.air.auction?.city, "london", "osaka"])]); }
+    if (s.mega) add2("mega", "project", ["rail", "isle", "space"]);
     if (s.energy) { for (const tab of ["oil", "power", "company"]) out.push({ kind: "energy", tab }); add("block", "id", s.energy.blocks.filter((x, i, l) => l.findIndex((z) => z.state === x.state) === i)); add2("plants", "city", [...new Set([s.energy.plants[0]?.city, "lisbon", "london"])]); }
     const cl = Object.values(s.clubs ?? {}); add("club", "clubId", [cl.find((x) => x.since !== undefined), cl.find((x) => x.since === undefined && s.cities.includes(x.city))]);
     // For sale: a loose hotel, one out of a package, and a package of each kind.

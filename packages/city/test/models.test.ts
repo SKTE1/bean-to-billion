@@ -48,7 +48,7 @@ describe("the power field", () => {
 describe("the field for big plans and the island", () => {
   const size = (id: "mega" | "isle", look: string, progress?: number) => { const { w, d } = id === "mega" ? MEGA_FIELD : ISLE, b = new MeshBuilder(); drawModel(b, id, { w, d, seed: 0.37, style: STYLES.dubai, floors: 1, look, progress, accent: "#7a4d8f" }); if (b.geometry().index!.count) check(b, w, d, `${look} ${progress ?? ""}`, 30000); return b.geometry().index!.count; };
   it("fits, from the first stick in the ground to the last rocket", () => {
-    const empty = size("mega", ""); for (const look of ["rail.4.0", "space.2.2.2.2.1"]) expect(size("mega", look)).toBeGreaterThan(empty);
+    const empty = size("mega", "plan"); for (const look of ["rail.4.0", "space.2.2.2.2.1"]) expect(size("mega", look)).toBeGreaterThan(empty);
     for (const look of ["rail.0.1", "rail.2.1", "space.1.0.0.0.0", "space.2.1.0.0.0", "space.2.2.1.0.0", "space.2.2.2.1.2"]) for (const p of [0, 0.3, 0.6, 0.97]) size("mega", look, p);
   });
   it("lets an island grow out of the sea", () => {

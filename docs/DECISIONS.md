@@ -534,6 +534,17 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.67.0: three things no company builds in a normal life
+
+- **Why megaprojects.** A group that earns half a billion a week could buy everything and never had to choose. A railway, an island and a spaceport cost 21 to 45 billion each, take one to three years and are paid week by week. Two at the same time is more than most groups earn, and that is the point.
+- **Every part opens and earns by itself.** You pay a tenth on the first day and the rest while they build. A railway is four stretches, and every city that joins makes the others worth more. An island starts with sand. A spaceport ends with a rocket as tall as a cathedral. You can stop after any part.
+- **Nobody knows the real price.** Three builders: cheap, solid and best. Halfway they count again, and then you know. The cheapest is dearer in the end more often than not, and calls more often with bones, frogs and strikes. The page shows a bad day next to the promise.
+- **No money, no work.** When the group can't pay the builders and a week of its other bills, they go home and come back later. Nothing is borrowed. The page says how many weeks your cash lasts at this speed.
+- **You press the button.** Every rocket waits for you with its weather, its forty screens and its chance. Launch, wait, or pay to look for the fault. The first ones and the ones people talk about come as a popup, the others wait on the page, and your people can take over.
+- **They change the rest of the game.** Trains take a third of the passengers of planes between the same two cities, and bring guests to every place along the line. An island and a spaceport bring visitors to their city.
+- **You see them grow on the map.** A station with a glass roof outside every city on the line, launch pads with a rocket that steams when it is ready, and an island that starts as a hill of sand in the sea and ends with a tower. In your own city there are sticks and strings until you decide.
+- **The growth officer stays away from this.** It needs choices about place, use and builder. There is one hint when the company is worth ten billion.
+
 ## v0.66.0: an energy company
 
 - **Drilling is a bet with three layers.** You buy the right to a place, may study it first, and drill. After every dry layer the choice comes back: deeper costs more, the chance is known, and the mud gives a hint that is right more often than not. More than half of the places are dry all the way down. A partner pays half and gets half.

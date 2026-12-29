@@ -4,6 +4,8 @@ import { BlockPlace } from "../places/BlockPlace";
 import { EnergyPlace } from "../places/EnergyPlace";
 import { PlantsPlace } from "../places/PlantsPlace";
 import { Drill } from "../components/Drill";
+import { Countdown } from "../components/Countdown";
+import { MegaPlace } from "../places/MegaPlace";
 import { AirRoutePlace, NewRoutePlace } from "../places/AirRoute";
 import { AirportPlace } from "../places/AirportPlace";
 import { SportsPlace } from "../places/SportsPlace";
@@ -97,6 +99,7 @@ export function GameShell() {
       {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !face && !game.gameOver && <Moment />}
       <Hammer ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "airport"} />
       <Drill ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "block" && !auctionOpen(game)} />
+      <Countdown ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Duel ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       {face && <AvatarEditor name={game.playerName || "You"} from={game.avatar} onClose={() => setFace(false)} onDone={(look) => { act({ type: "setAvatar", look }); setFace(false); }} />}
       <Toast />
@@ -153,6 +156,7 @@ function PlaceView({ place }: { place: Place }) {
     case "airRoute": return <AirRoutePlace key={place.routeId} routeId={place.routeId} />;
     case "newRoute": return <NewRoutePlace key={`${place.a}${place.b}`} a={place.a} b={place.b} />;
     case "airport": return <AirportPlace key={place.city} city={place.city} />;
+    case "mega": return <MegaPlace key={place.project ?? ""} project={place.project} />;
     case "energy": return <EnergyPlace key={place.tab ?? ""} start={place.tab} />;
     case "block": return <BlockPlace key={place.id} id={place.id} />;
     case "plants": return <PlantsPlace key={place.city} city={place.city} />;

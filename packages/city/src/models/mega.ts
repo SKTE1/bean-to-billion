@@ -111,6 +111,7 @@ export const mega: ModelFn = (b, c) => {
   deck(b, 0, 0.03, 0, W, D, grass, "grass");
   if (l.kind === "rail") return railField(b, c, l.n[0] ?? 0, !!l.n[1]);
   if (l.kind === "space") return spaceField(b, c, l.n);
+  if (c.look === undefined) { for (const [x, z] of [[-5.6, 3.9], [-3.1, -3.6], [1.2, -4.2], [5.4, -2.2], [3.6, 3.7], [-0.6, 1.1], [-5.9, -1.2]] as const) tree(b, c, x, z, 0.8); return; }
   // Nothing yet: a drawing on the ground, and a hut of somebody with a plan.
   b.paint("#e9785a"); const P: [number, number][] = [[-5, -3.5], [4.6, -3.5], [4.6, 2.6], [-5, 2.6]];
   P.forEach(([x, z], i) => { const [q, w] = P[(i + 1) % 4]!; b.beam([x, 0.03, z], [x, 0.34, z], 0.05); b.beam([x, 0.27, z], [q, 0.27, w], 0.012); for (let k = 1; k < 5; k++) bit(b, x + ((q - x) * k) / 5, 0.03, z + ((w - z) * k) / 5, 0.045, 0.2, 0.045); });

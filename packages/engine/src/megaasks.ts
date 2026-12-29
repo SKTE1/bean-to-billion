@@ -77,7 +77,7 @@ const ASKS: Record<MegaAskKind, { fits: (p: MegaProject, q: MegaPart, m: MegaSta
       { label: "Take it at night", sub: "Half a chance that they wait for you", run: () => { if (h.rng.chance(0.5)) { later(h, 12); pay(h, round(h.q.first * 0.04)); h.say("🚤 Their boat was waiting. 12 weeks, and a fine.", "bad", megaStory(h.s, "Who steals a beach?", `${h.e.name} does, says a country with one beach less.`, 86)); } } },
     ] }) },
   storm: { fits: (p, q) => p.kind === "isle" && !p.wall && q.done > 3, show: (h) => ({
-    icon: "wave", title: "A wave took a piece of it", quiet: 0, text: "One night of storm, and the island is a street shorter. A crane now stands in the water, up to its knees.", options: [
+    icon: "sea", title: "A wave took a piece of it", quiet: 0, text: "One night of storm, and the island is a street shorter. A crane now stands in the water, up to its knees.", options: [
       { label: "Put it back", sub: `${more(h, 0.03)}, and ${weeks(2)}`, run: () => { dearer(h, 0.03); later(h, 2); } },
       { label: "A wall against the sea", sub: `${more(h, 0.07)}. No storm will do this again`, run: () => { dearer(h, 0.07); h.p.wall = true; } },
       { label: "Call it a beach", sub: "Half a chance that the sea stops there", run: () => { if (h.rng.chance(0.5)) { later(h, 8); dearer(h, 0.03); h.say("🌊 The sea did not stop there. 8 weeks later.", "bad"); } else h.say("🏖️ Everybody loves the new beach.", "good"); } },
