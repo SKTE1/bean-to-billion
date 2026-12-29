@@ -10,7 +10,7 @@ import { applyEnergy, energyCo, energyUpstream, runEnergy } from "./energy";
 import { applyIndustry, industryCo, industryUpstream, runIndustry } from "./industry";
 import { applyMega, hintMega, megaCo, megaUpstream, runMega } from "./mega";
 import { tickOil } from "./world";
-import { applyClubs, ensureClubs, newClubs, realMoney, withPlayOffs, runClubs, sportCo, sportsUpstream } from "./clubs";
+import { applyClubs, clubBooks, ensureClubs, myClubs, newClubs, realMoney, withPlayOffs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
 import { buyHotel, buyPackage, tickBrokers } from "./brokers";
@@ -1300,7 +1300,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       pnl: PNL_LABELS.filter(([a]) => all(a) !== 0).map(([a, label]) => ({ label, amount: -all(a) })),
       parts: [
         { name: company.name, icon: "☕", revenue: rev(cafes), netProfit: profitOf(cafes), cashChange: company.ledger.cash - cashStart, pnl: linesOf(cafes, "☕") },
-        ...subs.map((x) => ({ name: x.e.name, icon: x.icon, revenue: rev(x.pnl), netProfit: profitOf(x.pnl), cashChange: x.e.ledger.cash - x.start, pnl: linesOf(x.pnl, x.icon) })),
+        ...subs.map((x) => ({ name: x.e.name, icon: x.icon, revenue: rev(x.pnl), netProfit: profitOf(x.pnl), cashChange: x.e.ledger.cash - x.start, pnl: linesOf(x.pnl, x.icon), ...(x.icon === "🏟️" && myClubs(state).length ? { usual: Math.round(clubBooks(state, myClubs(state)).left / 52) } : {}) })),
         ...(Object.values(hqPnl).some(Boolean) ? [{ name: "Head office", icon: "🏛️", revenue: rev(hqPnl), netProfit: profitOf(hqPnl), cashChange: 0, pnl: linesOf(hqPnl, "🏛️") }] : []),
       ],
       ...(intraRent + aiLicense + shelves ? { between: intraRent + aiLicense + shelves } : {}),

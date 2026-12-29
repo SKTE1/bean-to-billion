@@ -59,3 +59,9 @@ button.card.sp-card { display: flex; flex-direction: row; align-items: center; j
 .fin-ends { display: grid; text-align: left; } .fin-ends button { display: flex; align-items: center; gap: 11px; padding: 7px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; } .fin-ends button + button { border-top: 1px solid var(--line); } .fin-ends .grow { display: flex; flex-direction: column; min-width: 0; } .fin-ends b { font: 750 15px/1.25 var(--round); } .fin-ends small { font-size: 12.5px; color: var(--muted); } .fin-ends em { font: 800 14.5px/1.2 var(--round); font-style: normal; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .fin-game .sp-score b, .fin-word { animation: none; } }
 .sp-table tr:is(.up, .down) { color: inherit; font-weight: inherit; }
+/* Where the money of the clubs goes, and one aim for all of them. */
+:root { --sp-players: #2b689f; --sp-staff: #c98a4b; --sp-stadium: #6650a8; --sp-left: #2f9e6b; }
+[data-theme="dark"] { --sp-players: #4f8fcb; --sp-stadium: #8f78d8; }
+.sp-hundred { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; } .sp-hundred span { display: grid; gap: 1px; min-width: 0; } .sp-hundred b { font: 850 19px/1.15 var(--round); font-variant-numeric: tabular-nums; } .sp-hundred small { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; } .sp-hundred small i { flex: none; width: 9px; height: 9px; border-radius: 3px; }
+.sp-aims { display: grid; justify-items: center; gap: 2px; } .sp-aims i { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-variant-numeric: tabular-nums; }
+.sp-left { display: flex; justify-content: space-between; padding-top: 9px; margin-top: 3px; border-top: 1px solid var(--line); font: 750 16px/1.3 var(--round); }

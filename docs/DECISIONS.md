@@ -534,6 +534,14 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.73.0: what the clubs really earn
+
+- **A club without its prize money looked like a loss.** The page of the clubs and that of one club showed sales minus costs "over a whole year", but left the prize money out, while its bonuses for the players and the wages it allows were in the costs. In a group with eighteen clubs the page said −$3.8M a week; the clubs really made +$7.8M. Now all pages show the real result of the past year with prize money (`clubBooks`, `clubResult`); in the first year with you it is what to expect.
+- **Week report.** The line of the clubs says what they usually bring, because tickets come in the season and prizes at the end of it: most single weeks are a loss.
+- **Where $100 goes.** One bar for all clubs: players, staff, stadiums, and what is left. The warning about a club that costs money now gives the biggest reason (the players' part, or your own name on the shirts).
+- **One aim for all clubs.** Auto, Careful, Normal or Big for every club where the chair runs the team (`setSports.budget`), with what it does to the profit and to the number of clubs that usually end first. Before, that was a visit to every club. "All in" stays a choice per club.
+- **The forecast per aim** was too dark for a club with a good academy: it sells talents for more than it pays for new players. Now that depends on the academy.
+
 ## v0.72.0: all full routes in one go
 
 - **Why it stayed silent.** The airline page said "this route is full" for one route at a time, and not at all once the boss was allowed to buy planes. But what the boss may spend is a part of the profit, and a large plane costs far more than that. So the full routes of a big airline were nobody's job.

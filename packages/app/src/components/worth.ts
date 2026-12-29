@@ -1,4 +1,4 @@
-import { allStores, buildings, depotsWeek, debtOf, groupCoValue, groupCompanyId, hotels, monumentsResult, myChains, myClubs, clubYear, restaurants, GROUP_KINDS, type Cents, type GameState, type GroupKind, type WorthId } from "@b2b/engine";
+import { allStores, buildings, depotsWeek, debtOf, groupCoValue, groupCompanyId, hotels, monumentsResult, myChains, myClubs, clubResult, restaurants, GROUP_KINDS, type Cents, type GameState, type GroupKind, type WorthId } from "@b2b/engine";
 import { plural } from "../places/parts";
 
 /** Every part of your wealth has its own colour and picture, the same in the ring and in the list. */
@@ -20,7 +20,7 @@ function company(s: GameState, k: GroupKind): { has: string; week: Cents; over?:
   if (k === "energy") { const a = s.energy!, n = a.blocks.filter((b) => b.paid > 0).length, m = a.plants.length; return { has: [n && plural(n, "oil field"), m && plural(m, "power plant")].filter(Boolean).join(", ") || "Nothing built yet", week: a.history.at(-1)?.profit ?? 0 }; }
   if (k === "mega") { const l = s.mega!.projects; return { has: l.map((p) => ({ rail: "railway", isle: "island", space: "spaceport" })[p.kind]).join(", ").replace(/^./, (x) => x.toUpperCase()) || "Nothing built", week: s.mega!.history.at(-1)?.profit ?? 0 }; }
   if (k === "industry") { const n = s.industry!.factories.length; return { has: n ? plural(n, "factory", "factories") : "Nothing built yet", week: s.industry!.history.at(-1)?.profit ?? 0 }; }
-  const l = myClubs(s); return { has: plural(l.length, "club"), week: sum(l, (c) => { const y = clubYear(s, c); return Math.round(((y.sales - y.costs) * 100) / 52) - (c.chair?.salaryWeek ?? 0); }), over: "a week" };
+  const l = myClubs(s); return { has: plural(l.length, "club"), week: sum(l, (c) => clubResult(s, c)), over: "a week" };
 }
 /** The companies of the group with a page of their own, the biggest first. */
 export const sisters = (s: GameState) => GROUP_KINDS.flatMap((k) => { const id = groupCompanyId(s, k), e = id && s.entities[id]; return e ? [{ kind: k, name: e.name, worth: groupCoValue(s, k), debt: debtOf(e), ...company(s, k) }] : []; }).sort((a, b) => b.worth - a.worth);

@@ -717,3 +717,19 @@ Two saves with an airline, two years. "The boss" means nobody touches the airlin
 - The boss alone does about 3% less than before on the large airline: with cheap fuel, as in these runs, counting with the usual price means fewer planes. When fuel gets dear again that is the safer side.
 - At the start of the large save fuel is 31% dearer than usual. 13 of 22 routes are full; at that price one more plane pays on one of them, at the usual price on four.
 - Not measured: more than two seeds, and a whole price war on a route.
+
+## One aim for all clubs in 0.73.0
+
+An existing group with eighteen clubs (academy and training ground at their best), only the weeks of the clubs, six years, one run per line. "As it was": seventeen chairs who pick for themselves, mostly "Big". Money per year, average of year three to six; "said" is what the page says after tax.
+
+| Aim | Profit before tax | Players sold minus bought, and building | After tax | Said |
+|---|---|---|---|---|
+| As it was | $248M | +$410M | $494M | $247M |
+| Big for all | $246M | +$360M | $454M | $125M |
+| Normal for all | $623M | +$433M | $792M | $554M |
+| Careful for all | $931M | +$306M | $927M | $864M |
+
+- Trophies in six years: 67 to 75 as it was, 70 on Normal, 56 on Careful. The page expects fewer first places on Careful than there really were.
+- The forecast is now on the safe side at every aim; before it said −$142M a year where $494M came in. With an academy at level 1 the players cost 3 to 4% of the sales a year, at level 0 4.5%, at level 2 they bring 2%, at level 3 7 to 9%.
+- "Careful" earns most and is worth no less after six years, so for money alone it is the best choice; what you give up are titles. The numbers of the clubs themselves did not change in this version.
+- Not looked into: a group with one or two small clubs.
