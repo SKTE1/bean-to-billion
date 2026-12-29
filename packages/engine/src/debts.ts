@@ -1,6 +1,6 @@
 import { bankCo } from "./banking";
 import { GROUP_KINDS, groupCompanyId, type GroupKind } from "./bids";
-import { bankTakesAll, buildPay, buildSites, siteDebts, siteOf, type Site } from "./buildPay";
+import { bankTakesAll, buildPay, buildSites, siteOf, type Site } from "./buildPay";
 import { groupMoney, weeklySurplus } from "./groupCash";
 import { billOf, inWork, megaTitle, partName } from "./mega";
 import type { Cents } from "./money";
@@ -51,8 +51,8 @@ export function allDebts(s: GameState): Debt[] {
 }
 
 export function debtsToCome(s: GameState): DebtToCome[] {
-  const out: DebtToCome[] = [], add = (kind: DebtKind, id: string) => {
-    const x: Site | undefined = siteOf(s, id), w = x?.status === "building" ? x.works : null, later = w?.later ?? 0;
+  const out: DebtToCome[] = [], sites = new Map(buildSites(s).map((x) => [x.id, x])), add = (kind: DebtKind, id: string) => {
+    const x: Site | undefined = sites.get(id), w = x?.status === "building" ? x.works : null, later = w?.later ?? 0;
     if (!x || !w || later <= 0) return;
     const p = buildPay(s, x.buildCost, w.weeksLeft, !!w.bank, x.years), perWeek = w.bank ? Math.round((p.backPerWeek * later) / Math.max(1, p.later)) : w.perWeek;
     out.push({ id, kind, name: x.name, balance: later, inWeeks: w.weeksLeft, perWeek, weeks: w.bank ? x.years * 52 : Math.ceil(later / Math.max(1, w.perWeek)), rate: w.bank ? p.rate : 0, bank: !!w.bank });
@@ -85,10 +85,11 @@ const emptyIn = (have: Cents, earn: Cents, flows: readonly Flow[], weeks: number
 };
 /** What still leaves your balance for what is going up: a big order takes a fifth at once, and the rest week by week. */
 export function billsAhead(s: GameState): BillsAhead {
+  const owing = new Map(Object.values(s.entities).flatMap((e) => e.loans.flatMap((l): [string, Loan][] => (l.site && l.builder ? [[l.site, l]] : []))));
   const list: Bill[] = buildSites(s).flatMap((x): Bill[] => {
     const w = x.status === "building" ? x.works : null, own = w ? w.toPay + (w.bank ? 0 : w.later ?? 0) : 0;
     if (w) return own > 0 && w.perWeek > 0 ? [{ id: x.id, name: x.name, perWeek: w.perWeek, left: own, weeks: Math.ceil(own / w.perWeek) }] : [];
-    const l = siteDebts(s, x.id).find((y) => y.l.builder)?.l;
+    const l = owing.get(x.id);
     return l && l.balance > 0 ? [{ id: x.id, name: x.name, perWeek: l.weeklyPayment, left: l.balance, weeks: Math.ceil(l.balance / Math.max(1, l.weeklyPayment)) }] : [];
   });
   for (const p of s.mega?.projects ?? []) for (const q of inWork(p)) if (!q.paused && q.cost > q.paid) list.push({ id: `${p.kind}.${q.id}`, name: `${partName(p.kind, q.id)}, ${megaTitle(p)}`, perWeek: billOf(q), left: q.cost - q.paid, weeks: Math.max(1, q.weeks - q.done) });

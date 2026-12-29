@@ -79,14 +79,17 @@ export function buildBankBlocked(s: GameState, amount: Cents): string | null {
 }
 
 /** What the bank would pay of a building that is going up, or that still owes its builders, and what you would pay then. */
-export function bankTakes(s: GameState, siteId: string): { perWeek: Cents; later: Cents; backPerWeek: Cents; rate: number } | null {
-  const x = siteOf(s, siteId), w = x && rising(x), rate = buildRate(s), back = (c: Cents) => annuityWeeklyPayment(c, rate, (x?.years ?? BUILD_LOAN_YEARS) * 52);
-  if (x && w) {
+type Takes = { perWeek: Cents; later: Cents; backPerWeek: Cents; rate: number } | null;
+export const bankTakes = (s: GameState, siteId: string): Takes => { const x = siteOf(s, siteId); return x ? takesOf(s, x) : null; };
+function takesOf(s: GameState, x: Site): Takes {
+  const w = rising(x); if (!w && x.status === "building") return null;
+  const rate = buildRate(s), back = (c: Cents) => annuityWeeklyPayment(c, rate, x.years * 52);
+  if (w) {
     if (w.bank) return null;
     const left = w.toPay + (w.later ?? 0), paid = x.buildCost - left, own = Math.min(left, Math.max(0, Math.round(x.buildCost * (BUILD_FIRST + BUILD_DURING)) - paid));
     return left - own > 0 ? { perWeek: Math.ceil(own / Math.max(1, w.weeksLeft)), later: left - own, backPerWeek: back(left - own), rate } : null;
   }
-  const l = siteDebts(s, siteId).find((y) => y.l.builder)?.l;
+  const l = siteDebts(s, x.id).find((y) => y.l.builder)?.l;
   return l ? { perWeek: 0, later: l.balance, backPerWeek: back(l.balance), rate } : null;
 }
 
@@ -109,9 +112,12 @@ export function bankSite(s: GameState, siteId: string, say: (t: string, tone?: "
 
 /** Everything the bank would take over now, the biggest first, as long as it has room for it. */
 export function bankTakesAll(s: GameState): { ids: string[]; later: Cents; perWeek: Cents; backPerWeek: Cents; rate: number } {
-  const out = { ids: [] as string[], later: 0, perWeek: 0, backPerWeek: 0, rate: 0 }, room = buildBankRoom(s);
-  const offers = buildSites(s).flatMap((x) => { const o = bankTakes(s, x.id); return o ? [{ id: x.id, ...o }] : []; }).sort((a, b) => b.later - a.later);
-  for (const o of offers) if (!buildBankBlocked(s, o.later) && out.later + o.later <= room) { out.ids.push(o.id); out.later += o.later; out.perWeek += o.perWeek; out.backPerWeek += o.backPerWeek; out.rate = o.rate; }
+  const out = { ids: [] as string[], later: 0, perWeek: 0, backPerWeek: 0, rate: 0 };
+  if (buildBankBlocked(s, 0)) return out;
+  const room = buildBankRoom(s);
+  const owing = new Set(siteLoans(s).flatMap((l) => (l.builder ? l.site! : [])));
+  const offers = buildSites(s).flatMap((x) => { const o = rising(x) || owing.has(x.id) ? takesOf(s, x) : null; return o ? [{ id: x.id, ...o }] : []; }).sort((a, b) => b.later - a.later);
+  for (const o of offers) if (out.later + o.later <= room) { out.ids.push(o.id); out.later += o.later; out.perWeek += o.perWeek; out.backPerWeek += o.backPerWeek; out.rate = o.rate; }
   return out;
 }
 

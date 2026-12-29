@@ -534,6 +534,16 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.70.0: the land outside the city, and what you still have to pay
+
+- **The map scrolls all the way out.** Since 0.65.0 a finger stopped too early on the side of the airport: the drag was held around the middle of the coordinates, not around the middle of the map, which is no longer the same with land outside the city. The camera now has one rule for what is inside (`inside`), and every field outside the city comes completely free from the bars at the top and bottom. A finger robot swipes to every field in all ten cities and taps its ground (`touch.mjs --only fields`).
+- **A small town around the airport and the fields.** A grid of streets, small houses in the style of the city, and some works: a factory, a warehouse with trucks, a tank park, silos. It is scenery: nobody can buy it, and nothing in the game counts it (`Lot.edge`). Osaka gets new land in the bay for it.
+- **A field is a button.** A tap anywhere on the ground of the airport, the energy field, the big plans or your airline opens its page, not only a tap on the pin.
+- **What you still have to pay.** A big order takes a fifth at once and the rest week by week, also after it is ready. One order is easy to follow, seven at the same time are not. Your money and All debts now show one card: what comes in, what the builders take, what your balance does, and when it would be empty (`billsAhead`). The desk warns when that is within half a year. In the money of a week this payment has its own line; it was hidden in "Smaller things".
+- **The bank takes over all at once.** Who owns enough of a bank had to visit every site. Now there is one button for all of them, with what it saves now and what it costs later. Still only when you press it: nothing is borrowed by itself.
+- **A warning before you order.** The page of every building says when your balance would be empty if you order this on top of the rest, and whether the bank would solve it. New chips in old halls say how many customers can't be served while the halls stand still, and ask once more.
+- **Left alone on purpose:** the prices, the weeks and the standing still of the halls. It was not too expensive, it was not told.
+
 ## v0.69.0: bad times
 
 - **Why crises.** Money only ever went up. Now something happens to everybody now and then: a great standstill, an oil shock, a bank crash, an AI bubble or empty streets. The first one comes within a year of being worth a billion, after that every two to four years. Never the same one twice in a row, and a bubble only for whoever has a lab.
