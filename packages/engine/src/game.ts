@@ -1,6 +1,6 @@
 import { STUCK_LINE } from "./crisisdata";
 import { copyState } from "./copy";
-import { applyApp } from "./aiapp";
+import { appChips, applyApp } from "./aiapp";
 import { answerDeal } from "./aiwork";
 import { answerLab } from "./aiasks";
 import { perkPays, pickPerk, runPerks, speedWorks } from "./aiperks";
@@ -433,6 +433,8 @@ export function migrateState(s: GameState): GameState {
   }
   if (s.schemaVersion === 47) { withPlayOffs(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 48; }
   if (s.schemaVersion === 48) { realMoney(s, (text) => { s.news.push({ week: s.week, text, tone: "good" }); }); s.schemaVersion = 49; }
+  // An app with far more chips than its people need simply gets what it needs.
+  if (s.schemaVersion === 49) { const p = s.ai?.app; if (p && p.all === undefined && p.chips > appChips(s.ai!) * 1.5) p.all = true; s.schemaVersion = 50; }
   s.boardResults ??= [];
   // On the exchange nobody buys a part privately any more: offers of an older version lapse.
   if (s.ownListing && s.ownership) s.ownership.offers = [];

@@ -1,5 +1,5 @@
 import { aiMarket, aiWeek, apiShare, bestModel, chipNeed, servingGpus, type AiState } from "./ai";
-import { appAhead, appReach, appRoom, appSales, peoplePerChip } from "./aiapp";
+import { appAhead, appCap, appReach, appRoom, appSales, peoplePerChip } from "./aiapp";
 import { cents, type Cents } from "./money";
 import type { GameState, NewsItem, Story } from "./types";
 
@@ -66,8 +66,8 @@ export function openJobs(s: GameState, a: AiState, name: string, say: Say): void
 export function appShort(s: GameState): number {
   const p = s.ai?.app, m = s.ai && bestModel(s);
   if (!p || p.ready || !m) return 0;
-  const each = peoplePerChip(m), can = p.chips * each, short = Math.ceil((appReach(s, p.price, p.push) - can) / each / 100) * 100;
-  return short > p.chips * 0.1 && p.users > can * 0.8 ? short : 0;
+  const each = peoplePerChip(m), cap = appCap(s), can = cap * each, short = Math.ceil((appReach(s, p.price, p.push) - can) / each / 100) * 100;
+  return short > cap * 0.1 && p.users > can * 0.8 ? short : 0;
 }
 export interface SellMore { id: "chips" | "app" | "appChips" | "job" | "model"; /** What it could bring a week, on top of now. */ gain: Cents; job?: AiJob; /** Chips it takes. */ chips?: number }
 /** What would bring the lab more sales now, the most first. */

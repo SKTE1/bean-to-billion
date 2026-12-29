@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { labBooks, researchPerWeek } from "../src/ai";
 import {
-  ACCOUNTS, APP_COST, WORK, aiValue, appAhead, appChips, appRoom, applyInstant, bidChance, busyPeople, dealGpus, isBuilding, kindOf, newGame, post, resolveWeek, workBlocked, workNow, workRoom,
+  ACCOUNTS, APP_COST, WORK, aiValue, appAhead, appChips, appRoom, applyInstant, bidChance, busyPeople, dealGpus, isBuilding, kindOf, migrateState, newGame, post, resolveWeek, servingGpus, totalGpus, trainingGpus, workBlocked, workNow, workRoom,
   type EnterpriseDeal, type GameState, type WorkKind,
 } from "../src/index";
 
@@ -87,6 +87,26 @@ describe("The app for everybody", () => {
     expect(aiValue(s)).toBeGreaterThan(0);
     s = applyInstant(s, [{ type: "stopApp" }]).state;
     expect(s.ai!.app).toBeUndefined();
+  });
+
+  it("takes what it needs by itself, and never what a training or a contract holds", () => {
+    let s = applyInstant(lab(), [{ type: "startApp", price: "low", push: "huge", chips: 500, all: true }]).state;
+    for (let i = 0; i < 30; i++) {
+      s = resolveWeek(s, []).state; const a = s.ai!;
+      expect(dealGpus(a)).toBeLessThanOrEqual(totalGpus(a)); expect(trainingGpus(a) + servingGpus(a) + dealGpus(a)).toBe(totalGpus(a));
+    }
+    expect(appChips(s.ai!)).toBeGreaterThan(500);
+    // Back to a number: what it uses now and a little more, so nobody is sent away.
+    const use = appChips(s.ai!), t = applyInstant(s, [{ type: "setApp", all: false }]).state;
+    expect(t.ai!.app!.all).toBeUndefined(); expect(appChips(t.ai!)).toBeLessThanOrEqual(use); expect(t.ai!.app!.chips).toBeGreaterThanOrEqual(Math.min(use, appRoom(t)));
+  });
+
+  it("an older save with far more chips for the app than it uses gets the switch", () => {
+    const s = applyInstant(lab(), [{ type: "startApp", price: "fair", push: "big", chips: 2_000 }]).state, app = s.ai!.app!;
+    app.ready = 0; app.users = 100_000; s.schemaVersion = 49;
+    expect(migrateState(structuredClone(s)).ai!.app!.all).toBe(true);
+    const full = structuredClone(s); full.ai!.app!.users = 1e9;
+    expect(migrateState(full).ai!.app!.all).toBeUndefined();
   });
 
   it("asks for a model and free chips first", () => {

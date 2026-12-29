@@ -1,4 +1,5 @@
 import { aiCo, aiWeek, bestModel, dealGpus, idleChips, totalGpus, type AiState, type EnterpriseDeal } from "./ai";
+import { chipCount } from "./aichips";
 import { fmtM } from "./sisters";
 import { post } from "./ledger";
 import { cents, type Cents } from "./money";
@@ -90,7 +91,7 @@ export function workBlocked(s: GameState, d: EnterpriseDeal): string | null {
   if (only && !d.again) return `You work only for ${only.client} now, ${only.weeksLeft} more weeks.`;
   if (d.safe && (bestModel(s)?.safety ?? 0) < 1) return a.scientist ? `They want a safe model. ${a.scientist.name.split(" ")[0]} makes the next one safe.` : "They want a safe model: train one with the focus on safety.";
   if (d.build && d.build.people > freePeople(a)) return `It takes ${d.build.people} researchers, and ${freePeople(a)} can be missed.`;
-  if (chips > free) return `You need ${chips.toLocaleString("en-US")} free chips, and have ${Math.max(0, free).toLocaleString("en-US")}.`;
+  if (chips > free) return `You need ${chipCount(a, chips).toLocaleString("en-US")} free chips, and have ${chipCount(a, Math.max(0, free)).toLocaleString("en-US")}.`;
   return null;
 }
 /** The chance to win a public order at this price: how good the model is, how safe, and what the others ask. */

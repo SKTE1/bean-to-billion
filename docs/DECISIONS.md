@@ -534,6 +534,13 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.70.1: the chips you have are the chips you see
+
+- **One way of counting.** The lab counts everything in chips of the first kind, because a hall with new chips does several times the work of an old one. The pages showed that number: a million real chips looked like 4.8 million, next to a list of datacenters that added up to one million. Now every page, contract and warning shows chips that really stand there (`chipCount`). Contracts simply need fewer of them once you have better ones, which is what a player expects. Inside the engine nothing changed.
+- **The app takes what it needs.** The number of chips for the app was a limit, but read like a reservation: 2.1 million set aside, 370 thousand used, and the rest went to training and rent. Now there is one switch, "As many chips as it needs", and only whoever turns it off sets a limit. It never takes chips from customers who pay. Older saves with far more set aside than used get the switch.
+- **Why people leave.** The page of the app says so when it shrinks: a rival who is nearly as good, or a crisis. During an AI bubble the lab says on top how many customers still buy.
+- **Too many chips.** When more than half of them only bring rent, the page says how many you need and that building more makes no sense yet.
+
 ## v0.70.0: the land outside the city, and what you still have to pay
 
 - **The map scrolls all the way out.** Since 0.65.0 a finger stopped too early on the side of the airport: the drag was held around the middle of the coordinates, not around the middle of the map, which is no longer the same with land outside the city. The camera now has one rule for what is inside (`inside`), and every field outside the city comes completely free from the bars at the top and bottom. A finger robot swipes to every field in all ten cities and taps its ground (`touch.mjs --only fields`).

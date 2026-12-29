@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  awayQuote, siteDebts, datacenterUse, spareHalls, ACCOUNTS, CHIPS, CHIP_AIMS, NEARBY, PARK_ROOM, POWER, RUNS, SPARE_MARKET, SUBLET_WEEK, applyInstant, campus, campuses, chipBill, chipDesignCost, chipSales, chipShop, designBlocked, hallCost, nearby, nearbyFactor, newGame, newHallPrice, nextKind, nextModel, oldHalls, ownChip, ownGpus, parkPlan, post, resolveWeek, siteLoan, sparePay, swapQuote, workOf,
+  awayQuote, siteDebts, datacenterUse, spareHalls, ACCOUNTS, CHIPS, CHIP_AIMS, NEARBY, PARK_ROOM, POWER, RUNS, SPARE_MARKET, SUBLET_WEEK, applyInstant, campus, campuses, chipBill, chipCount, chipDesignCost, totalGpus, chipSales, chipShop, designBlocked, hallCost, nearby, nearbyFactor, newGame, newHallPrice, nextKind, nextModel, oldHalls, ownChip, ownGpus, parkPlan, post, resolveWeek, siteLoan, sparePay, swapQuote, workOf,
   type CityId, type Datacenter, type Decision, type GameState,
 } from "../src";
 import { noRivals } from "./helpers";
@@ -246,5 +246,19 @@ describe("Chips of the AI lab", () => {
     expect(of("Depreciation")).toBeGreaterThanOrEqual(0);
     expect(row.cash).toBe(row.net);
     expect(Math.abs(sum(s))).toBe(0);
+  });
+});
+
+describe("Chips as a player counts them", () => {
+  it("shows the chips that stand there, however fast they are", () => {
+    const s = lab([25_000, 25_000]), a = s.ai!;
+    expect(chipCount(a, totalGpus(a))).toBe(50_000);
+    // Faster chips in one hall: more work, just as many chips.
+    a.datacenters[0]!.gen = 3;
+    expect(totalGpus(a)).toBeGreaterThan(100_000); expect(chipCount(a, totalGpus(a))).toBe(50_000);
+    expect(chipCount(a, totalGpus(a) / 2)).toBe(25_000);
+    // Rented ones count too, and nothing breaks without any chips.
+    a.gpusRented = 10_000; expect(chipCount(a, totalGpus(a))).toBe(60_000);
+    a.gpusRented = 0; a.datacenters = []; expect(chipCount(a, 0)).toBe(0); expect(chipCount(a, 500)).toBe(500);
   });
 });

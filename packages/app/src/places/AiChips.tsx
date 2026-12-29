@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   MOST_RENTED, CHIPS, CHIP_AIMS, CHIP_LOAN_YEARS, CHIP_MARGIN, CHIP_PART, CITIES, DC_SIZES, GPU_RENT_WEEK, NEARBY, NEARBY_LEAST, NEARBY_PART, POWER, REGION, REGIONS, RUNS, SUBLET_WEEK, DESIGN_IDEAS, DESIGN_WEEKS,
-  appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, chipsOn, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteDebts, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
+  appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipCount, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, chipsOn, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteDebts, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
   type Campus, type ChipAim, type ChipKind, type CityId, type Decision,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -43,19 +43,19 @@ export function Chips({ toPeople }: { toPeople: () => void }) {
 /** What the chips do now, and who divides them. */
 function AtWork({ toPeople }: { toPeople: () => void }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, sc = a.scientist, rents = chiefRents(a), first = sc?.name.split(" ")[0], out = subletChips(game), idle = idleChips(game) - out, tg = trainingGpus(a);
-  const parts = ([["Customers", servingGpus(a) - idle - out, "var(--green)"], ["Training", tg, "var(--violet)"], ["Your app", appChips(a), "var(--rose)"], ["Contracts", dealGpus(a) - appChips(a), "var(--gold)"], ["Rented out", out, "var(--blue)"], ["Nothing to do", idle, "#a79c93"]] as [string, number, string][]).filter((p) => p[1] >= 100), sum = Math.max(1, parts.reduce((x, p) => x + p[1], 0));
+  const parts = ([["Customers", servingGpus(a) - idle - out, "var(--green)"], ["Training", tg, "var(--violet)"], ["Your app", appChips(a), "var(--rose)"], ["Contracts", dealGpus(a) - appChips(a), "var(--gold)"], ["Rented out", out, "var(--blue)"], ["Nothing to do", idle, "#a79c93"]] as [string, number, string][]).filter((p) => p[1] >= 100), sum = Math.max(1, parts.reduce((x, p) => x + p[1], 0)), all = totalGpus(a), real = (x: number) => chipCount(a, x), spare = out + idle;
   return (
-    <div className="card"><Head icon="chip" tone="violet" end={rents && sc ? <By>{sc.name}</By> : undefined}>{idle ? `${short(totalGpus(a) - idle)} of ${short(totalGpus(a))}` : n(totalGpus(a))} chips at work</Head>
+    <div className="card"><Head icon="chip" tone="violet" end={rents && sc ? <By>{sc.name}</By> : undefined}>{idle ? `${short(real(all - idle))} of ${short(real(all))}` : short(real(all))} chips at work</Head>
       <div className="sharebar">{parts.map(([t, v, c]) => <i key={t} style={{ width: `${(v / sum) * 100}%`, background: c }} />)}</div>
-      <div className="share-legend small">{parts.map(([t, v, c]) => <span key={t}><i style={{ background: c }} />{t} {short(v)}</span>)}</div>
-      {a.datacenters.some((d) => d.gen || d.own) && <p className="tiny muted">Counted in Copper chips: a faster one counts for more.</p>}
+      <div className="share-legend small">{parts.map(([t, v, c]) => <span key={t}><i style={{ background: c }} />{t} {short(real(v))}</span>)}</div>
+      {spare > all / 2 && bestModel(game) && <p className="small muted">You need {short(real(all - spare))} of them now. The rest only brings a little rent, so building more makes no sense yet.</p>}
       {rents ? a.gpusRented > 0 && <Facts rows={[["Rented", `${n(a.gpusRented)} for ${usdShort(a.gpusRented * GPU_RENT_WEEK)} a week`], !!a.lastChips && ["Last change", `${a.lastChips.to > a.lastChips.from ? "+" : "−"}${n(Math.abs(a.lastChips.to - a.lastChips.from))}, ${weekToDate(a.lastChips.week)}`], ["May spend", `${usdShort(chipBudget(game, a))} a week, ${Math.round(CHIP_PART * 100)}% of the sales`]]} /> : <>
         <ChipAdvice />
         <Setting title="Rented chips" sub={`${usd0(GPU_RENT_WEEK)} each, ${usdShort(a.gpusRented * GPU_RENT_WEEK)} a week together`}><Stepper value={a.gpusRented} min={0} max={100_000} step={a.gpusRented >= 5000 ? 1000 : 500} format={n} onChange={(gpusRented) => act({ type: "setAi", patch: { gpusRented } })} /></Setting>
         <Setting title="Used for training" sub="While a model trains; the rest serves customers"><Stepper value={Math.round(a.trainShare * 100)} min={0} max={100} step={10} format={(v) => `${v}%`} onChange={(v) => act({ type: "setAi", patch: { trainShare: v / 100 } })} /></Setting></>}
       {sc ? <Setting icon="crown" title={`${first} runs the chips`} sub={rents ? "Rents what is missing. Switch off to do it yourself" : "Rents and divides them for you"}><Toggle on={rents} onChange={(chiefChips) => act({ type: "setAi", patch: { chiefChips } })} /></Setting>
         : <button className="btn small ghost" onClick={toPeople}>Let a Chief Scientist do this</button>}
-      {ownGpus(a) > 0 && <Setting icon="handshake" title="Rent out what stands idle" sub={out ? `${short(out)} chips bring ${usdShort(sparePay(out, SUBLET_WEEK))} a week, until you need them` : `Up to ${usd0(SUBLET_WEEK)} a chip a week, until you need them`}><Toggle on={sublets(a)} onChange={(sublet) => act({ type: "setAi", patch: { sublet } })} /></Setting>}
+      {ownGpus(a) > 0 && <Setting icon="handshake" title="Rent out what stands idle" sub={out ? `${short(real(out))} chips bring ${usdShort(sparePay(out, SUBLET_WEEK))} a week, until you need them` : `Up to ${usd0((SUBLET_WEEK * all) / Math.max(1, real(all)))} a chip a week, until you need them`}><Toggle on={sublets(a)} onChange={(sublet) => act({ type: "setAi", patch: { sublet } })} /></Setting>}
     </div>
   );
 }
@@ -64,7 +64,7 @@ function ChipAdvice() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), a = game.ai!, c = chipNeed(game), m = bestModel(game);
   const rent = (more: number) => act({ type: "setAi", patch: { gpusRented: a.gpusRented + more, ...(a.training ? { trainShare: c.training / Math.max(1, c.have + more - c.contracts) } : {}) } });
   const faster = a.training ? Math.ceil((a.training.gpuWeeks - a.training.done) / Math.max(1, c.have - c.contracts)) : 0;
-  if (c.advice === "train") return <Item icon="flask" tone="gold" title={`${n(c.chips)} chips do nothing yet`} sub={`Without a model there are no customers. Train with all of them: ready in ${plural(faster, "week")}`}><button className="mini" onClick={() => act({ type: "setAi", patch: { trainShare: 1 } })}>Do it</button></Item>;
+  if (c.advice === "train") return <Item icon="flask" tone="gold" title={`${n(chipCount(a, c.chips))} chips do nothing yet`} sub={`Without a model there are no customers. Train with all of them: ready in ${plural(faster, "week")}`}><button className="mini" onClick={() => act({ type: "setAi", patch: { trainShare: 1 } })}>Do it</button></Item>;
   if (c.advice === "more") return <Item icon="door" tone="gold" title="Customers are waiting" sub={`${n(c.chips)} more chips bring ${usdShort(c.gain)} a week, after rent`}><button className="mini" onClick={() => rent(c.chips)}>Rent</button></Item>;
   if (c.advice === "less") return <Item icon="server" tone="muted" title={`${n(c.chips)} chips have nothing to do`} sub={`Giving them back saves ${usdShort(c.gain)} a week`}><button className="mini" onClick={() => rent(-c.chips)}>Give back</button></Item>;
   return <Item icon="check" tone="green" title={m ? "You have enough chips" : a.training ? "All chips are training" : "First train a model"} sub={m ? "No customer has to wait" : a.training ? "More chips only make it go faster" : "Then customers come, and chips earn money"} />;
@@ -118,7 +118,7 @@ function CampusPage({ city, back }: { city: CityId; back: () => void }) {
       <div className="card"><Head icon="server" tone="blue" end={<small className={power(city).tone}>{power(city).word}</small>}>{CITIES[city].name}</Head>
         <GridBar c={c} />
         <div className="ch-sub"><small className="muted">{kinds.map((k) => <span key={k.name}><Dot kind={k} />{k.name} {short(c.halls.reduce((x, d) => x + (chipIn(a, d) === k ? d.gpus : 0), 0))}</span>)}</small><small className={c.free < 2000 ? "neg" : "muted"}>{c.free < 2000 ? "Power grid full" : `Room for ${short(c.free)}`}</small></div>
-        {c.halls.length > 0 && <Facts rows={[["Does the work of", `${n(c.work)} Copper chips`], ["Power and care", `${usdShort(c.bill)} a week`], c.park?.status === "online" && [parkName(city), "runs", "pos"]]} />}
+        {c.halls.length > 0 && <Facts rows={[["Part of all your work", `${Math.round((c.work / Math.max(1, totalGpus(a))) * 100)}%`], ["Power and care", `${usdShort(c.bill)} a week`], c.park?.status === "online" && [parkName(city), "runs", "pos"]]} />}
         {c.halls.some((d) => d.to) && <Item icon="truck" tone="rose" title={`${short(c.halls.reduce((x, d) => x + (d.to ? d.gpus : 0), 0))} chips are leaving`} sub={`To ${[...new Set(c.halls.flatMap((d) => a.datacenters.find((x) => x.id === d.to)?.city ?? []))].map((x) => CITIES[x].name).join(" and ")}. They work here until the new halls are ready`} />}
         {c.used > 0 && (mine > 0 || c.free < 5000) && <Item icon="bolt" tone="green" title={mine ? `${short(mine)} on your own power` : "Power of your own"} sub={mine ? "From your plants outside the city. It costs a third less" : game.energy ? "A wind, sun or nuclear plant here makes room for more" : "An energy company builds plants here, and they make room for more"} onClick={() => open(game.energy ? { kind: "plants", city } : { kind: "energy" })} />}
         {c.used > c.room && <p className="tiny muted">The power grid carries {short(c.room)} chips. What stands here already may stay.</p>}
@@ -171,13 +171,13 @@ function SwapPlan({ c }: { c: Campus }) {
       {!q ? <p className="small muted">These are not better than what stands here now.</p> : <>
         {quotes.length > 1 && <Picks value={q.chips} onPick={setSize} options={quotes.map((x) => ({ id: x.chips, label: `${short(x.chips)} chips`, sub: usdShort(x.cost) }))} />}
         <div className="facts">
-          <div className="fact"><small>Work now</small><b>{short(q.from)}</b><small>Copper chips</small></div>
-          <div className="fact"><small>With {q.kind.name}</small><b className="pos">{short(q.to)}</b><small>same power</small></div>
+          <div className="fact"><small>Chips</small><b>{short(q.chips)}</b><small>before and after</small></div>
+          <div className="fact"><small>With {q.kind.name}</small><b className="pos">{x1(q.to / Math.max(1, q.from))}×</b><small>as much work</small></div>
           <div className="fact"><small>Stands still</small><b>{q.weeks}</b><small>weeks</small></div>
         </div>
-        <Facts rows={[["The old chips bring", usdShort(q.back)], q.toDebt > 0 && ["Goes to the loan on them", `−${usdShort(q.toDebt)}`], q.debt > 0 && ["Left of that loan", usdShort(q.debt)], ["1,000 more of work costs", usdShort(each), !hall || each <= hall ? "pos" : "neg"], !!hall && ["In a new hall", usdShort(hall)]]} />
+        <Facts rows={[["The old chips bring", usdShort(q.back)], q.toDebt > 0 && ["Goes to the loan on them", `−${usdShort(q.toDebt)}`], q.debt > 0 && ["Left of that loan", usdShort(q.debt)], ["Extra work of 1,000 chips", usdShort(each * q.kind.speed), !hall || each <= hall ? "pos" : "neg"], !!hall && ["1,000 chips in a new hall", usdShort(hall * q.kind.speed)]]} />
         {q.debt > 0 && <p className="tiny muted">You keep paying {usdShort(q.debtPerWeek)} a week for that loan. It does not have to be paid off first.</p>}
-        {hurts && <Item icon="warning" tone="accent" title={`${Math.round(gone * 100)}% of your customers can't be served`} sub={`They use ${short(busy)} chips, and ${short(missing)} are missing while these stand still${still ? `. ${still === 1 ? "One other city stands" : `${still} other cities stand`} still already` : ""}. Better: a smaller part, or one city at a time`} />}
+        {hurts && <Item icon="warning" tone="accent" title={`${Math.round(gone * 100)}% of your customers can't be served`} sub={`They use ${short(chipCount(a, busy))} chips, and ${short(chipCount(a, missing))} are missing while these stand still${still ? `. ${still === 1 ? "One other city stands" : `${still} other cities stand`} still already` : ""}. Better: a smaller part, or one city at a time`} />}
         <Pay cost={q.cost} weeks={q.weeks} sure={hurts ? "Do it anyway" : undefined} decision={(bank) => ({ type: "swapChips", city: c.city, gpus: q.chips, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Put them in</Pay></>}
     </div>
   );
@@ -198,9 +198,9 @@ function AwayPlan({ c }: { c: Campus }) {
       {!q ? <p className="small muted">{way === "move" ? "No other city of yours has room on its power grid." : "Nothing can go now."}</p> : <>
         {quotes.length > 1 && <Picks value={q.chips} onPick={setSize} options={quotes.map((x) => ({ id: x.chips, label: `${short(x.chips)} chips`, sub: `${short(c.chips - x.chips)} stay` }))} />}
         {way === "sell" ? <>
-          <Facts rows={[["You get, halls and all", usdShort(q.back), "pos"], ["Saves in power and care", `${usdShort(q.bill)} a week`, "pos"], ["Work you lose", `${short(q.work)} of ${short(mine)} chips`]]} />
-          {missing > 0 ? <Item icon="warning" tone="accent" title={`You need ${short(missing)} of these`} sub={`Customers and contracts use ${short(busy)} chips. Renting the ones you miss costs ${usdShort(missing * GPU_RENT_WEEK)} a week. Better: first build new ones in another city, then sell these`} />
-            : <Item icon="check" tone="green" title="You can miss them" sub={training > 0 ? `Customers and contracts use ${short(busy)} chips. Training your new model gets slower` : `Customers and contracts use ${short(busy)} chips, and enough are left`} />}
+          <Facts rows={[["You get, halls and all", usdShort(q.back), "pos"], ["Saves in power and care", `${usdShort(q.bill)} a week`, "pos"], ["Work you lose", `${short(chipCount(a, q.work))} of ${short(chipCount(a, mine))} chips`]]} />
+          {missing > 0 ? <Item icon="warning" tone="accent" title={`You need ${short(chipCount(a, missing))} of these`} sub={`Customers and contracts use ${short(chipCount(a, busy))} chips. Renting the ones you miss costs ${usdShort(missing * GPU_RENT_WEEK)} a week. Better: first build new ones in another city, then sell these`} />
+            : <Item icon="check" tone="green" title="You can miss them" sub={training > 0 ? `Customers and contracts use ${short(chipCount(a, busy))} chips. Training your new model gets slower` : `Customers and contracts use ${short(chipCount(a, busy))} chips, and enough are left`} />}
           <button className={`btn ${sure ? "danger" : "primary"}`} onClick={() => (sure ? act({ type: "clearChips", city: c.city, gpus: q.chips, of: mark }) : setSure(true))}>{sure ? `Yes, sell ${short(q.chips)} chips` : `Sell them for ${usdShort(q.back)}`}</button>
         </> : <>
           <Facts rows={[["New halls and trucks", usdShort(q.cost)], ["The empty halls bring", usdShort(q.back), "pos"], ["Power and care a week", `${usdShort(q.bill)} → ${usdShort(q.there)}`, q.there <= q.bill ? "pos" : "neg"], ["Ready in", plural(q.weeks, "week")]]} />
@@ -221,11 +221,11 @@ function HallPlan({ c }: { c: Campus }) {
     <div className="card"><Head icon="crane" tone="gold">{c.halls.length ? "More halls" : "Build here"}</Head>
       <KindPick own={own} onPick={setOwn} />
       <Picks value={gpus} onPick={setSize} options={DC_SIZES.map((g) => ({ id: g, label: short(g), sub: usdShort(hallCost(c.city, g, kind)), off: !fits.includes(g) }))} />
-      <Facts rows={[["Does the work of", `${n(u.work)} Copper chips`], ["Costs, wear counted in", `${usdShort(u.costs)} a week`], ["The same work rented", `${usdShort(rent)} a week`], ["Ready in", plural(weeks, "week")]]} />
+      <Facts rows={[u.mine > 0 && ["More work done", `+${Math.max(1, Math.round((u.work / u.mine) * 100))}%`, "pos"], ["Costs, wear counted in", `${usdShort(u.costs)} a week`], ["The same work rented", `${usdShort(rent)} a week`], ["Ready in", plural(weeks, "week")]]} />
       {u.idle > 0 && u.saves > 0 ? <Item icon="check" tone="green" title="Less to rent" sub={`You rented about ${short(u.rented)} chips this half year, for ${usdShort(u.rented * GPU_RENT_WEEK)} a week. These save ${usdShort(u.saves)} of it`} />
         : u.idle > 0 ? <Item icon="warning" tone={u.never ? "accent" : "gold"} title={u.never ? "Better not: you have enough" : u.idle === u.work ? "Only of use while a model trains" : "Part of them only helps training"}
-        sub={<>Customers{u.app > 0 && " and your app"} can use {short(u.wanted)} of your {short(u.mine)}. Between two models the new ones cost {usdShort((u.costs * u.idle) / u.work)} a week and bring {u.sublet ? usdShort(u.sublet) : "nothing"}.{!u.never && faster}</>} />
-        : u.app > 0 ? <Item icon="check" tone="green" title="Your app can use them" sub="It is nearly full. Give it the new chips on the page Sales once they run" />
+        sub={<>Customers{u.app > 0 && " and your app"} can use {short(chipCount(a, u.wanted))} of your {short(chipCount(a, u.mine))}. Between two models the new ones cost {usdShort((u.costs * u.idle) / u.work)} a week and bring {u.sublet ? usdShort(u.sublet) : "nothing"}.{!u.never && faster}</>} />
+        : u.app > 0 ? <Item icon="check" tone="green" title="Your app can use them" sub={a.app?.all ? "It is nearly full, and takes the new ones by itself" : "It is nearly full. Give it the new chips on the page Sales once they run"} />
         : bestModel(game) ? <Item icon="check" tone="green" title="Your customers need them all" sub={`Saves ${usdShort(rent - u.costs)} a week on renting`} /> : null}
       <Pay cost={cost} weeks={weeks} off={!fits.length} decision={(bank) => ({ type: "buildDatacenter", city: c.city, gpus, ...(own ? { own } : {}), ...(bank ? { bank } : {}) })}>Build it</Pay>
     </div>
