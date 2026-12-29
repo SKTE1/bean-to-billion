@@ -15,7 +15,7 @@ import { Rng } from "./rng";
 import type { RichPerson } from "./richlist";
 import { groupWeek } from "./scale";
 import type { GameState } from "./types";
-import { finalAhead, finalSoon, playOn, type FinalShow } from "./bigmatch";
+import { finalAhead, finalsOf, finalSoon, kickOff, playOn, type FinalShow } from "./bigmatch";
 import { present, snip, type LaunchShow, type RibbonShow } from "./stage";
 import { remember } from "./trophies";
 import { promise, writeYear, yearDue, type YearPage } from "./yearbook";
@@ -38,14 +38,14 @@ export interface ShowState {
   open?: Show;
   /** The week of the last one, of the last that was no call, of each kind, and the week somebody may call. */ last: number; other?: number; seen: Partial<Record<ShowKind, number>>; call: number;
   /** The last calls and covers, so they don't repeat. */ calls: string[]; covers: string[]; /** When each call was last on the line. */ rang?: Record<string, number>;
-  after?: Aftermath[];
+  after?: Aftermath[]; /** The week of the last finals that had the stage. */ night?: number;
 }
-export type ShowDecision = { type: "answerShow"; pick: number } | { type: "closeShow" };
+export type ShowDecision = { type: "answerShow"; pick: number } | { type: "closeShow" } | /** To another final of tonight, or the next match of the same one. */ { type: "goFinal"; clubId: string };
 
 /** Weeks between two calls: about two months, never exactly. Between two of the others, whatever they are; and between two of one kind. */
 export const CALL_WEEKS: readonly [number, number] = [7, 11];
 const APART = 5, OTHERS = 15;
-const AGAIN: Record<ShowKind, number> = { call: 0, verdict: 26, bell: 26, exit: 26, passed: 30, cover: 48, final: 8, launch: 26, ribbon: 30, year: 40 };
+const AGAIN: Record<ShowKind, number> = { call: 0, verdict: 26, bell: 26, exit: 26, passed: 30, cover: 48, final: 0, launch: 26, ribbon: 30, year: 40 };
 
 export const shows = (s: GameState): ShowState => (s.shows ??= { last: s.week - APART, seen: {}, call: Math.max(26, s.week) + Rng.fromSeed(s.seed, `firstcall:${s.week}`).int(4, 9), calls: [], covers: [] });
 /** Somebody waits for an answer of yours. */
@@ -55,8 +55,9 @@ export function free(s: GameState, kind: ShowKind): boolean { const S = shows(s)
 type Fresh = Show extends infer T ? (T extends Show ? Omit<T, "week" | "done"> : never) : never;
 export function open(s: GameState, x: Fresh): void {
   const S = shows(s);
-  S.open = { ...x, week: s.week } as Show; S.last = s.week; S.seen[x.kind] = s.week;
+  S.open = { ...x, week: s.week } as Show; S.seen[x.kind] = s.week;
   // A final and New Year have a date of their own: they keep nobody else away for long.
+  S.last = x.kind === "final" ? Math.max(S.last, s.week - 3) : s.week;
   if (x.kind === "final" || x.kind === "year") S.call = Math.max(S.call, s.week + 2);
   else if (x.kind !== "call") { S.other = s.week; S.call = Math.max(S.call, s.week + APART + 1); }
 }
@@ -228,16 +229,22 @@ export function tickShows(s: GameState, c: FeatureCtx): void {
   }
   S.after = S.after.filter((a) => a.until > s.week + 1 && s.entities[a.companyId]);
 }
+/** The finals of your clubs on one night: the biggest one stands ready, and you may go to every other one too. */
+function stageFinal(s: GameState, ahead: 0 | 1): boolean {
+  const S = shows(s), week = s.week + ahead, f = S.night === week || s.gameOver ? null : finalAhead(s, ahead);
+  if (f) { open(s, { kind: "final", f }); S.night = week; }
+  return !!f;
+}
 /** At the end of the week: is there something for the whole screen? */
 export function stageShows(s: GameState, say: Say): void {
   const S = shows(s);
   // The bell of last week that nobody answered: the sale is done by now.
   if (S.open?.kind === "bell" && S.open.week < s.week) delete S.open;
   if (s.gameOver || openVerdict(s) || waits(S)) return;
+  // A final waits for nobody.
+  if (stageFinal(s, 1)) return;
   // One party at a time.
   if (s.party) return;
-  // A final waits for nobody, and New Year neither.
-  if (s.week - (S.seen.final ?? -999) >= AGAIN.final) { const f = finalAhead(s); if (f) { open(s, { kind: "final", f }); return; } }
   if (yearDue(s)) { open(s, { kind: "year", y: writeYear(s) }); return; }
   if (s.week >= S.call && s.week - S.last >= APART) {
     const rng = Rng.fromSeed(s.seed, `ring:${s.week}`), call = newCall(s, rng, S.calls, undefined, S.rang);
@@ -253,7 +260,14 @@ export function applyShow(s: GameState, d: ShowDecision, say: Say): string | nul
   if (!S || !x) return d.type === "closeShow" ? null : "That moment has passed.";
   if (d.type === "closeShow") {
     // Only the ones that ask something can be left open: then others decide, next week.
-    if (x.done || x.kind === "exit" || x.kind === "passed" || x.kind === "cover" || (x.kind === "bell" && x.b.raised !== undefined)) delete S.open;
+    if (x.done || x.kind === "exit" || x.kind === "passed" || x.kind === "cover" || (x.kind === "bell" && x.b.raised !== undefined)) { delete S.open; if (x.kind !== "final") stageFinal(s, 0); }
+    return null;
+  }
+  if (d.type === "goFinal") {
+    if (x.kind !== "final" || (!x.done && x.f.rest)) return "That night has passed.";
+    const to = finalsOf(s).find((y) => y.c.id === d.clubId);
+    if (!to) return "This final is played already.";
+    open(s, { kind: "final", f: kickOff(s, to.c, to.x) }); S.night = s.week;
     return null;
   }
   if (x.done) return "You already chose.";

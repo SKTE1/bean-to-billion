@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { CITIES, LAUNCHES, minutesOf, nightPlans, type FinalShow, type NightPlan, type RibbonShow, type SportId, type Tick, type YearPage } from "@b2b/engine";
+import { CITIES, decided, finalsOf, LAUNCHES, minutesOf, nightPlans, seriesNow, type FinalShow, type NightPlan, type RibbonShow, type SportId, type Tick, type YearPage } from "@b2b/engine";
 import { BuildingDrawing } from "../places/drawing";
 import { usdShort } from "../places/parts";
 import { Icon } from "../ui/Icon";
@@ -67,25 +67,36 @@ function Kicks({ x, won, onDone }: { x: FinalShow; won: boolean; onDone: () => v
     </div>
   );
 }
+/** The other finals of tonight. You may go to all of them, one after the other. */
+function Others({ x, head }: { x: Of<"final">; head: string }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), list = useMemo(() => finalsOf(game).filter((n) => x.done || n.c.id !== x.f.club), [game, x]);
+  if (!list.length) return null;
+  return <div className="fn-more"><h3>{head}</h3>{list.map(({ c, x: n }) => <button key={c.id} onClick={() => act({ type: "goFinal", clubId: c.id })}><Crest name={c.name} color={c.color} size={34} /><span><b>{c.name}</b><small>{n.cup}{n.series ? `, match ${n.series.no}` : ""}</small></span><Icon name="next" size={18} /></button>)}</div>;
+}
+/** What is at stake in this match of a series. */
+const stake = ({ no, won, need }: NonNullable<FinalShow["series"]>): string => (no === 2 * need - 1 ? "The last match. Who wins takes the cup" : won[0] === need - 1 ? "One win from the cup" : "Lose tonight, and it is over");
 export function FinalNight({ x, answer, close }: Ask<"final">) {
-  const f = x.f, M = minutesOf(f.sport), cricket = f.sport === "cricket", [part, go] = useState<"before" | "first" | "half" | "second" | "kicks" | "end">(x.done ? "end" : "before");
+  const f = x.f, act = useApp((s) => s.act), game = useApp((s) => s.game)!, over = decided(f), S = f.series, tally = S && (x.done ? seriesNow(f) : S.won), base = f.sport === "baseball", M = minutesOf(f.sport), cricket = f.sport === "cricket", [part, go] = useState<"before" | "first" | "half" | "second" | "kicks" | "end">(x.done ? "end" : "before");
   const last = f.rest?.at(-1)?.at ?? 2 * M, one = usePlay(f.first, 0, M, 3000, part === "first", { us: 0, them: 0 }), two = usePlay(f.rest ?? [], M, last, 5200, part === "second", f);
   const now = part === "before" ? { at: 0, us: 0, them: 0 } : part === "first" ? one : part === "half" ? { at: M, us: f.us, them: f.them } : part === "second" ? two : { at: last, us: f.end?.us ?? f.us, them: f.end?.them ?? f.them };
   useEffect(() => { if (part === "first" && one.over) { const t = setTimeout(() => go("half"), calm() ? 0 : 700); return () => clearTimeout(t); } }, [part, one.over]);
   useEffect(() => { if (part === "second" && two.over) { const t = setTimeout(() => go(f.end?.pens !== undefined ? "kicks" : "end"), calm() ? 0 : 900); return () => clearTimeout(t); } }, [part, two.over, f.end?.pens]);
   // The ball is near the goal of who scored last, and wanders in between.
   const near = (now.at + now.us * 31 + now.them * 17) % 9, ball = part === "before" || part === "half" ? 180 : 120 + ((now.at * 47) % 120) + (near < 2 ? (now.us > now.them ? 60 : -60) : 0);
+  // What is left tonight: the next match of this series, or another club of yours.
+  const left = useMemo(() => (x.done ? finalsOf(game) : []), [game, x.done]), next = left.find((n) => n.c.id === f.club), more = left.length > 0;
   const W = wordsOf(f.sport), kit = kitOf(f.name, f.color), kit2 = kitOf(f.vs), pick = (i: number) => { answer(i); go("second"); }, busy = part === "first" || part === "second";
   return (
     <div className="fn">
       <div className="fn-board">
-        <small>{f.cup}{f.comp !== "playoffs" && " · Final"}</small>
+        <small>{f.cup}{S ? ` · Match ${S.no}` : f.comp !== "playoffs" && " · Final"}</small>
         <div><span><Crest name={f.name} color={f.color} size={50} /><b>{f.name}</b></span><strong key={`${now.us}-${now.them}`}>{now.us}<i>:</i>{now.them}</strong><span><Crest name={f.vs} size={50} /><b>{f.vs}</b></span></div>
-        <em className={busy ? "live" : ""}>{part === "before" ? "Tonight" : part === "half" ? (cricket ? "Innings break" : "Half time") : part === "kicks" ? "Penalties" : part === "end" ? (f.end?.extra ? "After extra time" : f.end?.pens !== undefined ? `Penalties ${f.end.pens ? "4–3" : "3–4"}` : "The end") : cricket ? `Over ${now.at}` : now.at > 2 * M ? "Extra time" : `${now.at}'`}</em>
+        <em className={busy ? "live" : ""}>{part === "before" ? "Tonight" : part === "half" ? (cricket ? "Innings break" : base ? "Halfway" : "Half time") : part === "kicks" ? "Penalties" : part === "end" ? (f.end?.extra ? (base ? "After extra innings" : "After extra time") : f.end?.pens !== undefined ? `Penalties ${f.end.pens ? "4–3" : "3–4"}` : "The end") : cricket ? `Over ${now.at}` : base ? (now.at > 2 * M ? "Extra innings" : `Inning ${Math.min(9, Math.floor(now.at / 6) + 1)}`) : now.at > 2 * M ? "Extra time" : `${now.at}'`}</em>
+        {tally && <div className="fn-tally" role="img" aria-label={`Matches won: you ${part === "end" ? tally[0] : S.won[0]}, they ${part === "end" ? tally[1] : S.won[1]}`}>{([0, 1] as const).map((k) => <span key={k}>{Array.from({ length: S.need }, (_, i) => <i key={i} className={i < (part === "end" ? tally[k] : S.won[k]) ? "on" : ""} />)}</span>)}</div>}
         <Ground sport={f.sport} ball={Math.max(20, Math.min(340, ball))} a={kit.a} b={kit2.a} />
         {part !== "end" && busy && <p className="fn-who">{"who" in now && now.who ? <><Icon name={f.sport === "football" ? "ball" : "star"} size={17} />{now.who}</> : " "}</p>}
       </div>
-      {part === "before" && <div className="mom-card fn-card"><h2>One match for the cup</h2><p>The stadium is full, and they kept a seat for you. At half time they look at you.</p><button className="btn primary" onClick={() => go("first")}>Kick off</button></div>}
+      {part === "before" && <div className="mom-card fn-card"><h2>{S ? stake(S) : "One match for the cup"}</h2><p>The stadium is full, and they kept a seat for you. {base ? "Halfway" : "At half time"} they look at you.</p><button className="btn primary" onClick={() => go("first")}>{f.sport === "football" ? "Kick off" : "Start the match"}</button><Others x={x} head="Also tonight" /></div>}
       {busy && <button className="fn-skip" onClick={() => go(part === "first" ? "half" : f.end?.pens !== undefined ? "kicks" : "end")}>Skip</button>}
       {part === "half" && !x.done && (
         <div className="mom-card fn-card">
@@ -96,7 +107,7 @@ export function FinalNight({ x, answer, close }: Ask<"final">) {
         </div>
       )}
       {part === "kicks" && <div className="mom-card fn-card"><Kicks x={f} won={!!f.end?.pens} onDone={() => go("end")} /></div>}
-      {part === "end" && x.done && <div className="mom-card fn-card"><End done={x.done} close={close} icon={x.done.good ? "trophy" : "ball"}>{x.done.good && <p className="small muted">The cup is lifted next week.</p>}</End></div>}
+      {part === "end" && x.done && <div className="mom-card fn-card"><End done={x.done} close={close} icon={x.done.good ? "trophy" : over ? "ball" : "whistle"} quiet={!!next || more}>{x.done.good && <p className="small muted">The cup is lifted next week.</p>}{next && <button className="btn primary" onClick={() => act({ type: "goFinal", clubId: f.club })}>To match {next.x.series!.no}</button>}<Others x={next ? { ...x, done: undefined } : x} head="Also tonight" /></End></div>}
     </div>
   );
 }

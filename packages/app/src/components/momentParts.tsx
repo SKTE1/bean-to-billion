@@ -23,7 +23,7 @@ export function useCount(to: number, ms = 1500, go = true): number {
 export const Money = ({ to, ms, sign }: { to: number; ms?: number; sign?: boolean }) => { const v = useCount(Math.abs(to), ms); return <>{sign ? (to < 0 ? "−" : "+") : ""}{usdShort(Math.round(v))}</>; };
 
 /** What came of it. */
-export function End({ done, close, children, after = 0, hush, icon, button = "Back to work" }: { done: NonNullable<Show["done"]>; close: () => void; children?: ReactNode; /** First it is quiet for a moment, with these words. */ after?: number; hush?: [icon: string, text: string]; icon?: string; button?: string }) {
+export function End({ done, close, children, after = 0, hush, icon, button = "Back to work", quiet }: { /** There is more to see: the way out is no longer the big button. */ quiet?: boolean; done: NonNullable<Show["done"]>; close: () => void; children?: ReactNode; /** First it is quiet for a moment, with these words. */ after?: number; hush?: [icon: string, text: string]; icon?: string; button?: string }) {
   const [show, set] = useState(after === 0 || calm());
   useEffect(() => { if (show) return; const t = setTimeout(() => set(true), after); return () => clearTimeout(t); }, [show, after]);
   if (!show) return <div className={`mom-hush ${hush ? "h-other" : ""}`}><Icon name={hush?.[0] ?? "gavel"} size={96} /><p>{hush?.[1] ?? "The judge comes back…"}</p></div>;
@@ -34,7 +34,7 @@ export function End({ done, close, children, after = 0, hush, icon, button = "Ba
       <h2>{done.head}</h2>
       {!!done.sum && <strong className={done.sum > 0 ? "pos" : "neg"}><Money to={done.sum} sign /></strong>}
       <p>{done.text}</p>{children}
-      <button className="btn primary" onClick={close}>{button}</button>
+      <button className={quiet ? "mom-quiet" : "btn primary"} onClick={close}>{button}</button>
     </div>
   );
 }

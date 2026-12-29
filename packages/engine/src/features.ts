@@ -45,7 +45,7 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d
     case "startFranchise": case "setFranchise": case "answerPartner": case "helpPartner": case "endPartner": return applyFranchise(s, d, say);
     case "fillShelf": case "leaveShelf": return applyShelf(s, d, say);
     case "partySeen": return applyParty(s);
-    case "answerShow": case "closeShow": return applyShow(s, d, say);
+    case "answerShow": case "closeShow": case "goFinal": return applyShow(s, d, say);
     case "setAvatar": return applyAvatar(s, d);
     case "setLobby": case "askFavour": case "answerState": case "answerProbe": case "hearingSay": case "settleFine": case "letGo": return applyPolitics(s, d, say, run);
     case "crisisPlan": case "answerCrisis": case "closeCrisis": case "spreadCash": return applyCrisis(s, d, say);

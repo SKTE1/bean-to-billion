@@ -545,6 +545,9 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **One factory in every city, three sizes.** Each city is good at something: chips in Osaka, planes in Paris, steel in Sydney. So it is worth looking at more than one city, and nobody covers the world with the same factory.
 - **On the map.** A field outside every city, apart from the airport and the power. Each size adds a part that you see: ovens, then a furnace, then a long glowing hall; two rows of docks, then a store room as high as a church. No smoke when it stands still.
 - **Not a trick for money.** A buyer pays at most 5% more than what is still in the books. It was 15%, and then building and selling at once was better than running it.
+- **Every final, not only the ones with an oval ball.** The final you play yourself came only when one match decides it, so never in basketball and baseball, and at most once in eight weeks, while most seasons end in the same month. Now every final of every club of yours stands ready. Are there more on one night, then you choose where to go, and after it you may go to the next one.
+- **A series has its own nights.** In a final of seven matches you are there from the first match in which somebody can win the cup. Loses the one who is ahead, then you can go straight on to the next match. That match is chosen before anybody knows how it ends, otherwise watching would change your chances.
+- **Nobody has to watch.** Who puts it away gets the result as always, with the same chance, and now the report also tells about a final that was lost without you.
 
 ## v0.70.1: the chips you have are the chips you see
 

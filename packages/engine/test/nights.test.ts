@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, AVATAR_PARTS, CITY_ORDER, LAUNCHES, START_YEAR, applyInstant, bigNight, chanceNow, cutRibbon, finalAhead, finishNight, groupMoney, kickOff, launchModel, migrateState, minutesOf, myClubs, newGame, nightPlans, okAvatar, playOn, post, promise, remember, resolveWeek, runClubs, seasonWeek, shows, stageShows, tickShows, trophies, wishNow, writeYear, yearDue,
+  ACCOUNTS, AVATAR_PARTS, CITY_ORDER, LAUNCHES, START_YEAR, applyInstant, bigNight, chanceNow, cutRibbon, decided, finalAhead, finalsOf, finishNight, groupMoney, kickOff, launchModel, migrateState, minutesOf, myClubs, newGame, nightPlans, okAvatar, playOn, post, promise, remember, resolveWeek, runClubs, seasonWeek, shows, stageShows, tickShows, trophies, wishNow, writeYear, yearDue,
   type Avatar, type BigNight, type Club, type Decision, type GameState, type SportId,
 } from "../src";
 import { noRivals, play } from "./helpers";
@@ -55,14 +55,62 @@ describe("the final you play yourself", () => {
           stageShows(s, quiet); const open = s.shows!.open; if (open?.kind !== "final") delete s.shows!.open; else {
             s.week++;
             const c = s.clubs![open.f.club]!, had = c.titles.length, answer = found % 2 === 0; if (answer) { const r = act(s, { type: "answerShow", pick: 0 }); expect(r.warnings).toEqual([]); Object.assign(s, r.state); }
-            finishNight(s); const x = (s.shows!.open as typeof open).f, won = x.end!.pens ?? x.end!.us > x.end!.them; runClubs(s, quiet);
-            expect(s.clubs![c.id]!.titles.length > had, `${seed}:${x.comp}`).toBe(won); expect(s.clubs![c.id]!.tonight).toBeUndefined(); delete s.shows!.open; found++; break;
+            finishNight(s); const x = (s.shows!.open as typeof open).f, won = x.end!.pens ?? x.end!.us > x.end!.them, over = decided(x); runClubs(s, quiet);
+            // After a match that decides nothing yet, the rest of the series goes on without you.
+            if (over) expect(s.clubs![c.id]!.titles.length > had, `${seed}:${x.comp}`).toBe(won); expect(s.clubs![c.id]!.tonight).toBeUndefined(); delete s.shows!.open; found++; break;
           }
         }
         s.week++;
       }
     }
     expect(found).toBe(3);
+  }, 30_000);
+
+  /** The seasons of all clubs, week by week, with what `look` does before the matches are played. */
+  const seasons = (seed: number, weeks: number, look: (s: GameState) => void): GameState => {
+    const s = structuredClone(sporty); s.seed = seed; delete s.party; s.stats = []; s.shows = { last: s.week - 30, seen: {}, call: s.week + 999, calls: [], covers: [] };
+    for (let i = 0; i < weeks; i++) { look(s); runClubs(s, quiet); s.week++; }
+    return s;
+  };
+  it("comes in every sport, also where the final is a series, and nobody has to wait for the next one", () => {
+    const seen = new Set<string>(); let two = 0;
+    for (let seed = 1; seed <= 24 && seen.size < 7; seed++) seasons(seed, 100, (s) => { const all = finalsOf(s); if (all.length > 1) two++; for (const n of all) { seen.add(n.c.sport); if (n.x.series) { expect(Math.max(...n.x.series.won)).toBe(n.x.series.need - 1); expect(n.x.series.no).toBe(n.x.series.won[0] + n.x.series.won[1] + 1); } } });
+    expect([...seen].sort()).toEqual(["aussie", "baseball", "basketball", "cricket", "football", "gridiron", "rugby"]); expect(two).toBeGreaterThan(0);
+  }, 30_000);
+
+  it("a series goes on until somebody has the cup, and the season writes down what you saw", () => {
+    let done = 0, long = 0;
+    for (let seed = 1; seed <= 30 && (done < 6 || !long); seed++) {
+      let club = "", won = false, last: [number, number] = [0, 0], had = 0;
+      const s = seasons(seed, 60, (s) => {
+        if (club) return; const n = finalsOf(s).find((y) => y.x.series); if (!n) return;
+        club = n.c.id; had = n.c.titles.length; s.shows!.night = 0; s.week--; stageShows(s, quiet); s.week++;
+        for (let k = 0; k < 9; k++) {
+          const next = finalsOf(s).find((y) => y.c.id === club); if (!next) break; if (k) long++;
+          const r = act(s, { type: "goFinal", clubId: club }, { type: "answerShow", pick: 0 }); expect(r.warnings).toEqual([]); Object.assign(s, r.state);
+          const o = s.shows!.open!; if (o.kind !== "final") throw new Error(o.kind); last = [o.f.end!.us, o.f.end!.them]; won = last[0] > last[1];
+          expect(o.done!.good).toBe(decided(o.f) ? won : null); expect(`${o.done!.head}${o.done!.text}`).not.toMatch(/undefined|NaN/);
+          if (decided(o.f)) { expect(act(s, { type: "goFinal", clubId: club }).warnings.length).toBe(1); break; }
+        }
+      });
+      if (!club) continue;
+      const c = s.clubs![club]!, tie = c.past!.playOffs!.rounds.at(-1)![0]!, me = tie.a === c.name ? 0 : 1, g = tie.games!.at(-1)!;
+      expect([g[me], g[1 - me]], `${seed}`).toEqual(last); expect(c.titles.length > had).toBe(won); expect(c.tonight).toBeUndefined(); expect(c.past!.watched).toContain("playoffs"); done++;
+    }
+    expect(done).toBeGreaterThan(3); expect(long).toBeGreaterThan(0);
+  }, 30_000);
+
+  it("a night you skip is played as always, and a call before it does not take its place", () => {
+    const plain = seasons(5, 60, () => undefined), looked = seasons(5, 60, (s) => { finalsOf(s); finalAhead(s, 0); });
+    expect(Object.values(looked.clubs!).map((c) => c.titles)).toEqual(Object.values(plain.clubs!).map((c) => c.titles));
+    let late = 0;
+    for (let seed = 1; seed <= 12 && !late; seed++) seasons(seed, 60, (s) => {
+      if (late || !finalsOf(s).length) return;
+      const t = structuredClone(s); t.shows!.open = { week: t.week, kind: "cover", c: { id: "ai", head: "x", sub: "x", lines: [], issue: 1 } };
+      const r = act(t, { type: "closeShow" }); expect(r.warnings).toEqual([]); expect(r.state.shows!.open?.kind).toBe("final"); late++;
+      expect(act(r.state, { type: "answerShow", pick: 0 }, { type: "closeShow" }).state.shows!.open).toBeUndefined();
+    });
+    expect(late).toBe(1);
   }, 30_000);
 });
 
