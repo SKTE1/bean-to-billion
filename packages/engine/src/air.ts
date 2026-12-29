@@ -9,6 +9,7 @@ import { answerAir, moodPull, runAirAsks, type AirAsk, type AirMood } from "./ai
 import { growAir } from "./airplan";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import { oilPrice } from "./energydata";
+import { planeStays } from "./megadata";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
 import { CITIES } from "./data/cities";
@@ -127,7 +128,7 @@ export interface Flying { a: CityId; b: CityId; plane: PlaneId; price: number; k
 export function fly(s: GameState, f: Flying, at?: { week: number; luck: number; part: number }): RouteWeek {
   const a = s.air!, T = PLANES[f.plane], Y = AIR_STYLES[a.style], km = kmBetween(f.a, f.b), n = f.planes.length, old = n ? f.planes.filter((p) => p.how === "used").length / n : 0;
   const skill = bossSkill(a), flights = flightsFor(km) * n * (0.955 + 0.045 * skill) * (at?.part ?? 1), seats = flights * T.seats * Y.seats, far = clamp((km - 900) / 6_500, 0, 1);
-  const eco = (["a", "b"] as const).reduce((x, k) => x + (plainDemand(s, f[k], "tourists") + plainDemand(s, f[k], "office")) / 4, 0), many = flyersBetween(f.a, f.b) * eco * (1 + 0.012 * Math.min(40, Math.max(0, (s.week - a.founded) / 52))) * (at ? season(at.week) * at.luck : 1);
+  const eco = (["a", "b"] as const).reduce((x, k) => x + (plainDemand(s, f[k], "tourists") + plainDemand(s, f[k], "office")) / 4, 0), many = flyersBetween(f.a, f.b) * planeStays(s, f.a, f.b) * eco * (1 + 0.012 * Math.min(40, Math.max(0, (s.week - a.founded) / 52))) * (at ? season(at.week) * at.luck : 1);
   const pull = seats * (Y.near + (Y.far - Y.near) * far) * (0.72 + 0.75 * a.name) * f.known * hub(f.links) * (1 + moodPull(s)) * f.price ** -1.9, foe = many * 1.02 * f.foeX * (f.war ? 1.7 : 1);
   const pax = seats ? Math.min(seats * 0.97, many * (1 + (0.35 * seats) / (seats + many)) * (pull / (pull + foe))) : 0, fare = usualFare(km) * Y.fare * f.price;
   const hours = flights * hoursFor(km), cost = 1.03 - 0.08 * skill, home = (["a", "b"] as const).reduce((x, k) => x + (ownAirport(s, f[k]) ? 0.4 : 1), 0);

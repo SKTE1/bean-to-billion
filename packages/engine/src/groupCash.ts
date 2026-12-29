@@ -13,6 +13,7 @@ import { storeCo } from "./stores";
 import { sportCo } from "./clubs";
 import { airCo } from "./air";
 import { energyCo } from "./energy";
+import { megaBill, megaCo } from "./mega";
 import { buyoutPrice } from "./ownership";
 import { launchQuote } from "./funds";
 import { buyBackQuote, buyRestQuote } from "./ipo";
@@ -24,7 +25,7 @@ import { buyBackQuote, buyRestQuote } from "./ipo";
  * Pages must use `groupMoney`, never the cash of one company, to say what is affordable.
  */
 /** What must be on the balance to start a company. It stays yours: the new company pays from the same balance. */
-export const START_NEED: Record<GroupSector, Cents> = { dining: 250_000_00, property: 1_000_000_00, hotels: 5_000_000_00, ai: 20_000_000_00, stores: 4_000_000_00, sports: 20_000_000_00, air: 150_000_000_00, energy: 80_000_000_00 };
+export const START_NEED: Record<GroupSector, Cents> = { dining: 250_000_00, property: 1_000_000_00, hotels: 5_000_000_00, ai: 20_000_000_00, stores: 4_000_000_00, sports: 20_000_000_00, air: 150_000_000_00, energy: 80_000_000_00, mega: 0 };
 
 type Sub = { id: string; fund: (s: GameState, amount: Cents) => string | null };
 
@@ -37,6 +38,7 @@ const subs = (s: GameState): Sub[] => [
   s.sportGroup && { id: s.sportGroup.companyId, fund: (x: GameState, amount: Cents) => fundSister(x, sportCo(x), amount) },
   s.air && { id: s.air.companyId, fund: (x: GameState, amount: Cents) => fundSister(x, airCo(x), amount) },
   s.energy && { id: s.energy.companyId, fund: (x: GameState, amount: Cents) => fundSister(x, energyCo(x), amount) },
+  s.mega && { id: s.mega.companyId, fund: (x: GameState, amount: Cents) => fundSister(x, megaCo(x), amount) },
 ].filter(Boolean) as Sub[];
 
 const spare = (e: Entity | undefined) => (e && !e.bankrupt ? Math.max(0, e.ledger.cash) : 0);
@@ -112,7 +114,7 @@ export const safeCash = (s: GameState): Cents => groupWeeklyCosts(s) * SAFE_WEEK
 export function weeklySurplus(s: GameState): Cents {
   const cos = Object.values(s.entities).filter((e) => e.kind === "company" && !e.bankrupt), lately = (e: Entity) => e.credit?.weekly.slice(-8) ?? [];
   // A young company counts from its first week: its costs are there long before its sales.
-  return Math.round(cos.reduce((a, e) => a + lately(e).reduce((x, w) => x + w.ebitda, 0) / Math.max(1, lately(e).length) - e.loans.reduce((x, l) => x + l.weeklyPayment, 0), 0) - worksPerWeek(s));
+  return Math.round(cos.reduce((a, e) => a + lately(e).reduce((x, w) => x + w.ebitda, 0) / Math.max(1, lately(e).length) - e.loans.reduce((x, l) => x + l.weeklyPayment, 0), 0) - worksPerWeek(s) - megaBill(s));
 }
 /**
  * What your people leave on the balance. A group that loses money needs the full weeks of costs. One that keeps money every
@@ -135,6 +137,7 @@ export const managersPay = (s: GameState, e: Entity, amount: Cents, weeks = 4): 
 type Unpaid =
   | "acceptInvestment" | "answerRival" | "rivalMove" | "answerBid" | "answerDeal" | "answerPartner" | "answerPoach" | "answerSuit" | "approveProposal" | "bankSite" | "boardVote" | "buyBackOwn" | "buyMonument" | "buyOutInvestor" | "buyPackage" | "buyRest" | "cancelTraining"
   | "closeOfficeFloor" | "closeRestaurant" | "declineInvestment" | "dismissProposal" | "drawCredit" | "extendMonument" | "endFundInvesting" | "endPartner" | "fire" | "fireExecutive" | "fireGrowthOfficer" | "fireManager" | "fireResearcher"
+  | "buildPart" | "pausePart" | "sellMega" | "setFare" | "setLaunch" | "fireMegaBoss"
   | "foundEnergy" | "fixOil" | "fireEnergyBoss" | "stopDrill" | "sellBlock" | "restField" | "sellPlant"
   | "foundAir" | "sellPlanes" | "closeRoute" | "fireAirBoss" | "leaveAuction" | "setAirport" | "sellAirport" | "fixFuel"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "setClub" | "setSports" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
@@ -156,6 +159,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
     case "answerShow": return s.shows?.open?.kind === "call" ? s.shows.open.call.companyId : s.shows?.open?.kind === "ribbon" ? s.shows.open.r.companyId : undefined;
     case "buyClub": case "buildClub": case "signPlayer": case "returnPlayer": case "hireChair": return s.sportGroup?.companyId;
     case "openRoute": case "setRoute": case "setAir": case "hireAirBoss": case "answerAir": case "bidAirport": case "growAirport": return s.air?.companyId;
+    case "launch": case "hireMegaBoss": case "answerMega": return s.mega?.companyId;
     case "setEnergy": case "hireEnergyBoss": case "answerEnergy": case "buyBlock": case "studyBlock": case "drill": case "buildField": case "cleanField": case "buildPlant": case "askAtom": return s.energy?.companyId;
     case "buyChain": case "refitChain": case "openStores": case "hireStoreBoss": case "startLabel": case "setFormula": case "openLabel": case "askCity": case "hireCeo": case "answerLabel": case "convertChain": case "answerStores": case "addService": case "openRegion": case "openOut": return s.storeGroup?.companyId;
     case "hireCare": case "fireCare": return (d.of === "hotels" ? s.hotelGroup : s.property)?.companyId;

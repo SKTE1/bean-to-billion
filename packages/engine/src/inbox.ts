@@ -1,5 +1,8 @@
 import { airMoment } from "./airasks";
 import { energyMoment } from "./energyasks";
+import { megaMoment } from "./megaasks";
+import { MEGA } from "./megadata";
+import { inWork, megaTitle } from "./mega";
 import { blockName, nextOdds } from "./oil";
 import { airportName } from "./airports";
 import { ownGpus } from "./ai";
@@ -40,7 +43,7 @@ export type InboxLink =
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
-  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string }
+  | { kind: "law" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string } | { kind: "mega"; project?: import("./megadata").MegaKind }
   | { kind: "package"; packId: string }
   | { kind: "stores"; tab: "regions" } | { kind: "monument"; id: LandmarkId }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
@@ -107,6 +110,9 @@ export function inboxItems(s: GameState): InboxItem[] {
   // Something came up at a chain of your own.
   const sq = storeMoment(s), lq = labMoment(s), within = (until: number, who?: string) => `${until - s.week <= 1 ? "Decide this week" : `Decide within ${until - s.week} weeks`}${who ? `, or ${who} does.` : "."}`;
   if (sq) out.push({ id: `scene:${s.storeGroup!.scene!.week}`, priority: "urgent", icon: "🛍️", title: sq.title, text: `${sq.text} ${within(sq.until, s.storeGroup!.boss?.name)}`, link: { kind: "stores" } });
+  const mm = megaMoment(s);
+  if (mm) out.push({ id: `mega:${s.mega!.ask!.week}`, priority: "urgent", icon: MEGA[s.mega!.ask!.on].emoji, title: mm.title, text: `${mm.text} ${within(mm.until, s.mega!.boss?.name)}`, link: { kind: "mega", project: s.mega!.ask!.on } });
+  for (const p of s.mega?.projects ?? []) if (inWork(p).some((q) => q.dry)) out.push({ id: `dry:${p.kind}`, priority: "urgent", icon: "🚧", title: "The builders went home", text: `There is no money for ${megaTitle(p)}. They come back as soon as there is.`, link: { kind: "mega", project: p.kind } });
   const en = energyMoment(s), E = s.energy;
   if (en) out.push({ id: `energy:${E!.ask!.week}`, priority: "urgent", icon: "⚡", title: en.title, text: `${en.text} ${within(en.until, E!.boss?.name)}`, link: { kind: "energy" } });
   for (const b of E?.blocks ?? []) {
