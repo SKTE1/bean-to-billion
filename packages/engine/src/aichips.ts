@@ -1,3 +1,4 @@
+import { ownDeal, takeOwn, type OwnDeal, type Uses } from "./ownwork";
 import { CHIP_LOAN_YEARS, buildBankBlocked, buildPay, siteDebts, siteLoan, type SiteWorks } from "./buildPay";
 import { loanPayment } from "./credit";
 import { GPU_OWN_COST, GPU_OWN_RUN, aiCo, bestModel, datacenterCost, datacenterWeeks, type AiState, type Datacenter } from "./ai";
@@ -127,7 +128,7 @@ export const nearbyFactor = (a: AiState): number => 1 + NEARBY * Math.max(0, nea
 
 // ───────────────────────── New chips in halls you have ─────────────────────────
 
-export interface Swap { halls: Datacenter[]; chips: number; kind: ChipKind; /** The new chips with the work in the halls, and what the old ones bring. */ cost: Cents; back: Cents; /** Of that, what goes straight to the debts on those halls, and what is left of them after it: you keep paying that. */ toDebt: Cents; debt: Cents; debtPerWeek: Cents; weeks: number; /** Work before and after, in chips of the first kind. */ from: number; to: number }
+export interface Swap { own: OwnDeal; halls: Datacenter[]; chips: number; kind: ChipKind; /** The new chips with the work in the halls, and what the old ones bring. */ cost: Cents; back: Cents; /** Of that, what goes straight to the debts on those halls, and what is left of them after it: you keep paying that. */ toDebt: Cents; debt: Cents; debtPerWeek: Cents; weeks: number; /** Work before and after, in chips of the first kind. */ from: number; to: number }
 /** Halls whose chips are slower than the ones you would buy: the slowest first, then those without a debt, then the oldest. */
 export function oldHalls(s: GameState, city: CityId, own?: boolean): Datacenter[] {
   const a = s.ai!, kind = chipChoice(s, own), value = (k: ChipKind) => k.speed / k.slot;
@@ -144,8 +145,9 @@ export function swapQuote(s: GameState, city: CityId, gpus: number, own?: boolea
   for (const d of oldHalls(s, city, own)) { if (chips >= gpus) break; halls.push(d); chips += d.gpus; }
   if (!chips) return null;
   const bulk = chips >= 75_000 ? 0.87 : chips >= 25_000 ? 0.9 : chips >= 8_000 ? 0.95 : 1;
+  const deal = ownDeal(s, Math.round(chips * GPU_OWN_COST * CHIP_PART_OF_HALL * kind.price * bulk), chips >= 75_000 ? 14 : chips >= 25_000 ? 10 : 7, { chips: 1 });
   const debts = debtsOf(s, halls), left = debts.map(({ l, pay }) => ({ ...l, balance: l.balance - pay })).filter((l) => l.balance > 0);
-  return { halls, chips, kind, toDebt: debts.reduce((x, d) => x + d.pay, 0), debt: left.reduce((x, l) => x + l.balance, 0), debtPerWeek: left.reduce((x, l) => x + Math.min(l.balance, loanPayment(l)), 0), cost: Math.round(chips * GPU_OWN_COST * CHIP_PART_OF_HALL * kind.price * bulk), back: halls.reduce((x, d) => x + oldChips(a, d), 0), weeks: chips >= 75_000 ? 14 : chips >= 25_000 ? 10 : 7, from: halls.reduce((x, d) => x + workOf(a, d), 0), to: r100(chips * kind.speed) };
+  return { halls, chips, kind, toDebt: debts.reduce((x, d) => x + d.pay, 0), debt: left.reduce((x, l) => x + l.balance, 0), debtPerWeek: left.reduce((x, l) => x + Math.min(l.balance, loanPayment(l)), 0), cost: deal.cost, own: deal, back: halls.reduce((x, d) => x + oldChips(a, d), 0), weeks: deal.weeks, from: halls.reduce((x, d) => x + workOf(a, d), 0), to: r100(chips * kind.speed) };
 }
 export function swapChips(s: GameState, city: CityId, gpus: number, own: boolean | undefined, bank: boolean, say: Say): string | null {
   const a = s.ai, e = aiCo(s);
@@ -166,6 +168,7 @@ export function swapChips(s: GameState, city: CityId, gpus: number, own: boolean
     else { x.l.site = id; x.l.weeklyPayment = loanPayment(x.l); }
   }
   a.datacenters = a.datacenters.filter((d) => !q.halls.includes(d));
+  takeOwn(s, q.own, id, `New chips in ${CITIES[city].name}`);
   a.datacenters.push({ id, city, gpus: q.chips, status: "building", cost: q.cost + walls, depreciated: 0, swap: true, ...pick(s, own).mark, works: { weeksLeft: q.weeks, toPay: during, perWeek, later, ...(bank ? { bank } : {}) } });
   say(`🏗️ ${n(q.chips)} ${q.kind.name} chips go into your halls in ${CITIES[city].name} (${usd(q.cost)}). The old ones bring ${usd(q.back)}${q.toDebt > 0 ? `, and ${q.toDebt < q.back ? `${usd(q.toDebt)} of that` : "that"} goes to the loan on those halls` : ""}.${q.debt > 0 ? ` You keep paying the last ${usd(q.debt)} of it.` : ""}`, "good");
   return null;
@@ -175,7 +178,7 @@ export function swapChips(s: GameState, city: CityId, gpus: number, own: boolean
 
 /** Which chips stand in a hall, as a mark you can ask for. */
 export const kindMark = (d: Pick<Datacenter, "gen" | "own">): string => d.own ?? String(d.gen ?? 0);
-export interface Away { halls: Datacenter[]; chips: number; kind: ChipKind; /** What they do now, in chips of the first kind, and what power and care cost a week, here and there. */ work: number; bill: Cents; there: Cents; /** What you get: for the chips and the halls, or only the empty halls when you move. */ back: Cents; /** Moving them: new halls there, the trucks and the work. They run here until those are ready. */ cost: Cents; weeks: number }
+export interface Away { halls: Datacenter[]; chips: number; kind: ChipKind; /** What they do now, in chips of the first kind, and what power and care cost a week, here and there. */ work: number; bill: Cents; there: Cents; /** What you get: for the chips and the halls, or only the empty halls when you move. */ back: Cents; own?: OwnDeal; /** Moving them: new halls there, the trucks and the work. They run here until those are ready. */ cost: Cents; weeks: number }
 /** Halls that can go: they run, have no debt and are not on the move. The oldest first. */
 export function spareHalls(s: GameState, city: CityId, mark?: string): Datacenter[] {
   const a = s.ai!, old = (d: Datacenter) => (d.cost ? d.depreciated / d.cost : 1);
@@ -191,8 +194,9 @@ export function awayQuote(s: GameState, city: CityId, gpus: number, mark: string
   const most = Math.min(gpus, to ? Math.floor(campus(s, to).free / kind.slot) : Infinity);
   for (const d of all) if (chips + d.gpus <= most) { halls.push(d); chips += d.gpus; }
   if (!chips) return null;
+  const deal = to && ownDeal(s, Math.round(datacenterCost(to, chips) * (1 - CHIP_PART_OF_HALL) + chips * GPU_OWN_COST * MOVING), datacenterWeeks(chips), { stone: 0.35 });
   const sum = (f: (d: Datacenter) => number) => halls.reduce((x, d) => x + f(d), 0), at = (c: CityId) => hallBill(a, { city: c, gpus: chips }, kind);
-  return { halls, chips, kind, work: sum((d) => workOf(a, d)), bill: at(city), there: to ? at(to) : 0, back: sum((d) => oldWalls(d) + (to ? 0 : oldChips(a, d))), cost: to ? Math.round(datacenterCost(to, chips) * (1 - CHIP_PART_OF_HALL) + chips * GPU_OWN_COST * MOVING) : 0, weeks: to ? datacenterWeeks(chips) : 0 };
+  return { halls, chips, kind, work: sum((d) => workOf(a, d)), bill: at(city), there: to ? at(to) : 0, back: sum((d) => oldWalls(d) + (to ? 0 : oldChips(a, d))), cost: deal?.cost ?? 0, weeks: deal?.weeks ?? 0, ...(deal ? { own: deal } : {}) };
 }
 /** Takes halls out of the books; `kept` is what the chips are still worth when they go along. */
 function empty(s: GameState, a: AiState, e: Entity, halls: Datacenter[], back: Cents, kept: Cents): void {
@@ -215,6 +219,7 @@ export function clearChips(s: GameState, city: CityId, gpus: number, mark: strin
   post(e, [["fixed_assets", first], ["cash", -first]]);
   const { gen, own } = q.halls[0]!, id = `dc${s.nextId++}`;
   for (const d of q.halls) d.to = id;
+  if (q.own) takeOwn(s, q.own, id, `Halls in ${CITIES[to].name}`);
   a.datacenters.push({ id, city: to, gpus: q.chips, status: "building", cost: q.cost, depreciated: 0, ...(gen ? { gen } : {}), ...(own ? { own } : {}), works: { weeksLeft: q.weeks, toPay: during, perWeek, later, ...(bank ? { bank } : {}) } });
   say(`🚚 ${n(q.chips)} ${q.kind.name} chips move from ${CITIES[city].name} to ${CITIES[to].name} (${usd(q.cost)}). They work on until the new halls are ready.`, "good");
   return null;
@@ -332,6 +337,10 @@ export function sellChips(s: GameState, e: Entity, pnl: Pnl): { sales: Cents; co
 export const extraWear = (x: LabWork): Cents => Math.round(x.cost / (x.kind === "power" ? PARK_WEAR : DESIGN_WEAR));
 /** What other companies pay a week for this many idle chips together. */
 export const sparePay = (chips: number, each: Cents): Cents => Math.round(chips <= SPARE_MARKET ? chips * each : SPARE_MARKET * each * Math.sqrt(chips / SPARE_MARKET));
+/** What a hall is made of, as parts of its price: chips, and steel and cement for the walls. The rest is wires, cooling and work. */
+export const hallUses = (kind: ChipKind): Uses => { const c = CHIP_PART_OF_HALL * kind.price, all = 1 - CHIP_PART_OF_HALL + c; return { chips: c / all, stone: 0.14 / all }; };
+/** The same hall, with what your own factories can do for it. */
+export const hallDeal = (s: GameState, city: CityId, gpus: number, kind: ChipKind): OwnDeal => ownDeal(s, hallCost(city, gpus, kind), datacenterWeeks(gpus), hallUses(kind));
 /** The price of a new hall with these chips. */
 export const hallCost = (city: CityId, gpus: number, kind: ChipKind): Cents => Math.round(datacenterCost(city, gpus) * (1 - CHIP_PART_OF_HALL + CHIP_PART_OF_HALL * kind.price));
 /** What 1,000 more of work (chips of the first kind) costs in the cheapest new hall you could build, or null when no city has room. */

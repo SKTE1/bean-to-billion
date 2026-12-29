@@ -45,6 +45,8 @@ const SAFE = 2;
 const EASY = { every: [60, 106] as [number, number], step: [1.5, 3.5] as [number, number] };
 /** New kinds of chips are there for them too: each one makes their steps bigger. */
 const RIVAL_CHIPS = 0.35;
+/** Chips from your own factory make their steps bigger; without them they are smaller. */
+const FED = 0.3;
 /** So long before it comes out the world hears about a new model. */
 export const RUMOUR_WEEKS = 12;
 
@@ -61,7 +63,7 @@ export function rumour(s: GameState, r: RivalLab): number | null {
 
 /** A week in the other labs: they improve a little, and bring out the models they planned. */
 export function runRivals(s: GameState, a: AiState, say: Say): void {
-  const rng = Rng.fromSeed(s.seed, `airace:${s.week}`), lead = bestModel(s)?.score ?? 0, more = RIVAL_CHIPS * (a.shop?.gen ?? 0), hard = hunger(s);
+  const rng = Rng.fromSeed(s.seed, `airace:${s.week}`), lead = bestModel(s)?.score ?? 0, more = RIVAL_CHIPS * (a.shop?.gen ?? 0), hard = hunger(s), fed = 1 + FED * (s.industry?.fed.chips ?? 0);
   for (const r of a.rivals) {
     const k = labKind(r), hurry = near(r, lead), pace = hurry ? PACE[k.style] : EASY;
     if (r.pull && r.pull.until <= s.week) delete r.pull;
@@ -71,7 +73,7 @@ export function runRivals(s: GameState, a: AiState, say: Say): void {
     if (s.week < r.next) continue;
     const was = r.score, top = Math.max(lead, ...a.rivals.filter((x) => x !== r).map((x) => x.score));
     r.n = modelNo(r) + 1;
-    r.score = tenth(was + rng.range(...pace.step) * (hurry ? hard : 1) * (1 - perkOf(a, "secret")) + more + (hurry ? PACE[k.style].chase * Math.max(0, lead - was) : 0));
+    r.score = tenth(was + rng.range(...pace.step) * (hurry ? hard : 1) * fed * (1 - perkOf(a, "secret")) + more + (hurry ? PACE[k.style].chase * Math.max(0, lead - was) : 0));
     r.next = s.week + rng.int(...pace.every);
     const passed = lead > 0 && was <= lead && r.score > lead, best = r.score > top, name = rivalModel(r);
     say(`${r.icon} ${r.name} brings out ${name}: ${r.score.toFixed(1)}${passed ? `. That is better than your ${lead.toFixed(1)}` : lead ? `, against your ${lead.toFixed(1)}` : ""}.`, passed ? "bad" : "neutral", {

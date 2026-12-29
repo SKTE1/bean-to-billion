@@ -26,7 +26,7 @@ export function Moment() {
     <div ref={box} tabIndex={-1} key={keyOf(x)} className={`mom mom-${x.kind}`} role="dialog" aria-modal="true" aria-label={LABEL[x.kind]}>
       {!x.done && ASKS.includes(x.kind) && <button className="mom-x" aria-label="Not now" onClick={close}><Icon name="close" size={20} /></button>}
       {x.kind === "call" ? <Phone x={x} answer={answer} close={close} /> : x.kind === "verdict" ? <Court x={x} answer={answer} close={close} /> : x.kind === "bell" ? <Bell x={x} answer={answer} close={close} /> : x.kind === "exit" ? <Sale x={x} close={close} /> : x.kind === "passed" ? <Passed x={x} close={close} /> : x.kind === "cover" ? <Cover x={x} close={close} />
-        : x.kind === "final" ? <FinalNight x={x} answer={answer} close={close} /> : x.kind === "launch" ? <Launch x={x} answer={answer} close={close} /> : x.kind === "ribbon" ? <Ribbon x={x} answer={answer} close={close} /> : <NewYear x={x} answer={answer} close={close} />}
+        : x.kind === "final" ? <FinalNight key={`${x.f.club}${x.f.series?.no ?? x.f.comp}`} x={x} answer={answer} close={close} /> : x.kind === "launch" ? <Launch x={x} answer={answer} close={close} /> : x.kind === "ribbon" ? <Ribbon x={x} answer={answer} close={close} /> : <NewYear x={x} answer={answer} close={close} />}
     </div>
   );
 }

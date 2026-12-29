@@ -3,6 +3,7 @@ import {
   AIRPORTS, AIR_STYLES, AIRLINES, CITIES, PLANES, PLANE_IDS, airCo, bestPrice, buildWeeks, flies, foeName, foeOn, fuelNow, groupMoney, hoursFor, kmBetween, leaseWeek, liveryOf, morePlanes, newRouteAhead, planePrice, planesFit, planesFor, planesOn, routeAhead, routeBlocked, routeCost, routeIdea, slotsFor, usedLeft, usualFare, isFlown,
   type Cents, type CityId, type PlaneHow, type PlaneId, type RouteWeek,
 } from "@b2b/engine";
+import { OwnLine } from "./OwnParts";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Sparkline } from "../components/Sparkline";
@@ -71,6 +72,7 @@ export function AirRoutePlace({ routeId }: { routeId: string }) {
           <div className="air-count"><Step label="One plane less" disabled={n <= 1} onStep={() => setN((x) => Math.max(1, x - 1))}>−</Step><b>{n}</b><Step label="One plane more" disabled={n >= 80} onStep={() => setN((x) => Math.min(80, x + 1))}>+</Step></div>
           {more > 0 && <><Seg<PlaneHow> value={how} onPick={setHow} options={HOWS} />
             <Facts rows={[["Planes", buy!.get ? (how === "lease" ? `${usdShort(buy!.week)} a week` : usdShort(buy!.cost)) : "From the ground"], [`Room at the airports`, slots!.cost ? usdShort(slots!.cost) : "Enough"], ["It brings", <span key="g" className={goodBad(gain)}>{signed(gain)} a week</span>], cost > 0 && ["Paid back", paidBack((gain * YEAR) / cost).replace("back ", "")]]} />
+            <OwnLine deal={buy!.own} />
             <p className="tiny muted">{orderText(r.plane, how, buy!.get, buy!.have, buildWeeks(game, r.plane, buy!.get)).replace(/^./, (x) => x.toUpperCase())}.{how === "used" && " Second-hand planes drink more and wear out sooner."}</p>
             <button className="btn primary" disabled={!!why} onClick={() => { if (act({ type: "setRoute", routeId: r.id, n, how })) setHow("new"); }}>{why ?? `Add ${planeCount(more, r.plane)}${cost ? ` for ${usdShort(cost)}` : ""}`}</button></>}
           {more < 0 && <><p className="small">{planeCount(-more, r.plane)} will stand on the ground until you use or sell {more === -1 ? "it" : "them"}. The route then brings <b className={goodBad(then!.profit)}>{signed(then!.profit)}</b> a week.</p><button className="btn" onClick={() => act({ type: "setRoute", routeId: r.id, n })}>Take {-more} off this route</button></>}
@@ -118,7 +120,7 @@ export function NewRoutePlace({ a: from, b: to }: { a?: CityId; b?: CityId }) {
           <p className="tiny muted">{how === "new" ? "Fresh from the factory, and it takes a while." : how === "used" ? `Half the price, but they drink more and wear out sooner. ${plural(usedLeft(game, P), PLANES[P].name)} for sale now.` : `${usdShort(leaseWeek(P))} a week each, and you can give them back.`}</p>
         </div>
         <div className="card"><Head icon="ticket" tone="gold" end={price !== null && Math.abs(price - best) > 0.01 ? <button className="btn small ghost" onClick={() => setPrice(null)}>Best price</button> : undefined}>The ticket</Head><Ticket price={$} km={km} style={x.style} onPick={setPrice} /></div>
-        <div className="card"><Head icon="wallet" tone="gold">What it costs</Head><Facts rows={[["Planes", how === "lease" ? `${usdShort(cost.planes.week)} a week` : cost.planes.cost ? usdShort(cost.planes.cost) : "You have them"], [`Room in ${CITIES[a].name} and ${CITIES[b].name}`, cost.slots.cost ? usdShort(cost.slots.cost) : "Enough"], ["Telling everybody", usdShort(cost.ads)], ["Together", <b key="t">{usdShort(cost.total)}</b>]]} /></div>
+        <div className="card"><Head icon="wallet" tone="gold">What it costs</Head><Facts rows={[["Planes", how === "lease" ? `${usdShort(cost.planes.week)} a week` : cost.planes.cost ? usdShort(cost.planes.cost) : "You have them"], [`Room in ${CITIES[a].name} and ${CITIES[b].name}`, cost.slots.cost ? usdShort(cost.slots.cost) : "Enough"], cost.planes.own?.save ? ["From your own factory", `−${usdShort(cost.planes.own.save)} already`, "pos"] : false, ["Telling everybody", usdShort(cost.ads)], ["Together", <b key="t">{usdShort(cost.total)}</b>]]} /></div>
         <div className="card"><Head icon="receipt" tone="blue" end={<small className="muted">expected</small>}>Where the money goes</Head><Spent w={w} /></div>
         <Others foe={foe.id} x={foe.x} />
       </section>

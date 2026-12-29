@@ -49,6 +49,13 @@ describe("an energy company", () => {
     const half = (fieldPlan(two, the(two), 100).cost * 2) / fieldPlan(alone, the(alone), 100).cost; expect(Math.abs(half - 1)).toBeLessThan(0.04);
   });
 
+  it("a find is worth building on at an ordinary price, not when oil stays cheap, and half of it can go to a partner", () => {
+    let s = start(); quiet(s); const b = block(s, "deep", 1, 2_000); Object.assign(b, { state: "found", layer: 1, size: 2_000 });
+    for (const ground of Object.keys(GROUNDS) as GroundId[]) { const x = { ground, share: 1 }, p = fieldPlan(s, x, 1_000, "normal", 70 / BARREL); expect(p.total / p.cost, ground).toBeGreaterThan(1.9); expect(p.back! / 52, ground).toBeLessThan(4.5); expect(fieldPlan(s, x, 1_000, "normal", 40 / BARREL).back, ground).toBeUndefined(); }
+    const whole = fieldPlan(s, b, 2_000), worth = blockWorth(s, b), money = groupMoney(s); s = ok(s, { type: "shareFind", id: "x" });
+    expect(the(s).share).toBe(0.5); expect(groupMoney(s) - money).toBeLessThanOrEqual(worth / 2); expect(groupMoney(s)).toBeGreaterThan(money); expect(Math.abs((fieldPlan(s, the(s), 2_000).cost * 2) / whole.cost - 1)).toBeLessThan(0.04); expect(no(s, { type: "shareFind", id: "x" })).toContain("half"); expect(sum(s)).toBe(0);
+  });
+
   it("pumps until the field is empty, and the books are right all the way", () => {
     let s = start(); quiet(s); block(s, "coast", 1, 100); s = ok(s, { type: "drill", id: "x" }); s = only(s, 6, quiet);
     const plan = fieldPlan(s, the(s), 100, "fast"); s = ok(s, { type: "buildField", id: "x", pace: "fast" }); expect(the(s).paid).toBe(plan.cost);

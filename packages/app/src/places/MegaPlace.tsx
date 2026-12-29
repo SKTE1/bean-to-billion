@@ -3,6 +3,7 @@ import {
   CITIES, FARES, ISLE_STYLES, MEGA, MEGA_BUILDERS, MEGA_KINDS, MEGA_MIN_VALUE, PLACE, bidsFor, billOf, groupMoney, inWork, isleWeek, megaAskWhere, megaBill, megaBlocked, megaBosses, megaCo, megaDream, megaGuests, megaMoment, megaWorth, onSale, openParts, partDef, partPlan, partsLeft, projectOf, railPairs, railWeek, valuation, weeklySurplus, weeksLeft,
   type Builder, type CityId, type Fare, type GameState, type IsleStyle, type MegaKind, type MegaPart, type MegaProject,
 } from "@b2b/engine";
+import { OwnLine } from "./OwnParts";
 import { useApp } from "../store";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { ChoiceCard } from "../components/ChoiceCard";
@@ -125,6 +126,7 @@ function Begin({ kind, id, p, city, style, why, gain, onDone }: { kind: MegaKind
       <Picks<Builder> value={who} onPick={setWho} options={(Object.keys(MEGA_BUILDERS) as Builder[]).map((b) => ({ id: b, label: MEGA_BUILDERS[b].label, sub: usdShort(partPlan(game, kind, id, b, city).cost) }))} />
       <p className="small muted">{MEGA_BUILDERS[who].text}.</p>
       <Facts rows={[["On the first day", usdShort(plan.start)], ["Then, every week", usdShort(plan.perWeek)], ["Ready in", plural(plan.weeks, "week")], ["On a bad day", `${usdShort(plan.worst)}, ${plural(plan.late, "week")} late`, plan.worst > plan.cost * 1.2 ? "neg" : ""], gain !== null && ["When it runs", `${signed(gain)} a week`, "pos"]]} />
+      <OwnLine deal={plan.own} />
       {far < plan.weeks && <p className="small neg">Your group {left > 0 ? `earns ${usdShort(left)} a week` : "earns nothing extra now"}: with your cash you can pay {far > 0 ? `${plural(far, "week")} of this` : "less than a week of this"}. After that the builders wait for money.</p>}
       <button className="btn primary block" disabled={!!why || money < plan.start} onClick={() => { if (act({ type: "buildPart", kind, part: id, builder: who, ...(p ? {} : { city, style }) })) onDone(); }}>Start, and pay {usdShort(plan.start)}</button>
       {why ? <p className="small neg">{why}</p> : money < plan.start ? <p className="small neg">You have {usdShort(money)}.</p> : null}

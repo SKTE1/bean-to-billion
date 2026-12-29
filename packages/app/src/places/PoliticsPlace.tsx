@@ -52,7 +52,7 @@ function AllBlocs() {
     </PlaceFrame>
   );
 }
-const theirShort = (k: keyof typeof LABEL) => ({ ai: "AI lab", stores: "Stores", sports: "Clubs", air: "Airline", energy: "Energy", mega: "Big works", property: "Property", hotels: "Hotels", dining: "Restaurants" })[k];
+const theirShort = (k: keyof typeof LABEL) => ({ ai: "AI lab", stores: "Stores", sports: "Clubs", air: "Airline", energy: "Energy", mega: "Big works", industry: "Factories", property: "Property", hotels: "Hotels", dining: "Restaurants" })[k];
 
 function Mood({ b }: { b: BlocId }) { const game = useApp((s) => s.game)!, w = govMood(game, b); return <span className={`gv-word ${w}`}><Icon name={MOOD[w][0]} size={15} />{MOOD[w][1]}</span>; }
 function BlocCard({ b, onClick }: { b: BlocId; onClick: () => void }) {

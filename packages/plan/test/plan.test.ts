@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIRFIELDS, ENERGY_FIELD, ISLE, MEGA_FIELD, SPECS, STRIP_WIDTH, generate, inside, lineDist, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
+import { AIRFIELDS, ENERGY_FIELD, INDUSTRY_FIELD, ISLE, MEGA_FIELD, SPECS, STRIP_WIDTH, generate, inside, lineDist, planFor, uv, type PlanCity, type PlanDistrict, type SiteId } from "../src";
 
 const CITIES = Object.keys(SPECS) as PlanCity[];
 const DISTRICTS: PlanDistrict[] = ["old_town", "business", "university", "residential", "shopping"];
@@ -61,8 +61,14 @@ describe.each(CITIES)("city plan of %s", (city) => {
     expect(!!i).toBe(["lisbon", "dubai", "los_angeles", "osaka", "new_york"].includes(city));
     if (i) { expect([i.w, i.d]).toEqual([ISLE.w, ISLE.d]); for (const x of [-0.5, 0, 0.5]) for (const z of [-0.5, 0, 0.5]) expect(p.shore(i.x + x * i.w, i.z + z * i.d), "sea").toBeLessThan(-0.3); expect(p.lots.filter((l) => l !== i && on(i)(l))).toEqual([]); expect(p.props.filter(on(i))).toEqual([]); for (const l of p.boatLanes) for (const [x, z] of l) expect(on(i)({ x, z })).toBe(false); }
   });
+  it("has a field for a factory, on dry land and next to nothing else", () => {
+    const f = p.sites.industry!, b = p.bounds, [u, v] = uv(f.x, f.z); expect([f.w, f.d]).toEqual([INDUSTRY_FIELD.w, INDUSTRY_FIELD.d]); expect(Math.abs(v)).toBeGreaterThan(p.h / 2 + 4); expect(Math.abs(u) + 8).toBeLessThan(b.w / 2);
+    for (const x of [-0.5, 0, 0.5]) for (const z of [-0.5, 0, 0.5]) expect(p.shore(f.x + x * f.w, f.z + z * f.d), "dry land").toBeGreaterThan(0.2);
+    for (const o of [p.sites.airport!, p.sites.energy!, p.sites.mega!]) expect(Math.abs(f.x - o.x) > (f.w + o.w) / 2 + 1 || Math.abs(f.z - o.z) > (f.d + o.d) / 2 + 1).toBe(true);
+    const on = (q: { x: number; z: number }) => Math.abs(q.x - f.x) < f.w / 2 && Math.abs(q.z - f.z) < f.d / 2; expect(p.lots.filter((l) => l !== f && on(l)).map((l) => l.id)).toEqual([]); expect(p.props.filter(on)).toEqual([]);
+  });
   it("has a small town around the airport and the fields: houses and companies, only something to look at", () => {
-    const town = p.lots.filter((l) => l.edge), fields = [p.sites.airport!, p.sites.energy!, p.sites.mega!, ...(p.sites.isle ? [p.sites.isle] : [])];
+    const town = p.lots.filter((l) => l.edge), fields = [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!, ...(p.sites.isle ? [p.sites.isle] : [])];
     expect(town.filter((l) => l.form === "villa").length).toBeGreaterThan(30); expect(town.filter((l) => l.form !== "villa").length).toBeGreaterThan(7);
     for (const l of town) {
       expect(l.play).toBe(false); expect(l.site).toBeUndefined(); expect(Math.abs(uv(l.x, l.z)[1]), l.id).toBeGreaterThan(p.h / 2 + 4);
@@ -71,7 +77,7 @@ describe.each(CITIES)("city plan of %s", (city) => {
       for (const r of p.roads) if (r.kind === "motorway") expect(lineDist(l.x, l.z, r.pts), `${l.id} on the road`).toBeGreaterThan(r.width / 2 + Math.min(l.w, l.d) / 2);
     }
     // Every field lies far enough from the end of the map to scroll it free from the buttons.
-    for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!]) { const v = uv(f.x, f.z)[1]; expect(p.bounds.h / 2 - Math.abs(v - p.bounds.v), f.id).toBeGreaterThan(20); }
+    for (const f of [p.sites.airport!, p.sites.energy!, p.sites.mega!, p.sites.industry!]) { const v = uv(f.x, f.z)[1]; expect(p.bounds.h / 2 - Math.abs(v - p.bounds.v), f.id).toBeGreaterThan(20); }
   });
   it("has a ground for every stadium, a whole block that nothing else uses", () => {
     expect(p.arenas.length).toBe(SPECS[city].arenas ?? 2);

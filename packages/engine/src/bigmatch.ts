@@ -24,7 +24,7 @@ export interface FinalShow extends BigNight {
   /** How it went on, once you chose. */ rest?: Tick[]; end?: { us: number; them: number; pens?: boolean; extra?: boolean };
 }
 /** The result of a final that is played already: the week takes it over. */
-export interface Tonight { week: number; comp: BigNight["comp"]; vs: string; us: number; them: number; pens?: boolean }
+export interface Tonight { week: number; comp: BigNight["comp"]; vs: string; us: number; them: number; pens?: boolean; /** Matches of the final before this week, and the points of the ones of this week so far. */ from?: number; games?: [number, number][]; /** Nobody looked: the report still has to tell it. */ alone?: boolean }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 /** Points of one team in one half, how far apart two equal teams end up in a whole match, and minutes in a half. */
@@ -105,20 +105,18 @@ const JOBS: Record<SportId, readonly string[]> = {
   rugby: ["prop", "forward", "half", "back"], cricket: ["bowler", "keeper", "all-rounder", "batter"], aussie: ["back", "midfielder", "forward"],
 };
 
-/** How much a final weighs: the cup of the champions before everything, and a first division before a third. */
-const weight = (x: BigNight): number => (x.comp === "euro" ? (x.tier === 1 ? 5 : 3) : x.comp === "playoffs" ? 4 : 2);
-/** A final of yours next week that deserves the whole screen: the biggest one. Not when a bigger one of yours comes right after it. */
-export function finalAhead(s: GameState): FinalShow | null {
-  const all = myClubs(s).flatMap((c) => { const x = bigNight(s, c, 1); return x ? [{ c, x }] : []; }).sort((a, b) => weight(b.x) - weight(a.x) || b.c.fans - a.c.fans || a.c.id.localeCompare(b.c.id)), top = all[0];
-  // Everybody knows who wins this one, or there is something better to come.
-  if (!top || (top.x.comp !== "euro" && top.x.gap > 16) || (top.x.comp === "cup" && myClubs(s).some((c) => c.season?.euro && !c.season.euro.out && !c.season.euro.won && c.season.euro.round === 3))) return null;
-  return kickOff(s, top.c, top.x);
-}
-/** Is there a really big one next week? Then the stage stays free. */
-export const finalSoon = (s: GameState): boolean => myClubs(s).some((c) => { const x = bigNight(s, c, 1); return !!x && weight(x) >= 4; });
+/** How much a final weighs: the cup of the champions before everything, and a big club before a small one. */
+const weight = ({ c, x }: NightOf): number => (x.comp === "euro" ? (x.tier === 1 ? 6 : 4) : x.comp === "playoffs" ? 4 : 3) * c.size;
+export interface NightOf { c: Club; x: BigNight }
+/** All finals of your clubs in so many weeks that are not played yet, the biggest first. */
+export const finalsOf = (s: GameState, ahead = 0): NightOf[] => myClubs(s).flatMap((c) => { const x = bigNight(s, c, ahead); return x ? [{ c, x }] : []; }).sort((a, b) => weight(b) - weight(a) || a.c.id.localeCompare(b.c.id));
+/** The biggest one, ready for the whole screen. */
+export function finalAhead(s: GameState, ahead = 1): FinalShow | null { const top = finalsOf(s, ahead)[0]; return top ? kickOff(s, top.c, top.x) : null; }
+/** Is there one next week? Then the stage stays free. */
+export const finalSoon = (s: GameState): boolean => myClubs(s).some((c) => !!bigNight(s, c, 1));
 /** The first half. */
 export function kickOff(s: GameState, c: Club, x: BigNight): FinalShow {
-  const rng = Rng.fromSeed(s.seed, `final:${c.id}:${x.comp}:${s.week}`), note = rng.pick(["tired", "counter", "strong", "wall", "nervous"] as const), kid = kidOf(s, c), M = minutesOf(c.sport);
+  const rng = Rng.fromSeed(s.seed, `final:${c.id}:${x.comp}:${s.week}${x.series ? `:${x.series.no}` : ""}`), note = rng.pick(["tired", "counter", "strong", "wall", "nervous"] as const), kid = kidOf(s, c), M = minutesOf(c.sport);
   let us = 0, them = 0;
   if (c.sport === "football") { const [a, b] = means(x.gap, c); us = poisson(rng, a * HALVES[0]); them = poisson(rng, b * HALVES[0]); }
   else {
@@ -130,16 +128,20 @@ export function kickOff(s: GameState, c: Club, x: BigNight): FinalShow {
   if (!f.first.length || f.first.at(-1)!.at < M) f.first.push({ at: M, us, them });
   return f;
 }
+/** Matches won in the series, with this one. */
+export const seriesNow = (x: FinalShow): [number, number] => { const w: [number, number] = x.series ? [...x.series.won] : [0, 0]; if (x.end) w[(x.end.pens ?? x.end.us > x.end.them) ? 0 : 1]++; return w; };
+/** Does this match end the final? */
+export const decided = (x: FinalShow): boolean => !!x.end && (!x.series || Math.max(...seriesNow(x)) >= x.series.need);
 /** The plans you can choose from at half time. */
 export const nightPlans = (x: Pick<FinalShow, "kid">): NightPlan[] => ["keep", "attack", "guard", ...(x.kid ? ["kid" as const] : [])];
 
 /** The second half, with what you said in the dressing room. Leaves the result on the club for the week to take over. */
-export function playOn(s: GameState, x: FinalShow, pick: number): Outcome | string {
+export function playOn(s: GameState, x: FinalShow, pick: number, alone = false): Outcome | string {
   const c = s.clubs?.[x.club], plan = nightPlans(x)[pick];
   if (!plan) return "Choose what the team does now.";
   if (!c || c.since === undefined) return "This club is not yours any more.";
   if (x.end) return "The match is over.";
-  const rng = Rng.fromSeed(s.seed, `second:${c.id}:${x.comp}:${s.week}:${plan}`), M = minutesOf(x.sport), p = plan === "kid" ? c.squad?.find((k) => k.id === x.kid!.id) : undefined, good = plan === "kid" && rng.chance(kidLuck(p)), g = secondHalf(x, c.shape, rng, plan, good), behind = x.us < x.them;
+  const rng = Rng.fromSeed(s.seed, `second:${c.id}:${x.comp}:${s.week}:${x.series ? `${x.series.no}:` : ""}${plan}`), M = minutesOf(x.sport), p = plan === "kid" ? c.squad?.find((k) => k.id === x.kid!.id) : undefined, good = plan === "kid" && rng.chance(kidLuck(p)), g = secondHalf(x, c.shape, rng, plan, good), behind = x.us < x.them;
   let us = x.us + g.us, them = x.them + g.them, pens: boolean | undefined, extra = false;
   if (x.sport === "cricket") { if (them === us) them = us - (rng.chance(0.5) ? 1 : -1); if (them > us) them = us + rng.int(1, 4); }
   const rest = ticks(x.sport, rng, M, us - x.us, them - x.them, x.us, x.them, scorers(s, c, rng, good ? p : undefined));
@@ -151,14 +153,18 @@ export function playOn(s: GameState, x: FinalShow, pick: number): Outcome | stri
   if (rest.at(-1)?.at !== 2 * M && !extra) rest.push({ at: 2 * M, us, them });
   x.rest = rest; x.end = { us, them, ...(pens !== undefined ? { pens } : {}), ...(extra ? { extra } : {}) };
   // The match itself is part of the week that begins now.
-  c.tonight = { week: s.week, comp: x.comp, vs: x.vs, us, them, ...(pens !== undefined ? { pens } : {}) };
+  c.tonight = { week: s.week, comp: x.comp, vs: x.vs, us, them, ...(pens !== undefined ? { pens } : {}), ...(x.series ? { from: x.series.from, games: [...x.series.games, [us, them] as [number, number]] } : {}), ...(alone ? { alone } : {}) };
   // A night like this makes a young player.
   if (p) { p.lvl = Math.min(p.pot, p.lvl + (good ? 2 : 0.4)); }
   const won = pens ?? us > them, kid = x.kid?.name.split(" ")[0];
   const text = plan === "kid" ? (good ? (won ? `${kid} came on and turned it. Nobody will forget this name.` : `${kid} was the best on the field. It was not enough.`) : won ? `${kid} saw every colour of the rainbow. The others did it.` : `It was too big for ${kid} tonight. Next time.`)
     : won ? (pens ? "Nobody could look. Then the last one went in." : behind ? "Behind at half time. They will tell their children." : plan === "guard" ? "You shut the door, and nobody got in." : plan === "attack" ? "You wanted more, and you got it." : "Calm heads, all the way to the end.")
     : pens === false ? "Penalties are cruel." : plan === "attack" ? "You went for it. They found the gaps." : plan === "guard" ? "The door did not hold." : "They were better after the break.";
+  if (x.series && !decided(x)) {
+    const now = seriesNow(x), next = x.series.no + 1, all = 2 * x.series.need - 1;
+    return { good: null, head: won ? "Still alive" : "Not yet", text: next === all ? `It is ${now[0]}–${now[1]}. Match ${next} is the last one, and it decides everything.` : won ? `It is ${now[0]}–${now[1]} now. One more loss and it is over, but not tonight.` : `It is ${now[0]}–${now[1]} now. You still need only one.` };
+  }
   return { good: won, head: won ? "Champions!" : "So close", text };
 }
 /** Nobody said anything at half time: the team plays on as it did. Called when the week begins. */
-export function finishNight(s: GameState): void { const x = s.shows?.open; if (x?.kind === "final" && !x.done && waits(s.shows!)) { const r = playOn(s, x.f, 0); if (typeof r === "string") delete s.shows!.open; else x.done = { ...r, pick: 0 }; } }
+export function finishNight(s: GameState): void { const x = s.shows?.open; if (x?.kind === "final" && !x.done && waits(s.shows!)) { const r = playOn(s, x.f, 0, true); if (typeof r === "string") delete s.shows!.open; else x.done = { ...r, pick: 0 }; } }

@@ -1,6 +1,6 @@
 import type { MapObject } from "@b2b/city";
 import { politicsWaits } from "@b2b/engine";
-import { AIR_WORKS, MEGA, cargoOf, megaMoment, openParts, projectOf, weeksLeft, type MegaPart, type MegaProject, PLANTS, energyMoment, plantsIn, runs, type PlantId, firstDay, liveryOf, airMoment, auctionOpen, perksNow, labMoment, storeMoment, labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
+import { PRODUCTS, factoryIn, factorySpeed, industryMoment, AIR_WORKS, MEGA, cargoOf, megaMoment, openParts, projectOf, weeksLeft, type MegaPart, type MegaProject, PLANTS, energyMoment, plantsIn, runs, type PlantId, firstDay, liveryOf, airMoment, auctionOpen, perksNow, labMoment, storeMoment, labelOf, labels, KINDS, MONUMENTS, SECOND_FACTORY, casesToAnswer, chainDef, designCost, hotelDesignCost, isHotelLand, listingWaits, SPORTS, clubs, monumentsIn, myChains, myClubs, sportsIn, stadiumOf, startupsForSale, suitsToAnswer, urgentCount, waitsForYou, type Cents, type ChainKind, type CityId, type SportId, type GameState } from "@b2b/engine";
 import type { LandmarkId, SiteId } from "@b2b/plan";
 import { streetOf } from "../lib/format";
 import type { Place } from "../store";
@@ -146,6 +146,12 @@ export function mapScene(game: GameState, city: CityId): { objects: MapObject[];
     else if (legs.length) site("mega", { icon: "train", own: true, name: "Your railway", place: { kind: "mega", project: "rail", city }, ...(lead ?? result(rail!.last?.profit)) });
     else if (here) site("mega", { icon: "rocket", own: true, badge: up ? 1 : undefined, name: "Your spaceport", place: { kind: "mega", project: "space" }, ...(lead ?? result(here.last?.profit)) });
     if (sea) { const n = soon(sea.parts); objects.push({ id: "site:isle", lot: "site.isle", model: "isle", accent, progress: n && built(weeksLeft(n), n.weeks), look: [sea.style ?? "port", ...MEGA.isle.parts.map((d) => stage(sea, d.id))].join(".") }); site("isle", { icon: "island", own: true, name: "Your island", place: { kind: "mega", project: "isle" }, ...(n ? { weeks: weeksLeft(n), note: n.paused || n.dry ? "work stopped" : weeksText(weeksLeft(n), "ready") } : result(sea.last?.profit)) }); } }
+  // The field for a factory: grass and a sign where you could build one, and a part more with every size.
+  { const a = game.industry, f = factoryIn(game, city), w = f?.works, runs = !!f && factorySpeed(game, f) > 0, asks = (a?.offers.length ?? 0) + (industryMoment(game) ? 1 : 0);
+    if (f || seat) objects.push({ id: "site:industry", lot: "site.industry", model: "industry", accent: a ? "#8a5a3c" : undefined, progress: w && built(w.weeksLeft, w.weeks), look: f ? [f.product, f.level, w ? 1 : 0, runs ? 1 : 0].join(".") : "plan" });
+    const lead = w ? { weeks: w.weeksLeft, note: w.paused ? "work stopped" : weeksText(w.weeksLeft, "ready") } : f && !runs ? { note: "stands still" } : {};
+    if (seat) site("industry", { icon: "factory", own: !!a || undefined, badge: bids("industry") + asks || undefined, name: "Factories", place: { kind: "industry" }, ...lead });
+    else if (f) site("industry", { icon: "factory", own: true, name: `Your ${PRODUCTS[f.product].one.toLowerCase()}`, place: { kind: "factory", city }, ...lead }); }
   if (seat) site("air", { icon: "plane", own: !!game.air || undefined, badge: bids("air") + (airMoment(game) ? 1 : 0) + (auctionOpen(game) ? 1 : 0) || undefined, name: game.air ? "Airline" : "Fly", place: { kind: "air" } });
   if (seat) site("stores", { icon: "cart", own: !!game.storeGroup || undefined, badge: bids("stores") + labels(game).filter((l) => l.ask).length + (storeMoment(game) ? 1 : 0) || undefined, name: "Stores", place: { kind: "stores" } });
   if (seat) site("ai", { icon: "ai", own: !!game.ai || undefined, badge: (game.ai ? game.ai.deals.filter((d) => d.status === "offer").length + (labMoment(game) ? 1 : 0) + (perksNow(game).free ? 1 : 0) : 0) + bids("ai") || undefined, name: game.ai ? "AI lab" : "AI", place: { kind: "ai" } });
@@ -206,6 +212,8 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "airport": return game.air?.airports[place.city] || place.city === viewCity ? site("airport", place.city) : null;
     case "energy": case "block": return site("energy", hq);
     case "plants": return site("energy", place.city);
+    case "industry": return site("industry", hq);
+    case "factory": return site("industry", place.city);
     // The railway has a station in every city on the line.
     case "mega": { const p = place.project && projectOf(game, place.project); return p && p.kind === "isle" ? site("isle", p.city) : p && p.kind === "space" ? site("mega", p.city) : site("mega", p && place.city ? place.city : hq); }
     case "sports": return place.at ? { key: `arena:${place.at.sport}`, city: place.at.city, at: { lot: stadiumOf(place.at.city, place.at.sport)! } } : site("sports", hq);

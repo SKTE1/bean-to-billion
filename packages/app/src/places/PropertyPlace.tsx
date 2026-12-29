@@ -1,11 +1,12 @@
 import { BuildingsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
+import { OwnLine, WaitNote } from "./OwnParts";
 import { useMemo, useState } from "react";
 import { careOf, groupMoney, worthDoing } from "@b2b/engine";
 import {
   CITIES, MONUMENTS, concessionOf, concessionValue, leftText, KINDS, LAYOUTS, LAYOUTS_FOR, MODULES, demandFor, unitsOf, layoutOf, PROPERTY_MIN_VALUE, TIERS, TRANSFER_TAX, bestDesign, buildBankBlocked, buildPay, designCost, buildingValue, buildings, designForecast, isHotelLand, mortgageRate, mortgageRoom,
   potentialRentWeek, premisesPrice, propertyBlocked, propertyCo, propertyValue, renovationCost, targetOccupancy, valuation, weekToDate,
-  type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId,
+  type Building, type LandmarkId, type BuildingKind, type Layout, type BuildingTier, type CityId, type ModuleId, HOUSE_USES, ownDeal,
 } from "@b2b/engine";
 import { PayPlan, SitePay, bankAlert } from "./BuildPay";
 import { useApp } from "../store";
@@ -151,12 +152,12 @@ function Designer({ b }: { b: Building }) {
   const plans = useMemo(() => Object.fromEntries(KIND_IDS.map((k) => [k, bestDesign(game, { city: b.city, districtId: b.districtId, lot: b.lot, sizeM2: b.landM2, price: b.landCost }, k)])) as Record<BuildingKind, ReturnType<typeof bestDesign>>, [game, b]);
   const plan = KIND_IDS.map((k) => plans[k]).reduce((x, y) => (y.f.paybackYears < x.f.paybackYears ? y : x));
   const needLift = kind !== "mall" && floors > 4 && !modules.includes("lift");
-  const [bankPays, setBank] = useState(false), design = { kind, tier, floors, modules, layout }, size = designCost(b.city, b.landM2, design), bank = bankPays && !buildBankBlocked(game, buildPay(game, size.total, size.weeks, true).later);
-  const f = designForecast(game, { city: b.city, districtId: b.districtId, lot: b.lot, sizeM2: b.landM2, price: b.landCost }, design, bank), pay = buildPay(game, f.total, f.weeks, bank);
-  const first = pay.first, all = f.total + b.landCost, index = CITIES[b.city].constructionIndex;
+  const [bankPays, setBank] = useState(false), design = { kind, tier, floors, modules, layout }, size = designCost(b.city, b.landM2, design), own = ownDeal(game, size.total, size.weeks, HOUSE_USES), bank = bankPays && !buildBankBlocked(game, buildPay(game, own.cost, own.weeks, true).later);
+  const f = designForecast(game, { city: b.city, districtId: b.districtId, lot: b.lot, sizeM2: b.landM2, price: b.landCost }, design, bank), pay = buildPay(game, own.cost, own.weeks, bank);
+  const first = pay.first, all = own.cost + b.landCost, index = CITIES[b.city].constructionIndex;
   return (
     <section className="stack">
-      <div className="pg-sticky"><BuildingDrawing kind={kind} floors={floors} level={tier} extras={modules}><span>{plural(f.units, lay.unit)}</span><span>{usdShort(f.total)}</span><span className={goodBad(f.profitYear)}>{usdShort(weekly(f.profitYear))} a week</span></BuildingDrawing></div>
+      <div className="pg-sticky"><BuildingDrawing kind={kind} floors={floors} level={tier} extras={modules}><span>{plural(f.units, lay.unit)}</span><span>{usdShort(own.cost)}</span><span className={goodBad(f.profitYear)}>{usdShort(weekly(f.profitYear))} a week</span></BuildingDrawing></div>
       {f.paybackYears > plan.f.paybackYears + 0.05 && <div className="card lines"><Item icon="bulb" tone="gold" title="Best plan for this land" sub={<>{designName(plan.d)}<br />{usdShort(weekly(plan.f.profitYear))} a week, {yearsBack(plan.f.paybackYears)}</>}><button className="mini" onClick={() => { setKindRaw(plan.d.kind); setLayout(plan.d.layout); setTier(plan.d.tier); setFloors(plan.d.floors); setMods(plan.d.modules); }}>Use it</button></Item></div>}
       <h3>What to build</h3>
       <Picks value={kind} onPick={setKind} options={KIND_IDS.map((k) => { const d = best(k).dem; return { id: k, label: k === "mall" ? "Mall" : KINDS[k].label, ...KIND_LOOK[k], sub: <>{d.label.toLowerCase()} demand<br /><span className="muted">{yearsBack(plans[k].f.paybackYears)}</span></>, subTone: DEMAND_TONE[d.label] }; })} />
@@ -175,8 +176,9 @@ function Designer({ b }: { b: Building }) {
       <DemandCard districtId={b.districtId} />
       <ForecastCard profit={weekly(f.profitYear)} yieldPct={f.yieldPct} good={0.1} low={0.07} payback={f.paybackYears} curve={f.curve} note="At today's rents and economy, with a managing agent and without interest. The line above follows how you pay."
         rows={[[`Rent, ${pct(f.occupancy)} let`, usd0(weekly(f.rentYear))], ["Running costs and upkeep", usd0(-weekly(f.costsYear))], ["Wear of the building", usd0(-weekly(f.depreciationYear))], ["Tax", usd0(-weekly(f.taxYear))], [<b key="p">Profit</b>, usd0(weekly(f.profitYear)), goodBad(f.profitYear)]]} />
-      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.modules > 0 && ["Extras", usdShort(f.modules)], [<b key="t">To build</b>, usd0(f.total)], ["Land, already paid", usdShort(b.landCost)], [<b key="a">All together</b>, usdShort(all)], ["Takes", `${f.weeks} weeks, then some months to let`], ["Worth once let", <>{usdShort(f.value)} <small className={goodBad(f.value - all)}>{f.value >= all ? "+" : "−"}{Math.abs(Math.round((f.value / all - 1) * 100))}%</small></>]]} /></div>
-      <PayPlan total={f.total} weeks={f.weeks} bank={bank} onBank={setBank} />
+      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.modules > 0 && ["Extras", usdShort(f.modules)], own.save > 0 && ["From your own factories", `−${usdShort(own.save)}`, "pos"], [<b key="t">To build</b>, usd0(own.cost)], ["Land, already paid", usdShort(b.landCost)], [<b key="a">All together</b>, usdShort(all)], ["Takes", `${own.weeks} weeks, then some months to let`], ["Worth once let", <>{usdShort(f.value)} <small className={goodBad(f.value - all)}>{f.value >= all ? "+" : "−"}{Math.abs(Math.round((f.value / all - 1) * 100))}%</small></>]]} /></div>
+      <OwnLine deal={own} />
+      <PayPlan total={own.cost} weeks={own.weeks} bank={bank} onBank={setBank} />
       <button className="btn primary" disabled={needLift || groupMoney(game) < first} onClick={() => act({ type: "develop", buildingId: b.id, kind, tier, floors, modules, layout, bank })}>
         Build it: {usdShort(first)} now<span className="btn-sub">{groupMoney(game) < first ? `You have only ${usdShort(groupMoney(game))}` : `Then ${usdShort(pay.perWeek)} a week from ${e.name}`}</span></button>
     </section>
@@ -196,7 +198,7 @@ export function BuildingPlace({ buildingId }: { buildingId: string }) {
       {b.status === "land" && <section className="stack"><SightNote spot={b} note="Part of the rent a building here can ask" /><Designer b={b} />{sell}</section>}
       {b.status === "building" && works && <>
         <Glance tone="gold" items={[{ label: "Ready in", value: plural(works.weeksLeft, "week"), sub: works.paused ? "builders stopped" : "under construction" }, { label: "Still to pay", value: usdShort(works.toPay + (works.later ?? 0)), sub: works.bank ? "mostly by the bank" : `${usdShort(works.perWeek)} a week` }]} />
-        <section className="stack"><SitePay siteId={b.id} />{drawing}{works.paused && <Alerts list={[{ icon: "warning", tone: "neg", title: "The builders have stopped", sub: `They go on as soon as your companies have ${usdShort(works.perWeek)} a week` }]} />}<p className="tiny muted">Your whole group pays the builders each week. Once it is ready it takes some months to let.</p></section></>}
+        <section className="stack"><WaitNote id={b.id} /><SitePay siteId={b.id} />{drawing}{works.paused && <Alerts list={[{ icon: "warning", tone: "neg", title: "The builders have stopped", sub: `They go on as soon as your companies have ${usdShort(works.perWeek)} a week` }]} />}<p className="tiny muted">Your whole group pays the builders each week. Once it is ready it takes some months to let.</p></section></>}
       {(b.status === "let" || b.status === "premises") && <>
         <Glance tone={kind ? KIND_LOOK[kind].tone : "gold"} items={[{ label: "Left last week", value: usdShort(h?.noi ?? 0), tone: goodBad(h?.noi ?? 0), sub: `of ${usdShort(h?.rent ?? 0)} rent` }, b.status === "let" ? { label: "Let", value: pct(b.occupancy), sub: kind ? plural(unitsOf(b), LAYOUTS[layoutOf(b)!].unit) : "shop unit" } : { label: "Tenant", value: "You", sub: b.tenant?.kind === "shop" ? "your café" : "your restaurant" }, { label: "Worth", value: usdShort(value), sub: <span className={goodBad(value - cost)}>{value >= cost ? "+" : "−"}{usdShort(Math.abs(value - cost))}</span> }]} />
         <section className="stack">

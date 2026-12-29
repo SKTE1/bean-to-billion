@@ -2,6 +2,8 @@ import { ClubPlace } from "../places/ClubPlace";
 import { AirPlace } from "../places/AirPlace";
 import { BlockPlace } from "../places/BlockPlace";
 import { EnergyPlace } from "../places/EnergyPlace";
+import { FactoryPlace } from "../places/FactoryPlace";
+import { IndustryPlace } from "../places/IndustryPlace";
 import { PlantsPlace } from "../places/PlantsPlace";
 import { Drill } from "../components/Drill";
 import { Countdown } from "../components/Countdown";
@@ -165,6 +167,8 @@ function PlaceView({ place }: { place: Place }) {
     case "newRoute": return <NewRoutePlace key={`${place.a}${place.b}`} a={place.a} b={place.b} />;
     case "airport": return <AirportPlace key={place.city} city={place.city} />;
     case "mega": return <MegaPlace key={place.project ?? ""} project={place.project} />;
+    case "industry": return <IndustryPlace key={place.tab ?? ""} start={place.tab} />;
+    case "factory": return <FactoryPlace key={place.city} city={place.city} product={place.product} />;
     case "energy": return <EnergyPlace key={place.tab ?? ""} start={place.tab} />;
     case "block": return <BlockPlace key={place.id} id={place.id} />;
     case "plants": return <PlantsPlace key={place.city} city={place.city} />;

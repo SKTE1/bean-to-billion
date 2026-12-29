@@ -30,6 +30,7 @@ export const ART = {
   homes: { b: "M2.8 12.8 8.6 7.7l5.8 5.1V20a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1z", l: "M11 6.3 14.4 3.3l6.8 6.1V20a1 1 0 0 1-1 1h-2.8M8.6 21v-4.2M17.8 12.8h.01" },
   mall: { b: "M5.3 8h13.4l1.1 11a2 2 0 0 1-2 2.2H6.2a2 2 0 0 1-2-2.2z", l: "M8.3 11.2V7.1a3.7 3.7 0 0 1 7.4 0v4.1" },
   crane: { b: box(14.2, 13.5, 6, 5.2, 1), l: "M7 21V3.5M3.8 21h6.4M2.8 7.8h18.4M7 3.5l10.2 4.3M7 3.5 2.8 7.8M17.2 7.8v5.7" },
+  factory: { b: "M3.5 21v-8.5l5 3v-3l5 3v-3l3 1.8V21z", l: "M2.5 21h19M16.500 14.300 17 4h2.600l.7 17M7 18h.01M10.300 18h.01M13.600 18h.01M17 4c.4-1.300 1.700-1.700 3-1.200" },
   land: { b: box(4, 3.5, 16, 9.8, 2), l: "M12 13.3v7.4M8 8.4h8M3 20.7c1.4-1.8 2.8-1.8 4.2 0h9.6c1.4-1.8 2.8-1.8 4.2 0" },
   key: { b: o(8, 8, 5), l: "M11.6 11.6 20.6 20.6M17.4 17.4l2.8-2.8M14 14l2.4-2.4", d: o(6.9, 6.9, 1.4) },
   tag: { b: "M3.5 5.5v6a2.4 2.4 0 0 0 .7 1.7l7.2 7.2a2.4 2.4 0 0 0 3.4 0l5.6-5.6a2.4 2.4 0 0 0 0-3.4l-7.2-7.2a2.4 2.4 0 0 0-1.7-.7h-6a2 2 0 0 0-2 2z", d: o(8.3, 8.3, 1.6) },
@@ -234,7 +235,7 @@ export type IconName = keyof typeof ART;
 
 /** Emoji in the texts and labels of the engine, and the icon we draw for them. */
 export const EMOJI: Record<string, IconName> = {
-  "☕": "cup", "🍽": "restaurant", "🍴": "restaurant", "🏨": "hotel", "🏢": "building", "🏘": "homes", "🛍": "mall", "🏟": "stadium", "🤕": "health", "🏬": "mall", "🧺": "cart", "🏗": "crane", "🪧": "land", "🔑": "key", "🏷": "tag", "🏛": "hall", "🎟": "ticket", "📷": "camera",
+  "☕": "cup", "🍽": "restaurant", "🍴": "restaurant", "🏨": "hotel", "🏢": "building", "🏘": "homes", "🛍": "mall", "🏟": "stadium", "🤕": "health", "🏬": "mall", "🧺": "cart", "🏗": "crane", "🏭": "factory", "🪧": "land", "🔑": "key", "🏷": "tag", "🏛": "hall", "🎟": "ticket", "📷": "camera",
   "🏦": "bank", "📈": "exchange", "🚀": "hub", "💼": "fund", "⚖": "law", "🤖": "ai", "🌱": "farm", "🖥": "server",
   "💰": "money", "💶": "money", "👛": "wallet", "💲": "price", "💸": "spend", "🧾": "receipt", "📊": "chart", "🔺": "up", "🔻": "down", "📉": "trend_down",
   "⭐": "star", "🌟": "star", "🏆": "trophy", "🎯": "target", "✨": "spark", "🎉": "party", "⚡": "bolt", "🔥": "fire", "💥": "burst", "❤": "heart", "💔": "heartbreak", "🩺": "health",

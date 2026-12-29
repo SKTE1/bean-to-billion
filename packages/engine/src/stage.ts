@@ -45,7 +45,7 @@ export function present(s: GameState, l: LaunchShow, pick: number, say?: Say): O
 
 // ───────────────────────── The ribbon ─────────────────────────
 
-export type OpeningKind = "hotel" | "building" | "stadium" | "hall";
+export type OpeningKind = "hotel" | "building" | "stadium" | "hall" | "factory";
 export interface Opening { what: OpeningKind; id: string; name: string; city: CityId; /** How big, in rooms, square metres, seats or chips, and in words. */ size: number; line: string; /** What it cost to make. */ cost: Cents; /** The biggest one you had already. */ best: number; companyId: string; /** To draw it. */ look?: { kind: "hotel" | "residential" | "office" | "mall"; floors: number; level: number; extras: string[]; stars?: number; color?: string; sport?: string } }
 export interface RibbonShow extends Omit<Opening, "best"> { /** Nothing of this kind was ever as big. */ record: boolean; /** What a star asks for an evening. */ star: Cents }
 /** Only the biggest ones get a ribbon: nearly as big as your biggest, and something that counts for a group of this size. */
@@ -59,10 +59,11 @@ function fill(s: GameState, r: RibbonShow, x: number): void {
   if (r.what === "hotel") { const h = s.hotels?.[r.id]; if (h) h.awareness = Math.min(1, h.awareness + 0.3 * x); }
   else if (r.what === "building") { const b = s.buildings?.[r.id]; if (b) b.occupancy = Math.min(0.95, b.occupancy + 0.2 * x); }
   else if (r.what === "stadium") { const c = myClubs(s).find((k) => k.id === r.id); if (c) c.fans = Math.min(0.97, c.fans + 0.03 * x); }
+  else if (r.what === "factory") { const f = s.industry?.factories.find((k) => k.id === r.id); if (f) f.mood = Math.min(1, f.mood + 0.2 * x); }
   else if (s.ai) (s.ai.moods ??= []).push({ what: `The opening in ${CITIES[r.city].name}`, x: round(0.03 * x), until: s.week + 8 });
 }
 const know = (s: GameState, city: CityId, x: number) => { if (s.brand[city] !== undefined) s.brand[city] = Math.round(Math.min(0.95, s.brand[city]! + x) * 1000) / 1000; };
-const FULLER: Record<OpeningKind, string> = { hotel: "The first weeks are booked faster.", building: "The first tenants come at once.", stadium: "The city loves the club a bit more.", hall: "A few more companies ask for your AI." };
+const FULLER: Record<OpeningKind, string> = { hotel: "The first weeks are booked faster.", building: "The first tenants come at once.", stadium: "The city loves the club a bit more.", hall: "A few more companies ask for your AI.", factory: "The people who work there are proud of it." };
 export function snip(s: GameState, r: RibbonShow, pick: number): (Outcome & { sum?: Cents }) | string {
   if (pick !== 0 && pick !== 1 && pick !== 2) return "Who cuts the ribbon?";
   const rng = Rng.fromSeed(s.seed, `ribbon:${r.id}:${s.week}`), city = CITIES[r.city].name;

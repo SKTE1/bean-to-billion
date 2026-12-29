@@ -33,7 +33,7 @@ export interface Block {
 }
 export type OilDecision =
   | { type: "buyBlock"; id: string } | { type: "studyBlock"; id: string } | { type: "drill"; id: string; partner?: boolean } | { type: "stopDrill"; id: string }
-  | { type: "buildField"; id: string; pace: OilPace } | { type: "sellBlock"; id: string } | { type: "restField"; id: string; rest: boolean } | { type: "cleanField"; id: string; leave?: boolean };
+  | { type: "buildField"; id: string; pace: OilPace } | { type: "sellBlock"; id: string } | /** A partner takes half of a find, and pays half of the platform. */ { type: "shareFind"; id: string } | { type: "restField"; id: string; rest: boolean } | { type: "cleanField"; id: string; leave?: boolean };
 
 const money = (x: number): Cents => Math.round(x * 100), nice = (x: number): Cents => { const step = 10 ** Math.max(5, Math.floor(Math.log10(Math.max(1, x))) - 1); return money(Math.max(1e5, Math.round(x / step) * step)); };
 export const placeOf = (b: Pick<Block, "place">) => PLACES.find((p) => p.id === b.place)!;
@@ -55,11 +55,13 @@ function drain(size: number, left: number, pace: OilPace, wait = 0): { years: nu
   while (x > size * EMPTY && w < 2_000) { const q = flow(size, x, pace) * 8; got += q * Math.pow(0.92, (w + wait + 4) / 52); x -= q; w += 8; }
   return { years: w / 52, now: left > 0 ? got / left : 0 };
 }
-export interface FieldPlan { cost: Cents; /** Barrels and profit in a good week, before wear. */ barrels: number; week: Cents; /** Everything it will bring, before what the platform costs. */ total: Cents; years: number; weeks: number; /** What the find is worth now, with the platform still to pay. */ worth: Cents }
+export interface FieldPlan { cost: Cents; /** Weeks from the order until it has paid for itself; nothing when it never does. */ back?: number; /** Barrels and profit in a good week, before wear. */ barrels: number; week: Cents; /** Everything it will bring, before what the platform costs. */ total: Cents; years: number; weeks: number; /** What the find is worth now, with the platform still to pay. */ worth: Cents }
 /** A platform on a find of `size` million barrels, for your part. */
 export function fieldPlan(s: GameState, b: Pick<Block, "ground" | "share">, size: number, pace: OilPace = "normal", price = longPrice(s)): FieldPlan {
   const g = GROUNDS[b.ground], care = s.energy?.care ?? "normal", each = perBarrelLeft(b.ground, price, care), d = drain(size, size, pace, g.works), cost = nice(size * 1e6 * g.build * OIL_PACES[pace].build * b.share), barrels = flow(size, size, pace) * 1e6 * b.share;
-  return { cost, barrels, week: money(barrels * each), total: money(size * 1e6 * (1 - EMPTY) * each * b.share), years: d.years, weeks: g.works, worth: Math.max(0, money(size * 1e6 * each * d.now * b.share) - cost) };
+  let x = size, w = 0, sum = 0;
+  while (sum < cost && x > size * EMPTY && each > 0) { const q = flow(size, x, pace); sum += money(q * 1e6 * b.share * each); x -= q; w++; }
+  return { cost, barrels, week: money(barrels * each), total: money(size * 1e6 * (1 - EMPTY) * each * b.share), years: d.years, weeks: g.works, ...(sum >= cost ? { back: g.works + w } : {}), worth: Math.max(0, money(size * 1e6 * each * d.now * b.share) - cost) };
 }
 /** What one more layer costs, and how long it takes. */
 export const layerCost = (b: Pick<Block, "ground" | "k" | "share">, layer: number, share = b.share): Cents => nice(GROUNDS[b.ground].drill * Math.pow(b.k, 0.8) * (LAYERS.cost[layer] ?? 0) * share);
@@ -165,6 +167,14 @@ export function applyOil(s: GameState, a: EnergyState, e: Entity, d: OilDecision
       post(e, [["cash", price], ["fixed_assets", -b.paid], ["accum_depreciation", b.worn], ["other_income", book - price]]); payTaxNow(e);
       a.blocks = a.blocks.filter((x) => x !== b);
       say(`💰 ${name} is sold for ${fmtM(price)}.`, "neutral");
+      return null;
+    }
+    case "shareFind": {
+      if (b.state !== "found" || b.share < 1) return "There is no half to sell here.";
+      const price = Math.round(blockWorth(s, b) / 2);
+      if (price <= 0) return "Nobody wants to have it.";
+      post(e, [["cash", price], ["other_income", -price]]); payTaxNow(e); b.share = 0.5;
+      say(`🤝 A partner pays ${fmtM(price)} for half of ${name}, and half of what you build there.`, "good");
       return null;
     }
     case "restField":

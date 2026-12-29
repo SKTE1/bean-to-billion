@@ -1,11 +1,12 @@
 import { HotelsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
+import { OwnLine, WaitNote } from "./OwnParts";
 import { useMemo, useState } from "react";
 import { careOf, groupMoney, worthDoing } from "@b2b/engine";
 import {
   CITIES, FACILITIES, FACILITY_IDS, HOTELS_MIN_VALUE, HOTEL_MAX_FLOORS, HOTEL_TRANSFER_TAX, STARS, STAR_IDS, baseAdr, bestHotel, facilityCost, hotelCo, hotelDemand, buildBankBlocked, buildPay, hotelDesignCost, hotelForecast, isHotelLand,
   hotelGmsFor, hotelQuality, hotelWhoDoes, hotels, hotelsBlocked, hotelsValue, recommendedHotelStaff, valuation, weekToDate, weeklyHotelStaffCost,
-  type CityId, type FacilityId, type Hotel, type HotelDesign, type HotelPatch, type HotelStars, type LandPlot,
+  type CityId, type FacilityId, type Hotel, type HotelDesign, type HotelPatch, type HotelStars, type LandPlot, HOUSE_USES, ownDeal,
 } from "@b2b/engine";
 import { PayPlan, SitePay, bankAlert } from "./BuildPay";
 import { useApp } from "../store";
@@ -123,11 +124,11 @@ function Designer({ h }: { h: Hotel }) {
   const [stars, setStarsRaw] = useState<HotelStars>(best), [floors, setFloors] = useState(6), [suites, setSuites] = useState(0), [fac, setFac] = useState<FacilityId[]>([...STARS[best].expects]), [name, setName] = useState(h.name), [bankPays, setBank] = useState(false);
   const setStars = (st: HotelStars) => { setStarsRaw(st); setFac([...new Set([...fac.filter((x) => FACILITIES[x].minStars <= st), ...STARS[st].expects])]); };
   const facilities = fac.filter((x) => FACILITIES[x].minStars <= stars), design = { stars, floors, suitePct: suites / 100, facilities }, size = hotelDesignCost(h.city, h.landM2, design);
-  const bank = bankPays && !buildBankBlocked(game, buildPay(game, size.total, size.weeks, true).later), f = hotelForecast(game, h, design, bank), pay = buildPay(game, f.total, f.weeks, bank);
+  const own = ownDeal(game, size.total, size.weeks, HOUSE_USES), bank = bankPays && !buildBankBlocked(game, buildPay(game, own.cost, own.weeks, true).later), f = hotelForecast(game, h, design, bank), pay = buildPay(game, own.cost, own.weeks, bank);
   const first = pay.first, missing = STARS[stars].expects.filter((x) => !facilities.includes(x)), index = CITIES[h.city].constructionIndex;
   return (
     <section className="stack">
-      <div className="pg-sticky"><BuildingDrawing kind="hotel" floors={floors} level={stars - 1} extras={facilities} stars={stars}><span>{f.rooms} rooms</span><span>{usdShort(f.total)}</span><span className={goodBad(f.profitYear)}>{usdShort(weekly(f.profitYear))} a week</span></BuildingDrawing></div>
+      <div className="pg-sticky"><BuildingDrawing kind="hotel" floors={floors} level={stars - 1} extras={facilities} stars={stars}><span>{f.rooms} rooms</span><span>{usdShort(own.cost)}</span><span className={goodBad(f.profitYear)}>{usdShort(weekly(f.profitYear))} a week</span></BuildingDrawing></div>
       {f.paybackYears > plan.f.paybackYears + 0.05 && <div className="card lines"><Item icon="bulb" tone="gold" title="Best plan for this land" sub={<>{hotelName(plan.d)}<br />{usdShort(weekly(plan.f.profitYear))} a week, {yearsBack(plan.f.paybackYears)}</>}><button className="mini" onClick={() => { setStarsRaw(plan.d.stars); setFloors(plan.d.floors); setSuites(Math.round(plan.d.suitePct * 100)); setFac([...plan.d.facilities]); }}>Use it</button></Item></div>}
       <h3>Stars</h3>
       <Picks value={stars} onPick={setStars} options={STAR_IDS.map((st) => ({ id: st, label: STARS[st].label.replace(/^.★ /, ""), sub: <><Stars n={st} size={11} /><br />{usd0(baseAdr({ ...h, stars: st }, game))} a night<br />{bestYears(plans.find((p) => p.d.stars === st)!.f.paybackYears)}</> }))} />
@@ -147,9 +148,10 @@ function Designer({ h }: { h: Hotel }) {
         <div className="share-legend small"><span><i style={{ background: "var(--rose)" }} />Visitors {pct(f.demand.leisure)}: pool, bar, spa</span><span><i style={{ background: "var(--blue)" }} />Business {pct(f.demand.business)}: gym, meetings</span></div></div>
       <ForecastCard profit={weekly(f.profitYear)} yieldPct={f.yieldPct} good={0.1} low={0.07} payback={f.paybackYears} curve={f.curve} note="An average week at today's demand, without interest. The first year is quieter. The line above follows how you pay."
         rows={[[`Rooms, ${pct(f.occupancy)} full at ${usd0(f.adr)}`, usd0(weekly(f.roomRevenueYear))], ["Restaurant, bar, spa", usd0(weekly(f.extraYear))], [`About ${f.staff} staff, upkeep, fees`, usd0(-weekly(f.costsYear))], ["Wear of the building", usd0(-weekly(f.depreciationYear))], ["Tax", usd0(-weekly(f.taxYear))], [<b key="p">Profit</b>, usd0(weekly(f.profitYear)), goodBad(f.profitYear)]]} />
-      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.facilities > 0 && ["Facilities", usdShort(f.facilities)], [<b key="t">To build</b>, usd0(f.total)], ["Land, already paid", usdShort(h.landCost)], [<b key="a">All together</b>, usdShort(f.total + h.landCost)], ["Takes", `${f.weeks} weeks`]]} />
+      <div className="card"><strong>What you pay</strong><Facts rows={[["Building", usdShort(f.hard)], ["Fees and permits", usdShort(f.soft)], f.facilities > 0 && ["Facilities", usdShort(f.facilities)], own.save > 0 && ["From your own factories", `−${usdShort(own.save)}`, "pos"], [<b key="t">To build</b>, usd0(own.cost)], ["Land, already paid", usdShort(h.landCost)], [<b key="a">All together</b>, usdShort(own.cost + h.landCost)], ["Takes", `${own.weeks} weeks`]]} />
         <label className="field">Name<input value={name} onChange={(ev) => setName(ev.target.value)} maxLength={40} /></label></div>
-      <PayPlan total={f.total} weeks={f.weeks} bank={bank} onBank={setBank} />
+      <OwnLine deal={own} />
+      <PayPlan total={own.cost} weeks={own.weeks} bank={bank} onBank={setBank} />
       {f.rooms < 10 && <div className="bank-warn"><Icon name="warning" size={18} /><span>Too small for a hotel: add floors.</span></div>}
       <button className="btn primary" disabled={f.rooms < 10 || groupMoney(game) < first} onClick={() => act({ type: "buildHotel", hotelId: h.id, name, stars, floors, suitePct: suites / 100, facilities, bank })}>
         Build it: {usdShort(first)} now<span className="btn-sub">{groupMoney(game) < first ? `You have only ${usdShort(groupMoney(game))}` : `Then ${usdShort(pay.perWeek)} a week from ${e.name}`}</span></button>
@@ -182,7 +184,7 @@ export function HotelPlace({ hotelId }: { hotelId: string }) {
           h.status === "open" && lacks.length > 0 && { icon: "warning", tone: "gold", title: `Guests miss a ${FACILITIES[lacks[0]!].label.toLowerCase()}`, sub: "It pulls the reviews down", go: () => setTab("building") },
           h.status === "open" && !!h.works && { icon: "hammer", tone: "blue", title: h.works.what, sub: `Ready in ${plural(h.works.weeksLeft, "week")}${h.works.toPay ? `, ${usdShort(h.works.toPay)} still to pay` : ""}` },
           !!k && k.lostRooms > 20 && { icon: "door", tone: "gold", title: `${k.lostRooms} nights turned away`, sub: "The hotel is full: prices can go up", go: () => setTab("run") }]} />
-        <SitePay siteId={h.id} />
+        <WaitNote id={h.id} /><SitePay siteId={h.id} />
         {h.status === "building" && <BuildingDrawing kind="hotel" floors={h.floors} level={h.stars - 1} extras={h.facilities} stars={h.stars}><span>{h.rooms} rooms</span></BuildingDrawing>}
         {h.history.length > 2 && <div className="card"><strong>Profit a week</strong><LineChart height={140} from={0} series={[{ name: "Profit", color: "var(--teal)", points: h.history.slice(-52).map((x, i, a) => [game.week - a.length + i, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>}
         <div className="card"><Head icon="suitcase" tone="blue">Guests</Head><DemandBar label="Demand now" d={dem} /><p className="tiny muted">{sentence(dem.why)}</p>

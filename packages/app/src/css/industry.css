@@ -1,0 +1,37 @@
+/* Factories from the front */
+.fa { width: 100%; height: auto; aspect-ratio: 5 / 4; display: block; overflow: visible; }
+.fa-smoke circle, .fa-puff { fill: #fff; opacity: .85; } .fa-brick { fill: #c9785c; } .fa-red { fill: #d9573f; } .fa-stone { fill: #d9c3a3; } .fa-glow { fill: #ff9d3a; } .fa-dark { fill: #6b6470; } .fa-grey { fill: #b9bfc6; } .fa-line { stroke: #969da6; stroke-width: 1.2; fill: none; } .fa-belt { fill: #8f8579; }
+.fa-green { fill: #6fae7c; } .fa-green2 { fill: #5b9c6b; } .fa-glass { fill: #cfeaf3; } .fa-door { fill: #f3ead6; } .fa-white { fill: #fbfaf6; stroke: #d8d5dc; stroke-width: .8; } .fa-violet { fill: #a497c9; } .fa-violet.lit { fill: #8e78d6; } .fa-violet2 { fill: #d9d2ee; }
+.fa-blue { fill: #5e9bcb; } .fa-blue2 { fill: #4a86b8; } .fa-warm { fill: #ffe3a3; } .fa-ground { stroke: color-mix(in srgb, var(--text) 26%, transparent); stroke-width: 1.6; stroke-linecap: round; fill: none; } .fa-crane { fill: none; stroke: #e0a02c; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Being built: pale, with a crane. Only a plan: a drawing without colour. */
+.fa.site > g:first-child { opacity: .42; } .fa.off > g:first-child { filter: saturate(.35) brightness(.9); } .fa.plan > g:first-child { opacity: .34; filter: grayscale(1); }
+[data-theme="dark"] .fa-white { fill: #e9e6ee; } [data-theme="dark"] .fa-smoke circle, [data-theme="dark"] .fa-puff { fill: #cfd3e2; opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  .fa-smoke circle, .fa-puff { animation: fa-up 2.7s ease-out infinite; transform-box: fill-box; transform-origin: center; } @keyframes fa-up { 0% { transform: translateY(5px) scale(.5); opacity: 0; } 35% { opacity: .85; } 100% { transform: translate(3px, -7px) scale(1.25); opacity: 0; } }
+  .fa-glow { animation: fa-glow 1.4s ease-in-out infinite alternate; } @keyframes fa-glow { to { fill: #ffc45e; } }
+}
+/* On top of the page: all four above one belt */
+.in-view { position: absolute; inset: 0; overflow: hidden; background: #cfe6ee; } .in-view > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.in-s1 { stop-color: #bfe0ee; } .in-s2 { stop-color: #fdf0d6; } .in-sun { fill: #ffdf8a; } .in-cloud { fill: #fff; opacity: .85; } .in-far { fill: #c9d8bf; } .in-land { fill: #b5d08e; } .in-belt { fill: #6d6672; } .in-roll { stroke: #a9a3b0; stroke-width: 5; stroke-dasharray: 5 9; stroke-linecap: butt; } .in-road { fill: #a3c57f; }
+.in-four { position: absolute; left: 10px; right: 10px; bottom: 0; padding-bottom: 16.5%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; align-items: end; }
+.in-four > * { display: grid; justify-items: center; gap: 0; padding: 0; border: 0; background: none; color: #2d2433; min-width: 0; font: inherit; } .in-four .fa { aspect-ratio: 1; } .in-four .fa-ground { opacity: 0; }
+.in-four b { position: absolute; top: 100%; margin-top: 19px; font: 800 13.5px/1.1 var(--round); } .in-four > * { position: relative; } .in-four .none b { opacity: .62; }
+.in-four .none .fa.plan > g:first-child { opacity: .5; } .in-four button:active { transform: scale(.96); }
+@media (prefers-reduced-motion: no-preference) { .in-view.go .in-load { animation: in-load 9s linear infinite; } @keyframes in-load { to { transform: translateX(60px); } } .in-view.go .in-load { animation-duration: 3s; } }
+[data-theme="dark"] .in-view { background: #1c2340; } [data-theme="dark"] .in-s1 { stop-color: #1b2342; } [data-theme="dark"] .in-s2 { stop-color: #5a4a66; } [data-theme="dark"] .in-sun { fill: #f3ead2; } [data-theme="dark"] .in-cloud { fill: #55597c; opacity: .6; } [data-theme="dark"] .in-far { fill: #34455a; } [data-theme="dark"] .in-land { fill: #2f4a45; } [data-theme="dark"] .in-road { fill: #293f3e; } [data-theme="dark"] .in-belt { fill: #17182a; } [data-theme="dark"] .in-roll { stroke: #4a4d68; }
+[data-theme="dark"] .in-four > * { color: #f4efe6; }
+/* Who gets it: one bar in three colours */
+.in-flow { --own: #0e8a6c; --orders: #b97a12; --sold: #4a80c4; display: grid; gap: 9px; } [data-theme="dark"] .in-flow { --own: #1fa582; --orders: #c98a1b; --sold: #5b8fd4; }
+.in-bar { display: flex; gap: 2px; height: 16px; } .in-bar i { flex: 1 1 0; min-width: 5px; } .in-bar i:first-child { border-radius: 5px 0 0 5px; } .in-bar i:last-child { border-radius: 0 5px 5px 0; } .in-bar i:only-child { border-radius: 5px; }
+.in-flow i.own { background: var(--own); } .in-flow i.orders { background: var(--orders); } .in-flow i.sold { background: var(--sold); } .in-flow i.kept { background: color-mix(in srgb, var(--text) 30%, var(--surface)); }
+.in-key { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; font-size: 14px; color: var(--muted); } .in-key span { display: flex; gap: 6px; align-items: center; line-height: 1.2; white-space: nowrap; } .in-key i { flex: none; width: 10px; height: 10px; border-radius: 3px; } .in-key b { margin-left: auto; font: 800 15px/1.25 var(--round); color: var(--text); font-variant-numeric: tabular-nums; } .in-key .none { opacity: .55; }
+.in-prod h4 { margin: 6px 0 0; font: 750 14px/1.2 var(--round); } .in-prod, #in-build { scroll-margin-top: 12px; }
+/* Three sizes next to each other */
+.in-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .in-sizes > div { display: grid; justify-items: center; align-content: start; text-align: center; gap: 1px; padding: 8px 4px 9px; border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
+.in-sizes b { font: 750 13.5px/1.15 var(--round); margin-top: 5px; } .in-sizes small { font-size: 12px; line-height: 1.2; color: var(--muted); } .in-sizes .on { background: color-mix(in srgb, var(--pos) 11%, var(--surface)); } .in-sizes .site { background: color-mix(in srgb, var(--gold) 13%, var(--surface)); }
+.in-sizes .next { box-shadow: inset 0 0 0 2px var(--accent); } .in-sizes .next .fa.plan > g:first-child { opacity: .8; filter: none; } .in-sizes .plan:not(.next) b { color: var(--muted); }
+/* Orders */
+.in-fits { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 700 14px/1.3 var(--round); } .in-fits span { display: inline-flex; align-items: center; gap: 5px; }
+.in-done { display: block; height: 7px; margin: 5px 0 3px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 11%, var(--surface)); } .in-done i { display: block; height: 100%; border-radius: 4px; background: var(--pos); } .in-done.late i { background: var(--neg); }
+/* What your own factories take off the price, on everything you build */
+.in-own .nowrap { white-space: nowrap; } .card .in-own { box-shadow: none; border: 0; border-radius: 14px; padding: 9px 11px; background: color-mix(in srgb, var(--pos) 9%, var(--surface)); }

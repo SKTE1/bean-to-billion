@@ -12,11 +12,12 @@ import { moodFactor, runLabAsks, type AiAsk, type AiAskKind, type AiMood } from 
 import { perkOf, type PerkId } from "./aiperks";
 import { extraCost, extraFactor, payExtra, runRace, runRivals, type ExtraResearch, type LabRace, type LabStyle } from "./airace";
 import { appShort, jobsNow, openJobs, type AiJobId } from "./aijobs";
-import { chipBill, chipChoice, chipMark, chipsMoved, extraWear, gridFull, hallBill, hallCost, nearbyFactor, runChipShop, sellChips, sparePay, workDone, workOf, type ChipShop, type LabWork, type OwnChip, chipCount } from "./aichips";
+import { chipBill, chipChoice, chipMark, chipsMoved, extraWear, gridFull, hallBill, hallCost, hallDeal, chipCount, nearbyFactor, runChipShop, sellChips, sparePay, workDone, workOf, type ChipShop, type LabWork, type OwnChip } from "./aichips";
 import { trailing } from "./credit";
 import { execLevel } from "./execs";
 import { debtOf, valuation } from "./ownership";
 import { cutRibbon, launchModel } from "./stage";
+import { takeOwn, waitsFor } from "./ownwork";
 import type { Account, CityId, Entity, GameState, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -371,18 +372,19 @@ export const researchCost = (a: AiState): Cents => a.researchers.reduce((x, r) =
 // ───────────────────────── Compute ─────────────────────────
 
 /** Paid like every new building: a part now, a part while it goes up, and the rest once it runs. The bank can pay that last part. */
-export function buildDatacenter(s: GameState, city: CityId, gpus: number, say: Say, bank = false, own = false): string | null {
+export function buildDatacenter(s: GameState, city: CityId, gpus: number, say: Say, bank = false, mine = false): string | null {
   const a = s.ai;
   const e = aiCo(s);
   if (!a || !e) return "Found an AI lab first.";
   if (!(DC_SIZES as readonly number[]).includes(gpus)) return "Pick a datacenter size.";
-  const kind = chipChoice(s, own), full = gridFull(s, city, gpus, kind);
+  const kind = chipChoice(s, mine), full = gridFull(s, city, gpus, kind);
   if (full) return full;
-  const cost = hallCost(city, gpus, kind), weeks = datacenterWeeks(gpus), { first, during, perWeek, later } = buildPay(s, cost, weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
+  const own = hallDeal(s, city, gpus, kind), { cost, weeks } = own, { first, during, perWeek, later } = buildPay(s, cost, weeks, bank, CHIP_LOAN_YEARS), no = bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
   if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
-  a.datacenters.push({ id: `dc${s.nextId++}`, city, gpus, status: "building", cost, depreciated: 0, ...chipMark(s, own), works: { weeksLeft: weeks, toPay: during, perWeek, later, ...(bank ? { bank } : {}) } });
+  const id = `dc${s.nextId++}`; takeOwn(s, own, id, `The hall in ${CITIES[city].name}`);
+  a.datacenters.push({ id, city, gpus, status: "building", cost, depreciated: 0, ...chipMark(s, mine), works: { weeksLeft: weeks, toPay: during, perWeek, later, ...(bank ? { bank } : {}) } });
   say(`🏗️ ${e.name} starts a datacenter with ${gpus.toLocaleString("en-US")} ${kind.name} chips in ${CITIES[city].name} (${fmt(cost)}).`, "good");
   return null;
 }
@@ -717,7 +719,7 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
   // Datacenters under construction.
   for (const d of [...a.datacenters, ...(a.extras ?? [])]) {
     const w = d.works;
-    if (d.status !== "building" || !w) continue;
+    if (d.status !== "building" || !w || waitsFor(s, d.id)) continue;
     const pay = Math.min(w.toPay, w.weeksLeft <= 1 ? w.toPay : w.perWeek);
     if (pay > 0) {
       if (!groupCovers(s, e, pay)) { if (!w.paused) say(`⛔ Works ${"gpus" in d ? `at the datacenter in ${CITIES[d.city].name}` : `on ${d.name}`} have stopped: your companies can't pay the builders.`, "bad"); w.paused = true; continue; }

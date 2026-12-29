@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { CITIES, LAUNCHES, minutesOf, nightPlans, type FinalShow, type NightPlan, type RibbonShow, type SportId, type Tick, type YearPage } from "@b2b/engine";
+import { CITIES, decided, finalsOf, LAUNCHES, minutesOf, nightPlans, seriesNow, type FinalShow, type NightPlan, type RibbonShow, type SportId, type Tick, type YearPage } from "@b2b/engine";
 import { BuildingDrawing } from "../places/drawing";
 import { usdShort } from "../places/parts";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { You } from "../ui/You";
+import { useApp } from "../store";
+import { FactoryArt } from "../ui/FactoryArt";
 import { Crest, kitOf } from "./Crest";
 import { calm, End, Money, useCount, type Of } from "./momentParts";
 import { WORTH } from "./worth";
@@ -65,25 +67,36 @@ function Kicks({ x, won, onDone }: { x: FinalShow; won: boolean; onDone: () => v
     </div>
   );
 }
+/** The other finals of tonight. You may go to all of them, one after the other. */
+function Others({ x, head }: { x: Of<"final">; head: string }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), list = useMemo(() => finalsOf(game).filter((n) => x.done || n.c.id !== x.f.club), [game, x]);
+  if (!list.length) return null;
+  return <div className="fn-more"><h3>{head}</h3>{list.map(({ c, x: n }) => <button key={c.id} onClick={() => act({ type: "goFinal", clubId: c.id })}><Crest name={c.name} color={c.color} size={34} /><span><b>{c.name}</b><small>{n.cup}{n.series ? `, match ${n.series.no}` : ""}</small></span><Icon name="next" size={18} /></button>)}</div>;
+}
+/** What is at stake in this match of a series. */
+const stake = ({ no, won, need }: NonNullable<FinalShow["series"]>): string => (no === 2 * need - 1 ? "The last match. Who wins takes the cup" : won[0] === need - 1 ? "One win from the cup" : "Lose tonight, and it is over");
 export function FinalNight({ x, answer, close }: Ask<"final">) {
-  const f = x.f, M = minutesOf(f.sport), cricket = f.sport === "cricket", [part, go] = useState<"before" | "first" | "half" | "second" | "kicks" | "end">(x.done ? "end" : "before");
+  const f = x.f, act = useApp((s) => s.act), game = useApp((s) => s.game)!, over = decided(f), S = f.series, tally = S && (x.done ? seriesNow(f) : S.won), base = f.sport === "baseball", M = minutesOf(f.sport), cricket = f.sport === "cricket", [part, go] = useState<"before" | "first" | "half" | "second" | "kicks" | "end">(x.done ? "end" : "before");
   const last = f.rest?.at(-1)?.at ?? 2 * M, one = usePlay(f.first, 0, M, 3000, part === "first", { us: 0, them: 0 }), two = usePlay(f.rest ?? [], M, last, 5200, part === "second", f);
   const now = part === "before" ? { at: 0, us: 0, them: 0 } : part === "first" ? one : part === "half" ? { at: M, us: f.us, them: f.them } : part === "second" ? two : { at: last, us: f.end?.us ?? f.us, them: f.end?.them ?? f.them };
   useEffect(() => { if (part === "first" && one.over) { const t = setTimeout(() => go("half"), calm() ? 0 : 700); return () => clearTimeout(t); } }, [part, one.over]);
   useEffect(() => { if (part === "second" && two.over) { const t = setTimeout(() => go(f.end?.pens !== undefined ? "kicks" : "end"), calm() ? 0 : 900); return () => clearTimeout(t); } }, [part, two.over, f.end?.pens]);
   // The ball is near the goal of who scored last, and wanders in between.
   const near = (now.at + now.us * 31 + now.them * 17) % 9, ball = part === "before" || part === "half" ? 180 : 120 + ((now.at * 47) % 120) + (near < 2 ? (now.us > now.them ? 60 : -60) : 0);
+  // What is left tonight: the next match of this series, or another club of yours.
+  const left = useMemo(() => (x.done ? finalsOf(game) : []), [game, x.done]), next = left.find((n) => n.c.id === f.club), more = left.length > 0;
   const W = wordsOf(f.sport), kit = kitOf(f.name, f.color), kit2 = kitOf(f.vs), pick = (i: number) => { answer(i); go("second"); }, busy = part === "first" || part === "second";
   return (
     <div className="fn">
       <div className="fn-board">
-        <small>{f.cup}{f.comp !== "playoffs" && " · Final"}</small>
+        <small>{f.cup}{S ? ` · Match ${S.no}` : f.comp !== "playoffs" && " · Final"}</small>
         <div><span><Crest name={f.name} color={f.color} size={50} /><b>{f.name}</b></span><strong key={`${now.us}-${now.them}`}>{now.us}<i>:</i>{now.them}</strong><span><Crest name={f.vs} size={50} /><b>{f.vs}</b></span></div>
-        <em className={busy ? "live" : ""}>{part === "before" ? "Tonight" : part === "half" ? (cricket ? "Innings break" : "Half time") : part === "kicks" ? "Penalties" : part === "end" ? (f.end?.extra ? "After extra time" : f.end?.pens !== undefined ? `Penalties ${f.end.pens ? "4–3" : "3–4"}` : "The end") : cricket ? `Over ${now.at}` : now.at > 2 * M ? "Extra time" : `${now.at}'`}</em>
+        <em className={busy ? "live" : ""}>{part === "before" ? "Tonight" : part === "half" ? (cricket ? "Innings break" : base ? "Halfway" : "Half time") : part === "kicks" ? "Penalties" : part === "end" ? (f.end?.extra ? (base ? "After extra innings" : "After extra time") : f.end?.pens !== undefined ? `Penalties ${f.end.pens ? "4–3" : "3–4"}` : "The end") : cricket ? `Over ${now.at}` : base ? (now.at > 2 * M ? "Extra innings" : `Inning ${Math.min(9, Math.floor(now.at / 6) + 1)}`) : now.at > 2 * M ? "Extra time" : `${now.at}'`}</em>
+        {tally && <div className="fn-tally" role="img" aria-label={`Matches won: you ${part === "end" ? tally[0] : S.won[0]}, they ${part === "end" ? tally[1] : S.won[1]}`}>{([0, 1] as const).map((k) => <span key={k}>{Array.from({ length: S.need }, (_, i) => <i key={i} className={i < (part === "end" ? tally[k] : S.won[k]) ? "on" : ""} />)}</span>)}</div>}
         <Ground sport={f.sport} ball={Math.max(20, Math.min(340, ball))} a={kit.a} b={kit2.a} />
         {part !== "end" && busy && <p className="fn-who">{"who" in now && now.who ? <><Icon name={f.sport === "football" ? "ball" : "star"} size={17} />{now.who}</> : " "}</p>}
       </div>
-      {part === "before" && <div className="mom-card fn-card"><h2>One match for the cup</h2><p>The stadium is full, and they kept a seat for you. At half time they look at you.</p><button className="btn primary" onClick={() => go("first")}>Kick off</button></div>}
+      {part === "before" && <div className="mom-card fn-card"><h2>{S ? stake(S) : "One match for the cup"}</h2><p>The stadium is full, and they kept a seat for you. {base ? "Halfway" : "At half time"} they look at you.</p><button className="btn primary" onClick={() => go("first")}>{f.sport === "football" ? "Kick off" : "Start the match"}</button><Others x={x} head="Also tonight" /></div>}
       {busy && <button className="fn-skip" onClick={() => go(part === "first" ? "half" : f.end?.pens !== undefined ? "kicks" : "end")}>Skip</button>}
       {part === "half" && !x.done && (
         <div className="mom-card fn-card">
@@ -94,7 +107,7 @@ export function FinalNight({ x, answer, close }: Ask<"final">) {
         </div>
       )}
       {part === "kicks" && <div className="mom-card fn-card"><Kicks x={f} won={!!f.end?.pens} onDone={() => go("end")} /></div>}
-      {part === "end" && x.done && <div className="mom-card fn-card"><End done={x.done} close={close} icon={x.done.good ? "trophy" : "ball"}>{x.done.good && <p className="small muted">The cup is lifted next week.</p>}</End></div>}
+      {part === "end" && x.done && <div className="mom-card fn-card"><End done={x.done} close={close} icon={x.done.good ? "trophy" : over ? "ball" : "whistle"} quiet={!!next || more}>{x.done.good && <p className="small muted">The cup is lifted next week.</p>}{next && <button className="btn primary" onClick={() => act({ type: "goFinal", clubId: f.club })}>To match {next.x.series!.no}</button>}<Others x={next ? { ...x, done: undefined } : x} head="Also tonight" /></End></div>}
     </div>
   );
 }
@@ -128,12 +141,12 @@ const Score = ({ to }: { to: number }) => <>{useCount(to, 1700).toFixed(1)}</>;
 
 /** A stadium in the colour of the club, or a hall full of chips, in the same street as the other buildings. */
 function Site({ r }: { r: RibbonShow }) {
-  const L = r.look;
+  const L = r.look, fac = useApp((s) => (r.what === "factory" ? s.game?.industry?.factories.find((f) => f.id === r.id) : undefined));
   if (L && L.kind && r.what !== "stadium") return <BuildingDrawing kind={L.kind} floors={L.floors} level={L.level} extras={(L.extras ?? []) as never} stars={L.stars} />;
   return (
     <figure className="draw lv3"><svg viewBox="0 0 360 210" aria-hidden>
       <circle cx="306" cy="42" r="17" className="d-sun" /><path d="M24 60c0-9 13-11 17-4 6-5 17-1 16 6 7 1 7 10 0 10H27c-9 0-10-10-3-12z" className="d-cloud" /><path d="M0 178V132h26v-18h30v26h22v-34h34v44h136v-30h28v14h26v-34h30v22h28v56z" className="d-far" /><path d="M0 178h360v32H0z" className="d-ground" /><path d="M0 193h360v17H0z" className="d-road" />
-      {r.what === "stadium" ? <g><path d="M52 178V108q128-36 256 0v70z" className="d-wall" /><path d="M46 112q134-46 268 0l-7 16q-127-40-254 0z" fill={L?.color ?? "var(--accent)"} />{Array.from({ length: 11 }, (_, i) => <path key={i} d={`M${66 + i * 22} 178v-${34 + 6 * Math.sin((i / 10) * Math.PI)}a7 7 0 0 1 14 0v${34 + 6 * Math.sin((i / 10) * Math.PI)}z`} className="d-win" />)}{[78, 282].map((x) => <g key={x}><path d={`M${x} 104V52`} stroke="var(--d-trim)" strokeWidth="4" /><path d={`M${x - 13} 44h26v13h-26z`} className="d-gold" /></g>)}</g>
+      {fac ? <FactoryArt product={fac.product} size={(fac.level || 1) as 1 | 2 | 3} at={{ x: 66, y: 13, width: 228, height: 167 }} /> : r.what === "stadium" ? <g><path d="M52 178V108q128-36 256 0v70z" className="d-wall" /><path d="M46 112q134-46 268 0l-7 16q-127-40-254 0z" fill={L?.color ?? "var(--accent)"} />{Array.from({ length: 11 }, (_, i) => <path key={i} d={`M${66 + i * 22} 178v-${34 + 6 * Math.sin((i / 10) * Math.PI)}a7 7 0 0 1 14 0v${34 + 6 * Math.sin((i / 10) * Math.PI)}z`} className="d-win" />)}{[78, 282].map((x) => <g key={x}><path d={`M${x} 104V52`} stroke="var(--d-trim)" strokeWidth="4" /><path d={`M${x - 13} 44h26v13h-26z`} className="d-gold" /></g>)}</g>
         : <g><path d="M44 178V92h272v86z" className="d-wall" /><path d="M38 84h284v11H38z" className="d-trim" />{Array.from({ length: 8 }, (_, i) => <g key={i}><path d={`M${58 + i * 31} 108h23v48h-23z`} className="d-win" />{[0, 1, 2, 3].map((k) => <circle key={k} cx={64 + i * 31} cy={115 + k * 11} r="1.900" fill={(i + k) % 3 ? "#5fbf7a" : "#f0b24d"} />)}</g>)}{[90, 180, 270].map((x) => <path key={x} d={`M${x - 18} 84V68h36v16z`} className="d-wall2" />)}<path d="M166 178v-18h28v18z" className="d-door" /></g>}
     </svg></figure>
   );
@@ -144,7 +157,7 @@ export function Ribbon({ x, answer, close }: Ask<"ribbon">) {
     [<You key="y" size={56} />, "You do it", `${CITIES[r.city].name} learns your name`], [<Portrait key="k" name="Mila Adair" size={56} />, "A child from the street", "The neighbours will come"], [<Portrait key="s" name="Rafael Star" role="executive" size={56} />, "A star", "The whole city, if the star comes", usdShort(r.star)],
   ];
   return (
-    <div className="mom-card rb"><small className="mom-tag">{r.record ? `Your biggest ${{ hotel: "hotel", building: "building", stadium: "stadium", hall: "AI campus" }[r.what]} ever` : "It opens today"}</small>
+    <div className="mom-card rb"><small className="mom-tag">{r.record ? `Your biggest ${{ hotel: "hotel", building: "building", stadium: "stadium", hall: "AI campus", factory: "factory" }[r.what]} ever` : "It opens today"}</small>
       <h2>{r.name}</h2><p>{r.line}, {CITIES[r.city].name}</p>
       <div className={`rb-site ${cut ? "cut" : ""}`}><Site r={r} />
         <button className="rb-band" disabled={!x.done || cut} onClick={() => snip(true)} aria-label="Cut the ribbon"><i /><i /><b><svg viewBox="0 0 60 44" aria-hidden><path d="M30 20C18 2 2 4 5 16s16 10 25 4c9 6 22 8 25-4S42 2 30 20z" /><path d="M28 22 16 42l9-2 5-14 5 14 9 2-12-20z" /><circle cx="30" cy="20" r="5.500" /></svg></b>{x.done && !cut && <em><Icon name="scissors" size={34} /></em>}</button>

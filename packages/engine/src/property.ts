@@ -14,6 +14,8 @@ import { annuityWeeklyPayment, loanRate } from "./finance";
 import { monumentsValue, sightsRent } from "./monuments";
 import type { Care } from "./upkeep";
 import { cutRibbon } from "./stage";
+import { HOUSE_USES } from "./industrydata";
+import { ownDeal, takeOwn, waitsFor } from "./ownwork";
 import type { Account, CityId, DistrictState, Entity, GameState, NewsItem, SegmentId, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
@@ -434,15 +436,16 @@ export function develop(s: GameState, buildingId: string, d: Design & { name?: s
   if (d.floors < 1 || d.floors > KINDS[d.kind].maxFloors) return `${KINDS[d.kind].label}: 1 to ${KINDS[d.kind].maxFloors} floors.`;
   if (d.modules.some((m) => !KINDS[d.kind].modules.includes(m))) return "That option isn't available for this kind of building.";
   if (d.kind !== "mall" && d.floors > 4 && !d.modules.includes("lift")) return "Buildings over 4 floors need lifts.";
-  const c = designCost(b.city, b.landM2, d), { first, during, perWeek, later } = buildPay(s, c.total, c.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
+  const c = designCost(b.city, b.landM2, d), own = ownDeal(s, c.total, c.weeks, HOUSE_USES), { first, during, perWeek, later } = buildPay(s, own.cost, own.weeks, d.bank), no = d.bank ? buildBankBlocked(s, later) : null;
   if (no) return no;
-  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(c.total)}).`;
+  if (e.ledger.cash < first) return `${e.name} needs ${fmt(first)} to start (a fifth of ${fmt(own.cost)}).`;
   post(e, [["fixed_assets", first], ["cash", -first]]);
   Object.assign(b, {
     status: "building", kind: d.kind, tier: d.tier, floors: d.floors, m2: c.m2, modules: [...d.modules], layout: d.layout ?? layoutOf({ kind: d.kind, layout: undefined })!, name: d.name?.trim() || b.name,
-    buildCost: c.total, works: { kind: "build", weeksLeft: c.weeks, toPay: during, perWeek, what: `${KINDS[d.kind].label}`, later, ...(d.bank ? { bank: true } : {}) },
+    buildCost: own.cost, works: { kind: "build", weeksLeft: own.weeks, toPay: during, perWeek, what: `${KINDS[d.kind].label}`, later, ...(d.bank ? { bank: true } : {}) },
   });
-  say(`🏗️ Building starts at ${b.address}: ${TIERS[d.tier].label.toLowerCase()} ${KINDS[d.kind].label.toLowerCase()}, ${d.floors} floors, ready in about ${c.weeks} weeks.`, "good");
+  takeOwn(s, own, b.id, b.name);
+  say(`🏗️ Building starts at ${b.address}: ${TIERS[d.tier].label.toLowerCase()} ${KINDS[d.kind].label.toLowerCase()}, ${d.floors} floors, ready in about ${own.weeks} weeks.`, "good");
   return null;
 }
 
@@ -632,7 +635,7 @@ export function runProperties(s: GameState, rng: Rng, say: Say): { pnl: Pnl; int
       continue;
     }
     // Works: pay this week's share, with help from the group; when all money runs out, the builders stop.
-    if (b.works) {
+    if (b.works && !waitsFor(s, b.id)) {
       const pay = Math.min(b.works.perWeek, b.works.toPay);
       if (groupCovers(s, e, pay)) {
         b.works.paused = false;
