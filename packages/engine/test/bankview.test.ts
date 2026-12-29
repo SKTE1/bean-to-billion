@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import {
+  ACCOUNTS, CREDIT_LINE_MOST, LOAN_TERMS, OVERDRAFT_RATE, RATINGS, applyInstant, annuityWeeklyPayment, bankView, covenantAtRisk, creditLineRate, founderHoursElsewhere,
+  leverageRatio, loanOffer, loanRate, newGame, post, resolveWeek, staffHours, trailing, type CreditWeek, type GameState,
+} from "../src";
+import { play } from "./helpers";
+
+const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
+const main = (s: GameState) => s.entities[s.mainCompanyId]!;
+const year = (ebitda: number, revenue = 40_000_000): CreditWeek[] => Array.from({ length: 52 }, (_, i) => ({ week: i, revenue, ebitda, interest: 0, negCash: false }));
+
+/** A head office that costs money, next to a lab that earns well. */
+function group(): GameState {
+  let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
+  const me = main(s);
+  post(me, [["cash", 900_000_000_00], ["equity_capital", -900_000_000_00]]);
+  s = applyInstant(s, [{ type: "foundAi", name: "Lab", capital: 100_000_000_00 }]).state;
+  s.week = 52;
+  main(s).credit!.weekly = year(-20_000_000, 1_000_000);
+  s.entities[s.ai!.companyId]!.credit!.weekly = year(150_000_000, 600_000_000);
+  return s;
+}
+
+describe("the bank looks at the whole group", () => {
+  it("adds up what all companies earn, owe and have", () => {
+    const s = group(), v = bankView(s);
+    expect(trailing(main(s)).ebitda).toBeLessThan(0);
+    expect(trailing(v).ebitda).toBe(130_000_000 * 52);
+    expect(v.ledger.cash).toBe(Object.values(s.entities).filter((e) => e.kind === "company").reduce((a, e) => a + e.ledger.cash, 0));
+    // Looking changes nothing.
+    expect(main(s).credit!.weekly[0]!.ebitda).toBe(-20_000_000);
+  });
+
+  it("is the company itself while there is only one", () => {
+    const s = play(12).state;
+    expect(bankView(s)).toBe(main(s));
+  });
+
+  it("rates the group up although the head office loses money, and keeps the agreement after a year", () => {
+    let s = group();
+    s = applyInstant(s, [{ type: "takeLoan", amount: 10_000_000_00, years: 10 }]).state;
+    const c = main(s);
+    c.credit!.covenant.firstBorrowWeek = -10;
+    // Everything is spent: what stays is the debt.
+    for (const e of Object.values(s.entities)) if (e.kind === "company") post(e, [["fixed_assets", e.ledger.cash - 1_000_000_00], ["cash", -(e.ledger.cash - 1_000_000_00)]]);
+    expect(leverageRatio(main(s))).toBe(Infinity);
+    expect(leverageRatio(bankView(s))).toBeLessThan(1);
+    expect(covenantAtRisk(s)).toBe(false);
+    const before = main(s).credit!.score;
+    for (let i = 0; i < 13; i++) s = resolveWeek(s, []).state;
+    expect(main(s).credit!.covenant.status).toBe("ok");
+    expect(main(s).loans[0]!.penalty ?? 0).toBe(0);
+    expect(main(s).credit!.score).toBeGreaterThan(before);
+    expect(RATINGS.indexOf(main(s).credit!.rating)).toBeLessThan(RATINGS.indexOf("B"));
+    expect(sum(s)).toBe(0);
+  });
+
+  it("still warns a group that owes too much", () => {
+    const s = group();
+    main(s).loans.push({ id: "x", principal: 1, balance: 9_000_000_000_00, annualRate: 0.05, weeklyPayment: 1, weeksLeft: 500 });
+    expect(covenantAtRisk(s)).toBe(true);
+  });
+});
+
+describe("a loan is for building, credit for a bad week", () => {
+  it("credit costs far more than any loan, for every rating, and never more than a balance below zero", () => {
+    const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" }), me = main(s);
+    for (const rating of RATINGS) for (const base of [0.005, 0.035, 0.09]) {
+      me.credit!.rating = rating; s.economy.rates.EUR = base;
+      const credit = creditLineRate(s, me);
+      expect(credit).toBeLessThanOrEqual(CREDIT_LINE_MOST);
+      expect(credit).toBeLessThan(OVERDRAFT_RATE);
+      if (base < 0.09) for (const t of LOAN_TERMS) expect(credit).toBeGreaterThan(loanRate(s, me, t) + 0.03);
+    }
+  });
+
+  it("the longer the loan, the higher the rate and the lower the weekly payment, and the longest costs less a week than credit", () => {
+    const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" }), me = main(s), rate = LOAN_TERMS.map((t) => loanRate(s, me, t)), week = LOAN_TERMS.map((t, i) => annuityWeeklyPayment(100_000_000, rate[i]!, t * 52));
+    expect(rate[0]).toBeLessThan(rate[1]!); expect(rate[1]).toBeLessThan(rate[2]!);
+    expect(week[0]).toBeGreaterThan(week[1]!); expect(week[1]).toBeGreaterThan(week[2]!);
+    // Paid off in the end, for less a week than the interest on credit alone.
+    expect(week[2]).toBeLessThan((100_000_000 * creditLineRate(s, me)) / 52);
+  });
+
+  it("the best client still pays something on top of the central bank", () => {
+    const s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" }), me = main(s);
+    me.credit!.rating = "AAA";
+    for (const t of LOAN_TERMS) expect(loanRate(s, me, t)).toBeGreaterThan(s.economy.rates.EUR);
+  });
+
+  it("moves what you used of the credit line into a loan", () => {
+    let s = play(30).state;
+    s = applyInstant(s, [{ type: "drawCredit", amount: 500_000 }]).state;
+    const cash = main(s).ledger.cash, sumOf = Math.min(500_000, loanOffer(s, 10)), r = applyInstant(s, [{ type: "takeLoan", amount: sumOf, years: 10 }, { type: "repayCredit", amount: sumOf }]);
+    expect(r.warnings).toEqual([]);
+    expect(main(r.state).creditLine!.drawn).toBe(500_000 - sumOf);
+    expect(main(r.state).ledger.cash).toBe(cash);
+    expect(main(r.state).loans.at(-1)!.balance).toBe(sumOf);
+    expect(sum(r.state)).toBe(0);
+  });
+});
+
+describe("hands in the café", () => {
+  const two = () => { const s = structuredClone(play(12).state) as GameState, a = Object.values(s.shops)[0]!; a.founderHours = 60; s.shops.x2 = { ...structuredClone(a), id: "x2", founderHours: 10 }; return { s, a: a.id }; };
+  it("hours you take from one café are free for the other at once", () => {
+    const { s, a } = two(), r = applyInstant(applyInstant(s, [{ type: "setFounderHours", shopId: a, hours: 20 }]).state, [{ type: "setFounderHours", shopId: "x2", hours: 50 }]);
+    expect(r.warnings).toEqual([]);
+    expect(r.state.shops.x2!.founderHours).toBe(50);
+    expect(founderHoursElsewhere(r.state, "x2")).toBe(20);
+  });
+  it("a new barista counts at once, and leaves for free before the first day", () => {
+    const { s, a } = two(), city = s.shops[a]!.city, x = s.applicants.find((p) => p.city === city)!;
+    const h = applyInstant(s, [{ type: "hire", shopId: a, applicantId: x.id, hoursPerWeek: 20 }]).state, b = h.shops[a]!.staff.at(-1)!;
+    expect(staffHours(h.shops[a]!)).toBe(staffHours(s.shops[a]!) + 20);
+    const gone = applyInstant(h, [{ type: "fire", shopId: a, baristaId: b.id }]).state;
+    expect(gone.shops[a]!.staff.length).toBe(s.shops[a]!.staff.length);
+    expect(main(gone).ledger.cash).toBe(main(s).ledger.cash);
+    const old = applyInstant(s, [{ type: "fire", shopId: a, baristaId: s.shops[a]!.staff[0]!.id }]).state;
+    expect(main(old).ledger.cash).toBeLessThan(main(s).ledger.cash);
+  });
+});

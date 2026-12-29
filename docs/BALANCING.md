@@ -783,3 +783,25 @@ Six labs, one year each, the same start with and without Pro ($99). "Ahead" is w
 - In the lab at 198 (+8) a rival went 4 points ahead for a while; there Pro stayed at $18M a week for half a year.
 - What it asks: 0.5% to 2.3% of the chips of the five big labs, but 37% ($99) or 55% ($199) in the small one that is full. There Pro brings more than the customers it pushes out only while they pay little: at a price of 0.7 it is about even, above that the page shows a loss.
 - Not looked into: a lab that stays below its rivals for years, and Pro with the $9 or $39 price for everybody else.
+
+## Loans and credit in 0.77.0
+
+A bot that opens every café that pays back within a year, follows good plans and founds the next companies. Four starts (Lisbon, Paris, New York, Lisbon again), three years. It borrows all it can every quarter, or nothing. Value of the group at the end, one run each, so differences below a third are luck.
+
+| | Before | Now |
+|---|---|---|
+| Never borrows | $4.8M, $10.7M, $2.1M, $16.1M | the same |
+| The long loan (5 years before, 10 now) | $61.6M, $174.7M, $44.2M, $165.0M | $71.0M, $124.2M, $62.5M, $141.8M |
+| The medium loan (3 years before, 5 now) | $118.7M, $162.7M, $8.7M, $146.2M | $129.3M, $217.2M, $28.0M, $113.8M |
+| Only the credit line (the first two starts) | $38.8M, $82.1M | $42.4M, $63.1M |
+
+- For a small group that has good places to build, borrowing already paid off and still does, about as much as before. So the start of the game did not get easier.
+- For a large group it did not pay off. Two large groups borrow the largest loan and spend it on something that brings nothing yet, 82 weeks. A week for every $1B borrowed:
+
+| | Before | Now |
+|---|---|---|
+| Tens of billions | $4.5M; rating from A to CCC, agreement broken after 26 weeks | $2.5M; rating from A to AAA |
+| Around a trillion | $4.6M, and $21M at the end; rating from B to D, agreement broken after 23 weeks | $2.6M, and $2.4M at the end; rating from B to AAA |
+
+- $1M for a week, rated B with a central bank at 3.5%: on credit $1,920 before and $2,790 now, interest only; as the longest loan $4,590 before and $2,630 now, and that pays it off.
+- Not looked into: borrowing to buy shares, and a beginner who follows Rosa with the new medium loan (the same amount, 38% less a week).

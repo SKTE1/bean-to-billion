@@ -6,7 +6,7 @@ const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACC
 
 describe("instant bank actions", () => {
   it("repays a loan immediately", () => {
-    let s = applyInstant(fresh(), [{ type: "takeLoan", amount: 1_000_000, years: 5 }]).state;
+    let s = applyInstant(fresh(), [{ type: "takeLoan", amount: 1_000_000, years: 10 }]).state;
     const loanId = s.entities.co1!.loans[0]!.id;
     const r = applyInstant(s, [{ type: "repayLoan", loanId, amount: 400_000 }]);
     expect(r.warnings).toEqual([]);
@@ -138,14 +138,14 @@ describe("multiple cities", () => {
 describe("the three loan offers", () => {
   it("are small and short, medium, or large and long, and follow the value of the group", () => {
     const s = fresh(), all = () => LOAN_TERMS.map((y) => loanOffer(s, y));
-    expect(LOAN_TERMS).toEqual([1, 3, 5]);
+    expect(LOAN_TERMS).toEqual([2, 5, 10]);
     expect(all()).toEqual([1_500_000, 3_300_000, 6_000_000]);
     const richer = structuredClone(s);
     richer.entities.co1!.ledger.cash += 6_000_000; richer.entities.co1!.ledger.equity_capital -= 6_000_000;
-    expect(loanOffer(richer, 5)).toBe(10_300_000);
-    const r = applyInstant(s, [{ type: "takeLoan", amount: loanOffer(s, 5), years: 5 }]);
+    expect(loanOffer(richer, 10)).toBe(10_300_000);
+    const r = applyInstant(s, [{ type: "takeLoan", amount: loanOffer(s, 10), years: 10 }]);
     expect(r.warnings).toEqual([]);
-    expect(loanOffer(r.state, 5)).toBe(0); // fully borrowed: no more room
-    expect(applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 10 }]).warnings.length).toBe(1);
+    expect(loanOffer(r.state, 10)).toBe(0); // fully borrowed: no more room
+    expect(applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 3 }]).warnings.length).toBe(1);
   });
 });

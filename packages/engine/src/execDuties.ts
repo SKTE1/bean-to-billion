@@ -3,7 +3,8 @@ import { CITIES } from "./data/cities";
 import { MACHINES, MENU_IDS } from "./data/menu";
 import { monthOf } from "./calendar";
 import { expense, post } from "./ledger";
-import { covenantLimit, leverageRatio, ratingOf } from "./credit";
+import { covenantAtRisk } from "./bankView";
+import { ratingOf } from "./credit";
 import { drawCredit, refinanceLoan, refinanceRate, repayCredit, repayLoan } from "./finance";
 import { refPrice, shopQualities } from "./shop";
 import { answerPoach, marketWageMult } from "./talent";
@@ -53,8 +54,6 @@ export function weeklyFixedCosts(s: GameState): Cents {
   return c;
 }
 
-export const covenantAtRisk = (co: Entity) => co.loans.length > 0 && leverageRatio(co) > covenantLimit(co) * 0.85;
-
 /** Only when you ask for it: the CFO fills a balance below zero from the credit line. It pays bills, never a purchase, so what you can spend stays what you have. */
 export function cfoCovers(s: GameState, co: Entity, say: Say): void {
   const cfo = s.executives?.cfo, cl = co.creditLine, short = -groupMoney(s);
@@ -89,7 +88,7 @@ export function runCfo(s: GameState, co: Entity, say: Say): void {
       }
     }
   }
-  const atRisk = covenantAtRisk(co);
+  const atRisk = covenantAtRisk(s);
   if (repay && !atRisk && groupMoney(s) > safe * 3 && co.loans.length && !(cl && cl.drawn > 0)) {
     const loan = [...co.loans].sort((a, b) => b.annualRate - a.annualRate)[0]!;
     const pay = Math.min(loan.balance, groupMoney(s) - safe * 2);
@@ -106,7 +105,7 @@ export function runCoo(s: GameState, co: Entity, say: Say): void {
   const p = policy(s);
   const quarter = Math.floor(s.week / 13);
   if (p.cooQuarter !== quarter) { p.cooQuarter = quarter; p.cooSpent = 0; }
-  const holdBack = covenantAtRisk(co);
+  const holdBack = covenantAtRisk(s);
   for (const shop of ownOpen(s)) {
     const h = shop.history.slice(-8);
     const last = h.at(-1);
@@ -206,7 +205,7 @@ export function runCmo(s: GameState, co: Entity, say: Say): void {
     const shops = open.filter((x) => x.city === city);
     const weekRevenue = shops.reduce((a, x) => a + (x.history.at(-1)?.revenueNet ?? 0), 0);
     const cost = Math.max(cents(CITIES[city].cappuccinoPrice * 250), Math.round(weekRevenue * 0.25));
-    if (covenantAtRisk(co) || !managersPay(s, co, cost, 2)) continue;
+    if (covenantAtRisk(s) || !managersPay(s, co, cost, 2)) continue;
     expense(co, "marketing", cost);
     const lift = 0.03 + 0.04 * cmo.skill;
     s.brand[city] = Math.min(0.95, brand + lift);

@@ -24,7 +24,7 @@ import { SUPERMARKETS, shelfBlocked } from "./shelves";
 import { roastUpgrade, shelvesShort } from "./roastery";
 import { execLocked } from "./execs";
 import { RESEARCH, RESEARCH_IDS } from "./research";
-import { covenantAtRisk } from "./execDuties";
+import { bankView, covenantAtRisk } from "./bankView";
 import { covenantLimit, leverageRatio } from "./credit";
 import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
@@ -96,8 +96,8 @@ export function inboxItems(s: GameState): InboxItem[] {
   if (cov && cov !== "ok") {
     out.push({ id: "covenant", priority: "urgent", icon: "⚠️", title: cov === "breach" ? "Loan covenant broken twice" : "Loan covenant broken", text: "Pay down debt or grow profits before the next quarterly test.", link: { kind: "bank" } });
   }
-  if ((!cov || cov === "ok") && covenantAtRisk(co)) {
-    out.push({ id: "covrisk", priority: "urgent", icon: "📏", title: "Debt close to the covenant limit", text: `Net debt is ${leverageRatio(co).toFixed(1)}× EBITDA (limit ${covenantLimit(co)}×). Grow profit or hold cash before the quarterly test.`, link: { kind: "bank" } });
+  if ((!cov || cov === "ok") && covenantAtRisk(s)) {
+    out.push({ id: "covrisk", priority: "urgent", icon: "📏", title: "Debt close to the covenant limit", text: `Net debt is ${leverageRatio(bankView(s)).toFixed(1)}× EBITDA (limit ${covenantLimit(co)}×). Grow profit or hold cash before the quarterly test.`, link: { kind: "bank" } });
   }
   // A General Counsel answers lawsuits; the desk only sees them without one.
   for (const x of (s.executives?.gc ? [] : s.legal?.suits ?? []).filter((y) => y.status === "open")) {

@@ -86,7 +86,7 @@ export function creditFactors(e: Entity): ScoreFactor[] {
       note: cover === Infinity ? "No interest to pay" : `Earnings cover interest ${Math.max(0, cover).toFixed(1)}×` },
     { id: "margin", label: "Profit margin", max: 15, points: 15 * clamp01(margin / 0.2), note: `EBITDA margin ${(margin * 100).toFixed(0)}%` },
     { id: "cash", label: "Cash buffer", max: 10, points: 10 * clamp01(cashWeeks / 8), note: t.weeks === 0 ? "No results yet" : cashWeeks > 52 ? "Over a year of costs in the bank" : `${cashWeeks.toFixed(0)} weeks of costs in the bank` },
-    { id: "size", label: "Company size", max: 30, points: 30 * clamp01(Math.log10(Math.max(1, revenue$) / 100_000) / 2.3), note: `$${Math.round(revenue$ / 1000).toLocaleString("en-US")}k revenue a year` },
+    { id: "size", label: "Company size", max: 30, points: 30 * clamp01(Math.log10(Math.max(1, revenue$) / 100_000) / 2.3), note: `${revenue$ >= 1e9 ? `$${(revenue$ / 1e9).toFixed(1)}B` : revenue$ >= 1e6 ? `$${(revenue$ / 1e6).toFixed(1)}M` : `$${Math.round(revenue$ / 1000)}K`} of sales a year` },
     { id: "track", label: "Track record", max: 10, points: Math.max(0, 10 * clamp01(t.weeks / 52) - t.negWeeks * 1.5),
       note: t.negWeeks ? `${t.negWeeks} week${t.negWeeks === 1 ? "" : "s"} overdrawn this year` : `${t.weeks} weeks of history` },
   ];
@@ -120,17 +120,18 @@ function gradeFor(e: Entity, score: number): CreditRating {
   return out;
 }
 
-/** Records the week's results; every 4 weeks the bank re-rates the company. */
-export function updateCredit(e: Entity, week: number, w: Omit<CreditWeek, "week">, say: (t: string, tone: NewsItem["tone"]) => void): void {
+/** Records the week's results; every 4 weeks the bank re-rates the company. `seen`: what it looks at, for the company that borrows for a whole group. */
+export function updateCredit(e: Entity, week: number, w: Omit<CreditWeek, "week">, say: (t: string, tone: NewsItem["tone"]) => void, seen: () => Entity = () => e): void {
   const c = (e.credit ??= newCredit());
   c.weekly = [...c.weekly, { week, ...w }].slice(-52);
   if (e.weeksInsolvent >= 4 || e.bankrupt) {
     if (c.rating !== "D") { c.rating = "D"; c.history.push({ week, rating: "D" }); say(`🔻 The bank downgraded ${e.name} to D (in default): you've been overdrawn for weeks.`, "bad"); }
     return;
   }
-  c.score = Math.round((c.score * 0.75 + rawScore(e) * 0.25) * 10) / 10;
+  const view = seen();
+  c.score = Math.round((c.score * 0.75 + rawScore(view) * 0.25) * 10) / 10;
   if (week % 4 !== 3) return;
-  const target = gradeFor(e, c.score);
+  const target = gradeFor(view, c.score);
   const cur: CreditRating = c.rating === "D" ? "CCC" : c.rating;
   const ti = RATINGS.indexOf(target), ci = RATINGS.indexOf(cur);
   // Hysteresis: move one notch at a time, and only when clearly past the line (caps apply at once).
@@ -153,7 +154,7 @@ export function updateCredit(e: Entity, week: number, w: Omit<CreditWeek, "week"
  * the first loan. First miss → waiver fee and +1% on loans; second miss in a
  * row → the bank halves the remaining term (higher payments) and stops lending.
  */
-export function testCovenant(e: Entity, week: number, weekPnl: Parameters<typeof expense>[3], say: (t: string, tone: NewsItem["tone"]) => void): void {
+export function testCovenant(e: Entity, week: number, weekPnl: Parameters<typeof expense>[3], say: (t: string, tone: NewsItem["tone"]) => void, seen: Entity = e): void {
   const c = e.credit;
   if (!c) return;
   const cov = c.covenant;
@@ -163,7 +164,7 @@ export function testCovenant(e: Entity, week: number, weekPnl: Parameters<typeof
     return;
   }
   if (cov.firstBorrowWeek === null || week - cov.firstBorrowWeek < COVENANT_GRACE_WEEKS) return;
-  const ratio = leverageRatio(e);
+  const ratio = leverageRatio(seen);
   cov.lastTestWeek = week;
   cov.lastRatio = Number.isFinite(ratio) ? Math.round(ratio * 100) / 100 : null;
   const limit = covenantLimit(e);

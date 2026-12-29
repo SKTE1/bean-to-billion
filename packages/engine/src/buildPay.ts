@@ -36,7 +36,7 @@ export interface SiteWorks { weeksLeft: number; toPay: Cents; perWeek: Cents; la
 export type Site = { id: string; name: string; status: string; buildCost: Cents; works?: SiteWorks | null; /** How long the bank lends for it. */ years: number };
 
 /** Ten years is longer than the usual loans, so it costs a little more. */
-export const buildRate = (s: GameState): number => loanRate(s, s.entities[s.mainCompanyId]!, 5) + 0.01;
+export const buildRate = (s: GameState): number => loanRate(s, s.entities[s.mainCompanyId]!, 10) + 0.01;
 
 export function buildPay(s: GameState, total: Cents, weeks: number, bank = false, years = BUILD_LOAN_YEARS): BuildPay {
   const first = Math.round(total * BUILD_FIRST), rest = total - first;

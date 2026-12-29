@@ -74,10 +74,10 @@ function Companies({ game }: { game: GameState }) {
   const go = (place: Place) => { useApp.getState().setSheet(null); useApp.getState().open(place); };
   const co = game.entities[game.mainCompanyId]!, v = valuation(game), mine = stakeOf(co, game.holdingId), hist = game.netWorthHistory ?? [], prev = hist.length >= 2 ? hist[hist.length - 2]!.parts[co.id] : undefined;
   const now = netWorthParts(game).find((p) => p.kind === "company")!.value, change = prev !== undefined ? now - prev : 0, profit = co.credit?.weekly.at(-1)?.profit ?? 0, list = sisters(game);
-  const cafes = Object.values(game.shops).filter((s) => s.status === "open" && s.ownerId === co.id).length, coffee = groupParts(game).find((p) => p.id === "coffee")!.value;
+  const open = Object.values(game.shops).filter((s) => s.status === "open" && s.ownerId === co.id), cafes = open.length, brewed = open.reduce((a, s) => a + (s.history.at(-1)?.profit ?? 0), 0), office = profit - brewed, coffee = groupParts(game).find((p) => p.id === "coffee")!.value;
   // The name without the group's own in front: "Bean Co Hotels" is just "Hotels" here.
   const group = `${co.name.replace(/[.\s]+$/, "")} `, short = (name: string) => (name.startsWith(group) ? name.slice(group.length) : name);
-  const rows = [{ id: "coffee" as WorthId, name: "Coffee", has: plural(cafes, "café"), worth: coffee, week: profit, over: undefined, go: () => go({ kind: "office", dept: "today" }) }, ...list.map((x) => ({ ...x, id: x.kind as WorthId, name: short(x.name), go: () => go({ kind: x.kind }) }))].sort((a, b) => b.worth - a.worth);
+  const rows = [{ id: "coffee" as WorthId, name: "Coffee", has: plural(cafes, "café"), worth: coffee, week: brewed, over: undefined, go: () => go({ kind: "office", dept: "today" }) }, ...list.map((x) => ({ ...x, id: x.kind as WorthId, name: short(x.name), go: () => go({ kind: x.kind }) }))].sort((a, b) => b.worth - a.worth);
   return <>
     <div className="card">
       <div className="line">
@@ -87,7 +87,9 @@ function Companies({ game }: { game: GameState }) {
       <div className="row between tiny"><span className="muted">You own {pct(mine)} of {usdShort(game.ownListing ? game.ownListing.price * co.sharesOutstanding : v.equity)}{game.ownListing ? ` · ${game.ownListing.ticker}` : ""}</span>{!list.length && <span className={tone(profit)}>{gainText(profit)} last week</span>}</div>
     </div>
     {list.length > 0 && <div className="card lines"><h4 className="worth-in">What is in it{mine < 0.999 && <small className="muted">worth as a whole, not just your part</small>}</h4>
-      {rows.map((x) => <Item key={x.id} pic={<Chip id={x.id} />} title={x.name} sub={x.has} right={usdShort(x.worth)} note={`${gainText(x.week)} ${x.over ?? "last week"}`} noteTone={tone(x.week)} onClick={x.go} />)}</div>}
+      {rows.map((x) => <Item key={x.id} pic={<Chip id={x.id} />} title={x.name} sub={x.has} right={x.worth ? usdShort(x.worth) : "$0"} note={`${gainText(x.week)} ${x.over ?? "last week"}`} noteTone={tone(x.week)} onClick={x.go} />)}
+      {/* What the whole group pays for: it is not the cafés that lose it. */}
+      {office !== 0 && <Item icon="suit" tone="muted" title="Head office" sub="Interest, insurance, lawyers, politics" right="" note={`${gainText(office)} last week`} noteTone={tone(office)} onClick={() => go({ kind: "office", dept: "today" })} />}</div>}
   </>;
 }
 const Chip = ({ id }: { id: WorthId }) => <span className={`w-chip w-ink w-${id}`} style={{ background: `var(--w-${id})` }} aria-hidden><Icon name={WORTH[id].icon} size={21} /></span>;

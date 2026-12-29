@@ -57,7 +57,7 @@ describe("a bank of your own", () => {
   it("each step makes loans cheaper, and selling the shares ends it", () => {
     let s = rich();
     const co = () => s.entities[s.mainCompanyId]!;
-    takeLoan(s, co(), 10_000_000_00, 5);
+    expect(takeLoan(s, co(), 5_000_000_00, 5)).toBeTypeOf("object");
     const normal = loanRate(s, co(), 5), line = creditLineRate(s, co()), pay = co().loans[0]!.weeklyPayment;
     expect(applyInstant(s, [{ type: "bankPerk", on: true }]).warnings[0]).toMatch(/10%/);
     for (const step of OWN_BANK_STEPS) {

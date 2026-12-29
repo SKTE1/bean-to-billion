@@ -6,6 +6,7 @@ import { expense, post } from "./ledger";
 import { CITIES, CITY_ORDER as CITY_IDS } from "./data/cities";
 import { BEAN_TIERS } from "./data/menu";
 import { leverageRatio } from "./credit";
+import { bankView } from "./bankView";
 import { takeLoan } from "./finance";
 import { EXEC_INFO, SIGNING_WEEKS, execLocked, execSalary } from "./execs";
 import { groupMoney, groupWeeklyCosts, raiseCash, safeCash } from "./groupCash";
@@ -368,16 +369,16 @@ const DEFS: Record<DecisionKind, Def> = {
         question: "Should we borrow money?",
         facts: [cashFact(s), { label: "Company value", value: fmt(valuation(s).equity) }, { label: "Debt", value: fmt(debtOf(co)) }],
         options: [
-          opt(`A 5-year bank loan of ${fmt(loan)}`, "Keeps all shares; adds interest.", "growth", "payout"),
+          opt(`A 10-year bank loan of ${fmt(loan)}`, "Keeps all shares; adds interest.", "growth", "payout"),
           opt("Not now", "No new money, no strings.", "cash"),
         ],
         // Without your answer nothing is borrowed.
-        pick: 1, data: { loan, loanOnly: 1 },
+        pick: 1, data: { loan, loanOnly: 1, years: 10 },
       };
     },
     apply: (s, co, d, o, say) => {
       // Meetings opened by an older version still have "Invite investors" as their first answer.
-      if (o === (d.data.loanOnly ? 0 : 1)) { const r = takeLoan(s, co, Number(d.data.loan), 5); say(typeof r === "string" ? `🏦 The bank said no: ${r}` : `🏦 Loan of ${fmt(Number(d.data.loan))} approved at ${(r.annualRate * 100).toFixed(1)}%.`, typeof r === "string" ? "bad" : "good"); }
+      if (o === (d.data.loanOnly ? 0 : 1)) { const r = takeLoan(s, co, Number(d.data.loan), Number(d.data.years ?? 5)); say(typeof r === "string" ? `🏦 The bank said no: ${r}` : `🏦 Loan of ${fmt(Number(d.data.loan))} approved at ${(r.annualRate * 100).toFixed(1)}%.`, typeof r === "string" ? "bad" : "good"); }
     },
   },
 
@@ -389,11 +390,11 @@ const DEFS: Record<DecisionKind, Def> = {
       return spareCash(s, 1.5) > 0 ? null : "Not enough spare cash.";
     },
     reading: (s) => `Debt: ${fmt(debtOf(s.entities[s.mainCompanyId]!))}.`,
-    weight: (s) => (leverageRatio(s.entities[s.mainCompanyId]!) > 2.5 ? 2 : 0.5),
+    weight: (s) => (leverageRatio(bankView(s)) > 2.5 ? 2 : 0.5),
     build: (s) => {
       const co = s.entities[s.mainCompanyId]!;
       const amount = roundTo(Math.min(debtOf(co), spareCash(s)), 10_000);
-      const lev = leverageRatio(co);
+      const lev = leverageRatio(bankView(s));
       return {
         question: "Should we pay down debt?",
         facts: [{ label: "Debt", value: fmt(debtOf(co)) }, { label: "Debt / a year's EBITDA", value: Number.isFinite(lev) ? `${lev.toFixed(1)}×` : "—", tone: lev > 2.5 ? "warn" : undefined }, cashFact(s)],

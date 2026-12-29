@@ -108,16 +108,16 @@ describe("tax & finance", () => {
     const pay = annuityWeeklyPayment(1_000_000, 0.07, 52);
     expect(pay).toBeGreaterThan(1_000_000 / 52);
     let s = newGame({ seed: 1, startCity: "lisbon", playerName: "T", companyName: "C" });
-    s = resolveWeek(s, [{ type: "takeLoan", amount: 1_000_000, years: 1 }]).state;
+    s = resolveWeek(s, [{ type: "takeLoan", amount: 1_000_000, years: 2 }]).state;
     expect(s.entities.co1!.loans).toHaveLength(1);
-    for (let i = 0; i < 52; i++) s = resolveWeek(s, []).state;
+    for (let i = 0; i < 104; i++) s = resolveWeek(s, []).state;
     expect(s.entities.co1!.loans).toHaveLength(0);
     expect(s.entities.co1!.ledger.loans).toBe(0);
   });
 
   it("caps starter credit", () => {
     const s = newGame({ seed: 1, startCity: "lisbon", playerName: "T", companyName: "C" });
-    const r = resolveWeek(s, [{ type: "takeLoan", amount: 10_000_000, years: 5 }]);
+    const r = resolveWeek(s, [{ type: "takeLoan", amount: 10_000_000, years: 10 }]);
     expect(r.report.warnings.length).toBe(1);
     expect(r.state.entities.co1!.loans).toHaveLength(0);
   });
