@@ -60,19 +60,22 @@ export function addOutskirts(d: OutDraft): { bounds: Bounds; shore: (x: number, 
 
   // ── Water: what crosses the old edge goes straight on, with a little life in it ──
   const quay = RING + HALF + 1.1, old = d.shore, islands = o.sea ? [{ x: ax, z: az, w, d: dd }] : [];
+  /** How far inside the new land in the sea. */
+  const isles = (x: number, z: number): number => {
+    const m = 2.3, R = 2.8; let q = -Infinity;
+    for (const i of islands) { const qx = Math.abs(x - i.x) - i.w / 2 - m + R, qz = Math.abs(z - i.z) - i.d / 2 - m + R; q = Math.max(q, R - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - Math.min(Math.max(qx, qz), 0)); }
+    return q;
+  };
   const shore = (x: number, z: number): number => {
     const k = out(x, z) - d.edge;
-    if (k <= 0) return old(x, z);
+    // Inside the old edge nothing moves, but the shallow water around new land goes on there.
+    if (k <= 0) { const q = old(x, z); return q < 0 && islands.length ? Math.max(q, Math.min(isles(x, z), -0.02)) : q; }
     const [u, v] = uv(x, z), [ex, ez] = xz(u + Math.sin(v * 0.33) * Math.min(1, k * 0.2) * 1.1, s * (H + d.edge));
     let q = old(ex, ez);
     if (o.sea) {
       q = Math.min(q, quay + Math.sin(u * 0.21) * 0.5 - (k + d.edge));
     }
-    for (const i of islands) {
-      const m = 2.3, R = 2.8;
-      { const qx = Math.abs(x - i.x) - i.w / 2 - m + R, qz = Math.abs(z - i.z) - i.d / 2 - m + R; q = Math.max(q, R - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - Math.min(Math.max(qx, qz), 0)); }
-    }
-    return q;
+    return Math.max(q, isles(x, z));
   };
 
   // ── The edge of the city: what would stand on the motorway goes, half blocks keep their inner part ──
@@ -184,9 +187,38 @@ export function addOutskirts(d: OutDraft): { bounds: Bounds; shore: (x: number, 
   const look3 = (soaked3?: boolean) => { for (let k = ek; k <= far - half2 + 3; k += 2) for (let u = -W + half2 + 1; u <= W - half2 - 1; u += 0.5) { const way3 = Math.abs(u) * 0.6 + (k - ek) * 1.4; if (way3 < close && fits(u, soaked3, k)) { close = way3; iu = u; ik = k; } } };
   const iq = quad("industry", INDUSTRY_FIELD.w, INDUSTRY_FIELD.d, (u, k) => Math.abs(u) * 0.6 + k * 2);
   if (!iq) look3();
-  const soaked3 = !iq && (!!o.sea || close === Infinity); if (!iq && close === Infinity) look3(true);
-  const [fx, fz] = iq ?? at(iu, ik), { w: iw, d: id } = INDUSTRY_FIELD;
-  if (soaked3) islands.push({ x: fx, z: fz, w: iw - 1.6, d: id - 1.6 });
+  const soaked3 = !iq && (!!o.sea || close === Infinity), { w: iw, d: id } = INDUSTRY_FIELD, lane = iw / 2 + 1.1, gate = 4.15;
+  // Only sea left: as close to the coast as it can be, where a straight road from the motorway comes past its gate. Next to an airport in the sea it lies behind a small bridge.
+  if (soaked3) {
+    let least = Infinity;
+    for (let k = ek; k <= far - half2 + 3; k += 1) for (let u = -W + half2 + 1; u <= W - half2 - 1; u += 0.5) {
+      const [x, z] = at(u, k), X = x + lane; if (!fits(u, true, k)) continue;
+      if (o.sea) { const gap = field.x0 - 2.3 - (X + 1.2 + 2.3), c = Math.abs(gap - 3.6) * 3 + k; if (gap < 3 || z - id / 2 > field.z1 + 1 || z + gate < field.z1 - 1) continue; if (c < least) { least = c; iu = u; ik = k; } continue; }
+      if (!dry(X, cr - X)) continue;
+      let sea = 0, ok = true; for (let q = cr - X + 1.5; ok && q < z + gate; q += 0.5) { if (shore(X, q) < 0.6 && q < z - id / 2 - 1.5) sea += 0.5; if (lineDist(X, q, way) < 1.6 || taken.some((t) => Math.abs(X - t.x) < t.w / 2 + 1.4 && Math.abs(q - t.z) < t.d / 2 + 1.4)) ok = false; }
+      const c = sea * 2 + Math.abs(u) * 0.3 + (k - ek) * 0.5; if (ok && c < least) { least = c; iu = u; ik = k; }
+    }
+    if (least === Infinity) look3(true);
+  }
+  const [fx, fz] = iq ?? at(iu, ik), pier: Vec[] = [];
+  if (soaked3) {
+    islands.push({ x: fx + 0.7, z: fz, w: iw - 0.2, d: id - 1.6 });
+    const X = fx + lane, road = (...pts: Vec[]) => { d.roads.push({ pts, width: 1.2, kind: "motorway" }); }, wet3 = (x: number, z: number) => shore(x, z) < 0.75;
+    let from: Vec;
+    if (o.sea) {
+      // Past the halls of the airport, along its side, and over.
+      const x0 = field.x0 - 1.1, z = field.z1 - 0.2; let a = x0, b = X; while (!wet3(a, z)) a -= 0.1; while (!wet3(b, z)) b += 0.1;
+      road([field.x0 + 1.5, back], [field.x0 + 0.4, back + 0.15], [x0 + 0.25, back + 0.9], [x0, back + 2], [x0, z], [a, z]); d.bridges.push({ a: [a, z], b: [b, z], width: 1.5, style: "flat", name: "Factory Bridge" });
+      from = [b, z]; pier.push([x0, back], [x0, z], [a, z], from, [X, z]);
+    } else {
+      from = [X, cr - X]; pier.push(from);
+      let a = cr - X + 1; while (a < fz && !wet3(X, a)) a += 0.1; let b = fz; while (b > a && !wet3(X, b)) b -= 0.1;
+      // A crack of water is filled up, a real channel gets a bridge.
+      if (b - a < 3) { const i = islands.at(-1)!, more = b - a + 1.5; i.z -= more / 2; i.d += more; } else { road(from, [X, a]); d.bridges.push({ a: [X, a], b: [X, b], width: 1.5, style: "flat", name: "Factory Bridge" }); from = [X, b]; }
+    }
+    const end3: Vec[] = [[X, fz + gate - 0.9], [X - 0.25, fz + gate - 0.25], [X - 0.9, fz + gate], [fx + iw / 2 - 0.4, fz + gate]];
+    road(from, ...(o.sea ? [[X, from[1]] as Vec] : []), ...end3); pier.push(...end3);
+  }
   // The fields too must scroll free from the bars on the screen.
   for (const [x, z] of [[ex, ez], [mx, mz], [fx, fz]] as const) end = Math.max(end, out(x, z) + (s > 0 ? 22.5 : 20.8));
   // Room in the sea for an island: as close to the city as it can be, and boats sail around it.
@@ -197,6 +229,7 @@ export function addOutskirts(d: OutDraft): { bounds: Bounds; shore: (x: number, 
     if (ok && !d.bridges.some((b) => lineDist(x, z, [b.a, b.b]) < 11)) { best3 = score; isle = { x, z }; }
   }
 
+  const offPier = (x: number, z: number, m: number) => !pier.length || lineDist(x, z, pier) > 0.65 + m;
   // ── The town: houses next to the city, companies around the airport and the fields ──
   const near2 = (i: number, j: number) => { let m = 99; use.forEach((c, a) => c.forEach((q, b) => { if (q === "site") m = Math.min(m, Math.max(Math.abs(a - i), Math.abs(b - j))); })); return m; };
   const todo: [number, number, CellUse][] = [], loose = [...(eq ? [] : [{ x: ex, z: ez, w: ew, d: ed }]), ...(mq ? [] : [{ x: mx, z: mz, w: mw, d: md }]), ...(iq ? [] : [{ x: fx, z: fz, w: iw, d: id }])];
@@ -212,7 +245,7 @@ export function addOutskirts(d: OutDraft): { bounds: Bounds; shore: (x: number, 
   for (const [i, j, q] of todo) use[i]![j] = q;
   // Here and there two companies stand back to back.
   use.forEach((c, i) => c.forEach((q, j) => { if (q === "works" && c[j + 1] === "works" && !own[i]![j] && r.chance(0.4)) own[i]![j] = own[i]![j + 1] = `pair.${i}.${j}`; }));
-  const streets = townRoads({ xs, zs, use, own, ring: cr, side: s, way, free: (x, z) => shore(x, z) > 0.8 && out(x, z) > RING && !under(x, z, x, z, 1) });
+  const streets = townRoads({ xs, zs, use, own, ring: cr, side: s, way, free: (x, z) => shore(x, z) > 0.8 && out(x, z) > RING && !under(x, z, x, z, 1) && offPier(x, z, 1) });
 
   // ── Ground: open land up to the haze, the airfield, and fields between them ──
   const strip = (u0: number, u1: number, k0: number, k1: number): Vec[] => [at(u0, k0), at(u1, k0), at(u1, k1), at(u0, k1)];
@@ -222,11 +255,11 @@ export function addOutskirts(d: OutDraft): { bounds: Bounds; shore: (x: number, 
   d.areas.push({ poly: box(field.x0, field.z0, field.x1, field.z1), ground: "lawn", lift: 0.07, name: "Airport" });
   if (wet) d.areas.push({ poly: box(ex - ew / 2 - 1.6, ez - ed / 2 - 1.6, ex + ew / 2 + 1.6, ez + ed / 2 + 1.6), ground: "lawn", lift: 0.05 });
   if (soaked) d.areas.push({ poly: box(mx - mw / 2 - 1.6, mz - md / 2 - 1.6, mx + mw / 2 + 1.6, mz + md / 2 + 1.6), ground: "lawn", lift: 0.05 });
-  if (soaked3) d.areas.push({ poly: box(fx - iw / 2 - 1.6, fz - id / 2 - 1.6, fx + iw / 2 + 1.6, fz + id / 2 + 1.6), ground: "lawn", lift: 0.05 });
+  if (soaked3) d.areas.push({ poly: box(fx - iw / 2 - 1.6, fz - id / 2 - 1.6, fx + iw / 2 + 3, fz + id / 2 + 1.6), ground: "lawn", lift: 0.05 });
   const prop = (kind: PropKind, x: number, z: number, k = 1, rot = 0) => { d.props.push({ kind, x, z, rot, s: k, seed: hash2(Math.round(x * 97), Math.round(z * 89)) }); };
   const cell = (l: readonly number[], x: number) => { let i = 0; while (i + 1 < l.length && l[i + 1]! <= x) i++; return i; };
   const town = (x: number, z: number, m: number) => [-m, m].some((a) => [-m, m].some((b) => { const q = use[cell(xs, x + a)]?.[cell(zs, z + b)]; return q === "homes" || q === "works" || q === "site"; })) || streets.some((g) => lineDist(x, z, g.pts) < 0.6 + m);
-  const clear = (x: number, z: number, m: number) => out(x, z) > RING + HALF + m && !(x > field.x0 - m && x < field.x1 + m && z > field.z0 - m && z < field.z1 + m) && !(Math.abs(x - ex) < ew / 2 + m && Math.abs(z - ez) < ed / 2 + m) && !(Math.abs(x - mx) < mw / 2 + m && Math.abs(z - mz) < md / 2 + m) && !(Math.abs(x - fx) < iw / 2 + m && Math.abs(z - fz) < id / 2 + m) && shore(x, z) > m + 0.4 && lineDist(x, z, way) > 0.65 + m && !town(x, z, m);
+  const clear = (x: number, z: number, m: number) => out(x, z) > RING + HALF + m && !(x > field.x0 - m && x < field.x1 + m && z > field.z0 - m && z < field.z1 + m) && !(Math.abs(x - ex) < ew / 2 + m && Math.abs(z - ez) < ed / 2 + m) && !(Math.abs(x - mx) < mw / 2 + m && Math.abs(z - mz) < md / 2 + m) && !(Math.abs(x - fx) < iw / 2 + m && Math.abs(z - fz) < id / 2 + m) && shore(x, z) > m + 0.4 && lineDist(x, z, way) > 0.65 + m && offPier(x, z, m) && !town(x, z, m);
   {
     d.roads.push(...streets);
     let count = 0; const look2 = { r, trees: o.trees, lawn: (o.land === "sand" || o.land === "dirt" ? "grass" : "lawn") as GroundKind, next: () => ++count };
@@ -236,7 +269,7 @@ export function addOutskirts(d: OutDraft): { bounds: Bounds; shore: (x: number, 
     }));
     use.forEach((c, i) => c.forEach((q, j) => {
       if (q !== "rest" || near2(i, j) > 3 || out((xs[i]! + xs[i + 1]!) / 2, (zs[j]! + zs[j + 1]!) / 2) > end) return;
-      townCorner(d, look2, xs[i]!, zs[j]!, xs[i + 1]!, zs[j + 1]!, (x, z, m) => [-m, m].every((a) => [-m, m].every((b) => out(x + a, z + b) > RING + HALF + 0.35 && shore(x + a, z + b) > 1)) && lineDist(x, z, way) > 0.7 + m && streets.every((g) => lineDist(x, z, g.pts) > 0.65 + m));
+      townCorner(d, look2, xs[i]!, zs[j]!, xs[i + 1]!, zs[j + 1]!, (x, z, m) => [-m, m].every((a) => [-m, m].every((b) => out(x + a, z + b) > RING + HALF + 0.35 && shore(x + a, z + b) > 1)) && lineDist(x, z, way) > 0.7 + m && offPier(x, z, m + 0.1) && !under(x, z, x, z, m) && streets.every((g) => lineDist(x, z, g.pts) > 0.65 + m));
       c[j] = "homes";
     }));
   }
@@ -268,9 +301,9 @@ export function addOutskirts(d: OutDraft): { bounds: Bounds; shore: (x: number, 
   } else {
     // A row of pines keeps the wind off, and ships pass by.
     for (let x = field.x0 - 0.6; x < field.x1 + 0.6; x += 1.5) prop("pine", x + r.range(-0.2, 0.2), field.z1 + 1.1, r.range(0.55, 0.75));
-    for (let z = field.z0; z < field.z1; z += 1.6) prop("pine", field.x0 - 1.1, z + r.range(-0.2, 0.2), r.range(0.55, 0.75));
+    if (!pier.length) for (let z = field.z0; z < field.z1; z += 1.6) prop("pine", field.x0 - 1.1, z + r.range(-0.2, 0.2), r.range(0.55, 0.75));
     for (const [u, k] of [[-34, 14], [-30, 30], [18, 13], [26, 26], [-46, 22], [40, 18]] as const) { const p = at(u, k); if (shore(p[0], p[1]) < -1.5) prop(r.chance(0.7) ? "sailboat" : "ship", p[0], p[1], r.range(0.8, 1.1), r.range(0, 6)); }
-    d.boatLanes.push([at(-W, 12), at(-28, 14), at(-30, 34), at(-W, 36)], [at(W, end - 4), at(24, end - 6), at(4, end - 3)]);
+    d.boatLanes.push([at(-W, 31), at(-34, 32), at(-20, 37), at(-W, 42)], [at(W, end - 4), at(24, end - 6), at(4, end - 3)]);
   }
   if (isle) {
     const { x, z } = isle, R = 11.2, off = (p: Vec): Vec => { const l = Math.hypot(p[0] - x, p[1] - z) || 1; return l < R ? [x + ((p[0] - x) / l) * R, z + ((p[1] - z) / l) * R] : p; };

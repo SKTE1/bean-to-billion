@@ -543,6 +543,7 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - **Your own ticket prices.** Who sets a price keeps it, also when the world changes. The page shows which ones are far off, and puts them right for free with one button (`bestTickets`).
 - **The boss asks.** Now and then (every 9 to 18 weeks) the boss puts the full routes on your desk, only when they pay and the group can afford them.
 - **A size you can't choose is not shown.** The page of a new factory showed all three sizes, two of them grey. That looked like locked buttons, while a factory simply starts small and grows. Now you see what you are going to build, and later what stands there with the one next step beside it.
+- **No factory on a lonely island.** In Los Angeles and Osaka the field for a factory found no room on land and got an island in the sea, without any way to reach it. In Los Angeles it now lies on the coast, with a road from the motorway to the gate. Osaka is a city of islands in a bay, so there a road and a bridge come from the island of the airport. Whoever has a factory there already keeps it, it only stands somewhere better. A test walks from every field to the city, over land and bridges.
 
 ## v0.71.0: factories of your own
 
