@@ -473,7 +473,7 @@ export function generate(spec: CitySpec): CityPlan {
   // Everything stands. Outside the city comes the land with the airport.
   const boatLanes: Vec[][] = (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ));
   const outer = addOutskirts({ city: spec.city, seed: spec.seed, w: W, h: H, edge: EDGE - 0.4, blocks, areas, roads, bridges, lots, props: clean, boatLanes, shore });
-  sites.air = outer.air; sites.airport = outer.airport; sites.energy = outer.energy;
+  sites.air = outer.air; sites.airport = outer.airport; sites.energy = outer.energy; sites.mega = outer.mega; if (outer.isle) sites.isle = outer.isle;
   const ground = [...areas].sort((a, b) => a.lift - b.lift);
   return {
     city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts,
