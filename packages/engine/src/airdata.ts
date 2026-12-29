@@ -22,10 +22,10 @@ export const PLANES: Record<PlaneId, PlaneType> = {
 export const PLANE_IDS = Object.keys(PLANES) as PlaneId[];
 
 /** What kind of airline you are. Cheap seats sell best on short flights, comfort on long ones. */
-export const AIR_STYLES: Record<AirStyle, { label: string; text: string; seats: number; fare: number; care: number; crew: number; name: number; near: number; far: number }> = {
-  budget: { label: "Low fares", text: "Full planes and small prices. At its best on short flights", seats: 1.14, fare: 0.8, care: 0.45, crew: 0.9, name: 0.42, near: 1.55, far: 0.95 },
-  normal: { label: "For everybody", text: "Something of everything, good on every distance", seats: 1, fare: 1, care: 1, crew: 1, name: 0.56, near: 1, far: 1 },
-  luxury: { label: "Comfort", text: "Fewer seats, better service, higher fares. At its best far away", seats: 0.8, fare: 1.36, care: 2.1, crew: 1.12, name: 0.72, near: 0.52, far: 0.9 },
+export const AIR_STYLES: Record<AirStyle, { label: string; text: string; seats: number; fare: number; care: number; crew: number; name: number; /** How much people look at the price: the lower, the fewer stay away from a dear ticket. */ feel: number; /** How much more your name counts than at another airline: dear tickets are for a name people trust. */ trust: number; /** The boss never asks less than this part of the usual price: comfort is not sold for next to nothing. */ least: number; near: number; far: number }> = {
+  budget: { label: "Low fares", text: "Full planes and small prices. At its best on short flights", seats: 1.14, fare: 0.8, care: 0.45, crew: 0.9, name: 0.42, feel: 1.9, trust: 0, least: 0.6, near: 1.55, far: 0.95 },
+  normal: { label: "For everybody", text: "Something of everything, good on every distance", seats: 1, fare: 1, care: 1, crew: 1, name: 0.56, feel: 1.9, trust: 0, least: 0.6, near: 1, far: 1 },
+  luxury: { label: "Comfort", text: "Fewer seats, better service, dear tickets. Needs a loved name and long flights", seats: 0.72, fare: 1.6, care: 4, crew: 1.18, name: 0.72, feel: 1.7, trust: 0.4, least: 0.8, near: 0.52, far: 0.9 },
 };
 
 /** The colours of your planes. */

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, usedLeft, valuation, worldPax, worldRank,
+  AIRLINES, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, worldPax, worldRank,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -154,7 +154,7 @@ function Ports({ a }: { a: AirState }) {
 const liked = (x: number): [string, string] => (x > 0.75 ? ["Loved", "pos"] : x > 0.58 ? ["Liked", "pos"] : x > 0.42 ? ["Known", "warn-text"] : ["Unknown", "neg"]);
 const crewSays = (x: number): [string, string] => (x > 0.7 ? ["Happy", "pos"] : x > 0.5 ? ["Fine", "warn-text"] : x > 0.35 ? ["Grumbling", "neg"] : ["Angry", "neg"]);
 function Company({ a }: { a: AirState }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [word, tone] = liked(a.name), [crew, ct] = crewSays(a.mood), moods = airMoods(game), refit = a.planes.length * 45_000_000, fixed = a.fixed && a.fixed.until > game.week ? a.fixed : undefined, [fw, ft] = fuelWord(game), past = a.fuelPast.slice(-52);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [word, tone] = liked(a.name), [crew, ct] = crewSays(a.mood), moods = airMoods(game), refit = a.planes.length * 45_000_000, fixed = a.fixed && a.fixed.until > game.week ? a.fixed : undefined, [fw, ft] = fuelWord(game), past = a.fuelPast.slice(-52), flown = a.routes.length > 0, ahead = useMemo(() => (Object.keys(AIR_STYLES) as AirStyle[]).map((id) => (flown ? styleAhead(game, id) : 0)), [game, flown]), now = ahead[(Object.keys(AIR_STYLES) as AirStyle[]).indexOf(a.style)]!, ticket = ticketNow(a);
   return (
     <section className="stack">
       <div className="card"><Head icon="fire" tone="rose" end={<b className={ft}>{fw}</b>}>Fuel</Head>
@@ -163,8 +163,9 @@ function Company({ a }: { a: AirState }) {
           : <><p className="small muted">A quarter of every ticket goes into the tanks. You can agree on a price for a year, so nothing surprises you. {fuelFix(game) > a.fuel ? "It is higher than today: the seller doesn't think this lasts." : "It is lower than today: the seller thinks fuel will get cheaper."}</p><button className="btn" onClick={() => act({ type: "fixFuel" })}>Fix it at {Math.round(fuelFix(game) * 100)}% of the usual price</button></>}
       </div>
       <div className="card"><Head icon="chair" tone="blue">Who you fly for</Head>
-        <Picks<AirStyle> value={a.style} onPick={(style) => act({ type: "setAir", style })} options={(Object.keys(AIR_STYLES) as AirStyle[]).map((id) => ({ id, label: AIR_STYLES[id].label, icon: id === "budget" ? "coins" : id === "normal" ? "team" : "crown", tone: id === "budget" ? "green" as const : id === "normal" ? "blue" as const : "gold" as const }))} />
-        <p className="small muted">{AIR_STYLES[a.style].text}.{refit > 0 && ` New seats in all planes cost ${usdShort(refit)}.`}</p>
+        <Picks<AirStyle> value={a.style} onPick={(style) => act({ type: "setAir", style })} options={(Object.keys(AIR_STYLES) as AirStyle[]).map((id, i) => ({ id, label: AIR_STYLES[id].label, sub: <span className="sp-aims"><i>{id === "normal" ? "Usual tickets" : `Tickets ${AIR_STYLES[id].fare > 1 ? "+" : "−"}${Math.round(Math.abs(AIR_STYLES[id].fare - 1) * 100)}%`}</i>{flown && <i className={id === a.style ? "muted" : goodBad(ahead[i]! - now)}>{id === a.style ? "as now" : signed(ahead[i]! - now)}</i>}</span>, icon: id === "budget" ? "coins" : id === "normal" ? "team" : "crown", tone: id === "budget" ? "green" as const : id === "normal" ? "blue" as const : "gold" as const }))} />
+        {ticket && <Facts rows={[["Your average ticket", <span key="m">${Math.round(ticket.mine).toLocaleString("en-US")}</span>], ["Others, same flights", `$${Math.round(ticket.others).toLocaleString("en-US")}`]]} />}
+        <p className="small muted">{AIR_STYLES[a.style].text}.{flown && ` The amounts are profit a week against now, after about two years.${refit > 0 ? ` New seats cost ${usdShort(refit)}.` : ""}`}</p>
       </div>
       <div className="card"><Head icon="team" tone="violet">Crew and name</Head>
         <Bar label="Your name" value={a.name} word={word} tone={tone} /><Bar label="The crew" value={a.mood} word={crew} tone={ct} />

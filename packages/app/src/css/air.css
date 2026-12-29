@@ -24,7 +24,7 @@
 .air-dots { justify-content: center; }
 /* Routes */
 .air-ends { position: relative; flex: none; width: 44px; height: 38px; } .air-ends i { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-style: normal; font-size: 19px; line-height: 1; background: var(--surface); box-shadow: 0 0 0 1.5px var(--line); } .air-ends i:first-child { left: 0; top: 0; } .air-ends i:last-child { right: 0; bottom: 0; }
-.air-ticket { display: flex; flex-direction: column; gap: 6px; } .air-fare { font: 800 28px/1.1 var(--round); font-variant-numeric: tabular-nums; } .air-ticket input { width: 100%; }
+.air-ticket { display: flex; flex-direction: column; gap: 6px; } .air-fare { font: 800 28px/1.1 var(--round); font-variant-numeric: tabular-nums; } .air-ticket input { width: 100%; } .air-others { text-align: right; line-height: 1.35; }
 .air-foe { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; } .pg-bar i.air-foe { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 50%; }
 /* More planes for full routes: a box, the route, what it brings. */
 .aw { gap: 10px; } .aw .aw-row { padding: 0; gap: 0; min-height: 60px; } .aw .aw-row > .plain { display: flex; flex-direction: row; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 9px 0; border: 0; text-align: left; } .aw-row .grow { min-width: 0; } .aw-row .grow > b, .aw-row .grow > small, .aw-row .right > * { display: block; } .aw-row .right { flex: none; text-align: right; }

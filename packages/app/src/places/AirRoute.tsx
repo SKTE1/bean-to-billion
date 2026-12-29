@@ -23,13 +23,13 @@ const HOWS: [PlaneHow, string][] = [["new", "New"], ["used", "Second-hand"], ["l
 
 /** The price of a ticket, from far under to far above what is usual. */
 function Ticket({ price, km, style, onPick }: { price: number; km: number; style: keyof typeof AIR_STYLES; onPick: (p: number) => void }) {
-  const usual = usualFare(km) * AIR_STYLES[style].fare, d = Math.round((price - 1) * 100);
+  const others = usualFare(km), usual = others * AIR_STYLES[style].fare, d = Math.round((usual * price / others - 1) * 100);
   return (
     <div className="air-ticket">
-      <div className="row between"><span className="air-fare">{dollars(usual * price)}</span><small className="muted">{Math.abs(d) < 2 ? "The usual price" : `${Math.abs(d)}% ${d > 0 ? "above" : "below"} the usual price`}</small></div>
+      <div className="row between"><span className="air-fare">{dollars(usual * price)}</span><small className="muted air-others">{Math.abs(d) < 2 ? "As much as others" : `${Math.abs(d)}% ${d > 0 ? "more" : "less"} than others`}<br />They ask {dollars(others)}</small></div>
       <div className="move"><div className="move-track"><div className="move-fill" style={{ left: 0, width: `${((price - 0.6) / 1.1) * 100}%` }} />
         <input type="range" min={60} max={170} step={5} value={Math.round(price * 100)} aria-label="Price of a ticket" aria-valuetext={dollars(usual * price)} onChange={(e) => onPick(Number(e.target.value) / 100)} /></div></div>
-      <div className="row between tiny muted"><span>Full planes</span><span>Dear tickets</span></div>
+      <div className="row between tiny muted"><span>Full planes</span>{style !== "normal" && <span>{AIR_STYLES[style].label}: about {dollars(usual)}</span>}<span>Dear tickets</span></div>
     </div>
   );
 }
