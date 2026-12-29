@@ -748,3 +748,19 @@ What all routes bring in an ordinary week at the best prices and usual fuel, by 
 - The whole game, same start and same luck: the large comfort airline made $49.2M and $74.4M a week in the first and second half year before, $52.9M and $79.3M now.
 - A small ordinary airline that turns to comfort, 78 weeks, two runs: $3.7M, $4.9M, $5.1M a week per half year (before $4.5M, $5.3M, $5.4M; staying ordinary $5.1M, $5.8M, $5.7M), and $2.3M, $3.2M, $2.5M in a run with dear fuel (before $4.1M, $4.1M, $2.7M; staying ordinary $4.7M, $4.4M, $3.0M). So it is no free win: in the first year and a half it costs money, and it needs a good name, long routes and a well-paid crew.
 - Low fares did not change. For long flights they earn least; not looked into: an airline with only short flights.
+
+## A first game in 0.75.0
+
+Somebody who does exactly what Rosa says: takes the best place on the list they can pay, a normal café with 20 seats, hires whom the button offers, changes no prices and answers no letters. Six games in each of the ten cities, 45 weeks.
+
+| | Broke within 45 weeks | Money for a second café in time |
+|---|---|---|
+| Lisbon, Madrid, Brussels, Osaka, Dubai, no loan | 1 of 30 | 28 of 30 |
+| The same, a medium loan when Rosa says so | 0 of 30 | 30 of 30 |
+| Paris, Sydney, London, Los Angeles, New York, no loan | 13 of 29 | 4 of 29 |
+| The same, a medium loan when Rosa says so | 0 of 29 | 7 of 29 |
+
+- In one game in New York no place could be paid for with 20 seats; that one is left out.
+- Rosa speaks up when less is left than four weeks of losses, or less than $6K. Three weeks with a profit came in week 8 to 16 in the first five cities and in week 10 to 23 in the dear ones.
+- What a beginner sees when (five games in Lisbon, Brussels, New York and Osaka, 120 weeks): law firm in week 9 or 10, exchange 17 to 26, restaurants 26 to 54, roastery 46 to 60, hub 54 to 81, property 93 to 118. Money and worth are the same to the cent with and without the parts.
+- Not looked into: somebody who changes prices at random, or who hires far too many people.

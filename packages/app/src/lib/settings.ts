@@ -33,3 +33,8 @@ const themeNow = (): "light" | "dark" => (document.documentElement.dataset.theme
 const onTheme = (f: () => void) => { const o = new MutationObserver(f); o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); return () => o.disconnect(); };
 /** The theme on screen right now ("system" already resolved). */
 export const useTheme = (): "light" | "dark" => useSyncExternalStore(onTheme, themeNow);
+
+const KEY_SEEN = "b2b.mentor.seen";
+/** What Rosa told you already. */
+export function loadSeen(): string[] { try { const l: unknown = JSON.parse(localStorage.getItem(KEY_SEEN) ?? "[]"); return Array.isArray(l) ? l.filter((x): x is string => typeof x === "string") : []; } catch { return []; } }
+export const saveSeen = (l: string[]): void => localStorage.setItem(KEY_SEEN, JSON.stringify(l));

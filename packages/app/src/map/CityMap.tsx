@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CITIES, type CityId, type GameState } from "@b2b/engine";
-import type { Place } from "../store";
+import { useApp, type Place } from "../store";
 import { useTheme } from "../lib/settings";
 import { Icon } from "../ui/Icon";
 import { PlaceList } from "./PlaceList";
@@ -18,7 +18,8 @@ import { tint } from "./tint";
 export function CityMap({ game, city, place, covered, onOpen }: { game: GameState; city: CityId; place: Place | null; /** Something hides the map: stop drawing. */ covered: boolean; onOpen: (p: Place) => void }) {
   const box = useRef<HTMLDivElement>(null), surface = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  // Somebody without a café looks for an empty shop: that is what the map shows then.
+  const home = (): Filter => (game.parts && !ownPlaces(game).size && useApp.getState().mentorOn ? "rent" : "all"), [filter, setFilter] = useState<Filter>(home);
   const [whole, setWhole] = useState(false), [broken, setBroken] = useState(false);
   const theme = useTheme();
   const spot = useMemo(() => spotOf(game, place, city), [game, place, city]);
@@ -59,7 +60,7 @@ export function CityMap({ game, city, place, covered, onOpen }: { game: GameStat
     known.current = { game: id, own };
   }, [game]);
   // Another city may not have such a building.
-  useEffect(() => { setFilter("all"); }, [city]);
+  useEffect(() => { setFilter(home()); }, [city]);
   useLayoutEffect(() => { stage.current?.show(wish); }, [shown, spot?.key, scene, names, filter, theme, wish.awake]);
   useEffect(() => preparePlans([...new Set([city, ...game.cities])], () => stage.current?.busy() ?? false), [city, game.cities]);
 

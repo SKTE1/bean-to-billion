@@ -801,6 +801,9 @@ export interface GameState {
   /** Big moments: calls, verdicts, the bell; see shows.ts. */
   shows?: ShowState;
   topMark?: Cents;
+  /** Which parts of the game show already, and the ones that appeared just now; see unlock.ts. */
+  parts?: import("./unlockdata").OpenParts;
+  partsNew?: import("./unlockdata").PartId[];
   /** How you look; see avatar.ts. */
   avatar?: import("./avatar").Avatar;
   /** The trophy room, and a page for every year. */

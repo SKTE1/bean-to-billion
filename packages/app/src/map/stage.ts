@@ -178,7 +178,7 @@ export class Stage {
 
   /** Where a city opens for the first time. */
   private first(plan: CityPlan): View | undefined {
-    const [u, v] = uv(plan.start[0], plan.start[1]), { px, sin } = this.lens, at = firstLook(this.marks(), { x: u * px, y: v * sin * px }, ...this.size);
+    const [u, v] = uv(plan.start[0], plan.start[1]), { px, sin } = this.lens, at = firstLook(this.marks(), this.wish!.filter, { x: u * px, y: v * sin * px }, ...this.size);
     return at ? this.inside({ u: at.x / px, v: at.y / px / sin, zoom: 1 }) : undefined;
   }
   private marks(): Mark[] {

@@ -48,7 +48,9 @@ describe("startup hub", () => {
       expect(st.round!.raise).toBeGreaterThan(0);
       expect(score(st)).toBeGreaterThan(0);
     }
-    expect(s.news.some((n) => n.text.includes("Demo day"))).toBe(true);
+    // The news tells it once the hub shows on the map; a beginner hears nothing yet.
+    const news = (parts: GameState["parts"]) => { const g = structuredClone(s); if (parts) g.parts = parts; else delete g.parts; for (let i = 0; i < 14; i++) { const n = resolveWeek(g, []); Object.assign(g, n.state); } return g.news.some((n) => n.text.includes("Demo day") && n.week >= s.week); };
+    expect(news({})).toBe(false); expect(news({ hub: 1 })).toBe(true); expect(news(undefined)).toBe(true);
   });
 
   it("your company pays; a package gives its share after the round", () => {

@@ -111,6 +111,8 @@ export * from "./refit";
 export * from "./banking";
 export * from "./digest";
 export * from "./features";
+export * from "./unlock";
+export * from "./unlockdata";
 export * from "./buildPay";
 export * from "./politics";
 export * from "./probe";

@@ -102,7 +102,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   // A General Counsel answers lawsuits; the desk only sees them without one.
   for (const x of (s.executives?.gc ? [] : s.legal?.suits ?? []).filter((y) => y.status === "open")) {
     const left = x.answerBy - s.week;
-    out.push({ id: `law:${x.id}`, priority: "urgent", icon: "⚖️", title: x.title, text: `${x.plaintiff} wants ${Math.round(x.claim / 100).toLocaleString("en-US")}. ${left <= 0 ? "Settle or fight this week." : `Settle or fight within ${left} week${left === 1 ? "" : "s"}.`}`, link: { kind: "law" } });
+    out.push({ id: `law:${x.id}`, priority: "urgent", icon: "⚖️", title: x.title, text: `${x.plaintiff} wants $${Math.round(x.claim / 100).toLocaleString("en-US")}. ${left <= 0 ? "Settle or fight this week." : `Settle or fight within ${left} week${left === 1 ? "" : "s"}.`}`, link: { kind: "law" } });
   }
   // Partners with your name on the door: their trouble is yours.
   for (const p of s.franchise?.partners ?? []) if (p.trouble) {

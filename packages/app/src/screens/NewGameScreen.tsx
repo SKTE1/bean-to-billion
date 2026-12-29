@@ -65,6 +65,7 @@ export function NewGameScreen() {
           <div className="card">
             <div className="row between"><strong>{c.name}, {c.country}</strong><span className={`level d${c.difficulty}`}>{LEVEL[c.difficulty]}<span aria-hidden>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= c.difficulty ? "on" : ""} />)}</span></span></div>
             <p className="small muted">{c.blurb}</p>
+            {(c.difficulty === 1 || c.difficulty >= 4) && <p className={`ng-tip ${c.difficulty === 1 ? "good" : "hard"}`}><Icon name={c.difficulty === 1 ? "thumb_up" : "warning"} size={19} />{c.difficulty === 1 ? "Good for your first game" : "Your first game? Start somewhere easier, like Lisbon"}</p>}
             <div className="traits">
               {[...good.map((x) => ({ ...x, ok: true })), ...bad.map((x) => ({ ...x, ok: false }))].map(({ t, ok }) => (
                 <div key={t.icon} className="trait"><IconTile name={t.icon} size={36} tone={ok ? "pos" : "neg"} /><span>{ok ? t.good : t.bad}<small>{t.show(c)}</small></span></div>

@@ -1,0 +1,79 @@
+import { START_NEED, casesToAnswer, forecastShop, groupMoney, loanOffer, maxSeats, openingCost, staffGap, suitsToAnswer, whoDoes, type Decision, type Fitout, type GameState, type GroupSector, type Listing, type PartId, type Shop } from "@b2b/engine";
+import type { Place } from "../store";
+import type { Tone } from "../ui/Icon";
+import { usdShort } from "./format";
+
+/** A normal café, to compare empty shops with. */
+export const standardFit = (l: Listing): Fitout => ({ machine: 2, decor: 1, seats: Math.min(maxSeats(l.sizeM2), 20), beanTier: "specialty" });
+
+export type StepId = "rent" | "hire" | "wait" | "look" | "profit" | "second" | "end";
+/**
+ * One step of the guide. What to do follows from the game itself, so nothing has to be kept: whoever goes ahead alone
+ * simply skips steps.
+ */
+export interface Step { id: StepId; no: number; title: string; text: string; go?: { label: string; place: Place }; /** The button for the next week lights up. */ week?: true; meter?: { share: number; left: string; right: string } }
+export const STEPS = 6;
+
+/** Money that should be left after opening a second café. */
+const SPARE = 10_000_00;
+/** What a sensible second café costs, with something left: the cheapest one that should make a profit. */
+function secondCafe(g: GameState): number | null {
+  const all = g.listings.filter((l) => l.city === g.startCity).filter((l) => forecastShop(g, l, standardFit(l)).steadyProfit > 0).map((l) => openingCost(l, standardFit(l)).grandTotal);
+  return all.length ? Math.min(...all) + SPARE : null;
+}
+const hoursComing = (shop: Shop, pending: readonly Decision[]) => pending.reduce((a, d) => a + (d.type === "hire" && d.shopId === shop.id ? d.hoursPerWeek : d.type === "setFounderHours" && d.shopId === shop.id ? d.hours - shop.founderHours : 0), 0);
+/** Hours nobody works yet, also counting who you just hired. */
+export const openHours = (shop: Shop, pending: readonly Decision[]) => Math.max(0, staffGap(shop) - hoursComing(shop, pending));
+
+/** Where a beginner is on the way to a second café. Null: the guide is done, or this game never had one. */
+export function guideStep(g: GameState, pending: readonly Decision[], seen: (id: string) => boolean): Step | null {
+  if (!g.parts || g.gameOver || seen("guide")) return null;
+  const shops = Object.values(g.shops).filter((s) => s.status !== "closed"), s = shops[0], cash = groupMoney(g);
+  if (!s) return { id: "rent", no: 1, title: "Rent your first café", text: "Every green key is an empty shop. Tap one to see how many people walk past, and what it could earn.", go: { label: "Show me a list", place: { kind: "agency" } } };
+  if (shops.length > 1) return { id: "end", no: STEPS, title: "You know how it works", text: "From here the choice is yours. When your company gets bigger, new things appear in town: restaurants, hotels, one day an airline." };
+  const at: Place = { kind: "shop", shopId: s.id }, building = s.status !== "open";
+  if (whoDoes(g, s, "hiring") === "you" && openHours(s, pending) > 8) return { id: "hire", no: 2, title: building ? "Hire your baristas" : "You need more baristas", text: building ? "The builders need two weeks. Find people now, you only pay them once the doors are open." : "Without enough people behind the bar, guests walk out again.", go: { label: "Hire people", place: at } };
+  if (building) return { id: "wait", no: 3, title: "Play a week", text: "One tap is one week, and nothing happens until you tap. Your café opens after the builders are done.", week: true };
+  if (!seen("look") && s.history.length < 5) return { id: "look", no: 4, title: "You are open!", text: "Go inside. You see how many guests came, and why it earns or loses money.", go: { label: "Go inside", place: at } };
+  const good = s.history.filter((k) => k.profit > 0).length;
+  if (good < 3) return { id: "profit", no: 5, title: "Get known", text: "The first weeks are often in the red. The more people know you, the more guests you get. Play on, and read your week.", week: true, meter: { share: s.awareness, left: `${Math.round(s.awareness * 100)}% know you`, right: "half the street is good" } };
+  const need = secondCafe(g);
+  if (need !== null && cash >= need) return { id: "second", no: 6, title: "Time for a second café", text: "You make a profit, and you have the money. A second café earns next to the first one.", go: { label: "See what is for rent", place: { kind: "agency" } } };
+  return { id: "second", no: 6, title: "Save for a second café", text: "You make a profit. Keep some money for bad weeks, and put the rest into the next café.", week: true, ...(need !== null ? { meter: { share: cash / need, left: usdShort(cash), right: `about ${usdShort(need)}` } } : {}) };
+}
+/** Steps that take many weeks: after the first week they wait in the corner. */
+export const LONG: readonly StepId[] = ["profit", "second"];
+
+/** What cannot wait: it comes before the steps, and says where to go. */
+export interface Alarm { id: string; title: string; text: string; label: string; place: Place }
+/** Below this a café that still loses money can be broke before it gets going. */
+const LOW = 6_000_00;
+/** What a beginner has to know now: somebody sues, the money runs out, or the first café has a problem. */
+export function alarm(g: GameState): Alarm | null {
+  const shops = Object.values(g.shops).filter((s) => s.status !== "closed");
+  if (g.gameOver || shops.length > 3) return null;
+  const suit = suitsToAnswer(g)[0] ?? casesToAnswer(g)[0];
+  if (suit) return { id: `suit:${suit.id}`, title: "There is a letter from a lawyer", text: "Answer it in time. Whoever stays silent pays the full amount.", label: "Read the letter", place: { kind: "law" } };
+  const cash = groupMoney(g), co = g.entities[g.mainCompanyId]!;
+  const lost = -shops.reduce((a, s) => a + (s.status === "open" ? Math.min(0, s.history.at(-1)?.profit ?? 0) : -s.rentPerWeek), 0);
+  if (shops.length && cash < 0) return { id: `red:${Math.floor(g.week / 4)}`, title: "You are below zero", text: "Get back above it within a few weeks, or the game is over. The bank can help: the medium loan is enough.", label: "Go to the bank", place: { kind: "bank" } };
+  if (shops.length && !co.loans.length && cash < Math.max(LOW, 4 * lost) && loanOffer(g, 3) > 0) return { id: `low:${Math.floor(g.week / 8)}`, title: "Your money runs low", text: `Only ${usdShort(cash)} left, and a young café needs time. Borrow a bit now, while the bank still says yes. The medium loan is enough.`, label: "Go to the bank", place: { kind: "bank" } };
+  const s = shops.find((x) => x.status === "open"), k = s?.history.at(-1);
+  if (!s || !k || s.history.length < 3) return null;
+  const at: Place = { kind: "shop", shopId: s.id };
+  if (k.stockoutRate > 0.05) return { id: "stock", title: "You run out of stock", text: "Guests want coffee, and there is none left. Order more beans and cups under Operations.", label: "Go to the café", place: at };
+  if (k.utilization > 0.9) return { id: "busy", title: "Your bar is too busy", text: "At peak hours guests walk out. One more barista helps, or a faster machine.", label: "Go to the café", place: at };
+  if (s.staff.some((b) => b.morale < 0.4)) return { id: "morale", title: "Somebody is unhappy", text: "Unhappy baristas work slower, and leave. A bit more pay helps.", label: "Go to the café", place: at };
+  return null;
+}
+
+/** How a part of the game looks and where it is. */
+export const PART_LOOK: Record<PartId, { icon: string; tone: Tone; place: Place }> = {
+  law: { icon: "law", tone: "blue", place: { kind: "law" } }, roastery: { icon: "roastery", tone: "gold", place: { kind: "office", dept: "supply" } }, exchange: { icon: "exchange", tone: "green", place: { kind: "exchange" } },
+  dining: { icon: "dining", tone: "rose", place: { kind: "dining" } }, hub: { icon: "hub", tone: "accent", place: { kind: "hub" } }, property: { icon: "property", tone: "teal", place: { kind: "property" } },
+  stores: { icon: "cart", tone: "rose", place: { kind: "stores" } }, funds: { icon: "fund", tone: "gold", place: { kind: "funds" } }, hotels: { icon: "hotel", tone: "violet", place: { kind: "hotels" } },
+  sports: { icon: "trophy", tone: "blue", place: { kind: "sports" } }, ai: { icon: "ai", tone: "violet", place: { kind: "ai" } }, air: { icon: "plane", tone: "blue", place: { kind: "air" } },
+  energy: { icon: "bolt", tone: "green", place: { kind: "energy" } }, industry: { icon: "factory", tone: "gold", place: { kind: "industry" } }, mega: { icon: "crane", tone: "violet", place: { kind: "mega" } },
+};
+/** What must be on the balance before you can start there; null when it costs nothing to begin. */
+export const startMoney = (id: PartId): number | null => (id in START_NEED ? START_NEED[id as GroupSector] : null);

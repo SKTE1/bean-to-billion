@@ -1,6 +1,6 @@
 import { Step } from "../ui/Step";
 import { useState } from "react";
-import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, insideStyle, outsideStyle, refPrice, staffHours, type BeanTier, type Decision, type MachineTier, type MenuItemId } from "@b2b/engine";
+import { BEAN_TIERS, CITIES, DECOR, MACHINES, MENU, MENU_IDS, insideStyle, outsideStyle, refPrice, staffGap, staffHours, whoDoes, type BeanTier, type Decision, type MachineTier, type MenuItemId } from "@b2b/engine";
 import { IsoShop } from "@b2b/art";
 import { useApp } from "../store";
 import { pct, usd, usd0 } from "../lib/format";
@@ -12,6 +12,7 @@ import { useTheme } from "../lib/settings";
 import { Icon } from "../ui/Icon";
 import { RoomWorks } from "../components/RoomWorks";
 import { ShopHealth } from "../components/ShopHealth";
+import { Rosa, useLooked } from "../components/Coach";
 
 export function ShopTab({ shopId }: { shopId?: string } = {}) {
   const game = useApp((s) => s.game)!;
@@ -25,6 +26,7 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
   const [swap, setSwap] = useState(false);
   const [machine, setMachine] = useState<MachineTier | null>(null);
   const shops = Object.values(game.shops);
+  const first = useLooked(Object.values(game.shops)[0]?.status === "open");
   const shop = (shopId && game.shops[shopId]) || (selectedId && game.shops[selectedId]) || shops[0];
 
   if (!shop) {
@@ -55,12 +57,14 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
   const baristas = Math.max(1, Math.min(4, Math.round(staffHours(shop) / (shop.hoursPerDay * 7))));
   const machinePrice = (t: MachineTier) => Math.round(MACHINES[t].cost * Math.sqrt(city.constructionIndex)) * 100;
   const wanted = machine ?? shop.machine;
+  // Nobody behind the bar is the first thing to solve.
+  const [short] = useState(() => whoDoes(game, shop, "hiring") === "you" && staffGap(shop) > 8);
 
   return (
     <section className="stack cafe-page">
       <div className="room">
         <Stage still={`cafe-in-${look.inside}`} scene={{ kind: "inside", city: shop.city, look: look.inside, seats: shop.seats, machine: shop.machine, decor: shop.decor, baristas: isOpen ? baristas : 0, guests: isOpen && last ? Math.max(1, Math.round(shop.seats * Math.min(1, last.utilization) * 0.75)) : 0 }} />
-        <div className="room-bar"><span className={`state ${isOpen ? "" : "wait"}`}>{isOpen ? "Open" : `Opens in ${shop.weeksUntilOpen + 1} weeks`}</span>{isOpen && <button onClick={() => open({ kind: "restyle", shopId: shop.id })}><Icon name="brush" size={16} />New look</button>}</div>
+        <div className="room-bar"><span className={`state ${isOpen ? "" : "wait"}`}>{isOpen ? "Open" : shop.weeksUntilOpen < 1 ? "Opens this week" : `Opens in ${shop.weeksUntilOpen} week${shop.weeksUntilOpen === 1 ? "" : "s"}`}</span>{isOpen && <button onClick={() => open({ kind: "restyle", shopId: shop.id })}><Icon name="brush" size={16} />New look</button>}</div>
       </div>
       {last && (
         <div className="card cafe-kpis" style={{ display: "grid" }}>
@@ -71,6 +75,8 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
         </div>
       )}
 
+      {first && <Rosa>This is your café from the inside. The card below tells you <b>why it earns or loses money</b>. The prices are fine as they are, you can play with them later.</Rosa>}
+      {short && <TeamCard shop={shop} />}
       <ShopHealth game={game} shop={shop} />
 
       <div className={`card ${managed ? "managed" : ""}`}>
@@ -106,7 +112,7 @@ export function ShopTab({ shopId }: { shopId?: string } = {}) {
         </div>
       </div>
 
-      <TeamCard shop={shop} />
+      {!short && <TeamCard shop={shop} />}
       <ManagerCard shop={shop} />
       <OperationsCard shop={shop} />
 

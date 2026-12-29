@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { GameState, NewsItem, WeekReport } from "@b2b/engine";
+import { partOpen, type GameState, type NewsItem, type WeekReport } from "@b2b/engine";
 import { useApp, type Place } from "../../store";
 import { Icon, IconTile, type Tone } from "../../ui/Icon";
 import { Rich, splitLead } from "../../ui/Rich";
@@ -36,8 +36,8 @@ export function Stood({ game, report, i }: { game: GameState; report: WeekReport
   const [all, setAll] = useState(false), [boards, setBoards] = useState(false);
   const go = useGoTo(), setSheet = useApp((s) => s.setSheet);
   const items = highlights(game, report), meetings = report.meetings ?? [];
-  // The paper prints the rest.
-  const news = report.news.filter((n: NewsItem) => !n.story);
+  // The paper prints the rest. While there is no paper yet, the news of the coffee world stands here.
+  const news = report.news.filter((n: NewsItem) => !n.story || (n.story.section === "coffee" && !partOpen(game, "exchange")));
   if (!items.length && !news.length && !meetings.length) return null;
   return (
     <Section title="What stood out" i={i}>

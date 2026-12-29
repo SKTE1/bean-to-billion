@@ -9,6 +9,7 @@ import { floatStartup } from "./marketNews";
 import type { BoardDecision, BoardFact, BoardOption, CompanyBoard, Director, Leaning, Tag } from "./boards";
 import type { GameState, NewsItem, Story } from "./types";
 import { bigExit, ringBell } from "./shows";
+import { partOpen } from "./unlockdata";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
@@ -510,7 +511,7 @@ export function runStartups(s: GameState, say: Say): void {
     const n = Math.max(0, Math.min(hr.int(2, 3), 8 - open));
     const fresh = Array.from({ length: n }, () => makeStartup(s, hr));
     for (const st of fresh) s.startups[st.id] = st;
-    for (const x of fresh) say(`🎤 Demo day: ${x.name} pitches at the startup hub.`, "neutral",
+    if (partOpen(s, "hub")) for (const x of fresh) say(`🎤 Demo day: ${x.name} pitches at the startup hub.`, "neutral",
       storyOf(s, x, { headline: `${x.name} pitches at demo day`, body: `${x.pitch} Raising ${fmt(x.round!.raise)} at ${fmt(x.round!.preMoney)}.`, importance: 22 }));
   }
   // Your fund goes first, at your own startups before the others: the package it wants is gone before you see the round. Later in a round it still may, when a score has risen.
@@ -518,7 +519,7 @@ export function runStartups(s: GameState, say: Say): void {
   // Filler for the paper: what moves among startups you don't hold.
   if (s.week % 2 === 0) {
     const hot = SECTOR_IDS.slice().sort((a, b) => s.hub.heat[b] - s.hub.heat[a])[0]!;
-    if (s.hub.heat[hot] > 0.62) say(`🔥 ${SECTORS[hot].label} startups are in demand.`, "neutral",
+    if (s.hub.heat[hot] > 0.62 && partOpen(s, "hub")) say(`🔥 ${SECTORS[hot].label} startups are in demand.`, "neutral",
       { headline: `Investors chase ${SECTORS[hot].label.toLowerCase()} startups`, body: `Markets for ${SECTORS[hot].label.toLowerCase()} companies are hot: their market meter climbs, and so do prices at demo day.`, tag: SECTORS[hot].label, section: "startups", importance: 18 });
   }
 }

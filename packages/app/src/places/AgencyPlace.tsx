@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, forecastShop, maxSeats, openingCost, type Fitout, type Listing } from "@b2b/engine";
+import { CITIES, forecastShop, openingCost } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { pct, usd0 } from "../lib/format";
+import { standardFit } from "../lib/guide";
 import { Icon } from "../ui/Icon";
+import { Rosa, useStep } from "../components/Coach";
 import { Empty, Seg, goodBad, plural, usdShort } from "./parts";
 
-const standardFit = (l: Listing): Fitout => ({ machine: 2, decor: 1, seats: Math.min(maxSeats(l.sizeM2), 20), beanTier: "specialty" });
 type Sort = "profit" | "rent" | "people";
 
 /** Empty shop units: compare them quickly and go and look. */
@@ -21,6 +22,7 @@ export function AgencyPlace() {
   return (
     <PlaceFrame title="Places for a café" subtitle={`${plural(all.length, "shop unit")} for rent in ${CITIES[city].name}`} icon="key">
       <section className="stack">
+        {useStep()?.id === "rent" && <Rosa>The best ones are on top. Choose one that leaves you some money: a new café loses a bit in its first weeks.</Rosa>}
         {all.length > 1 && <><Seg<Sort> value={sort} onPick={setSort} options={[["profit", "Best profit"], ["rent", "Lowest rent"], ["people", "Busiest"]]} />
           <div className="chips"><button className={only === "all" ? "on" : ""} onClick={() => setOnly("all")}>All</button><button className={only === "cash" ? "on" : ""} onClick={() => setOnly("cash")}><Icon name="wallet" size={16} /> I can pay it</button>{all.some((x) => x.l.prime) && <button className={only === "prime" ? "on" : ""} onClick={() => setOnly("prime")}><Icon name="star" size={16} /> Top spots</button>}</div></>}
         {list.map(({ l, d, start, profit }) => (

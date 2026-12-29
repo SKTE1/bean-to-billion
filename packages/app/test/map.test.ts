@@ -1,9 +1,59 @@
 import { describe, expect, it } from "vitest";
-import { newGame, post, resolveWeek, startupsForSale } from "@b2b/engine";
-import { arrange, firstLook, inFilter, openGroup, stepOf, zoomOf, type Mark } from "../src/map/markers";
+import { applyInstant, hiringPlan, newGame, post, resolveWeek, startupsForSale } from "@b2b/engine";
+import { alarm, guideStep, standardFit } from "../src/lib/guide";
+import { arrange, firstLook, inFilter, kindsNow, openGroup, stepOf, zoomOf, type Mark } from "../src/map/markers";
 import { bandHeight, between, reframe, stripView, within, type Lens } from "../src/map/flight";
 import { mapScene, ownPlaces, spotOf, type MapPin, type PinKind } from "../src/map/scene";
 import { money, signed } from "../src/map/text";
+
+/** A game in which every part shows. */
+const grown = <G extends { parts?: unknown }>(g: G): G => { delete g.parts; return g; };
+
+describe("a new player", () => {
+  const start = () => newGame({ seed: 3, startCity: "lisbon", playerName: "Jan", companyName: "Bean" });
+  const kinds = (g: ReturnType<typeof start>) => new Set(mapScene(g, "lisbon").pins.map((p) => ("site" in p.at ? p.at.site : p.kind)));
+  it("sees empty shops, the bank and the office, and nothing that is still far away", () => {
+    expect([...kinds(start())].sort()).toEqual(["bank", "office", "rent"]);
+    expect([...kindsNow(start()).yours, ...kindsNow(start()).around].map((f) => f.id)).toEqual(["mine", "cafes", "rent"]);
+  });
+  it("sees a part from the week it appears, called new for a while", () => {
+    const g = start(); g.week = 60; g.parts = { hotels: 58, dining: 20 };
+    const pin = (k: string) => mapScene(g, "lisbon").pins.find((p) => p.key === `site:${k}`);
+    expect(pin("hotels")?.note).toBe("new"); expect(pin("dining")?.note).toBeUndefined(); expect(pin("ai")).toBeUndefined();
+  });
+  it("a game from before shows everything", () => {
+    const g = start(); delete g.parts;
+    for (const k of ["hotels", "ai", "air", "stores", "exchange", "land", "sight"]) expect(kinds(g).has(k as never), k).toBe(true);
+  });
+  it("the map opens where the empty shops are", () => {
+    const keys = [mark("a", "rent", 900, 0), mark("b", "rent", 960, 40), mark("c", "site", 0, 0)];
+    expect(firstLook(keys, "rent", { x: 0, y: 0 }, 390, 844)!.x).toBeGreaterThan(800);
+    expect(firstLook(keys, "all", { x: 0, y: 0 }, 390, 844)).toBeNull();
+  });
+});
+
+describe("the guide", () => {
+  const no = () => false, s = () => newGame({ seed: 100, startCity: "lisbon", playerName: "Jan", companyName: "Bean" });
+  const open = (g = s()) => { const l = g.listings.filter((x) => x.city === "lisbon").sort((a, b) => a.rentPerWeek - b.rentPerWeek)[0]!; return applyInstant(g, [{ type: "openShop", listingId: l.id, name: "Bean", fitout: standardFit(l) }]).state; };
+  it("walks from the first shop to the second", () => {
+    let g = s(); expect(guideStep(g, [], no)?.id).toBe("rent");
+    g = open(g); expect(guideStep(g, [], no)?.id).toBe("hire");
+    const plan = hiringPlan(g, Object.values(g.shops)[0]!);
+    expect(guideStep(g, plan, no)?.id).toBe("wait");
+    g = resolveWeek(g, plan).state; g = resolveWeek(g, []).state; g = resolveWeek(g, []).state;
+    expect(guideStep(g, [], no)?.id).toBe("look");
+    expect(guideStep(g, [], (id) => id === "look")?.id).toBe("profit");
+    expect(guideStep(g, [], (id) => id === "guide")).toBeNull();
+    delete g.parts; expect(guideStep(g, [], no)).toBeNull();
+  });
+  it("warns before the money is gone, not when there is a loan already", () => {
+    const g = open(), co = g.entities[g.mainCompanyId]!, out = co.ledger.cash - 3_000_00;
+    expect(alarm(g)).toBeNull();
+    post(co, [["cash", -out], ["equity_capital", out]]);
+    expect(alarm(g)?.id).toMatch(/^low:/);
+    co.loans.push({} as never); expect(alarm(g)).toBeNull();
+  });
+});
 
 const mark = (key: string, kind: PinKind, x: number, y: number, more: Partial<MapPin> = {}): Mark => ({ x, y, pin: { key, kind, at: { lot: key }, icon: "cup", name: key, place: { kind: "bank" }, ...more } });
 const wide = () => 90;
@@ -95,9 +145,9 @@ describe("markers", () => {
   });
   it("the map opens where one of your places can be seen", () => {
     const far = [mark("a", "mine", 900, 0), mark("b", "mine", 960, 30), mark("c", "mine", -900, 0)];
-    expect(firstLook([mark("a", "mine", 50, 20)], { x: 0, y: 0 }, 390, 844)).toBeNull();
-    expect(firstLook([mark("a", "site", 900, 0)], { x: 0, y: 0 }, 390, 844)).toBeNull();
-    expect(firstLook(far, { x: 0, y: 0 }, 390, 844)!.x).toBeGreaterThan(800);
+    expect(firstLook([mark("a", "mine", 50, 20)], "all", { x: 0, y: 0 }, 390, 844)).toBeNull();
+    expect(firstLook([mark("a", "site", 900, 0)], "all", { x: 0, y: 0 }, 390, 844)).toBeNull();
+    expect(firstLook(far, "all", { x: 0, y: 0 }, 390, 844)!.x).toBeGreaterThan(800);
   });
 });
 
@@ -120,7 +170,7 @@ describe("flights", () => {
 });
 
 describe("what stands on the map", () => {
-  const game = newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "C" });
+  const game = grown(newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "C" }));
   it("shows the head office and the law firm only in your home city", () => {
     const keys = mapScene(game, "lisbon").pins.map((p) => p.key), paris = mapScene(game, "paris").pins.map((p) => p.key);
     expect(keys).toContain("site:law"); expect(paris).not.toContain("site:law"); expect(keys).toContain("site:roastery"); expect(paris).not.toContain("site:roastery"); expect(paris).toContain("site:bank");
@@ -160,7 +210,7 @@ describe("short amounts", () => {
 
 describe("the startup hub on the map", () => {
   it("shows how many startups still have shares for sale", () => {
-    let s = newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "T" });
+    let s = grown(newGame({ seed: 3, startCity: "lisbon", playerName: "T", companyName: "T" }));
     post(s.entities[s.mainCompanyId]!, [["cash", 50_000_000_00], ["equity_capital", -50_000_000_00]]);
     for (let i = 0; i < 6 && !startupsForSale(s).length; i++) s = resolveWeek(s, []).state;
     const hub = () => mapScene(s, "lisbon").pins.find((p) => p.key === "hub" || "site" in p.at && p.at.site === "hub")!;

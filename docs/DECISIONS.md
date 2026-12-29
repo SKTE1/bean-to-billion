@@ -534,6 +534,20 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.75.0: for somebody who never played it
+
+- **Parts of the game appear one after the other.** A new game shows cafés, a bank and your office. The exchange comes at a worth of $500K, restaurants at $1M, the hub at $2M, property at $5M, and so on up to the big projects at $10B; the roastery with three cafés, the law firm with the first case (`unlock.ts`). At most one new part a week, with a popup that says what it is and what you need to begin. What appeared stays, also when you get poorer. What you own or start yourself is there at once.
+- **It is about what you see, not about the rules.** The amounts for starting a company did not change, and a game with and without this has the same money to the cent. A running game has no list of parts (`parts` is empty) and shows everything as before.
+- **What waits with it.** Signs on the map, kinds in the list next to the map, land in the list of cities, news about startups and the rich list. The newspaper comes with the exchange; until then the coffee news stands in the week report. The head office grows from three floors to seven with your first three cafés.
+- **Rosa walks along on the map.** One step at a time: rent, hire, play a week, look inside, get known, save for a second café. The step follows from the game itself (`guideStep`), so whoever goes ahead alone just skips. Long steps shrink to a chip after their first week. She also says a few words where a beginner chooses: the list of places, the lease, the café, the first week reports.
+- **What cannot wait goes first** (`alarm`): a letter from a lawyer, money that runs out, a café without stock or with too few people. She tells you to borrow in time; she never does it for you.
+- **How to play** is one page: from the title, the settings and the list next to the map. It also shows what still comes and how far you are.
+- **New game asks first** when there is a saved game, because there is only one per phone, and offers to save a copy.
+- **A young café is not blamed for its rent and wages** in the first eight weeks: every café has too much of both then. Its page said "fewer hours" right after Rosa had told you to hire.
+- **One guest with a broken chair cannot end a young company.** Claims by a person now stay under 5% of what the company is worth, as claims by companies stayed under 15% already. Before, one café could get a letter for $96K. Above a worth of about four million nothing changes.
+- **Opens in 2 weeks** says the same on the map, on the page and in the lease; the page used to say 3.
+- **Hard cities say so.** New game marks the easy ones as good for a first game, and points to Lisbon from London, Los Angeles and New York.
+
 ## v0.74.0: a comfort airline asks comfort prices
 
 - **It already asked more, but nobody could see it.** Comfort tickets were 36% dearer than usual, and the page of a route only said "10% above the usual price", meaning usual for comfort. The boss often went under that price to fill the seats. Now the page of a route says what other airlines ask and how much more or less you ask, and the page of the company shows your average ticket next to theirs.

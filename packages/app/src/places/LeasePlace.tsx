@@ -15,6 +15,7 @@ import { Stage } from "../components/Stage";
 import { BuildShow } from "../components/BuildShow";
 import { SightNote } from "../components/SightNote";
 import { Icon } from "../ui/Icon";
+import { Rosa, useStep } from "../components/Coach";
 
 type Fit = Fitout & { look: CafeLook };
 interface Draft { step: number; seen: number; fit: Fit }
@@ -35,7 +36,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open);
   const company = game.entities[game.mainCompanyId]!, d = game.districts[listing.districtId]!, ci = CITIES[listing.city].constructionIndex, max = maxSeats(listing.sizeM2), tmpl = DISTRICT_TEMPLATES[d.kind];
   const [draft, setDraft] = useState<Draft>(() => drafts.get(listing.id) ?? { step: 0, seen: 0, fit: { machine: 2, decor: 1, seats: Math.min(max, 20), beanTier: "specialty", look: { ...defaultLook(game, listing) } } });
-  const { step, fit } = draft;
+  const { step, fit } = draft, guided = useStep()?.id === "rent";
   const change = (p: Partial<Draft>) => { const n = { ...draft, ...p }; n.seen = Math.max(n.seen, n.step); drafts.set(listing.id, n); setDraft(n); };
   const set = (p: Partial<Fit>) => change({ fit: { ...fit, ...p } });
   const go = (to: number) => { change({ step: to }); requestAnimationFrame(() => document.querySelector(".place-scroll")?.scrollTo({ top: 0 })); };
@@ -71,6 +72,9 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
         {STEPS.map((s, i) => <button key={s} className={i === step ? "on" : i <= draft.seen ? "seen" : ""} disabled={i > draft.seen} aria-current={i === step ? "step" : undefined} onClick={() => go(i)}><i />{s}</button>)}
       </nav>
       <div className="stack">
+        {guided && step === 0 && <Rosa>Look for three things: many people who walk past, a low rent, and a <b>green</b> number at What to expect.</Rosa>}
+        {guided && step === 1 && <Rosa>Choose what you like. The styles on top fit this street best.</Rosa>}
+        {guided && step === 4 && <Rosa>{!affordable ? "This costs more than you have. Go back for something simpler, or choose another street." : forecast && forecast.steadyProfit < 0 ? "Red here means: this café loses money, also after a year. I would look for another street." : forecast && forecast.steadyProfit < 500_00 ? "It earns only a little, also after a year. Maybe another street does better." : cash - cost.grandTotal < 10_000_00 ? "It can be done, but little money is left for the first weeks. Fewer seats or a simpler machine help, and if it gets tight there is the bank." : "This looks good, and you keep some money for the first weeks. Sign it!"}</Rosa>}
         {step === 0 && <>
           <div className="spot-facts">
             <div className="wide"><Icon name="walk" size={26} /><span><b>{passers.toLocaleString("en-US")}</b><small>people walk past every day</small></span></div>
