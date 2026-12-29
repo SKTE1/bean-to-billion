@@ -21,6 +21,7 @@ export type Place =
   | { kind: "funds" }
   | { kind: "law" }
   | { kind: "politics"; bloc?: BlocId }
+  | { kind: "world" }
   | { kind: "rivals" }
   | { kind: "dining" }
   | { kind: "property" }

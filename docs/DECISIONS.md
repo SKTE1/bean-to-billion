@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.69.0: bad times
+
+- **Why crises.** Money only ever went up. Now something happens to everybody now and then: a great standstill, an oil shock, a bank crash, an AI bubble or empty streets. The first one comes within a year of being worth a billion, after that every two to four years. Never the same one twice in a row, and a bubble only for whoever has a lab.
+- **You see the weather.** A sun, a cloud or a warning on the edge of the map. The page behind it has five dials, and each of them says what it would do to your companies tomorrow, one by one. One storm in three blows over.
+- **It has to hurt on the first day.** In the first version sales fell a little and nobody noticed. Now customers who go under leave bills behind, and in a bank crash 60% of the money you don't need this month is locked away. It comes back to the cent. Whoever spread it over eleven banks loses sight of much less.
+- **Not every company feels the same.** Hotels and restaurants empty while supermarkets sell more. An oil shock is good for an energy company and bad for an airline. That makes a mixed group worth something.
+- **Three ways through it.** Keep everybody, save money, or take the place of others who give up. The first is free, the second brings cash now and costs customers for a year, the third is the other way round. You can change your mind after eight weeks.
+- **Bad times are when you buy.** Buildings, hotels, store chains, clubs and shares are up to 40% cheaper, and brokers call more often. Your own are worth less too for as long as it lasts. After it, prices go back to exactly where they would have been.
+- **Eighteen questions.** A hotel full of nurses, a bank director who calls at ten past seven, a robot nobody needs. Three answers each, and saying nothing is the cautious one.
+- **Long plans look past it.** Forecasts for buildings and hotels, wage caps of clubs and what a boss closes or builds are all counted in normal times. Otherwise a bad year would close half of the chains.
+- **Small companies are left alone.** They have troubles of their own. A giant feels a quarter more than a medium group, because it has more to lose.
+
 ## v0.68.0: too big for three parliaments
 
 - **Why governments.** Above twenty billion nothing pushed back any more. Now Europe, America and Asia-Pacific each have a parliament of sixty seats, and every seat is for you, against you or doesn't know. How rich you are and how much of a market you own costs seats. Jobs, coffee, favours and a good name win them.

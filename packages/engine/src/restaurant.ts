@@ -1,3 +1,4 @@
+import { hard } from "./crisisdata";
 import { START_NEED, groupMoney, managersPay, mayManagersSpend } from "./groupCash";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -464,7 +465,7 @@ function demandPerService(s: GameState, r: Restaurant, service: "lunch" | "dinne
     const share = Math.exp(u) / (Math.exp(u) + rivals);
     total += occ * c.appeal[seg] * share * seasonFactor(city, s.week, seg) * economyDemand(s, r.city, seg);
   }
-  return total * energyGuests(s) * fit * wealth * MENU_SIZES[r.menuSize].appeal * (service === "dinner" ? tmpl.weekendFactor * 0.25 + 0.75 : 1);
+  return total * energyGuests(s) * hard(s, "dining") * fit * wealth * MENU_SIZES[r.menuSize].appeal * (service === "dinner" ? tmpl.weekendFactor * 0.25 + 0.75 : 1);
 }
 
 /** Covers a week at full awareness and capacity, for planning. */

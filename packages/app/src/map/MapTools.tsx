@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { CRISES, skyNow } from "@b2b/engine";
+import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
+import "../css/world.css";
 import { AROUND, YOURS, inFilter, townFilters, type Filter, type FilterDef } from "./markers";
 import type { MapPin } from "./scene";
+
+const SKY = { quiet: ["sun", "Quiet"], watch: ["cloud", "Clouds"], storm: ["warning", "A storm in the air"], crisis: ["world", ""] } as const;
+/** The weather of the world, always in sight: a sun, a cloud, or what is going on. */
+function Sky() {
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), sky = skyNow(game), waits = !!game.crises?.now?.ask;
+  return sky && <button className={`map-tool sky ${sky.mood}`} onClick={() => open({ kind: "world" })} aria-label={`The world: ${sky.mood === "crisis" ? CRISES[sky.kind].name : SKY[sky.mood][1]}${waits ? ", needs you" : ""}`}><Icon name={sky.mood === "crisis" ? CRISES[sky.kind].icon : SKY[sky.mood][0]} size={22} />{waits && <i>1</i>}</button>;
+}
 
 /** Small buttons at the edge of the map: what to show or find, and the whole city. */
 export function MapTools({ filter, onFilter, pins, whole, onWhole }: { /** The whole city shows. */ whole: boolean; onWhole: () => void; filter: Filter; onFilter: (f: Filter) => void; pins: readonly MapPin[] }) {
@@ -38,6 +48,7 @@ export function MapTools({ filter, onFilter, pins, whole, onWhole }: { /** The w
         </div>
       )}
       <div className="map-buttons">
+        {!open && <Sky />}
         {!open && <button className="map-tool" onClick={onWhole} aria-pressed={whole} aria-label={whole ? "Back to where you were" : "Show the whole city"}><Icon name={whole ? "pin" : "map"} size={20} /></button>}
         {!now || open
           ? <button className="map-tool" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Find a place on the map"><Icon name={open ? "close" : "filter"} size={20} /></button>

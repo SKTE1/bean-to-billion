@@ -761,6 +761,8 @@ export interface GameState {
   mega?: import("./mega").MegaState; megaHint?: true;
   /** What three parliaments think of you. */
   politics?: import("./politics").PoliticsState;
+  /** Bad times for the whole world: how it looks out there, and the crisis that runs now. Since 0.69. */
+  crises?: import("./crisisdata").CrisesState;
   /** The price of oil in the world. */
   oil?: import("./energydata").OilState;
   clubs?: Record<string, import("./clubs").Club>;

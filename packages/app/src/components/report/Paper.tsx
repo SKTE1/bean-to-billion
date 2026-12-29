@@ -36,7 +36,7 @@ function Rest({ game, s, id, text }: { game: GameState; s?: Story; /** The compa
   const go = useGoTo(), setSheet = useApp((a) => a.setSheet), close = useApp((a) => a.closeWeekReport), c = game.exchange?.companies[id ?? s?.listedId ?? ""], st = s?.startupId ? game.startups?.[s.startupId] : undefined;
   // A story about shares comes with their price: of the company, or of all shares together.
   const values = c ? c.history.slice(-26) : s?.market ? game.exchange?.index.slice(-26) : undefined, chart = values && values.length >= 4 ? values : null;
-  const to = s?.tag === "Rich list" ? { text: "See the rich list", go: () => { close(); setSheet({ kind: "rich" }); } } : st ? { text: `Go to ${st.name}`, go: () => go({ kind: "startup", startupId: st.id }) } : c ? { text: `Go to ${c.name}`, go: () => go({ kind: "listed", listedId: c.id }) } : null;
+  const to = s?.tag === "Rich list" ? { text: "See the rich list", go: () => { close(); setSheet({ kind: "rich" }); } } : st ? { text: `Go to ${st.name}`, go: () => go({ kind: "startup", startupId: st.id }) } : s?.company === "The world" ? { text: "Look at the world", go: () => go({ kind: "world" }) } : c ? { text: `Go to ${c.name}`, go: () => go({ kind: "listed", listedId: c.id }) } : null;
   return (
     <div className="tdr-more">
       {text}

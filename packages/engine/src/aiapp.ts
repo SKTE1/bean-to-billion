@@ -1,3 +1,4 @@
+import { hard } from "./crisisdata";
 import { keptCustomers } from "./politics";
 import { perkOf } from "./aiperks";
 import { FREE_PART } from "./airace";
@@ -35,7 +36,7 @@ const top = (a: AiState): AiModel | undefined => a.models.reduce<AiModel | undef
 /** People in the world who would use an app like this: more every year, two billion in the end. */
 export const appWorld = (s: Pick<GameState, "week">): number => 2.2e9 * (1 - Math.exp(-(s.week + 150) / 700));
 /** How many people it can win with this model, price and advertising, if there were chips enough. */
-export const appReach = (s: GameState, price: AppPrice, push: AppPush): number => appWorld(s) * apiShare(s, bestModel(s)?.score ?? 0, 1) * APP_PRICES[price].reach * APP_PUSH[push].reach * (1 + perkOf(s.ai, "app")) * keptCustomers(s);
+export const appReach = (s: GameState, price: AppPrice, push: AppPush): number => appWorld(s) * apiShare(s, bestModel(s)?.score ?? 0, 1) * APP_PRICES[price].reach * APP_PUSH[push].reach * (1 + perkOf(s.ai, "app")) * keptCustomers(s) * (0.5 + 0.5 * hard(s, "ai"));
 /** What that many people bring in a week. */
 export const appSales = (users: number, price: AppPrice): Cents => cents(users * APP_PRICES[price].pay * APP_PRICES[price].month * WEEKS);
 

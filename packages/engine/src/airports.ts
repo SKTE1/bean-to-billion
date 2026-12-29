@@ -1,3 +1,4 @@
+import { hard } from "./crisisdata";
 import { AIRFIELDS } from "@b2b/plan";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
@@ -62,10 +63,10 @@ const dear = (city: CityId): number => (24 * AIRPORTS[city].rich - 2.3) / 21.7;
 export const airHas = (p: Airport, k: AirWork): number => (k === "hall" ? p.halls : k === "runway" ? p.runways : p[k] ? 1 : 0);
 
 /** A year at an airport, in millions of passengers and dollars. Who wants to come needs a place in the halls and on the runway: what is the smallest of the three decides nearly everything, and the closer the others are, the longer the queues. */
-export function airportYear(s: GameState, city: CityId, t: Partial<Built> = {}) {
+export function airportYear(s: GameState, city: CityId, t: Partial<Built> = {}, /** The week as it really is: bad times in the world count. */ now = false) {
   const base = AIRPORTS[city].pax, b = { ...builtNow(s.air?.airports[city] ?? firstDay(city)), ...t }, F = AIRFIELDS[city].start, more = b.halls - F.halls, strips = b.runways - F.strips, first = { tower: !!F.tower, train: !!F.train }, rich = AIRPORTS[city].rich, H = step(city, "hall"), R = step(city, "runway"), fee = AIRPORT_FEES[b.fee];
   const years = Math.min(40, Math.max(0, (s.week - (s.air?.founded ?? s.week)) / 52)), eco = (plainDemand(s, city, "tourists") + plainDemand(s, city, "office")) / 2;
-  const want = base * 1.24 * (1 + 0.02 * years) * eco * fee.crowd * (1 + 0.03 * more) * (b.train && !first.train ? 1.12 : 1);
+  const want = base * 1.24 * (1 + 0.02 * years) * eco * (now ? hard(s, "air") : 1) * fee.crowd * (1 + 0.03 * more) * (b.train && !first.train ? 1.12 : 1);
   const halls = base * (1.13 + H * more), runways = base * (1.2 + R * strips) * (b.tower && !first.tower ? 1.13 : 1), room = Math.min(halls, runways), pax = (want ** -QUEUE + halls ** -QUEUE + runways ** -QUEUE) ** (-1 / QUEUE);
   const sales = rich * pax * (15 * fee.x + 9 + (b.shops ? 2.2 : 0)), costs = base * (9.4 * (0.5 + 0.5 * rich) + 1.8 * H * more + 1.25 * R * strips + (b.tower && !first.tower ? 0.1 : 0) + (b.train && !first.train ? 0.2 : 0)) + pax * 2.3;
   return { pax, want, halls, runways, room, sales, costs, profit: sales - costs };
@@ -185,7 +186,7 @@ export function runAirports(s: GameState, a: AirState, e: Entity, pnl: Partial<R
       if (k !== "shops" && k !== "train") a.free[city] = (a.free[city] ?? 0) + AIRPORTS[city].frees * (k === "runway" ? 14 : 5);
       say(DONE[k](airportName(city)), "good", k === "runway" || k === "hall" ? airStory(s, `${airportName(city)} grows`, `${k === "runway" ? "The first plane landed on the new runway" : "The doors of the new hall are open"}, ${AIR_WORKS[k].weeks} weeks after the first shovel.`, 60) : undefined);
     }
-    const y = airportYear(s, city), rng = Rng.fromSeed(s.seed, `airport:${city}:${s.week}`), x = 1 + 0.14 * Math.cos((((s.week % 52) - 29) / 52) * 2 * Math.PI) + rng.normal(0, 0.02), week = (v: number) => Math.round(money(v * 1e6) / 52);
+    const y = airportYear(s, city, {}, true), rng = Rng.fromSeed(s.seed, `airport:${city}:${s.week}`), x = 1 + 0.14 * Math.cos((((s.week % 52) - 29) / 52) * 2 * Math.PI) + rng.normal(0, 0.02), week = (v: number) => Math.round(money(v * 1e6) / 52);
     const got = week(y.sales * x), cost = week(y.costs), wear = Math.min(p.paid - p.worn, Math.round(p.paid / (LAST * 52)));
     post(e, [["cash", got], ["other_income", -got]], pnl);
     const wages = Math.round(cost * 0.42), power = Math.round(cost * 0.36); expense(e, "wages", wages, pnl); expense(e, "utilities", power, pnl); expense(e, "maintenance", cost - wages - power, pnl);

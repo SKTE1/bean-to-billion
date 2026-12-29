@@ -33,7 +33,7 @@ try {
   const places = await page.evaluate(() => {
     const s = window.__app.getState().game, first = (o, f = () => true) => Object.values(o ?? {}).filter(f);
     const out = ["today", "desk", "trophies", "chain", "csuite", "growth", "rnd", "supply", "owners", "market", "finance", "marketing", "hr", "floors", "franchise"].map((dept) => ({ kind: "office", dept }));
-    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "politics", "rivals", "dining", "property", "hotels", "stores", "sports", "air", "energy", "mega", "ai", "hub"]) out.push({ kind });
+    for (const kind of ["bank", "agency", "land", "exchange", "funds", "law", "politics", "world", "rivals", "dining", "property", "hotels", "stores", "sports", "air", "energy", "mega", "ai", "hub"]) out.push({ kind });
     const add = (kind, key, list) => { for (const x of list) if (x?.id) out.push({ kind, [key]: x.id }); };
     const add2 = (kind, key, list) => { for (const x of list) if (x) out.push({ kind, [key]: x }); }, shops = first(s.shops);
     add("shop", "shopId", [shops.find((x) => x.status === "open"), shops.find((x) => x.status !== "open" && x.status !== "closed")]); add("restyle", "shopId", [shops.find((x) => x.status === "open")]);

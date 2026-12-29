@@ -627,3 +627,31 @@ A late save of a very large group ($366B, 59% of the AI market) plays four years
 - Selling a part because you have to paid 80% of a year of its sales. That was nearly a present, so it is 45% now. These runs still had 80% for the first two seeds.
 - A group of $24B had no investigation in five years, one of $48B had two.
 - How much the whole group is worth after four years goes from $180B to $910B from seed to seed, mostly because of the AI race. So this measurement says little about the worth itself.
+
+## 0.69.0: bad times
+
+One crisis from a save, eight weeks after loading, without other decisions. "Keep" is the plan that costs nothing. Profit is the lowest average of four weeks; unpaid bills of the first day are in it.
+
+| Save | Crisis | Weeks | Profit a week | Cash, lowest | Worth, lowest | Cash after 55 to 60 weeks | Without crisis |
+|---|---|---|---|---|---|---|---|
+| $397B, 80% of the profit from AI | Standstill | 41 | $953M to $434M | $12.6B | $159B | $42.6B | $57.5B |
+| the same | Oil shock | 28 | to $676M | $13.5B | $296B | $53.9B | $57.5B |
+| the same | Bank crash | 34 | to $467M | $5.4B, with $7.6B locked away | $143B | $44.4B | $57.5B |
+| the same | AI bubble | 37 | to $369M | $12.5B | $128B | $43.4B | $57.5B |
+| the same | Empty streets | 32 | to $598M | $12.8B | $340B | $54.6B | $57.5B |
+| $59B, much AI | AI bubble | 58 | $254M to $124M | $2.8B | $43B | $9.6B | $14.5B |
+| $25B, no large lab | Standstill | 59 | $93M to $47M | $430M | $22B | $2.9B | $3.8B |
+| the same | Bank crash | 50 | to $56M | $196M, with $257M locked away | $23B | $3.1B | $3.8B |
+| $15B | Standstill | 49 | $54M to $28M | $176M | $8B | $2.0B | $2.9B |
+| the same | Empty streets | 39 | to $27M | $177M | $9B | $2.6B | $2.9B |
+
+The three plans in a standstill, two years after it started:
+
+| Save and run | Keep | Save money | Take their place |
+|---|---|---|---|
+| $25B, run 1: cash and worth | $5.8B, $39.5B | $6.2B, $38.5B | $5.4B, $39.4B |
+| $25B, run 2 | $6.4B, $40.8B | $6.4B, $39.0B | $6.1B, $41.5B |
+
+- Saving gives more cash while it is scarce, and a company that is worth a little less afterwards. Taking their place is the other way round. None of the three is always best.
+- In the first version profit fell by 40% and cash simply grew on. The bills of the first day, the money locked in a bank and a deeper fall for the AI lab make cash scarce for the first months.
+- Nobody was ruined in some thirty runs. A group with a lot of loans and almost no cash was not looked into.

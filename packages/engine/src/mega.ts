@@ -1,3 +1,4 @@
+import { hard } from "./crisisdata";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -234,10 +235,10 @@ export function runMega(s: GameState, say: Say): Pnl {
     if (!open.length) continue;
     const fresh = p.parts.reduce((x, q) => x + (q.opened !== undefined ? q.paid * clamp(0.45 + (0.55 * (s.week - q.opened)) / 26, 0.45, 1) : 0), 0) / Math.max(1, p.parts.reduce((x, q) => x + (q.opened !== undefined ? q.paid : 0), 0));
     let got = 0, cost = 0;
-    if (p.kind === "rail") { const w = railWeek(open) * FARES[p.fare ?? "normal"].week * (1 - (p.less ?? 0)), full = w / 0.42; got = full * fresh * (1 + 0.1 * gap) * clamp(rng.normal(1, 0.03), 0.88, 1.12); cost = full * 0.58 * (0.35 + 0.65 * fresh); }
+    if (p.kind === "rail") { const w = railWeek(open) * FARES[p.fare ?? "normal"].week * (1 - (p.less ?? 0)), full = w / 0.42; got = full * fresh * hard(s, "mega") * (1 + 0.1 * gap) * clamp(rng.normal(1, 0.03), 0.88, 1.12); cost = full * 0.58 * (0.35 + 0.65 * fresh); }
     if (p.kind === "isle") {
       const S = ISLE_STYLES[p.style ?? "port"], w = isleWeek(open, p.style ?? "port", p.city) * (1 - (p.less ?? 0)), full = w / 0.55, summer = Math.cos((((s.week % 52) - 28) / 52) * 2 * Math.PI);
-      got = full * fresh * (1 + 0.09 * gap * S.swing + (p.style === "beach" ? 0.16 * summer : 0)) * clamp(rng.normal(1, 0.025), 0.9, 1.1); cost = full * 0.45 * (0.35 + 0.65 * fresh);
+      got = full * fresh * hard(s, "mega") * (1 + 0.09 * gap * S.swing + (p.style === "beach" ? 0.16 * summer : 0)) * clamp(rng.normal(1, 0.025), 0.9, 1.1); cost = full * 0.45 * (0.35 + 0.65 * fresh);
     }
     if (p.kind === "space") cost = open.includes("rocket") ? 4.5e6 : 0.6e6;
     const S = money(got), C = money(cost), wear = Math.min(Math.round(p.parts.reduce((x, q) => x + (q.opened !== undefined ? q.paid : 0), 0) / 2600), p.paid - p.worn);

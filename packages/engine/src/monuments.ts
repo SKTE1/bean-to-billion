@@ -1,3 +1,4 @@
+import { hard } from "./crisisdata";
 import { perkPays } from "./aiperks";
 import { METERS_PER_UNIT, planFor, uv, type LandmarkId } from "@b2b/plan";
 import type { FeatureCtx, Say } from "./features";
@@ -227,7 +228,7 @@ const TOURIST_MEAN = 12.3 / 12;
 /** Visitors in a week: the season, the economy and what the one who runs it does. */
 export const monumentVisitors = (s: GameState, id: LandmarkId, week = s.week, o = concessionOf(s, id)): number => {
   const m = MONUMENTS[id];
-  return Math.round((m.visitors / 52) * (seasonFactor(CITIES[m.city], week, "tourists") / TOURIST_MEAN) * economyDemand(s, m.city, "tourists") * drawOf(o));
+  return Math.round((m.visitors / 52) * (seasonFactor(CITIES[m.city], week, "tourists") / TOURIST_MEAN) * economyDemand(s, m.city, "tourists") * hard(s, "sights") * drawOf(o));
 };
 /** High, low or middle season for its visitors. */
 export const monumentSeason = (city: CityId, week: number): "high" | "low" | "middle" => { const f = seasonFactor(CITIES[city], week, "tourists"); return f >= 1.15 ? "high" : f <= 0.85 ? "low" : "middle"; };

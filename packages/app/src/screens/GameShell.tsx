@@ -6,6 +6,8 @@ import { PlantsPlace } from "../places/PlantsPlace";
 import { Drill } from "../components/Drill";
 import { Countdown } from "../components/Countdown";
 import { Summons } from "../components/Summons";
+import { Crash } from "../components/Crash";
+import { WorldPlace } from "../places/WorldPlace";
 import { PoliticsPlace } from "../places/PoliticsPlace";
 import { MegaPlace } from "../places/MegaPlace";
 import { AirRoutePlace, NewRoutePlace } from "../places/AirRoute";
@@ -101,6 +103,7 @@ export function GameShell() {
       {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !face && !game.gameOver && <Moment />}
       <Hammer ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "airport"} />
       <Drill ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "block" && !auctionOpen(game)} />
+      <Crash ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Summons ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Countdown ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Duel ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
@@ -144,6 +147,7 @@ function PlaceView({ place }: { place: Place }) {
     case "exchange": return <ExchangePlace />;
     case "funds": return <FundsPlace />;
     case "law": return <LawPlace />;
+    case "world": return <WorldPlace />;
     case "politics": return <PoliticsPlace bloc={place.bloc} />;
     case "rivals": return <RivalsPlace />;
     case "dining": return <DiningPlace />;

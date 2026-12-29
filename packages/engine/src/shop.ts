@@ -1,3 +1,4 @@
+import { hard } from "./crisisdata";
 import { cents, mulRate, type Cents } from "./money";
 import type { Rng } from "./rng";
 import { CITIES, type CityDef } from "./data/cities";
@@ -197,13 +198,14 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const known = 1 + MARKETING_GUESTS * teamPower(state, "marketing", shop.city);
   const weekdayVisits: Record<SegmentId, number> = { students: 0, office: 0, tourists: 0, snobs: 0, families: 0 };
   const weekendVisits: Record<SegmentId, number> = { ...weekdayVisits };
+  const hardly = hard(state, "coffee");
   for (const s of SEGMENT_IDS) {
     const seg = SEGMENTS[s];
     const occasionsPerDay = passers * mix[s] * seg.occasionRate * culture * seasonFactor(city, state.week, s) * noise;
     const eu = Math.exp(segmentUtility(shop, q, district, s));
     // Your own other cafés on the same streets compete for the same customers.
     const share = eu / (eu + rivalWeight(state, district, s) + ownNeighbours);
-    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * known * economyDemand(state, shop.city, s) * energyGuests(state) * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
+    const perDay = occasionsPerDay * shop.awareness * share * hoursCoverage * demandMod * known * economyDemand(state, shop.city, s) * energyGuests(state) * hardly * modProduct(state, shop, `demand:${s}`) * lookDemand(shop, s, district.kind) * (state.research?.done.loyalty_app !== undefined && shop.ownerId === state.mainCompanyId ? 1.05 : 1);
     weekdayVisits[s] = perDay;
     weekendVisits[s] = perDay * tmpl.weekendFactor;
   }

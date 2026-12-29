@@ -2,6 +2,8 @@ import { airMoment } from "./airasks";
 import { energyMoment } from "./energyasks";
 import { megaMoment } from "./megaasks";
 import { BLOCS } from "./politics";
+import { CRISES } from "./crisisdata";
+import { crisisMoment } from "./crisisasks";
 import { hearingNow, probeMoment } from "./probe";
 import { stateMoment } from "./politicsasks";
 import { MEGA } from "./megadata";
@@ -46,7 +48,7 @@ export type InboxLink =
   | { kind: "bank" }
   | { kind: "startup"; startupId: string }
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
-  | { kind: "law" } | { kind: "politics" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string } | { kind: "mega"; project?: import("./megadata").MegaKind }
+  | { kind: "law" } | { kind: "politics" } | { kind: "world" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string } | { kind: "mega"; project?: import("./megadata").MegaKind }
   | { kind: "package"; packId: string }
   | { kind: "stores"; tab: "regions" } | { kind: "monument"; id: LandmarkId }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
@@ -120,6 +122,9 @@ export function inboxItems(s: GameState): InboxItem[] {
   if (G?.verdict?.fine) out.push({ id: `fine:${G.verdict.id}`, priority: "urgent", icon: "🏛️", title: `A fine from ${BLOCS[G.verdict.bloc].label}`, text: "Pay it now, in 52 weeks, or go to a judge.", link: gov });
   if (G?.order) out.push({ id: `order:${G.order.week}`, priority: "urgent", icon: "✂️", title: "A part of your company has to go", text: `${BLOCS[G.order.bloc].label} gives you ${Math.max(1, G.order.until - s.week)} more weeks to choose which part.`, link: gov });
   if (aq2) out.push({ id: `state:${G!.ask!.week}`, priority: "opportunity", icon: "🏛️", title: aq2.title, text: `${aq2.text} ${aq2.until - s.week <= 1 ? "Decide this week." : `Decide within ${aq2.until - s.week} weeks.`}`, link: gov });
+  const cq = crisisMoment(s), hm = s.crises?.rumour;
+  if (cq) out.push({ id: `crisis:${s.crises!.now!.ask!.week}`, priority: "urgent", icon: "🌍", title: cq.title, text: `${cq.text} ${cq.until - s.week <= 1 ? "Decide this week." : `Decide within ${cq.until - s.week} weeks.`}`, link: { kind: "world" } });
+  if (hm && s.crises!.dials[hm.kind] > 0.5) out.push({ id: `rumour:${hm.from}`, priority: "opportunity", icon: "👀", title: "Something hangs in the air", text: `It looks a bit like ${CRISES[hm.kind].name.replace(/^The /, "the ")}. It can also blow over.`, link: { kind: "world" } });
   const mm = megaMoment(s);
   if (mm) out.push({ id: `mega:${s.mega!.ask!.week}`, priority: "urgent", icon: MEGA[s.mega!.ask!.on].emoji, title: mm.title, text: `${mm.text} ${within(mm.until, s.mega!.boss?.name)}`, link: { kind: "mega", project: s.mega!.ask!.on } });
   for (const p of s.mega?.projects ?? []) if (inWork(p).some((q) => q.dry)) out.push({ id: `dry:${p.kind}`, priority: "urgent", icon: "🚧", title: "The builders went home", text: `There is no money for ${megaTitle(p)}. They come back as soon as there is.`, link: { kind: "mega", project: p.kind } });

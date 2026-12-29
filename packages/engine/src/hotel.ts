@@ -1,3 +1,4 @@
+import { calm, hard } from "./crisisdata";
 import { buildBankBlocked, buildPay, openSite } from "./buildPay";
 import { START_NEED, groupMoney, groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
@@ -355,7 +356,7 @@ export function hotelDemand(s: GameState, districtId: string, stars: HotelStars,
   const own = hotels(s).filter((h) => h.id !== exclude && !h.bought && h.city === d.city && (h.status === "open" || h.status === "building")).reduce((a, h) => a + h.rooms * (h.districtId === districtId ? 1 : 0.25), 0);
   const room = 900 * city.sizeFactor;
   const supply = 1 / (1 + own / room);
-  const score = clamp((leisure + business) * 1.25 * supply, 0.15, 1.5);
+  const score = clamp((leisure + business) * 1.25 * supply * hard(s, "hotels"), 0.15, 1.5);
   const label = score >= 1.05 ? "Very high" : score >= 0.8 ? "High" : score >= 0.55 ? "Medium" : "Low";
   const parts = [leisure > business ? "mostly visitors" : "mostly business travellers", season > 1.08 ? "high season now" : season < 0.92 ? "low season now" : "", own ? `you already have ${Math.round(own)} rooms nearby` : ""].filter(Boolean);
   return { score, label, business: business / Math.max(0.01, leisure + business), leisure: leisure / Math.max(0.01, leisure + business), why: parts.join("; "), rooms: Math.round(own) };
@@ -421,6 +422,8 @@ export function hotelWeek(s: GameState, h: Hotel, week: number, awareness: numbe
 
 /** What a design would earn once established: a year at today's demand, through the seasons. */
 export function hotelForecast(s: GameState, site: { city: CityId; districtId: string; landM2: number; landCost: Cents }, d: HotelDesign, bank = false) {
+  // A hotel stands for forty years: what it earns in the long run counts, not this winter.
+  s = calm(s);
   const c = hotelDesignCost(site.city, site.landM2, d);
   const h: Hotel = {
     id: "forecast", name: "", city: site.city, districtId: site.districtId, address: "", landM2: site.landM2, landCost: site.landCost, status: "open",

@@ -191,6 +191,8 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     // falls through
     case "bank": case "exchange": case "hub": case "law": return site(place.kind);
     case "politics": return site("law", hq);
+    // The whole world has no spot in town: its page shows a picture.
+    case "world": return null;
     case "listed": return site("exchange");
     case "startup": return site("hub");
     case "agency": case "land": return site("property");

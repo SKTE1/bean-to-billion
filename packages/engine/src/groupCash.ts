@@ -141,7 +141,7 @@ type Unpaid =
   | "foundEnergy" | "fixOil" | "fireEnergyBoss" | "stopDrill" | "sellBlock" | "restField" | "sellPlant"
   | "foundAir" | "sellPlanes" | "closeRoute" | "fireAirBoss" | "leaveAuction" | "setAirport" | "sellAirport" | "fixFuel"
   | "foundAi" | "foundDining" | "foundHotels" | "foundProperty" | "foundStores" | "foundSports" | "fireStoreBoss" | "fireChair" | "setCare" | "sellClub" | "sellPlayer" | "setClub" | "setSports" | "setApp" | "stopApp" | "fundAi" | "fundDining" | "fundHotels" | "fundProperty" | "fundSettings" | "goPublic" | "hire" | "hireChef" | "hireGm" | "hireHotelGm" | "hireManager" | "hireResearcher"
-  | "launchFund" | "pickPerk" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "closeShow" | "setAvatar" | "setLobby" | "askFavour" | "hearingSay" | "letGo" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
+  | "launchFund" | "pickPerk" | "leaveMonument" | "leaveShelf" | "mergeCompany" | "monumentCafe" | "offerCompany" | "moveHq" | "orderStock" | "partySeen" | "closeShow" | "setAvatar" | "setLobby" | "askFavour" | "hearingSay" | "letGo" | "crisisPlan" | "closeCrisis" | "spreadCash" | "payMonument" | "refinanceLoan" | "repayCredit" | "repayLoan" | "repayMortgage" | "repaySiteLoan" | "requestBoardItem"
   | "resolveEvent" | "restoreMonument" | "sellBuilding" | "sellChain" | "setChain" | "setLabel" | "dropService" | "closeRegion" | "setStorePlan" | "fireCeo" | "stopLabel" | "setStorePurse" | "sellPlantation" | "setAi" | "setBeanTier" | "setBoardAutoVote" | "setBoardSelf" | "setBuilding" | "setCmoBudget" | "setCounsel" | "setExecPolicy" | "setFollowTemplate" | "setFounderHours"
   | "setFranchise" | "setHotel" | "setHours" | "setInsurance" | "setListing" | "setMarketing" | "setMenuItem" | "setMonument" | "setPolicy" | "setPrice" | "setRestaurant" | "setStartupsAutoVote" | "setTemplate" | "startTraining" | "takeLoan"
   | "takeMortgage" | "tidyUp" | "tradeShares";
@@ -151,7 +151,7 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
   switch (d.type) {
     case "openShop": case "upgradeMachine": case "enterCity": case "hireGrowthOfficer": case "hireExecutive": case "rentOfficeFloor":
     case "investStartup": case "startResearch": case "buildRoastery": case "upgradeRoastery": case "buyPlantation": case "restyle": case "refitShop": case "answerCase": case "setTeam": case "bankPerk":
-    case "startFranchise": case "helpPartner": case "fillShelf": case "answerState": case "answerProbe": case "settleFine": return s.mainCompanyId;
+    case "startFranchise": case "helpPartner": case "fillShelf": case "answerState": case "answerCrisis": case "answerProbe": case "settleFine": return s.mainCompanyId;
     case "openRestaurant": return s.dining?.companyId;
     case "buyLand": case "develop": case "buyBuilding": case "buyPremises": case "renovate": return s.property?.companyId;
     case "buyHotel": case "buyHotelLand": case "buildHotel": case "addFacility": return s.hotelGroup?.companyId;

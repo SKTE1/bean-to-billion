@@ -10,7 +10,7 @@ import type { GameState } from "./types";
  * The trophy room: what you won, bought and lived through, on shelves at the head office.
  * Most of it can be read from the game itself; what is gone the next week is written down here when it happens.
  */
-export type TrophyKind = "cup" | "cover" | "verdict" | "exit" | "bell" | "ribbon" | "model" | "year" | "rival" | "monument" | "worth" | "rich";
+export type TrophyKind = "cup" | "cover" | "verdict" | "exit" | "bell" | "ribbon" | "model" | "year" | "rival" | "monument" | "worth" | "rich" | "crisis";
 export interface Trophy {
   kind: TrophyKind; week: number; head: string; sub: string;
   /** A cup: the club, its colour and its sport. */ club?: string; color?: string; sport?: SportId; /** The cup between the best clubs of all. */ big?: boolean;

@@ -23,7 +23,7 @@ export function Cup({ t, size = 64 }: { t?: Trophy; size?: number }) {
 }
 const KIND: Partial<Record<Trophy["kind"], { icon: string; tone: string }>> = {
   verdict: { icon: "gavel", tone: "caramel" }, exit: { icon: "handshake", tone: "green" }, bell: { icon: "bell", tone: "gold" }, ribbon: { icon: "scissors", tone: "rose" }, model: { icon: "ai", tone: "violet" }, year: { icon: "check", tone: "teal" },
-  rival: { icon: "swords", tone: "accent" }, monument: { icon: "monument", tone: "caramel" }, worth: { icon: "medal", tone: "gold" }, rich: { icon: "crown", tone: "gold" },
+  rival: { icon: "swords", tone: "accent" }, monument: { icon: "monument", tone: "caramel" }, worth: { icon: "medal", tone: "gold" }, rich: { icon: "crown", tone: "gold" }, crisis: { icon: "world", tone: "blue" },
 };
 /** Shelves with so many things next to each other, and one more tap for the rest. */
 function Shelves({ list, first, children }: { list: ReactNode[]; first: number; children?: ReactNode }) {

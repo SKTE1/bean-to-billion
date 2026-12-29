@@ -1,3 +1,4 @@
+import { calm, cheap } from "./crisisdata";
 import { contestBlocked } from "./contest";
 import { Rng } from "./rng";
 import { cents, type Cents } from "./money";
@@ -61,12 +62,12 @@ function yearOf(s: GameState, h: Hotel) {
 
 /** What a hotel for sale earns a week as it runs today, and once your people have run it for a while (with what its guests miss, if that pays). */
 export function hotelListingForecast(s: GameState, l: HotelListing) {
-  const tax = CITIES[l.city].corporateTax, net = (h: Hotel) => { const y = yearOf(s, h); return { ...y, profitWeek: Math.round((y.gopYear - Math.max(0, y.gopYear) * tax) / 52) }; };
+  const tax = CITIES[l.city].corporateTax, net = (h: Hotel, when = calm(s)) => { const y = yearOf(when, h); return { ...y, profitWeek: Math.round((y.gopYear - Math.max(0, y.gopYear) * tax) / 52) }; };
   const good = (extra: FacilityId[]) => net({ ...asHotel(l, extra), rating: Math.max(l.rating, 4.3), awareness: Math.max(l.awareness, 0.78) });
   let lacks = STARS[l.stars].expects.filter((f) => !l.facilities.includes(f)), later = good(lacks);
   if (lacks.length) { const plain = good([]); if (plain.profitWeek >= later.profitWeek) { lacks = []; later = plain; } }
   const fix = lacks.reduce((a, f) => a + cents((FACILITIES[f].dollars + FACILITIES[f].perRoom * l.rooms) * CITIES[l.city].constructionIndex * 1.15), 0);
-  return { today: net(asHotel(l)), later, lacks, fix, total: l.price + Math.round(l.price * HOTEL_TRANSFER_TAX) };
+  return { today: net(asHotel(l), s), later, lacks, fix, total: l.price + Math.round(l.price * HOTEL_TRANSFER_TAX) };
 }
 
 const HOTEL_NAMES = ["Grand", "Royal", "Bellevue", "Continental", "Astoria", "Victoria", "Imperial", "Riviera", "Panorama", "Miramar", "Regent", "Savannah", "Aurora", "Majestic", "Orient", "Plaza", "Belvedere", "Central", "Excelsior", "Metropole", "Park", "Terminus", "Windsor", "Esplanade", "Ambassador", "Lakeside", "Montrose", "Cardinal", "Atlantic", "Garden", "Harmony", "Beacon"];
@@ -89,7 +90,7 @@ export function makeHotelListing(s: GameState, city: CityId, rng: Rng, level = 0
     landM2, stars, floors, rooms: c.rooms, suitePct, facilities, rating: Math.round(clamp(rng.normal(3.9, 0.3), 3.2, 4.6) * 10) / 10, awareness: Math.round(rng.range(0.5, 0.8) * 100) / 100, age: rng.int(4, 45), price: c.total, weeksLeft: rng.int(5, 10),
   };
   // Buyers pay for what it earns; never more than a good third above a new one, as this one is open tomorrow.
-  l.price = Math.round(clamp(yearOf(s, asHotel(l)).gopYear * rng.range(6, 7.4), c.total * 0.35, c.total * 1.35) / 1e7) * 1e7;
+  l.price = Math.round((clamp(yearOf(calm(s), asHotel(l)).gopYear * rng.range(6, 7.4), c.total * 0.35, c.total * 1.35) * cheap(s, "hotels")) / 1e7) * 1e7;
   return l;
 }
 
@@ -194,5 +195,5 @@ export function tickBrokers(s: GameState, say: Say): void {
       fill(B.hotels.filter((l) => l.city === city && !l.pack).length, want.hotels, () => B.hotels.push(makeHotelListing(s, city, rng, B.level)));
     }
   }
-  if (!B.packages.length && s.week - B.last >= PACK_PAUSE && rng.chance(want.packages)) makePackage(s, rng, say);
+  if (!B.packages.length && s.week - B.last >= (s.crises?.now ? 3 : PACK_PAUSE) && rng.chance(want.packages)) makePackage(s, rng, say);
 }

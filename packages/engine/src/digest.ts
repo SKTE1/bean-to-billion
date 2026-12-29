@@ -13,6 +13,7 @@ import { airMoment } from "./airasks";
 import { energyMoment } from "./energyasks";
 import { megaMoment } from "./megaasks";
 import { BLOCS } from "./politics";
+import { crisisMoment } from "./crisisasks";
 import { probeMoment, theirName } from "./probe";
 import { stateMoment } from "./politicsasks";
 import { MEGA } from "./megadata";
@@ -70,7 +71,7 @@ export type DigestLink =
   | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "label"; labelId: string } | { kind: "club"; clubId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
   | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" | "air" | "energy" }
-  | { kind: "mega"; project?: import("./megadata").MegaKind } | { kind: "politics" }
+  | { kind: "mega"; project?: import("./megadata").MegaKind } | { kind: "politics" } | { kind: "world" }
   | { kind: "block"; id: string } | { kind: "plants"; city: CityId }
   | { kind: "airport"; city: CityId }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
@@ -358,6 +359,8 @@ function agendaOf(s: GameState): AgendaItem[] {
     for (const [city, v] of Object.entries(E.votes) as [CityId, { until: number; yes?: true; again?: number }][]) if (v.until > w && !v.yes) add(v.until, "vote", `${CITIES[city].name} votes about a nuclear plant`, "Yes or no", { link: { kind: "plants", city } });
     if (E.fixed) add(E.fixed.until, "oil", "Your agreed oil price ends", "From then on you get the price of the day.", { link: { kind: "energy" } });
   }
+  const cq = crisisMoment(s);
+  if (cq) add(cq.until, cq.icon, cq.title, "Last week to decide", { needsYou: true, link: { kind: "world" } });
   const G = s.politics, gov = { kind: "politics" as const };
   if (G) {
     const P = G.probe, x = probeMoment(s), q = stateMoment(s), where = P && BLOCS[P.bloc].label;

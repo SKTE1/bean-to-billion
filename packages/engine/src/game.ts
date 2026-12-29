@@ -1,3 +1,4 @@
+import { STUCK_LINE } from "./crisisdata";
 import { copyState } from "./copy";
 import { applyApp } from "./aiapp";
 import { answerDeal } from "./aiwork";
@@ -1333,13 +1334,15 @@ function cashBridge(prev: Pick<GameState, "entities" | "mainCompanyId">, compani
   }
   // What was sold leaves the books with its wear, and for less than it was worth there: neither is money.
   const worn = notes.reduce((t, n) => t + (n.worn ?? 0), 0), loss = notes.reduce((t, n) => t + (n.loss ?? 0), 0);
+  const stuck = notes.reduce((t, n) => t + (n.line === STUCK_LINE ? n.amount : 0), 0);
   const lines: ReportLine[] = [
     { label: "Result this week", amount: profit },
     { label: "Depreciation (costs no cash)", amount: worn - d("accum_depreciation") },
     { label: vat >= 0 ? "Sales tax still to pay" : "Sales tax paid to the tax office", amount: vat },
     { label: "Stock bought vs stock used", amount: -d("inventory") },
     { label: companies.some((e) => e.sector === "mega") ? "Buildings and big projects" : companies.some((e) => e.sector === "air" || e.sector === "energy") ? "Buildings, planes and plants" : "Buildings you build or buy", amount: direct - builders - moved(builds, "fixed_assets") - worn - loss },
-    { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") },
+    { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") - stuck },
+    { label: STUCK_LINE, amount: stuck },
     { label: "Shares and startups", amount: -d("investments") - moved(companies.slice(1), "equity_capital") },
     { label: "Your own shares", amount: companies[0]?.id === prev.mainCompanyId ? -moved(companies.slice(0, 1), "equity_capital") : 0 },
     { label: "Loans and credit line", amount: builders - direct - d("loans", "credit_line") },

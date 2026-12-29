@@ -245,5 +245,6 @@ export const EMOJI: Record<string, IconName> = {
   "🔌": "plug", "🪑": "chair", "🖌": "brush", "🎨": "palette", "🫘": "beans", "🔐": "safe", "🪙": "coins", "💳": "card", "👑": "crown", "🏅": "medal", "⏳": "hourglass", "⏸": "pause", "👁": "eye", "🔗": "link", "📱": "phone", "💻": "laptop", "🧠": "chip", "🛏": "bed", "🧳": "suitcase",
   "🛋": "sofa", "🚪": "door", "🛗": "lift", "🏠": "home", "🚚": "truck", "🅿": "car", "🛵": "scooter", "🚢": "ship", "⚓": "anchor", "🗑": "trash", "🏁": "flag", "🛒": "cart", "🙂": "smile", "🙁": "frown", "😟": "frown", "😇": "halo", "👍": "thumb_up", "👎": "thumb_down",
   "🔭": "telescope", "🛰": "satellite", "📡": "antenna", "🏋": "gym", "💆": "spa", "🏊": "pool", "🎬": "film", "🎤": "mic", "🎩": "hat", "📏": "ruler", "✂": "scissors", "🏮": "lantern", "🔷": "diamond", "💊": "pill",
+  "🥶": "snow", "🛢": "oil", "🌤": "sun", "👀": "eye", "🫧": "burst", "📕": "book", "📸": "camera", "🛥": "ship", "⛽": "oil", "👩‍⚕": "health", "🧑‍🏫": "cap", "🎥": "film", "📬": "mail", "😄": "smile", "🥂": "wine", "💵": "money", "🧻": "scroll", "🎂": "cake", "🍮": "cake", "🍲": "bowl", "🥣": "bowl",
   "🍜": "bowl", "🍛": "bowl", "🥘": "bowl", "🍝": "bowl", "🥗": "salad", "🥖": "bread", "🍷": "wine", "🍸": "wine", "🧃": "juice", "🥩": "steak",
 };
