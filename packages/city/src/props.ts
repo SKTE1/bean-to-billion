@@ -1,6 +1,7 @@
-import type { Prop } from "@b2b/plan";
+import { Rand, type Prop } from "@b2b/plan";
 import { parasol } from "./buildings";
 import { darken, lighten, mix, type MeshBuilder, type Rgb } from "./mesh";
+import { quarterProp } from "./quarter";
 import type { CityStyle } from "./styles";
 
 /** A soft clump of leaves: darker below, lighter on top. */
@@ -18,6 +19,7 @@ export function prop(b: MeshBuilder, p: Prop, st: CityStyle, y = 0.07): void {
   if (p.rot) b.turn(p.rot);
   if (own) { own(b, p); b.pop(); return; }
   switch (p.kind) {
+    case "playground": case "stalls": quarterProp(b, p, st, new Rand(Math.floor(r * 2 ** 30))); break;
     case "tree": {
       const h = 0.62 * s, c = st.leaves.tree;
       b.paint("#8a6446", "plain").cyl(0, 0, 0, 0.045 * s, h * 0.7, { seg: 5, cap: false });

@@ -123,12 +123,12 @@ export class CityRenderer {
     this.clear();
     this.plan = plan;
     const st = STYLES[plan.city];
-    this.look(); const m0 = plan.bounds; this.u.uBounds.value.set(m0.u, m0.v, m0.w / 2, m0.h / 2);
+    this.look(); const m0 = plan.bounds; this.u.uBounds.value.set(m0.u, m0.v, m0.w / 2, m0.h / 2); this.u.uSoft.value.set(...plan.soft);
     const gm = groundMap(plan);
     this.u.uGround.value.dispose(); this.u.uGround.value = gm.texture; this.u.uGroundRect.value.copy(gm.rect);
     this.sea.visible = plan.hasWater;
     this.sea.geometry.dispose(); this.sea.geometry = new PlaneGeometry(m0.w + 14, m0.h + 14).rotateX(-Math.PI / 2).rotateY(Math.PI / 4).translate(...at3(m0));
-    this.view.setBounds(m0);
+    this.view.setBounds(plan.roam);
     const s = at ?? { u: uv(plan.start[0], plan.start[1])[0], v: uv(plan.start[0], plan.start[1])[1] };
     this.view.moveTo(s.u, s.v, s.zoom ?? 1);
     const nu = Math.ceil((m0.w + 6) / TILE_U), nv = Math.ceil((m0.h + 6) / TILE_V), lw = (m0.w + 6) / nu, lh = (m0.h + 6) / nv, tu = m0.u - m0.w / 2 - 3, tv = m0.v - m0.h / 2 - 3;

@@ -23,6 +23,8 @@ export interface CityUniforms {
   uHaze: { value: Color };
   /** Middle and half size of the map, along the screen axes. */
   uBounds: { value: Vector4 };
+  /** How long before the upper and the lower edge it begins to fade. */
+  uSoft: { value: Vector2 };
 }
 
 export function blankGround(): DataTexture {
@@ -37,18 +39,18 @@ export function makeUniforms(): CityUniforms {
     uAlbedo: { value: albedo }, uMask: { value: mask }, uGround: { value: blankGround() }, uGroundRect: { value: new Vector4(0, 0, 0, 0) },
     uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new Color("#cfe6f2") },
     uDeep: { value: new Color("#2f86a6") }, uShallow: { value: new Color("#7fd0cf") }, uFoam: { value: new Color("#ffffff") },
-    uHaze: { value: new Color("#cfe6f2") }, uBounds: { value: new Vector4(0, 0, 1e4, 1e4) },
+    uHaze: { value: new Color("#cfe6f2") }, uBounds: { value: new Vector4(0, 0, 1e4, 1e4) }, uSoft: { value: new Vector2(1.5, 1.5) },
   };
 }
 
 const PARS = /* glsl */ `
-uniform sampler2D uGround; uniform vec4 uGroundRect; uniform float uNight; uniform float uTime; uniform vec3 uSky; uniform vec3 uHaze; uniform vec4 uBounds;
+uniform sampler2D uGround; uniform vec4 uGroundRect; uniform float uNight; uniform float uTime; uniform vec3 uSky; uniform vec3 uHaze; uniform vec4 uBounds; uniform vec2 uSoft;
 varying vec3 vWPos;
 vec4 groundInfo(vec2 p) { return texture2D(uGround, (vec2(p.x - p.y, p.x + p.y) * 0.70710678 - uGroundRect.xy) * uGroundRect.zw); }
 float shoreAt(vec4 g) { return (g.b - 0.5) * ${(SHORE_RANGE * 2).toFixed(1)}; }
 vec3 hazed(vec3 c, vec3 w) {
-  vec2 q = abs(vec2(w.x - w.z, w.x + w.z) * 0.70710678 - uBounds.xy) - uBounds.zw;
-  return mix(c, uHaze, smoothstep(-1.5, 3.0, max(q.x, q.y)));
+  vec2 p = vec2(w.x - w.z, w.x + w.z) * 0.70710678 - uBounds.xy, q = abs(p) - uBounds.zw;
+  return mix(c, uHaze, max(smoothstep(-1.5, 3.0, q.x), smoothstep(p.y < 0.0 ? -uSoft.x : -uSoft.y, 3.0, q.y)));
 }
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 `;

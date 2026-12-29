@@ -1,6 +1,7 @@
 import { ENERGY_FIELD } from "@b2b/plan";
 import { darken, lighten, mix, type MeshBuilder } from "../mesh";
 import { IRON, bit, deck, flag, lamp, lit, sign, slab, tree } from "./kit";
+import { desert, meadow } from "./meadow";
 import type { ModelFn } from "./types";
 import { crane, digger, fence, heap } from "./works";
 
@@ -66,8 +67,10 @@ function pylon(b: MeshBuilder, x: number, z: number, h = 1.7): void {
 /** The power field outside the city: at first only wires and grass, later what you build on it. */
 export const energy: ModelFn = (b, c) => {
   const l = readEnergy(c.look), st = c.style, own = c.accent ?? "#7d8a99", grass = mix(st.ground.lawn, st.ground.grass, 0.55), p = Math.min(0.99, Math.max(0.02, c.progress ?? 0.5));
-  deck(b, 0, 0.03, 0, W, D, grass, "grass");
-  deck(b, 1.6, 0.036, 0, 0.5, D - 0.6, "#d3c8ae", "gravel"); deck(b, -2.6, 0.035, -0.35, 8.2, 0.42, "#d3c8ae", "gravel"); deck(b, 4.2, 0.035, 3.35, 5.2, 0.42, "#d3c8ae", "gravel");
+  // Nothing built yet: farmland, and the wires that run past it.
+  const bare = !l.sun && !l.wind && !l.atom && !l.soon.sun && !l.soon.wind && !l.soon.atom;
+  if (bare) { b.push().move(0, 0, -1); meadow(b, c, W, D - 2); b.pop(); } else {
+    deck(b, 1.6, 0.036, 0, 0.5, D - 0.6, "#d3c8ae", "gravel"); deck(b, -2.6, 0.035, -0.35, 8.2, 0.42, "#d3c8ae", "gravel"); deck(b, 4.2, 0.035, 3.35, 5.2, 0.42, "#d3c8ae", "gravel"); }
   const put = (at: readonly [number, number][], n: number, soon: number, w: number, d: number, f: ModelFn) => at.slice(0, n + soon).forEach(([x, z], i) => {
     b.push().move(x, 0, z); const seed = (c.seed * 7.31 + i * 0.37) % 1;
     f(b, { ...c, w, d, seed, progress: i < n ? undefined : p });
@@ -80,8 +83,9 @@ export const energy: ModelFn = (b, c) => {
   for (let i = 0; i < 4; i++) pylon(b, -6 + i * 3.4, D / 2 - 0.45 + 0.05); b.detail("near"); b.paint("#5b6570"); for (let i = 0; i < 3; i++) for (const k of [-0.42, 0.42]) { const x = -6 + i * 3.4, z = D / 2 - 0.4 + k * 0.6; b.tube([[x, 1.24, z], [x + 1.7, 1.02, z], [x + 3.4, 1.24, z]], 0.008, 3); } b.detail("auto");
   if (l.own) { sign(b, "bean", hx, 0.95, hz + 0.44, 0.4, own); flag(b, hx + 1.05, 0.03, hz + 0.4, 1.2, own); }
   for (const x of [2.1, 3.1, 6.4]) lamp(b, x, 0.03, 3.75, 0.45);
-  // Nothing built yet: some trees and the tracks of a tractor.
+  if (bare) return;
+  // Where nothing stands yet: some trees and the tracks of a tractor.
   if (!l.atom && !l.soon.atom) for (const [x, z] of [[3.1, -4.3], [5.6, -3.4], [6.1, -0.8], [3.4, 0.7], [5.2, 1.6]] as const) tree(b, c, x, z, 0.8);
   if (!l.wind && !l.soon.wind) for (const [x, z] of [[-5.9, -4.6], [-3.6, -4.1], [-0.4, -4.7]] as const) tree(b, c, x, z, 0.75);
-  if (!l.sun && !l.soon.sun) for (let i = 0; i < 6; i++) deck(b, -3.2, 0.033, 0.75 + i * 0.62, 6.6, 0.24, i % 2 ? lighten(grass, 0.08) : darken(grass, 0.05), "grass");
+  if (!l.sun && !l.soon.sun && !desert(c)) for (let i = 0; i < 6; i++) deck(b, -3.2, 0.033, 0.75 + i * 0.62, 6.6, 0.24, i % 2 ? lighten(grass, 0.08) : darken(grass, 0.05), "grass");
 };
