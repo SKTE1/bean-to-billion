@@ -249,7 +249,8 @@ export function districtSpots(plan: CityPlan): { kind: PlanDistrict; x: number; 
       const near = lots.filter((b) => Math.hypot(best.x - b.x, best.z - b.z) < 9);
       const x = near.reduce((a, b) => a + b.x, 0) / near.length, z = near.reduce((a, b) => a + b.z, 0) / near.length;
       out.push({ kind, x, z });
-      lots = lots.filter((b) => Math.hypot(x - b.x, z - b.z) > 30);
+      // So far that both names are never read at once on a phone.
+      lots = lots.filter((b) => Math.hypot(x - b.x, z - b.z) > 55);
     }
   }
   return out;
