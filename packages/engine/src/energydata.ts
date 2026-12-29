@@ -6,6 +6,8 @@ import type { CityId, GameState } from "./types";
 
 /** Dollars for a barrel in quiet times. `s.oil.price` is 1 then; with the shocks it is a little more over the years. */
 export const BARREL = 62, OVER_YEARS = 1.2;
+/** What people call the usual price, for oil and for what planes burn: half of all weeks are cheaper, half are dearer. */
+export const USUAL_OIL = 1.12;
 export interface OilState { price: number; past: number[]; /** A shock holds the price up (or down) here until that week. */ held?: { at: number; until: number } }
 export const oilPrice = (s: Pick<GameState, "oil">): number => s.oil?.price ?? 1;
 export const perBarrel = (s: Pick<GameState, "oil">): number => Math.round(oilPrice(s) * BARREL);

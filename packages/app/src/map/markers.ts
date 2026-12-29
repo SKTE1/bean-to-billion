@@ -101,9 +101,11 @@ export const groupWidth = (plate: number, n: number) => plate + 10 + String(n).l
 export const FAR = 0.8;
 /** With only a few places of your own there is room for their signs from afar as well. */
 const FEW = 4;
+/** From here on everything on the map can carry its text. Further out it is all names of the fixed buildings or none: a few signs with a name among others without one look like a mistake. */
+export const NAMES = 1.12;
 /** From which zoom a kind shows at all, with its icon, and with its text. Choosing it in the filter shows it at any zoom. */
 const FROM: Record<PinKind, readonly [number, number, number]> = {
-  mine: [0, 0, 1.12], site: [0, 0, 0], sight: [0, 0, 1.12], rent: [FAR, FAR, 1.3], buy: [FAR, FAR, 1.3], land: [FAR, FAR, 1.3], rival: [FAR, FAR, 1.9],
+  mine: [0, 0, NAMES], site: [0, 0, 0], sight: [0, 0, NAMES], rent: [FAR, FAR, 1.3], buy: [FAR, FAR, 1.3], land: [FAR, FAR, 1.3], rival: [FAR, FAR, 1.9],
 };
 /** Places of one family closer than this (pixels) become one group: few markers when far out. */
 const reach = (z: number) => (z < 0.58 ? 74 : z < 0.8 ? 54 : 0);
@@ -186,16 +188,20 @@ export function arrange(marks: readonly Mark[], step: number, filter: Filter, me
     }
     // The texts, wherever they fit next to their icon.
     // From afar they point to the middle of the town, away from the edge of the screen.
-    for (const { s, m, box: b, red } of tall) {
+    const name = ({ s, m, box: b, red }: (typeof tall)[number]): boolean => {
       const w = measure(m.pin);
       for (const side of far && m.x > middle ? (["left", "right"] as const) : (["right", "left"] as const)) {
         const t: Box = side === "right" ? { ...b, x1: b.x1 + w } : { ...b, x0: b.x0 - w };
         if (!free(t) || red && !free(badgeOn(t))) continue;
         s.form = "full"; s.side = side; boxes[boxes.indexOf(b)] = t;
         if (red) boxes[boxes.indexOf(red)] = badgeOn(t);
-        break;
+        return true;
       }
-    }
+      return false;
+    };
+    const fixed = z < NAMES - 1e-6 ? tall.filter((t) => t.m.pin.kind === "site") : [], before = [...boxes];
+    if (!fixed.every(name)) { boxes.splice(0, boxes.length, ...before); for (const { s } of fixed) { s.form = "plate"; s.side = "right"; } }
+    for (const t of tall) if (!fixed.includes(t)) name(t);
     // Then the names of the districts look for a quiet spot near their middle.
     const names: District[] = [];
     if (z < DISTRICT_ZOOM) for (const d of districts) {

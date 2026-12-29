@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  BARREL, CARES, CITIES, CITY_POWER, ENERGY_FIRMS, ENERGY_MIN_VALUE, GROUNDS, PLAIN_IMAGE, PLANTS, PLANT_IDS, START_NEED, bidsFor, blockName, campus, energyBlocked, energyBosses, energyCo, energyGuests, energyMoment, energyRank, energyValue, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, oilPrice, onSale, placeOf, plantIdeas, plantPlan, plantsIn, runs, valuation, voteOdds,
+  BARREL, USUAL_OIL, CARES, CITIES, CITY_POWER, ENERGY_FIRMS, ENERGY_MIN_VALUE, GROUNDS, PLAIN_IMAGE, PLANTS, PLANT_IDS, START_NEED, bidsFor, blockName, campus, energyBlocked, energyBosses, energyCo, energyGuests, energyMoment, energyRank, energyValue, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, oilPrice, onSale, placeOf, plantIdeas, plantPlan, plantsIn, runs, valuation, voteOdds,
   type Block, type CityId, type EnergyState, type GameState, type OilCare,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -21,7 +21,7 @@ import "../css/energy.css";
 export type EnergyTab = "oil" | "power" | "company";
 export const barrel = (s: GameState) => `$${Math.round(oilPrice(s) * BARREL)}`;
 /** What oil costs, next to an ordinary year. */
-export function oilWord(s: GameState): [text: string, tone: string] { const x = oilPrice(s); return x > 1.7 ? ["Very dear", "pos"] : x > 1.28 ? ["Dear", "pos"] : x > 0.95 ? ["Usual", ""] : x > 0.72 ? ["Cheap", "warn-text"] : ["Very cheap", "neg"]; }
+export function oilWord(s: GameState): [text: string, tone: string] { const x = oilPrice(s) / USUAL_OIL; return x > 1.5 ? ["Very dear", "pos"] : x > 1.12 ? ["Dear", "pos"] : x > 0.88 ? ["Usual", ""] : x > 0.65 ? ["Cheap", "warn-text"] : ["Very cheap", "neg"]; }
 const imageWord = (x: number): [string, string] => (x > 0.75 ? ["Loved", "pos"] : x > 0.62 ? ["Liked", "pos"] : x > 0.48 ? ["Nobody minds", ""] : x > 0.3 ? ["Not liked", "warn-text"] : ["Hated", "neg"]);
 
 /** Your energy company: where you drill, what makes power, and who runs it. */
@@ -75,7 +75,7 @@ function PriceCard({ a }: { a: EnergyState }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), past = (game.oil?.past ?? []).slice(-104), [w, t] = oilWord(game), fixed = a.fixed && a.fixed.until > game.week ? a.fixed : undefined, f = oilFix(game), pumps = a.blocks.some((b) => b.state === "pumping");
   return (
     <div className="card"><Head icon="price" tone="rose" end={<b className={t}>{w}</b>}>A barrel of oil</Head>
-      <div className="en-price"><strong>{barrel(game)}</strong><small className="muted">usual is about ${Math.round(BARREL * 1.15)}</small></div>
+      <div className="en-price"><strong>{barrel(game)}</strong><small className="muted">usual is about ${Math.round(BARREL * USUAL_OIL)}{game.air ? ", also for your planes" : ""}</small></div>
       {past.length > 8 && <LineChart height={112} series={[{ name: "Price of a barrel", color: "var(--rose)", points: past.map((v, i) => [i - past.length + 1, v * BARREL] as const) }]} format={(v) => `$${Math.round(v)}`} label={(x) => (x === 0 ? "now" : `${-x} weeks ago`)} from={20} />}
       {fixed ? <p className="small">You get ${Math.round(oilNow(game) * BARREL)} a barrel for {plural(fixed.until - game.week, "more week")}, whatever happens.</p>
         : pumps ? <><p className="small muted">A buyer pays the same price for a year. {f < oilPrice(game) ? "It is lower than today: they don't believe it stays this dear." : "It is higher than today: they think it gets dearer."}</p><button className="btn" onClick={() => act({ type: "fixOil" })}>Agree on ${Math.round(f * BARREL)} for a year</button></>

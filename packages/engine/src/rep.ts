@@ -110,7 +110,7 @@ export type RepBuys = "none" | "best" | "all";
 export interface RepBuy { week: number; startupId: string; name: string; /** Part of the company. */ part: number; cost: Cents }
 /** The most of your balance that may go into startups in four weeks. */
 export const REP_SHARES = [0.05, 0.1, 0.2] as const;
-const REP_WEEKS = 4, LEAST: Cents = 25_000_00;
+const REP_WEEKS = 4;
 
 /** Your order for the representative: nothing as long as nobody sits in the chair. */
 export const repBuying = (s: GameState): RepBuys => (s.executives?.rep ? s.execPolicy?.repBuys ?? "none" : "none");
@@ -139,7 +139,8 @@ export function repInvests(s: GameState, say: (t: string, tone: NewsItem["tone"]
   let room = repRoom(s);
   for (const { st } of list) for (const pct of packagesLeft(st).sort((a, b) => b - a)) {
     const cost = packageNow(st.round!, pct), before = stakeIn(st, s.holdingId);
-    if (cost < LEAST || cost > room || !managersPay(s, main, cost)) continue;
+    // However small: what they leave behind stays in the hub for weeks, and you would have to buy it yourself.
+    if (cost <= 0 || cost > room || !managersPay(s, main, cost)) continue;
     if (investInStartup(s, st.id, { kind: "package", pct }, () => {})) continue;
     room -= cost;
     const part = stakeIn(st, s.holdingId) - before, same = s.hub.repBuys?.find((x) => x.week === s.week && x.startupId === st.id);

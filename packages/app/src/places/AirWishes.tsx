@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AIR_STYLES, CITIES, airPlan, buildWeeks, fuelNow, groupMoney, kmBetween, routeName, usualFare, type AirState, type PlaneWish } from "@b2b/engine";
+import { USUAL_OIL, AIR_STYLES, CITIES, airPlan, buildWeeks, fuelNow, groupMoney, kmBetween, routeName, usualFare, type AirState, type PlaneWish } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import { Ends, paidBack, planeCount } from "./AirPlace";
@@ -21,7 +21,7 @@ export function AirWishes({ a }: { a: AirState }) {
   }, [plan, money]);
   const on = (x: PlaneWish) => flips[x.route.id] ?? start.has(x.route.id), chosen = plan.planes.filter(on), cost = sum(chosen, (x) => x.cost), n = sum(chosen, (x) => x.n);
   const shown = all ? plan.planes : plan.planes.slice(0, FEW), full = plan.planes.length + plan.enough.length + plan.coming.length + plan.packed.length, short = cost - money;
-  const wait = chosen.length ? Math.min(...chosen.map((x) => buildWeeks(game, x.route.plane, 1)[0])) : 0, dear = Math.abs(fuelNow(game) - 1) > 0.1;
+  const wait = chosen.length ? Math.min(...chosen.map((x) => buildWeeks(game, x.route.plane, 1)[0])) : 0, dear = Math.abs(fuelNow(game) / USUAL_OIL - 1) > 0.1;
   const enough = plan.enough.length, rooms = [...new Set(plan.packed.map((x) => CITIES[x.city].name))];
   const rest = [
     plan.coming.length > 0 && `${plural(plan.coming.length, "full route")} ${plan.coming.length === 1 ? "waits" : "wait"} for planes that are being built.`,

@@ -135,6 +135,16 @@ describe("markers", () => {
     expect(law.find((s) => s.key === "site:law")!.form).toBe("full"); expect(law.some((s) => s.key === "site:bank" || s.key === "r")).toBe(false);
     expect(law.filter((s) => s.key.startsWith("c")).every((s) => s.form === "dot")).toBe(true);
   });
+  it("from afar name all fixed buildings or none, so no icon looks forgotten", () => {
+    const row = (gap: number) => (["bank", "law", "hub", "roastery"] as const).map((id, i) => mark(`site:${id}`, "site", i * gap, 0, { at: { site: id } }));
+    const forms = (marks: Mark[], z: number) => new Set(at(marks, z).shown.map((s) => s.form));
+    expect(forms(row(600), 0.45)).toEqual(new Set(["full"]));
+    // Three close together leave no room for one name: then nobody has one, also not the last one that stands apart.
+    const tight = [...row(130).slice(0, 3), mark("site:roastery", "site", 1500, 0, { at: { site: "roastery" } })];
+    for (const z of [0.45, 0.6, 1]) expect(forms(tight, z).size, `${z}`).toBe(1);
+    expect(forms(tight, 0.45)).toEqual(new Set(["plate"]));
+    for (let step = -6; step <= 0; step++) { const c = crowd(), f = new Set(arrange(c, step, "all", wide).shown.filter((s) => c.find((m) => m.pin.key === s.key)!.pin.kind === "site").map((s) => s.form)); expect(f.size).toBeLessThanOrEqual(1); }
+  });
   it("do not flicker at the border of two steps", () => {
     const z = zoomOf(1), s = stepOf(z * 1.001);
     expect(stepOf(z * 0.995, s)).toBe(s); expect(stepOf(z * 0.9, s)).toBe(s - 1);

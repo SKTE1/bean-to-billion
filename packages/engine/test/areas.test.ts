@@ -47,6 +47,15 @@ describe("a bank for every country", () => {
     expect(Math.abs(all - valuation(s).equity)).toBeLessThan(1_000);
   });
 
+  it("what stands nowhere counts at the head office, wherever the company was founded", () => {
+    const at = (city: "lisbon" | "new_york") => {
+      const s = applyInstant(rich(), [{ type: "foundAi", name: "Lab", capital: 100_000_000_00 }]).state, lab = s.entities[s.ai!.companyId]!;
+      lab.hqCity = city;
+      return ownedIn(s);
+    };
+    expect(at("new_york")).toEqual(at("lisbon"));
+  });
+
   it("follows the rate of the country where you borrow, and keeps it", () => {
     let s = rich();
     s.economy.rates = { ...s.economy.rates, EUR: 0.02, USD: 0.05 };

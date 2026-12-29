@@ -38,16 +38,16 @@ function partsOf(s: GameState, k: GroupKind): Part[] {
     case "ai": return [...(s.ai?.datacenters ?? []), ...(s.ai?.extras ?? [])].map((d) => [d.city ?? hqCity(s), d.cost - d.depreciated - (d.works?.toPay ?? 0) - (d.works?.later ?? 0)]);
   }
 }
-/** Of these companies the whole value stands somewhere. Models, planes and oil at sea do not: they count where the company has its seat. */
+/** Of these companies the whole value stands somewhere. Models, planes and oil at sea do not: they count at home, with your head office. Where a company was founded does not matter, nobody can see that. */
 const PLACES: GroupKind[] = ["dining", "hotels", "property", "stores", "sports", "mega", "industry"];
 
 export function ownedIn(s: GameState): Owned {
   const out: Owned = { EUR: 0, GBP: 0, AED: 0, JPY: 0, AUD: 0, USD: 0 }, me = s.entities[s.mainCompanyId]!, home = homeArea(s), v = valuation(s);
-  /** Shares a value out over places; what is more than they are worth stays at the seat, unless all of it stands somewhere. */
-  const share = (value: Cents, parts: Part[], seat: RateArea, all: boolean) => {
+  /** Shares a value out over places; what is more than they are worth counts at home, unless all of it stands somewhere. */
+  const share = (value: Cents, parts: Part[], all: boolean) => {
     const list = parts.filter(([, w]) => w > 0), sum = list.reduce((a, [, w]) => a + w, 0), spread = sum <= 0 ? 0 : all ? value : Math.min(value, sum);
     for (const [c, w] of list) out[areaOf(c)] += Math.round((spread * w) / sum);
-    out[seat] += Math.max(0, value - spread);
+    out[home] += Math.max(0, value - spread);
   };
   const cafes = Object.values(s.shops).filter((x) => x.ownerId === me.id && x.status !== "closed"), sales = (x: (typeof cafes)[number]) => x.history.slice(-8).reduce((a, h) => a + h.revenueNet, 0) / Math.max(1, Math.min(8, x.history.length));
   let rest = v.equity;
@@ -57,11 +57,11 @@ export function ownedIn(s: GameState): Owned {
     const value = groupCoValue(s, k), cash = Math.min(value, Math.max(0, e.ledger.cash));
     rest -= value;
     out[home] += cash;
-    share(value - cash, partsOf(s, k), areaOf(e.hqCity), PLACES.includes(k));
+    share(value - cash, partsOf(s, k), PLACES.includes(k));
   }
   // The cafés: by what they sell. The balance and everything else counts at home.
   const cafesWorth = Math.max(0, Math.min(rest, v.ev)), sold = cafes.reduce((a, x) => a + sales(x), 0);
-  share(cafesWorth, cafes.map((x) => [x.city, sold > 0 ? sales(x) : x.capex]), home, true);
+  share(cafesWorth, cafes.map((x) => [x.city, sold > 0 ? sales(x) : x.capex]), true);
   out[home] += Math.max(0, rest - cafesWorth);
   return out;
 }

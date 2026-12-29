@@ -813,7 +813,7 @@ A group of about a trillion, rated B, head office in New York. What a 10-year lo
 | | Rate | At most |
 |---|---|---|
 | USA (home) | 7.5% | 100% |
-| Euro | 6.3% | 100%: the lab has its seat there |
+| Euro | 6.3% | 36% |
 | UK | 7.1% | 8% |
 | UAE | 7.3% | 17% |
 | Australia | 7.3% | 10% |
@@ -834,3 +834,4 @@ The value on the exchange against what the companies are worth, one run each, 48
 - It now moves around the real value, up after a good quarter and down after a bad one, between 0.55 and 1.55. The far ends come in weeks in which the group itself changes a lot in value: the price follows 10% a week.
 - For the largest group the net worth rises about 70% in half a year. That is not new money: the companies were worth it all along, and nothing can be bought with it unless shares are sold.
 - Not looked into: what a year of selling own shares at the higher price does.
+- Oil over 40 runs of 1,800 weeks: 1.19 times the quiet price on average, 1.11 in the middle, between 0.79 and 1.7 in eight of ten weeks. Plans for more planes in one airline went from 7 planes to 4, those that pay back with fuel at the usual price.

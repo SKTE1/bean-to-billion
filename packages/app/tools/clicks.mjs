@@ -25,6 +25,8 @@ try {
   page.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) report("[console]", m.text()); });
   await page.addInitScript((t) => { localStorage.setItem("b2b.theme", t); }, arg("theme", "light"));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/`);
+  // The round letters of an iPhone are wider than the ones this machine has: without this, what sticks out there fits here.
+  await page.addStyleTag({ content: "b, strong, h1, h2, h3, h4, button { letter-spacing: .05em !important; }" });
   await page.waitForFunction(() => window.__app, null, { timeout: 60000 });
   await page.evaluate((s) => { window.__save = s; window.__app.getState().load(JSON.parse(s));
     window.__balance = () => { const g = window.__app.getState().game; return [g.mainCompanyId, g.dining?.companyId, g.property?.companyId, g.hotelGroup?.companyId, g.ai?.companyId].reduce((a, id) => a + (g.entities[id]?.ledger.cash ?? 0), 0); }; }, readFileSync(arg("save"), "utf8"));
@@ -77,10 +79,22 @@ try {
       const JSONq = JSON.stringify(q), refused = new Set();
       let n = 0;
       const el = box(); if (el.scrollWidth > innerWidth + 1) wide.push(el.scrollWidth);
+      // Nothing may stick out of its card, unless that part scrolls or cuts off by itself.
+      const out = new Set(), sticks = () => {
+        for (const c of box().querySelectorAll(".card")) {
+          const edge = c.getBoundingClientRect().right; if (!edge) continue;
+          for (const x of c.querySelectorAll("*:not(svg *)")) {
+            const r = x.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= edge + 1.5) continue;
+            let p = x.parentElement, held = false; while (p && !held) { held = getComputedStyle(p).overflowX !== "visible"; if (p === c) break; p = p.parentElement; }
+            if (!held) { out.add(`${x.className?.baseVal ?? x.className} "${x.textContent.slice(0, 40)}" ${Math.round(r.right - edge)}px`); break; }
+          }
+        }
+      };
       // Every tab in turn: all its buttons first, then the next tab. A page that was opened again goes back to the tab it was on.
       const tabs = () => [...document.querySelectorAll(".pg-tabs button, .pg-chain button, .bank-tabs button")], inTab = (b) => b.closest(".pg-tabs, .pg-chain, .bank-tabs"); let at = 0, full = 0;
       while (true) {
         const T = tabs(); if (T[at] && !T[at].classList.contains("on")) { T[at].click(); await rest(); }
+        sticks();
         const b = full < max ? list().find((x) => !inTab(x) && !seen.has(key(x))) : undefined;
         if (!b) { if (at + 1 >= tabs().length) break; at++; full = 0; continue; }
         // "Are you sure?": a second tap that comes too fast does not count.
@@ -93,10 +107,11 @@ try {
         if (q.sheet ? now.sheet?.kind !== q.sheet || now.place : JSON.stringify(now.place) !== JSONq) { window.__show(); await rest(); }
       }
       const yes = window.__yes ?? 0; window.__yes = 0;
-      return { n, yes, wide, refused: [...refused], empty: document.querySelector("#root")?.childElementCount === 0, text: box().innerText.match(/.{0,30}\b(NaN|undefined|Infinity|\[object)\b.{0,30}/)?.[0] };
+      return { n, yes, wide, out: [...out], refused: [...refused], empty: document.querySelector("#root")?.childElementCount === 0, text: box().innerText.match(/.{0,30}\b(NaN|undefined|Infinity|\[object)\b.{0,30}/)?.[0] };
     }, [p, max]).catch((e) => { report("[page]", e.message); return { n: 0, wide: [] }; });
     clicks += r.n; sures += r.yes ?? 0;
     if (r.empty) { report("[blank]", `page went blank after "${await page.evaluate(() => window.__last)}"`); break; }
+    for (const o of r.out ?? []) report("[out]", `${where}: ${o}`);
     if (r.wide.length) report("[wide]", `${where} is ${r.wide[0]} wide`);
     if (r.text) report("[text]", r.text);
     for (const x of r.refused ?? []) report("[money]", x);
