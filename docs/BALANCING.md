@@ -543,3 +543,115 @@ Two groups, 104 weeks, only the clubs; the same seed with the engine of 0.63.0 a
 
 - Not looked into: many seasons in a row in the lowest divisions, and a player who picks the team without a chair.
 
+## 0.65.0: an airline and airports
+
+An airline with $20B to spend (one with $8B), three years, four starting points. The clever player opens the route that brings the most each time, the careless one takes cities, planes and numbers blindly and has no boss. Per year, after tax, of what was spent.
+
+| Player | Last year | Fuel at the usual price | Fuel × 1.6 | Fuel × 2 | Weeks with a loss |
+|---|---|---|---|---|---|
+| Clever, $8B | 13.0% | 16.5% | 9.9% | 5.6% | 15 of 156 |
+| Clever, $20B | 8.1% | 10.6% | 4.3% | 0.1% | 14 |
+| Clever, $20B | 7.8% | 8.8% | 2.4% | -2.3% | 18 |
+| Careless, $20B | 1.5% | 3.2% | -3.3% | -8.1% | 97 |
+
+- The first billions earn the most: the best routes are few and the places at the airports run out. An airline does not grow by itself with money.
+- **Airports**, before tax, on the day the city sells and with everything built that pays:
+
+| City | Costs | A week | A year | Shops | A tower, hall or runway | A week with all of it |
+|---|---|---|---|---|---|---|
+| Brussels | $3.2B | $5.6M | 9.0% | 13.5% | 4 to 8% | $9.4M |
+| Lisbon | $4.6B | $7.7M | 8.7% | 13.5% | 5 to 10% | $13.4M |
+| Osaka | $4.9B | $7.9M | 8.3% | 13.4% | 4 to 14% | $11.6M |
+| Sydney | $7.3B | $11.1M | 8.0% | 13.3% | 6 to 12% | $15.0M |
+| Madrid | $9.1B | $14.6M | 8.3% | 13.3% | 5 to 14% | $23.7M |
+| Los Angeles | $16.8B | $23.6M | 7.3% | 13.2% | 6 to 7% | $35.3M |
+| Paris | $17.1B | $23.1M | 7.0% | 13.2% | 6 to 7% | $32.1M |
+| New York | $19.2B | $23.7M | 6.4% | 13.1% | 6 to 7% | $35.2M |
+| Dubai | $21.1B | $28.6M | 7.0% | 13.2% | 6 to 7% | $40.5M |
+| London | $24.7B | $30.6M | 6.4% | 13.1% | 6 to 7% | $42.8M |
+
+- Eight years later more people fly, and the same works bring 5 to 14%.
+- A first version let the smallest of the three decide alone. Then a new hall brought nothing and the next one 65%, so now what is close to full slows things down a little before it is.
+- Not looked into: an airline of more than $24B, and two airports in one group for many years.
+
+## 0.66.0: the energy company
+
+Measured with a save of a very rich group: 260 weeks, up to $30B to spend, eight runs per way of playing, before tax.
+
+| Way of playing | A year, on average | Worst and best run |
+|---|---|---|
+| Studies, stops in time, only drills what is worth it | 11.3% | −3.1 to 27.7% |
+| Drills everything that is offered | 7.9% | −14.4 to 25.0% |
+| Only sun and wind in the best cities | 6.8% | 6.7 to 7.0% |
+
+- Blind drilling also ruins the name of the company, and that costs the group up to 7% of its guests. That is not in the table.
+- The price of oil over 40 runs: 1.21 on average against the first week, between 0.73 and 2.0 nine times out of ten.
+- A first version brought 20 to 30% a year. Platforms and drilling became dearer, and other companies now bid up to 1.8 times what a place is worth.
+- Not looked into: more than $30B in energy, and what the room for chips is worth to an AI lab that is short of it.
+
+
+## 0.67.0: megaprojects
+
+A very rich group builds one project completely, all parts as soon as they can start. Eight runs per builder, six years, the last year counts, before tax.
+
+| Project | Builder | Costs in the end | Dearer than said | Everything open after | A year, average | Worst and best run |
+|---|---|---|---|---|---|---|
+| Railway | cheapest | $52.5B | 34% | 56 weeks | 10.3% | 9.9 to 10.6% |
+| Railway | solid | $50.4B | 13% | 49 weeks | 10.3% | 8.3 to 11.0% |
+| Railway | best | $53.3B | 4% | 37 weeks | 9.7% | 7.3 to 10.3% |
+| Island | cheapest | $26.9B | 36% | 114 weeks | 11.0% | 8.4 to 14.4% |
+| Island | solid | $26.1B | 15% | 101 weeks | 11.6% | 8.1 to 14.6% |
+| Island | best | $28.3B | 6% | 77 weeks | 10.8% | 7.8 to 12.6% |
+| Spaceport | cheapest | $32.8B | 35% | 156 weeks | 8.3% | 0.6 to 12.5% |
+| Spaceport | solid | $32.8B | 18% | 138 weeks | 10.1% | −0.2 to 14.5% |
+| Spaceport | best | $35.0B | 6% | 111 weeks | 9.3% | 3.0 to 11.6% |
+
+- No builder is always the best choice: the solid one is cheapest in the end, the best one opens a year earlier on an island or a spaceport.
+- A spaceport loses four rockets in about 45 launches. In the first version the big rocket never got its first four good flights, so the walk on the moon never came; what your people learn with the small one now counts a little for the big one.
+- All four stretches of the railway at once ask about $1.3B a week. The save this was measured with earns about $0.5B a week, so its $10B lasts three months and then the builders wait. That is meant to be so.
+- Not looked into: all three at the same time over ten years.
+
+## 0.68.0: governments
+
+A late save of a very large group ($366B, 59% of the AI market) plays four years without other decisions. "Nothing" answers letters and pays, but has no people in the capitals. "Fair" keeps an office in all three, answers their questions and says the right things at a hearing. "Deals" always makes a deal on the first day.
+
+| Plan | Runs | Investigations in 4 years | Ends with | Fines and taxes | People and presents | Had to let go of |
+|---|---|---|---|---|---|---|
+| Nothing | 4 | 2 or 3 | fine 0, tax 3, a part 6, free 1 | $3B to $16B | none | up to two parts |
+| Fair | 4 | 0 to 2 | fine 3 | $0 to $8B | $3B to $7B | nothing |
+| Everything bought (a whole house in each) | 2 | 0 | | none | $14B to $16B | nothing |
+| Deals | 2 | 3 or 5 | deal | $12B and $17B | none | nothing |
+
+- In money the first two are close, in what is left of the company they are not: letting go of half of the customers in a part of the world takes years to win back.
+- Always buying a deal was the cheapest plan in the first version ($9B against $15B). A deal now gets half as dear again every time.
+- Selling a part because you have to paid 80% of a year of its sales. That was nearly a present, so it is 45% now. These runs still had 80% for the first two seeds.
+- A group of $24B had no investigation in five years, one of $48B had two.
+- How much the whole group is worth after four years goes from $180B to $910B from seed to seed, mostly because of the AI race. So this measurement says little about the worth itself.
+
+## 0.69.0: bad times
+
+One crisis from a save, eight weeks after loading, without other decisions. "Keep" is the plan that costs nothing. Profit is the lowest average of four weeks; unpaid bills of the first day are in it.
+
+| Save | Crisis | Weeks | Profit a week | Cash, lowest | Worth, lowest | Cash after 55 to 60 weeks | Without crisis |
+|---|---|---|---|---|---|---|---|
+| $397B, 80% of the profit from AI | Standstill | 41 | $953M to $434M | $12.6B | $159B | $42.6B | $57.5B |
+| the same | Oil shock | 28 | to $676M | $13.5B | $296B | $53.9B | $57.5B |
+| the same | Bank crash | 34 | to $467M | $5.4B, with $7.6B locked away | $143B | $44.4B | $57.5B |
+| the same | AI bubble | 37 | to $369M | $12.5B | $128B | $43.4B | $57.5B |
+| the same | Empty streets | 32 | to $598M | $12.8B | $340B | $54.6B | $57.5B |
+| $59B, much AI | AI bubble | 58 | $254M to $124M | $2.8B | $43B | $9.6B | $14.5B |
+| $25B, no large lab | Standstill | 59 | $93M to $47M | $430M | $22B | $2.9B | $3.8B |
+| the same | Bank crash | 50 | to $56M | $196M, with $257M locked away | $23B | $3.1B | $3.8B |
+| $15B | Standstill | 49 | $54M to $28M | $176M | $8B | $2.0B | $2.9B |
+| the same | Empty streets | 39 | to $27M | $177M | $9B | $2.6B | $2.9B |
+
+The three plans in a standstill, two years after it started:
+
+| Save and run | Keep | Save money | Take their place |
+|---|---|---|---|
+| $25B, run 1: cash and worth | $5.8B, $39.5B | $6.2B, $38.5B | $5.4B, $39.4B |
+| $25B, run 2 | $6.4B, $40.8B | $6.4B, $39.0B | $6.1B, $41.5B |
+
+- Saving gives more cash while it is scarce, and a company that is worth a little less afterwards. Taking their place is the other way round. None of the three is always best.
+- In the first version profit fell by 40% and cash simply grew on. The bills of the first day, the money locked in a bank and a deeper fall for the AI lab make cash scarce for the first months.
+- Nobody was ruined in some thirty runs. A group with a lot of loans and almost no cash was not looked into.

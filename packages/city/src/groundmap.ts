@@ -8,7 +8,7 @@ export { MAP_MARGIN } from "./shore";
 
 /** One value per spot on the map: contact shadow, lamp light and distance to the shore. */
 export function groundMap(plan: CityPlan, density = 8): { texture: DataTexture; rect: Vector4 } {
-  const w = plan.w + 2 * MAP_MARGIN, h = plan.h + 2 * MAP_MARGIN, u0 = -w / 2, v0 = -h / 2;
+  const m = plan.bounds, w = m.w + 2 * MAP_MARGIN, h = m.h + 2 * MAP_MARGIN, u0 = m.u - w / 2, v0 = m.v - h / 2;
   const W = Math.round(w * density), H = Math.round(h * density);
   const occ = new Float32Array(W * H), lamp = new Float32Array(W * H);
   const px = (u: number) => (u - u0) * density, py = (v: number) => (v - v0) * density;

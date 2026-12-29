@@ -1,4 +1,17 @@
 import { ClubPlace } from "../places/ClubPlace";
+import { AirPlace } from "../places/AirPlace";
+import { BlockPlace } from "../places/BlockPlace";
+import { EnergyPlace } from "../places/EnergyPlace";
+import { PlantsPlace } from "../places/PlantsPlace";
+import { Drill } from "../components/Drill";
+import { Countdown } from "../components/Countdown";
+import { Summons } from "../components/Summons";
+import { Crash } from "../components/Crash";
+import { WorldPlace } from "../places/WorldPlace";
+import { PoliticsPlace } from "../places/PoliticsPlace";
+import { MegaPlace } from "../places/MegaPlace";
+import { AirRoutePlace, NewRoutePlace } from "../places/AirRoute";
+import { AirportPlace } from "../places/AirportPlace";
 import { SportsPlace } from "../places/SportsPlace";
 import { RegionPlace } from "../places/RegionPlace";
 import { ChainPlace, StoresPlace } from "../places/StoresPlace";
@@ -36,6 +49,7 @@ import { usdShort } from "../lib/format";
 import { useTheme } from "../lib/settings";
 import { AvatarEditor } from "../components/AvatarEditor";
 import { Duel } from "../components/Duel";
+import { Hammer } from "../components/Hammer";
 import { groupCash, signed } from "../map/text";
 import { Icon } from "../ui/Icon";
 import { You } from "../ui/You";
@@ -47,7 +61,7 @@ import { LeasePlace } from "../places/LeasePlace";
 import { LockedPlace } from "../places/LockedPlace";
 import { HubPlace, StartupPlace } from "../places/HubPlace";
 import { LandListPlace, PlotPlace } from "../places/LandPlace";
-import { hasDept, challenger, waitsForYou } from "@b2b/engine";
+import { auctionOpen, hasDept, challenger, waitsForYou } from "@b2b/engine";
 
 export function GameShell() {
   const game = useApp((s) => s.game)!;
@@ -87,6 +101,11 @@ export function GameShell() {
       {!showEvents && showReport && <WeekReportSheet />}
       {game.party && !covered && !sheet && !game.gameOver && <Party />}
       {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !face && !game.gameOver && <Moment />}
+      <Hammer ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "airport"} />
+      <Drill ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "block" && !auctionOpen(game)} />
+      <Crash ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
+      <Summons ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
+      <Countdown ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Duel ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       {face && <AvatarEditor name={game.playerName || "You"} from={game.avatar} onClose={() => setFace(false)} onDone={(look) => { act({ type: "setAvatar", look }); setFace(false); }} />}
       <Toast />
@@ -128,6 +147,8 @@ function PlaceView({ place }: { place: Place }) {
     case "exchange": return <ExchangePlace />;
     case "funds": return <FundsPlace />;
     case "law": return <LawPlace />;
+    case "world": return <WorldPlace />;
+    case "politics": return <PoliticsPlace bloc={place.bloc} />;
     case "rivals": return <RivalsPlace />;
     case "dining": return <DiningPlace />;
     case "property": return <PropertyPlace />;
@@ -139,6 +160,14 @@ function PlaceView({ place }: { place: Place }) {
     case "hotelListing": return <HotelListingPlace listingId={place.listingId} />;
     case "sports": return <SportsPlace key={place.at ? `${place.at.city}${place.at.sport}` : "all"} at={place.at} />;
     case "club": return <ClubPlace clubId={place.clubId} ground={place.ground} />;
+    case "air": return <AirPlace key={place.tab ?? ""} start={place.tab} />;
+    case "airRoute": return <AirRoutePlace key={place.routeId} routeId={place.routeId} />;
+    case "newRoute": return <NewRoutePlace key={`${place.a}${place.b}`} a={place.a} b={place.b} />;
+    case "airport": return <AirportPlace key={place.city} city={place.city} />;
+    case "mega": return <MegaPlace key={place.project ?? ""} project={place.project} />;
+    case "energy": return <EnergyPlace key={place.tab ?? ""} start={place.tab} />;
+    case "block": return <BlockPlace key={place.id} id={place.id} />;
+    case "plants": return <PlantsPlace key={place.city} city={place.city} />;
     case "stores": return <StoresPlace key={place.tab ?? ""} start={place.tab} city={place.city} />;
     case "region": return <RegionPlace key={place.regionId} regionId={place.regionId} />;
     case "chain": return <ChainPlace chainId={place.chainId} />;

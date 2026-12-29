@@ -1,3 +1,4 @@
+import { bankOpen } from "./crisisdata";
 import type { Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { annuityWeeklyPayment, loanRate } from "./finance";
@@ -67,7 +68,7 @@ export function bankBuildsPrice(s: GameState): Cents {
 /** What the bank still lends for buildings, less what it lent and promised already. */
 export function buildBankRoom(s: GameState): Cents {
   const promised = sites(s).reduce((a, x) => a + (rising(x)?.bank ? x.works!.later ?? 0 : 0), 0);
-  return Math.max(0, Math.round(valuation(s).equity * BUILD_BANK_MOST) - promised - siteLoans(s).reduce((a, l) => a + (l.builder ? 0 : l.balance), 0));
+  return Math.max(0, Math.round(valuation(s).equity * BUILD_BANK_MOST * bankOpen(s)) - promised - siteLoans(s).reduce((a, l) => a + (l.builder ? 0 : l.balance), 0));
 }
 export function buildBankBlocked(s: GameState, amount: Cents): string | null {
   const me = s.entities[s.mainCompanyId]!, c = bankCo(s);

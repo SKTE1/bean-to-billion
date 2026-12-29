@@ -11,13 +11,13 @@ export type PlanCity =
   | "lisbon" | "madrid" | "brussels" | "osaka" | "dubai" | "paris" | "sydney" | "london" | "los_angeles" | "new_york";
 export type PlanDistrict = "old_town" | "business" | "university" | "residential" | "shopping";
 /** Fixed places of the player's company and the city's institutions. */
-export type SiteId = "office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property" | "hotels" | "ai" | "roastery" | "stores" | "sports";
+export type SiteId = "office" | "bank" | "exchange" | "hub" | "fund" | "law" | "dining" | "property" | "hotels" | "ai" | "roastery" | "stores" | "sports" | "air" | "airport" | "energy" | "mega" | "isle";
 
 /** A point on the ground: [x, z] in world units (or [u, v] where a field says so). */
 export type Vec = readonly [number, number];
 
 export type GroundKind =
-  | "asphalt" | "paving" | "plaza" | "cobble" | "grass" | "lawn" | "sand" | "dirt" | "wood" | "dock" | "forest" | "court" | "water";
+  | "asphalt" | "paving" | "plaza" | "cobble" | "grass" | "lawn" | "sand" | "dirt" | "crop" | "wood" | "dock" | "forest" | "court" | "water";
 
 /** What kind of ordinary building fills a lot when nothing of the game stands there. */
 export type BuildForm = "row" | "block" | "tower" | "villa" | "hall" | "campus" | "empty";
@@ -51,7 +51,7 @@ export interface Block { x: number; z: number; w: number; d: number; ground: Gro
 /** A flat patch of ground drawn over the base (parks, squares, beaches, islands' lawns). */
 export interface Area { poly: Vec[]; ground: GroundKind; /** Height above the street. */ lift: number; name?: string }
 
-export type RoadKind = "street" | "avenue" | "boulevard" | "path" | "promenade" | "rail" | "tram";
+export type RoadKind = "street" | "avenue" | "boulevard" | "path" | "promenade" | "rail" | "tram" | "motorway";
 export interface Road { pts: Vec[]; width: number; kind: RoadKind }
 
 export type BridgeStyle = "stone" | "flat" | "arch" | "suspension" | "tower";
@@ -73,10 +73,15 @@ export interface LandmarkSite {
   w: number; d: number;
 }
 
+/** A rectangle along the screen axes: its middle and its size. */
+export interface Bounds { u: number; v: number; w: number; h: number }
+
 export interface CityPlan {
   city: PlanCity;
-  /** Map size along the screen axes. */
+  /** Size of the city along the screen axes, with [0, 0] in the middle. */
   w: number; h: number;
+  /** The whole map: the city and the land with the airport on one side of it. */
+  bounds: Bounds;
   /** Camera start [x, z]. */
   start: Vec;
   blocks: Block[];

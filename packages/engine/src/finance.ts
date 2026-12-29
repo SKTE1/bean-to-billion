@@ -1,3 +1,4 @@
+import { bankFear, bankOpen } from "./crisisdata";
 import { mulRate, type Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { post, preTaxProfitOf, expense } from "./ledger";
@@ -42,7 +43,7 @@ export const lendingBase = (s: GameState): Cents => { const worth = valuation(s)
 export function borrowingCapacity(s: GameState): Cents {
   const e = s.entities[s.mainCompanyId]!;
   if (e.credit?.covenant.status === "breach") return 0;
-  return Math.max(0, Math.round(lendingBase(s) * ratingTerms(e).capacity) - totalDebt(e));
+  return Math.max(0, Math.round(lendingBase(s) * ratingTerms(e).capacity * bankOpen(s)) - totalDebt(e));
 }
 
 /** Whole thousands, and for big amounts three figures: $43,000, $2,180,000. */
@@ -57,7 +58,7 @@ export function annuityWeeklyPayment(principal: Cents, annualRate: number, weeks
 }
 
 export function loanRate(state: GameState, entity: Entity, years: LoanTerm = 5): number {
-  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - 0.005 * teamPower(state, "finance") - ownBankCut(state));
+  return Math.max(0.01, baseRate(state, entity.hqCity) + LOAN_PRODUCTS[years].spread + ratingTerms(entity).spread - 0.005 * teamPower(state, "finance") - ownBankCut(state) + bankFear(state));
 }
 
 import { hasDept } from "./office";
@@ -73,12 +74,12 @@ export const CREDIT_LINE_SPREAD = 0.065;
 export function creditLineMax(state: GameState): Cents {
   const co = state.entities[state.mainCompanyId];
   if (!co) return 0;
-  return tidy(lendingBase(state) * CREDIT_LINE_SHARE * ratingTerms(co).capacity) + Math.round(10 * teamPower(state, "finance")) * 100_000;
+  return tidy(lendingBase(state) * CREDIT_LINE_SHARE * ratingTerms(co).capacity * bankOpen(state)) + Math.round(10 * teamPower(state, "finance")) * 100_000;
 }
 
 /** Variable rate on the credit line: central bank + spread + rating. */
 export function creditLineRate(state: GameState, entity: Entity): number {
-  return Math.max(0.02, baseRate(state, entity.hqCity) + CREDIT_LINE_SPREAD + ratingTerms(entity).spread - ownBankCut(state));
+  return Math.max(0.02, baseRate(state, entity.hqCity) + CREDIT_LINE_SPREAD + ratingTerms(entity).spread - ownBankCut(state) + bankFear(state));
 }
 
 /**

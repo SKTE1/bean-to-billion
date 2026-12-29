@@ -1,3 +1,4 @@
+import { bankOpen, cheap, hard } from "./crisisdata";
 import { buildBankBlocked, buildPay, openSite, repaySiteLoan } from "./buildPay";
 import { noteMoney } from "./moneyNotes";
 import { isHotelLand } from "./market";
@@ -463,7 +464,7 @@ export function makeBuildingListing(s: GameState, city: CityId, rng: Rng, level 
   const age = rng.int(2, 40);
   // Older buildings cost more to keep up and fetch a little less.
   const noi = potential * occupancy - (potential * KINDS[kind].opex + designCost(city, landM2, { kind, tier, floors, modules }).total * (0.014 + age * 0.0002));
-  const price = Math.round((Math.max(noi, potential * 0.25) / capRate(b)) * rng.range(0.94, 1.1));
+  const price = Math.round((Math.max(noi, potential * 0.25) / capRate(b)) * rng.range(0.94, 1.1) * cheap(s, "property"));
   return { id: `bl${s.nextId++}`, city, districtId: d.id, address: `${rng.int(2, 300)} ${rng.pick(STREET_NAMES[city])}`, kind, tier, landM2, floors, m2, modules, layout, occupancy: Math.round(occupancy * 100) / 100, price, weeksLeft: rng.int(3, 7), age };
 }
 
@@ -579,7 +580,7 @@ export function mortgageRoom(s: GameState): Cents {
   const e = propertyCo(s);
   if (!e) return 0;
   const v = buildings(s).filter((b) => b.status === "let" || b.status === "premises").reduce((a, b) => a + buildingValue(s, b), 0);
-  return Math.max(0, Math.floor((v * MAX_LTV - securedDebt(e)) / 10_000_00) * 10_000_00);
+  return Math.max(0, Math.floor((v * MAX_LTV * bankOpen(s) - securedDebt(e)) / 10_000_00) * 10_000_00);
 }
 
 export const mortgageRate = (s: GameState) => {
@@ -651,7 +652,7 @@ export function runProperties(s: GameState, rng: Rng, say: Say): { pnl: Pnl; int
     }
     if (b.status === "let") {
       // Lettings: occupancy moves toward what the market will take at this rent.
-      const target = targetOccupancy(s, b) * (b.works ? 0.7 : 1);
+      const bad = hard(s, "property"), target = targetOccupancy(s, b) * (b.works ? 0.7 : 1) * (b.kind === "residential" ? 1 - (1 - bad) / 3 : b.kind === "retail" ? 1 - (1 - bad) * 0.6 : bad);
       const step = (b.agent ? 0.06 : 0.035) * (b.occupancy < target ? 1 : 0.5);
       b.occupancy = clamp(b.occupancy + clamp(target - b.occupancy, -step, step) + rng.range(-0.004, 0.004), 0, 0.99);
       if (b.agent && b.history.length >= 8 && s.week % 4 === 0) {

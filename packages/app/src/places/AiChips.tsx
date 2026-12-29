@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CHIPS, CHIP_AIMS, CHIP_LOAN_YEARS, CHIP_MARGIN, CHIP_PART, CITIES, DC_SIZES, GPU_RENT_WEEK, NEARBY, NEARBY_LEAST, NEARBY_PART, POWER, REGION, REGIONS, RUNS, SUBLET_WEEK, DESIGN_IDEAS, DESIGN_WEEKS,
-  appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteDebts, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
+  appChips, awayQuote, bestModel, buildBankBlocked, buildPay, campus, campuses, chiefRents, chipBudget, chipChoice, chipDesignCost, chipIn, chipNeed, chipSales, chipShop, chipsOn, datacenterUse, datacenterWeeks, dealGpus, designAhead, designBlocked, designNow, gridFull, groupMoney, hallCost, idleChips, kindMark, nearby, newHallPrice, nextKind, oldHalls, ownChip, ownGpus, parkName, parkPlan, servingGpus, siteDebts, siteLoan, spareHalls, sparePay, sublets, subletChips, swapQuote, totalGpus, trainingGpus, weekToDate, workOf,
   type Campus, type ChipAim, type ChipKind, type CityId, type Decision,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -109,7 +109,7 @@ function CampusLine({ c }: { c: Campus }) {
 type Plan = "swap" | "hall" | "park" | "away";
 /** One city: what stands there, and the four things you can do. */
 function CampusPage({ city, back }: { city: CityId; back: () => void }) {
-  const game = useApp((s) => s.game)!, a = game.ai!, c = campus(game, city), old = oldHalls(game, city).length + (ownChip(a) ? oldHalls(game, city, true).length : 0), can: Record<Plan, boolean> = { swap: old > 0, hall: c.free >= DC_SIZES[0], park: c.halls.length > 0 && !c.park, away: spareHalls(game, city).length > 0 };
+  const game = useApp((s) => s.game)!, open = useApp((s) => s.open), a = game.ai!, c = campus(game, city), mine = chipsOn(game, city), old = oldHalls(game, city).length + (ownChip(a) ? oldHalls(game, city, true).length : 0), can: Record<Plan, boolean> = { swap: old > 0, hall: c.free >= DC_SIZES[0], park: c.halls.length > 0 && !c.park, away: spareHalls(game, city).length > 0 };
   const least = Math.ceil(Math.max(NEARBY_LEAST, a.datacenters.reduce((x, d) => x + workOf(a, d), 0) * NEARBY_PART) / chipChoice(game, !!ownChip(a)).speed / 1000) * 1000;
   const [plan, setPlan] = useState<Plan | null>(null), shown = plan && can[plan] ? plan : c.halls.length ? null : "hall", sites = [...c.halls, ...(c.park ? [c.park] : [])].filter((d) => d.works), owed = [...c.halls, ...(c.park ? [c.park] : [])].filter((d) => siteLoan(game, d.id)), idle = !c.halls.some((d) => d.status === "online" && !d.to), kinds = [...new Set(c.halls.map((d) => chipIn(a, d)))];
   return (
@@ -120,6 +120,7 @@ function CampusPage({ city, back }: { city: CityId; back: () => void }) {
         <div className="ch-sub"><small className="muted">{kinds.map((k) => <span key={k.name}><Dot kind={k} />{k.name} {short(c.halls.reduce((x, d) => x + (chipIn(a, d) === k ? d.gpus : 0), 0))}</span>)}</small><small className={c.free < 2000 ? "neg" : "muted"}>{c.free < 2000 ? "Power grid full" : `Room for ${short(c.free)}`}</small></div>
         {c.halls.length > 0 && <Facts rows={[["Does the work of", `${n(c.work)} Copper chips`], ["Power and care", `${usdShort(c.bill)} a week`], c.park?.status === "online" && [parkName(city), "runs", "pos"]]} />}
         {c.halls.some((d) => d.to) && <Item icon="truck" tone="rose" title={`${short(c.halls.reduce((x, d) => x + (d.to ? d.gpus : 0), 0))} chips are leaving`} sub={`To ${[...new Set(c.halls.flatMap((d) => a.datacenters.find((x) => x.id === d.to)?.city ?? []))].map((x) => CITIES[x].name).join(" and ")}. They work here until the new halls are ready`} />}
+        {c.used > 0 && (mine > 0 || c.free < 5000) && <Item icon="bolt" tone="green" title={mine ? `${short(mine)} on your own power` : "Power of your own"} sub={mine ? "From your plants outside the city. It costs a third less" : game.energy ? "A wind, sun or nuclear plant here makes room for more" : "An energy company builds plants here, and they make room for more"} onClick={() => open(game.energy ? { kind: "plants", city } : { kind: "energy" })} />}
         {c.used > c.room && <p className="tiny muted">The power grid carries {short(c.room)} chips. What stands here already may stay.</p>}
         {!c.halls.length && <p className="small muted">{!nearby(a, true).includes(REGION[city]) ? <>Your first chips in this part of the world. {n(least)} of them bring <b className="pos">{Math.round(NEARBY * 100)}% more customers</b>.</> : "You have chips in this part of the world already."}</p>}
         {c.halls.length > 0 && <Picks value={shown} onPick={(p) => setPlan(p === shown ? null : p)} options={[

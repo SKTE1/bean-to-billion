@@ -1,5 +1,5 @@
 import { OrthographicCamera, Vector3 } from "three";
-import { uv, xz } from "@b2b/plan";
+import { uv, xz, type Bounds } from "@b2b/plan";
 
 /** How far the camera looks down (radians above the horizon). */
 export const PITCH = (37 * Math.PI) / 180;
@@ -19,13 +19,13 @@ export class IsoCamera {
   u = 0; v = 0; zoom = 1;
   width = 390; height = 844;
   /** Allowed ground rectangle (half sizes) and zoom range. */
-  halfU = 50; halfV = 60; minZoom = 0.42; maxZoom = 2.6;
+  halfU = 50; halfV = 60; /** Its middle. */ midU = 0; midV = 0; minZoom = 0.4; maxZoom = 2.6;
   /** Extra room beyond the map edge (units): for the soft edge under a finger and while a page slides over the map. */
   slack = 0;
 
   get scale(): number { return PX * this.zoom; }
   setSize(w: number, h: number): void { this.width = w; this.height = h; this.apply(); }
-  setBounds(w: number, h: number): void { this.halfU = w / 2; this.halfV = h / 2; this.apply(); }
+  setBounds(b: Bounds): void { this.halfU = b.w / 2; this.halfV = b.h / 2; this.midU = b.u; this.midV = b.v; this.apply(); }
   /** Smallest zoom at which the map still fills the screen. */
   get fitZoom(): number { return Math.max(this.minZoom, this.width / (2 * this.halfU * PX), this.height / (2 * this.halfV * SIN * PX)); }
   moveTo(u: number, v: number, zoom = this.zoom): void { this.u = u; this.v = v; this.zoom = zoom; this.apply(); }
@@ -41,7 +41,7 @@ export class IsoCamera {
     this.zoom = Math.max(this.fitZoom, Math.min(this.maxZoom, this.zoom));
     const hw = this.width / 2 / this.scale, hh = this.height / 2 / this.scale;
     const mu = this.reach[0] + this.slack, mv = this.reach[1] + this.slack;
-    this.u = Math.max(-mu, Math.min(mu, this.u)); this.v = Math.max(-mv, Math.min(mv, this.v));
+    this.u = this.midU + Math.max(-mu, Math.min(mu, this.u - this.midU)); this.v = this.midV + Math.max(-mv, Math.min(mv, this.v - this.midV));
     const [x, z] = xz(this.u, this.v), c = this.cam;
     c.left = -hw; c.right = hw; c.top = hh; c.bottom = -hh;
     c.position.set(x + (FAR * COS) / Math.SQRT2, FAR * SIN, z + (FAR * COS) / Math.SQRT2);

@@ -1,9 +1,14 @@
+import { STUCK_LINE } from "./crisisdata";
 import { copyState } from "./copy";
 import { applyApp } from "./aiapp";
 import { answerDeal } from "./aiwork";
 import { answerLab } from "./aiasks";
 import { perkPays, pickPerk, runPerks, speedWorks } from "./aiperks";
 import { answerRace } from "./airace";
+import { airCo, airUpstream, applyAir, runAir } from "./air";
+import { applyEnergy, energyCo, energyUpstream, runEnergy } from "./energy";
+import { applyMega, hintMega, megaCo, megaUpstream, runMega } from "./mega";
+import { tickOil } from "./world";
 import { applyClubs, ensureClubs, newClubs, realMoney, withPlayOffs, runClubs, sportCo, sportsUpstream } from "./clubs";
 import { applyLabels } from "./labels";
 import { applyStores, ensureChains, runStores, storeCo, storesUpstream } from "./stores";
@@ -28,6 +33,7 @@ import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, 
 import { recordRates } from "./banking";
 import { digestLines, weekDigest } from "./digest";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
+import { taxCut } from "./politics";
 import { defaultLook, lookCost } from "./looks";
 import { BUILDERS, maxSeats } from "./refit";
 export { maxSeats };
@@ -712,6 +718,23 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err) warn(err);
       return;
     }
+    case "foundAir": case "setAir": case "openRoute": case "setRoute": case "closeRoute": case "sellPlanes": case "fixFuel": case "hireAirBoss": case "fireAirBoss": case "answerAir":
+    case "bidAirport": case "leaveAuction": case "setAirport": case "growAirport": case "sellAirport": {
+      const err = applyAir(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "air", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
+      if (err) warn(err);
+      return;
+    }
+    case "buildPart": case "pausePart": case "sellMega": case "setFare": case "launch": case "setLaunch": case "hireMegaBoss": case "fireMegaBoss": case "answerMega": {
+      const err = applyMega(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "mega", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
+      if (err) warn(err);
+      return;
+    }
+    case "foundEnergy": case "setEnergy": case "fixOil": case "hireEnergyBoss": case "fireEnergyBoss": case "answerEnergy":
+    case "buyBlock": case "studyBlock": case "drill": case "stopDrill": case "buildField": case "sellBlock": case "restField": case "cleanField": case "buildPlant": case "sellPlant": case "askAtom": {
+      const err = applyEnergy(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "energy", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
+      if (err) warn(err);
+      return;
+    }
     case "startLabel": case "setFormula": case "setLabel": case "openLabel": case "askCity": case "hireCeo": case "fireCeo": case "answerLabel": case "convertChain": case "stopLabel": {
       const err = applyLabels(state, d, (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
@@ -931,7 +954,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       return;
     }
     default: {
-      const err = applyFeature(state, d, (t, tone, story) => news(t, tone, story));
+      const err = applyFeature(state, d, (t, tone, story) => news(t, tone, story), (x) => applyDecision(state, x, warn, news));
       if (err) warn(err);
     }
   }
@@ -975,6 +998,9 @@ const TRADE: Record<string, Partial<Record<Account, string>>> = {
   "🤖": { cogs: "Making your own chips", rent: "Rented chips", utilities: "Power", depreciation: "Chips and halls wearing out", fees: "App, deals and research" },
   "🛍️": { cogs: "Goods for the shelves", utilities: "Light and cooling" },
   "🏟️": { revenue: "Tickets, TV and shirts", other_income: "Prizes and transfers", wages: "Players and staff", rent: "Stadiums", utilities: "Stadium energy", marketing: "Youth teams" },
+  "✈️": { revenue: "Tickets", other_income: "Airports and sales", cogs: "Fuel", wages: "Crews and staff", maintenance: "Mechanics", spoilage: "Food and care on board", rent: "Rented planes", fees: "Airports, selling and fees", utilities: "Power of your airports", depreciation: "Wear of planes and airports", marketing: "Ads for new routes" },
+  "🏗️": { revenue: "Trains, island and launches", other_income: "Houses and projects sold", cogs: "Launches", wages: "Running it, and staff", maintenance: "Repairs and lost rockets", fees: "Setbacks and fees", depreciation: "Wear" },
+  "⚡": { revenue: "Oil and power sold", other_income: "Sales of fields and plants", cogs: "Bringing it up", wages: "Staff", maintenance: "Care of your plants", fees: "What countries keep, drilling and fees", depreciation: "Wear, and oil that is gone", marketing: "Asking the people" },
   "🏛️": { other_income: "Shares, funds and deals", wages: "Chiefs and office teams", utilities: "Insurance for the whole group", fees: "Lawyers and deals", rent: "Office rent" },
 };
 
@@ -987,7 +1013,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const propCashStart = state.property ? state.entities[state.property.companyId]?.ledger.cash ?? 0 : 0;
   const hotelCashStart = state.hotelGroup ? state.entities[state.hotelGroup.companyId]?.ledger.cash ?? 0 : 0;
   const aiCashStart = state.ai ? state.entities[state.ai.companyId]?.ledger.cash ?? 0 : 0;
-  const storeCashStart = storeCo(state)?.ledger.cash ?? 0, sportCashStart = sportCo(state)?.ledger.cash ?? 0;
+  const storeCashStart = storeCo(state)?.ledger.cash ?? 0, sportCashStart = sportCo(state)?.ledger.cash ?? 0, airCashStart = airCo(state)?.ledger.cash ?? 0, energyCashStart = energyCo(state)?.ledger.cash ?? 0, megaCashStart = megaCo(state)?.ledger.cash ?? 0;
   const walletStart = state.entities[state.holdingId]?.ledger.cash ?? 0;
   const prevNetProfit = company.credit?.weekly.at(-1)?.profit ?? 0;
   const warnings: string[] = [];
@@ -1053,6 +1079,9 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runCare(state, "property", propPnl, news); runCare(state, "hotels", hotelPnl, news);
   const storePnl = runStores(state, (t, tone, x) => news(t, tone, x));
   const sportPnl = runClubs(state, (t, tone, x) => news(t, tone, x));
+  tickOil(state, (t, tone, x) => news(t, tone, x));
+  const airPnl = runAir(state, (t, tone, x) => news(t, tone, x)), energyPnl = runEnergy(state, (t, tone, x) => news(t, tone, x)), megaPnl = runMega(state, (t, tone, x) => news(t, tone, x));
+  hintMega(state, valuation(state).equity, (t, tone, x) => news(t, tone, x));
   const aiPnl = runAiLab(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const aiLicense = applyAiBoost(state, [
     { e: company, pnl: weekPnl },
@@ -1062,7 +1091,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   runPerks(state, { cafes: weekPnl, dining: diningPnl, hotels: hotelPnl, property: propPnl, stores: storePnl, sports: sportPnl });
   const labWeek = state.ai?.history.at(-1); if (labWeek && aiLicense > 0) { labWeek.licenseRevenue = aiLicense; labWeek.profit += aiLicense; }
   tickBids(state, Rng.fromSeed(state.seed, `bids:${state.week}`), (t, tone, x) => news(t, tone, x));
-  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.storeGroup?.companyId ? storePnl : e.id === state.sportGroup?.companyId ? sportPnl : e.id === state.ai?.companyId ? aiPnl : {});
+  const pnlFor = (e: Entity) => (e.id === state.mainCompanyId ? weekPnl : e.id === state.dining?.companyId ? diningPnl : e.id === state.property?.companyId ? propPnl : e.id === state.hotelGroup?.companyId ? hotelPnl : e.id === state.storeGroup?.companyId ? storePnl : e.id === state.sportGroup?.companyId ? sportPnl : e.id === state.air?.companyId ? airPnl : e.id === state.energy?.companyId ? energyPnl : e.id === state.mega?.companyId ? megaPnl : e.id === state.ai?.companyId ? aiPnl : {});
   // End of week: restaff, restock, revalue.
   for (const shop of Object.values(state.shops)) {
     if (shop.status !== "open") continue;
@@ -1078,7 +1107,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     payOffice(state, company, weekPnl);
     payGrowthOfficer(state, company, weekPnl);
     payExecutives(state, company, weekPnl);
-    runFeatures(state, { pnlFor, say: news });
+    runFeatures(state, { pnlFor, say: news, run: (x) => applyDecision(state, x, () => undefined, news) });
   });
   settleGroup(state);
   updateCreditLine(state);
@@ -1103,16 +1132,16 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const endOfQuarter = (state.week + 1) % 13 === 0;
   const endOfYear = (state.week + 1) % 52 === 0;
   // Taxes are paid as you go, every week.
-  if (!endOfQuarter) for (const e of Object.values(state.entities)) if (e.kind === "company") settleTaxes(e, pnlFor(e));
+  if (!endOfQuarter) for (const e of Object.values(state.entities)) if (e.kind === "company") settleTaxes(e, pnlFor(e), taxCut(state, e));
   if (endOfQuarter) {
     for (const e of Object.values(state.entities)) {
       if (e.kind !== "company") continue;
-      const { tax } = quarterEnd(e, pnlFor(e));
+      const { tax } = quarterEnd(e, pnlFor(e), taxCut(state, e));
       if (e.id === state.mainCompanyId) news(`Quarter closed: ${fmt(tax)} corporate tax this quarter, paid week by week.`);
       testCovenant(e, state.week, pnlFor(e), (t, tone) => news(t, tone));
     }
   }
-  if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); storesUpstream(state); sportsUpstream(state); }
+  if (endOfQuarter) { diningUpstream(state); propertyUpstream(state); hotelsUpstream(state); aiUpstream(state); storesUpstream(state); sportsUpstream(state); airUpstream(state); energyUpstream(state); megaUpstream(state); }
   if (endOfYear) for (const e of Object.values(state.entities)) closeYear(e);
 
   settleGroup(state);
@@ -1162,7 +1191,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       const pre = preTaxProfitOf(aiPnl);
       updateCredit(aco, state.week, { revenue: -((aiPnl.revenue ?? 0) + (aiPnl.other_income ?? 0)), ebitda: pre + (aiPnl.interest ?? 0) + (aiPnl.depreciation ?? 0), interest: aiPnl.interest ?? 0, negCash: aco.ledger.cash < 0, profit: profitOf(aiPnl) }, () => {});
     }
-    for (const [e, pnl] of [[storeCo(state), storePnl], [sportCo(state), sportPnl]] as const) if (e) {
+    for (const [e, pnl] of [[storeCo(state), storePnl], [sportCo(state), sportPnl], [airCo(state), airPnl], [energyCo(state), energyPnl], [megaCo(state), megaPnl]] as const) if (e) {
       const pre = preTaxProfitOf(pnl);
       updateCredit(e, state.week, { revenue: -((pnl.revenue ?? 0) + (pnl.other_income ?? 0)), ebitda: pre + (pnl.interest ?? 0) + (pnl.depreciation ?? 0), interest: pnl.interest ?? 0, negCash: e.ledger.cash < 0, profit: profitOf(pnl) }, () => {});
     }
@@ -1232,6 +1261,9 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
     { e: state.ai ? state.entities[state.ai.companyId] : undefined, pnl: aiPnl, start: aiCashStart, icon: "🤖" },
     { e: storeCo(state), pnl: storePnl, start: storeCashStart, icon: "🛍️" },
     { e: sportCo(state), pnl: sportPnl, start: sportCashStart, icon: "🏟️" },
+    { e: airCo(state), pnl: airPnl, start: airCashStart, icon: "✈️" },
+    { e: energyCo(state), pnl: energyPnl, start: energyCashStart, icon: "⚡" },
+    { e: megaCo(state), pnl: megaPnl, start: megaCashStart, icon: "🏗️" },
   ].filter((x): x is { e: Entity; pnl: Partial<Record<Account, Cents>>; start: Cents; icon: string } => !!x.e);
   let group: WeekReport["group"];
   if (subs.length) {
@@ -1283,7 +1315,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
 }
 
 /** Companies whose fixed assets are buildings, not the machines of a café. */
-const BUILDERS_FOR: readonly Entity["sector"][] = ["property", "hotels", "ai", "stores", "sports"];
+const BUILDERS_FOR: readonly Entity["sector"][] = ["property", "hotels", "ai", "stores", "sports", "air", "energy", "mega"];
 
 /**
  * Explain the cash change since `prev`: result plus the items that move cash but not profit (or the other way round).
@@ -1302,13 +1334,15 @@ function cashBridge(prev: Pick<GameState, "entities" | "mainCompanyId">, compani
   }
   // What was sold leaves the books with its wear, and for less than it was worth there: neither is money.
   const worn = notes.reduce((t, n) => t + (n.worn ?? 0), 0), loss = notes.reduce((t, n) => t + (n.loss ?? 0), 0);
+  const stuck = notes.reduce((t, n) => t + (n.line === STUCK_LINE ? n.amount : 0), 0);
   const lines: ReportLine[] = [
     { label: "Result this week", amount: profit },
     { label: "Depreciation (costs no cash)", amount: worn - d("accum_depreciation") },
     { label: vat >= 0 ? "Sales tax still to pay" : "Sales tax paid to the tax office", amount: vat },
     { label: "Stock bought vs stock used", amount: -d("inventory") },
-    { label: "Buildings you build or buy", amount: direct - builders - moved(builds, "fixed_assets") - worn - loss },
-    { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") },
+    { label: companies.some((e) => e.sector === "mega") ? "Buildings and big projects" : companies.some((e) => e.sector === "air" || e.sector === "energy") ? "Buildings, planes and plants" : "Buildings you build or buy", amount: direct - builders - moved(builds, "fixed_assets") - worn - loss },
+    { label: "Machines, fit-outs, deposits", amount: -moved(others, "fixed_assets") - d("deposits") - stuck },
+    { label: STUCK_LINE, amount: stuck },
     { label: "Shares and startups", amount: -d("investments") - moved(companies.slice(1), "equity_capital") },
     { label: "Your own shares", amount: companies[0]?.id === prev.mainCompanyId ? -moved(companies.slice(0, 1), "equity_capital") : 0 },
     { label: "Loans and credit line", amount: builders - direct - d("loans", "credit_line") },

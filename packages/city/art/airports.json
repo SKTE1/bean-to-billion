@@ -1,0 +1,172 @@
+[
+ {
+  "name": "airport-lisbon",
+  "city": "lisbon",
+  "at": "airport",
+  "up": -0.6,
+  "zoom": 0.92,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-madrid",
+  "city": "madrid",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.84,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-brussels",
+  "city": "brussels",
+  "at": "airport",
+  "up": -0.6,
+  "zoom": 0.92,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-osaka",
+  "city": "osaka",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.84,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-dubai",
+  "city": "dubai",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.7,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-paris",
+  "city": "paris",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.7,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-sydney",
+  "city": "sydney",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.84,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-london",
+  "city": "london",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.7,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-los-angeles",
+  "city": "los_angeles",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.7,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ },
+ {
+  "name": "airport-new-york",
+  "city": "new_york",
+  "at": "airport",
+  "up": -0.2,
+  "zoom": 0.7,
+  "w": 402,
+  "h": 250,
+  "objects": [
+   {
+    "id": "site:air",
+    "lot": "site.air",
+    "model": "air",
+    "accent": "#7d8a99"
+   }
+  ]
+ }
+]

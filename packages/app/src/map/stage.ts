@@ -1,6 +1,6 @@
 import type { CityRenderer, Gestures, MapObject, Theme } from "@b2b/city";
 import type { CityId } from "@b2b/engine";
-import { lotById, planFor, uv, type CityPlan } from "@b2b/plan";
+import { AIRFIELDS, lotById, planFor, uv, type CityPlan } from "@b2b/plan";
 import { bandHeight, between, flightTime, reframe, stripView, within, type Lens, type Thing, type View } from "./flight";
 import { MarkerLayer, type Hit } from "./layer";
 import { districtSpots, firstLook, type Filter, type Mark } from "./markers";
@@ -130,8 +130,8 @@ export class Stage {
     if (back) { this.leaveWhole(); void this.goTo(back); return; }
     this.above = this.now(); this.on.whole(true);
     // The fixed buildings stand together in the middle of the picture.
-    const us = Object.values(planFor(this.city!).sites).map((l) => uv(l.x, l.z)[0]);
-    void this.goTo({ u: (Math.min(...us) + Math.max(...us)) / 2, v: 0, zoom: 0 });
+    const plan = planFor(this.city!), us = Object.values(plan.sites).filter((l) => !["airport", "air", "energy", "mega", "isle"].includes(l.site!)).map((l) => uv(l.x, l.z)[0]);
+    void this.goTo({ u: (Math.min(...us) + Math.max(...us)) / 2, v: plan.bounds.v, zoom: 0 });
   }
   private leaveWhole(): void { if (this.above) { this.above = null; this.on.whole(false); } }
   /** Where the camera is now. */
@@ -158,7 +158,7 @@ export class Stage {
     // Let the browser draw the curtain before the heavy work starts.
     this.wait = setTimeout(() => {
       const plan = planFor(w.city), now = this.wish!;
-      r.view.setBounds(plan.w, plan.h);
+      r.view.setBounds(plan.bounds);
       if (now.spot) r.view.slack = 1e3;
       void r.setCity(plan, now.spot ? this.strip(now.spot) : back ?? this.first(plan)).then(() => { if (this.city === w.city) this.lift(); });
       r.setObjects(now.objects);
@@ -206,8 +206,10 @@ export class Stage {
     if ("landmark" in at) { const l = plan.landmarks.find((x) => x.id === at.landmark); if (!l) return null; const [u, v] = uv(l.x, l.z); return { u, v, size: Math.max(l.w, l.d), top: this.r.topOf(l.id) ?? 4 }; }
     const l = "site" in at ? plan.sites[at.site] : lotById(this.city!, at.lot);
     if (!l) return null;
+    // An airport is mostly grass: look at its halls and the tower.
+    if ("site" in at && at.site === "airport") { const f = AIRFIELDS[plan.city], [u, v] = uv(l.x + (f.halls[0]!.x + f.tower[0]) / 2, l.z - f.d / 2 + 3.6); return { u, v, size: f.w > 25 ? 11 : 9, top: 2 }; }
     const [u, v] = uv(l.x, l.z);
-    return { u, v, size: Math.max(l.w, l.d), top: this.r.topOf("site" in at ? at.site : key) ?? TOP };
+    return { u, v, size: Math.max(l.w, l.d), top: ("site" in at ? this.r.topOf(at.site) : undefined) ?? this.r.topOf(key) ?? TOP };
   }
 
   /** A tap on a building instead of its marker. */
@@ -226,9 +228,9 @@ export class Stage {
     if (!t) return this.now();
     const a = stripView(t, this.lens, w, h, band);
     // Stay on the map, judged by the strip: the rest is under the paper.
-    return reframe(within(reframe(a, h, band, this.lens), this.lens, w, band, v.halfU, v.halfV), band, h, this.lens);
+    return reframe(within(reframe(a, h, band, this.lens), this.lens, w, band, v), band, h, this.lens);
   }
-  private inside(a: View): View { const [w, h] = this.size, v = this.r.view; return within({ ...a, zoom: Math.max(v.fitZoom, Math.min(v.maxZoom, a.zoom)) }, this.lens, w, h, v.halfU, v.halfV); }
+  private inside(a: View): View { const [w, h] = this.size, v = this.r.view; return within({ ...a, zoom: Math.max(v.fitZoom, Math.min(v.maxZoom, a.zoom)) }, this.lens, w, h, v); }
   private jump(to: View): void { const v = this.r.view; v.slack = 1e3; v.moveTo(to.u, to.v, to.zoom); this.r.moved(); }
   /** From now on draw the strip only; the picture in it stays where it is. */
   private settleBand(): void { this.r.setBand(bandHeight(this.size[1])); this.r.view.slack = 0; this.r.moved(); }

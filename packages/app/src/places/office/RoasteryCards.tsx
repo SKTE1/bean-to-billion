@@ -1,4 +1,4 @@
-import { CITIES, ROAST_SALES, ROAST_SIZE, ROAST_TASTE, ROAST_TRACKS, SECOND_FACTORY, bestRoastUpgrade, groupMoney, roastLevel, roastTop, roastUpgrade, roasteryWeek, type RoastTrack, type RoasteryWeek } from "@b2b/engine";
+import { BEANS, CITIES, ROAST_SALES, ROAST_SIZE, ROAST_TASTE, ROAST_TRACKS, SECOND_FACTORY, beansGone, bestRoastUpgrade, groupMoney, roastLevel, roastTop, roastUpgrade, roasteryWeek, type RoastTrack, type RoasteryWeek } from "@b2b/engine";
 import { useApp } from "../../store";
 import { Icon, IconTile } from "../../ui/Icon";
 import { usd, usd0, usdShort } from "../../lib/format";
@@ -12,7 +12,7 @@ export const perKg = (c: number) => usd(Math.round(c * 100));
 export function RoasteryCards() {
   const game = useApp((s) => s.game)!, r = game.supply.roastery!;
   // Just built or upgraded: show what we expect until the first week has run.
-  const step = r.step, ran = !!step && !!r.last && r.last.week >= step.week, seen = !step || ran ? r.last : undefined, w = seen ?? roasteryWeek(game, r);
+  const step = r.step && game.week - r.step.week <= 52 ? r.step : undefined, gone = beansGone(game), ran = !!step && !!r.last && r.last.week >= step.week, seen = !step || ran ? r.last : undefined, w = seen ?? roasteryWeek(game, r);
   const names = step?.tracks.map((t) => roastLevel(t, r[t]).name).join(" and "), left = r.spent - r.earned, best = bestRoastUpgrade(game), home = game.hqCity ?? game.startCity;
   const where = r.size >= SECOND_FACTORY && home !== r.city ? `Your factories in ${CITIES[r.city].name} and ${CITIES[home].name}` : `Your roastery in ${CITIES[r.city].name}`;
   return (
@@ -20,6 +20,8 @@ export function RoasteryCards() {
       <Look tone={w.net < 0 ? "neg" : "gold"} icon="roastery" label={`${where}${seen ? "" : ", what we expect"}`} value={<>{signed(w.net)} <small>{seen ? "last week" : "a week"}</small></>}
         note={left <= 0 ? <>It has paid for itself. You put in {usdShort(r.spent)}, it brought {usdShort(r.earned)}.</> : r.earned > 0 ? <>It has earned back {usdShort(r.earned)} of the {usdShort(r.spent)} you put in{w.net > 0 && <>. {weeks(Math.ceil(left / w.net))} to go</>}.</> : <>You put in {usdShort(r.spent)}. From now on it earns that back.</>}>
         {left > 0 && <Bar v={r.earned / r.spent} tone="var(--tone)" />}
+        {gone && <div className="ro-step down"><Icon name="beans" size={20} /><span><b>{gone.left ? `Your ${BEANS[gone.tier].label.toLowerCase()} last ${weeks(gone.left)} more` : `Your ${BEANS[gone.tier].label.toLowerCase()} ran out`}</b>
+          <small>{gone.left ? `The next harvest is in ${weeks(gone.wait)}. Buying them costs ${usdShort(gone.cost)} a week more.` : gone.wait ? `Buying them costs ${usdShort(gone.cost)} a week more. The next harvest is in ${weeks(gone.wait)}.` : `Buying them cost about ${usdShort(gone.cost)} last week. The new harvest is in, so next week is normal again.`}</small></span></div>}
         {step && <div className={`ro-step ${ran && w.net < step.before ? "down" : ""}`}><Icon name={ran ? (w.net < step.before ? "down" : "up") : "hourglass"} size={20} />
           {ran ? <span><b>{names}</b><small>Before {signed(step.before)} a week, now {signed(w.net)}</small></span> : <span><b>{names}</b><small>Starts this week. It brought {signed(step.before)} a week until now.</small></span>}</div>}
         {best && <button className="ro-go" onClick={() => document.getElementById(`ro-${best.track}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}><Icon name={TRACK[best.track].icon} size={20} /><span className="wr-mid"><b>{roastLevel(best.track, best.level).name}</b><small>Best step: {signed(best.gain)} a week</small></span><b>{usdShort(best.cost)}</b><Icon name="down" size={18} /></button>}

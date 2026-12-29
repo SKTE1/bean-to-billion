@@ -216,6 +216,22 @@ export function farmOutlook(s: GameState): FarmOutlook {
   const due = farms.map((f) => ({ f, week: nextHarvestWeek(f, s.week) })), week = Math.min(...due.map((d) => d.week)), first = due.filter((d) => d.week === week);
   return { kinds, next: first.length ? { week, kg: first.reduce((a, d) => a + farmYieldKg(d.f, week), 0), origins: [...new Set(first.map((d) => d.f.origin))] } : null };
 }
+/** A kind of your own beans that ran out (or soon will), so that the roastery has to buy them: what that costs a week, and when your farms bring new ones. */
+export interface BeansGone { tier: BeanTier; /** Weeks of stock left; 0 = you bought them last week. */ left: number; cost: Cents; /** Weeks until the next harvest of this kind; 0 = new beans are in already. */ wait: number }
+export function beansGone(s: GameState): BeansGone | null {
+  const S = s.supply, r = S?.roastery;
+  if (!r?.last) return null;
+  const now = roasteryWeek(s, r), found = BEAN_IDS.flatMap((tier): BeansGone[] => {
+    const mine = ofKind(S.farms, tier), week = now.use[tier] * ROAST_LOSS, have = week > 0 ? S.green[tier] / week : 99, bought = r.last!.use[tier] > 100 && (S.ownShare?.[tier] ?? 0) < 0.9;
+    // Without a harvest of this kind so far you always bought them.
+    if (week < 100 || !mine.some((f) => f.lastHarvestWeek !== null)) return [];
+    const next = Math.min(...mine.map((f) => nextHarvestWeek(f, s.week))) - s.week, wait = Math.max(1, next + 1);
+    if (!bought && (have >= 5 || have >= next)) return [];
+    const net = (kg: number) => roasteryWeek({ ...s, supply: { ...S, green: { ...S.green, [tier]: kg } } }, r).net, cost = net(week * 9) - net(0);
+    return cost > 0 ? [{ tier, left: bought ? 0 : Math.floor(have), cost: Math.round(cost), wait: bought && have >= 4 ? 0 : wait }] : [];
+  });
+  return found.sort((a, b) => a.left - b.left || b.cost - a.cost)[0] ?? null;
+}
 const packTier = (p: "house" | "fine" | "farm"): BeanTier => (p === "house" ? "commodity" : p === "fine" ? "specialty" : "single_origin");
 
 // ───────────────────────── Every week ─────────────────────────

@@ -1,5 +1,7 @@
 /* Big moments ("mom-"): a call, a verdict, the bell, a big sale, somebody you pass, a cover. */
 .mom { position: fixed; inset: 0; z-index: 60; outline: 0; display: grid; grid-template-columns: 100%; align-content: safe center; justify-items: center; overflow-y: auto; padding: calc(var(--sat) + 14px) 16px calc(max(var(--sab), 14px) + 8px); background: var(--veil); animation: fade .25s; }
+/* Two at once: the second waits until the first one is gone */
+.mom ~ .mom { display: none; }
 .mom button:not(.btn) { font: inherit; } .mom .cafe-confetti { position: fixed !important; } .mom .pos { color: var(--pos); } .mom .neg { color: var(--neg); }
 .mom-x { position: absolute; top: calc(var(--sat) + 14px); right: 16px; z-index: 3; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--surface) 82%, transparent); color: var(--text); }
 .mom-card { position: relative; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 16px 16px; border-radius: 28px; text-align: center; background: radial-gradient(120% 230px at 50% 0, color-mix(in srgb, var(--mo, var(--butter)) 26%, var(--surface)), var(--surface)); box-shadow: var(--lift); animation: popIn .4s both; }

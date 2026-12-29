@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planFor, type LandmarkId } from "@b2b/plan";
+import { AIRFIELDS, ENERGY_FIELD, ISLE, MEGA_FIELD, planFor, type LandmarkId } from "@b2b/plan";
 import { MeshBuilder } from "../src/mesh";
 import { MODELS, drawModel, type ModelId } from "../src/models";
 import { monument } from "../src/monuments";
@@ -18,12 +18,42 @@ const check = (b: MeshBuilder, w: number, d: number, name: string, maxTris: numb
 };
 
 describe("models of the game", () => {
-  it.each(Object.keys(MODELS) as ModelId[])("%s fits its lot in every size", (id) => {
+  it.each((Object.keys(MODELS) as ModelId[]).filter((id) => !["airport", "energy", "mega", "isle"].includes(id)))("%s fits its lot in every size", (id) => {
     for (const [w, d] of [[1.3, 1.5], [1.9, 1.9], [3.2, 2.8], [4.6, 4.4]] as const) for (const progress of [undefined, 0, 0.5]) {
       const b = new MeshBuilder();
       drawModel(b, id, { w, d, seed: 0.37, style: STYLES.lisbon, floors: 6, progress });
       check(b, w, d, id, 6000);
     }
+  });
+});
+
+describe("airports", () => {
+  it.each(Object.keys(AIRFIELDS) as PlanCity[])("%s fits its field from the first day to the last work", (city) => {
+    const f = AIRFIELDS[city], full = `${city}.${f.halls.length}.${f.strips.length}.1.1.1.1`, looks: [string, number?][] = [[city], [full]];
+    for (const work of ["hall", "runway", "tower", "shops", "train"]) for (const progress of [0, 0.5, 0.95]) looks.push([`${city}......1.${work}`, progress]);
+    const size = (look: string, progress?: number) => { const b = new MeshBuilder(); drawModel(b, "airport", { w: f.w, d: f.d, seed: 0.37, style: STYLES[city], floors: 1, look, progress }); check(b, f.w, f.d, `${look} ${progress ?? ""}`, 42000); return b.geometry().index!.count; };
+    const n = looks.map(([l, p]) => size(l, p));
+    expect(n[1], "everything built is more than the first day").toBeGreaterThan(n[0]!);
+  });
+});
+
+describe("the power field", () => {
+  it("fits its field, empty, full and with everything still being built", () => {
+    const { w, d } = ENERGY_FIELD, size = (look: string, progress?: number) => { const b = new MeshBuilder(); drawModel(b, "energy", { w, d, seed: 0.37, style: STYLES.london, floors: 1, look, progress, accent: "#2f7d6b" }); check(b, w, d, look, 30000); return b.geometry().index!.count; };
+    const empty = size(""), full = size("6.4.2.0.0.0.1"); expect(full).toBeGreaterThan(empty * 2);
+    for (const progress of [0, 0.5, 0.97]) { size("0.0.0.6.4.2.1", progress); size("1.1.1.1.1.1.1", progress); }
+  });
+});
+
+describe("the field for big plans and the island", () => {
+  const size = (id: "mega" | "isle", look: string, progress?: number) => { const { w, d } = id === "mega" ? MEGA_FIELD : ISLE, b = new MeshBuilder(); drawModel(b, id, { w, d, seed: 0.37, style: STYLES.dubai, floors: 1, look, progress, accent: "#7a4d8f" }); if (b.geometry().index!.count) check(b, w, d, `${look} ${progress ?? ""}`, 30000); return b.geometry().index!.count; };
+  it("fits, from the first stick in the ground to the last rocket", () => {
+    const empty = size("mega", "plan"); for (const look of ["rail.4.0", "space.2.2.2.2.1"]) expect(size("mega", look)).toBeGreaterThan(empty);
+    for (const look of ["rail.0.1", "rail.2.1", "space.1.0.0.0.0", "space.2.1.0.0.0", "space.2.2.1.0.0", "space.2.2.2.1.2"]) for (const p of [0, 0.3, 0.6, 0.97]) size("mega", look, p);
+  });
+  it("lets an island grow out of the sea", () => {
+    expect(size("isle", "")).toBe(0);
+    for (const style of ["beach", "homes", "port"]) { const n = ["1.0.0.0.0", "2.0.0.0.0", "2.2.0.0.0", "2.2.2.0.0", "2.2.2.2.0", "2.2.2.2.2"].map((l) => size("isle", `${style}.${l}`)); for (let i = 2; i < n.length; i++) expect(n[i]!, style).toBeGreaterThan(n[i - 1]!); for (const l of ["2.1.0.0.0", "2.2.1.0.0", "2.2.2.1.0", "2.2.2.2.1"]) for (const p of [0, 0.5, 0.97]) size("isle", `${style}.${l}`, p); }
   });
 });
 

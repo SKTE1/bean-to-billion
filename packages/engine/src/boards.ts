@@ -976,7 +976,7 @@ export function netWorthParts(s: GameState): NetWorthPart[] {
   ];
 }
 /** Always the same order, so everything keeps its place in the ring. */
-const IN_ORDER: GroupKind[] = ["dining", "hotels", "property", "ai", "stores", "sports"];
+const IN_ORDER: GroupKind[] = ["dining", "hotels", "property", "ai", "stores", "sports", "air", "energy", "mega"];
 export type WorthId = GroupKind | "coffee" | "cash" | Exclude<NetWorthPart["kind"], "company">;
 /** The group taken apart: the cafés, every company it owns and the cash of all of them. Together exactly what the group is worth. */
 export function groupParts(s: GameState): { id: GroupKind | "coffee" | "cash"; value: Cents }[] {

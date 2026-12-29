@@ -15,7 +15,7 @@ export function fence(b: MeshBuilder, w: number, d: number, color: string, gate 
 }
 
 /** Tower crane: mast at x, z, arm over the site towards the front right. */
-function crane(b: MeshBuilder, x: number, z: number, h: number, reach: number, turn: number): void {
+export function crane(b: MeshBuilder, x: number, z: number, h: number, reach: number, turn: number): void {
   b.push().move(x, 0.03, z).turn(turn);
   bit(b.paint(CONCRETE), 0, 0, 0, 0.32, 0.07, 0.32);
   const m = 0.055, n = clamp(Math.round(h / 0.3), 3, 14), s = h / n;
@@ -36,7 +36,7 @@ function crane(b: MeshBuilder, x: number, z: number, h: number, reach: number, t
 }
 
 /** Small excavator, digging to the right. */
-function digger(b: MeshBuilder, x: number, y: number, z: number, turn: number): void {
+export function digger(b: MeshBuilder, x: number, y: number, z: number, turn: number): void {
   b.push().move(x, y, z).turn(turn);
   b.paint("#4b4e55"); for (const s of [-1, 1]) bit(b, 0, 0, s * 0.085, 0.3, 0.07, 0.055);
   bit(b.paint(YELLOW), -0.03, 0.08, 0, 0.27, 0.1, 0.19); bit(b.paint("#5f6670"), -0.13, 0.18, 0, 0.09, 0.05, 0.16);
@@ -56,7 +56,7 @@ function pallets(b: MeshBuilder, x: number, z: number): void {
 export function heap(b: MeshBuilder, x: number, z: number, r: number, color = "#e0bf86"): void { b.paint(color, "sand").lathe(x, 0.03, z, [[r, 0], [r * 0.72, r * 0.3], [r * 0.3, r * 0.58], [0.001, r * 0.66]], 9); }
 
 /** Poles, planks and nets before a wall `len` wide at z, up to h. */
-function scaffold(b: MeshBuilder, len: number, z: number, h: number, net: string | null): void {
+export function scaffold(b: MeshBuilder, len: number, z: number, h: number, net: string | null): void {
   const n = Math.max(1, Math.round(len / 0.5)), m = Math.max(1, Math.round(h / FLOOR));
   if (net) b.paint(net, "nets").quad([-len / 2, 0.03, z + 0.09], [len / 2, 0.03, z + 0.09], [len / 2, h, z + 0.09], [-len / 2, h, z + 0.09], [0, 0, n, m]);
   b.paint("#e3e7e8"); for (let i = 0; i <= n; i++) b.beam([(i / n - 0.5) * len, 0.03, z + 0.1], [(i / n - 0.5) * len, h + 0.09, z + 0.1], 0.016);

@@ -1,3 +1,4 @@
+import { marketFear } from "./crisisdata";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { fundDividends, fundSharesIn } from "./funds";
@@ -164,7 +165,7 @@ const climate = (s: GameState, c: ListedCo) => LISTED_SECTORS[c.sector].beta * (
 export const fairPrice = (s: GameState, c: ListedCo): Cents => Math.max(50, Math.round(numbersPrice(s, c) * Math.exp(c.lift ?? 0)));
 const marketGap = (s: GameState) => { try { return gapOf(s, "new_york"); } catch { return 0; } };
 /** Shares are dearer in good times: a boom adds about a tenth, a recession takes a quarter. */
-export const marketTarget = (s: GameState) => clamp(marketGap(s), -1.3, 1.3) * 0.26;
+export const marketTarget = (s: GameState) => clamp(marketGap(s), -1.3, 1.3) * 0.26 + marketFear(s);
 
 /** How the exchange feels, for people. */
 export function marketMood(ex: Exchange): { label: string; tone: "good" | "bad" | "neutral"; note: string } {

@@ -1,6 +1,6 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type CityId, type Decision, type GameState, type LandmarkId, type SportId, type WeekReport } from "@b2b/engine";
+import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type SportId, type WeekReport } from "@b2b/engine";
 import { dropWaiting, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadTheme, saveMentor, saveTheme, type ThemePref } from "./lib/settings";
 
@@ -20,6 +20,8 @@ export type Place =
   | { kind: "exchange" }
   | { kind: "funds" }
   | { kind: "law" }
+  | { kind: "politics"; bloc?: BlocId }
+  | { kind: "world" }
   | { kind: "rivals" }
   | { kind: "dining" }
   | { kind: "property" }
@@ -29,6 +31,14 @@ export type Place =
   | { kind: "region"; regionId: string }
   | { kind: "sports"; /** Only the clubs that play in this stadium. */ at?: { city: CityId; sport: SportId } }
   | { kind: "club"; clubId: string; /** Open it at the stadium. */ ground?: true }
+  | { kind: "air"; tab?: "routes" | "planes" | "airports" | "company" }
+  | { kind: "airRoute"; routeId: string }
+  | { kind: "newRoute"; a?: CityId; b?: CityId }
+  | { kind: "airport"; city: CityId }
+  | { kind: "energy"; tab?: "oil" | "power" | "company" }
+  | { kind: "block"; id: string }
+  | { kind: "plants"; city: CityId }
+  | { kind: "mega"; project?: MegaKind; /** The station of the railway you came from. */ city?: CityId }
   | { kind: "chain"; chainId: string }
   | { kind: "label"; labelId: string }
   | { kind: "newLabel" }
@@ -75,6 +85,10 @@ interface AppStore {
   menuOpen: boolean;
   /** You are changing how you look. */
   face: boolean;
+  /** You are in the control room of your spaceport. */
+  countdown: boolean;
+  /** You go to a parliament yourself, from its page. */
+  summons: boolean;
   toast: { text: string; tone: "good" | "bad" } | null;
   viewCity: CityId | null;
   theme: ThemePref;
@@ -94,6 +108,8 @@ interface AppStore {
   open: (p: Place | null) => void;
   setMenu: (open: boolean) => void;
   setFace: (open: boolean) => void;
+  setCountdown: (open: boolean) => void;
+  setSummons: (open: boolean) => void;
   selectShop: (id: string) => void;
   closeWeekReport: () => void;
   go: (screen: Screen) => void;
@@ -117,6 +133,8 @@ export const useApp = create<AppStore>((set, get) => ({
   place: null,
   menuOpen: false,
   face: false,
+  countdown: false,
+  summons: false,
   toast: null,
   viewCity: null,
   theme: loadTheme(),
@@ -136,7 +154,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
     // The page of your rivals shows itself what came of it.
-    const quiet = ok && (ds.every((d) => ["answerRival", "rivalMove", "answerShow", "closeShow"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "answerShow", "closeShow", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
+    const quiet = ok && (ds.every((d) => ["bidAirport", "answerRival", "rivalMove", "answerShow", "closeShow"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "resolveEvent", "partySeen", "answerShow", "closeShow", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     saveSoon(AUTOSAVE_SLOT, r.state);
@@ -145,6 +163,8 @@ export const useApp = create<AppStore>((set, get) => ({
   open: (place) => set({ place, menuOpen: false, ...(place?.kind === "shop" ? { selectedShopId: place.shopId } : {}) }),
   setMenu: (menuOpen) => set({ menuOpen }),
   setFace: (face) => set({ face }),
+  setCountdown: (countdown) => set({ countdown }),
+  setSummons: (summons) => set({ summons }),
   selectShop: (id) => set({ selectedShopId: id, place: { kind: "shop", shopId: id } }),
   closeWeekReport: () => set({ showWeekReport: false }),
   go: (screen) => set({ screen }),

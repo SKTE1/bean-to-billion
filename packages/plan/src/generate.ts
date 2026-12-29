@@ -1,5 +1,6 @@
 import { Rand, ellipse, hash2, inside, lineDist, polyArea, polyBox, polyDist, segDist, smooth, toXZ, uv, xz } from "./geom";
 import { Outline } from "./outline";
+import { addOutskirts } from "./outskirts";
 import type {
   Area, Block, Bridge, BuildForm, CityPlan, CitySpec, GroundKind, Lot, Pattern, PlanDistrict, Prop, PropKind, Road, RoadKind,
   SiteId, Vec, ZoneSpec,
@@ -426,7 +427,7 @@ export function generate(spec: CitySpec): CityPlan {
   const scarce = (d: PlanDistrict) => lots.filter((l) => l.play && l.size === "l" && l.district === d).length <= 8;
   const crowded = (a: Lot, b: Lot, du: number, dv: number) => { const [u, v] = uv(a.x - b.x, a.z - b.z); return Math.abs(u) < du && Math.abs(v) < dv; };
   const used: Lot[] = [];
-  for (const [id, ds] of PREFER) {
+  const settle = (id: SiteId, ds: PlanDistrict[]) => {
     let best: Lot | undefined, bs = -Infinity;
     for (const l of lots) {
       if (!l.play || l.site || Math.min(l.w, l.d) < 1.7 || !inMap(l.x, l.z, -5)) continue;
@@ -437,7 +438,8 @@ export function generate(spec: CitySpec): CityPlan {
       if (s > bs) { bs = s; best = l; }
     }
     if (best) { best.site = id; best.play = false; sites[id] = best; used.push(best); }
-  }
+  };
+  for (const [id, ds] of PREFER) settle(id, ds);
   // ── Stadiums: one where the city already had one, the others in place of a whole block, a little way out of the middle ──
   const arenas: Lot[] = [], taken: { x: number; z: number; r: number }[] = [...Object.values(sites).map((l) => ({ x: l.x, z: l.z, r: 4.6 })), ...landmarks.map((l) => ({ x: l.x, z: l.z, r: Math.max(l.w, l.d) / 2 + 3.4 }))];
   const arena = (x: number, z: number, w: number, d: number, district: PlanDistrict) => {
@@ -468,12 +470,16 @@ export function generate(spec: CitySpec): CityPlan {
     if (!best) break;
     best.ground = "plaza"; best.pattern = "plaza"; arena(best.x, best.z, best.w - 0.3, best.d - 0.3, best.district);
   }
+  // Everything stands. Outside the city comes the land with the airport.
+  const boatLanes: Vec[][] = (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ));
+  const outer = addOutskirts({ city: spec.city, seed: spec.seed, w: W, h: H, edge: EDGE - 0.4, blocks, areas, roads, bridges, lots, props: clean, boatLanes, shore });
+  sites.air = outer.air; sites.airport = outer.airport; sites.energy = outer.energy; sites.mega = outer.mega; if (outer.isle) sites.isle = outer.isle;
   const ground = [...areas].sort((a, b) => a.lift - b.lift);
   return {
     city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts,
-    boatLanes: (spec.boatLanes ?? []).map((l) => smooth(l, false).map(toXZ)), shore, hasWater,
+    boatLanes, shore: outer.shore, bounds: outer.bounds, hasWater,
     groundAt: (x, z) => {
-      if (shore(x, z) < 0) return "water";
+      if (outer.shore(x, z) < 0) return "water";
       for (let i = ground.length - 1; i >= 0; i--) if (inside(x, z, ground[i]!.poly)) return ground[i]!.ground;
       for (const b of blocks) if (Math.abs(b.x - x) < b.w / 2 && Math.abs(b.z - z) < b.d / 2) return b.ground;
       return "asphalt";

@@ -1,3 +1,4 @@
+import { fmtM } from "./sisters";
 import { storeMoment } from "./chainlife";
 import { labMoment } from "./aiasks";
 import { askText, labels } from "./labels";
@@ -7,6 +8,19 @@ import { SPORTS, leagueOf, myClubs, seasonLeft, type Club } from "./clubs";
 import { CUP_ROUNDS, EURO_ROUNDS, leagueWeeks, nextCup, seasonWeek, seat, topOf, type CupRun } from "./clubGames";
 import { sideOf, winnerOf } from "./playoffs";
 import { CONTINENT, LEAGUES } from "./data/clubs";
+import { PLANES, type PlaneId } from "./airdata";
+import { airMoment } from "./airasks";
+import { energyMoment } from "./energyasks";
+import { megaMoment } from "./megaasks";
+import { BLOCS } from "./politics";
+import { crisisMoment } from "./crisisasks";
+import { probeMoment, theirName } from "./probe";
+import { stateMoment } from "./politicsasks";
+import { MEGA } from "./megadata";
+import { cargoOf, inWork, partName, projectOf, weeksLeft } from "./mega";
+import { PLANTS } from "./energydata";
+import { blockName } from "./oil";
+import { airportName, type Airport } from "./airports";
 import { starsOf } from "./squad";
 import { myChains } from "./stores";
 import { allStores, regionOf } from "./regions";
@@ -56,7 +70,10 @@ export interface BigDay {
 export type DigestLink =
   | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "label"; labelId: string } | { kind: "club"; clubId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
-  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" }
+  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" | "air" | "energy" }
+  | { kind: "mega"; project?: import("./megadata").MegaKind } | { kind: "politics" } | { kind: "world" }
+  | { kind: "block"; id: string } | { kind: "plants"; city: CityId }
+  | { kind: "airport"; city: CityId }
   | { kind: "office"; dept: "growth" | "csuite" | "rnd" | "owners" | "desk" };
 
 export type Mood = "great" | "good" | "steady" | "down" | "loss";
@@ -328,6 +345,50 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (left !== null) add(w + left, "trophy", `The season of ${x.name} starts`, leagueOf(x).name, link);
     else if (x.season) { const L = leagueOf(x), on = L.playOffs && leagueWeeks(x) - (seasonWeek(x, w) ?? 0); if (on && on > 0) add(w + on, "trophy", `The play-offs of the ${L.name} start`, `For the best of ${L.halves ? "the East and the West" : "the table"}`, link); add(w + Math.max(0, seasonLeft(x, w) - 1), "trophy", L.playOffs ? `The final of the ${L.name}` : `Last match of ${x.name}`, `The ${L.name} ends`, link); for (const n of nextCup(s, x)) if (n.weeks >= 0) add(w + n.weeks, "trophy", `${x.name} plays in the ${n.cup}`, n.round, link); }
   }
+  const E = s.energy, en = energyMoment(s);
+  if (E) {
+    for (const b of E.blocks) {
+      const link = { link: { kind: "block" as const, id: b.id } };
+      if (b.state === "drilling") add(b.until, "drill", `The drill reaches its depth at ${blockName(b)}`, "Oil, or nothing", link);
+      if (b.state === "study") add(b.until, "search", `The study of ${blockName(b)} is ready`, "Then you know the chance better", link);
+      if (b.state === "look") add(b.until, "drill", `${blockName(b)}: deeper, or stop?`, "Last week to decide", { needsYou: true, ...link });
+      if (b.state === "building") add(b.until, "oil", `First oil from ${blockName(b)}`, "The platform is ready", link);
+      if (b.state === "empty") add(b.until, "oil", `${blockName(b)} is cleaned up`, "Unless you leave it there", link);
+    }
+    for (const p of E.plants) if (p.ready > w) add(p.ready, p.kind === "atom" ? "atom" : p.kind, `The ${PLANTS[p.kind].name.toLowerCase()} in ${CITIES[p.city].name} opens`, p.late ? `${p.late} weeks later than planned` : "First power for the city", { link: { kind: "plants", city: p.city } });
+    for (const [city, v] of Object.entries(E.votes) as [CityId, { until: number; yes?: true; again?: number }][]) if (v.until > w && !v.yes) add(v.until, "vote", `${CITIES[city].name} votes about a nuclear plant`, "Yes or no", { link: { kind: "plants", city } });
+    if (E.fixed) add(E.fixed.until, "oil", "Your agreed oil price ends", "From then on you get the price of the day.", { link: { kind: "energy" } });
+  }
+  const cq = crisisMoment(s);
+  if (cq) add(cq.until, cq.icon, cq.title, "Last week to decide", { needsYou: true, link: { kind: "world" } });
+  const G = s.politics, gov = { kind: "politics" as const };
+  if (G) {
+    const P = G.probe, x = probeMoment(s), q = stateMoment(s), where = P && BLOCS[P.bloc].label;
+    if (x) add(x.until, "gavel", x.title, "Last week to decide", { needsYou: true, link: gov });
+    if (P?.step?.kind === "hearing") add(P.step.until, "gavel", "Your hearing", "The last week you can come", { needsYou: true, link: gov });
+    if (P) add(Math.max(P.vote, w), "vote", `${where} votes about you`, theirName(s, P.sector), { link: gov });
+    if (q) add(q.until, "monument", q.title, "Last week to decide", { needsYou: true, link: gov });
+    if (G.order) add(G.order.until, "tag", "A part of your company has to go", "After this they choose", { needsYou: true, link: gov });
+    for (const f of G.fines) if (f.appeal !== undefined) add(f.appeal, "gavel", "The judge about your fine", fmtM(f.total), { link: gov });
+    for (const r of G.rules) add(r.until, "receipt", r.why === "tax" ? `The tax for giants in ${BLOCS[r.bloc].label} ends` : `Your promise to ${BLOCS[r.bloc].label} ends`, "From then on you pay nothing extra.", { link: gov });
+    if (G.deal) add(G.deal.until, "receipt", `Your tax deal with ${BLOCS[G.deal.bloc].label} ends`, "From then on you pay the normal tax.", { link: gov });
+    if (G.contract) add(G.contract.until, "ai", `The contract with ${BLOCS[G.contract.bloc].label} ends`, `${fmtM(G.contract.perWeek)} a week`, { link: gov });
+  }
+  const mm = megaMoment(s), fly = projectOf(s, "space")?.space?.launch;
+  for (const p of s.mega?.projects ?? []) for (const q of inWork(p)) if (!q.paused && !q.dry) add(w + weeksLeft(q), MEGA[p.kind].icon, `${partName(p.kind, q.id)} is ready`, q.told ? "The date is fixed now" : "If nothing goes wrong", { link: { kind: "mega", project: p.kind } });
+  if (fly) add(Math.max(w, fly.week), "rocket", `Launch: ${cargoOf(fly).name.toLowerCase()}`, "Go or no-go?", { needsYou: true, link: { kind: "mega", project: "space" } });
+  if (mm) add(mm.until, MEGA[s.mega!.ask!.on].icon, mm.title, "Last week to decide", { needsYou: true, link: { kind: "mega", project: s.mega!.ask!.on } });
+  if (en) add(en.until, "bolt", en.title, "Last week to decide", { needsYou: true, link: { kind: "energy" } });
+  const A = s.air, aq = airMoment(s);
+  if (A) {
+    const link = { link: { kind: "air" as const } }, first = new Map<string, { week: number; n: number; type: PlaneId }>();
+    for (const p of A.planes) if (p.since > w) { const x = first.get(p.type); if (!x || p.since < x.week) first.set(p.type, { week: p.since, n: 1, type: p.type }); else if (p.since === x.week) x.n++; }
+    for (const x of first.values()) add(x.week, "plane", x.n === 1 ? `A new ${PLANES[x.type].name} arrives` : `${x.n} new ${PLANES[x.type].name}s arrive`, "Straight from the factory", link);
+    if (A.auction) add(A.auction.opens > w ? A.auction.opens : A.auction.until - 1, "gavel", A.auction.opens > w ? `The bidding for ${airportName(A.auction.city)} starts` : `Last week to bid for ${airportName(A.auction.city)}`, "Who bids the most gets it", { needsYou: A.auction.opens <= w, link: { kind: "airport", city: A.auction.city } });
+    if (A.fixed) add(A.fixed.until, "fire", "Your fixed fuel price ends", "From then on you pay the price of the day.", link);
+    for (const [city, p] of Object.entries(A.airports) as [CityId, Airport][]) if (p.works) add(done(p.works.weeksLeft), "crane", `${{ hall: "New hall", runway: "New runway", tower: "New tower", shops: "Your cafés", train: "The train" }[p.works.what]} at ${airportName(city)} ready`, "At your own airport", { link: { kind: "airport", city } });
+  }
+  if (aq) add(aq.until, "plane", aq.title, "Last week to decide", { needsYou: true, link: { kind: "air" } });
   const sq = storeMoment(s), lq = labMoment(s);
   if (sq) add(sq.until, "cart", sq.title, "Last week to decide", { needsYou: true, link: { kind: "stores" } });
   if (lq) add(lq.until, "ai", lq.title, "Last week to decide", { needsYou: true, link: { kind: "ai" } });
@@ -391,7 +452,7 @@ function agendaOf(s: GameState): AgendaItem[] {
     if (f.phase !== "closed") add(f.closeBy, "fund", `${f.name} closes`, "Everything left is sold and paid out.", { link: { kind: "funds" } });
   }
   for (const o of s.ownership?.offers ?? []) add(done(o.weeksLeft), "handshake", `Offer of ${o.name} runs out`, `For ${pct(o.stake)} of ${co.name}.`, { amount: o.amount, needsYou: true, link: { kind: "office", dept: "owners" } });
-  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab", stores: "stores", sports: "sports clubs" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: b.kind } });
+  for (const b of s.bids ?? []) add(b.expires, "tag", `Bid of ${b.buyer} runs out`, `For your ${{ dining: "restaurants", property: "property company", hotels: "hotels", ai: "AI lab", stores: "stores", sports: "sports clubs", air: "airline", energy: "energy company", mega: "megaprojects" }[b.kind as string] ?? "company"}.`, { amount: b.price, needsYou: true, link: { kind: b.kind } });
 
   // People, law and contracts.
   for (const o of s.poachOffers ?? []) add(done(o.weeksLeft), "mail", `${o.chainName} wants ${o.managerName}`, s.executives?.chro ? "Your people officer answers this." : `Match ${Math.round(o.raise * 100)}% more pay, or they leave.`, { needsYou: !s.executives?.chro, link: { kind: "shop", shopId: o.shopId } });

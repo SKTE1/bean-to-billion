@@ -15,6 +15,9 @@ import type { CityPlan, CitySpec, Lot, PlanCity } from "./types";
 export * from "./types";
 export * from "./geom";
 export { generate } from "./generate";
+export { OUTSKIRTS } from "./outskirts";
+export { ENERGY_FIELD, ISLE, MEGA_FIELD } from "./outskirts";
+export { AIRFIELDS, STRIP_WIDTH, taxiZ, type AirHall, type AirStrip, type Airfield } from "./airfields";
 
 /** One world unit in metres, for distances shown in the game. */
 export const METERS_PER_UNIT = 16;

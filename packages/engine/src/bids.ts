@@ -8,13 +8,16 @@ import { hotelsValue } from "./hotel";
 import { payTaxNow, taxOnGain } from "./finance";
 import { myChains, releaseChain, storesValue } from "./stores";
 import { leave, myClubs, sportsValue } from "./clubs";
+import { airValue } from "./air";
+import { energyValue } from "./energy";
+import { megaValue } from "./mega";
 import type { Entity, GameState, GroupSector, NewsItem, Story } from "./types";
 
 type Say = (t: string, tone: NewsItem["tone"], story?: Story) => void;
 
 /** The group companies outsiders can bid for. */
 export type GroupKind = GroupSector;
-export const GROUP_KINDS: GroupKind[] = ["ai", "dining", "property", "hotels", "stores", "sports"];
+export const GROUP_KINDS: GroupKind[] = ["ai", "dining", "property", "hotels", "stores", "sports", "air", "energy", "mega"];
 
 export interface CompanyBid { id: string; kind: GroupKind; buyer: string; icon: string; price: Cents; week: number; expires: number }
 export interface SoldCompany { kind: GroupKind; name: string; buyer: string; price: Cents; week: number }
@@ -34,9 +37,12 @@ const BUYERS: Record<GroupKind, Buyer[]> = {
   property: [{ name: "Keystone REIT", icon: "🏛️" }, { name: "Harborline Properties", icon: "⚓" }, { name: "Granite Estates", icon: "🪨" }, ...PE],
   stores: [{ name: "Fairmile Retail", icon: "🛒" }, { name: "Colonnade Group", icon: "🏬" }, { name: "Marchand & Fils", icon: "🧺" }, ...PE],
   sports: [{ name: "Laurel Sports", icon: "🏅" }, { name: "Grandstand Partners", icon: "🏟️" }, ...PE],
+  air: [{ name: "Skyway Holdings", icon: "🛩️" }, { name: "Meridian Wings", icon: "🌍" }, ...PE],
+  mega: [{ name: "Fund of the Seven Emirs", icon: "🏜️" }, { name: "Northern Pension", icon: "🏔️" }, ...PE],
+  energy: [{ name: "Atlas Oil", icon: "🛢️" }, { name: "Polder Power", icon: "⚡" }, ...PE],
   hotels: [{ name: "Lanterna Hotels", icon: "🏮" }, { name: "Covenant Resorts", icon: "🌴" }, { name: "Atrium Stays", icon: "🛎️" }, ...PE],
 };
-export const LABEL: Record<GroupKind, string> = { ai: "AI lab", dining: "restaurant group", property: "property company", hotels: "hotel group", stores: "chains of stores", sports: "sports clubs" };
+export const LABEL: Record<GroupKind, string> = { ai: "AI lab", dining: "restaurant group", property: "property company", hotels: "hotel group", stores: "chains of stores", sports: "sports clubs", air: "airline", energy: "energy company", mega: "megaprojects" };
 
 const fmt = (c: Cents) => {
   const a = Math.abs(c / 100);
@@ -44,10 +50,10 @@ const fmt = (c: Cents) => {
 };
 
 /** The part of the game that belongs to each kind of company. */
-const partOf = (s: GameState, k: GroupKind): { companyId: string; founded: number } | undefined => ({ ai: s.ai, dining: s.dining, property: s.property, hotels: s.hotelGroup, stores: s.storeGroup, sports: s.sportGroup })[k];
+const partOf = (s: GameState, k: GroupKind): { companyId: string; founded: number } | undefined => ({ ai: s.ai, dining: s.dining, property: s.property, hotels: s.hotelGroup, stores: s.storeGroup, sports: s.sportGroup, air: s.air, energy: s.energy, mega: s.mega })[k];
 export const groupCompanyId = (s: GameState, k: GroupKind): string | undefined => partOf(s, k)?.companyId;
 const founded = (s: GameState, k: GroupKind) => partOf(s, k)?.founded ?? s.week;
-const VALUE: Record<GroupKind, (s: GameState) => Cents> = { ai: (s) => aiValue(s), dining: (s) => diningValue(s), property: (s) => propertyValue(s), hotels: (s) => hotelsValue(s), stores: (s) => storesValue(s), sports: (s) => sportsValue(s) };
+const VALUE: Record<GroupKind, (s: GameState) => Cents> = { ai: (s) => aiValue(s), dining: (s) => diningValue(s), property: (s) => propertyValue(s), hotels: (s) => hotelsValue(s), stores: (s) => storesValue(s), sports: (s) => sportsValue(s), air: (s) => airValue(s), energy: (s) => energyValue(s), mega: (s) => megaValue(s) };
 export const groupCoValue = (s: GameState, k: GroupKind): Cents => VALUE[k](s);
 export const bidsFor = (s: GameState, k: GroupKind) => (s.bids ?? []).filter((b) => b.kind === k).sort((a, b) => b.price - a.price);
 
@@ -146,6 +152,9 @@ export function answerBid(s: GameState, bidId: string, accept: boolean, say: Say
   }
   if (bid.kind === "hotels") { s.hotelGroup = undefined; s.hotels = {}; }
   if (bid.kind === "sports") { for (const c of myClubs(s)) leave(c); s.sportGroup = undefined; }
+  if (bid.kind === "air") s.air = undefined;
+  if (bid.kind === "mega") s.mega = undefined;
+  if (bid.kind === "energy") { s.energy = undefined; if (s.ai) delete s.ai.grid; if (s.air) delete s.air.ownFuel; }
   if (bid.kind === "stores") { s.storeGroup = undefined; for (const c of myChains(s)) releaseChain(s, c); }
   s.bids = s.bids!.filter((b) => b.kind !== bid.kind);
   if (s.onSale) delete s.onSale[bid.kind];

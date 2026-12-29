@@ -534,6 +534,64 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.69.0: bad times
+
+- **Why crises.** Money only ever went up. Now something happens to everybody now and then: a great standstill, an oil shock, a bank crash, an AI bubble or empty streets. The first one comes within a year of being worth a billion, after that every two to four years. Never the same one twice in a row, and a bubble only for whoever has a lab.
+- **You see the weather.** A sun, a cloud or a warning on the edge of the map. The page behind it has five dials, and each of them says what it would do to your companies tomorrow, one by one. One storm in three blows over.
+- **It has to hurt on the first day.** In the first version sales fell a little and nobody noticed. Now customers who go under leave bills behind, and in a bank crash 60% of the money you don't need this month is locked away. It comes back to the cent. Whoever spread it over eleven banks loses sight of much less.
+- **Not every company feels the same.** Hotels and restaurants empty while supermarkets sell more. An oil shock is good for an energy company and bad for an airline. That makes a mixed group worth something.
+- **Three ways through it.** Keep everybody, save money, or take the place of others who give up. The first is free, the second brings cash now and costs customers for a year, the third is the other way round. You can change your mind after eight weeks.
+- **Bad times are when you buy.** Buildings, hotels, store chains, clubs and shares are up to 40% cheaper, and brokers call more often. Your own are worth less too for as long as it lasts. After it, prices go back to exactly where they would have been.
+- **Eighteen questions.** A hotel full of nurses, a bank director who calls at ten past seven, a robot nobody needs. Three answers each, and saying nothing is the cautious one.
+- **Long plans look past it.** Forecasts for buildings and hotels, wage caps of clubs and what a boss closes or builds are all counted in normal times. Otherwise a bad year would close half of the chains.
+- **Small companies are left alone.** They have troubles of their own. A giant feels a quarter more than a medium group, because it has more to lose.
+
+## v0.68.0: too big for three parliaments
+
+- **Why governments.** Above twenty billion nothing pushed back any more. Now Europe, America and Asia-Pacific each have a parliament of sixty seats, and every seat is for you, against you or doesn't know. How rich you are and how much of a market you own costs seats. Jobs, coffee, favours and a good name win them.
+- **You see it coming.** The page shows the seats as they are, where they go when nothing changes, and why. An investigation only starts when far more seats are against you than for you, and never within eight weeks of the warning.
+- **An investigation is a story, not a bill.** A letter with three ways to answer (open every door, forty lawyers, a deal), then something that comes up, then a hearing, and then the vote. Half a year in all.
+- **At the hearing you look at who asks.** Three members, one question each, three answers. One loves numbers, another can't stand them, a third laughs at every joke. The doubters listen, and the page says what would happen if they voted today.
+- **The vote is counted on the screen.** The doubters stand up one after the other. More than half against you is a fine, a lot more is a tax for giants for two years, and three quarters means that a part of a company has to go. You choose which part, or they do when you wait too long.
+- **A fine is never a wall.** Pay it today with 10% off, pay in 52 weeks, or go to a judge who may make it smaller, or dearer. What you can't pay waits and grows a little. Nothing is borrowed.
+- **Influence is bought openly or earned.** Your own people in a capital cost money every week and win seats slowly. Capitals also ask you for things: a bridge, a school, a statue, a job for a nephew. Whoever helps can ask something back: a year of trouble for a rival, a tax deal, a contract, a thicker cable, or an end to an investigation. Every favour can end up in a newspaper.
+- **A deal is the easy way out, and it gets dearer every time.** In the first version always making a deal was the cheapest plan of all.
+- **Popups wait for each other.** A challenge of a rival and a letter from a parliament could lie on top of each other. The second one now shows after the first is gone.
+
+## v0.67.0: three things no company builds in a normal life
+
+- **Why megaprojects.** A group that earns half a billion a week could buy everything and never had to choose. A railway, an island and a spaceport cost 21 to 45 billion each, take one to three years and are paid week by week. Two at the same time is more than most groups earn, and that is the point.
+- **Every part opens and earns by itself.** You pay a tenth on the first day and the rest while they build. A railway is four stretches, and every city that joins makes the others worth more. An island starts with sand. A spaceport ends with a rocket as tall as a cathedral. You can stop after any part.
+- **Nobody knows the real price.** Three builders: cheap, solid and best. Halfway they count again, and then you know. The cheapest is dearer in the end more often than not, and calls more often with bones, frogs and strikes. The page shows a bad day next to the promise.
+- **No money, no work.** When the group can't pay the builders and a week of its other bills, they go home and come back later. Nothing is borrowed. The page says how many weeks your cash lasts at this speed.
+- **You press the button.** Every rocket waits for you with its weather, its forty screens and its chance. Launch, wait, or pay to look for the fault. The first ones and the ones people talk about come as a popup, the others wait on the page, and your people can take over.
+- **They change the rest of the game.** Trains take a third of the passengers of planes between the same two cities, and bring guests to every place along the line. An island and a spaceport bring visitors to their city.
+- **You see them grow on the map.** A station with a glass roof outside every city on the line, launch pads with a rocket that steams when it is ready, and an island that starts as a hill of sand in the sea and ends with a tower. In your own city there are sticks and strings until you decide.
+- **The growth officer stays away from this.** It needs choices about place, use and builder. There is one hint when the company is worth ten billion.
+
+## v0.66.0: an energy company
+
+- **Drilling is a bet with three layers.** You buy the right to a place, may study it first, and drill. After every dry layer the choice comes back: deeper costs more, the chance is known, and the mud gives a hint that is right more often than not. More than half of the places are dry all the way down. A partner pays half and gets half.
+- **The moment you find out is a scene.** The pipe goes down through the ground, and then there is oil or there is stone. The page of a place shows the same picture: how deep you are, what is left in the field, and what stands on it.
+- **Oil has a price that lives.** It drifts, jumps with wars and storms, and comes back slowly. The same price is what planes pay for fuel. A place that pays at $75 a barrel does not pay at $50, and the page says "not at this price" instead of calling it a bad place. A buyer agrees on a price for a year.
+- **Oil costs you your good name.** Cafés, restaurants and your own stores lose up to 7% of their guests when people hate the company, and win up to 4% when they love it. Ice is worst, wind and sun make up for it, and leaks are remembered for years.
+- **Wind, sun and atoms per city.** Lisbon and Dubai have sun, London and Brussels have wind. A nuclear plant earns well for 45 years, but the city has to vote yes, and it is never ready in time.
+- **Your own power makes room for AI chips.** The grid of a city carries only so many chips. A plant next to that city adds room, and its power costs the lab a third less. That was the reason to build this: the grid of the cheapest city was full, and the only answer was another city.
+- **You see what you build.** Every city has a field along the motorway with rows of panels, windmills that turn and cooling towers, and a building site while the work goes on. A field in a city without your plants only has pylons.
+- **A boss, like the other companies.** They keep leaks down, answer when you don't, and with one switch build wind and sun from what the company earns. Oil stays with the player: that is the game.
+
+## v0.65.0: an airline, and airports outside the city
+
+- **Why an airline.** A rich player could buy everything at once, and nothing was scarce any more. Planes cost a fortune, margins are thin, the factory makes three a week, and places to take off come free only now and then. An airport can't be bought at all until its city wants to sell.
+- **You draw routes, people decide.** A route is two cities, a kind of plane, how many and a price. Who flies follows from how many people travel between the two, the distance, your price, your name and the others who fly there. Cheap seats do best on short flights, comfort on long ones.
+- **Four things go wrong.** Fuel drifts and jumps, and at twice the usual price there is nothing left; a price for a year can be agreed, a little dearer. A crew that is paid badly goes on strike. A new route starts half empty. An airline from one of the two cities can throw with prices.
+- **A boss like the other companies have.** They set the prices, answer questions you leave, and with one switch put what the airline earns into more planes on full routes. New routes stay with the player: that is the game.
+- **An airport is a bidding war.** The city says it weeks ahead, experts give a range, and three others bid with a limit nobody knows. The winner pays 1% costs. Your own planes land cheaper there and find places more easily, and visitors fill your cafés, hotels and sights.
+- **Airports lie outside the city.** They stood between the houses first. Now there are fields, a motorway and an airport beyond the last street, on an island in the bay in Osaka, and the map goes on that far. No house or shop of a running game moves: only houses beyond the old edge made room.
+- **No two are the same.** Every city has a layout, a roof and a tower of its own. New York, London, Paris, Los Angeles and Dubai start with three or four halls and two or three runways and cost 17 to 25 billion. Lisbon and Brussels have one of each and cost three to five billion. The passengers of the big ones bring more too.
+- **What you build is what you see.** A hall, a runway, a new tower, your own shops and a train each have a place on the field, and a building site while the work goes on. What is too small counts most: a second hall is wasted while the runway is full, and the page says so.
+- **The roastery explains itself.** When the own special beans run out it says so, and what that costs a week. There is a third size of roastery, for groups that sell to more supermarkets than it can roast for.
+
 ## v0.64.0: the money of real sport, and bids for chiefs in proportion
 
 - **Every competition has money of its own**, after real figures of 2024 and 2025: how much a normal club takes in, which part of that is tickets, television, sponsors and shirts, and how much richer a giant is than a small club. In England half comes from television, in Japan and the Gulf from sponsors, and in Portugal and Spain a few clubs have most of it. A ticket costs what follows from that, so stadiums stay the size they were.
