@@ -534,6 +534,12 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.76.1: the pictures of the airline, energy, megaprojects and factories
+
+- On the net worth page these four companies had no colour of their own since they were added: their pictures were white on white and their part of the ring stayed empty. They are sky blue, yellow, plum and olive now, in light and dark; neighbours in the ring stay apart for colour-blind eyes too.
+- A test now fails when a part of the wealth has no colour in one of the two themes.
+- **Coffee no longer carries the costs of the head office.** In the list of companies the row of the cafés showed the result of the whole main company, so interest, insurance, lawyers and people in politics looked like a loss of the cafés. The cafés show what the cafés earned; the head office has a row of its own, as in the week report.
+
 ## v0.76.0: Pro, and an app page that says why
 
 - **The app page shows the past year.** A line with the sales per week. The weeks in which the app was free for everybody (an answer to a lab that gives its app away) are shaded, and while it lasts a line says how many weeks are left and what it costs. Before, sales just fell by 30% and nothing on the page said why. The question itself now names the price in money too.
