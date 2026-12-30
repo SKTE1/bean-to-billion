@@ -45,7 +45,7 @@ export interface Mogul {
   id: string; name: string; from: string; style: MogulStyle; line: string; /** Which of the three places: decides how rich they are next to you. */ slot: number; /** How many you beat before this one, up to four: each next one is richer and tougher. */ tough?: number;
   worth: Cents; /** The war chest. */ purse: Cents; history: Cents[]; since: number;
   you: number; them: number; battle?: Battle;
-  /** Peace until this week. */ truce?: number; /** When you last tried each move on them. */ did?: Partial<Record<RivalMove, number>>;
+  /** Peace until this week. */ truce?: number; /** The stories their paper wrote lately. */ told?: number[]; /** When you last tried each move on them. */ did?: Partial<Record<RivalMove, number>>;
   bet?: { goal: Cents; until: number; stake: Cents }; /** Quarters they judged you with shares of yours, and the good ones. */ judged?: { all: number; good: number };
   owns: { what: Thing["what"]; id: string; name: string; price: Cents }[];
   last: { week: number; text: string; who: "you" | "them" | null; /** What you bought by outbidding them, and what you paid with the costs. */ got?: Thing & { name: string; paid: Cents } }[];
@@ -263,7 +263,17 @@ const STORIES: [title: string, text: string][] = [
   ["finds a mouse in your café", "The picture could be from anywhere. Everybody shares it."],
   ["says you pay no tax", "You do. But a headline is shorter than a tax form."],
   ["says you will be bankrupt by summer", "Nobody checked it. People like to read it."],
+  ["says you talk to your plants", "Four pages, and a plant that wants to stay unnamed. The strange part is that it is well written."],
+  ["counts your planes", "There is a drawing of each of them. Three belong to somebody else."],
+  ["found your school report", "\"Talks too much. Looks out of the window.\" Your teacher had very nice handwriting."],
+  ["says your cups are smaller now", "They measured one next to a cup from 1998. It was a bowl."],
+  ["asks who is really the boss", "They say it is your assistant. Your assistant thinks it is a fair question."],
+  ["prints your lunch bill", "It is a sandwich. The headline makes it sound like a very expensive sandwich."],
+  ["says nobody smiles at your office", "They took the picture at ten to eight, on a Monday, in the rain."],
+  ["writes about a secret island", "With a map. It is a car park, seen from very high."],
 ];
+/** Another story than the last ones of this rival. */
+function fresher(m: Mogul, rng: Rng): number { const all = STORIES.map((_, i) => i).filter((i) => !(m.told ?? []).includes(i)), t = rng.pick(all); m.told = [...(m.told ?? []), t].slice(-8); return t; }
 const player = (s: GameState, b: Battle): Player | undefined => s.clubs?.[b.clubId ?? ""]?.squad?.find((p) => p.id === b.who);
 
 /** Is it still about something? */
@@ -414,7 +424,7 @@ const KINDS: Record<BattleKind, {
     },
   },
   story: {
-    start: (s, m, rng) => ({ topic: rng.int(0, STORIES.length - 1), amount: round(size(s) * 0.0004 * hard(m)) }),
+    start: (s, m, rng) => ({ topic: fresher(m, rng), amount: round(size(s) * 0.0004 * hard(m)) }),
     show: (h) => {
       const { s, m, b } = h, me = firstOf(m.name), [title, text] = STORIES[b.topic ?? 0]!, fee = b.amount!, open = round(fee * 0.5), court = clamp(0.25 + 0.5 * execSkill(s, "gc") - less(m), 0.2, 0.8), show = clamp(0.3 + 0.35 * execSkill(s, "cmo") - less(m), 0.2, 0.7);
       const hurts = (k: number) => { h.s.modifiers.push({ kind: "demand", value: 1 - FEWER_STORY * k, weeksLeft: STORY_WEEKS, label: `A story of ${m.name}` }); if (s.ownListing) s.ownListing.sentiment = clamp(s.ownListing.sentiment - 0.08 * k, -0.35, 0.35); };

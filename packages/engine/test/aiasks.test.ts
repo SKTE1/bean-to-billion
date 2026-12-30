@@ -49,7 +49,7 @@ describe("Other kinds of work", () => {
 describe("What comes up at a contract", () => {
   const KINDS: Record<AiAskKind, EnterpriseDeal> = {
     more: deal("assistant"), late: deal("custom", { build: { weeks: 12, left: 6, chips: 800, people: 4 }, upfront: 1_000_000_00, reward: 2_000_000_00 }), wrong: deal("assistant"), cheaper: deal("licence"), leak: deal("private"), broke: deal("assistant"),
-    person: deal("assistant"), out: deal("assistant"), buy: deal("custom"), press: deal("assistant"), protest: deal("doubt"), stuck: deal("research", { perWeek: 0, build: { weeks: 20, left: 8, chips: 300, people: 5 }, upfront: 1_000_000_00, reward: 2_000_000_00 }),
+    person: deal("assistant"), out: deal("assistant"), buy: deal("custom"), press: deal("assistant"), protest: deal("doubt"), boss: deal("assistant"), both: deal("assistant"), prize: deal("assistant"), first: deal("assistant"), jobs: deal("assistant"), dialect: deal("assistant"), voice: deal("assistant"), bill: deal("assistant", { weeks: 52, weeksLeft: 40 }), stuck: deal("research", { perWeek: 0, build: { weeks: 20, left: 8, chips: 300, people: 5 }, upfront: 1_000_000_00, reward: 2_000_000_00 }),
   };
   it("has three ways to go each time, costs what it says, and keeps the books right", () => {
     for (const [kind, d] of Object.entries(KINDS) as [AiAskKind, EnterpriseDeal][]) for (let pick = 0; pick < 3; pick++) {

@@ -12,7 +12,7 @@ import type { Say } from "./features";
 import type { Entity, GameState } from "./types";
 
 /** What comes out of the ground, or through the door, while the work goes on. Nearly always: money, weeks or luck. */
-export type MegaAskKind = "bones" | "broke" | "strike" | "frog" | "stop" | "water" | "sink" | "sand" | "storm" | "film" | "noise" | "hair" | "grant" | "early" | "faster" | "song";
+export type MegaAskKind = "bones" | "broke" | "strike" | "frog" | "stop" | "water" | "sink" | "sand" | "storm" | "film" | "noise" | "hair" | "grant" | "early" | "faster" | "song" | "bell" | "drawing" | "heir" | "paint" | "thirst" | "copy" | "wedding";
 export interface MegaAsk { kind: MegaAskKind; week: number; until: number; on: MegaKind; part: string }
 const WEEKS = 4;
 
@@ -63,6 +63,48 @@ const ASKS: Record<MegaAskKind, { fits: (p: MegaProject, q: MegaPart, m: MegaSta
       { label: "Pumps and a coat of steel", sub: more(h, 0.06), run: () => dearer(h, 0.06) },
       { label: "Dig around it", sub: weeks(9), run: () => later(h, 9) },
       { label: "It is only a little", sub: "1 in 3 that it is not", run: () => { if (h.rng.chance(1 / 3)) { later(h, 14); dearer(h, 0.08); h.say("🌊 The tunnel fills up in one night. Everybody got out. 14 weeks later, and 8% dearer.", "bad", megaStory(h.s, "The tunnel is a river", `Everybody is safe. ${h.e.name} says it had seen a little water, yes.`, 91)); } } },
+    ] }) },
+  bell: { fits: (_, q) => q.done > 2 && q.done < q.weeks * 0.7, show: (h) => ({
+    icon: "warning", title: "It ticks", quiet: 0, text: "Under the ground lies a bomb from an old war, as big as a cow. A man with a stethoscope listens to it, and asks for silence.", options: [
+      { label: "Everybody out, for as long as it takes", sub: weeks(3), run: () => { later(h, 3); h.say("💣 It is out, on a very slow truck. The man with the stethoscope gets a cake.", "good"); } },
+      { label: "Work on the other side", sub: more(h, 0.03), run: () => dearer(h, 0.03) },
+      { label: "It has been quiet for eighty years", sub: "1 in 5 that it has waited for you", run: () => { if (h.rng.chance(0.2)) { later(h, 12); dearer(h, 0.05); h.say("💣 It had not been quiet for long enough. Nobody is hurt. There is a lake now.", "bad", megaStory(h.s, "There is a lake now", `${h.e.name} knew that something was ticking. Everybody was at lunch, luckily.`, 90)); } } },
+    ] }) },
+  drawing: { fits: (_, q) => q.done > 3 && q.done < q.weeks * 0.8, show: (h) => ({
+    icon: "ruler", title: "The two halves don't meet", quiet: 0, text: "One team worked in metres and the other one in feet. They found out when they wanted to shake hands.", options: [
+      { label: "Break off the wrong half", sub: `${more(h, 0.04)}, and ${weeks(4)}`, run: () => { dearer(h, 0.04); later(h, 4); } },
+      { label: "Put a bend in it", sub: "People will ask about it for a hundred years", cost: round(h.q.first * 0.02), run: () => { pay(h, round(h.q.first * 0.02)); h.say("📐 There is a bend in it. Architects come to look, and nod.", "neutral"); } },
+      { label: "Let the drawers pay", sub: `1 in 2 that they do. If not: ${weeks(8)}`, run: () => { if (h.rng.chance(0.5)) h.say("📐 The people who drew it pay for all of it. They use metres now.", "good"); else { later(h, 8); h.say("📐 The judge asks what a foot is. 8 weeks later.", "bad"); } } },
+    ] }) },
+  heir: { fits: (p, q) => p.kind !== "isle" && q.done > 1 && q.done < q.weeks * 0.5, show: (h) => ({
+    icon: "home", title: "One small house in the way", quiet: 1, text: "An old man lives in it, with eleven chickens. He says that he will not move. The chickens look like they agree.", options: [
+      { label: "Lift the house, and put it down over there", sub: "With him in it. He waves from the window", cost: round(h.q.first * 0.01), run: () => { pay(h, round(h.q.first * 0.01)); h.say("🏡 The house moved four hundred metres. The chickens laid eleven eggs on the way.", "good"); } },
+      { label: "Go around him", sub: weeks(3), run: () => { later(h, 3); h.say("🏡 On the map there is a small curve now. It is named after him.", "neutral"); } },
+      { label: "A letter from a lawyer", sub: "2 in 5 that the whole country takes his side", run: () => { if (h.rng.chance(0.4)) { later(h, 9); h.say("🐔 Forty thousand people stand around the house, with chickens. 9 weeks later.", "bad"); } } },
+    ] }) },
+  paint: { fits: (_, q) => q.done > q.weeks * 0.6, show: (h) => ({
+    icon: "palette", title: "What colour is it going to be?", quiet: 1, text: "Forty people have been in a room for three weeks. On the table lie nine hundred kinds of white.", options: [
+      { label: "Let the children of the city choose", sub: "It becomes orange. People love it, and they work faster too", cost: round(h.q.first * 0.006), run: () => { pay(h, round(h.q.first * 0.006)); h.q.weeks = Math.max(h.q.done + 2, h.q.weeks - 1); h.say("🎨 It is orange, with a dinosaur on it. You can see it from very far.", "good"); } },
+      { label: "White. The first one", sub: "Everybody goes home", run: () => undefined },
+      { label: "Gold", sub: more(h, 0.05), run: () => { dearer(h, 0.05); h.say("🎨 It is gold. Pilots ask if it can be a little less gold.", "neutral"); } },
+    ] }) },
+  thirst: { fits: (_, q) => q.done > 3, show: (h) => ({
+    icon: "sun", title: "Forty-six degrees in the shade", quiet: 0, text: "There is no shade. The steel is too hot to touch, and somebody baked an egg on a crane.", options: [
+      { label: "Work at night, with lamps", sub: more(h, 0.025), run: () => { dearer(h, 0.025); h.say("🌙 They work under the moon, and sleep when the sun is up.", "good"); } },
+      { label: "Wait until it is over", sub: weeks(4), run: () => later(h, 4) },
+      { label: "Give everybody a hat", sub: "1 in 4 that a hat is not enough", run: () => { if (h.rng.chance(0.25)) { later(h, 8); pay(h, round(h.q.first * 0.02)); h.say("🥵 Two hundred people lie in the hospital. The minister stops the work for 8 weeks.", "bad"); } } },
+    ] }) },
+  copy: { fits: (_, q) => q.done > q.weeks * 0.35, show: (h) => ({
+    icon: "camera", title: "Somebody builds the same thing", quiet: 2, text: `A sheikh saw ${megaTitle(h.p)} on television, and wants one too. A bit bigger, with a waterfall. He asks for your drawings.`, options: [
+      { label: "Sell them to him", sub: `${fmtM(round(h.q.first * 0.035))}`, run: () => { const x = round(h.q.first * 0.035); post(h.e, [["cash", x], ["other_income", -x]], h.pnl); payTaxNow(h.e); h.say(`🗺️ He pays ${fmtM(x)}, and asks who draws waterfalls.`, "good"); } },
+      { label: "Swap: drawings for his builders", sub: "They are 800, and they are fast. 3 weeks sooner", run: () => { h.q.weeks = Math.max(h.q.done + 2, h.q.weeks - 3); } },
+      { label: "There is only one of these", sub: "He understands. He is building it anyway", run: () => undefined },
+    ] }) },
+  wedding: { fits: (_, q) => q.done > q.weeks * 0.3, show: (h) => ({
+    icon: "heart", title: "She works on the crane, he works in the hole", quiet: 1, text: "They want to get married up there, on Saturday, with everybody. There are two thousand people on the list.", options: [
+      { label: "Bring cake for two thousand", sub: "On Monday everybody works like never before: 2 weeks sooner", cost: round(h.q.first * 0.006), run: () => { pay(h, round(h.q.first * 0.006)); h.q.weeks = Math.max(h.q.done + 2, h.q.weeks - 2); h.say("💍 She said yes, at ninety metres. You could hear it down in the hole.", "good"); } },
+      { label: "Give them the day off", sub: "They send you a photo", run: () => undefined },
+      { label: "Saturday is a working day", sub: "Nobody is ill, says everybody who is ill", run: () => { later(h, 2); h.say("🤧 On Saturday 1,900 people have the flu. 2 weeks later.", "bad"); } },
     ] }) },
   sink: { fits: (p, q) => p.kind === "isle" && q.done > 4, show: (h) => ({
     icon: "chartDown", title: "It sinks", quiet: 0, text: "Four centimetres a month. That is not much for a boat, and rather a lot for an island.", options: [
@@ -172,3 +214,5 @@ export function runMegaAsks(s: GameState, m: MegaState, e: Entity, say: Say, pnl
   m.asked = [...(m.asked ?? []), ONCE.includes(x.k) ? `${x.k}:${x.p.kind}` : `${x.k}:${x.q.id}`];
 }
 export const megaAskWhere = (s: GameState): string | undefined => { const x = s.mega?.ask; return x && `${MEGA[x.on].own}: ${partName(x.on, x.part).toLowerCase()}`; };
+/** Everything that can come up here, to check it. */
+export { ASKS as MEGA_ASKS };

@@ -43,6 +43,36 @@ const ASKS: Record<string, Ask> = {
     opt("Invite her for lunch", "1 in 3 that she tells you by the dessert", () => { pay(h, nice(h.u * 0.1)); if (h.rng.chance(1 / 3)) { h.c.told = h.c.end; h.say("🍮 She writes a date on a napkin, and asks for a second dessert.", "good"); } else h.say("🍮 She talks about her cat for two hours.", "neutral"); }, cost(h, 0.1)),
     opt("Nobody knows that", "Probably true", () => undefined),
   ] }) },
+  coins: { on: ["banks", "freeze"], show: (h) => ({ icon: "coins", title: "A jar with 4,000 coins", quiet: 1, text: "A boy of eight puts it on your desk. It is all he has. He read that you are safe, and that the bank is not.", options: [
+    opt("Look after it, and write him every week", after(0.01), () => { pay(h, nice(h.u * 0.2)); later(h, 0.01); h.say("🫙 You write him every week how his jar is doing. He finds the interest a bit low.", "good", story(h, "The jar on the desk", `A boy brought his 4,000 coins to ${h.e.name}. The boss counts them every Friday, and writes him a letter.`)); }, cost(h, 0.2)),
+    opt("Bring him back to the bank, together", "You stand in line with him", () => { later(h, 0.004); if (h.c.kind === "banks") h.c.bankFriend = true; h.say("🏦 You stood in line for two hours. Behind you, people went home.", "good"); }),
+    opt("Tell him that you are not a bank", after(-0.004), () => { later(h, -0.004); }),
+  ] }) },
+  rent: { on: ["freeze", "banks", "home"], fits: (s) => Object.keys(s.buildings ?? {}).length > 0, show: (h) => ({ icon: "building", title: "The tenants send one letter, together", quiet: 1, text: "Two hundred names stand under it. They can't pay next month. They hope, politely, that you can wait.", options: [
+    opt("Wait, for as long as it takes", after(0.014), () => { pay(h, nice(h.u * 4)); later(h, 0.014); friends(h, 1); h.say("🏠 They painted a very large thank-you on the roof. You can see it from your plane.", "good"); }, cost(h, 4)),
+    opt("Half now, half later", after(0.004), () => { pay(h, nice(h.u * 1.2)); later(h, 0.004); }, { sub: `Costs ${fmtM(nice(h.u * 1.2))}. ${after(0.004)}` }),
+    opt("Rent is rent", `Brings ${fmtM(nice(h.u * 1))}. ${after(-0.014)}`, () => { get(h, nice(h.u * 1)); later(h, -0.014); friends(h, -1); h.say("🏠 Two hundred families move in with their parents. The parents write letters too.", "bad"); }),
+  ] }) },
+  garden: { show: (h) => ({ icon: "leaf", title: "Potatoes in the front garden", quiet: 1, text: "The people of your head office dug up the lawn. There are potatoes in it now, and one carrot. The gardener has not spoken since.", options: [
+    opt("Give them the roof as well", after(0.008), () => { pay(h, nice(h.u * 0.4)); later(h, 0.008); h.say("🥔 There are tomatoes on the roof, and somebody saw a goat.", "good"); }, cost(h, 0.4)),
+    opt("Let them", "It is a very good carrot", () => undefined),
+    opt("Sell them in your cafés", `1 in 2 that people love it: ${more(0.02)}`, () => { if (h.rng.chance(0.5)) { now(h, 0.02); h.say("🍟 \"Grown by our bookkeepers.\" Sold out every day.", "good"); } else h.say("🍟 There were eleven potatoes.", "neutral"); }),
+  ] }) },
+  art: { fits: (_, c) => c.kind !== "home", show: (h) => ({ icon: "palette", title: "A painting for the price of a car", quiet: 2, text: "Last year she wanted forty times as much for it. The painter needs the money before Monday. It is three stripes, but they are very good stripes.", options: [
+    opt("Buy it", `1 in 2 that you sell it for ${fmtM(nice(h.u * 5))}. If not, for half of what you paid`, () => { pay(h, nice(h.u * 2)); if (h.rng.chance(0.5)) { get(h, nice(h.u * 5)); h.say("🖼️ A museum cries on the phone. You sell the stripes.", "good"); } else { get(h, nice(h.u * 1)); h.say("🖼️ Everybody has stripes now.", "neutral"); } }, cost(h, 2)),
+    opt("Pay what she wanted last year", `She tells it to everybody. ${after(0.012)}`, () => { pay(h, nice(h.u * 4)); later(h, 0.012); h.say("🖼️ The stripes hang in your hall. People stand in front of them, and say hm.", "good"); }, cost(h, 4)),
+    opt("Wish her a good Monday", "Nothing changes", () => undefined),
+  ] }) },
+  bus: { on: ["oil"], show: (h) => ({ icon: "map", title: "Nobody can get to work", quiet: 1, text: "Fuel costs more than what people earn in a morning. Half of your people walked in today. One came on a cow.", options: [
+    opt("Buses for everybody", more(0.02), () => { pay(h, nice(h.u * 2.5)); now(h, 0.02); later(h, 0.005); h.say("🚌 Your buses stop in every street. The neighbours ask if they can come too.", "good"); }, cost(h, 2.5)),
+    opt("Who can, works at home", less(0.008), () => { now(h, -0.008); h.say("🏠 It is quiet in the hall. The plants grow a bit faster.", "neutral"); }),
+    opt("They will find a way", after(-0.008), () => { later(h, -0.008); h.say("🐄 There are nine cows in the garage now.", "bad"); }),
+  ] }) },
+  factory_ai: { on: ["ai"], show: (h) => ({ icon: "chip", title: "Mountains of chips, for nearly nothing", quiet: 2, text: "They lie in a car park, under a sheet. A man in slippers sells them by the kilo, like potatoes. He was a director in spring.", options: [
+    opt("Fill a truck", `2 in 3 that you sell them for ${fmtM(nice(h.u * 6))} later`, () => { pay(h, nice(h.u * 3)); if (h.rng.chance(2 / 3)) { get(h, nice(h.u * 6)); h.say("🖥️ Everybody wants chips again, and you have a truck full.", "good"); } else { get(h, nice(h.u * 0.8)); h.say("🖥️ The sheet was not waterproof.", "bad"); } }, cost(h, 3)),
+    opt("Give them to schools", after(0.01), () => { pay(h, nice(h.u * 1.5)); later(h, 0.01); friends(h, 1); }, cost(h, 1.5)),
+    opt("Give the man a job", "He knows all about chips, and a lot about falling", () => { later(h, 0.003); h.say("🩴 He starts on Monday. He keeps the slippers.", "neutral"); }),
+  ] }) },
   soup: { on: ["freeze", "banks", "oil"], show: (h) => ({ icon: "bowl", title: "10,000 bowls of soup a day", quiet: 2, text: "A mayor calls at half past six in the morning. Her kitchens can't keep up any more, and you have kitchens.", options: [
     opt("Cook for all of them", `Your name is on every bowl. ${after(0.012)}`, () => { pay(h, nice(h.u * 4)); later(h, 0.012); friends(h, 2); h.say("🍲 10,000 bowls a day. The recipe is from your own grandmother.", "good", story(h, "The soup is good, too", `${h.e.name} cooks for a city that has nothing left. The mayor eats with everybody else.`)); }, cost(h, 4)),
     opt("Give what is left at night", "Fresh from an hour ago", () => { pay(h, nice(h.u * 0.8)); later(h, 0.004); }, cost(h, 0.8)),
@@ -148,8 +178,10 @@ export function runHardAsks(s: GameState, C: CrisesState, c: Crisis, say: Say, p
     answerHard(s, C, c, i, say, pnl); return;
   }
   if (s.week < c.nextAsk || c.end - s.week < 3) return;
-  const rng = Rng.fromSeed(s.seed, `hardasks:${s.week}`), told = C.asked.slice(-11), fits = (id: string) => { const a = ASKS[id]!; return !told.includes(id) && (!a.on || a.on.includes(c.kind)) && (a.fits?.(s, c) ?? true); };
+  const rng = Rng.fromSeed(s.seed, `hardasks:${s.week}`), told = C.asked.slice(-14), fits = (id: string) => { const a = ASKS[id]!; return !told.includes(id) && (!a.on || a.on.includes(c.kind)) && (a.fits?.(s, c) ?? true); };
   const can = IDS.filter(fits), own = can.filter((id) => ASKS[id]!.on && ASKS[id]!.on!.length <= 2), id = own.length && rng.chance(0.6) ? rng.pick(own) : can.length ? rng.pick(can) : null;
   if (!id) { c.nextAsk = s.week + 6; return; }
   c.ask = { id, week: s.week, until: s.week + WEEKS }; C.asked = [...C.asked, id].slice(-24);
 }
+/** Everything that can come up here, to check it. */
+export { ASKS as CRISIS_ASKS };

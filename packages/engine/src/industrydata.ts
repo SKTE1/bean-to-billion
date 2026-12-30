@@ -64,7 +64,7 @@ export const CITY_WORKS: Record<CityId, { fit: Record<ProductId, number>; why: s
 };
 
 /** What a factory can stand still for, in a few words. */
-export const HALT_WORD = { strike: "Strike", broken: "A machine is broken", raw: "No material", dirt: "Closed by the city", fire: "Fire" } as const;
+export const HALT_WORD = { strike: "Strike", broken: "A machine is broken", raw: "No material", dirt: "Closed by the city", fire: "Fire", check: "Everything is being checked" } as const;
 export type HaltWhy = keyof typeof HALT_WORD;
 
 /** Which part of the price of a house, a hotel or an office is steel, cement and glass. */

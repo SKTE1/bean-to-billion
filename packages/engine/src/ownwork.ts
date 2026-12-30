@@ -12,7 +12,7 @@ export interface Factory {
   id: string; city: CityId; product: ProductId; /** 0 while the first part is being built. */ level: 0 | 1 | 2 | 3; /** What each size cost. */ costs: Cents[]; worn: Cents; since: number;
   works?: SiteWorks & { to: 1 | 2 | 3; weeks: number };
   /** It stands still, or runs at half speed, until this week. */ halt?: { why: HaltWhy; until: number }; slow?: number;
-  /** How the people like it there, 0..1. */ mood: number; /** Better ideas: more from the same halls. */ plus?: number; robots?: true;
+  /** How the people like it there, 0..1. */ mood: number; /** Better ideas: more from the same halls. */ plus?: number; robots?: true; /** Its warmth goes to the houses next door. */ warm?: true;
   last?: { made: Cents; cost: Cents }; total?: Cents;
 }
 /** Something your factory still owes to a site or an order of your own. */

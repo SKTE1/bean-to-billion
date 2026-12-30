@@ -44,7 +44,7 @@ export interface AirState {
   /** What people think of you, 0..1. */ name: number; pay: AirPay; /** Of the crew, 0..1. */ mood: number;
   /** 1 = the usual price of fuel, with the last year. */ fuel: number; fuelPast: number[]; /** The oil of your own fields covers it. */ ownFuel?: true; /** Agreed for a year. */ fixed?: { price: number; until: number };
   boss: Boss | null; /** The boss buys planes from what the airline earns, and what is ready for that. */ grow?: true; kitty?: Cents; /** What the boss asked you for: more planes than they may buy alone. */ wish?: AirAskPlanes; nextWish?: number; /** A city that sells its airport because you asked for it. */ nextCity?: CityId; airports: Partial<Record<CityId, Airport>>; /** Airports of somebody else. */ taken: Partial<Record<CityId, { by: string; week: number }>>; auction?: Auction; nextSale: number;
-  ask?: AirAsk; nextAsk: number; /** What it was about last time. */ seen?: AirAsk["kind"]; moods?: AirMood[]; /** Nobody flies until this week. */ strike?: number; /** These stay on the ground for a check. */ checked?: { type: PlaneId; until: number };
+  ask?: AirAsk; nextAsk: number; /** What came up before, the last one at the end. */ had?: AirAsk["kind"][]; moods?: AirMood[]; /** Nobody flies until this week. */ strike?: number; /** These stay on the ground for a check. */ checked?: { type: PlaneId; until: number };
   /** Since this week part of the planes waits on the ground, and what you said about it yourself. */ less?: number; fly?: "less" | "all";
   history: AirWeek[]; /** The best place in the world so far. */ top?: number;
 }

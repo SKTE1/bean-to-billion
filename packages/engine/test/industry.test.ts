@@ -123,8 +123,8 @@ describe("growing, selling and people", () => {
   });
   it("every question can be shown and every answer keeps the books right", () => {
     const base = only(run("stone"), 30); base.industry!.prices.stone.x = 1.4; the(base).level = 1;
-    for (const kind of ["strike", "broken", "raw", "foe", "batch", "smoke", "idea", "robots", "short"] as const) {
-      const s = structuredClone(base); s.industry!.ask = { kind, week: s.week, until: s.week + 3, id: the(s).id }; const q = industryMoment(s)!; expect(q.title.length, kind).toBeGreaterThan(4); expect(q.options.length, kind).toBeGreaterThan(1);
+    for (const kind of ["strike", "broken", "raw", "foe", "batch", "smoke", "idea", "robots", "short", "smell", "class", "thief", "canteen", "spy", "road", "rush", "old_hand", "heat", "fake"] as const) {
+      const s = structuredClone(base); if (kind === "fake") the(s).product = "goods"; s.industry!.stock[the(s).product] ??= cents(30e6); s.industry!.ask = { kind, week: s.week, until: s.week + 3, id: the(s).id }; const q = industryMoment(s)!; expect(q.title.length, kind).toBeGreaterThan(4); expect(q.options.length, kind).toBeGreaterThan(1);
       for (const [pick, o] of q.options.entries()) { if (o.off) continue; const t = ok(s, { type: "answerIndustry", pick }); expect(industryMoment(t), kind).toBeNull(); expect(sum(only(t, 3)), kind).toBe(0); }
     }
   });

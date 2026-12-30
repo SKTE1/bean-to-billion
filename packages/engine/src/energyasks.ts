@@ -9,12 +9,12 @@ import { blockName, blockWorth, placeOf, spill, type Block } from "./oil";
 import type { Plant } from "./plants";
 import { clamp, fmtM } from "./sisters";
 import { CITIES } from "./data/cities";
-import type { Dilemma } from "./moments";
+import { notLately, noteAsked, type Dilemma } from "./moments";
 import type { Say } from "./features";
 import type { Entity, GameState } from "./types";
 
 /** What comes up in the energy company. */
-export type EnergyAskKind = "leak" | "climb" | "storm" | "winter" | "birds" | "village" | "crack" | "half" | "steam" | "hack" | "school";
+export type EnergyAskKind = "leak" | "climb" | "storm" | "winter" | "birds" | "village" | "crack" | "half" | "steam" | "hack" | "school" | "whales" | "wreck" | "straw" | "sheep" | "still_air" | "jelly" | "prize" | "letter";
 export interface EnergyAsk { kind: EnergyAskKind; week: number; until: number; /** The field or the plant it is about. */ id?: string }
 const WEEKS = 4;
 
@@ -97,6 +97,62 @@ const ASKS: Record<EnergyAskKind, { about: (s: GameState, a: EnergyState) => str
       { label: "Pay them", sub: "1 in 4 that they come back for more", cost: ask, run: () => { pay(h, ask); if (h.rng.chance(0.25)) { const x = Math.min(ask, Math.max(0, h.e.ledger.cash)); pay(h, x); h.say(`💻 They came back, and took ${fmtM(x)} more.`, "bad"); } } },
       { label: "Pull the plug and clean up", sub: "Your largest field or plant stands still for 2 weeks", run: () => { const b = pumping(h.a).sort((x, y) => weekOf(y) - weekOf(x))[0], p = working(h.s, h.a).sort((x, y) => (y.last?.sales ?? 0) - (x.last?.sales ?? 0))[0]; if (b) b.shut = h.s.week + 2; else if (p) p.shut = h.s.week + 2; h.say("💻 The screens are white again.", "neutral"); } }] };
   } },
+  whales: { about: (_, a) => pumping(a).filter((b) => b.ground !== "desert").map((b) => b.id), show: (h) => {
+    const b = field(h), cost = round(b.paid * 0.02);
+    return { icon: "wave", title: `Whales under ${blockName(b)}`, text: "A mother and a child. They came for the quiet. They will be disappointed.", quiet: 0, options: [
+      { label: "Be quiet for 3 weeks", sub: "Nothing comes up. People like you for it", run: () => { b.shut = h.s.week + 3; like(h, 0.045); h.say(`🐋 It is quiet at ${blockName(b)}. The little one waved, says the cook.`, "good"); } },
+      { label: "A curtain of bubbles", sub: "They hear nothing, and you go on", cost, run: () => { pay(h, cost); like(h, 0.035); } },
+      { label: "The sea is big enough", sub: "There is a boat with cameras next to them", run: () => { like(h, -0.06); } }] };
+  } },
+  wreck: { about: (_, a) => pumping(a).filter((b) => b.ground !== "desert").map((b) => b.id), show: (h) => {
+    const b = field(h), sum = round(2e9 + b.paid * 0.015), cost = round(b.paid * 0.012);
+    return { icon: "anchor", title: "There is a ship below us", text: `Three hundred years old, with its cups still on the table. It lies exactly where ${blockName(b)} wants its next pipe.`, quiet: 1, options: [
+      { label: "Bring it up, piece by piece", sub: `Nothing comes up for 4 weeks. 1 in 2 that there is ${fmtM(sum)} of silver in it`, run: () => { b.shut = h.s.week + 4; like(h, 0.04); if (h.rng.chance(0.5)) { post(h.e, [["cash", sum], ["other_income", -sum]], h.pnl); h.say(`🏺 Silver, in every cabin: ${fmtM(sum)}. The cups go to a museum.`, "good"); } else h.say("🏺 It carried onions. A museum is very happy with them.", "neutral"); } },
+      { label: "Lay the pipe around it", sub: "The captain can stay where he is", cost, run: () => { pay(h, cost); like(h, 0.01); } },
+      { label: "What ship?", sub: "1 in 3 that somebody saw it", run: () => { if (h.rng.chance(1 / 3)) { like(h, -0.09); h.say("🏺 The diver has made a very good drawing of the ship. Before and after.", "bad"); } } }] };
+  } },
+  straw: { about: (_, a) => pumping(a).filter((b) => (b.left ?? 0) > 5).map((b) => b.id), show: (h) => {
+    const b = field(h), lost = b.left! * 0.07, sum = round(weekOf(b) * 5), cost = round(weekOf(b) * 0.8);
+    return { icon: "drill", title: "Somebody drinks from your glass", text: `The neighbours of ${blockName(b)} drill at an angle. A very long angle. It ends under your feet.`, quiet: 0, options: [
+      { label: "Go to the judge", sub: `3 in 5 that they pay ${fmtM(sum)}. If not, they drink on`, cost, run: () => { pay(h, cost); if (h.rng.chance(0.6)) { post(h.e, [["cash", sum], ["other_income", -sum]], h.pnl); h.say(`⚖️ The neighbours of ${blockName(b)} pay ${fmtM(sum)}, and drill straight from now on.`, "good"); } else { b.left = b.left! - lost; h.say("⚖️ The judge says that oil has no borders.", "bad"); } } },
+      { label: "Drill at an angle too", sub: "1 in 2 that you get back twice what they took. People find it childish", run: () => { like(h, -0.03); if (h.rng.chance(0.5)) { b.left = b.left! + lost * 2; h.say(`🥤 ${blockName(b)} has a very long straw now.`, "good"); } else b.left = b.left! - lost; } },
+      { label: "There is enough for two", sub: `${n(lost * b.share)} million barrels are gone`, run: () => { b.left = b.left! - lost; } }] };
+  } },
+  sheep: { about: (s, a) => working(s, a, "sun").map((p) => p.id), show: (h) => {
+    const p = plant(h), cost = round(p.paid * 0.004);
+    return { icon: "leaf", title: "The grass wins", text: `It grew over the panels near ${CITIES[p.city].name}. A farmer knows somebody who eats grass. He knows four hundred of them.`, quiet: 0, options: [
+      { label: "Hire the sheep", sub: "People come to look at them on Sundays", cost, run: () => { pay(h, cost); like(h, 0.035); h.say(`🐑 Four hundred sheep work for ${h.e.name} now. They start early.`, "good"); } },
+      { label: "Robots that mow", sub: "Faster, and nobody gives them a name", cost: round(cost * 3), run: () => { pay(h, round(cost * 3)); like(h, 0.01); } },
+      { label: "Wait for winter", sub: "The park stands in the shade for 5 weeks", run: () => { p.shut = h.s.week + 5; } }] };
+  } },
+  still_air: { about: (s, a) => (working(s, a, "wind").length ? working(s, a, "wind").map((p) => p.id) : []), show: (h) => {
+    const p = plant(h), w = Math.max(0, p.last?.sales ?? 0), cost = round(w * 2);
+    return { icon: "wind", title: "No wind, not even a little", text: `For nine days now. A flag near ${CITIES[p.city].name} fell asleep, and your customers want to cook.`, quiet: 0, options: [
+      { label: "Buy power from the others", sub: "Everybody cooks. The others smile", cost, run: () => pay(h, cost) },
+      { label: "Ask people to wash at night", sub: "2 in 3 that they do it, and are proud of it", run: () => { if (h.rng.chance(2 / 3)) { like(h, 0.03); h.say("🌙 Half a million washing machines run at midnight. It works.", "good"); } else { like(h, -0.03); pay(h, Math.min(cost, Math.max(0, h.e.ledger.cash))); h.say("🌙 They did it all at one minute past midnight. The lights went out.", "bad"); } } },
+      { label: "Start the old diesel engines", sub: "It works, and everybody can see it", run: () => { like(h, -0.055); } }] };
+  } },
+  jelly: { about: (s, a) => working(s, a, "atom").map((p) => p.id), show: (h) => {
+    const p = plant(h), cost = round(Math.max(0, p.last?.sales ?? 0) * 0.9);
+    return { icon: "wave", title: "Eleven tons of jellyfish", text: `They swam into the pipe that keeps the plant in ${CITIES[p.city].name} cool. They mean no harm. They have no brain.`, quiet: 0, options: [
+      { label: "Switch it off and clean the pipe", sub: "The plant stands still for 2 weeks", run: () => { p.shut = h.s.week + 2; h.say(`🪼 ${CITIES[p.city].name} switches to safe, and cleans.`, "neutral"); } },
+      { label: "Nets, boats and forty divers", sub: "It keeps running", cost, run: () => { pay(h, cost); like(h, 0.01); } },
+      { label: "Run it a bit warmer", sub: "1 in 7 that the inspectors close it for 12 weeks", run: () => { if (h.rng.chance(1 / 7)) { p.shut = h.s.week + 12; like(h, -0.13); h.say(`🚨 The inspectors have a thermometer too. The plant in ${CITIES[p.city].name} is closed for 12 weeks.`, "bad", energyStory(h.s, "A bit warmer", `${h.e.name} kept a nuclear plant running with jellyfish in the pipe. The inspectors did not laugh.`, 91)); } } }] };
+  } },
+  prize: { about: (_, a) => (a.image < 0.48 && pumping(a).length ? ["prize"] : []), show: (h) => {
+    const cost = round(clamp((h.a.history.at(-1)?.sales ?? 0) * 0.12, 2e9, 6e10));
+    return { icon: "trophy", title: "You won: dirtiest company of the year", text: "It is a small statue of a sad fish. They hand it over on Friday, live on TV, and there is a chair with your name on it.", quiet: 2, options: [
+      { label: "Go, and take it with a smile", sub: "1 in 2 that people like you for it", run: () => { if (h.rng.chance(0.5)) { like(h, 0.06); h.say("🏆 You promised the fish that you will do better. It was the best speech of the evening.", "good"); } else { like(h, -0.03); h.say("🏆 You dropped the fish.", "bad"); } } },
+      { label: "Bring a million trees along", sub: "It is not cheap, and it is not nothing", cost, run: () => { pay(h, cost); like(h, 0.075); h.say(`🌳 ${h.e.name} plants a million trees. The fish looks a bit less sad.`, "good"); } },
+      { label: "Leave the chair empty", sub: "They put the fish on it", run: () => { like(h, -0.02); } }] };
+  } },
+  letter: { about: (_, a) => (pumping(a).length || a.plants.length ? ["letter"] : []), show: (h) => {
+    const cost = round(clamp((h.a.history.at(-1)?.sales ?? 0) * 0.05, 1e9, 2e10));
+    return { icon: "mail", title: "\"Dear boss, why is the sky brown?\"", text: "Written with a green pencil by somebody who is nine. The teacher made a copy for the newspaper.", quiet: 0, options: [
+      { label: "Write back yourself, with a pencil", sub: "It takes an evening", run: () => { like(h, 0.02); h.say("✏️ Your letter hangs in the classroom. There are two mistakes in it, in red.", "good"); } },
+      { label: "Build a windmill at her school", sub: "She gets to switch it on", cost, run: () => { pay(h, cost); like(h, 0.045); } },
+      { label: "Let somebody answer it", sub: "1 in 2 that they send the letter for investors", run: () => { if (h.rng.chance(0.5)) { like(h, -0.035); h.say("✏️ She got eleven pages about growth. She read them out loud, on TV.", "bad"); } } }] };
+  } },
   school: { about: (_, a) => (a.dry + a.found > 1 ? ["school"] : []), show: (h) => {
     const cost = 25_000_000_00;
     return { icon: "book", title: "A school for people who drill", text: "The best ones retire next year, and their children want to be singers. A university offers a building.", quiet: 2, options: [
@@ -137,10 +193,12 @@ export function runEnergyAsks(s: GameState, a: EnergyState, e: Entity, say: Say,
     return;
   }
   if (s.week < a.nextAsk) return;
-  const cans = KINDS.flatMap((k) => { const about = ASKS[k].about(s, a); return about.length && a.lastAsk !== k ? [{ k, id: rng.pick(about) }] : []; });
+  const cans = KINDS.flatMap((k) => { const about = ASKS[k].about(s, a); return about.length ? [{ k, id: rng.pick(about) }] : []; }), open = notLately(cans, a.had);
   // A plant that is being built for years has the most to say.
-  const late = cans.find((x) => x.k === "crack"), x = late && rng.chance(0.5) ? late : cans.length ? rng.pick(cans) : undefined;
+  const late = open.find((x) => x.k === "crack"), x = late && rng.chance(0.5) ? late : open.length ? rng.pick(open) : undefined;
   if (!x) { a.nextAsk = s.week + 4; return; }
-  a.ask = { kind: x.k, week: s.week, until: s.week + WEEKS, id: x.id }; a.lastAsk = x.k;
+  a.ask = { kind: x.k, week: s.week, until: s.week + WEEKS, id: x.id }; a.had = noteAsked(a.had, x.k);
 }
 export const askWhere = (s: GameState): string | undefined => { const x = s.energy?.ask, b = x && s.energy!.blocks.find((y) => y.id === x.id), p = x && s.energy!.plants.find((y) => y.id === x.id); return b ? placeOf(b).where : p ? `${PLANTS[p.kind].name}, ${CITIES[p.city].name}` : undefined; };
+/** Everything that can come up here, to check it. */
+export { ASKS as ENERGY_ASKS };

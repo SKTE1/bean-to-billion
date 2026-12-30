@@ -6,6 +6,7 @@ import { groupMoney, raiseCash } from "./groupCash";
 import { CHAIN_KINDS, chainRefitCost, chainWeek, chainWorth, chains, cityLevel, likedGoal, releaseChain, roomFor, storeCo, type ChainKind, type ChainPrice, type StoreChain } from "./stores";
 import { allStores, fullChains, newOut, openRegions, outCost, outGain, outIn, roomOut, startOut, type StoreRegion } from "./regions";
 import { bossChoices, clamp, fmtM, type Boss } from "./sisters";
+import { notLately, noteAsked } from "./moments";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
 
@@ -57,7 +58,7 @@ export type Pace = "calm" | "steady" | "fast";
 /** `share` of the stores you have opens in one round, and at least `least`; `teams`: how many a city can do by itself. `fresh`: new cities in one round. */
 export const PACES: Record<Pace, { label: string; share: number; least: number; teams: number; fresh: number; /** Below this quality the CEO opens nothing. */ keep: number }> = { calm: { label: "Calm", share: 0.12, least: 1, teams: 0.2, fresh: 1, keep: 0.5 }, steady: { label: "Steady", share: 0.25, least: 2, teams: 0.4, fresh: 1, keep: 0.45 }, fast: { label: "Fast", share: 0.5, least: 3, teams: 0.8, fresh: 2, keep: 0.4 } };
 
-export type AskKind = "war" | "units" | "own" | "star" | "staff" | "trend" | "recall" | "corner";
+export type AskKind = "war" | "units" | "own" | "star" | "staff" | "trend" | "recall" | "corner" | "machine" | "nail" | "late" | "name" | "hours" | "refund" | "school";
 export interface LabelAsk { kind: AskKind; city: CityId; week: number; until: number; n?: number; dim?: Dim; to?: string }
 interface Mod { what: string; until: number; city?: CityId; sales?: number; margin?: number; costs?: number }
 export interface StoreLabel extends Formula {
@@ -244,6 +245,20 @@ export function askText(s: GameState, l: StoreLabel, a: LabelAsk): { icon: strin
         options: [{ label: `Only in ${city}`, sub: `The other cities stay as they are. ${LOCAL_COST * 100}% more costs there`, cost: changeCostIn(s, l, a.city, a.dim!, a.to!) }, { label: "In all our stores", sub: list.length < 2 ? "Our new style everywhere" : `${more} of ${list.length} cities would like that better`, cost: changeCost(s, l, a.dim!, a.to!) }, { label: "Stay who we are", sub: `${city} will like us less` }] }; }
     case "recall": return { icon: "warning", title: "Something is wrong with a product", text: "A few customers got a rash. Maybe it is nothing. The tests take two weeks.", quiet: Math.max(1, by(1, 0, 1)),
       options: [{ label: "Take it back now", sub: "Costs money, people trust us more", cost: round(all * 0.7) }, { label: "Wait for the tests", sub: "Half a chance that it is nothing, half a chance of bad news" }] };
+    case "machine": return { icon: "cart", title: "Nobody at the till", text: "A company sells machines that let people pay by themselves. They also say \"unexpected item\", quite often.", quiet: Math.max(1, by(1, 1, 0)),
+      options: [{ label: "In all our stores", sub: `3% lower costs for a year${l.service === "expert" ? ", but people come to us for a smile" : ""}. Some like it less`, cost: round(all * 0.6) }, { label: "One of them in each store", sub: "1% lower costs for a year, and nobody minds", cost: round(all * 0.2) }, { label: "We say hello to people", sub: "People like that" }] };
+    case "nail": return { icon: "burst", title: `A window in ${city} goes around the world`, text: "Somebody in the store built a dragon out of what was on sale. Everybody stops, takes a picture, and forgets to come in.", quiet: Math.max(1, by(0, 1, 2)),
+      options: [{ label: "A dragon in every city", sub: "1 in 2 that it works everywhere: 9% more sales for 10 weeks", cost: round(all * 0.4) }, { label: "Give the maker a workshop", sub: "People like us more, everywhere", cost: round(all * 0.25) }, { label: "Sell the dragon", sub: `6% more sales in ${city} for 4 weeks, and then it is gone` }] };
+    case "late": return { icon: "ship", title: "The ship with our things comes in March", text: "It should have been here for the holidays. The captain sends a very nice picture of the sunset.", quiet: Math.max(1, by(0, 1, 1)),
+      options: [{ label: "Buy again, and fly it in", sub: "The shelves stay full", cost: round(all * 0.8) }, { label: "Half-empty shelves", sub: "7% fewer sales for 6 weeks" }, { label: "Sell what the neighbours make", sub: `1 in 2 that people love it: 5% more sales for 12 weeks. If not, 5% fewer for 8` }] };
+    case "name": return { icon: "tag", title: "Somebody else has our name", text: `A man in ${city} has a stall with fish, and our name above it. He was first, by eleven years.`, quiet: Math.max(1, by(0, 1, 0)),
+      options: [{ label: "Buy the name from him", sub: "And he gets a very good sign for his fish", cost: round(all * 0.45) }, { label: "Let him, and send him customers", sub: "People find it kind. Some ask us for herring" }, { label: "Send a lawyer", sub: "1 in 2 that he gives in. If not, all papers love the man with the fish" }] };
+    case "hours": return { icon: "clock", title: "Open until midnight?", text: `In ${city} people stand in front of the door at nine in the evening, and look inside.`, quiet: Math.max(2, by(0, 2, 0)),
+      options: [{ label: "Everywhere, every day", sub: "6% more sales and 4% more costs for a year. The quality drops a little" }, { label: `Only in ${city}`, sub: "7% more sales and 3% more costs there, for a year" }, { label: "Everybody has to sleep", sub: "Our people tell it on. Quality goes up a little" }] };
+    case "refund": return { icon: "exchange", title: "She brings it back after nine years", text: "With the bag, and with the receipt. It was used every day, she says, and now it doesn't look new any more.", quiet: Math.max(1, by(1, 0, 1)),
+      options: [{ label: "Money back, always, for everybody", sub: "1 cent less on a dollar for a year. People like us a lot more" }, { label: "Money back, for her", sub: "She tells it to her whole choir" }, { label: "Read her the small print", sub: "It is very small. She reads it out loud, in the store, for an hour" }] };
+    case "school": return { icon: "school", title: "Our own school", text: "Everybody we hire learns it from whoever is there first. In one store they fold the towels in triangles.", quiet: Math.max(2, by(2, 0, 2)),
+      options: [{ label: "A real school, four weeks for each", sub: "Quality goes up a lot, in every store", cost: round(all * 0.9) }, { label: "A film of ten minutes", sub: "Quality goes up a little. There are triangles in the film", cost: round(all * 0.15) }, { label: "Triangles are fine", sub: "Nothing changes" }] };
     case "corner": return { icon: "pin", title: `The best corner of ${city}`, text: "Everybody walks past it. Normally you wait ten years for a place like this.", quiet: Math.max(2, by(0, 0, 2)),
       options: [{ label: "Our showpiece", sub: `8% more sales in ${city}, for good`, cost: Math.round(one * 3.5) }, { label: "A normal store there", sub: "One more store", cost: Math.round(one * 1.25) }, { label: "Leave it", sub: "Too dear for us" }] };
   }
@@ -252,15 +267,15 @@ export function askText(s: GameState, l: StoreLabel, a: LabelAsk): { icon: strin
 function newAsk(s: GameState, l: StoreLabel, rng: Rng, say: Say): LabelAsk | undefined {
   const open = branches(s, l).filter((c) => c.stores > 0), n = storesOf(s, l), c = open.length ? rng.pick(open) : undefined;
   if (!c) return undefined;
-  const room = roomFor(c).most - c.stores - (c.opening?.stores ?? 0), can: Record<AskKind, boolean> = { war: true, units: n >= 5 && room >= 4 && !c.opening, own: n >= 4 && c.ownBrand < 0.35, star: n >= 3, staff: n >= 3, trend: n >= 4, recall: n >= 2, corner: n >= 3 && room >= 1 && !c.opening && !l.corners?.includes(c.city) };
-  const kinds = (Object.keys(can) as AskKind[]).filter((k) => can[k] && !(l.lastAsks ?? []).includes(k)); if (!kinds.length) return undefined;
-  const kind = rng.pick(kinds), a: LabelAsk = { kind, city: c.city, week: s.week, until: s.week + ASK_WEEKS };
+  const room = roomFor(c).most - c.stores - (c.opening?.stores ?? 0), can: Record<AskKind, boolean> = { war: true, units: n >= 5 && room >= 4 && !c.opening, own: n >= 4 && c.ownBrand < 0.35, star: n >= 3, staff: n >= 3, trend: n >= 4, recall: n >= 2, corner: n >= 3 && room >= 1 && !c.opening && !l.corners?.includes(c.city), machine: n >= 4, nail: n >= 2, late: n >= 2, name: n >= 3, hours: n >= 3, refund: true, school: n >= 5 && l.grip < 0.85 };
+  const kinds = notLately((Object.keys(can) as AskKind[]).filter((k) => can[k]).map((k) => ({ k })), l.lastAsks); if (!kinds.length) return undefined;
+  const kind = rng.pick(kinds).k, a: LabelAsk = { kind, city: c.city, week: s.week, until: s.week + ASK_WEEKS };
   if (kind === "units") a.n = clamp(Math.round(n * 0.4), 3, Math.min(8, room));
   if (kind === "trend") {
     a.dim = rng.pick(["service", "range", "feel"] as Dim[]); const at = indexOf(a.dim, styleIn(l, c.city)[a.dim]), to = rng.pick([0, 1, 2].filter((i) => i !== at));
     a.to = FORMULA[a.dim].options[to]!.id; (s.storeGroup!.tastes ??= {})[`${l.kind}:${c.city}:${a.dim}`] = to;
   }
-  l.lastAsks = [...(l.lastAsks ?? []), kind].slice(-4);
+  l.lastAsks = noteAsked(l.lastAsks, kind);
   // A CEO who fits the stores to every city needs no answer to this one.
   if (kind === "trend" && ceoAdapts(l)) { say(`💬 Shoppers in ${CITIES[c.city].name} want something else at ${l.name}: "${FORMULA[a.dim!].options.find((o) => o.id === a.to)!.label.toLowerCase()}". ${l.ceo!.name} looks at it.`, "neutral"); return undefined; }
   return a;
@@ -281,6 +296,13 @@ function answer(s: GameState, e: Entity, l: StoreLabel, pick: number, say: Say):
     case "staff": if (pick < 2) mod({ what: "Better pay", costs: pick === 0 ? 0.04 : 0.02, weeks: 52 }); l.grip = clamp(l.grip + [0.08, -0.03, -0.15][pick]!, 0.2, 1); news = pick === 2 ? "loses some of its best people" : "pays its people better"; tone = pick === 2 ? "bad" : "good"; break;
     case "trend": if (pick < 2) { const no = change(s, e, l, a.dim!, a.to!, say, pick === 0 ? a.city : undefined); if (no) return no; } else like(-0.03, a.city); break;
     case "recall": if (pick === 0) { like(0.03); news = "takes a product back before anyone asks"; tone = "good"; } else if (rng.chance(0.5)) { news = "had nothing to hide: the tests are fine"; tone = "good"; } else { like(-0.12); mod({ what: "Bad news about a product", sales: -0.12, weeks: 10 }); news = "knew about a bad product and said nothing"; tone = "bad"; } break;
+    case "machine": if (pick < 2) mod({ what: "The machines at the till", costs: pick === 0 ? -0.03 : -0.01, weeks: 52 }); like([l.service === "expert" ? -0.07 : -0.03, 0, 0.02][pick]!); news = pick === 0 ? "lets people pay by themselves" : ""; break;
+    case "nail": if (pick === 0) { if (rng.chance(0.5)) { mod({ what: "The dragons", sales: 0.09, weeks: 10 }); news = "has a dragon in every window, and queues in front of them"; tone = "good"; } else news = "built dragons everywhere. In most cities people thought it was a dog"; } else if (pick === 1) { like(0.035); news = "has the best windows in town"; tone = "good"; } else mod({ what: "The dragon sale", city: a.city, sales: 0.06, weeks: 4 }); break;
+    case "late": if (pick === 1) { mod({ what: "The ship that comes in March", sales: -0.07, weeks: 6 }); news = "waits for a ship"; tone = "bad"; } else if (pick === 2) { if (rng.chance(0.5)) { mod({ what: "Made by the neighbours", sales: 0.05, weeks: 12 }); like(0.02); news = "sells what the neighbours make, and people love it"; tone = "good"; } else { mod({ what: "Made by the neighbours", sales: -0.05, weeks: 8 }); news = "sells what the neighbours make. They make it a bit crooked"; tone = "bad"; } } break;
+    case "name": if (pick === 0) like(0.01, a.city); else if (pick === 1) like(0.02); else if (rng.chance(0.5)) { news = "has its name for itself now"; } else { like(-0.05); news = "loses to a man with a fish stall. Every paper has his picture"; tone = "bad"; } break;
+    case "hours": if (pick === 0) { mod({ what: "Open until midnight", sales: 0.06, costs: 0.04, weeks: 52 }); l.grip = clamp(l.grip - 0.05, 0.2, 1); } else if (pick === 1) mod({ what: `Open until midnight in ${city}`, city: a.city, sales: 0.07, costs: 0.03, weeks: 52 }); else l.grip = clamp(l.grip + 0.02, 0.2, 1); news = pick < 2 ? "stays open until midnight" : ""; break;
+    case "refund": if (pick === 0) { mod({ what: "Money back, always", margin: -0.01, weeks: 52 }); like(0.08); news = "gives your money back, always, even after nine years"; tone = "good"; } else if (pick === 1) like(0.01, a.city); else { like(-0.04, a.city); news = "read the small print to a woman, for an hour"; tone = "bad"; } break;
+    case "school": if (pick < 2) l.grip = clamp(l.grip + (pick === 0 ? 0.14 : 0.04), 0.2, 1); news = pick === 0 ? "opens a school of its own" : ""; tone = "good"; break;
     case "corner": if (pick < 2 && c) { const no = startStores(s, e, l, a.city, 1, o.cost!, say); if (no) return no; if (pick === 0) { (l.corners ??= []).push(a.city); like(0.04, a.city); news = `opens a showpiece on the best corner of ${city}`; tone = "good"; } } break;
   }
   delete l.ask; l.nextAsk = s.week + rng.int(6, 11);

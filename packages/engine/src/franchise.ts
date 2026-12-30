@@ -50,6 +50,12 @@ export const TROUBLES = {
   wages: "pays the staff too late",
   looks: "sells a menu and a sign that are not yours",
   money: "can hardly pay the bills",
+  beans: "buys cheaper beans from somebody else",
+  family: "is getting divorced, and both want the cafés",
+  fight: "is in a fight with the whole street about the terrace",
+  hours: "opens when it suits, and it does not suit often",
+  music: "plays the drums, in the café, every evening",
+  copy: "opened a café of the same kind across the street, without your name",
 } as const;
 export type TroubleKind = keyof typeof TROUBLES;
 

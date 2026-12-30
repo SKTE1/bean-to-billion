@@ -7,13 +7,13 @@ import { AIR_PAY, foeName, planesOn, routeName, type AirState, type Route } from
 import { airportName } from "./airports";
 import { clamp, fmtM } from "./sisters";
 import { CITIES } from "./data/cities";
-import type { Dilemma } from "./moments";
+import { notLately, noteAsked, type Dilemma } from "./moments";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
 
 type Pnl = Partial<Record<Account, Cents>>;
 /** What comes up in the air. */
-export type AirAskKind = "union" | "war" | "fault" | "snow" | "baby" | "places" | "film" | "video" | "trader" | "night";
+export type AirAskKind = "union" | "war" | "fault" | "snow" | "baby" | "places" | "film" | "video" | "trader" | "night" | "sings" | "suitcases" | "tray" | "pink" | "asleep" | "dog" | "shirt" | "ash" | "lives_here";
 export interface AirAsk { kind: AirAskKind; week: number; until: number; /** The route, the city or the kind of plane it is about. */ id?: string }
 /** More or fewer people who choose you, for a while. */
 export interface AirMood { what: string; x: number; until: number }
@@ -96,6 +96,69 @@ const ASKS: Record<AirAskKind, { /** What it can be about now. */ about: (s: Gam
       { label: "Show him the door", sub: "And tell the others: people trust you a bit more", run: () => { a.name = clamp(a.name + 0.012, 0, 0.97); } },
       { label: "Say you will think about it", sub: "Nothing changes", run: () => undefined }] };
   } },
+  sings: { about: (_, a) => (flying(a).length ? ["sings"] : []), show: (h) => {
+    const { a } = h, cost = round(clamp(weekSales(a) * 0.03, 40_000_00, 1_500_000_00));
+    return { icon: "mic", title: "Your captain is singing", text: "Opera, over the speakers, for three hours. Half of the plane cried. The other half had headphones.", quiet: 1, options: [
+      { label: "Every captain sings on Fridays", sub: "Half a chance that people love it", run: () => { if (h.rng.chance(0.5)) { mood(h, "The singing captains", 0.05, 16); a.mood = clamp(a.mood + 0.04, 0, 0.95); h.say("🎶 People book Friday flights just to hear it.", "good"); } else { mood(h, "The singing captains", -0.04, 10); h.say("🎶 Not every captain can sing. We know that now.", "bad"); } } },
+      { label: "Make a record with this one", sub: "The crew is proud", cost, run: () => { pay(h, cost); a.mood = clamp(a.mood + 0.07, 0, 0.95); mood(h, "The record of the captain", 0.02, 12); } },
+      { label: "Take the microphone away", sub: "The crew hums, all day", run: () => { a.mood = clamp(a.mood - 0.08, 0.02, 1); } }] };
+  } },
+  suitcases: { about: (_, a) => [...new Set(flying(a).flatMap((r) => [r.a, r.b]))], show: (h) => {
+    const { a } = h, city = h.x.id as CityId, n = Math.max(400, Math.round(flying(a).filter((r) => r.a === city || r.b === city).reduce((x, r) => x + r.last!.pax, 0) / 12 / 100) * 100), cost = round(n * 95_00);
+    return { icon: "suitcase", title: `${n.toLocaleString("en-US")} suitcases, no people`, text: `They all went to ${CITIES[city].name}. Their owners did not. One of the suitcases is barking.`, quiet: 1, options: [
+      { label: "Bring every one home by taxi", sub: "With a box of chocolates on top. People tell it on", cost, run: () => { pay(h, cost); a.name = clamp(a.name + 0.02, 0, 0.97); mood(h, "The suitcase with chocolates", 0.02, 12); h.say("🧳 Every suitcase is home. The one that barked too.", "good"); } },
+      { label: "Send them with the next planes", sub: "Fewer people choose you for 9 weeks", cost: round(cost * 0.15), run: () => { pay(h, round(cost * 0.15)); mood(h, "The suitcases", -0.03, 9); } },
+      { label: "They will come and ask", sub: "They will. Loudly, and for half a year", run: () => { mood(h, "The suitcases", -0.06, 26); a.name = clamp(a.name - 0.02, 0.05, 1); } }] };
+  } },
+  tray: { about: (_, a) => (flying(a).length ? ["tray"] : []), show: (h) => {
+    const { a } = h, cost = round(weekSales(a) * 0.12), less = round(weekSales(a) * 0.06);
+    return { icon: "dining", title: "Chicken or pasta?", text: "Eight thousand people were asked what they ate on your plane. Four thousand said chicken. It was the pasta.", quiet: 2, options: [
+      { label: "A real cook for every menu", sub: "More people choose you for half a year", cost, run: () => { pay(h, cost); mood(h, "The food on board", 0.045, 26); h.say(`🍝 People photograph their tray at ${h.e.name}. On purpose.`, "good"); } },
+      { label: "Only a sandwich from now on", sub: `It saves ${fmtM(less)}. Fewer people choose you for 14 weeks`, run: () => { post(h.e, [["cash", less], ["other_income", -less]], h.pnl); mood(h, "The sandwich", -0.03, 14); } },
+      { label: "It is fuel, not dinner", sub: "Nothing changes, also not the pasta", run: () => undefined }] };
+  } },
+  pink: { about: (s, a) => (a.planes.some((p) => p.route && p.since <= s.week) ? ["pink"] : []), show: (h) => {
+    const { a } = h, cost = round(clamp(weekSales(a) * 0.08, 60_000_00, 4_000_000_00));
+    return { icon: "palette", title: "It should have been blue", text: "The painters mixed up two numbers. One of your planes is very, very pink, and it flies again in an hour.", quiet: 1, options: [
+      { label: "Leave it, and give it a name", sub: "Half a chance that everybody wants to fly in it", run: () => { if (h.rng.chance(0.5)) { mood(h, "The pink plane", 0.06, 18); h.say("🌸 Children wave at the pink plane. So do ministers.", "good"); } else { mood(h, "The pink plane", -0.03, 10); h.say("🌸 People ask if the pilot is also new.", "bad"); } } },
+      { label: "Paint it again tonight", sub: "Nobody will ever know", cost, run: () => { expense(h.e, "maintenance", cost, h.pnl); } },
+      { label: "Let the painters pay", sub: `1 in 3 that you get ${fmtM(cost * 2)}. It stays pink until then`, run: () => { if (h.rng.chance(1 / 3)) { post(h.e, [["cash", cost * 2], ["other_income", -cost * 2]], h.pnl); h.say(`🎨 The painters pay ${fmtM(cost * 2)}.`, "good"); } else { mood(h, "The pink plane", -0.02, 12); } } }] };
+  } },
+  asleep: { about: (_, a) => (flying(a).length >= 2 ? ["asleep"] : []), show: (h) => {
+    const { a } = h, cost = round(weekSales(a) * 0.28);
+    return { icon: "laptop", title: "The computer fell asleep", text: "It knows no names, no seats and no times. At the desks they draw little planes on paper.", quiet: 1, options: [
+      { label: "A new one, tonight", sub: "It never happens again. At least that is what they say", cost, run: () => { pay(h, cost); a.name = clamp(a.name + 0.01, 0, 0.97); h.say("💻 The new computer knows everybody by name.", "good"); } },
+      { label: "Pens and paper, everybody helps", sub: "Fewer people choose you for 8 weeks. The crew likes the adventure", run: () => { mood(h, "The day of the pens", -0.035, 8); a.mood = clamp(a.mood + 0.03, 0, 0.95); } },
+      { label: "Switch it off, and on again", sub: "1 in 3 that it works. If not, it takes a whole day", run: () => { if (h.rng.chance(1 / 3)) h.say("💻 It works. Nobody knows why, and nobody asks.", "good"); else { mood(h, "The long day", -0.09, 12); h.say("💻 It took a whole day, and the whole world saw the queues.", "bad"); } } }] };
+  } },
+  dog: { about: (_, a) => flying(a).filter((r) => PLANES[r.plane].range > 6_000).slice(0, 5).map((r) => r.id), show: (h) => {
+    const r = routeOf(h)!, { a } = h, cost = round(clamp(weekSales(a) * 0.02, 60_000_00, 900_000_00));
+    return { icon: "heart", title: `Biscuit is in ${CITIES[r.b].name}`, text: `He should have gone to his grandmother, twenty minutes away. He is eleven, he is brown, and he has seen ${CITIES[r.b].name} now.`, quiet: 1, options: [
+      { label: "A plane of his own, right now", sub: "The whole world waits at the gate", cost, run: () => { pay(h, cost); mood(h, "The trip of Biscuit", 0.045, 14); h.say(`🐕 Biscuit is home. He had seat 1A.`, "good"); } },
+      { label: "A steward flies home with him", sub: "The crew fights over who may go", run: () => { a.mood = clamp(a.mood + 0.04, 0, 0.95); mood(h, "The trip of Biscuit", 0.015, 8); } },
+      { label: "Back with the freight, on Thursday", sub: "Half a chance that nobody hears it", run: () => { if (h.rng.chance(0.5)) h.say("🐕 Biscuit is home, and says nothing.", "neutral"); else { mood(h, "The trip of Biscuit", -0.07, 16); h.say("🐕 His grandmother writes for a newspaper.", "bad"); } } }] };
+  } },
+  shirt: { about: (_, a) => (flying(a).length >= 3 ? ["shirt"] : []), show: (h) => {
+    const { a, s } = h, own = Object.values(s.clubs ?? {}).some((c) => c.since !== undefined), cost = round(weekSales(a) * (own ? 0.2 : 0.3));
+    return { icon: "ball", title: "Your name on eleven backs", text: own ? "A club of your own asks if the airline wants to be on the shirt. For you it is cheaper." : "The champions look for a name on their shirt. They fly a lot, and they lose very little.", quiet: 2, options: [
+      { label: "A whole season", sub: "2 in 3 that it goes well: more people choose you for 36 weeks", cost, run: () => { pay(h, cost); if (h.rng.chance(2 / 3)) { mood(h, "The name on the shirt", 0.05, 36); h.say(`⚽ Everybody sees ${h.e.name}, every Sunday.`, "good"); } else { mood(h, "The name on the shirt", 0.01, 36); h.say("⚽ They lose every Sunday now. Your name is on the photos.", "bad"); } } },
+      { label: "Only the big match", sub: "More people choose you for 6 weeks", cost: round(cost * 0.2), run: () => { pay(h, round(cost * 0.2)); mood(h, "The big match", 0.03, 6); } },
+      { label: "We already have a shirt", sub: "Nothing changes", run: () => undefined }] };
+  } },
+  ash: { about: (_, a) => (flying(a).length >= 2 ? ["ash"] : []), show: (h) => {
+    const { a } = h, w = weekSales(a), long = round(w * 0.3), back = round(w * 0.42);
+    return { icon: "cloud", title: "A mountain is coughing", text: "Somewhere in the north. Its ash hangs right where your planes want to be, up to eleven kilometres.", quiet: 0, options: [
+      { label: "Fly around it", sub: "It takes four hours longer, and a lot of fuel", cost: long, run: () => { pay(h, long); } },
+      { label: "Stay on the ground until it is over", sub: `Everybody gets their money back: ${fmtM(back)}. The crew thanks you`, run: () => { pay(h, Math.min(back, Math.max(0, h.e.ledger.cash))); a.mood = clamp(a.mood + 0.05, 0, 0.95); a.name = clamp(a.name + 0.01, 0, 0.97); } },
+      { label: "It looks thin from here", sub: "1 in 6 that the engines think otherwise", run: () => { if (h.rng.chance(1 / 6)) { pay(h, Math.min(round(w * 1.2), Math.max(0, h.e.ledger.cash))); a.name = clamp(a.name - 0.09, 0.05, 1); a.mood = clamp(a.mood - 0.1, 0.02, 1); h.say(`🌋 Three planes of ${h.e.name} land with quiet engines. Everybody is safe, and nobody clapped.`, "bad"); } else h.say("🌋 It was thin. The pilots don't talk to you today.", "neutral"); } }] };
+  } },
+  lives_here: { about: (_, a) => Object.keys(a.airports), show: (h) => {
+    const { a, s } = h, city = h.x.id as CityId, loved = (x: number) => { s.brand[city] = clamp((s.brand[city] ?? 0) + x, 0, 0.95); };
+    return { icon: "sofa", title: "He has lived here for two years", text: `Between gate 14 and the plant, in ${airportName(city)}. He knows every flight by heart, and he waters the plant.`, quiet: 0, options: [
+      { label: "Give him a job", sub: "Nobody knows the building better", run: () => { loved(0.02); a.mood = clamp(a.mood + 0.03, 0, 0.95); h.say(`🪴 The information desk of ${airportName(city)} never had it so easy. The plant is doing well.`, "good"); } },
+      { label: "Sell his story to a film", sub: "1 in 3 that it becomes a hit. The city talks about it anyway", run: () => { if (h.rng.chance(1 / 3)) { mood(h, "The man at gate 14", 0.05, 22); loved(0.03); h.say("🎬 The whole world wants a coffee at gate 14.", "good"); } else { loved(-0.01); h.say("🎬 He did not like the actor. He says so, at every gate.", "neutral"); } } },
+      { label: "Bring him to the exit", sub: "People have seen it. The plant looks sad", run: () => { loved(-0.03); } }] };
+  } },
   night: { about: (_, a) => Object.keys(a.airports), show: (h) => {
     const { a, e } = h, city = h.x.id as CityId, cost = round(AIRPORTS[city].pax * 1.1e6 * 100);
     return { icon: "moon", title: "Nobody sleeps here", text: `Four thousand people around ${airportName(city)} signed it. The mayor lives there too.`, quiet: 0, options: [
@@ -108,7 +171,7 @@ const KINDS = Object.keys(ASKS) as AirAskKind[];
 
 function here(s: GameState, say: Say, pnl?: Pnl): Here | null {
   const a = s.air, e = a && s.entities[a.companyId], x = a?.ask;
-  return a && e && x && (x.id === undefined || ASKS[x.kind].about(s, a).length > 0) && !(["war", "baby"].includes(x.kind) && !a.routes.some((r) => r.id === x.id)) ? { s, a, e, x, say, pnl, rng: Rng.fromSeed(s.seed, `airanswer:${x.kind}:${x.week}`) } : null;
+  return a && e && x && (x.id === undefined || ASKS[x.kind].about(s, a).length > 0) && !(["war", "baby", "dog"].includes(x.kind) && !a.routes.some((r) => r.id === x.id)) ? { s, a, e, x, say, pnl, rng: Rng.fromSeed(s.seed, `airanswer:${x.kind}:${x.week}`) } : null;
 }
 /** The question of this week, or null. */
 export function airMoment(s: GameState): (Dilemma & { until: number }) | null { const h = here(s, () => undefined); return h && { ...ASKS[h.x.kind].show(h), until: h.x.until }; }
@@ -137,8 +200,10 @@ export function runAirAsks(s: GameState, a: AirState, e: Entity, say: Say, pnl: 
   }
   if (s.week < a.nextAsk || !flying(a).length) return;
   // An unhappy crew does not wait for its turn.
-  const cans = KINDS.flatMap((k) => { const about = ASKS[k].about(s, a); return about.length && a.seen !== k ? [{ k, id: rng.pick(about) }] : []; }), pick = a.mood < 0.36 && a.seen !== "union" ? cans.find((x) => x.k === "union") : undefined, x = pick ?? (cans.length ? rng.pick(cans) : undefined);
+  const cans = KINDS.flatMap((k) => { const about = ASKS[k].about(s, a); return about.length ? [{ k, id: rng.pick(about) }] : []; }), open = notLately(cans, a.had), pick = a.mood < 0.36 && a.had?.at(-1) !== "union" ? cans.find((x) => x.k === "union") : undefined, x = pick ?? (open.length ? rng.pick(open) : undefined);
   if (!x) { a.nextAsk = s.week + 4; return; }
-  a.ask = { kind: x.k, week: s.week, until: s.week + AIR_ASK_WEEKS, id: x.id }; a.seen = x.k;
+  a.ask = { kind: x.k, week: s.week, until: s.week + AIR_ASK_WEEKS, id: x.id }; a.had = noteAsked(a.had, x.k);
 }
 export const planesUsed = (a: AirState, type: PlaneId): number => a.routes.filter((r) => r.plane === type).reduce((x, r) => x + planesOn(a, r.id).length, 0);
+/** Everything that can come up here, to check it. */
+export { ASKS as AIR_ASKS };

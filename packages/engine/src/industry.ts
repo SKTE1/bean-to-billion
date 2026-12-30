@@ -37,7 +37,7 @@ export interface IndustryState {
   dues: Due[]; orders: Order[]; offers: Offer[]; nextOffer: number; done?: number; late?: number;
   /** What your stores need, which part comes from you, and which part they count on. */ shelf?: { need: Cents; part: number; dep: number };
   boss: Boss | null; /** The boss takes orders that fit. */ auto?: true;
-  ask?: IndustryAsk; nextAsk: number; lastAsk?: IndustryAsk["kind"];
+  ask?: IndustryAsk; nextAsk: number; /** What came up before, the last one at the end. */ had?: IndustryAsk["kind"][];
   flow?: Partial<Record<ProductId, FactoryFlow>>; history: IndustryWeek[]; saved: Cents; /** What the stores of your own group paid this week. */ between?: Cents;
 }
 export type IndustryDecision =

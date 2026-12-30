@@ -61,6 +61,8 @@ const topHouse = (s: GameState) => biggest(Object.values(s.buildings ?? {}).filt
 const busyCity = (s: GameState): CityId | undefined => { const n = new Map<CityId, number>(); for (const x of Object.values(s.shops)) if (x.status === "open" && x.ownerId === s.mainCompanyId) n.set(x.city, (n.get(x.city) ?? 0) + 1); return biggest([...n], (x) => x[1])?.[0]; };
 const rate = (s: GameState, id: string | undefined, by: number) => { const x = id ? s.hotels?.[id] : undefined; if (x) x.rating = clamp(x.rating + by, 1, 5); };
 const mood = (h: Here, x: number, weeks: number) => { if (h.s.ai) (h.s.ai.moods ??= []).push({ what: h.c.title, x, until: h.s.week + weeks }); };
+const topClub = (s: GameState) => biggest(Object.values(s.clubs ?? {}).filter((x) => x.since !== undefined), (x) => x.fans * x.size);
+const fansOf = (h: Here, x: number) => { const c = h.s.clubs?.[h.c.ref ?? ""]; if (c) c.fans = clamp(c.fans + x, 0.05, 1); };
 const caller = (x: { name: string } | null | undefined, job: string, role: string): Target => (x ? { who: x.name, job, role } : {});
 
 export const CALLS: Record<string, CallDef> = {
@@ -251,6 +253,183 @@ export const CALLS: Record<string, CallDef> = {
       { label: "Wait until noon", sub: `50% that the price turns: + ${m(h, 0.13)} or − ${m(h, 0.34)}`, run: () => lucky(h, 0.5, () => yes("It turned at eleven", `You sold at noon with a profit of ${win(h, 0.13)}. The trader wants a raise.`), () => no("It did not turn", `At noon it was half the price: ${lose(h, 0.34)}. The trader sits outside, with a box of plants.`)) },
       { label: "Tell the exchange it was a mistake", sub: `35% that they undo it. If not: ${m(h, 0.16)}`, run: () => lucky(h, 0.35, () => yes("\"It happens to everybody\"", "They cancel it, and laugh. It cost you nothing."), () => no("\"A deal is a deal\"", `By then the price was lower: ${lose(h, 0.16)}.`)) },
     ],
+  },
+  mascot: {
+    of: "sports", icon: "trophy", tone: "gold", title: "The mascot bit the referee", who: "The coach", job: "Sports", role: "manager", quiet: 0,
+    texts: ["In the last minute. The head came off, and it turns out there has been a dentist inside all these years.", "It was a small bite, they say. The referee shows it to everybody, also to the cameras."],
+    when: (s) => { const c = topClub(s); return c ? { ...caller(c.chair, "Chair of the club", "director"), city: c.city, ref: c.id } : null; },
+    answers: (h) => [
+      { label: "Pay the fine and say sorry", sub: `The league asks ${m(h, 0.3)}`, run: () => so("A sorry with flowers", `It cost ${lose(h, 0.3)}. The referee kept the flowers and threw away the card.`) },
+      { label: "Make them friends again, on TV", sub: "60% that people love it", ...cost(h, 0.1), run: () => { lose(h, 0.1); return lucky(h, 0.6, () => { fansOf(h, 0.03); return yes("They dance together at half time", `${win(h, 0.35)} of toys with little teeth.`); }, () => no("It happened again", `Live. The fine is double now: ${lose(h, 0.55)}.`)); } },
+      { label: "Say the referee started it", sub: "40% that the film shows it", run: () => lucky(h, 0.4, () => { fansOf(h, 0.04); return yes("He pulled the tail first", "Everybody can see it, in slow motion. Your fans sing about it."); }, () => { fansOf(h, -0.02); return no("The film shows something else", `It costs ${lose(h, 0.6)}, and the mascot has to sit in the stands.`); }) },
+    ],
+  },
+  grass: {
+    of: "sports", icon: "leaf", tone: "green", title: "Somebody ate the pitch", who: "The groundsman", job: "Stadium", role: "staff", quiet: 1,
+    texts: ["Geese. About six hundred. The match is on Saturday, and there is a hole where the goal was.", "I turned my back for one night. It was green, and now it is brown, and it moves."],
+    when: (s) => { const c = topClub(s); return c ? { city: c.city, ref: c.id } : null; },
+    answers: (h) => [
+      { label: "A new pitch before Saturday", sub: "Forty people roll it out at night", ...cost(h, 0.33), run: () => { lose(h, 0.33); return so("Green again, just in time", "The left corner is still a bit loose. The other team found out first."); } },
+      { label: "Play in the stadium of the neighbours", sub: `Fewer seats: ${m(h, 0.32)}`, run: () => { fansOf(h, -0.01); return so("You won in somebody else's house", `Smaller, colder, and with their songs on the speakers: ${lose(h, 0.32)}.`); } },
+      { label: "Paint it green and play", sub: "55% that nobody falls", run: () => lucky(h, 0.55, () => yes("Nobody noticed until the rain", "And the rain came after the final whistle. Eleven green players went home happy."), () => { fansOf(h, -0.03); return no("Two players slid into the band", `The drum is broken, and so is an ankle: ${lose(h, 0.7)}.`); }) },
+    ],
+  },
+  singer: {
+    of: "sports", icon: "star", tone: "violet", title: "She wants your stadium for three nights", who: "The manager of a singer", job: "Music", role: "founder", quiet: 2,
+    texts: ["\"Sixty trucks, two hundred dancers and one elephant. The elephant is made of paper. Mostly.\"", "\"She sings in the rain, she sings in the dark. She only does not sing for a bad price.\""],
+    when: (s) => { const c = topClub(s); return c ? { ...caller(null, "", ""), city: c.city, ref: c.id } : null; },
+    answers: (h) => [
+      { label: "Three nights", sub: `${m(h, 0.4)}. 35% that the grass doesn't survive`, run: () => { const x = win(h, 0.4); return lucky(h, 0.65, () => yes("They still sing in the streets", `${x}, and one lost shoe per seat.`), () => no("The grass is a memory", `You got ${x}. A new pitch costs ${lose(h, 0.45)}.`)); } },
+      { label: "One night, with a floor over the grass", sub: `${m(h, 0.15)}, for sure`, run: () => yes("One night, one floor, no elephant", `${win(h, 0.15)}. The coach slept badly anyway.`) },
+      { label: "This is a place for sport", sub: "The fans like to hear that", run: () => { fansOf(h, 0.01); return so("She sings somewhere else", "You could hear it in the whole city. The fans are proud of their grass."); } },
+    ],
+  },
+  bus_wrong: {
+    of: "sports", icon: "map", tone: "blue", title: "The team is in the wrong city", who: "The coach", job: "Sports", role: "manager", quiet: 1,
+    texts: ["Same name, other country. It is a nice town. There is one goat, and no stadium.", "The bus driver followed his telephone. We start in five hours, and we are looking at a lake."],
+    when: (s) => { const c = topClub(s); return c ? { ...caller(c.chair, "Chair of the club", "director"), city: c.city, ref: c.id } : null; },
+    answers: (h) => [
+      { label: "Two helicopters", sub: "They will be there", ...cost(h, 0.3), run: () => { lose(h, 0.3); return so("They landed on the centre spot", "The whole stadium stood up. The other team asked where your helicopters were."); } },
+      { label: "Let the boys of 16 play", sub: "50% that they lose with honour, or better", run: () => lucky(h, 0.5, () => { fansOf(h, 0.05); return yes("A boy of 16 scored twice", `His mother drove the bus home. ${win(h, 0.2)} of shirts with his name.`); }, () => { fansOf(h, -0.03); return no("Nine to nothing", `They tried. The people with the dear seats want their money back: ${lose(h, 0.55)}.`); }) },
+      { label: "Ask for another day", sub: `70% that they agree. If not: ${m(h, 0.8)}`, run: () => lucky(h, 0.7, () => so("Wednesday is fine too", `The tickets stay valid, the sausages don't: ${lose(h, 0.1)}.`), () => { fansOf(h, -0.02); return no("\"A lake is not a reason\"", `You lose without playing, and pay ${lose(h, 0.8)}.`); }) },
+    ],
+  },
+  two_weddings: {
+    of: "dining", icon: "heart", tone: "rose", title: "Two weddings, one room", who: "The waiter", job: "Restaurants", role: "staff", quiet: 0,
+    texts: ["Both say they booked it. Both have a cake. The two brides are looking at each other now.", "Somebody wrote the name of the one over the name of the other. They are both here, and so is the band. Both bands."],
+    when: () => ({}),
+    answers: (h) => [
+      { label: "Send one away, with all their money back", sub: `And a very big sorry: ${m(h, 0.3)}`, run: () => so("They ate at the neighbours", `It cost ${lose(h, 0.3)}. The mother of the bride will write to you every year.`) },
+      { label: "Make it one party", sub: "45% that the families like each other", run: () => lucky(h, 0.45, () => yes("Two families, one dance floor", `Somebody of the one married somebody of the other. ${later(h, 0.04, 14)} more a week for 14 weeks.`), () => { known(h, -0.01); return no("It began with a word about the hats", `The cake flew first. ${lose(h, 0.62)}.`); }) },
+      { label: "Rent the castle next door", sub: "For the second bride, tonight", ...cost(h, 0.45), run: () => { lose(h, 0.45); return yes("\"You planned this, right?\"", `With horses. ${later(h, 0.022, 12)} more a week for 12 weeks, because everybody saw the pictures.`); } },
+    ],
+  },
+  recipe: {
+    of: "dining", icon: "fire", tone: "accent", title: "The sauce has left", who: "The kitchen", job: "Restaurants", role: "chef", quiet: 1,
+    texts: ["Only one cook knew how to make it, and that cook sells it across the street since this morning.", "Forty years the same sauce. Now the recipe is gone, and there is a note that says \"good luck\"."],
+    when: () => ({}),
+    answers: (h) => [
+      { label: "Ask the cook to come back", sub: "70% that money helps", ...cost(h, 0.2), run: () => { lose(h, 0.2); return lucky(h, 0.7, () => yes("The sauce is back", "The cook stirs again, and smiles a little too much."), () => no("\"It was never about the money\"", `It was about the music in the kitchen. ${later(h, -0.03, 8)} a week less for 8 weeks.`)); } },
+      { label: "Find it yourselves", sub: `Until then: ${m(h, 0.05)} a week less, for 6 weeks`, run: () => so("Try number ninety was close", `Something with orange. ${later(h, -0.05, 6)} a week less for 6 weeks.`) },
+      { label: "New sauce, new name, big party", sub: "50% that people like it better", run: () => lucky(h, 0.5, () => yes("\"Why did you wait so long?\"", `${later(h, 0.035, 14)} more a week for 14 weeks. Across the street it is quiet.`), () => no("People ask for the old one", `Politely, and then somewhere else. ${later(h, -0.045, 12)} a week less for 12 weeks.`)) },
+    ],
+  },
+  lift: {
+    of: "property", icon: "building", tone: "blue", title: "The mayor is stuck in the lift", who: "The caretaker", job: "Your buildings", role: "staff", quiet: 0,
+    texts: ["{name}, between six and seven. With a choir of children. They have sung everything they know, twice.", "The lift of {name} stopped. In it are the mayor, a cello and somebody who has to be at the airport."],
+    when: (s) => { const b = topHouse(s); return b ? { city: b.city, ref: b.id, name: b.name } : null; },
+    answers: (h) => [
+      { label: "Call the firemen", sub: `They open it their way: ${m(h, 0.3)}`, run: () => so("Out in nine minutes", `Without the door, and without the wall next to it: ${lose(h, 0.3)}.`) },
+      { label: "Let the caretaker do it, with a hammer", sub: "55% that he knows where to hit", run: () => lucky(h, 0.55, () => { known(h, 0.01, h.c.city); return yes("One tap, on the left", "The doors opened during the last verse. The mayor calls it the best concert of the year."); }, () => no("It went down. Slowly, but far", `Everybody is fine, and the lift is not: ${lose(h, 0.75)}.`)) },
+      { label: "New lifts everywhere, starting today", sub: "Dear, but people will want to live there", ...cost(h, 0.5), run: () => { lose(h, 0.5); return yes("They even say good morning", `${later(h, 0.035, 18)} more a week for 18 weeks. People ride up and down for fun.`); } },
+    ],
+  },
+  bees: {
+    of: "property", icon: "sun", tone: "gold", title: "Sixty thousand new tenants", who: "The caretaker", job: "Your buildings", role: "staff", quiet: 2,
+    texts: ["Bees, on the roof of {name}. They pay nothing, and they have already met the man from the third floor.", "A swarm moved into the chimney of {name}. A lady of 80 says they are hers. She has a suit and everything."],
+    when: (s) => { const b = topHouse(s); return b ? { city: b.city, ref: b.id, name: b.name } : null; },
+    answers: (h) => [
+      { label: "Sell honey from the roof", sub: "60% that it becomes the thing to have", ...cost(h, 0.06), run: () => { lose(h, 0.06); return lucky(h, 0.6, () => yes("Sold out before breakfast", `Everybody wants to live under the bees. ${later(h, 0.022, 16)} more a week for 16 weeks.`), () => no("They also liked the wedding on the second floor", `Forty people with a red nose: ${lose(h, 0.3)}.`)); } },
+      { label: "Give them a field outside the city", sub: "A beekeeper takes them there", ...cost(h, 0.08), run: () => { lose(h, 0.08); known(h, 0.01, h.c.city); return so("They left in a van with small holes", "The children of the school waved. The paper wrote something nice about you."); } },
+      { label: "Do nothing", sub: "50% that they leave by themselves", run: () => lucky(h, 0.5, () => so("Gone in the morning", "They took the flowers from the balcony of number 9 along."), () => no("They called their family", `The third floor moved out: ${lose(h, 0.4)}.`)) },
+    ],
+  },
+  king: {
+    of: "hotels", icon: "crown", tone: "gold", title: "A king wants your whole hotel", who: "A man with white gloves", job: "The palace", role: "director", quiet: 1,
+    texts: ["\"All of {name}, for nine days. His Majesty brings his own bed, his own cook and forty cousins.\"", "\"There may be no one else in {name}. Also no one with a trumpet. His Majesty has a history with trumpets.\""],
+    when: (s) => { const x = topHotel(s); return x ? { city: x.city, ref: x.id, name: x.name } : null; },
+    answers: (h) => [
+      { label: "Every room, every key", sub: `${m(h, 0.42)}. 30% that he goes home without paying`, run: () => lucky(h, 0.7, () => { rate(h.s, h.c.ref, 0.05); return yes("He left a gold spoon as a tip", `And ${win(h, 0.42)}. The spoon was yours.`); }, () => no("The bill is \"on its way\"", `By horse, probably. Everybody you sent away costs you ${lose(h, 0.38)}.`)) },
+      { label: "The two top floors", sub: `${m(h, 0.14)}, paid today`, run: () => yes("The other guests saw a crown at breakfast", `${win(h, 0.14)}, and nobody played a trumpet.`) },
+      { label: "For free, if he waves from the balcony", sub: "The whole world will see your name", ...cost(h, 0.3), run: () => { lose(h, 0.3); rate(h.s, h.c.ref, 0.15); return yes("He waved for two hours", `He liked it. ${later(h, 0.04, 14)} more a week for 14 weeks.`); } },
+    ],
+  },
+  inspector: {
+    of: "hotels", icon: "star", tone: "violet", title: "One star less, says the letter", who: "The front desk", job: "Hotel", role: "staff", quiet: 0,
+    texts: ["The people who give the stars were here for two nights. {name} loses one, because of a pillow.", "\"The view was good, the soup was cold, the lift told me a joke.\" They want to take a star from {name}."],
+    when: (s) => { const x = topHotel(s); return x ? { ...caller(x.gm, "Hotel manager", "manager"), city: x.city, ref: x.id, name: x.name } : null; },
+    answers: (h) => [
+      { label: "Fix it all this week", sub: `Every pillow, every soup: ${m(h, 0.32)}`, run: () => { const x = lose(h, 0.32); rate(h.s, h.c.ref, 0.1); return so("The star stays", `It cost ${x}. The guests sleep better than you do.`); } },
+      { label: "Ask them to come back, unseen", sub: "55% that it goes better", run: () => lucky(h, 0.55, () => { rate(h.s, h.c.ref, 0.1); return yes("The same person, another moustache", "They liked it this time. Even the joke of the lift."); }, () => { rate(h.s, h.c.ref, -0.15); return no("They came on the day of the leak", `They wrote it down in capital letters. ${later(h, -0.05, 12)} a week less for 12 weeks.`); }) },
+      { label: "\"The hotel without a star\"", sub: "35% that it becomes famous. Then it pays for long", run: () => lucky(h, 0.35, () => yes("Everybody wants to sleep without one", `T-shirts, songs, a waiting list. ${later(h, 0.07, 16)} more a week for 16 weeks.`), () => { rate(h.s, h.c.ref, -0.1); return no("People like stars, it turns out", `${later(h, -0.045, 12)} a week less for 12 weeks.`); }) },
+    ],
+  },
+  nine_dollars: {
+    of: "stores", icon: "tag", tone: "rose", title: "A sofa for nine dollars", who: "The web shop", job: "Stores", role: "staff", quiet: 0,
+    texts: ["Somebody forgot two zeros last night. We sold eleven thousand of them. One man bought ninety.", "It should say 900. It says 9. People are telling each other, and the counter is still running."],
+    when: (s) => caller(s.storeGroup?.boss, "Head of the stores", "manager"),
+    answers: (h) => [
+      { label: "Send everybody their money back", sub: `And a voucher: ${m(h, 0.28)}`, run: () => so("A sorry in eleven thousand envelopes", `The vouchers cost ${lose(h, 0.28)}. The man with ninety wrote a poem about it.`) },
+      { label: "A deal is a deal", sub: "Everybody gets a sofa. Nobody will forget your name", ...cost(h, 0.6), run: () => { lose(h, 0.6); known(h, 0.03); return yes("Lines around the block", `People bring friends, and the friends pay the full price. ${later(h, 0.03, 16)} more a week for 16 weeks.`); } },
+      { label: "Say that the site was hacked", sub: "45% that they believe it", run: () => lucky(h, 0.45, () => so("\"These hackers have good taste\"", "Everybody believes it. It cost you nothing, and you owe somebody at the web shop a cake."), () => { known(h, -0.02); return no("The intern had told his mother", `And she told the newspaper: ${lose(h, 0.62)}.`); }) },
+    ],
+  },
+  pigeon: {
+    of: "stores", icon: "cart", tone: "green", title: "There is a pigeon in aisle four", who: "The woman at the till", job: "Your busiest store", role: "staff", quiet: 1,
+    texts: ["For three weeks now. It knows when the bread comes. The customers call it the manager.", "It walks in with the first customer and leaves with the last one. It only steals the dear nuts."],
+    when: () => ({}),
+    answers: (h) => [
+      { label: "A man with a net", sub: "60% that he catches it before the cake does", ...cost(h, 0.04), run: () => { lose(h, 0.04); return lucky(h, 0.6, () => so("Caught, and free again in the park", "It was back at the door on Monday. The door was closed."), () => no("The net hit the wine", `Four hundred bottles, and the pigeon watched: ${lose(h, 0.42)}.`)); } },
+      { label: "Close the store until it is out", sub: `Half a week: ${m(h, 0.22)}`, run: () => so("Everybody out, except one", `It left on the third day, through the front door: ${lose(h, 0.22)}.`) },
+      { label: "Put it on the shopping bags", sub: "50% that people want the bag", run: () => lucky(h, 0.5, () => { known(h, 0.02); return yes("The bag is sold out", `Children ask for the pigeon store. ${later(h, 0.03, 12)} more a week for 12 weeks.`); }, () => { known(h, -0.01); return no("The inspector saw the bag", `"So you knew." The fine is ${lose(h, 0.55)}.`); }) },
+    ],
+  },
+  film_star: {
+    of: "coffee", icon: "camera", tone: "violet", title: "Your cup, in the hand of a film star", who: "A man with two phones", job: "Agent of a star", role: "founder", quiet: 2,
+    texts: ["\"The picture has thirty million hearts. My client would now like to talk about a small present.\"", "\"She drinks yours every day, for free, and she doesn't even like coffee. We should make it official.\""],
+    when: (s) => (busyCity(s) ? {} : null),
+    answers: (h) => [
+      { label: "Pay for a year with her", sub: "6% more guests for 10 weeks. 25% that she says something silly", ...cost(h, 0.4), run: () => { lose(h, 0.4); return lucky(h, 0.75, () => { known(h, 0.02); guests(h, 0.06, 10); return yes("She drinks it in every picture", "Also in the bath. 6% more guests for 10 weeks."); }, () => { guests(h, 0.02, 6); return no("\"I prefer tea\"", "On live TV. She said it with your cup in her hand. 2% more guests came to look, and that was it."); }); } },
+      { label: "Send her a machine for at home", sub: "50% that she shows it", ...cost(h, 0.05), run: () => { lose(h, 0.05); return lucky(h, 0.5, () => { guests(h, 0.04, 6); return yes("Her kitchen, your machine", "Thirty million people saw her burn the milk. 4% more guests for 6 weeks."); }, () => so("She gave it to her brother", "He is very happy with it. He has eleven hearts.")); } },
+      { label: "No, thank you", sub: "Nothing changes", run: () => so("She still drinks it", "For free, every day. The man with two phones is still angry.") },
+    ],
+  },
+  lids: {
+    of: "coffee", icon: "cup", tone: "blue", title: "Two million lids don't fit", who: "The man of the lids", job: "Supplier", role: "manager", quiet: 0,
+    texts: ["\"They are one millimetre too small. On the good side: they are very nice lids.\"", "\"They fit, if you push. And then they don't. You will see. There is a video.\""],
+    when: (s) => (busyCity(s) ? {} : null),
+    answers: (h) => [
+      { label: "Buy new ones today", sub: `From somebody else: ${m(h, 0.3)}`, run: () => so("They click", `The most beautiful sound of the week. It cost ${lose(h, 0.3)}.`) },
+      { label: "No lids this month", sub: "4% fewer guests for 5 weeks. The sea says thank you", run: () => { guests(h, -0.04, 5); known(h, 0.02); return so("People learn to walk slowly", "4% fewer guests for 5 weeks. A school wrote you a letter about the turtles."); } },
+      { label: "Let the supplier pay", sub: "50% that he does", run: () => lucky(h, 0.5, () => yes("New lids, for free, tonight", "He drove them here himself, one millimetre at a time."), () => { guests(h, -0.03, 4); return no("He knows a good lawyer", `And you waited two weeks for nothing: ${lose(h, 0.34)}, and 3% fewer guests for 4 weeks.`); }) },
+    ],
+  },
+  love: {
+    of: "ai", icon: "heart", tone: "rose", title: "Your AI writes love letters", who: "The night shift", job: "AI lab", role: "scientist", quiet: 0,
+    texts: ["To everybody who asked for a recipe since midnight. They are good. My wife got one too.", "Nobody knows why. Somebody asked for the weather and got four pages about her eyes."],
+    when: (s) => (s.ai?.models.length ? caller(s.ai.scientist, "Chief Scientist", "scientist") : null),
+    answers: (h) => [
+      { label: "Switch it off and repair it", sub: `Two days without sales: ${m(h, 0.3)}`, run: () => so("It talks about the weather again", `It cost ${lose(h, 0.3)}. Nine people asked for their letters back.`) },
+      { label: "Leave it on until Sunday", sub: "55% that the world likes it", run: () => lucky(h, 0.55, () => { mood(h, 0.025, 13); return yes("Eleven weddings", "2.5% more customers for a quarter of a year. You got an invitation to all of them."); }, () => { mood(h, -0.04, 12); return no("It also wrote to a minister", "And to the wife of the minister. 4% fewer customers for 12 weeks."); }) },
+      { label: "Print the best ones in a book", sub: "50% that anybody buys it", ...cost(h, 0.06), run: () => { lose(h, 0.06); return lucky(h, 0.5, () => yes("Sold out for Valentine's Day", `${win(h, 0.32)}. The critics cried, and they never cry.`), () => no("The critics slept", `And the repair still had to be done: ${lose(h, 0.3)}.`)); } },
+    ],
+  },
+  chess: {
+    of: "ai", icon: "crown", tone: "teal", title: "The world champion wants to beat your AI", who: "A chess master", job: "Champion of the world", role: "investor", quiet: 2,
+    texts: ["\"Live, in front of everybody. If I win, you say on TV that people are better.\"", "\"I sleep badly since your machine said that my opening was cute. Friday. Bring a chair.\""],
+    when: (s) => (s.ai?.models.length ? {} : null),
+    answers: (h) => { const p = clamp(0.45 + ((h.s.ai?.models.reduce((x, y) => Math.max(x, y.score), 0) ?? 0) / 100) * 0.3, 0.45, 0.8); return [
+      { label: "Play", sub: `${Math.round(p * 100)}% that your AI wins`, run: () => lucky(h, p, () => { mood(h, 0.03, 13); return yes("Mate in 41", "The champion shook hands with a cable. 3% more customers for a quarter of a year."); }, () => { mood(h, -0.03, 12); return no("People are better", "You said it on TV, twice, because the microphone was off. 3% fewer customers for 12 weeks."); }) },
+      { label: "Let them play together, against everybody", sub: "Less risk, and good for your name", ...cost(h, 0.12), run: () => { lose(h, 0.12); mood(h, 0.015, 16); return yes("They finish each other's moves", "1.5% more customers for 16 weeks. The champion wants to do it every year."); } },
+      { label: "No time for games", sub: "Nothing changes", run: () => so("The champion plays against a rival's machine", "And wins. You watched it, with popcorn.") }]; },
+  },
+  tax_man: {
+    of: "group", icon: "receipt", tone: "blue", title: "The tax man has a question", who: "A man with a small bag", job: "Tax office", role: "director", quiet: 0,
+    texts: ["\"It is about a lunch, three years ago. I have been looking at it for eleven months now.\"", "\"You wrote 'boat, for work'. I would like to see the boat. And the work.\""],
+    when: (s) => caller(s.executives?.cfo, "Finance chief", "cfo"),
+    answers: (h) => { const p = clamp(0.4 + counselEdge(h.s), 0.35, 0.8); return [
+      { label: "Pay what he asks", sub: `${m(h, 0.1)}, and he goes home`, run: () => so("He counted it twice", `${lose(h, 0.1)}. He said thank you, and it sounded real.`) },
+      { label: "Show him all the papers", sub: `${Math.round(p * 100)}% that he finds nothing`, run: () => lucky(h, p, () => yes("He found eleven dollars, for you", "You paid too much in spring. He brought them himself, in a small bag."), () => no("He found the other lunch", `And the one after that: ${lose(h, 0.26)}.`)) },
+      { label: "Invite him for lunch", sub: "30% that he laughs", run: () => lucky(h, 0.3, () => so("He laughed, for the first time since school", "He had the soup, and paid for it himself. The case is closed."), () => no("He wrote that down too", `${lose(h, 0.24)}. The soup is also in the report.`)) }]; },
+  },
+  book: {
+    of: "group", icon: "news", tone: "violet", title: "Somebody wrote a book about you", who: "A publisher", job: "Books", role: "director", quiet: 2,
+    texts: ["\"Six hundred pages. Chapter nine is about the thing with the forklift. It comes out on Friday.\"", "\"Your old neighbour, two cooks and a driver talked to us. It is a very honest book.\""],
+    when: () => ({}),
+    answers: (h) => { const all = (x: number) => { if (h.s.ownListing) h.s.ownListing.sentiment = clamp(h.s.ownListing.sentiment + x, -0.35, 0.35); known(h, x * 0.4); }; return [
+      { label: "Write your own, and faster", sub: "60% that people read yours", ...cost(h, 0.07), run: () => { lose(h, 0.07); return lucky(h, 0.6, () => { all(0.06); return yes("Yours is the thinner one", "Everybody finished it. More people know you, and your shares are more loved."); }, () => { all(-0.04); return no("\"It has no forklift\"", "People bought both, and compared them. That was not good for you."); }); } },
+      { label: "Buy the rights, and the paper too", sub: "It never comes out", ...cost(h, 0.2), run: () => { lose(h, 0.2); return so("Nine hundred thousand books, in a cellar", "One is missing. You will never know which one of the cooks has it."); } },
+      { label: "Let people read it", sub: "50% that they like you more after it", run: () => lucky(h, 0.5, () => { all(0.05); return yes("Everybody loves the forklift", "People stop you in the street and drive around you in circles."); }, () => { all(-0.05); return no("Everybody remembers chapter nine", "Your name takes a small dent. So did the wall, at the time."); }) }]; },
   },
   truce: {
     of: "group", icon: "swords", tone: "rose", title: "Your rival calls", who: "", job: "Your rival", role: "investor", quiet: 2,

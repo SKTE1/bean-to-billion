@@ -25,7 +25,7 @@ export interface EnergyState {
   plants: Plant[]; votes: Partial<Record<CityId, Vote>>; /** Cheap power for the people until this week. */ cheap?: number;
   /** What people think, 0..1, and how much an energy company of this size counts in the group, 0..1. */ image: number; weight: number;
   boss: Boss | null; /** The boss puts what comes in into wind and sun. */ grow?: true; kitty?: Cents;
-  ask?: EnergyAsk; nextAsk: number; lastAsk?: EnergyAsk["kind"];
+  ask?: EnergyAsk; nextAsk: number; /** What came up before, the last one at the end. */ had?: EnergyAsk["kind"][];
   history: EnergyWeek[]; top?: number;
 }
 export type EnergyDecision =
