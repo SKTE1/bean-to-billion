@@ -22,7 +22,7 @@ export interface Halt { icon: string; title: string; text?: string; link?: Inbox
 /** What makes you stop: everything that asks you something, or only what you would not want to miss. */
 export type PlayOnFor = "asks" | "big";
 /** Things on the desk that are too big to walk past, whoever runs the part they are about. */
-const HUGE = ["cash", "bills", "covenant", "covrisk", "bid", "board", "fine", "hearing", "law", "list", "order", "rival"], BIG = new Set([...HUGE, "crisis", "found", "hoard", "poach", "probe", "race", "state"]);
+const HUGE = ["cash", "bills", "covenant", "covrisk", "bid", "board", "fine", "hearing", "law", "list", "order", "rival", "crown"], BIG = new Set([...HUGE, "crisis", "found", "hoard", "poach", "probe", "race", "state"]);
 /** Things somebody else answers when you say nothing: only the big ones are worth a stop. */
 const ASKS = new Set(["air", "ask", "case", "energy", "industry", "lab", "mega", "scene", "look", "empty"]);
 /** Moments that ask something of you, or come once a year. A magazine cover or a ribbon passes by. */
@@ -46,7 +46,7 @@ const linkOf = (i: InboxItem): Halt => ({ icon: i.icon, title: i.title, text: i.
 export function haltNow(s: GameState, known: ReadonlySet<string> = new Set(), what: PlayOnFor = "asks", report?: WeekReport): Halt | null {
   if (s.gameOver) return { icon: "🚨", title: "The game is over" };
   const C = s.crown;
-  if (C && crownWaits(s)) return { icon: "👑", title: C.phase === "asked" ? `${C.foe!.name} wants to talk to you` : C.phase === "won" || C.phase === "lost" ? "The vote is over" : C.fresh ? `Round ${C.round} against ${C.foe!.name} is over` : C.phase === "vote" ? "The shareholders vote today" : `Round ${C.round + 1} against ${C.foe!.name}`, ...(C.phase === "on" && !C.fresh ? { link: { kind: "crown" as const } } : { self: true as const }) };
+  if (C && crownWaits(s) && (C.fresh || !known.has(`crown:${C.phase}:${C.from}:${C.round}`))) return { icon: "👑", title: C.phase === "asked" ? `${C.foe!.name} wants to talk to you` : C.phase === "won" || C.phase === "lost" ? "The vote is over" : C.fresh ? `Round ${C.round} against ${C.foe!.name} is over` : C.phase === "vote" ? "The shareholders vote today" : `Round ${C.round + 1} against ${C.foe!.name}`, ...(C.phase === "on" && !C.fresh ? { link: { kind: "crown" as const } } : { self: true as const }) };
   if (s.pendingEvents.length) return { icon: "⚠️", title: "Something happened that you decide about", self: true };
   if (report?.digest?.finals?.length) return { icon: "🏆", title: report.digest.finals.length === 1 ? "The final has been played" : `${report.digest.finals.length} finals have been played`, report: true };
   if (s.party) return { icon: "🎉", title: "Something to celebrate", self: true };

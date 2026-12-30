@@ -79,7 +79,13 @@ function pickFronts(s: GameState): FrontId[] {
   const n = mine.length >= 4 ? 4 : mine.length >= 2 ? 2 : 0, on = new Set<FrontId>([...mine.slice(0, n).map((f) => f.id), "name"]);
   return n ? (Object.keys(FRONTS) as FrontId[]).filter((id) => on.has(id)) : [];
 }
-export const crownReady = (s: GameState): boolean => partOpen(s, "exchange") && !s.gameOver && netWorth(s) >= FROM && pickFronts(s).length >= 3 && (rankOn(richList(s), netWorth(s)) ?? 999) <= 10;
+/** Only for who is really close: one of the first five, with a good part of what the richest has. */
+export function crownReady(s: GameState): boolean {
+  const W = netWorth(s);
+  if (!partOpen(s, "exchange") || s.gameOver || W < FROM || pickFronts(s).length < 3) return false;
+  const list = richList(s).filter((p) => !p.rival);
+  return (rankOn(list, W) ?? 999) <= 5 && W >= list[0]!.worth * 0.3;
+}
 
 function meet(s: GameState, C: CrownState): void {
   const top = richList(s).find((p) => !p.rival)!, habit = (["guard", "chase", "sneak"] as Habit[])[[...top.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 3]!;
