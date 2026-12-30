@@ -63,7 +63,7 @@ export function findLot(s: GameState, p: Placed, need: Need, want: number, used:
     if (l.site || l.edge || l.arena !== undefined || used.has(l.id)) continue;
     // Never leave the district while it has room; a back street, or a spot beyond the edge of
     // the map, only when nothing else is left.
-    let v = ((kind === "suburb" ? l.out : l.district === kind && !l.out) ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5 + (isHeart(l) ? 0.9 : 0);
+    let v = ((kind === "suburb" ? l.out : l.district === kind && !l.out) ? 0 : l.out ? 20 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5 + (isHeart(l) ? 0.9 : 0);
     if (v >= score) continue;
     // Spread over the whole district: not where the streets are full already, while others are empty.
     let crowd = 0; for (const o of near) { const far = Math.hypot(o.x - l.x, o.z - l.z); if (far < CROWD) crowd += 1 - far / CROWD; }

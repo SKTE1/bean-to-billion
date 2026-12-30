@@ -856,3 +856,5 @@ Measured against 0.79.0 with a player who opens the best café they can pay ever
 The hard cities stay hard, but now have a cheaper first step. Fourteen games leave much to luck, so the two largest differences were played again with 44 games each: Lisbon $2.1M before and $2.2M now, Osaka $3.8M and $4.3M. A sixth quarter gives a chain that keeps growing about a tenth more at most.
 
 A big group with ten cities earns the same to the cent for the first ten weeks when it does nothing outside. Years to earn the money back there (median): hotels for sale 3.6 inside and outside, buildings 6.8 against 7.9, land to build on 6.2 against 8.2, land for a hotel 7.5 against 10.7.
+
+The largest group we have takes about 13% longer to work out a week (586 ms before, 664 ms now, on the test machine).
