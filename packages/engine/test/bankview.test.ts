@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CREDIT_LINE_MOST, LOAN_TERMS, areaRooms, OVERDRAFT_RATE, RATINGS, applyInstant, annuityWeeklyPayment, bankView, covenantAtRisk, creditLineRate, founderHoursElsewhere,
+  ACCOUNTS, CREDIT_LINE_MOST, LOAN_TERMS, areaRooms, creditMove, homeArea, refinanceRate, serviceCreditLine, OVERDRAFT_RATE, RATINGS, applyInstant, annuityWeeklyPayment, bankView, covenantAtRisk, creditLineRate, founderHoursElsewhere,
   leverageRatio, loanOffer, loanRate, newGame, post, resolveWeek, staffHours, trailing, type CreditWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
@@ -98,6 +98,30 @@ describe("a loan is for building, credit for a bad week", () => {
     const clean = applyInstant(both.state, [{ type: "repayCredit", amount: 400_000 }]); expect(clean.warnings).toEqual([]);
     const most = loanOffer(clean.state, 10); expect(most).toBeGreaterThan(0);
     const r = applyInstant(clean.state, [{ type: "takeLoan", amount: most, years: 10 }]); expect(r.warnings).toEqual([]); expect(main(r.state).loans.at(-1)!.balance).toBe(most); expect(sum(r.state)).toBe(0);
+  });
+});
+
+describe("the bank takes over a part of your credit", () => {
+  /** Only the credit line lives through these weeks. */
+  const weeks = (s: GameState, n: number, drawn?: number) => { for (let i = 0; i < n; i++) { if (drawn !== undefined) main(s).creditLine!.drawn = drawn; serviceCreditLine(s, main(s), {}); s.week++; } return s; };
+  const start = () => { const s = structuredClone(play(30).state) as GameState; main(s).creditLine = { limit: 40_000_000, drawn: 0, annualRate: 0.15 }; return s; };
+  it("half of what you used eight weeks long, once a year, and dearer than a loan", () => {
+    let s = applyInstant(start(), [{ type: "drawCredit", amount: 20_000_000 }]).state;
+    expect(creditMove(s).why).toBe("early"); expect(applyInstant(s, [{ type: "moveCredit" }]).warnings[0]).toContain("8 weeks");
+    s = weeks(s, 8); const m = creditMove(s); expect(m.wait).toBe(0); expect(m.amount).toBe(10_000_000);
+    expect(m.rate).toBeGreaterThan(loanRate(s, main(s), 10) + 0.02); expect(m.rate).toBeLessThan(creditLineRate(s, main(s)));
+    const cash = main(s).ledger.cash, r = applyInstant(s, [{ type: "moveCredit" }]); expect(r.warnings).toEqual([]);
+    const me = main(r.state), l = me.loans.at(-1)!; expect(me.ledger.cash).toBe(cash); expect(me.creditLine!.drawn).toBe(10_000_000); expect(l.balance).toBe(10_000_000); expect(l.area).toBe(homeArea(r.state)); expect(sum(r.state)).toBe(0);
+    // Not twice, no ordinary loan either as long as the other half is there, and it stays dear when you refinance.
+    expect(applyInstant(r.state, [{ type: "moveCredit" }]).warnings[0]).toContain("once a year"); expect(loanOffer(r.state, 10)).toBe(0); expect(refinanceRate(r.state, me, l)).toBeCloseTo(m.rate, 6);
+    const later = weeks(structuredClone(r.state) as GameState, 52); expect(creditMove(later).wait).toBe(0); expect(creditMove(later).amount).toBe(5_000_000);
+  });
+  it("counts the least you used in those weeks, and starts again after you paid everything back", () => {
+    // A small amount for weeks and a large one on the last day does not help.
+    const s = weeks(weeks(start(), 7, 1_000_000), 1, 30_000_000); expect(creditMove(s).wait).toBe(0); expect(creditMove(s).amount).toBe(500_000);
+    weeks(s, 1, 0); expect(main(s).creditLine!.past).toBeUndefined(); main(s).creditLine!.drawn = 1_000_000; expect(creditMove(s).wait).toBe(8);
+    // The weeks survive a real week of the whole game.
+    const real = weeks(start(), 3, 5_000_000), after = resolveWeek(real, []).state; expect(main(after).creditLine!.past!.length).toBe(4);
   });
 });
 

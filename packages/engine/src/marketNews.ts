@@ -9,6 +9,7 @@ import { payTaxNow } from "./finance";
 import { fundSellAll } from "./funds";
 import { post } from "./ledger";
 import { Rng } from "./rng";
+import { moveOil, oilAgreed } from "./world";
 import { score, type Startup } from "./startups";
 import type { EconomyPhase, GameState, NewsItem, RateArea, Story } from "./types";
 
@@ -127,18 +128,30 @@ function economyNews(s: GameState, say: Say): void {
     higher ? "Loans get dearer. That hurts whoever builds or grows on borrowed money, and helps banks." : "Loans get cheaper. Good for builders and young companies, a bit less for banks.", -0.014 * k, sectors, "Interest");
 }
 
+/** News about oil comes when the price of oil jumps, never by itself. */
+const OIL_NEWS = ["oil_up", "oil_down"];
+function oilNews(s: GameState, say: Say): void {
+  const j = s.oil?.jump, ends = MARKET_DATES.find((x) => x.id === "oil_meeting")!.ends;
+  if (!j || j.week !== s.week) return;
+  const def = j.why ? ends[j.why === "meet" ? 0 : 1]! : MACRO_NEWS.find((x) => x.id === (j.x > 0 ? "oil_up" : "oil_down"))!, k = clamp(Math.abs(j.x) / 0.35, 0.6, 1.4);
+  push(s.exchange!, def.market, def.sectors, def.fear, k);
+  tellAll(s, say, def.head, def.body, def.market * k, scale(def.sectors, k));
+}
+
 function worldNews(s: GameState, rng: Rng, say: Say): void {
   const ex = s.exchange!, gap = gapOf(s, "new_york"), size = () => rng.range(0.75, 1.3);
+  oilNews(s, say);
   for (const d of ex.dates.filter((x) => x.due <= s.week)) {
-    const def = MARKET_DATES.find((x) => x.id === d.id), end = def && rng.pick(def.ends), k = size();
+    const def = MARKET_DATES.find((x) => x.id === d.id), oil = d.id === "oil_meeting", less = oil && oilAgreed(s, rng), end = def && (oil ? def.ends[less ? 0 : 1]! : rng.pick(def.ends)), k = size();
     if (!end) continue;
+    if (oil) moveOil(s, (less ? 0.24 : -0.2) * k);
     push(ex, end.market, end.sectors, end.fear, k);
     tellAll(s, say, end.head, end.body, end.market * k, scale(end.sectors, k));
   }
   ex.dates = ex.dates.filter((x) => x.due > s.week);
   if (rng.chance(0.27)) {
     // Bad news comes more in bad times, and the same story never twice in a year.
-    const pool = MACRO_NEWS.filter((x) => (ex.last[`w:${x.id}`] ?? -999) < s.week - 60), good = (x: (typeof pool)[number]) => x.market * 3 + Object.values(x.sectors).reduce((a, b) => a + b, 0) >= 0;
+    const pool = MACRO_NEWS.filter((x) => !OIL_NEWS.includes(x.id) && (ex.last[`w:${x.id}`] ?? -999) < s.week - 60), good = (x: (typeof pool)[number]) => x.market * 3 + Object.values(x.sectors).reduce((a, b) => a + b, 0) >= 0;
     const def = weighted(pool, (x) => x.weight * clamp(1 + (good(x) ? 0.5 : -0.5) * gap, 0.4, 1.6), rng);
     if (def) {
       const k = size();

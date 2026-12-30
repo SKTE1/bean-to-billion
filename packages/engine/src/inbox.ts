@@ -11,7 +11,8 @@ import { hearingNow, probeMoment } from "./probe";
 import { stateMoment } from "./politicsasks";
 import { MEGA } from "./megadata";
 import { inWork, megaTitle } from "./mega";
-import { blockName, nextOdds } from "./oil";
+import { blockName, fieldWeek, nextOdds } from "./oil";
+import { USUAL_OIL, oilPrice, perBarrel } from "./energydata";
 import { airportName } from "./airports";
 import { ownGpus } from "./ai";
 import { CHIPS } from "./aichips";
@@ -142,6 +143,9 @@ export function inboxItems(s: GameState): InboxItem[] {
   for (const o of I?.orders ?? []) if (orderLate(s, o) > 0 && o.due - s.week <= 6) out.push({ id: `order:${o.id}`, priority: "urgent", icon: "📦", title: `The order of ${o.who} will be late`, text: `${o.due - s.week} weeks left. Being late costs ${fmtM(o.fine)}.`, link: { kind: "industry" } });
   const en = energyMoment(s), E = s.energy;
   if (en) out.push({ id: `energy:${E!.ask!.week}`, priority: "urgent", icon: "⚡", title: en.title, text: `${en.text} ${within(en.until, E!.boss?.name)}`, link: { kind: "energy" } });
+  // Whoever waits for a better price wants to know when it is there.
+  const asleep = E && !E.fixed && oilPrice(s) >= USUAL_OIL ? E.blocks.filter((b) => b.state === "pumping" && b.rest) : [];
+  if (asleep.length) out.push({ id: "tap", priority: "opportunity", icon: "🛢️", title: `Oil is at $${perBarrel(s)}, and your taps are closed`, text: `Open them and you earn ${fmtM(asleep.reduce((x, b) => x + fieldWeek(b, oilPrice(s), E!.care, false).profit - fieldWeek(b, oilPrice(s), E!.care, true).profit, 0))} a week more.`, link: { kind: "energy" } });
   for (const b of E?.blocks ?? []) {
     if (b.state === "look") out.push({ id: `look:${b.id}:${b.layer}`, priority: "urgent", icon: "⛏️", title: `${blockName(b)}: deeper, or stop?`, text: `Nothing so far. The next layer has a chance of ${Math.round(nextOdds(b) * 100)}%.`, link: { kind: "block", id: b.id } });
     if (b.state === "found") out.push({ id: `found:${b.id}`, priority: "opportunity", icon: "🛢️", title: `Oil at ${blockName(b)}`, text: `${Math.round(b.size! * b.share).toLocaleString("en-US")} million barrels for you. Build a platform, or sell the find.`, link: { kind: "block", id: b.id } });

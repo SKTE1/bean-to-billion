@@ -93,6 +93,10 @@ export interface CreditLine {
   limit: Cents;
   drawn: Cents;
   annualRate: number;
+  /** What was used at the end of the last weeks, the newest last. */
+  past?: Cents[];
+  /** The week in which the bank last took over a part. */
+  moved?: number;
 }
 
 export interface Loan {
@@ -114,6 +118,8 @@ export interface Loan {
   fresh?: boolean;
   /** Discount that is already in `annualRate` because you own a part of the bank. */
   bankCut?: number;
+  /** Already in `annualRate`: points on top, because this was credit once. Refinancing does not take them away. */
+  dear?: number;
   /** The part of the world whose bank lent it, and whose rate it follows when you refinance. Without it: where the company began. */
   area?: RateArea;
 }
@@ -880,6 +886,8 @@ export type Decision =
   | { type: "takeLoan"; amount: Cents; years: number; /** Whose bank lends it. Left out: the country of your head office. */ area?: RateArea }
   | { type: "repayLoan"; loanId: string; amount: Cents }
   | { type: "refinanceLoan"; loanId: string }
+  /** The bank takes over a part of what you use of your credit line, as much as `creditMove` says. */
+  | { type: "moveCredit" }
   | { type: "hireGrowthOfficer"; tier: GrowthTier }
   | { type: "fireGrowthOfficer" }
   /** Your answer to the one-time clean-up: these places close, the others stay. */

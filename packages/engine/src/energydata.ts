@@ -6,26 +6,30 @@ import type { CityId, GameState } from "./types";
 // ───────────────────────── The price of oil ─────────────────────────
 
 /** `s.oil.price` 1 is this many dollars for a barrel. With the shocks it is a little more over the years. */
-export const BARREL = 62, OVER_YEARS = 1.17;
+export const BARREL = 62, OVER_YEARS = 1.16;
 /** What people call the usual price, for oil and for what planes burn: half of all weeks are cheaper, half are dearer. */
 export const USUAL_OIL = 1.12;
-export interface OilState { price: number; past: number[]; /** A shock holds the price up (or down) here until that week. */ held?: { at: number; until: number } }
+export interface OilState { price: number; past: number[]; /** A shock holds the price up (or down) here until that week. */ held?: { at: number; until: number }; /** The last time it jumped, by how much (a logarithm), and why. */ jump?: { week: number; x: number; why?: "meet" | "flood" } }
 /** Closing the tap keeps the oil, but you sell it years later: measured over many worlds it only pays when a barrel is this cheap, in dollars. */
 export const TAP = { shut: 40, open: 46 } as const;
 export const oilPrice = (s: Pick<GameState, "oil">): number => s.oil?.price ?? 1;
-/** How many weeks oil has been cheap (below zero) or dear (above zero) in a row: more than a tenth away from the usual price. */
-export function oilSpell(s: Pick<GameState, "oil">): number {
-  const past = s.oil?.past ?? [], side = (x: number) => (x < USUAL_OIL * 0.9 ? -1 : x > USUAL_OIL * 1.1 ? 1 : 0), now = side(oilPrice(s));
-  let n = 0; while (now && n < past.length && side(past[past.length - 1 - n]!) === now) n++;
-  return n ? now * n : 0;
+/** How cheap (below zero) or dear (above zero) oil has been lately, the last weeks counting most. A few better weeks in between hardly change it. */
+export function oilLean(s: Pick<GameState, "oil">): number {
+  let m = 0; for (const x of s.oil?.past ?? []) m += (Math.log(x / USUAL_OIL) - m) / 34;
+  return m;
 }
-/** Where the price goes when nothing happens, and how fast. The longer it is cheap, the more wells close; the longer it is dear, the more open. In bad times the world burns less. */
+/** The world burns less oil because of what happens now: 1 is as always. */
+export const oilBurns = (s: Pick<GameState, "crises" | "week">): number => { const c = crisisNow(s); return c ? 1 - (1 - (CRISES[c.kind].burns ?? 1)) * c.depth : 1; };
+/**
+ * Where the price goes when nothing happens, and how fast. After a cheap year too many wells are closed, so it goes past the usual
+ * price; after a dear year there are too many. So cheap and dear follow each other. In bad times the world burns less.
+ */
 export function oilPull(s: Pick<GameState, "oil" | "crises" | "week">): { to: number; part: number } {
-  const c = crisisNow(s), burns = c ? 1 - (1 - (CRISES[c.kind].burns ?? 1)) * c.depth : 1;
-  return { to: 1.07 * burns, part: Math.min(0.065, 0.02 + 0.001 * Math.abs(oilSpell(s))) };
+  const burns = oilBurns(s), lean = Math.max(-0.4, Math.min(0.4, oilLean(s) * (burns < 1 ? 0.4 : 1.5)));
+  return { to: 1.1 * burns * Math.exp(-lean), part: 0.045 };
 }
 /** What a barrel costs over the coming year, as people who trade it see it. In a shock they expect it to stay dear. */
-export const oilYear = (s: Pick<GameState, "oil">): number => (s.oil?.held ? 1.06 * Math.pow(oilPrice(s), 0.8) : 1.11 * Math.pow(oilPrice(s), 0.31));
+export const oilYear = (s: Pick<GameState, "oil">): number => (s.oil?.held ? 1.5 : 1.143 * Math.pow(oilPrice(s), 0.156) * Math.exp(-0.457 * Math.max(-0.35, Math.min(0.35, oilLean(s)))));
 export const perBarrel = (s: Pick<GameState, "oil">): number => Math.round(oilPrice(s) * BARREL);
 
 // ───────────────────────── Oil ─────────────────────────

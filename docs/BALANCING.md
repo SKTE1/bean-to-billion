@@ -919,3 +919,26 @@ One new field, the game's own oil price, 1500 worlds, no crises. Close below the
 | From $68, 3 years | -0.1% | -0.9% | -3.2% | -20.7% |
 
 A field in the deep sea gives the same picture, within 0.5 points. So the boss works with $40 and $46: it hardly matters over the years, and it never hurts much on the way.
+
+## v0.84.0: oil that remembers, and what the bank takes over
+
+**The price of oil**, the world alone, no crises. Usual is $69.
+
+| | 5% | 25% | half | 75% | 95% | Weeks in a stretch of over a year under $69 | Two years never above $69 |
+|---|---|---|---|---|---|---|---|
+| Before | $53 | $62 | $71 | $81 | $102 | 18% | 0.9% of all spells of two years |
+| Now | $51 | $62 | $69 | $79 | $100 | 4% | 2 of 4440 |
+
+After two cheap years, around $50 at the end (1500 worlds): above $69 within 8 weeks in half of them, 17 weeks in 90%, 28 in 99%. The table of 0.82.0 counted weeks more than 12% under the usual price in a row; one better week ended a stretch, so it looked better than it was.
+
+The coming year costs 1.143 × price^0.156 × e^(-0.457 × lean), where lean is how far the past year was from usual. In an oil shock about 1.5 whatever the price is now, because it falls faster afterwards.
+
+**Closing the tap**, one new field from $43, against a field that always pumps (350 worlds). "8% a year" = money now is worth more than money later.
+
+| Close / open | $40 / $46 | $45 / $52 | $50 / $56 | $60 / $66 | $65 / $72 |
+|---|---|---|---|---|---|
+| 8% a year | +0.1% | +0.2% | +0.1% | -2.7% | -9.6% |
+| No hurry at all | +0.2% | +0.8% | +1.7% | +3.8% | +3.4% |
+| 3 years | -0.2% | -1.7% | -4.8% | -19.2% | -34.4% |
+
+**Credit the bank takes over**, a very large group with the best rating: the whole credit line costs 13.75%, a loan at home 5.57%, what the bank takes over 8.57%. It takes over at most a sixth of what the same bank lends at once, after eight weeks of dear credit on twice the amount. So it is never a cheap way to borrow.

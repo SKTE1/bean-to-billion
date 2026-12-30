@@ -285,7 +285,7 @@ export interface MacroDef {
 }
 export const MACRO_NEWS: readonly MacroDef[] = [
   { id: "oil_up", weight: 1, market: -0.01, sectors: { energy: 0.08, travel: -0.08, industry: -0.03, mobility: -0.04 }, fear: 0.1, head: "Oil shoots up after trouble at sea", body: "Energy companies earn more. Airlines, ships and factories pay the bill." },
-  { id: "oil_down", weight: 1, market: 0.005, sectors: { energy: -0.08, travel: 0.07, mobility: 0.03 }, head: "Oil has not been this cheap for years", body: "Good for airlines and drivers, bad for whoever pumps it up." },
+  { id: "oil_down", weight: 1, market: 0.005, sectors: { energy: -0.08, travel: 0.07, mobility: 0.03 }, head: "Oil is suddenly much cheaper", body: "Good for airlines and drivers, bad for whoever pumps it up." },
   { id: "prices_up", weight: 1, market: -0.025, sectors: { property: -0.03, tech: -0.025, retail: -0.02, finance: 0.03 }, fear: 0.15, head: "Prices rise faster than anyone thought", body: "Investors fear that loans get dearer. Banks earn on that, home builders do not." },
   { id: "prices_calm", weight: 1, market: 0.022, sectors: { property: 0.03, tech: 0.025, retail: 0.02 }, head: "Prices hardly rise any more", body: "A relief for shoppers, and for everyone with a loan." },
   { id: "ai_wave", weight: 1, market: 0.008, sectors: { tech: 0.09, energy: 0.025 }, head: "Every company wants AI, now", body: "Orders for chips and computer power pour in. Tech shares fly." },
