@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { GameState } from "@b2b/engine";
+import { packSave, unpackSave } from "../lib/saveFile";
 import { saveGame } from "../lib/saveStore";
 import { AUTOSAVE_SLOT, canLoadVersion, useApp } from "../store";
 import { Icon, IconTile } from "../ui/Icon";
@@ -11,7 +12,7 @@ export function useRestore() {
   const [msg, setMsg] = useState("");
   const importSave = async (file: File) => {
     try {
-      const data = JSON.parse(await file.text()) as GameState;
+      const data = unpackSave(await file.text());
       if (!canLoadVersion(data.schemaVersion) || !data.entities || !data.shops) throw new Error("incompatible");
       if (!confirm(`Load "${data.companyName}" (week ${data.week + 1})? This replaces the game on this device.`)) return;
       load(data);
@@ -30,7 +31,7 @@ export function useRestore() {
 /** The game as a file on the phone. */
 export function saveCopy(game: GameState): void {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(game)], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([packSave(game)], { type: "application/json" }));
   a.download = `bean-to-billion-${game.companyName.replace(/\W+/g, "-").toLowerCase()}-w${game.week + 1}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
