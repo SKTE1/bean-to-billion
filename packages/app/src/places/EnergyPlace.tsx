@@ -4,6 +4,7 @@ import {
   type Block, type CityId, type EnergyState, type GameState, type OilCare, type OilTap,
 } from "@b2b/engine";
 import { oilWhy } from "./OilWhy";
+import { OilFelt } from "./WorldFelt";
 import { useApp } from "../store";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { ChoiceCard } from "../components/ChoiceCard";
@@ -64,6 +65,7 @@ function Oil({ a }: { a: EnergyState }) {
       <h3>Where you could drill</h3>
       {offers.length ? <div className="card lines">{offers.map((b) => { const [w, t] = betWord(game, b); return <Item key={b.id} icon="drill" tone="gold" title={blockName(b)} sub={`${GROUNDS[b.ground].name}, ${pct(b.odds)} chance`} right={<span className={t} style={{ fontSize: 15 }}>{w}</span>} note={`${usdShort(b.price + layerCost(b, 0))} to try`} onClick={go(b)} />; })}</div> : <Empty icon="drill" title="Nothing on offer now">A new place comes up every few weeks.</Empty>}
       <PriceCard a={a} />
+      <OilFelt game={game} />
       {a.dry + a.found > 0 && <div className="card"><Head icon="receipt" tone="muted">So far</Head><Facts rows={[["Places with oil", a.found, "pos"], ["Dry places", a.dry], ["Money in dry holes", usdShort(a.lost), a.lost ? "neg" : ""], ["Leaks", a.spills, a.spills ? "neg" : "pos"]]} /></div>}
     </section>
   );

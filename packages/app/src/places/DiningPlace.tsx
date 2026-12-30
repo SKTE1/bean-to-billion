@@ -218,7 +218,7 @@ function RestaurantTeam({ r }: { r: Restaurant }) {
 
 function RestaurantMenu({ r }: { r: Restaurant }) {
   const act = useApp((s) => s.act), set = (patch: RestaurantPatch) => act({ type: "setRestaurant", restaurantId: r.id, patch });
-  const { who, name } = useWho(r), hoursBy = who("hours"), priceBy = who("prices"), adsBy = who("marketing"), effect = (q: number) => (q ? `food ${q > 0 ? "+" : "−"}${Math.abs(Math.round(q * 100))}` : "food as is");
+  const { who, name } = useWho(r), hoursBy = who("hours"), priceBy = who("prices"), adsBy = who("marketing"), spends = (x: number) => (x === 1 ? "usual bill" : `bill ${x > 1 ? "+" : "−"}${Math.abs(Math.round((x - 1) * 100))}%`), effect = (q: number) => (q ? `food ${q > 0 ? "+" : "−"}${Math.abs(Math.round(q * 100))}` : "food as is");
   return (
     <section className="stack">
       <div className="card">
@@ -228,10 +228,10 @@ function RestaurantMenu({ r }: { r: Restaurant }) {
       </div>
       <div className="card">
         <Head icon="dining" tone="rose">The menu</Head>
-        <Picks<MenuSize> value={r.menuSize} onPick={(menuSize) => set({ menuSize })} options={(Object.keys(MENU_SIZES) as MenuSize[]).map((m) => ({ id: m, label: MENU_SIZES[m].label, sub: effect(MENU_SIZES[m].quality) }))} />
+        <Picks<MenuSize> value={r.menuSize} onPick={(menuSize) => set({ menuSize })} options={(Object.keys(MENU_SIZES) as MenuSize[]).map((m) => ({ id: m, label: MENU_SIZES[m].label, sub: <>{effect(MENU_SIZES[m].quality)}<br />{spends(MENU_SIZES[m].ask)}</> }))} />
         <p className="tiny muted">Full every night? A long menu sells more to every guest. Tables free? A short one cooks better and brings them in.</p>
         <h4 className="pg-sub">Ingredients</h4>
-        <Picks<Produce> value={r.produce} onPick={(produce) => set({ produce })} options={(Object.keys(PRODUCE) as Produce[]).map((p) => ({ id: p, label: PRODUCE[p].label, sub: <>{effect(PRODUCE[p].quality)}<br />cost {pct(PRODUCE[p].cost)}</> }))} />
+        <Picks<Produce> value={r.produce} onPick={(produce) => set({ produce })} options={(Object.keys(PRODUCE) as Produce[]).map((p) => ({ id: p, label: PRODUCE[p].label, sub: <>{effect(PRODUCE[p].quality)}<br />cost {pct(PRODUCE[p].cost)}<br />{spends(PRODUCE[p].ask[r.concept])}</> }))} />
       </div>
       <div className="card">
         <Head icon="clock" tone="gold" end={hoursBy !== "you" && <By>{name(hoursBy)}</By>}>Opening hours</Head>
