@@ -44,7 +44,7 @@ export function IndustryPlace({ start }: { start?: IndustryTab }) {
     <PlaceFrame title={e.name} subtitle={a.factories.length ? `${plural(a.factories.length, "factory", "factories")} in ${plural(new Set(a.factories.map((f) => f.city)).size, "city", "cities")}` : "No factories now"} icon="factory" hero={hero}>
       <Glance tone="gold" items={[{ label: "Profit", value: up.length ? signed(last?.profit ?? 0) : "–", tone: up.length ? goodBad(last?.profit ?? 0) : "", sub: "a week" }, { label: "Saved", value: last?.saved ? usdShort(last.saved) : "–", tone: last?.saved ? "pos" : "", sub: "for your others" }, { label: "Running", value: up.length ? `${run} of ${up.length}` : "–", tone: up.length && run < up.length ? "neg" : "", sub: run < up.length ? "the rest is slow or shut" : "at full speed" }]} />
       <Tabs value={tab} onPick={setTab} options={[["make", "Factories", a.factories.length], ["orders", "Orders", asks ? <span key="n" className="pos">{asks} new</span> : a.orders.length], ["company", "Company"]]} />
-      {tab === "make" && <Make a={a} pick={pick} setPick={setPick} />}
+      {tab === "make" && <Make toBoss={() => setTab("company")} a={a} pick={pick} setPick={setPick} />}
       {tab === "orders" && <Orders a={a} />}
       {tab === "company" && <Company a={a} />}
     </PlaceFrame>
@@ -55,10 +55,11 @@ function bestProduct(s: GameState): ProductId { const l = PRODUCT_IDS.map((p) =>
 
 // ───────────────────────── What they make, and who gets it ─────────────────────────
 
-function Make({ a, pick, setPick }: { a: IndustryState; pick: ProductId; setPick: (p: ProductId) => void }) {
+function Make({ a, pick, setPick, toBoss }: { a: IndustryState; pick: ProductId; setPick: (p: ProductId) => void; toBoss: () => void }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), q = industryMoment(game), waits = [...new Map(a.dues.filter((d) => waitsFor(game, d.id)).map((d) => [d.id, d])).values()], short = a.orders.filter((o) => orderLate(game, o) > 0);
   const alerts: (Alert | false)[] = [
     ...a.factories.filter((f) => haltText(game, f)).map((f): Alert => ({ icon: "warning", tone: "neg", title: `${factoryName(f)} stands still`, sub: haltText(game, f)!, go: () => open({ kind: "factory", city: f.city }) })),
+    a.factories.length > 1 && !a.boss && { icon: "suit", tone: "blue", title: "Nobody runs your factories", sub: "A boss gets a little more out of every one", go: toBoss },
     ...waits.slice(0, 2).map((d): Alert => ({ icon: PRODUCT_LOOK[d.product].icon, tone: "neg", title: `${d.name} waits`, sub: `No ${low(PRODUCTS[d.product].name)} left for it`, go: () => open(siteLink(game, d.id)) })),
     short.length > 0 && { icon: "clock", tone: "gold", title: `${short[0]!.who} will get it too late`, sub: `About ${plural(Math.min(99, orderLate(game, short[0]!)), "week")} late, as things go now`, go: () => open({ kind: "industry", tab: "orders" }) },
   ];
@@ -112,7 +113,7 @@ function Build({ pick, setPick }: { pick: ProductId; setPick: (p: ProductId) => 
   return (
     <div className="card" id="in-build"><Head icon="crane" tone="accent">{game.industry?.factories.length ? "Build another one" : "What do you want to make?"}</Head>
       <Picks<ProductId> value={pick} onPick={setPick} options={PRODUCT_IDS.map((p) => ({ id: p, label: PRODUCT_LOOK[p].short, ...PRODUCT_LOOK[p] }))} />
-      <p className="small muted">{P.text}. {need > 1_000_000_00 ? <>Your companies use about <b>{usdShort(need)}</b> of it a week.</> : pick === "chips" ? "Your AI lab buys none now." : pick === "planes" ? "You buy no planes now." : pick === "goods" ? "You have no stores yet." : "You build very little now."}</p>
+      <p className="small muted">{P.text}. {need > 1_000_000_00 ? <>Your companies use about <b>{usdShort(need)}</b> of it a week.</> : pick === "chips" ? "Your AI lab buys none now." : pick === "planes" ? "You buy no planes now." : pick === "goods" ? (game.storeGroup ? "Your stores are still small." : "You have no stores yet.") : "You build very little now."}</p>
       {list.length ? <div className="lines">{shown.map(({ c, plan }) => <Item key={c} pic={<Flag city={c} />} title={CITIES[c].name} sub={<>{usdShort(plan.cost)}{plan.cost * 0.2 > money && <span className="neg"> · too dear now</span>}, {plural(plan.weeks, "week")}. <span className={fitWord(CITY_WORKS[c].fit[pick])[1]}>{fitWord(CITY_WORKS[c].fit[pick])[0]}</span></>} right={<span className={goodBad(plan.week)}>{signed(plan.week)}</span>} note={`a week, ${pc(plan.back)} a year`} onClick={() => open({ kind: "factory", city: c, product: pick })} />)}</div> : <Empty icon="factory" title="Every city of yours has one">They can still grow.</Empty>}
       {list.length > 4 && <button className="btn small ghost" onClick={() => setAll(!all)}>{all ? "Only the best" : `All ${list.length} cities`}</button>}
       <p className="tiny muted">One factory in every city, and it can grow twice.</p></div>

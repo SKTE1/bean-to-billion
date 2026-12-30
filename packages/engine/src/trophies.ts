@@ -35,5 +35,5 @@ export function trophies(s: GameState): Trophy[] {
   const top = Math.max(s.topMark ?? 0, ...(s.stats ?? []).map((p) => p.netWorth));
   for (const m of WORTH) if (top >= m) out.push({ kind: "worth", week: whenWorth(s, m), head: short(m), sub: "Your net worth", amount: m });
   if (s.rich?.best) out.push({ kind: "rich", week: s.rich.week, head: `Number ${s.rich.best}`, sub: "Your best place on the rich list" });
-  return out.sort((a, b) => b.week - a.week);
+  return out.sort((a, b) => b.week - a.week || (b.amount ?? 0) - (a.amount ?? 0));
 }

@@ -1,6 +1,7 @@
 /**
- * Opens every page with a saved game, presses every button on it once and says what breaks.
- *   node packages/app/tools/clicks.mjs --save game.json [--size 375x667] [--theme dark] [--only bank,law] [--max 45, a tab] [--part 1/3]
+ * Opens every page and every tab with a saved game, takes a picture of each and lists what looks wrong:
+ * text over text, cut off, sticking out, hard to read, too small to tap, or odd words ("1 weeks", NaN).
+ *   node packages/app/tools/audit.mjs --save game.json --out pictures [--size 375x667] [--theme dark] [--only bank,law] [--part 1/3]
  */
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -70,7 +71,7 @@ try {
     const box = document.querySelector(".sheet") ?? document.querySelector(".place") ?? document.body, out = [];
     const shown = (e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== "hidden" && +c.opacity > 0.05; };
     const W = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), T = [];
-    while (W.nextNode()) { const n = W.currentNode, s = n.textContent.trim(); if (!s) continue; const e = n.parentElement; if (!e || e.closest("svg, script, style, option") || !shown(e)) continue; const g = document.createRange(); g.selectNodeContents(n); const rs = [...g.getClientRects()].filter((r) => r.width > 1); if (rs.length) T.push({ s, e, rs }); }
+    while (W.nextNode()) { const n = W.currentNode, s = n.textContent.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, "").trim(); if (!s) continue; const e = n.parentElement; if (!e || e.closest("svg, script, style, option") || !shown(e)) continue; const g = document.createRange(); g.selectNodeContents(n); const rs = [...g.getClientRects()].filter((r) => r.width > 1); if (rs.length) T.push({ s, e, rs }); }
     const name = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).split(" ").slice(0, 2).join(".")}`;
     const parse = (c) => { const m = c.match(/[\d.]+/g)?.map(Number); if (!m) return null; if (c.startsWith("color(srgb")) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1]; return [m[0], m[1], m[2], m[3] ?? 1]; };
     const lum = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -86,7 +87,9 @@ try {
       if (f && b && !e.closest("[disabled], .gone, .off") && s.length > 1) { const fg = f.slice(0, 3).map((v, i) => v * f[3] + b[i] * (1 - f[3])), x = lum(fg), y = lum(b), k = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05), big = parseFloat(c.fontSize) >= 18; if (k < (big ? 2.6 : 3)) out.push(`[pale] ${name(e)} "${s.slice(0, 40)}" ${k.toFixed(1)}`); }
       if (parseFloat(c.fontSize) < 10.5) out.push(`[tiny] ${name(e)} "${s.slice(0, 40)}" ${c.fontSize}`);
     }
-    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const A = T[i], B = T[j]; if (A.e.contains(B.e) && A.e !== B.e && getComputedStyle(B.e).position === "static" && false) continue; for (const a of A.rs) for (const b of B.rs) { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > Math.min(a.height, b.height) * 0.45) { const fix = (e) => { for (let p = e; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position) && p !== box && !p.classList.contains("place")) return true; return false; }; if (fix(A.e) !== fix(B.e)) continue; out.push(`[over] ${name(A.e)} "${A.s.slice(0, 30)}" x ${name(B.e)} "${B.s.slice(0, 30)}"`); } } }
+    // A foot that stays in view lies over what scrolls under it: that is no overlap.
+    const held = new Map(), stuck = (e) => { if (!held.has(e)) { let p = e; while (p && !/sticky|fixed/.test(getComputedStyle(p).position)) p = p.parentElement; held.set(e, p); } return held.get(e); };
+    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const A = T[i], B = T[j]; if (stuck(A.e) !== stuck(B.e)) continue; for (const a of A.rs) for (const b of B.rs) { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); if (w > 3 && h > Math.min(a.height, b.height) * 0.45) { const fix = (e) => { for (let p = e; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position) && p !== box && !p.classList.contains("place")) return true; return false; }; if (fix(A.e) !== fix(B.e)) continue; out.push(`[over] ${name(A.e)} "${A.s.slice(0, 30)}" x ${name(B.e)} "${B.s.slice(0, 30)}"`); } } }
     for (const b of box.querySelectorAll("button, a, [role=switch]")) { if (!shown(b)) continue; const r = b.getBoundingClientRect(); if (r.height < 30 || r.width < 26) out.push(`[small] ${name(b)} "${(b.getAttribute("aria-label") ?? b.textContent).slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`); }
     for (const c of box.querySelectorAll("*")) if (!c.closest("svg") && c.scrollWidth > c.clientWidth + 2 && c.clientWidth > 0 && getComputedStyle(c).overflowX === "visible" && c.getBoundingClientRect().left + c.scrollWidth > innerWidth + 1) { out.push(`[wide] ${name(c)} ${c.scrollWidth}>${c.clientWidth}`); break; }
     return [...new Set(out)];

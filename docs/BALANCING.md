@@ -990,3 +990,21 @@ A late game after a lost vote, four dice, nobody answers the rivals. Before: a r
 | Everything money can buy, and the best plan | 100% | $235B |
 
 These replace the table of 0.85.0: there the lead only raised the chance per front.
+
+## v0.86.0: places by distance, and a market that never empties
+
+**Filling the quarters.** One very late game (ten cities, about 250 cafés and 650 restaurants), 40 weeks.
+
+| | Plans for a quarter |
+|---|---|
+| Before | none; 2 places in 30 weeks |
+| Now, without asking | 5 or 6 |
+| Now, with "Fill them for me" | about 29 |
+
+All 30 emptiest quarters asked at once: 24 give a plan, 103 places together for $340M, which bring about $1.2M a week. In the others nothing pays back in time, and the officer says so.
+
+**What the distance rule does to who already plays.** Cafés and restaurants of a large group earn 2 to 6% more. A beginner's first café: no difference (nothing of your own is near).
+
+**A tenth for the others.** Share of the coffee in a city where you have dozens of cafés: 100% before, at most 95% now. Your own cafés sell what they sold; only the total of the city is counted right.
+
+**Time and size**, the same very late game: a week takes about 1 second instead of 2.8, and the game 22 MB of memory instead of 35 after eight weeks (places remember 60 weeks).

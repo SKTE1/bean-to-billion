@@ -38,7 +38,7 @@ export function StatsSheet() {
           const ch = first ? now / first - 1 : 0;
           return (
             <div className="card" key={s.id}>
-              <div className="row between"><span className="small muted">{s.label}</span><span className="right"><b>{s.money ? usdShort(now) : now}</b> {first !== 0 && <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{Math.round(ch * 100)}%</small>}</span></div>
+              <div className="row between"><span className="small muted">{s.label}</span><span className="right"><b>{s.money ? usdShort(now) : now}</b> {first > 0 && Math.abs(ch) < 10 && <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{Math.round(ch * 100)}%</small>}</span></div>
               <Sparkline values={vals} height={44} />
             </div>
           );

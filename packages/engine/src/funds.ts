@@ -123,11 +123,14 @@ export function launchFund(s: GameState, commitPct: number, settings: FundSettin
   const shares = Array.from({ length: n }, () => rng.range(0.6, 1.4));
   const total = shares.reduce((a, b) => a + b, 0);
   let left = q.fromOthers;
+  const asked = new Set<string>();
   const lps: Lp[] = shares.map((x, i) => {
     const kind = kinds[i % 3]!;
     const commit = i === n - 1 ? left : Math.round((q.fromOthers * x) / total);
     left -= commit;
-    return { name: rng.pick(LP_NAMES[kind]), kind, commit, received: 0 };
+    const name = rng.pick(LP_NAMES[kind].filter((k) => !asked.has(k)));
+    asked.add(name);
+    return { name, kind, commit, received: 0 };
   });
   post(co, [["investments", q.yourCommit], ["cash", -q.yourCommit]]);
   s.fundHouse ??= { city: city ?? s.hqCity ?? s.startCity, since: s.week };
