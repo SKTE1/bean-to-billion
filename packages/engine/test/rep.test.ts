@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, REP_KEEPS, applyInstant, fairPrice, listingSells, listingWaits, repSees, repSells, repTrades, tradeShares, yourShares, yourStake, boardOf, openMeeting, openRound, optionWorth, packageNow, packageOptions, repBuying, repChoice, repInvests, repVotes, startupsForSale, resolveWeek, startupSeats, waitsForYou, yourPart,
+  ACCOUNTS, REP_KEEPS, applyInstant, fairPrice, listingSells, listingWaits, repSees, repSells, repTrades, tradeShares, yourShares, yourStake, boardOf, openMeeting, openRound, optionWorth, packageNow, packageOptions, repBuying, repChoice, repInvests, repVotes, startupsForSale, resolveWeek, startupSeats, waitsForYou, yourPart, timing,
   type Executive, type GameState,
 } from "../src";
 import { play } from "./helpers";
@@ -50,11 +50,11 @@ describe("board representative", () => {
   it("picks what your shares gain by, sharper with more skill", () => {
     const { s, st } = seated();
     let good = 0, poor = 0, n = 0;
-    for (let k = 0; k < 40; k++) {
+    for (let k = 0; k < 120; k++) {
       const t = structuredClone(s); t.seed = s.seed + k * 101; t.week += k;
       const b = boardOf(t, st)!; b.meeting = undefined as never;
       for (const d of openMeeting(t, b).decisions) {
-        const worth = optionWorth(t, st, d, () => 0), of = (skill: number) => { t.executives.rep = rep(skill); return worth[repChoice(t, st, d)]!; };
+        const worth = optionWorth(t, st, d, (tags) => timing(t, st, tags)), of = (skill: number) => { t.executives.rep = rep(skill); return worth[repChoice(t, st, d)]!; };
         good += of(1); poor += of(0.2); n++;
       }
     }

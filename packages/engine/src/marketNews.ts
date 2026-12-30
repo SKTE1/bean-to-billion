@@ -1,10 +1,11 @@
+import { nameFrom } from "./data/names";
 import { noteMoney } from "./moneyNotes";
 import type { Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { ACTIVISTS, BUYOUT_FIRMS, LATER, LISTED, LISTED_SECTORS, LISTED_SECTOR_IDS, NEW_KINDS, NEW_NAMES, SHORT_SELLERS, type CoInfo, type ListedSector } from "./data/listed";
 import { ARCS, COMPANY_NEWS, MACRO_NEWS, MARKET_DATES, type ArcDef, type ArcEnd, type NewsDef, type SectorMoves } from "./data/marketNews";
 import { CENTRAL_BANK, gapOf } from "./economy";
-import { CEOS, LISTED_SEAT_FROM, fairPrice, fmtListed as fmt, makeListed, marketCap, shock, storyOf, yourShares, yourStake, type CoStory, type Exchange, type ListedCo } from "./exchange";
+import { LISTED_SEAT_FROM, fairPrice, fmtListed as fmt, makeListed, marketCap, shock, storyOf, yourShares, yourStake, type CoStory, type Exchange, type ListedCo } from "./exchange";
 import { payTaxNow } from "./finance";
 import { fundSellAll } from "./funds";
 import { post } from "./ledger";
@@ -82,7 +83,7 @@ function fill(t: string, s: GameState, c: ListedCo, rng: Rng, known: Record<stri
 
 function newBoss(c: ListedCo, rng: Rng): void {
   const d = c.directors[0];
-  if (d) d.name = rng.pick(CEOS.filter((n) => !c.directors.some((x) => x.name === n)));
+  if (d) d.name = nameFrom(rng.next(), "london", c.directors.map((x) => x.name), { away: 1 });
 }
 
 // ───────────────────────── The week ─────────────────────────

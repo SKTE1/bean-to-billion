@@ -1,4 +1,4 @@
-import { AVATAR_PARTS, type Avatar } from "@b2b/engine";
+import { AVATAR_PARTS, MEN, type Avatar } from "@b2b/engine";
 
 /**
  * Faces of the people in the game, drawn in code: always the same for the same name.
@@ -6,8 +6,11 @@ import { AVATAR_PARTS, type Avatar } from "@b2b/engine";
  */
 
 /** First names that may come with a beard or a moustache. Everybody else never gets one. */
-const BEARD = new Set(("Ahmed Anders Aurelio Bastian Ben Bram Bruno Cyrus Daniel Dario Diego Dmitri Emeric Emil Emre Farid Felix Gabriel Gideon Goran Gus Hamza Henrik Hiro Hugo Ivo Jonah Jonas Joost Julien Kaito Kenji Kenta Kofi Kwame " +
+const OLD = new Set(("Ahmed Anders Aurelio Bastian Ben Bram Bruno Cyrus Daniel Dario Diego Dmitri Emeric Emil Emre Farid Felix Gabriel Gideon Goran Gus Hamza Henrik Hiro Hugo Ivo Jonah Jonas Joost Julien Kaito Kenji Kenta Kofi Kwame " +
   "Leif Liam Lorcan Luca Lukas Malik Marco Marek Mateo Matteo Nikhil Nikolai Noah Olaf Oliver Olu Omar Oskar Owen Pascal Pieter Quentin Rafael Ravi Samuel Soren Sven Tariq Theo Tobias Tom Tomasz Tomás Umar Viktor Wes").split(" "));
+/** People from before the long lists of names keep the face they had. */
+const SMOOTH = new Set("Jun Hiroshi Min-jun Declan Lars Nikos Emeka Sami Baptiste Dirk Gustav Ibrahim Karim Marcus Simon Tiago Ruben Iker Callum Haruto Sota Lachlan Cooper Andre Paulo Eli".split(" "));
+const BEARD = { has: (first: string) => OLD.has(first) || (MEN.has(first) && !SMOOTH.has(first)) };
 
 /** [skin, shade of it, how dark the hair may be: number of colours from the start of HAIR] */
 const SKIN = [["#fbdcc2", "#efbd9b", 10], ["#f6cda8", "#e5ab80", 9], ["#ecb98c", "#d6976a", 6], ["#d9a074", "#bd8055", 5], ["#bd8154", "#9f653d", 4], ["#96603c", "#7a4a2b", 3], ["#6f452b", "#57331e", 3]] as const;

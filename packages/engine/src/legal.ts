@@ -1,3 +1,4 @@
+import { nameFrom } from "./data/names";
 import { perkOf } from "./aiperks";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
@@ -191,6 +192,8 @@ const KINDS: Record<LawKind, { title: string; text: string; policy: PolicyId | n
   shareholders: { title: "Shareholders sue the board", text: "{p} says the company misled investors about its growth before the share price fell.", policy: "directors", range: [0, 0], merit: [0.25, 0.6], plaintiffs: ["Harbourline Investors", "A group of small shareholders", "Pellucid Asset Management"], minCafes: 0 },
 };
 export const LAW_KINDS = KINDS;
+/** One person against you, not a company. */
+const PERSONAL: readonly LawKind[] = ["injury", "food", "dismissal"];
 
 export const legal = (s: GameState): LegalState => (s.legal ??= { counsel: "none", suits: [], nextId: 1 });
 export const openSuits = (s: GameState) => (s.legal?.suits ?? []).filter((x) => x.status === "open" || x.status === "court");
@@ -376,7 +379,7 @@ export function runLegal(s: GameState, weekPnl: Partial<Record<string, Cents>>, 
   const cafe = rng.pick(openCafes(s));
   const city = kind === "shareholders" ? hqCity(s) : cafe.city;
   const claim = claimSize(s, kind, city, rng);
-  const plaintiff = rng.pick(def.plaintiffs);
+  const u = rng.next(), plaintiff = PERSONAL.includes(kind) ? nameFrom(u, city) : def.plaintiffs[Math.floor(u * def.plaintiffs.length)]!;
   const L2 = legal(s);
   const ins = s.insurance?.policies;
   const x: Lawsuit = {

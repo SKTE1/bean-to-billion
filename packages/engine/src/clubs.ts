@@ -345,7 +345,7 @@ export function sportsBlocked(s: GameState, coValue: Cents): string | null {
 }
 const STYLE_IDS = Object.keys(CHAIR_STYLES) as ChairStyle[];
 /** Three who would like to chair this club, each with a way of their own. */
-export const chairChoices = (s: GameState, c: Club): Chair[] => bossChoices(s, `chair:${c.id}`, (k) => (2_500 + 14_000 * k * k) * Math.sqrt(yearly(c) / 1e8), c.chair ? [c.chair.id] : []).map((b, i) => ({ ...b, style: STYLE_IDS[(i + Math.floor(s.week / 6)) % 3]! }));
+export const chairChoices = (s: GameState, c: Club): Chair[] => bossChoices(s, `chair:${c.id}`, (k) => (2_500 + 14_000 * k * k) * Math.sqrt(yearly(c) / 1e8), c.chair ? [c.chair.id] : [], c.city).map((b, i) => ({ ...b, style: STYLE_IDS[(i + Math.floor(s.week / 6)) % 3]! }));
 
 const logo = (c?: Club) => ({ icon: "🏟️", color: c?.color ?? "#2f6f9f" });
 const story = (c: Club, headline: string, body: string, importance: number) => ({ headline, body, company: c.name, logo: logo(c), tag: SPORTS[c.sport].label, badge: "you" as const, section: "coffee" as const, importance, kind: "other" as const });

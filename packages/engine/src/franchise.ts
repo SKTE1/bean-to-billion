@@ -1,3 +1,4 @@
+import { nameFromTwo, type Home } from "./data/names";
 import { managersPay } from "./groupCash";
 import { expense, post } from "./ledger";
 import { cents, type Cents } from "./money";
@@ -29,6 +30,10 @@ export const FRANCHISE_CITIES = {
 } as const satisfies Record<string, { name: string; flag: string; /** Sales of a café here against Berlin. */ sales: number; /** How many of your name fit. */ room: number }>;
 export type FranchiseCityId = keyof typeof FRANCHISE_CITIES;
 const CITY_IDS = Object.keys(FRANCHISE_CITIES) as FranchiseCityId[];
+const NAMES_IN: Record<FranchiseCityId, Home> = {
+  amsterdam: "dutch", athens: "greek", bangkok: "thai", berlin: "german", buenos_aires: "latin", cape_town: "african", chicago: "new_york", copenhagen: "nordic", dublin: "irish", istanbul: "turkish", melbourne: "sydney", mexico_city: "latin",
+  miami: "los_angeles", prague: "czech", rome: "italian", sao_paulo: "lisbon", seoul: "korean", singapore: "singapore", stockholm: "nordic", tokyo: "osaka", toronto: "london", vienna: "german", warsaw: "polish", zurich: "german",
+};
 
 // ───────────────────────── State ─────────────────────────
 
@@ -203,8 +208,6 @@ function help(s: GameState, p: Partner, say: Say, pnl?: Pnl): void {
 
 // ───────────────────────── Every week ─────────────────────────
 
-const FIRST = ["Anneke", "Tomasz", "Chiara", "Hiroshi", "Leila", "Mateo", "Freya", "Kwame", "Ingrid", "Rafael", "Min-jun", "Sofia", "Oskar", "Priya", "Declan", "Aylin", "Lars", "Camila", "Nikos", "Hana", "Emeka", "Petra", "Joaquim", "Siri"];
-const LAST = ["de Wit", "Kowalczyk", "Bellini", "Arakawa", "Haddad", "Villar", "Sørensen", "Boateng", "Lindgren", "Moreira", "Seo", "Marchetti", "Brandt", "Raman", "Keane", "Demir", "Ekholm", "Duarte", "Pappas", "Takeda", "Okoro", "Novotná", "Teixeira", "Dahl"];
 
 function newApplicant(s: GameState, rng: Rng): void {
   const f = s.franchise!, open = CITY_IDS.filter((c) => roomIn(f, c) > 0 && !f.applicants.some((a) => a.city === c));
@@ -212,7 +215,7 @@ function newApplicant(s: GameState, rng: Rng): void {
   // A known name draws better people, and people with more money.
   const fame = worldFame(s);
   f.applicants.push({
-    id: `fr${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, city: rng.pick(open),
+    id: `fr${s.nextId++}`, ...(() => { const a = rng.next(), b = rng.next(), city = rng.pick(open); return { name: nameFromTwo(a, b, NAMES_IN[city], f.applicants.map((x) => x.name)), city }; })(),
     skill: Math.round(Math.max(0.2, Math.min(0.95, rng.normal(0.42 + 0.25 * fame, 0.15))) * 100) / 100,
     wants: 1 + (rng.chance(0.25 + 0.4 * fame) ? 1 : 0) + (rng.chance(0.35 * fame) ? 1 : 0), until: s.week + ANSWER_WEEKS,
   });

@@ -1,3 +1,5 @@
+import { known } from "./people";
+import { WORLD, personName } from "./data/names";
 import { cents, mulRate, type Cents } from "./money";
 import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
@@ -102,8 +104,6 @@ export function execSalary(s: GameState, skill: number): Cents {
   return mulRate(cents(c.baristaWageHourly * 40 * (3 + 5 * skill)), 1 + c.employerPayrollTax);
 }
 
-const FIRST = ["Charlotte", "Daniel", "Amara", "Kenji", "Sienna", "Mateo", "Ingrid", "Omar", "Beatriz", "Lukas", "Hana", "Gabriel", "Zara", "Nikolai", "Elena", "Samuel"];
-const LAST = ["Whitfield", "Duarte", "Okonkwo", "Takeda", "Lindgren", "Varga", "Castellano", "Nakamura", "Brennan", "Al-Masri", "Kowalski", "Fontaine"];
 const BIOS: Record<ExecRole, string[]> = {
   cfo: ["Ex-investment banker, ran the books of a 300-store bakery chain.", "Former tax adviser who knows every loophole by name.", "Took a restaurant group through two refinancings."],
   coo: ["Ran logistics for a national grocery chain.", "Built the supply chain of a fast-growing burger brand.", "Lean-operations nerd; cut waste by a third at the last job."],
@@ -138,10 +138,9 @@ export function execLevel(worth: Cents): { least: number; usual: number } {
 function makeCandidate(s: GameState, role: ExecRole, rng: Rng, { least, usual }: ReturnType<typeof execLevel>): ExecCandidate {
   const skill = Math.round(Math.min(0.99, Math.max(least, rng.normal(usual, (usual - least) * 0.6))) * 100) / 100;
   // Three different people: no name or story twice on one list.
-  const others = s.execCandidates.filter((c) => c.role === role), names = new Set([...s.execCandidates, ...Object.values(s.executives)].map((x) => x!.name));
+  const others = s.execCandidates.filter((c) => c.role === role);
   const bios = (skill >= 0.85 ? TOP_BIOS : BIOS)[role], free = bios.filter((b) => !others.some((c) => c.bio === b));
-  let name = "";
-  for (let i = 0; i < 8 && (!name || names.has(name)); i++) name = `${rng.pick(FIRST)} ${rng.pick(LAST)}`;
+  const name = personName(rng, hqCity(s), known(s), { ...WORLD, apart: others.map((c) => c.name) });
   return { id: `exec${s.nextId++}`, role, name, skill, salaryWeek: execSalary(s, skill), bio: rng.pick(free.length ? free : bios), weeksLeft: rng.int(4, 9) };
 }
 

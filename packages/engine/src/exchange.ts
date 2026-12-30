@@ -1,3 +1,4 @@
+import { nameFor, nameFrom } from "./data/names";
 import { marketFear } from "./crisisdata";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
@@ -115,19 +116,17 @@ export interface Exchange {
 // ───────────────────────── Data ─────────────────────────
 
 const COLORS = ["#e9a23b", "#d16ba5", "#8e6cd1", "#22b8cf", "#4cc38a", "#f06d4f", "#c99a3c", "#5b8def", "#b5c94a", "#e05d8c", "#3fb6a8", "#f2c14e"];
-const DIRECTOR_POOL: { name: string; leaning: Leaning; note: string }[] = [
-  { name: "Beatrix Kaur", leaning: "payout", note: "For a pension fund." },
-  { name: "Ola Nordström", leaning: "numbers", note: "Former regulator." },
-  { name: "Samuel Achebe", leaning: "growth", note: "For a growth fund." },
-  { name: "Lucía Ferrer", leaning: "cash", note: "Chairs the audit committee." },
-  { name: "Viktor Hale", leaning: "numbers", note: "Former chief executive." },
-  { name: "Naomi Fujita", leaning: "people", note: "Ran a union." },
-  { name: "Pieter Smit", leaning: "payout", note: "For a family trust." },
-  { name: "Clara Weiss", leaning: "growth", note: "Tech investor." },
-  { name: "Ahmed Rahimi", leaning: "cash", note: "Former banker." },
-];
+/** Who sits on a board of seven, next to the chief executive. */
+const DIRECTOR_POOL: Leaning[] = ["payout", "numbers", "growth", "cash", "numbers", "people", "payout", "growth", "cash"];
+const DIRECTOR_NOTES: Record<Leaning, string[]> = {
+  payout: ["For a pension fund.", "For a family trust.", "For the widows' fund of the navy.", "Lives from dividends, and says so."],
+  numbers: ["Former regulator.", "Former chief executive.", "Professor of finance.", "Wrote the book about bad mergers."],
+  growth: ["For a growth fund.", "Tech investor.", "Founded two companies, sold three.", "Never saw a map without wanting the rest of it."],
+  cash: ["Chairs the audit committee.", "Former banker.", "Was there in the last crash.", "Asks what it costs. Always."],
+  people: ["Ran a union.", "Started on the factory floor.", "Ran a hospital with 9,000 people.", "Knows the porter by name."],
+  loyal: ["Friend of the house."],
+};
 
-export const CEOS = ["Marta Kowalski", "Jonas Berg", "Elif Demir", "Hugo Laurent", "Sanne Bakker", "Ravi Iyer", "Fiona Gallagher", "Kenta Ito", "Bianca Rossi", "Owen Price", "Lea Hoffmann", "Diego Morales", "Amara Diallo", "Tobias Lund", "Mei Tan", "Rafael Costa", "Ingrid Moen", "Yusuf Aydin", "Clara Jensen", "Pavel Novak", "Nora Quinn", "Luca Ferri", "Aiko Mori", "Stefan Vogel"];
 
 export const LISTED_SEATS = 7;
 /** You can't own more than this without a seat on the board. */
@@ -223,7 +222,11 @@ export function makeListed(s: GameState, info: CoInfo, o: NewCo): ListedCo {
   c.lastDps = Math.max(0, Math.round(c.lastEps * c.payout));
   const pool = DIRECTOR_POOL.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = rng.int(0, i); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
-  c.directors = [{ id: `${o.id}:ceo`, name: rng.pick(CEOS), leaning: "numbers", note: "Chief executive." }, ...pool.slice(0, LISTED_SEATS - 1).map((d, i) => ({ id: `${o.id}:d${i}`, ...d }))];
+  c.directors = [{ id: `${o.id}:ceo`, name: nameFrom(rng.next(), s.startCity, [], { away: 1 }), leaning: "numbers", note: "Chief executive." }];
+  for (const [i, leaning] of pool.slice(0, LISTED_SEATS - 1).entries()) {
+    const key = `${s.seed}:${o.id}:${i}`, notes = DIRECTOR_NOTES[leaning].filter((x) => !c.directors.some((d) => d.note === x));
+    c.directors.push({ id: `${o.id}:d${i}`, name: nameFor(key, s.startCity, [], { away: 1, apart: c.directors.map((d) => d.name) }), leaning, note: notes[(k + i * 3) % notes.length]! });
+  }
   // Not every share costs what the numbers say: some are loved, some forgotten.
   c.lift = o.fresh ? 0 : clamp(rng.normal(0, 0.16), -0.4, 0.4);
   c.price = fairPrice(s, c);

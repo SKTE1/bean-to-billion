@@ -1,3 +1,4 @@
+import { nameFor, personName } from "./data/names";
 import { PLACE_WEEKS } from "./calendar";
 import { hard } from "./crisisdata";
 import { START_NEED, groupMoney, managersPay, mayManagersSpend } from "./groupCash";
@@ -365,8 +366,6 @@ export function setRestaurant(s: GameState, id: string, p: RestaurantPatch): str
   return null;
 }
 
-const FIRST = ["Aurélie", "Bruno", "Camila", "Dario", "Elif", "Felix", "Giulia", "Hiro", "Inès", "Jonah", "Keiko", "Luca", "Marisol", "Noor", "Olaf", "Pilar", "Rafael", "Selma", "Tomasz", "Yara"];
-const LAST = ["Arnaud", "Bianchi", "Costa", "Delacroix", "Eriksen", "Fujita", "Garrido", "Hoffmann", "Ito", "Jansen", "Kaur", "Lemaire", "Moreau", "Nakamura", "Okafor", "Pereira", "Quintana", "Rossi", "Sato", "Vidal"];
 const weekWage = (city: CityId) => cents(CITIES[city].baristaWageHourly * STAFF_WEEK_HOURS);
 
 /** Head chefs on the market in a city (refreshed every 4 weeks). */
@@ -376,10 +375,11 @@ export function chefsFor(s: GameState, city: CityId): Chef[] {
   if (s.week - D.chefsWeek >= 4) { D.chefs = {}; D.gms = {}; D.chefsWeek = s.week; }
   if (!D.chefs[city]) {
     const rng = Rng.fromSeed(s.seed, `chefs:${city}:${D.chefsWeek}`);
+    const apart: string[] = [];
     D.chefs[city] = Array.from({ length: 4 }, (_, i) => {
       const skill = Math.round(clamp(rng.normal(0.55, 0.18), 0.25, 0.97) * 100) / 100;
       return {
-        id: `chef${city}${D.chefsWeek}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, style: rng.pick(CUISINE_IDS),
+        id: `chef${city}${D.chefsWeek}${i}`, name: (apart[i] = personName(rng, city, [], { apart, away: 0.35 })), skill, style: rng.pick(CUISINE_IDS),
         salaryWeek: Math.round(chefSalary(city, skill) * rng.range(0.9, 1.1)), fame: skill > 0.85 ? Math.round(rng.range(0.05, 0.25) * 100) / 100 : 0,
       };
     });
@@ -391,7 +391,7 @@ export function hireChef(s: GameState, id: string, chefId: string | "promote", s
   const r = s.restaurants?.[id];
   if (!r || r.status === "closed") return "Restaurant not found.";
   if (chefId === "promote") {
-    r.chef = { id: `chef${s.nextId++}`, name: `${FIRST[s.week % FIRST.length]} ${LAST[(s.week * 7) % LAST.length]}`, skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
+    r.chef = { id: `chef${s.nextId++}`, name: nameFor(`${r.id}:${s.week}`, r.city), skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
     say(`👩‍🍳 A cook at ${r.name} becomes head chef.`, "neutral");
     delete r.chefLeftSkill;
     return null;
@@ -414,10 +414,11 @@ export function gmsFor(s: GameState, city: CityId): GeneralManager[] {
   D.gms ??= {};
   if (!D.gms[city]) {
     const rng = Rng.fromSeed(s.seed, `gms:${city}:${D.chefsWeek}`);
+    const apart = D.chefs[city]!.map((x) => x.name);
     D.gms[city] = Array.from({ length: 3 }, (_, i) => {
       const star = rng.chance(0.08);
       const skill = Math.round((star ? rng.range(0.85, 0.96) : clamp(rng.normal(0.55, 0.15), 0.25, 0.9)) * 100) / 100;
-      return { id: `gm${city}${D.chefsWeek}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, star: star || undefined,
+      return { id: `gm${city}${D.chefsWeek}${i}`, name: (apart[apart.length] = personName(rng, city, [], { apart })), skill, star: star || undefined,
         salaryWeek: Math.round(weekWage(city) * (1.5 + 1.4 * skill + (star ? 0.5 : 0)) * rng.range(0.93, 1.07)) };
     });
   }
@@ -666,7 +667,7 @@ function findChef(s: GameState, r: Restaurant, floor: number, headhunt: boolean,
   if (!headhunt) return null;
   const rng = Rng.fromSeed(s.seed, `${tag}:${r.id}:${s.week}`);
   const skill = Math.round(Math.min(0.97, floor + rng.range(0, 0.04)) * 100) / 100;
-  return { id: `chef${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, style: r.cuisine, salaryWeek: chefSalary(r.city, skill), fame: 0 };
+  return { id: `chef${s.nextId++}`, name: personName(rng, r.city), skill, style: r.cuisine, salaryWeek: chefSalary(r.city, skill), fame: 0 };
 }
 
 /** The level of head chef a restaurant aims for: fine dining needs more, a better manager aims higher. */
@@ -800,7 +801,7 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
         else {
           const rng = Rng.fromSeed(s.seed, `chrogm:${r.id}:${s.week}`);
           const skill = Math.round(Math.min(0.95, floor + rng.range(0, 0.05)) * 100) / 100;
-          c = { id: `gm${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, salaryWeek: Math.round(weekWage(r.city) * (1.55 + 1.4 * skill)) };
+          c = { id: `gm${s.nextId++}`, name: personName(rng, r.city), skill, salaryWeek: Math.round(weekWage(r.city) * (1.55 + 1.4 * skill)) };
         }
         r.gm = { ...c, weeks: 0 };
         expense(e, "fees", c.salaryWeek * 3, pnl);
@@ -817,7 +818,7 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
           delete r.chefLeftSkill;
           say(`👩‍🍳 ${chro.name} (CHRO) hired ${pick.name} as head chef at ${r.name}.`, "good");
         } else if (!r.chef && r.status === "open") {
-          r.chef = { id: `chef${s.nextId++}`, name: `${FIRST[s.week % FIRST.length]} ${LAST[(s.week * 7) % LAST.length]}`, skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
+          r.chef = { id: `chef${s.nextId++}`, name: nameFor(`${r.id}:${s.week}`, r.city), skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
         }
       }
     }

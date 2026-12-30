@@ -1,3 +1,4 @@
+import { personName } from "./data/names";
 import { cents } from "./money";
 import { teamPower } from "./teams";
 import { gapOf } from "./economy";
@@ -265,17 +266,13 @@ export function fillSpare(state: GameState, city: CityId, luck: Rng, chance = 1,
   }
 }
 
-const FIRST = ["Ana", "Ben", "Chloé", "Diego", "Emma", "Farah", "Gus", "Hana", "Ivo", "Jade", "Kenji", "Lena", "Malik", "Nora",
-  "Omar", "Pia", "Quinn", "Rosa", "Sami", "Tess", "Umar", "Vera", "Wes", "Ximena", "Yuki", "Zoe", "Liam", "Mia", "Noah", "Inès"];
-const LAST = ["Silva", "García", "Peeters", "Martin", "Smith", "Haddad", "Tanaka", "Nguyen", "Brown", "Rossi", "Kowalski",
-  "Dubois", "Jansen", "Costa", "Ali", "Kim", "Murphy", "Lopez", "Sato", "Walker"];
 
 export function makeApplicant(state: GameState, city: CityId, rng: Rng): Applicant {
   const skill = Math.min(1, Math.max(0.1, rng.normal(0.45, 0.18)));
   return {
     id: `app${state.nextId++}`,
     city,
-    name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`,
+    name: personName(rng, city, [], { apart: state.applicants.filter((a) => a.city === city).map((a) => a.name) }),
     skill: Math.round(skill * 100) / 100,
     // Better baristas ask for more.
     wageAsk: Math.round((0.95 + skill * 0.45 + rng.range(-0.05, 0.08)) * 100) / 100,

@@ -1,3 +1,5 @@
+import { hqCity } from "./office";
+import { nameFor, nameFrom } from "./data/names";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { noteSale, repListing, repSells, repVotes } from "./rep";
@@ -210,15 +212,12 @@ const PITCHES: Record<StartupSector, string[]> = {
   consumer: ["Refill shops for household goods.", "Running shoes made to measure.", "Rental for kids' clothes."],
   proptech: ["Rent paid in instalments.", "Short leases for empty shops.", "Smart locks for landlords."],
 };
-const FOUNDERS = ["Amara Osei", "Lukas Brandt", "Sofia Marques", "Kenji Mori", "Leila Haddad", "Tomás Rivera", "Eva Lindgren", "Arjun Mehta", "Chloé Martin", "Noah Visser", "Zainab Bello", "Felix Wagner"];
-const DIRECTOR_POOL: { name: string; leaning: Leaning; note: string }[] = [
-  { name: "Margaux Lefèvre", leaning: "growth", note: "Partner at a venture fund." },
-  { name: "Daniel Abara", leaning: "cash", note: "Former finance chief." },
-  { name: "Yuki Sato", leaning: "people", note: "Built three teams from scratch." },
-  { name: "Henrik Dahl", leaning: "numbers", note: "Angel investor." },
-  { name: "Carmen Ruiz", leaning: "payout", note: "Family office." },
-  { name: "Olu Adeyemi", leaning: "growth", note: "Serial founder." },
-  { name: "Iris van Dijk", leaning: "cash", note: "Ran a listed company." },
+const DIRECTOR_POOL: [leaning: Leaning, note: string][] = [
+  ["growth", "Partner at a venture fund."], ["growth", "Serial founder."], ["growth", "Sold a games studio."], ["growth", "Backed forty startups, and lost thirty."],
+  ["cash", "Former finance chief."], ["cash", "Ran a listed company."], ["cash", "Once saw a company die with a full order book."], ["cash", "Turned a shipyard around."],
+  ["people", "Built three teams from scratch."], ["people", "Ran a school for forty years."], ["people", "Hired the first thousand people of a bank."],
+  ["numbers", "Angel investor."], ["numbers", "Professor of statistics."], ["numbers", "Reads every page twice."], ["numbers", "Former auditor."],
+  ["payout", "Family office."], ["payout", "For a pension fund."], ["payout", "Inherited a paper mill, and sold it well."],
 ];
 
 export function newHub(week: number): Hub {
@@ -229,7 +228,7 @@ function makeStartup(s: GameState, rng: Rng): Startup {
   const sector = rng.pick(SECTOR_IDS);
   const risk: Startup["risk"] = rng.chance(0.35) ? "moonshot" : "steady";
   const id = `su${s.nextId++}`;
-  const founder = rng.pick(FOUNDERS);
+  const founder = nameFrom(rng.next(), hqCity(s), Object.values(s.startups ?? {}).map((x) => x.founder), { away: 0.7 });
   const m = (lo: number, hi: number) => Math.round(rng.range(lo, hi));
   const st: Startup = {
     id, name: `${rng.pick(PRE)}${rng.pick(POST[sector])}`, sector, pitch: rng.pick(PITCHES[sector]), founder, risk, foundedWeek: s.week, status: "active", stage: 0,
@@ -244,8 +243,13 @@ function makeStartup(s: GameState, rng: Rng): Startup {
   };
   st.directors = [
     { id: `${id}:f`, name: founder, leaning: "loyal", note: "Founder and CEO." },
-    ...[0, 1, 2, 3].map((i) => { const d = DIRECTOR_POOL[(rng.int(0, DIRECTOR_POOL.length - 1) + i * 2) % DIRECTOR_POOL.length]!; return { id: `${id}:d${i}`, ...d }; }),
   ];
+  for (let i = 0, at = 0; i < 4; i++) {
+    // Four different people with four different stories.
+    for (at = rng.int(0, DIRECTOR_POOL.length - 1); st.directors.some((d) => d.note === DIRECTOR_POOL[at]![1]); at = (at + 1) % DIRECTOR_POOL.length);
+    const [leaning, note] = DIRECTOR_POOL[at]!;
+    st.directors.push({ id: `${id}:d${i}`, name: nameFor(`${s.seed}:${id}:${i}`, hqCity(s), [], { away: 0.8, apart: st.directors.map((d) => d.name) }), leaning, note });
+  }
   // The founder backs management, not you.
   st.directors[0]!.leaning = "numbers";
   st.lastQuarter = meters(st);

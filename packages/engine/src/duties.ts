@@ -1,3 +1,4 @@
+import { personName } from "./data/names";
 import { cents, mulRate, type Cents } from "./money";
 import type { Rng } from "./rng";
 import { CITIES } from "./data/cities";
@@ -112,8 +113,6 @@ export const cityMarketing = (s: GameState, city: CityId): Cents =>
 
 // ───────────────────────── CHRO: managers ─────────────────────────
 
-const FIRST = ["Rita", "Bruno", "Clara", "Tariq", "Sanne", "Marek", "Lucía", "Emil", "Noor", "Dario", "Yuki", "Ines"];
-const LAST = ["Costa", "Meyer", "Dubois", "Saito", "Verhoeven", "Petrov", "Ortega", "Hansen", "Malik", "Greco"];
 
 /**
  * With a CHRO, every café that lost its manager gets a new one at least as
@@ -138,7 +137,7 @@ export function chroStaffManagers(s: GameState, company: Entity, rng: Rng, say: 
       s.managerCandidates = s.managerCandidates.filter((c) => c !== pool[0]);
     } else {
       skill = Math.round(Math.min(0.97, floor + rng.range(0, 0.05)) * 100) / 100;
-      name = `${rng.pick(FIRST)} ${rng.pick(LAST)}`;
+      name = personName(rng, shop.city);
       ask = Math.round(marketWageMult(skill) * 1.05 * 100) / 100;
     }
     const hourly = cents(wage * ask);
