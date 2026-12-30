@@ -35,6 +35,8 @@
 /* The buildings you visit most: large, and each with a colour of its own. What you own in your own colour has a gold edge. */
 .k-site { --size: 48px; --r: 14px; --p: #6b5a4c; --i: #fffaf2; }
 .s-office { --p: #a8432f; } .s-bank { --p: #22599b; } .s-exchange { --p: #1b7a55; } .s-hub { --p: #d2691e; } .s-ai { --p: #4b45b8; } .s-fund { --p: #8a6410; } .s-law { --p: #51606e; } .s-dining { --p: #b83a62; } .s-property { --p: #2b7f8c; } .s-hotels { --p: #7a4b8f; } .s-roastery { --p: #7b4a26; }
+/* What stands outside the city, and the newer companies: also one colour each. */
+.s-air { --p: #2f93e6; } .s-airport { --p: #1d3a6b; } .s-energy { --p: #b9cc1f; --i: #2b2f08; } .s-industry { --p: #4a4550; } .s-mega { --p: #c23fae; } .s-isle { --p: #0f9d8e; } .s-stores { --p: #ec6a5e; } .s-sports { --p: #3a9a31; }
 .k-site.own { --ring: #ffd36b; }
 /* Sights: the shape of an arch. */
 .k-sight { --size: 42px; --p: var(--violet); }
@@ -82,6 +84,7 @@
 :root[data-theme="dark"] .mk-body { box-shadow: 0 0 0 1px rgba(255, 236, 208, .14), 0 3px 10px rgba(3, 6, 18, .6), 0 0 16px color-mix(in srgb, var(--p) 45%, transparent); }
 :root[data-theme="dark"] .k-mine { --i: var(--accent-text); }
 :root[data-theme="dark"] .k-site { --i: #fffaf2; } :root[data-theme="dark"] .k-site.own { --ring: #e0ad3f; }
+:root[data-theme="dark"] .s-energy { --i: #2b2f08; } :root[data-theme="dark"] .s-airport { --p: #35589b; } :root[data-theme="dark"] .s-industry { --p: #75707e; }
 :root[data-theme="dark"] .k-rival { --i: #fffaf2; }
 :root[data-theme="dark"] .mk-text small.up { color: #5fd0a0; } :root[data-theme="dark"] .mk-text small.down { color: #ff8a7d; }
 :root[data-theme="dark"] .mk-town { color: #ffe9c9; text-shadow: 0 0 3px rgba(6, 10, 26, .95), 0 0 9px rgba(6, 10, 26, .85); }

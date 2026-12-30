@@ -7,13 +7,14 @@ import type { Cents } from "./money";
 import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
 import { applyRefit, type RefitDecision } from "./refit";
 import { ensureLots } from "./lots";
-import { ensureSuburbs } from "./market";
+import { ensureSuburbs, fillSpare } from "./market";
 import { fillOuter } from "./brokers";
 import { Rng } from "./rng";
 import { applyShow, tickShows, type ShowDecision } from "./shows";
 import { applyAvatar, type AvatarDecision } from "./avatar";
 import { applyShelf, type ShelfDecision } from "./shelves";
 import { applyPart, type PartDecision } from "./unlock";
+import { applyTip, type TipDecision } from "./tips";
 import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
 import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
 import { applyCrown, tickCrown, type CrownDecision } from "./crown";
@@ -38,7 +39,7 @@ export interface FeatureCtx {
   say: Say;
 }
 
-export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision | PoliticsDecision | CrisisDecision | PartDecision | SmallDecision | CrownDecision;
+export type FeatureDecision = TipDecision | MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision | PoliticsDecision | CrisisDecision | PartDecision | SmallDecision | CrownDecision;
 
 /** Returns what went wrong, or null. */
 export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d: import("./types").Decision) => void): string | null {
@@ -52,6 +53,7 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d
     case "fillShelf": case "leaveShelf": return applyShelf(s, d, say);
     case "partySeen": return applyParty(s);
     case "partSeen": return applyPart(s);
+    case "tipSeen": return applyTip(s, d);
     case "answerShow": case "closeShow": case "goFinal": return applyShow(s, d, say);
     case "setAvatar": return applyAvatar(s, d);
     case "setLobby": case "askFavour": case "answerState": case "answerProbe": case "hearingSay": case "settleFine": case "letGo": return applyPolitics(s, d, say, run);
@@ -65,4 +67,4 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d
 export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickPolitics(s, c); tickCrises(s, c); tickMoguls(s, c); tickCrown(s, c); tickShows(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
-export function ensureFeatures(s: GameState): void { fillOuter(s, ensureSuburbs(s), Rng.fromSeed(s.seed, "outer-first"), true); ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }
+export function ensureFeatures(s: GameState): void { fillOuter(s, ensureSuburbs(s), Rng.fromSeed(s.seed, "outer-first"), true); ensureLots(s); if ((s.spread ?? 0) < 2) { const luck = Rng.fromSeed(s.seed, "spare-first"); for (const c of s.cities) fillSpare(s, c, luck); s.spread = 2; } ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

@@ -16,7 +16,8 @@ import { CONCEPTS, RESTAURANT_MIN_M2, diningBlocked, diningCo, maxRestaurantSeat
 import { KINDS as PROPERTY_KINDS, listingForecast, propertyBlocked, propertyCo } from "./property";
 import { FACILITIES, HOTEL_TRANSFER_TAX, STARS, bestHotel, hotelCo, hotelsBlocked, type HotelDesign, type HotelStars } from "./hotel";
 import { aiBlocked } from "./ai";
-import { isHotelLand } from "./market";
+import { closeness, emptyQuarters, fullAt, placesIn } from "./lots";
+import { fillSpare, isHotelLand } from "./market";
 import { expense } from "./ledger";
 import { BUILDERS, bestRefit, changesOf, upgradeStands, type ShopUpgrade } from "./refit";
 import type { Account, CityId, Entity, Fitout, GameState, GroupSector, GrowthOfficer, GrowthTier, Listing, NewsItem, Proposal, ProposalKind } from "./types";
@@ -135,12 +136,13 @@ const HOTEL_SHARE = 0.4;
 /** Weeks between two of those plans: long enough for new places to come up. */
 const TOGETHER_REST = 8;
 /**
- * A new quarter at the edge of a city, in one plan: a café, a restaurant and what is for sale there. One small café far from
- * the centre never reaches what a plan has to bring a large group, so those quarters stayed empty. At most one café and one
- * restaurant, because two of a kind take each other's guests. It may bring less than another plan, and once you have so many
- * places there it is a quarter like all others.
+ * A quarter with a lot of room, in one plan: cafés and restaurants that stand well apart, and what is for sale there. One small
+ * café far from the centre never reaches what a plan has to bring a large group, so those quarters stayed empty. It may bring
+ * less than another plan, and its cafés may take two years: people have to find them first.
  */
-const QUARTER = { least: 3, hotels: 2, share: 0.4, full: 10, building: 312, rest: 5 };
+const QUARTER = { least: 3, cafes: 3, restaurants: 4, hotels: 2, share: 0.1, eat: 104, building: 312, rest: 2, asked: 1.6, near: 0.6, takes: 0.25, look: 2 };
+/** Units a large group looks at in one week. */
+const LOOK_MOST = 60;
 /** What a plan of this kind has to bring a week. */
 const needOf = (kind: ProposalKind, equity: Cents, paybackWeeks: number): Cents => leastGain(equity, paybackWeeks) * (kind === "quarter" ? QUARTER.share : kind === "city" ? 0 : 1);
 /** Weeks a plan you turned down stays away. */
@@ -210,16 +212,21 @@ function dropCrowded(state: GameState, say: (t: string, tone: NewsItem["tone"]) 
 }
 
 /** Opportunities the advisor can see this week, across the group, with their real numbers. */
-function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: ProposalKind; key: string; trueWeekly: Cents; upfront: Cents; scale: Cents; /** Places of yours of the same kind in that district. */ near?: number; p: Omit<Proposal, "id" | "week" | "confidence" | "estWeeklyProfit" | "estPaybackWeeks" | "upfront"> }[] {
-  const out: ReturnType<typeof scout> = [], big = equity >= TOGETHER_FROM;
-  const taken = new Set([...state.proposals.flatMap(targetsOf), ...refused(state)]);
+function scout(state: GameState, go: GrowthOfficer, equity: Cents, /** Only what is in this quarter: you asked for it. */ only?: string): { kind: ProposalKind; key: string; trueWeekly: Cents; upfront: Cents; scale: Cents; /** Places of yours of the same kind in that district. */ near?: number; p: Omit<Proposal, "id" | "week" | "confidence" | "estWeeklyProfit" | "estPaybackWeeks" | "upfront"> }[] {
+  const out: ReturnType<typeof scout> = [], big = equity >= TOGETHER_FROM || !!only;
+  const taken = new Set([...state.proposals.flatMap(targetsOf), ...(only ? [] : refused(state))]);
   const cafeScale = (city: CityId) => cents(300 * (CITIES[city].cappuccinoPrice / 4));
   const main = state.mainCompanyId;
+  const last = go.last ?? {}, rests = (k: ProposalKind) => state.week - (last[k] ?? -Infinity) < (k === "quarter" ? QUARTER.rest : TOGETHER_REST);
+  // A large group only looks where a plan can come from this week: a year of a café is a lot of work to think through.
+  const pick = Rng.fromSeed(state.seed, `units:${go.id}:${state.week}`), room = only ? [only] : big && !rests("quarter") ? emptyQuarters(state).filter((q) => !taken.has(`quarter:${q.id}`)).map((q) => ({ id: q.id, at: q.share + pick.next() * 0.25 })).sort((a, b) => a.at - b.at).slice(0, QUARTER.look).map((q) => q.id) : [];
+  const some = new Set(!big || only ? [] : state.listings.length <= LOOK_MOST ? state.listings.map((l) => l.id) : (() => { const all = state.listings.map((l) => l.id); return Array.from({ length: LOOK_MOST }, () => all.splice(pick.int(0, all.length - 1), 1)[0]!); })());
+  const looks = (l: Listing, kind: "cafe" | "restaurant") => !big || room.includes(l.districtId) || (!only && !rests(kind) && some.has(l.id));
   // One plan at a time for a district: two of a kind there would take each other's guests.
   const planned = new Set(state.proposals.flatMap((p) => (p.kind === "quarter" ? [`cafe:${p.districtId}`, `restaurant:${p.districtId}`] : [p.listingId, ...(p.places ?? []).map((x) => x.listingId)].map((id) => `${p.kind ?? "cafe"}:${state.listings.find((l) => l.id === id)?.districtId}`))));
   // Cafés in your cities.
   for (const l of state.listings) {
-    if (!state.cities.includes(l.city) || taken.has(l.id) || l.weeksLeft < 1 || planned.has(`cafe:${l.districtId}`)) continue;
+    if (!state.cities.includes(l.city) || taken.has(l.id) || l.weeksLeft < 1 || planned.has(`cafe:${l.districtId}`) || !looks(l, "cafe")) continue;
     const fitout = proposalFitout(state, l, go.tier);
     const f = forecastShop(state, l, fitout, 52);
     const d = state.districts[l.districtId];
@@ -228,13 +235,13 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
         note: `${l.address}, ${d?.name ?? ""} · ${l.sizeM2} m²${l.prime ? " · prime corner" : ""}` } });
   }
   // Better machines, a finer finish or more seats for cafés you already have.
-  const up = upgradePlan(state, go, taken, big);
+  const up = only ? null : upgradePlan(state, go, taken, big);
   if (up) out.push(up);
   // A new city: the best café unit there, plus the entry costs. Two unexplored cities a week.
   // Only once the home market is proven (three cafés), and one city plan on the table at a time.
   const ownCafes = Object.values(state.shops).filter((x) => x.ownerId === main).length;
   const cityOpen = state.proposals.some((p) => p.kind === "city");
-  const fresh = ownCafes < 3 || cityOpen ? [] : (Object.keys(CITIES) as CityId[]).filter((c) => !state.cities.includes(c) && !taken.has(`city:${c}`));
+  const fresh = only || ownCafes < 3 || cityOpen ? [] : (Object.keys(CITIES) as CityId[]).filter((c) => !state.cities.includes(c) && !taken.has(`city:${c}`));
   const look = Rng.fromSeed(state.seed, `scout-city:${go.id}:${state.week}`);
   for (let n = 0; n < 2 && fresh.length; n++) {
     const city = fresh.splice(look.int(0, fresh.length - 1), 1)[0]!;
@@ -257,7 +264,7 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
   if (dining) {
     const special = Rng.fromSeed(state.seed, `fine:${go.id}:${state.week}`).chance(FINE_WEEKS);
     for (const l of state.listings) {
-      if (!state.cities.includes(l.city) || taken.has(l.id) || l.sizeM2 < RESTAURANT_MIN_M2 || l.weeksLeft < 1 || planned.has(`restaurant:${l.districtId}`)) continue;
+      if (!state.cities.includes(l.city) || taken.has(l.id) || l.sizeM2 < RESTAURANT_MIN_M2 || l.weeksLeft < 1 || planned.has(`restaurant:${l.districtId}`) || !looks(l, "restaurant")) continue;
       for (const concept of ["bistro", "brasserie", "fine"] as Concept[]) {
         if (concept === "fine" && (!special || fineThere(state, l.districtId))) continue;
         const seats = Math.round(maxRestaurantSeats(l.sizeM2, concept) * 0.9);
@@ -273,7 +280,7 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
   const prop = propertyCo(state);
   if (prop) {
     for (const l of state.property!.listings) {
-      if (taken.has(l.id) || l.pack) continue;
+      if (taken.has(l.id) || l.pack || (only && l.districtId !== only)) continue;
       const f = listingForecast(state, l);
       out.push({ kind: "building", key: l.id, trueWeekly: Math.round(f.noiYear / 52), upfront: f.upfront, scale: Math.max(Math.abs(Math.round(f.noiYear / 52)), Math.round(f.upfront * 0.0006)),
         p: { kind: "building", listingId: "", buildingListingId: l.id, city: l.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: prop.id,
@@ -282,7 +289,7 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
   }
   // Chains whose owners want to sell, if you run a store company.
   const storesCo = storeCo(state);
-  if (storesCo) for (const c of chains(state)) {
+  if (storesCo && !only) for (const c of chains(state)) {
     if (c.since !== undefined || c.eager === undefined || c.eager - state.week < 3 || !state.cities.includes(c.city) || taken.has(c.id) || contestedBy(state, c.id)) continue;
     const f = chainForecast(state, c), upfront = f.total + f.fix;
     out.push({ kind: "chain", key: c.id, trueWeekly: f.later, upfront, scale: Math.max(Math.abs(f.later), Math.round(upfront * 0.0006)),
@@ -293,13 +300,13 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
   const hotelsCo = hotelCo(state);
   if (hotelsCo) {
     // Hotels that already run: what one earns once your people run it.
-    for (const l of (state.brokers?.hotels ?? []).filter((x) => !x.pack && !taken.has(x.id) && !contestedBy(state, x.id))) {
+    for (const l of (state.brokers?.hotels ?? []).filter((x) => !x.pack && !taken.has(x.id) && (!only || x.districtId === only) && !contestedBy(state, x.id))) {
       const f = hotelListingForecast(state, l), upfront = f.total + f.fix, weekly = f.later.profitWeek;
       out.push({ kind: "hotel", key: l.id, trueWeekly: weekly, upfront, scale: Math.max(Math.abs(weekly), Math.round(upfront * 0.0006)),
         p: { kind: "hotel", listingId: "", hotelListingId: l.id, city: l.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: hotelsCo.id,
           title: `Buy ${l.name}`, estVisitsPerDay: 0, note: `A running ${STARS[l.stars].label} hotel with ${l.rooms} rooms at ${l.address}, ${state.districts[l.districtId]?.name ?? ""}${f.lacks.length ? `; it still needs a ${f.lacks.map((x) => FACILITIES[x].label.toLowerCase()).join(" and a ")}` : ""}` } });
     }
-    const plots = state.landPlots.filter((x) => isHotelLand(x) && state.cities.includes(x.city) && !taken.has(x.id)), pick = Rng.fromSeed(state.seed, `hotel-plots:${go.id}:${state.week}`);
+    const plots = only ? [] : state.landPlots.filter((x) => isHotelLand(x) && state.cities.includes(x.city) && !taken.has(x.id)), pick = Rng.fromSeed(state.seed, `hotel-plots:${go.id}:${state.week}`);
     for (const plot of plots.length <= 6 ? plots : Array.from({ length: 6 }, () => plots.splice(pick.int(0, plots.length - 1), 1)[0]!)) {
       const tax = Math.round(plot.price * HOTEL_TRANSFER_TAX);
       const { d: design, f } = ([3, 4, 5] as HotelStars[]).map((x) => bestHotel(state, { city: plot.city, districtId: plot.districtId, landM2: plot.sizeM2, landCost: plot.price + tax }, x, growthReach(state) - plot.price - tax)).reduce((a, x) => (x.f.paybackYears < a.f.paybackYears ? x : a));
@@ -309,8 +316,8 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents): { kind: Prop
           title: `${STARS[design.stars].label} hotel · ${plot.address}`, estVisitsPerDay: 0, note: `${f.rooms} rooms on ${plot.sizeM2.toLocaleString("en-US")} m² at ${plot.address}, ${state.districts[plot.districtId]?.name ?? ""}; ready in about ${f.weeks} weeks` } });
     }
   }
-  const last = go.last ?? {}, rests = (k: ProposalKind) => state.week - (last[k] ?? -Infinity) < (k === "quarter" ? QUARTER.rest : TOGETHER_REST);
-  return big ? [...together(state, out, equity), ...quarters(state, out, equity, taken)].filter((c) => !(c.p.places || c.p.upgrades) || !rests(c.kind)) : out;
+  if (only) return quarters(state, out, equity, room, true);
+  return big ? [...together(state, out, equity), ...quarters(state, out, equity, room)].filter((c) => !(c.p.places || c.p.upgrades) || !rests(c.kind)) : out;
 }
 
 /** For a large group: the best cafés, restaurants or hotels of the week in one plan. New places each get a neighbourhood of their own. */
@@ -337,28 +344,28 @@ function together(state: GameState, all: ReturnType<typeof scout>, equity: Cents
   return out;
 }
 
-/** Yours in a quarter, whatever it is. */
-const placesIn = (state: GameState, districtId: string): number => [state.shops, state.restaurants ?? {}, state.hotels ?? {}, state.buildings ?? {}].reduce((a, l) => a + Object.values(l as Record<string, { districtId: string; status: string }>).filter((x) => x.districtId === districtId && x.status !== "closed" && x.status !== "sold").length, 0);
-/** The quarters at the edge of your cities, each as one plan: the best of every kind that earns itself back. */
-function quarters(state: GameState, all: ReturnType<typeof scout>, equity: Cents, taken: Set<string>): ReturnType<typeof scout> {
+/** The quarters with the most room, each as one plan: the best of every kind that earns itself back. */
+function quarters(state: GameState, all: ReturnType<typeof scout>, equity: Cents, room: string[], /** You asked for it yourself: it may take longer to earn itself back, and be small. */ asked = false): ReturnType<typeof scout> {
   type Found = (typeof all)[number];
-  const out: Found[] = [], reach = growthReach(state), floor = leastGain(equity) * QUARTER.share;
+  const out: Found[] = [], reach = growthReach(state), floor = asked ? 1 : leastGain(equity) * QUARTER.share, late = asked ? QUARTER.asked : 1;
   const placeOf = (c: Found) => c.p.listingId || c.p.hotelListingId || c.p.buildingListingId || "";
-  const spot = new Map<string, { districtId: string; address: string }>([...state.listings, ...(state.brokers?.hotels ?? []), ...(state.property?.listings ?? [])].map((x) => [x.id, x]));
-  for (const city of state.cities) {
-    const id = `${city}:suburb`, d = state.districts[id];
-    if (!d || taken.has(`quarter:${id}`) || placesIn(state, id) >= QUARTER.full) continue;
-    const here = all.filter((c) => c.trueWeekly > 0 && !c.p.places && !c.p.plotId && spot.get(placeOf(c))?.districtId === id && c.upfront / c.trueWeekly <= (c.kind === "building" ? QUARTER.building : HURDLE_WEEKS[c.kind]));
+  const spot = new Map<string, { districtId: string; city: CityId; lot?: string; address: string }>([...state.listings, ...(state.brokers?.hotels ?? []), ...(state.property?.listings ?? [])].map((x) => [x.id, x]));
+  for (const id of room) {
+    const d = state.districts[id]!, city = d.city, free = fullAt(d) - placesIn(state, id);
+    const here = all.filter((c) => c.trueWeekly > 0 && !c.p.places && !c.p.plotId && spot.get(placeOf(c))?.districtId === id && c.upfront / c.trueWeekly <= (c.kind === "building" ? QUARTER.building : c.kind === "cafe" || c.kind === "restaurant" ? QUARTER.eat : HURDLE_WEEKS[c.kind]) * late);
     const best = (kind: ProposalKind, n: number, not: Found[] = []) => here.filter((c) => c.kind === kind && !not.some((x) => placeOf(x) === placeOf(c))).sort((a, b) => worthOf(kind, b.trueWeekly, b.upfront) - worthOf(kind, a.trueWeekly, a.upfront)).slice(0, n);
-    const dining = best("restaurant", 1), pick = [...best("cafe", 1, dining), ...dining, ...best("hotel", QUARTER.hotels), ...best("building", 1)];
+    // Two of a kind stand well apart, and one unit is for one of them.
+    const apart = (kind: ProposalKind, n: number, not: Found[] = []) => best(kind, Infinity, not).reduce<Found[]>((a, c) => (a.length < n && !a.some((x) => placeOf(x) === placeOf(c) || closeness(spot.get(placeOf(x))!, spot.get(placeOf(c))!) > QUARTER.near) ? [...a, c] : a), []);
+    const dining = apart("restaurant", QUARTER.restaurants), pick = [...best("hotel", QUARTER.hotels), ...dining, ...apart("cafe", QUARTER.cafes, dining), ...best("building", 1)].slice(0, Math.max(0, free));
     while (pick.length && pick.reduce((a, c) => a + c.upfront, 0) > reach) pick.splice(pick.reduce((m, c, i) => (c.upfront > pick[m]!.upfront ? i : m), 0), 1);
-    const cost = pick.reduce((a, c) => a + c.upfront, 0), weekly = pick.reduce((a, c) => a + c.trueWeekly, 0);
-    if (pick.length < QUARTER.least || weekly < floor || cost / weekly > HURDLE_WEEKS.quarter) continue;
-    const n = (k: ProposalKind) => pick.filter((c) => c.kind === k).length, words = [n("cafe") && "a café", n("restaurant") && "a restaurant", n("hotel") && (n("hotel") > 1 ? `${n("hotel")} hotels` : "a hotel"), n("building") && "a building"].filter(Boolean) as string[], first = pick[0]!.p;
+    const cost = pick.reduce((a, c) => a + c.upfront, 0), lost = (c: Found) => pick.reduce((a, x) => a + (x !== c && x.kind === c.kind && (c.kind === "cafe" || c.kind === "restaurant") ? QUARTER.takes * closeness(spot.get(placeOf(x))!, spot.get(placeOf(c))!) : 0), 0);
+    const share = new Map(pick.map((c) => [c, Math.round(c.trueWeekly * Math.max(0, 1 - lost(c)))])), weekly = pick.reduce((a, c) => a + share.get(c)!, 0);
+    if (pick.length < (asked ? 1 : QUARTER.least) || weekly < floor || cost / weekly > HURDLE_WEEKS.quarter * late) continue;
+    const n = (k: ProposalKind) => pick.filter((c) => c.kind === k).length, words = [n("cafe") && (n("cafe") > 1 ? `${n("cafe")} cafés` : "a café"), n("restaurant") && (n("restaurant") > 1 ? `${n("restaurant")} restaurants` : "a restaurant"), n("hotel") && (n("hotel") > 1 ? `${n("hotel")} hotels` : "a hotel"), n("building") && "a building"].filter(Boolean) as string[], first = pick[0]!.p;
     out.push({ kind: "quarter", key: `quarter:${id}:${pick.map(placeOf).join()}`, trueWeekly: weekly, upfront: cost, scale: weekly,
-      p: { kind: "quarter", listingId: "", districtId: id, city, fitout: first.fitout, payerId: state.mainCompanyId, title: `Into ${d.name}`, estVisitsPerDay: 0,
-        note: `${words.slice(0, -1).join(", ")} and ${words.at(-1)} in the new quarter of ${CITIES[city].name}`.replace(/^./, (x) => x.toUpperCase()),
-        places: pick.map((c) => ({ listingId: placeOf(c), address: c.kind === "hotel" ? (c.p.title ?? "").replace(/^Buy /, "") : spot.get(placeOf(c))!.address, city, upfront: c.upfront, weekly: c.trueWeekly, ...(c.kind === "hotel" ? { hotel: true as const } : c.kind === "building" ? { building: true as const } : c.kind === "cafe" ? { fitout: c.p.fitout } : { restaurant: c.p.restaurant }) })) } });
+      p: { kind: "quarter", listingId: "", districtId: id, city, fitout: first.fitout, payerId: state.mainCompanyId, title: `${placesIn(state, id) < QUARTER.least ? "Into" : "More in"} ${d.name}`, estVisitsPerDay: 0,
+        note: `${words.length > 1 ? `${words.slice(0, -1).join(", ")} and ` : ""}${words.at(-1)} in a quarter of ${CITIES[city].name} with a lot of room`.replace(/^./, (x) => x.toUpperCase()),
+        places: pick.map((c) => ({ listingId: placeOf(c), address: c.kind === "hotel" ? (c.p.title ?? "").replace(/^Buy /, "") : spot.get(placeOf(c))!.address, city, upfront: c.upfront, weekly: share.get(c)!, ...(c.kind === "hotel" ? { hotel: true as const } : c.kind === "building" ? { building: true as const } : c.kind === "cafe" ? { fitout: c.p.fitout } : { restaurant: c.p.restaurant }) })) } });
   }
   return out;
 }
@@ -446,7 +453,7 @@ export function pruneProposals(state: GameState): void {
   state.proposals = state.proposals.filter((p) => {
     switch (p.kind ?? "cafe") {
       case "cafe": case "restaurant": return p.places ? p.places.length > 1 : state.listings.some((l) => l.id === p.listingId);
-      case "quarter": return (p.places?.length ?? 0) > 1;
+      case "quarter": return !!p.places?.length;
       case "upgrade": return !!p.upgrades?.length;
       case "city": return !state.cities.includes(p.city);
       case "building": return !!state.property?.listings.some((l) => l.id === p.buildingListingId);
@@ -455,6 +462,23 @@ export function pruneProposals(state: GameState): void {
       case "found": return p.sector === "dining" ? !state.dining : p.sector === "property" ? !state.property : p.sector === "hotels" ? !state.hotelGroup : p.sector === "stores" ? !state.storeGroup : p.sector === "sports" ? !state.sportGroup : p.sector === "air" ? !state.air : p.sector === "energy" ? !state.energy : p.sector === "industry" ? !state.industry : !state.ai;
     }
   });
+}
+
+/** With an order to fill the quarters: one of so many of the emptiest, so that no city waits for the others. */
+const FILL_PICK = 10;
+/** You point at a quarter, and the officer works out at once what fits there. */
+export function askQuarter(state: GameState, districtId: string): string | null {
+  const go = state.growthOfficer, d = state.districts[districtId];
+  if (!go) return "Hire a growth advisor first.";
+  if (!d || !state.cities.includes(d.city)) return "You are not in this city yet.";
+  if (state.proposals.some((p) => p.kind === "quarter" && p.districtId === districtId)) return `There is a plan for ${d.name} already.`;
+  if (state.proposals.length >= MAX_OPEN_PROPOSALS) return "The table is full. Say yes or no to another plan first.";
+  // First a walk past every door: owners who never put up a sign.
+  fillSpare(state, d.city, Rng.fromSeed(state.seed, `asked:${districtId}:${state.week}`), 1, districtId);
+  const c = scout(state, go, valuation(state).equity, districtId)[0], est = c ? Math.round(c.trueWeekly + estimateBias(state, go.id, c.key, GROWTH_TIERS[go.tier].error, 0) * c.scale) : 0;
+  if (!c || est <= 0) return `Nothing to rent or buy in ${d.name} pays off now. New places come up every week.`;
+  state.proposals.push({ ...c.p, id: `prop${state.nextId++}`, week: state.week, confidence: go.tier === "partner" ? "high" : go.tier === "senior" ? "medium" : "low", upfront: c.upfront, estWeeklyProfit: est, estPaybackWeeks: Math.ceil(c.upfront / est) + 2 });
+  return null;
 }
 
 /** How many plans this week: nothing, one, two or three. */
@@ -478,6 +502,10 @@ export function tickGrowth(state: GameState, say: (t: string, tone: NewsItem["to
   dropCrowded(state, say);
   dropWeak(state);
   if (!go || state.week < go.nextProposalWeek) return;
+  if (go.fill && state.proposals.length < MAX_OPEN_PROPOSALS && !state.proposals.some((p) => p.kind === "quarter")) {
+    const no = refused(state), next = emptyQuarters(state).filter((q) => !no.includes(`quarter:${q.id}`)).slice(0, FILL_PICK);
+    if (next.length && !askQuarter(state, Rng.fromSeed(state.seed, `fill:${state.week}`).pick(next).id)) { (go.last ??= {}).quarter = state.week; go.quiet = 0; }
+  }
   let want = Math.min(plansThisWeek(state, go), MAX_OPEN_PROPOSALS - state.proposals.length);
   if (want <= 0) { go.quiet = (go.quiet ?? 0) + 1; return; }
   const def = GROWTH_TIERS[go.tier];

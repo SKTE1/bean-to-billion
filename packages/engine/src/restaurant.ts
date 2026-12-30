@@ -9,6 +9,7 @@ import { SEGMENT_IDS } from "./data/segments";
 import { passersPerDay, seasonFactor } from "./shop";
 import { crowdMix } from "./monuments";
 import { economyDemand } from "./economy";
+import { nearOf, type Placed } from "./lots";
 import { energyGuests } from "./energydata";
 import { trailing } from "./credit";
 import { debtOf } from "./ownership";
@@ -145,12 +146,12 @@ const LUNCH_RATE = 0.05;
 const DINNER_RATE = 0.045;
 /** How many comparable restaurants a district's diners weigh you against. */
 const RIVALS = 8;
-/** Your own restaurants in the same district fish in the same pond: one of the same kind counts fully, another kind for half. */
-export const ownNearby = (s: GameState, r: Pick<Restaurant, "id" | "districtId" | "concept">): number =>
+/** Your own restaurants in the same district fish in the same pond: one of the same kind counts fully, another kind for half, and one far away for less. */
+export const ownNearby = (s: GameState, r: Placed & Pick<Restaurant, "concept">): number =>
   nearIn(Object.values(s.restaurants ?? {}).filter((x) => x.status === "open" && x.districtId === r.districtId), r);
 /** The same count for any list of restaurants of one district. */
-export const nearIn = (street: Pick<Restaurant, "id" | "concept">[], r: Pick<Restaurant, "id" | "concept">): number =>
-  street.reduce((a, x) => a + (x.id === r.id ? 0 : x.concept === r.concept ? 1 : 0.5), 0);
+export const nearIn = (street: (Placed & Pick<Restaurant, "concept">)[], r: Placed & Pick<Restaurant, "concept">): number =>
+  nearOf(street, r, (x) => (x.concept === r.concept ? 1 : 0.5));
 const HOURS = { lunch: 4, dinner: 5, prep: 3 };
 const STAFF_WEEK_HOURS = 40;
 const DEPRECIATION_WEEKS = 520;

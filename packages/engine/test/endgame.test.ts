@@ -73,8 +73,10 @@ describe("small things", () => {
 });
 
 describe("playing on", () => {
-  it("is there after a year", () => {
-    const s = rich(); expect(canPlayOn(s)).toBe(false); s.week = 60; expect(canPlayOn(s)).toBe(true); s.gameOver = true as never; expect(canPlayOn(s)).toBe(false);
+  it("is there from a hundred billion on, and stays when the group gets poorer", () => {
+    const s = rich(); expect(canPlayOn(s)).toBe(true); expect(canPlayOn(rich(50_000_000_000_00))).toBe(false);
+    const poor = rich(50_000_000_000_00); poor.tips = { playon: 1 }; expect(canPlayOn(poor)).toBe(true);
+    s.gameOver = true as never; expect(canPlayOn(s)).toBe(false);
   });
   it("goes on through quiet weeks, and stops for what is big", () => {
     const s = rich(); s.proposals = []; const known = knownNow(s);

@@ -16,6 +16,7 @@ import { runDailyStock } from "./duties";
 import { beanCostPerG, ownRoastQuality } from "./roastery";
 import { rivalWeight } from "./rivals";
 import { economyDemand } from "./economy";
+import { nearOf } from "./lots";
 import { energyGuests } from "./energydata";
 import { crowdMix, sightsFactor } from "./monuments";
 import { lookDemand } from "./looks";
@@ -132,12 +133,16 @@ export function segmentUtility(shop: Shop, q: ShopQualities, d: DistrictState, s
   return 1.4 * Math.tanh(raw / 2.2);
 }
 
+/** Your other open cafés in the quarter; one far away counts for less. */
+export const cafesNear = (state: Pick<GameState, "shops">, shop: Pick<Shop, "id" | "city" | "districtId" | "lot">): number =>
+  nearOf(Object.values(state.shops).filter((o) => o.districtId === shop.districtId && o.status === "open"), shop);
+
 /** What a bit more coffee quality brings this café in a week: more people choose it over the others in the street. */
 export function tasteLift(state: GameState, shop: Shop, bonus: number): Cents {
   const last = shop.history.at(-1), d = state.districts[shop.districtId];
   if (!last || !d) return 0;
   const now = shopQualities(shop, state), plain = now.quality - ownRoastQuality(state);
-  const near = Object.values(state.shops).filter((o) => o.id !== shop.id && o.districtId === shop.districtId && o.status === "open").length;
+  const near = cafesNear(state, shop);
   const mix = DISTRICT_TEMPLATES[d.kind].segmentMix;
   const guests = (quality: number) => SEGMENT_IDS.reduce((a, s) => {
     const eu = Math.exp(segmentUtility(shop, { ...now, quality }, d, s));
@@ -188,7 +193,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   // ── Demand ──
   const q = shopQualities(shop, state);
   const demandMod = modProduct(state, shop, "demand");
-  const ownNeighbours = Object.values(state.shops).filter((o) => o.id !== shop.id && o.districtId === shop.districtId && o.status === "open").length;
+  const ownNeighbours = cafesNear(state, shop);
   const noise = Math.max(0.8, rng.normal(1, 0.05));
   const hoursCoverage = Math.pow(Math.min(1, shop.hoursPerDay / 12), 0.6);
   const passers = passersPerDay(state, shop);

@@ -3,6 +3,7 @@ import { Rng } from "./rng";
 import { emptyLedger, post } from "./ledger";
 import { depositFor } from "./game";
 import { simulateShopWeek, stockValue } from "./shop";
+import { nearOf } from "./lots";
 import { diningCo, nearIn, ordinaryProfit, restaurants, type Restaurant } from "./restaurant";
 import type { Entity, GameState, NewsItem, Shop } from "./types";
 
@@ -74,16 +75,16 @@ export function tooMany(s: GameState): TidyPlace[] {
 
   // Cafés: what they earned the last half year, and more of it with fewer of yours around.
   const main = s.entities[s.mainCompanyId]!, late = { ...s, week: s.week + 54 };
-  const week = once<Shop>((x, near) => {
-    const others = Object.values(s.shops).filter((o) => o.id !== x.id && o.districtId === x.districtId && o.status === "open").slice(0, near);
+  const weekKnown = new Map<string, Cents>(), week = (x: Shop, all: Shop[]): Cents => { const k = `${x.id}:${nearOf(all, x)}`, v = weekKnown.get(k) ?? oneWeek(x, all); weekKnown.set(k, v); return v; };
+  const oneWeek = (x: Shop, all: Shop[]): Cents => {
     const e: Entity = { ...main, id: "tidy", ledger: emptyLedger(), quarterPnl: {}, loans: [], creditLine: null };
-    const world = { ...late, shops: Object.fromEntries([x, ...others].map((o) => [o.id, o])) };
+    const world = { ...late, shops: Object.fromEntries(all.map((o) => [o.id, o])) };
     return simulateShopWeek(world, { ...structuredClone(x), ownerId: "tidy" }, e, Rng.fromSeed(1, `tidy:${x.id}`)).kpis.profit;
-  });
+  };
   const past = (x: Shop) => { const h = x.history.slice(-26); return Math.round(h.reduce((a, k) => a + k.profit, 0) / Math.max(1, h.length)); };
   for (const street of byStreet(Object.values(s.shops).filter((x) => x.status === "open" && x.ownerId === s.mainCompanyId))) {
     out.push(...worst("cafe", street, (x) => !home.has(x.id) && x.history.length >= 26,
-      (x, all) => past(x) + week(x, all.length - 1) - week(x, street.length - 1), (x) => x.capex - x.depreciated + depositFor(x.rentPerWeek)));
+      (x, all) => past(x) + week(x, all) - week(x, street), (x) => x.capex - x.depreciated + depositFor(x.rentPerWeek)));
   }
   return out.sort((a, b) => b.takes - b.own - (a.takes - a.own));
 }

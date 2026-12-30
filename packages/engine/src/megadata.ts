@@ -103,8 +103,18 @@ export const FLIGHT = { small: { cost: 85e6, lost: 260e6, risk: 0.13 }, big: { c
 /** Money the company must be worth before anybody listens. */
 export const MEGA_MIN_VALUE = 10e9;
 
+/** Asked thousands of times a week, and it only changes when something opens. */
+const guestsKnown = new WeakMap<object, { at: string; x: Partial<Record<CityId, number>> }>();
 /** More visitors in the cities that got something nobody else has. 1 = as always. */
 export function megaGuests(s: Pick<GameState, "mega">, city: CityId): number {
+  const all = s.mega?.projects;
+  if (!all?.length) return 1;
+  let at = ""; for (const p of all) { at += `${p.kind}${p.city}${p.fare ?? ""}${p.style ?? ""}`; for (const q of p.parts) at += q.opened === undefined ? "-" : "+"; }
+  let known = guestsKnown.get(all);
+  if (known?.at !== at) guestsKnown.set(all, (known = { at, x: {} }));
+  return (known.x[city] ??= countGuests(s, city));
+}
+function countGuests(s: Pick<GameState, "mega">, city: CityId): number {
   let x = 1;
   for (const p of s.mega?.projects ?? []) {
     const open = p.parts.filter((q) => q.opened !== undefined).map((q) => q.id);

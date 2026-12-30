@@ -53,7 +53,7 @@ import { resolveEventNow, resolvePendingEvents, rollEvents } from "./events";
 import { newEconomy, tickEconomy } from "./economy";
 import { newCredit, testCovenant, updateCredit } from "./credit";
 import { startTidy, tickTidy, tidyUp } from "./tidy";
-import { dropTooBig, dropWeak, hireGrowthOfficer, refusePlan, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
+import { askQuarter, dropTooBig, dropWeak, hireGrowthOfficer, refusePlan, payGrowthOfficer, pruneProposals, tickGrowth } from "./growth";
 import { groupMoney, overspent, raiseAbout, settleGroup, withGroupMoney } from "./groupCash";
 import { answerPoach, tickPoaching } from "./talent";
 import { tickGoals, tickParty } from "./goals";
@@ -956,6 +956,8 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       return;
     }
     case "dismissProposal": { refusePlan(state, d.proposalId); return; }
+    case "askQuarter": { const no = askQuarter(state, d.districtId); if (no) warn(no); return; }
+    case "fillQuarters": { const go = state.growthOfficer; if (!go) return warn("Hire a growth advisor first."); if (d.on) go.fill = true; else delete go.fill; return; }
     case "answerPoach": {
       const o = state.poachOffers.find((x) => x.id === d.offerId);
       const err = answerPoach(state, d.offerId, d.match);

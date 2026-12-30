@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { groupMoney } from "@b2b/engine";
+import { useMemo, useState } from "react";
+import { MANY_PLACES, emptyQuarters, groupMoney } from "@b2b/engine";
 import { CITIES, CONCEPTS, DECOR, hard, GROWTH_TIERS, MACHINES, MAX_OPEN_PROPOSALS, plansAMonth, changesOf, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { Art } from "../ui/Art";
@@ -7,6 +7,7 @@ import { Icon, IconTile, type Tone } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { usd0 } from "../lib/format";
 import { planMoney } from "../lib/group";
+import { Toggle } from "../components/ShopCards";
 import { TidyCard } from "./office/TidyCard";
 import { brief, KV, Locked, Look, payback, plural, Section, signedShort, Sure, weeks } from "./office/parts";
 
@@ -32,13 +33,35 @@ export function GrowthDept() {
 
       <TidyCard />
       {go && <Section title="Plans on the table" note={plans.length ? plural(plans.length, "plan") : undefined} i={1}>
-        {plans.map((p) => <Plan key={p.id} p={p} />)}
+        {plans.map((p) => <div key={p.id} id={`plan-${p.id}`}><Plan p={p} /></div>)}
         {plans.length === 0 && <div className="wr-card"><div className="empty"><Icon name="map" size={36} /><b>Out scouting</b>{go.name.split(" ")[0]} walks the streets of your cities. A plan lands here and on your desk.</div></div>}
       </Section>}
 
+      {go && <Room />}
       <Advisors />
       {go && <button className="mini of-alone" onClick={() => { if (confirm(`Let ${go.name} go?`)) act({ type: "fireGrowthOfficer" }); }}>Let {go.name.split(" ")[0]} go</button>}
     </section>
+  );
+}
+
+/** Quarters shown at first. */
+const EMPTIEST = 4;
+/** Quarters where you have few places yet, and a plan for one of them when you ask. */
+function Room() {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [all, setAll] = useState(false), many = Object.keys(game.shops).length + Object.keys(game.restaurants ?? {}).length >= MANY_PLACES;
+  const list = useMemo(() => (many ? emptyQuarters(game) : []), [game, many]), small = game.small?.limit;
+  if (!list.length) return null;
+  const see = (id: string) => document.getElementById(`plan-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return (
+    <Section title="Room for more" note={plural(list.length, "quarter")} i={2}>
+      <div className="wr-card of-room">
+        <div className="of-room-order"><span><b>Fill them for me</b><small>{small ? `Every week a plan for one quarter. What costs less than ${brief(small)} is done without you.` : "Every week a plan for one quarter comes to your desk."}</small></span><Toggle on={!!game.growthOfficer!.fill} onChange={(on) => act({ type: "fillQuarters", on })} /></div>
+        {(all ? list : list.slice(0, EMPTIEST)).map((q) => { const p = game.proposals.find((x) => x.kind === "quarter" && x.districtId === q.id); return (
+          <div key={q.id} className="of-room-row"><span><b>{q.name}</b><small>{CITIES[q.city].name}, {q.have ? plural(q.have, "place") : "nothing yet"}</small><i><u style={{ width: `${Math.max(3, q.share * 100)}%` }} /></i></span>
+            {p ? <button className="mini dark" onClick={() => see(p.id)}>See plan</button> : <button className="mini" onClick={() => { if (act({ type: "askQuarter", districtId: q.id })) { const made = useApp.getState().game!.proposals.at(-1)!; setTimeout(() => see(made.id), 60); } }}>Ask for a plan</button>}</div>); })}
+        {list.length > EMPTIEST && <button className="mini" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${list.length}`}</button>}
+      </div>
+    </Section>
   );
 }
 
@@ -61,7 +84,7 @@ function Advisors() {
 
 /** Rows of a long plan shown at first. */
 const FEW = 4;
-const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], upgrade: ["hammer", "accent", "Better cafés"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], chain: ["cart", "rose", "Chain of stores"], hotel: ["hotel", "violet", "Hotel"], quarter: ["homes", "green", "A new quarter"], found: ["🚀", "green", "New company"] };
+const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], upgrade: ["hammer", "accent", "Better cafés"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], chain: ["cart", "rose", "Chain of stores"], hotel: ["hotel", "violet", "Hotel"], quarter: ["homes", "green", "A whole quarter"], found: ["🚀", "green", "New company"] };
 
 /** What a place in a plan for a whole quarter is. */
 const PART = { cafe: "Café", restaurant: "Restaurant", hotel: "Hotel for sale", building: "Building for sale" } as const;

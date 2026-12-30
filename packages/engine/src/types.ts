@@ -304,6 +304,8 @@ export interface GrowthOfficer {
   last?: Partial<Record<ProposalKind, number>>;
   /** What you said no to, and when: it does not come back for a year. */
   refused?: Record<string, number>;
+  /** Your order: every week a plan for one of the emptiest quarters, until they are full. */
+  fill?: boolean;
   /** Upgrades for cafés found so far, kept until together they are worth your time (large groups). */
   notes?: import("./refit").ShopUpgrade[];
 }
@@ -823,6 +825,8 @@ export interface GameState {
   /** Which parts of the game show already, and the ones that appeared just now; see unlock.ts. */
   parts?: import("./unlockdata").OpenParts;
   partsNew?: import("./unlockdata").PartId[];
+  /** Features you were told about, and when; see tips.ts. */
+  tips?: import("./tips").TipsSeen;
   /** How you look; see avatar.ts. */
   avatar?: import("./avatar").Avatar;
   /** The trophy room, and a page for every year. */
@@ -898,6 +902,8 @@ export type Decision =
   | { type: "tidyUp"; close: string[] }
   | { type: "approveProposal"; proposalId: string }
   | { type: "dismissProposal"; proposalId: string }
+  | { type: "askQuarter"; districtId: string }
+  | { type: "fillQuarters"; on: boolean }
   | { type: "answerPoach"; offerId: string; match: boolean }
   | { type: "resolveEvent"; eventId: string; choice: number }
   | { type: "drawCredit"; amount: Cents }

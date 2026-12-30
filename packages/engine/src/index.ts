@@ -119,6 +119,7 @@ export * from "./banking";
 export * from "./digest";
 export * from "./features";
 export * from "./unlock";
+export * from "./tips";
 export * from "./unlockdata";
 export * from "./buildPay";
 export { HOME_WEEKS, homeArea, homeIn, loanArea, owedIn, ownedIn, type Owned } from "./owned";

@@ -68,7 +68,7 @@ describe("lots on the city plan", () => {
     }
   });
   it("looks for a new spot for offers once in a running game, and never moves what you own", () => {
-    const { state: r } = play(3), mine = structuredClone(Object.values(r.shops)[0]!); expect(r.spread).toBe(1);
+    const { state: r } = play(3), mine = structuredClone(Object.values(r.shops)[0]!); expect(r.spread).toBe(2);
     // An older game: everything on offer in one corner.
     delete r.spread; const lots = planFor("lisbon").lots.filter((l) => l.play && !l.site && onMap(planFor("lisbon"), l) && l.id !== mine.lot); r.listings.forEach((x, i) => { x.lot = lots[i]!.id; });
     const before = r.listings.map((x) => x.lot); ensureLots(r); expect(r.spread).toBe(1); taken(r);
