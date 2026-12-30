@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  COVENANT_GRACE_WEEKS, LOAN_PRODUCTS, LOAN_TERMS, RATE_AREAS, REFINANCE_FEE, annuityWeeklyPayment, areaOf, areaRooms, bankView, homeArea, homeIn, hqCity, loanArea, offerOf, covenantLimit, creditLineRate, groupDebt, groupMoney, leverageRatio,
+  COVENANT_GRACE_WEEKS, CREDIT_MOVE, LOAN_PRODUCTS, LOAN_TERMS, RATE_AREAS, REFINANCE_FEE, annuityWeeklyPayment, areaOf, areaRooms, bankView, creditFirst, creditMove, homeArea, homeIn, hqCity, loanArea, offerOf, covenantLimit, creditLineRate, groupDebt, groupMoney, leverageRatio,
   loanOffer, loanRate, rateLine, rateOutlook, refinanceRate, totalDebt, trailing, valuation, weekToDate, type AreaRoom, type Entity, type GameState, type Loan, type LoanTerm, type RateArea,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -49,7 +49,7 @@ export function BankPlace({ tab: at }: { tab?: Tab }) {
           <button key={id} className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{name}<small>{sub}</small></button>
         ))}
       </div>
-      {tab === "loans" ? <Loans game={game} co={co} area={area} rooms={rooms} /> : tab === "credit" ? <Credit game={game} co={co} rooms={rooms} /> : <BankDebts game={game} />}
+      {tab === "loans" ? <Loans game={game} co={co} area={area} rooms={rooms} toCredit={() => setTab("credit")} /> : tab === "credit" ? <Credit game={game} co={co} /> : <BankDebts game={game} />}
       <div className="card bank-more">
         <button onClick={() => go("rates")}><IconTile name="chart" size={38} tone="blue" /><span className="grow"><b>Interest rates</b><small>{RATE_AREAS.length} central banks and what they may do</small></span><Icon name="next" size={18} /></button>
         <button onClick={() => go("rating")}><IconTile name="shield" size={38} tone="gold" /><span className="grow"><b>Your rating: {rating}</b><small>{(co.credit?.covenant.status ?? "ok") === "ok" ? "A better one means larger and cheaper loans" : "Warning: you owe too much for what you earn"}</small></span><Icon name="next" size={18} /></button>
@@ -75,21 +75,26 @@ function Banks({ game, co, area, rooms }: { game: GameState; co: Entity; area: R
   );
 }
 
-function Loans({ game, co, area, rooms }: { game: GameState; co: Entity; area: RateArea; rooms: AreaRoom[] }) {
-  const here = rooms.find((x) => x.area === area)!, many = myAreas(game).length > 1, wait = homeIn(game), hq = areaOf(hqCity(game));
+function Loans({ game, co, area, rooms, toCredit }: { game: GameState; co: Entity; area: RateArea; rooms: AreaRoom[]; toCredit: () => void }) {
+  const used = creditFirst(co), here = rooms.find((x) => x.area === area)!, many = myAreas(game).length > 1 && !used, wait = homeIn(game), hq = areaOf(hqCity(game));
   const act = useApp((s) => s.act), offers = LOAN_TERMS.map((t) => ({ t, amount: offerOf(here.room, t) })), none = offers.every((o) => o.amount <= 0);
   const status = co.credit?.covenant.status, full = rooms.find((x) => x.home)!.room <= 0;
   return (
     <section className="stack">
+      {used > 0 && <div className="card">
+        <div className="row"><IconTile name="shield" size={38} tone="gold" /><div className="grow"><strong>First your credit</strong><div className="tiny muted">You use {short(used)} of your credit line</div></div></div>
+        <p className="small">A loan is for something new, so the bank waits until your credit is paid back.</p>
+        {groupMoney(game) >= used ? <button className="btn primary" onClick={() => act({ type: "repayCredit", amount: used })}>Pay back {short(used)}</button> : <button className="btn" onClick={toCredit}>Pay back a part</button>}
+      </div>}
       {many && <div className="row between bank-head"><h3>Your banks</h3><small className="muted">rate of a 10-year loan</small></div>}
       {many && <Banks game={game} co={co} area={area} rooms={rooms} />}
       {many && <p className="bank-carry"><Icon name={here.home ? "suit" : "pin"} size={17} /><span>{here.home ? <><b>{wait ? `Your head office moved to ${AREA[hq].at}.` : "Your head office is here."}</b> {wait ? `For ${wait} more weeks the banks see ${AREA[area].at} as your home:` : "So"} this bank lends against your whole group.</>
         : here.owned > 0 ? <><b>You own {short(here.owned)} in {AREA[area].at}.</b> {here.room >= rooms.find((x) => x.home)!.room ? "That is enough for all your group can borrow" : "This bank lends you at most that"}{here.owed > 0 ? `, and you owe it ${short(here.owed)}` : ""}.</> : <><b>You own nothing in {AREA[area].at} yet.</b> This bank lends when you do.</>}</span></p>}
-      {!many && <div className="card bank-rate">
+      {!many && !used && <div className="card bank-rate">
         <div className="row between"><strong>Base rate in {AREA[area].at}</strong><b>{pc(rateOutlook(game, area).rate, 2)}</b></div>
         {game.banking?.week !== undefined && <LineChart height={96} room={0.015} series={[{ name: "Base rate", color: "var(--blue)", points: rateLine(game, area), step: true }]} format={(v) => pc(v, 2)} label={weekToDate} />}
       </div>}
-      <div className="row between bank-head"><h3>{many ? `Offers in ${AREA[area].at}` : "This week's offers"}</h3><small className="muted">fixed rate</small></div>
+      {!used && <><div className="row between bank-head"><h3>{many ? `Offers in ${AREA[area].at}` : "This week's offers"}</h3><small className="muted">fixed rate</small></div>
       {none ? <Warn>{co.credit?.rating === "D" ? "The bank doesn't lend to companies in default." : status === "breach" ? "You owe too much for what you earn, so there are no new loans now." : full ? "You have borrowed all you can. Pay something back, or let your group grow." : here.owned > 0 ? "You have borrowed all you can here. Another bank still lends." : `Open something in ${AREA[area].at} first, or go to another bank.`}</Warn>
         : offers.map(({ t, amount }) => {
           if (amount <= 0) return null;
@@ -105,11 +110,11 @@ function Loans({ game, co, area, rooms }: { game: GameState; co: Entity; area: R
               </div>
               {danger && <Warn>{danger}</Warn>}
               <p className="bank-carry"><Icon name="check" size={17} /><span>Pays for itself if you buy something that is <b>paid back within {carries(amount, weekly)}</b></span></p>
-              <button className="btn primary" onClick={() => act({ type: "takeLoan", amount, years: t, area })}>Borrow {short(amount)}</button>
+              <button className="btn primary" onClick={() => act({ type: "takeLoan", amount, years: t, area })}>Borrow {short(amount)}{here.home ? "" : ` in ${AREA[area].at}`}</button>
             </div>
           );
         })}
-      <p className="tiny muted">New amounts every week: they grow with the value of your group. You can still borrow {short(rooms.find((x) => x.home)!.room)} in all{many ? ", from all banks together" : ""}.</p>
+      <p className="tiny muted">New amounts every week: they grow with the value of your group. You can still borrow {short(rooms.find((x) => x.home)!.room)} in all{many ? ", from all banks together" : ""}.</p></>}
       {co.loans.length > 0 && <h3>Your loans</h3>}
       {[...co.loans].sort((a, b) => rateOf(b) - rateOf(a)).map((l) => <LoanCard key={l.id} game={game} co={co} l={l} />)}
       <OwnBank />
@@ -118,25 +123,14 @@ function Loans({ game, co, area, rooms }: { game: GameState; co: Entity; area: R
 }
 
 /** One slider: left pays back, right draws. The limit follows the value of the group by itself. */
-function Credit({ game, co, rooms }: { game: GameState; co: Entity; rooms: AreaRoom[] }) {
+function Credit({ game, co }: { game: GameState; co: Entity }) {
   const act = useApp((s) => s.act), [raw, setRaw] = useState(0);
   const { limit, drawn } = co.creditLine ?? { limit: 0, drawn: 0 }, rate = creditLineRate(game, co);
   const pay = Math.max(0, Math.min(drawn, groupMoney(game))), draw = Math.max(0, limit - drawn), v = Math.max(-pay, Math.min(draw, raw)), after = drawn + v;
-  // The cheapest bank that lends all of it; when none does, the one at home, which lends the most.
-  const home = homeArea(game), long = loanOffer(game, 10), cheapest = (sum: number) => rooms.filter((r) => offerOf(r.room, 10) >= sum).map((r) => r.area).sort((a, b) => loanRate(game, co, 10, a) - loanRate(game, co, 10, b))[0] ?? home;
-  const swap = Math.min(drawn, long), from = cheapest(swap), week = (sum: number) => annuityWeeklyPayment(sum, loanRate(game, co, 10, cheapest(sum)), 520), times = rate / loanRate(game, co, 10, from), many = myAreas(game).length > 1;
+  const home = homeArea(game), long = loanOffer(game, 10), loan = loanRate(game, co, 10, home), times = rate / loan, many = myAreas(game).length > 1;
   const slide = (x: number) => { const step = Math.max(limit, drawn) > 100_000_000 ? 1_000_000 : 10_000; setRaw(x === draw || x === -pay ? x : Math.round(x / step) * step); };
   return (
     <section className="stack">
-      {swap > 0 && <div className="card bank-swap">
-        <strong>Make it a loan</strong>
-        <div className="bank-two">
-          <div className="fact"><small>Now, on credit</small><b className="neg">{short((swap * rate) / 52)} a week</b><small>only interest, it never ends</small></div>
-          <Icon name="next" size={18} className="muted" />
-          <div className="fact"><small>As a 10-year loan</small><b>{short(week(swap))} a week</b><small>then it is paid off{many ? `. From the bank in ${AREA[from].at}` : ""}</small></div>
-        </div>
-        <button className="btn primary" onClick={() => { act({ type: "takeLoan", amount: swap, years: 10, area: from }, { type: "repayCredit", amount: swap }); setRaw(0); }}>Move {short(swap)} to a loan</button>
-      </div>}
       <div className="card bank-credit">
         <div className="facts">
           <div className="fact"><small>Used</small><b>{short(drawn)}</b></div>
@@ -145,12 +139,32 @@ function Credit({ game, co, rooms }: { game: GameState; co: Entity; rooms: AreaR
         </div>
         <div className="bank-now"><small>{v > 0 ? "You draw" : v < 0 ? "You pay back" : "Slide to draw or pay back"}</small><b>{short(Math.abs(v))}</b></div>
         <MoveSlider left={pay} right={draw} value={v} onChange={slide} name="Pay back or draw" leftLabel={pay > 0 ? `Pay back ${usdShort(pay)}` : "Nothing to pay back"} rightLabel={draw > 0 ? `Draw ${usdShort(draw)}` : "All used"} />
-        <div className="kv"><span>Used after this</span><b>{short(after)}</b><span>Interest</span><b>{short((after * rate) / 52)} a week</b>{v > 0 && long >= v && <><span>As a 10-year loan</span><b>{short(week(v))} a week, and paid off</b></>}</div>
+        <div className="kv"><span>Used after this</span><b>{short(after)}</b><span>Interest</span><b>{short((after * rate) / 52)} a week</b>{v > 0 && long >= v && <><span>As a 10-year loan</span><b>{short(annuityWeeklyPayment(v, loan, 520))} a week, and paid off</b></>}</div>
+        {after > 0 && <Warn>No new loan as long as you use credit.</Warn>}
         <button className="btn primary" disabled={v === 0} onClick={() => { act(v > 0 ? { type: "drawCredit", amount: v } : { type: "repayCredit", amount: -v }); setRaw(0); }}>{v > 0 ? `Draw ${short(v)}` : v < 0 ? `Pay back ${short(-v)}` : "Move the slider"}</button>
       </div>
+      {drawn > 0 && <TakeOver game={game} />}
       <p className="bank-carry"><Icon name="shield" size={17} /><span><b>For when the bills come first.</b> {pc(rate)} a year on what you use{times >= 1.5 ? `, ${times.toFixed(1)}× the price of a loan` : ""}. {many ? `It follows the rate in ${AREA[home].at}, ${homeIn(game) ? "where your head office was" : "where your head office is"}. ` : ""}Want to build or buy? Take a loan.</span></p>
       <p className="tiny muted">Nothing to pay on what you don't use. The limit follows the value of your group every week. Nothing is drawn by itself: only you can borrow.</p>
     </section>
+  );
+}
+
+/** The way out when you can't pay your credit back: the bank takes over a part, on its own terms. */
+function TakeOver({ game }: { game: GameState }) {
+  const act = useApp((s) => s.act), m = creditMove(game), now = m.wait === 0;
+  if (m.amount <= 0) return null;
+  return (
+    <div className="card bank-offer">
+      <div className="row between"><span><strong>The bank takes over a part</strong><small className="muted">As a loan of {CREDIT_MOVE.years} years</small></span><span className={`badge ${now ? "green" : ""}`}>{now ? "Now" : `In ${m.wait} week${m.wait > 1 ? "s" : ""}`}</span></div>
+      <div className="facts">
+        <div className="fact"><small>At most half</small><b>{short(m.amount)}</b></div>
+        <div className="fact"><small>Rate</small><b>{pc(m.rate)}</b></div>
+        <div className="fact"><small>Each week</small><b>{short(m.week)}</b></div>
+      </div>
+      <p className="bank-carry"><Icon name="shield" size={17} /><span>Only what you used <b>{CREDIT_MOVE.weeks} weeks in a row</b>, once a year, and {CREDIT_MOVE.dear * 100} points dearer than a loan you take at once.</span></p>
+      <button className={`btn ${now ? "primary" : ""}`} disabled={!now} onClick={() => act({ type: "moveCredit" })}>{now ? `Move ${short(m.amount)} to a loan` : m.why === "early" ? `Use it ${m.wait} more week${m.wait > 1 ? "s" : ""} first` : `Again in ${m.wait} week${m.wait > 1 ? "s" : ""}`}</button>
+    </div>
   );
 }
 
@@ -183,6 +197,7 @@ function LoanCard({ game, co, l }: { game: GameState; co: Entity; l: Loan }) {
       </div>
       <div className="meter thin"><span style={{ width: `${(1 - l.balance / l.principal) * 100}%` }} /></div>
       {!!l.penalty && <Warn>{pc(l.penalty, 0)} extra because your covenant is broken: you owe {Number.isFinite(lev) ? `${lev.toFixed(1)}×` : "more than"} your yearly earnings, the limit is {covenantLimit(co)}×.</Warn>}
+      {!!l.dear && <p className="tiny muted">{pc(l.dear, 0)} dearer, because this was credit once</p>}
       {!!l.bankCut && <p className="tiny pos">{pc(l.bankCut)} cheaper at your own bank</p>}
       {!early ? (
         <div className="row bank-acts"><button className="mini" disabled={cash <= 0} onClick={() => setEarly(true)}>Pay back early</button>

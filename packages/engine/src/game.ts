@@ -81,7 +81,7 @@ import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
 import {
   INSOLVENCY_WEEKS, chargeOverdraft, drawCredit, quarterEnd, updateCreditLine, settleTaxes, repayCredit, repayLoan,
-  serviceCreditLine, serviceLoans, takeLoan, refinanceLoan,
+  serviceCreditLine, serviceLoans, takeLoan, refinanceLoan, moveCredit,
 } from "./finance";
 import {
   refPrice, reorderStock, requiredStaffHours, unitCosts, revalueInventory, simulateShopWeek, staffHours,
@@ -960,6 +960,12 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       const err = answerPoach(state, d.offerId, d.match);
       if (err) return warn(err);
       if (o) news(d.match ? `You matched the offer: ${o.managerName} stays (+${Math.round(o.raise * 100)}% pay).` : `${o.managerName} leaves for ${o.chainName}.`, d.match ? "good" : "neutral");
+      return;
+    }
+    case "moveCredit": {
+      const r = moveCredit(state);
+      if (typeof r === "string") return warn(r);
+      news(`The bank takes over ${fmt(r.principal)} of your credit, as a 10-year loan at ${(r.annualRate * 100).toFixed(1)}%.`);
       return;
     }
     case "refinanceLoan": {

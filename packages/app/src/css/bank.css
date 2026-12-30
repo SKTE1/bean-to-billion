@@ -56,6 +56,6 @@
 .debt-dot { flex: none; width: 11px; height: 11px; border-radius: 4px; }
 /* What a loan is for, and what credit is for. */
 .bank-carry { display: flex; gap: 9px; align-items: flex-start; font-size: 13.5px; line-height: 1.4; } .bank-carry .ico { color: var(--pos); flex: none; margin-top: 1px; }
-.bank-swap { gap: 11px; } .bank-two { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; } .bank-two .fact { align-self: stretch; } .bank-two .fact b { font-size: 16px; }
+
 /* Your banks around the world, and the line that says how much this one lends. */
 .bank-areas b { font-size: 20px; } .bank-areas small { white-space: normal; } .bank-carry .ico + span b { color: var(--text); }

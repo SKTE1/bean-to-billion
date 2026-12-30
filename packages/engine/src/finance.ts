@@ -42,10 +42,12 @@ const STARTER_WORTH: Cents = 10_000_000;
 /** What the bank lends against: the value of the whole group, so every company and every good year counts. */
 export const lendingBase = (s: GameState): Cents => { const worth = valuation(s).equity; return Math.round(worth * 0.15 + Math.min(worth, STARTER_WORTH) * 0.85); };
 
-/** What you can still borrow: the base × a multiple that grows with the credit rating, less what you owe. */
+/** Credit is for a bad week, and you pay it back from what you earn. Whoever could move it into a cheap loan at once would never feel what it costs. */
+export const creditFirst = (e: Entity): Cents => e.creditLine?.drawn ?? 0;
+/** What you can still borrow: the base × a multiple that grows with the credit rating, less what you owe. Nothing as long as you use your credit line. */
 export function borrowingCapacity(s: GameState): Cents {
   const e = s.entities[s.mainCompanyId]!;
-  if (e.credit?.covenant.status === "breach") return 0;
+  if (e.credit?.covenant.status === "breach" || creditFirst(e) > 0) return 0;
   return Math.max(0, Math.round(lendingBase(s) * ratingTerms(e).capacity * bankOpen(s)) - totalDebt(e));
 }
 
@@ -109,7 +111,7 @@ export function creditLineRate(state: GameState, entity: Entity): number {
 export function updateCreditLine(state: GameState): void {
   const e = state.entities[state.mainCompanyId]!, drawn = e.creditLine?.drawn ?? 0;
   const closed = e.bankrupt || ratingOf(e) === "D" || e.credit?.covenant.status === "breach";
-  e.creditLine = { limit: closed ? drawn : Math.max(drawn, creditLineMax(state), Math.floor(((e.creditLine?.limit ?? 0) * 0.95) / 100_000) * 100_000), drawn, annualRate: creditLineRate(state, e) };
+  e.creditLine = { limit: closed ? drawn : Math.max(drawn, creditLineMax(state), Math.floor(((e.creditLine?.limit ?? 0) * 0.95) / 100_000) * 100_000), drawn, annualRate: creditLineRate(state, e), ...(e.creditLine?.past ? { past: e.creditLine.past } : {}), ...(e.creditLine?.moved !== undefined ? { moved: e.creditLine.moved } : {}) };
 }
 
 export function drawCredit(entity: Entity, amount: Cents): string | null {
@@ -139,6 +141,33 @@ export function serviceCreditLine(state: GameState, entity: Entity, weekPnl: Par
   cl.annualRate = creditLineRate(state, entity);
   const interest = mulRate(cl.drawn, cl.annualRate / 52);
   if (interest > 0) expense(entity, "interest", interest, weekPnl);
+  if (cl.drawn > 0) cl.past = [...(cl.past ?? []), cl.drawn].slice(-CREDIT_MOVE.weeks); else delete cl.past;
+}
+
+/**
+ * The bank takes over a part of your credit, on its own terms: at most half of what you used for eight weeks in a row, once a
+ * year, at your bank at home, and dearer than a loan you took at once. A way out of trouble, never a cheap way to borrow.
+ */
+export const CREDIT_MOVE = { weeks: 8, part: 0.5, dear: 0.03, every: 52, years: 10 } as const;
+export interface CreditMove { amount: Cents; rate: number; week: Cents; /** Weeks until it is possible. */ wait: number; /** You have to use it longer first, or the last time is less than a year ago. */ why?: "early" | "again" }
+export function creditMove(s: GameState): CreditMove {
+  const e = s.entities[s.mainCompanyId]!, cl = e.creditLine, past = cl?.past ?? [], early = Math.max(0, CREDIT_MOVE.weeks - past.length), again = cl?.moved === undefined ? 0 : Math.max(0, cl.moved + CREDIT_MOVE.every - s.week);
+  const amount = ratingOf(e) === "D" ? 0 : tidy(Math.min(cl?.drawn ?? 0, ...past) * CREDIT_MOVE.part * bankOpen(s)), rate = loanRate(s, e, CREDIT_MOVE.years, homeArea(s)) + CREDIT_MOVE.dear;
+  return { amount, rate, week: annuityWeeklyPayment(amount, rate, CREDIT_MOVE.years * 52), wait: Math.max(early, again), ...(early > again ? { why: "early" as const } : again ? { why: "again" as const } : {}) };
+}
+export function moveCredit(s: GameState): Loan | string {
+  const e = s.entities[s.mainCompanyId]!, cl = e.creditLine, m = creditMove(s);
+  if (!cl || cl.drawn <= 0) return "You use no credit.";
+  if (m.why === "early") return `The bank takes over a part after ${CREDIT_MOVE.weeks} weeks: ${m.wait} more to go.`;
+  if (m.why === "again") return `The bank does this once a year: ${m.wait} more weeks.`;
+  if (m.amount <= 0) return "The bank won't take over your credit now.";
+  const loan: Loan = { id: `loan${s.nextId++}`, principal: m.amount, balance: m.amount, annualRate: m.rate, weeklyPayment: m.week, weeksLeft: CREDIT_MOVE.years * 52, area: homeArea(s), dear: CREDIT_MOVE.dear };
+  if (ownBankCut(s)) loan.bankCut = ownBankCut(s);
+  e.loans.push(loan);
+  post(e, [["credit_line", m.amount], ["loans", -m.amount]]);
+  cl.drawn -= m.amount; cl.moved = s.week;
+  if (e.credit && e.credit.covenant.firstBorrowWeek === null) e.credit.covenant.firstBorrowWeek = s.week;
+  return loan;
 }
 
 export function takeLoan(state: GameState, entity: Entity, amount: Cents, years: number, from?: RateArea): Loan | string {
@@ -146,6 +175,7 @@ export function takeLoan(state: GameState, entity: Entity, amount: Cents, years:
   if (!LOAN_TERMS.includes(years as LoanTerm)) return "The bank offers loans of 2, 5 or 10 years.";
   if (ratingOf(entity) === "D") return "The bank won't lend to a company in default.";
   if (entity.credit?.covenant.status === "breach") return "The bank won't lend more until you meet your loan covenant again.";
+  if (creditFirst(entity) > 0) return "First pay back your credit line: the bank gives no new loan while you use it.";
   const area = from ?? homeArea(state), offer = loanOffer(state, years as LoanTerm, area);
   if (amount > offer) return `For a ${years}-year loan the bank lends you at most $${(offer / 100).toLocaleString("en-US")} now.`;
   const rate = loanRate(state, entity, years as LoanTerm, area);
@@ -246,7 +276,7 @@ export function quarterEnd(entity: Entity, weekPnl: Partial<Record<Account, Cent
 export const termFor = (weeksLeft: number): LoanTerm => (weeksLeft <= 104 ? 2 : weeksLeft <= 260 ? 5 : 10);
 
 /** Rate the bank would charge today to refinance this loan (same remaining term, same country). */
-export const refinanceRate = (state: GameState, entity: Entity, loan: Loan) => loanRate(state, entity, termFor(loan.weeksLeft), loanArea(state, loan));
+export const refinanceRate = (state: GameState, entity: Entity, loan: Loan) => loanRate(state, entity, termFor(loan.weeksLeft), loanArea(state, loan)) + (loan.dear ?? 0);
 export const REFINANCE_FEE = 0.01;
 
 /** Swap a loan for today's rate (worth it after an upgrade or rate cuts). 1% fee. Returns the new rate or an error. */

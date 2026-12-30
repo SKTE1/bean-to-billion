@@ -534,6 +534,28 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.84.0: oil has its ups and downs, and credit has a dear way out
+
+**Oil**
+
+A player saw oil under the usual $69 for two years: not one week above it. The repair of 0.82 counted the weeks of a cheap spell in a row, and a few better weeks put that counter back to nothing.
+
+- **The price remembers the past year.** After a cheap year many wells are closed, so the price does not only come back, it goes past the usual one. After a dear year it is the other way round. So cheap and dear follow each other, but never on a date you can know. Highs and lows are as large as before.
+- **When it was cheap for long the countries that sell it agree to pump less,** and when it was dear for long everybody pumps at once. That is the jump players wait for, and the page with the price says that it may come.
+- **News about oil and the price of oil are one thing now.** The exchange had its own news ("Oil shoots up", "Oil countries will pump less") that moved shares but not the price. Now that news comes when the price jumps, and a meeting of the oil countries really moves it.
+- **A note on your desk when oil is back at its usual price and your taps are still closed,** with what opening them brings.
+- Waiting for a better price pays about as little as before (BALANCING), so the boss still closes only below $40.
+- A fixed price for a year, fuel and the worth of a field look at the past year as well.
+
+**Credit**
+
+A player drew credit, moved it into a loan with one tap, called that too easy, and wondered why the loan came from Japan.
+
+- **No new loan while you use credit,** from any bank. "Make it a loan" (0.77) undid what credit is for: it is dear so that you only use it for a bad week, but one tap made it a 10-year loan at a seventh of the interest. Taking a loan first to pay the credit with it does not work either.
+- **The bank can take over a part, on its own terms.** With no way out at all, somebody who draws credit and keeps losing money is stuck. So: at most half, only what you used for eight weeks in a row (the least of those weeks counts), once a year, 3 points dearer than a loan you take at once, and refinancing does not take those points away. The other half you pay back yourself.
+- **A loan only comes from a bank you chose.** The old button picked the cheapest bank in the world by itself (0.78). What the bank takes over is lent at home, and the button to borrow names the country when it is not your home.
+- What the bank pays along with a building, and a mortgage, still work while you use credit: a building stands against them. The board does not ask for a loan in that time. Loans that run stay as they are.
+
 ## v0.83.0: one switch for all your oil
 
 The player asked for one button to turn all oil on or off: it had to be done field by field.
@@ -612,7 +634,7 @@ The airport, the factories, the energy field and the field for big plans were ad
 - **What you own where:** hotels, restaurants, property, stores, clubs, factories and megaprojects count in their city; AI halls, airports and power plants too, for what they are worth themselves. Models, planes and oil at sea stand nowhere, so they count at home. Cafés count by their sales. Cash counts at home. The city where a company was founded does not matter: nobody can see or change it, and a lab founded in Brussels made a group with its head office in New York look European.
 - **After a move of the head office it takes a year before the new country is home.** Otherwise everybody would move to the country with the lowest rate for a day, borrow, and move back. The office page says so before you move.
 - **The credit line follows the home country.** When the bank pays 60% of a building, the rate of the city where you build counts. A mortgage follows the average of the countries where the let buildings stand. Loans that run keep their rate and their country.
-- "Make it a loan" takes the cheapest bank that lends the whole amount, and names it.
+- "Make it a loan" takes the cheapest bank that lends the whole amount, and names it. (Gone since 0.84.0.)
 - With one country nothing changes: same amounts, same rates, no list of banks.
 - **The exchange looks at the whole group** (`groupProfit`). Every quarter it compared the profit of the company of the cafés and the head office with what it expected. In a group with many companies that one only pays the bills, so every quarter was a disaster and the share stood about a third too low, for good. The bank had the same mistake until 0.77. A running game starts with a clean slate and moves up 10% of the way a week.
 - **Net worth says why it differs from the bank.** Your part counts at the price of the share, the bank looks at what the companies are worth. When they are more than 8% apart, the page names both.
