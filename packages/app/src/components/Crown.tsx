@@ -74,7 +74,7 @@ function Vote({ C, onDone }: { C: CrownState; onDone: () => void }) {
       <div className="cr-votes">{V.map((v, i) => <div key={v.id} className={i < n ? (v.you ? "you" : "them") : ""}><Icon name={FRONTS[v.id].icon} size={24} /><b>{FRONTS[v.id].label}</b><small>{i < n ? (v.you ? "For you" : `For ${first(C.foe!.name)}`) : pct(v.p)}</small></div>)}</div>
       {all ? <>
         <h2>{won ? "You are number one" : `${first(C.foe!.name)} stays number one`}</h2>
-        <p>{won ? `${C.foe!.name} steps back and shakes your hand. ${C.prize?.shares ? `${((C.prize.part ?? 0) * 100).toFixed(1)}% of ${C.foe!.company} is yours, worth ${usdShort(C.prize.cash ?? 0)}.` : `You get ${usdShort(C.prize?.cash ?? 0)}.`}` : `It costs you ${usdShort(C.prize?.fee ?? 0)}. In a year you can try again.`}</p>
+        <p>{won ? `${C.foe!.name} steps back and shakes your hand. ${C.prize?.shares ? `${((C.prize.part ?? 0) * 100).toFixed(1)}% of ${C.foe!.company} is yours, worth ${usdShort(C.prize.cash ?? 0)}.` : `You get ${usdShort(C.prize?.cash ?? 0)}.`}` : `It costs you ${usdShort(C.prize?.fee ?? 0)}. In a year you can challenge them again. It comes on your desk by itself.`}</p>
         <p className="muted">{won ? "It is in your trophy room. The game goes on as long as you like." : "Nothing is over: your companies are still yours."}</p>
         <button className="btn primary" onClick={onDone}>{won ? "Enjoy it" : "Back to work"}</button></> : <button className="btn" onClick={() => set(V.length)}>Count them all</button>}
     </div>
@@ -88,7 +88,7 @@ function Asked({ C, onClose }: { C: CrownState; onClose: () => void }) {
     <div className="mom-card cr-card">
       <CrownFaces C={C} lean={above ? -0.6 : 0.6} />
       <div className="cr-worths"><b>{usdShort(mine)}</b><small>worth</small><b>{usdShort(theirs)}</b></div>
-      <blockquote>{above ? "I hear you want my place. People like you come and go. Shall we find out?" : "Enjoy the view. I was up there before you, and I want it back."}<small>{C.foe!.name}, {C.foe!.company}</small></blockquote>
+      <blockquote>{C.again ? "You again? Last time they chose me. Have you learned something?" : above ? "I hear you want my place. People like you come and go. Shall we find out?" : "Enjoy the view. I was up there before you, and I want it back."}<small>{C.foe!.name}, {C.foe!.company}</small></blockquote>
       <p>Five rounds in {CROWN_ROUNDS * 5} weeks: you both send teams to your customers. Then the shareholders choose who is number one.</p>
       <button className="btn primary" onClick={() => { if (act({ type: "crownAnswer", yes: true })) { onClose(); open({ kind: "crown" }); } }}>Let's find out</button>
       <button className="btn ghost" onClick={() => { act({ type: "crownAnswer", yes: false }); onClose(); }}>Not now, ask me in half a year</button>

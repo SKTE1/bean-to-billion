@@ -534,6 +534,11 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.85.1: how to challenge the number one again
+
+- After a lost last chapter you could try again after a year, but nothing told you the year was over, and the button sat three screens deep: your face, the rich list, the row about the two of you. Now it comes on the desk after that year (for half a year) and in the calendar, "Play on" stops for it once, and the row on the rich list says how many weeks are left or that you can start. If you are not close enough by then, the page says what is needed instead of showing nothing.
+- Rivals from an older game came down far too slowly (0.4% a week), so someone could win the vote and still stand third on the rich list. Whoever is above what a rival can have now comes down up to 5% a week, and what they won from you no longer lifts them over that. Winning the vote also puts everybody who was above you below you: they had put their money on the other side.
+
 ## v0.85.0: small things, playing on, and a last chapter (a test)
 
 Asked for as a test: the player is at the end of the game, and every week is the same few questions. Nothing here ends a game, and three of the four can be left alone.

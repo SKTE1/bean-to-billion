@@ -560,8 +560,9 @@ export function tickMoguls(s: GameState, { pnlFor, say }: FeatureCtx): void {
   const M = (s.moguls ??= { list: [], next: 0, arrive: 0, turn: 0, met: [], beaten: [], loyal: {}, recent: [] }), rng = Rng.fromSeed(s.seed, `moguls:${s.week}`), co = mainOf(s), pnl = pnlFor(co), L = s.ownListing;
   for (const m of [...M.list]) {
     // They grow with you; the further behind they are, the harder they work. Every fight they lose keeps them smaller.
-    const most = top * [0.92, 1, 0.8][m.slot]!, goal = Math.max(1, Math.min(most, Math.max(1, W) * RICHER[m.slot]! * (1 + 0.2 * (m.tough ?? 0)))) * (1 - 0.07 * (m.you - m.them));
-    m.worth = Math.max(1_000_000_00, Math.round(m.worth * (1 + 0.0006 + clamp(0.012 * Math.log(goal / m.worth), m.worth > most * 1.1 ? -0.02 : -0.002, 0.012) + rng.normal(0, 0.004))));
+    // Whoever is above what a rival can have comes down in months, not years.
+    const most = top * [0.92, 1, 0.8][m.slot]!, lead = 1 - 0.07 * (m.you - m.them), goal = Math.max(1, Math.min(most * Math.min(1, lead), Math.max(1, W) * RICHER[m.slot]! * (1 + 0.2 * (m.tough ?? 0)) * lead)), over = m.worth > most * 1.05;
+    m.worth = Math.max(1_000_000_00, Math.round(m.worth * (1 + 0.0006 + clamp((over ? 0.12 : 0.012) * Math.log(goal / m.worth), over ? -0.05 : -0.002, 0.012) + rng.normal(0, 0.004))));
     m.purse = Math.min(Math.round(m.worth * CHEST), m.purse + Math.round(m.worth * REFILL));
     m.history = [...m.history, m.worth].slice(-60);
     if (m.truce !== undefined && (s.week >= m.truce || (m.style === "sly" && rng.chance(0.006)))) { if (s.week < m.truce) say(`⚔️ ${m.name} breaks the peace.`, "bad", paper(m, `${m.name} breaks the peace`, "A promise is only a promise.", 88)); delete m.truce; }

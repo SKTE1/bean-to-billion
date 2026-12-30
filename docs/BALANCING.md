@@ -973,3 +973,7 @@ What stays is rivals, other AI labs, governments, offers, and the big questions 
 | Everything money can buy | 9.8 | 98% | $235B |
 
 The best plan was found by trying every one, so a person is below that. The three habits are within 5 points of each other, except that a careful opponent is weaker against somebody who does nothing (32%, others 17% and 19%).
+
+## v0.85.1: rivals from an older game
+
+A late game after a lost vote, four dice, nobody answers the rivals. Before: a rival above the richest other person in all 14 to 19 weeks measured, and still 48 weeks later. Now they are below that person after 8 to 18 weeks.

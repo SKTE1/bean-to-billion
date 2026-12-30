@@ -33,6 +33,8 @@ export interface CrownState {
   /** Where they go this round, and where your people saw them. */ theirs: Teams; seen: FrontId[]; hot: FrontId; hots: FrontId[];
   log: { week: number; round: number; hot: FrontId; rows: CrownRow[] }[]; /** The last round has not been looked at yet. */ fresh?: true;
   votes?: { id: FrontId; you: boolean; p: number }[]; speech?: FrontId; prize?: { shares?: number; part?: number; cash?: Cents; fee?: Cents }; ended?: number;
+  /** You lost to them before, and challenge them again. */
+  again?: boolean;
   /** The founder who had to step back: what is left of what they had. */ fell?: Record<string, number>;
 }
 export type CrownDecision = { type: "crownAnswer"; yes: boolean } | { type: "crownPlan"; plan: Teams } | { type: "crownTeam" } | { type: "crownLook"; front: FrontId }
@@ -170,7 +172,11 @@ function decide(s: GameState, C: CrownState, speech: FrontId | undefined, say: S
     if (c && stakes.part > 0) { const n = Math.round(c.shares * stakes.part); c.holders.public = (c.holders.public ?? 0) - n; c.holders[s.holdingId] = (c.holders[s.holdingId] ?? 0) + n; C.prize = { shares: n, part: stakes.part, cash: stakes.worth }; }
     else { post(e, [["cash", stakes.worth], ["other_income", -stakes.worth]]); noteMoney(s, `Won from ${foe.name}`, stakes.worth); C.prize = { cash: stakes.worth }; }
     // They step back, and sell most of what they had: for a good while they are not above anybody.
-    (C.fell ??= {})[foe.name] = Math.min(0.45, (netWorth(s) * 0.7) / Math.max(1, foeWorth(s)));
+    const W = netWorth(s), fell = (C.fell ??= {});
+    fell[foe.name] = Math.min(0.45, (W * 0.7) / Math.max(1, foeWorth(s)));
+    // Whoever else was above you had put their money on them: number one is number one.
+    for (const p of richList(s)) if (!p.rival && p.worth > W * 0.9) fell[p.name] = ((fell[p.name] ?? 1) * W * 0.9) / p.worth;
+    for (const m of s.moguls?.list ?? []) m.worth = Math.min(m.worth, Math.round(W * [0.86, 0.9, 0.78][m.slot]!));
     remember(s, { kind: "crown", head: "Number one", sub: `${score} against ${foe.name}` });
     say(`👑 The shareholders choose you, ${score}. ${foe.name} steps back.`, "good", story(C, `${s.playerName || main(s).name} is number one`, `The shareholders vote ${score} for ${e.name}. ${foe.name} of ${foe.company} steps back, and shakes hands.`, 100));
   } else {
@@ -211,7 +217,7 @@ export function applyCrown(s: GameState, d: CrownDecision, say: Say): string | n
     case "crownVote": if (!crownVoteNow(s) || !C.fronts.some((f) => f.id === d.speech)) return "The vote is not today."; decide(s, C, d.speech, say); return null;
     case "crownSeen": delete C.fresh; return null;
     case "crownStop": if (C.phase !== "on" && C.phase !== "vote") return "There is nothing to stop."; C.phase = "wait"; C.from = s.week + AGAIN * 2; C.fronts = []; delete C.fresh; say(`🤝 You and ${C.foe!.name} call it a day. Nobody won.`, "neutral"); return null;
-    case "crownAgain": if (C.phase !== "lost" || s.week < C.from || !crownReady(s)) return "Not yet."; meet(s, C); C.phase = "asked"; C.due = s.week + 8; return null;
+    case "crownAgain": if (C.phase !== "lost" || s.week < C.from || !crownReady(s)) return "Not yet."; { const was = C.foe?.name; meet(s, C); C.again = C.foe!.name === was; } C.phase = "asked"; C.due = s.week + 8; return null;
   }
 }
 
@@ -231,6 +237,8 @@ export function tickCrown(s: GameState, { pnlFor, say }: FeatureCtx): void {
   else if (C.phase === "on" && s.week >= C.due) fight(s, C, say);
   else if (C.phase === "vote" && s.week >= C.due + 6) decide(s, C, undefined, say);
 }
+/** You lost, the year is over and you are close enough: you can challenge them again. */
+export const crownRematch = (s: GameState): boolean => s.crown?.phase === "lost" && s.week >= s.crown.from && crownReady(s);
 /** Weeks until this round is decided, or until the vote. */
 export const crownLeft = (s: GameState): number => Math.max(0, (s.crown?.due ?? 0) - s.week + 1);
 /** Something here waits for you: a call, a round nobody planned, a result, the vote. */
