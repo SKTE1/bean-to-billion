@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-  CROWN_MOST, CROWN_ROUNDS, FRONTS, HABITS, crownLeft, crownReady, crownRematch, crownStakes, crownStep, crownVoteNow, crownWeek, foeWorth, frontWeek, groupMoney, lookPrice, netWorth, teamPrice, winVote, yourTeams,
+  CROWN_MOST, CROWN_ROUNDS, FRONTS, HABITS, crownLeft, crownReady, crownRematch, crownStakes, crownStep, crownVoteNow, crownWeek, foeWorth, frontWeek, groupMoney, lookPrice, netWorth, teamPrice, yourTeams,
   type CrownState, type Front, type FrontId, type Teams,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { CrownFaces, crownBack, Dots, Tug } from "../components/Crown";
 import { PlaceFrame } from "../components/PlaceFrame";
-import { pct } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { Empty, Glance, goodBad, plural, signed, SureButton, usdShort } from "./parts";
 
@@ -59,12 +58,12 @@ export function CrownPlace() {
   useEffect(() => { if (show) { crownBack(); open(null); } }, [show, open]);
   if (show) return null;
   if (!C?.foe || C.phase === "wait") return <PlaceFrame title="Number one" icon="crown"><Empty icon="crown" title="Nobody challenges you now">Who gets close to the top of the rich list, gets a call one day.</Empty></PlaceFrame>;
-  const on = C.phase === "on", over = C.phase === "won" || C.phase === "lost", chance = over ? 0 : winVote(C), stakes = crownStakes(game), week = crownWeek(game), lean = C.fronts.reduce((a, f) => a + f.at, 0) / (C.fronts.length * 3);
+  const on = C.phase === "on", over = C.phase === "won" || C.phase === "lost", ahead = C.fronts.filter((f) => f.at > 0).length, behind = C.fronts.filter((f) => f.at < 0).length, level = C.fronts.length - ahead - behind, stakes = crownStakes(game), week = crownWeek(game), lean = C.fronts.reduce((a, f) => a + f.at, 0) / (C.fronts.length * 3);
   return (
     <PlaceFrame title={over ? (C.phase === "won" ? "You are number one" : `${first(C.foe.name)} ${foeWorth(game) > netWorth(game) ? "stays number one" : "won the vote"}`) : "Who is number one?"} subtitle={`${game.companyName} against ${C.foe.company}`} icon="crown" hero={
       <div className="cr-hero"><svg viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" aria-hidden><path d="M0 120V78h22V60h18v18h14V44h20v34h16V66h22v-40l8-10 8 10v52h20V54h26v24h12V36h24v42h18V62h20v16h16V30h10V18h6v12h10v48h18V58h22v20h20V48h18v30h12V68h20v52z" /></svg><CrownFaces C={C} lean={over ? (C.phase === "won" ? 1.4 : -1.4) : lean * 1.6} size={76} /></div>}>
       <Glance items={over ? [{ label: "You", value: usdShort(netWorth(game)) }, { label: first(C.foe.name), value: usdShort(foeWorth(game)) }, { label: "Customers", value: signed(week), tone: goodBad(week), sub: "a week" }]
-        : [{ label: "If they voted now", value: pct(chance), tone: chance >= 0.5 ? "pos" : "neg", sub: "for you" }, { label: "Customers", value: signed(week), tone: goodBad(week), sub: "a week" }, { label: "At stake", value: usdShort(stakes.worth), sub: `or lose ${usdShort(stakes.fee)}` }]} />
+        : [{ label: "If they voted now", value: `${ahead}–${behind}`, tone: goodBad(ahead - behind), sub: level ? `${level} level` : "for you and them" }, { label: "Customers", value: signed(week), tone: goodBad(week), sub: "a week" }, { label: "At stake", value: usdShort(stakes.worth), sub: `or lose ${usdShort(stakes.fee)}` }]} />
       {on && <Plan key={C.round} C={C} />}
       {!on && <div className="cr-plan"><div className="card cr-end">{C.fronts.map((f) => <div key={f.id} className="cr-side wide"><span className="cr-name"><Icon name={FRONTS[f.id].icon} size={20} /><b>{FRONTS[f.id].label}</b></span><Tug at={f.at} /></div>)}</div>
       {C.phase === "vote" && <p className="cr-habit"><b>The rounds are over.</b> The shareholders vote in {plural(crownLeft(game), "week")}. That evening you can speak to one group yourself.</p>}

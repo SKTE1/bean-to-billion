@@ -52,14 +52,14 @@ function Round({ C, onDone }: { C: CrownState; onDone: () => void }) {
 
 /** The evening of the vote: you speak to one group, then they are counted one by one. */
 function Vote({ C, onDone }: { C: CrownState; onDone: () => void }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [speech, pick] = useState<FrontId>(() => [...C.fronts].sort((a, b) => Math.abs(a.at) - Math.abs(b.at))[0]!.id), stakes = crownStakes(game), before = useRef(C);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [speech, pick] = useState<FrontId>(() => [...C.fronts].sort((a, b) => Math.abs(a.at) - Math.abs(b.at) || a.at - b.at)[0]!.id), stakes = crownStakes(game), before = useRef(C);
   const V = C.votes, [n, set] = useState(0), all = !!V && n >= V.length, yes = (V ?? []).slice(0, n).filter((v) => v.you).length, no = Math.min(n, V?.length ?? 0) - yes;
   useEffect(() => { if (!V || all) return; const t = setTimeout(() => set(n + 1), calm() ? 0 : n === 0 ? 900 : 1350); return () => clearTimeout(t); }, [V, n, all]);
   if (!V) return (
     <div className="mom-card cr-card">
       <CrownFaces C={C} size={64} lean={(winVote(C, speech) - 0.5) * 2} />
       <h2>The shareholders vote</h2>
-      <p>Speak to one group yourself: that adds 20% to their chance.</p>
+      <p>Where you lead, you have their votes. You can speak to one group yourself: that helps most where it is level.</p>
       <div className="cr-picks">{C.fronts.map((f) => { const p = voteChance(f, speech); return <button key={f.id} className={speech === f.id ? "on" : ""} aria-pressed={speech === f.id} onClick={() => pick(f.id)}><Icon name={FRONTS[f.id].icon} size={22} /><b>{FRONTS[f.id].label}</b><span className="cr-chance"><i style={{ width: `${p * 100}%` }} /></span><strong>{pct(p)}</strong></button>; })}</div>
       <p className="cr-stakes"><span className="pos">Win: {stakes.part ? `${(stakes.part * 100).toFixed(1)}% of ${C.foe!.company}, ` : ""}{usdShort(stakes.worth)}</span><span className="neg">Lose: {usdShort(stakes.fee)}</span></p>
       <button className="btn primary" onClick={() => { before.current = C; act({ type: "crownVote", speech }); }}>Speak, and let them vote<small>{pct(winVote(C, speech))} for you</small></button>
@@ -70,11 +70,13 @@ function Vote({ C, onDone }: { C: CrownState; onDone: () => void }) {
     <div className={`mom-card cr-card ${all ? (won ? "won" : "lost") : ""}`}>
       {all && won && <Confetti count={70} />}
       <CrownFaces C={C} size={all ? 76 : 64} lean={all ? (won ? 1.6 : -1.6) : (yes - no) / V.length} />
+      {C.recount !== undefined && !all && <h2>The votes are counted again</h2>}
       <div className="cr-score"><b className="you">{yes}</b><i>–</i><b className="them">{no}</b></div>
       <div className="cr-votes">{V.map((v, i) => <div key={v.id} className={i < n ? (v.you ? "you" : "them") : ""}><Icon name={FRONTS[v.id].icon} size={24} /><b>{FRONTS[v.id].label}</b><small>{i < n ? (v.you ? "For you" : `For ${first(C.foe!.name)}`) : pct(v.p)}</small></div>)}</div>
       {all ? <>
         <h2>{won ? "You are number one" : `${first(C.foe!.name)} stays number one`}</h2>
         <p>{won ? `${C.foe!.name} steps back and shakes your hand. ${C.prize?.shares ? `${((C.prize.part ?? 0) * 100).toFixed(1)}% of ${C.foe!.company} is yours, worth ${usdShort(C.prize.cash ?? 0)}.` : `You get ${usdShort(C.prize?.cash ?? 0)}.`}` : `It costs you ${usdShort(C.prize?.fee ?? 0)}. In a year you can challenge them again. It comes on your desk by itself.`}</p>
+        {won && C.recount !== undefined && <p>The first count was wrong: where you led, those votes were yours. You get {usdShort(C.recount)} back.</p>}
         <p className="muted">{won ? "It is in your trophy room. The game goes on as long as you like." : "Nothing is over: your companies are still yours."}</p>
         <button className="btn primary" onClick={onDone}>{won ? "Enjoy it" : "Back to work"}</button></> : <button className="btn" onClick={() => set(V.length)}>Count them all</button>}
     </div>
@@ -89,7 +91,7 @@ function Asked({ C, onClose }: { C: CrownState; onClose: () => void }) {
       <CrownFaces C={C} lean={above ? -0.6 : 0.6} />
       <div className="cr-worths"><b>{usdShort(mine)}</b><small>worth</small><b>{usdShort(theirs)}</b></div>
       <blockquote>{C.again ? "You again? Last time they chose me. Have you learned something?" : above ? "I hear you want my place. People like you come and go. Shall we find out?" : "Enjoy the view. I was up there before you, and I want it back."}<small>{C.foe!.name}, {C.foe!.company}</small></blockquote>
-      <p>Five rounds in {CROWN_ROUNDS * 5} weeks: you both send teams to your customers. Then the shareholders choose who is number one.</p>
+      <p>Five rounds in {CROWN_ROUNDS * 5} weeks: you both send teams to your customers. Lead in most places after that, and the shareholders choose you.</p>
       <button className="btn primary" onClick={() => { if (act({ type: "crownAnswer", yes: true })) { onClose(); open({ kind: "crown" }); } }}>Let's find out</button>
       <button className="btn ghost" onClick={() => { act({ type: "crownAnswer", yes: false }); onClose(); }}>Not now, ask me in half a year</button>
       <small className="muted">Whoever wins, your game goes on.</small>

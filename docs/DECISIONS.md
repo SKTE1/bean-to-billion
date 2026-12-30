@@ -538,6 +538,9 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 
 - After a lost last chapter you could try again after a year, but nothing told you the year was over, and the button sat three screens deep: your face, the rich list, the row about the two of you. Now it comes on the desk after that year (for half a year) and in the calendar, "Play on" stops for it once, and the row on the rich list says how many weeks are left or that you can start. If you are not close enough by then, the page says what is needed instead of showing nothing.
 - Rivals from an older game came down far too slowly (0.4% a week), so someone could win the vote and still stand third on the rich list. Whoever is above what a rival can have now comes down up to 5% a week, and what they won from you no longer lifts them over that. Winning the vote also puts everybody who was above you below you: they had put their money on the other side.
+- **Whoever leads on a front has its votes.** Before, every front threw its own dice at the end, also where you led: a player who led on four of five and was level on the fifth had an 85% chance, and lost 2–3 after 25 weeks and a lot of money. Now the lead decides, and only a level front is a throw of the dice, where your own words count (75% instead of 50%; one step behind 30%). The page shows how many fronts each of you leads instead of a percentage.
+- Because luck no longer helps the other side, they work harder: one team more for each front you lead more than they do (two at most), and more people to the front that counts double after you filled it.
+- Who led on most fronts and lost under the old rule gets the votes counted again in the next week, with the costs back.
 
 ## v0.85.0: small things, playing on, and a last chapter (a test)
 
