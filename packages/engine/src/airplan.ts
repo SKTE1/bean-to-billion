@@ -83,7 +83,8 @@ export interface AirPlan { /** The best first. All of them together fit on the a
 /** Every route in one go: where more planes pay, where the ticket is wrong, and where all is well. */
 export function airPlan(s: GameState): AirPlan {
   const a = s.air, out: AirPlan = { planes: [], tickets: [], enough: [], coming: [], packed: [] };
-  if (!a || a.strike !== undefined) return out;
+  // Nobody asks for more planes while the others wait on the ground.
+  if (!a || a.strike !== undefined || a.less !== undefined) return out;
   const flown = a.routes.filter((r) => r.last && r.war === undefined);
   for (const r of flown) if (r.mine) {
     const price = bestPrice((p) => routeAhead(s, r, { price: p })), now = routeAhead(s, r), week = routeAhead(s, r, { price }).profit - now.profit;
@@ -121,7 +122,7 @@ const WISH_WEEKS = 4;
 export function growAir(s: GameState, a: AirState, earned: Cents, say: Say): void {
   if (!a.boss || !a.grow) { delete a.kitty; return; }
   a.kitty = Math.max(0, Math.min(Math.round((a.kitty ?? 0) + earned * 0.79), groupMoney(s)));
-  if ((s.week - (a.boss.since ?? 0)) % 4 !== 0 || a.strike !== undefined) return;
+  if ((s.week - (a.boss.since ?? 0)) % 4 !== 0 || a.strike !== undefined || a.less !== undefined) return;
   const best = a.routes.filter((r) => r.war === undefined && r.known > 0.8).map((r) => ({ r, x: morePlanes(s, r, a.kitty!, PLANE_PAYS * 1.1) })).filter((y) => y.x).sort((p, q) => q.x!.back - p.x!.back)[0];
   const e = s.entities[a.companyId];
   if (!best || !e || !groupCovers(s, e, best.x!.cost)) return;

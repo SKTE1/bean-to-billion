@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, AIRLINES, AIRPORTS, USUAL_OIL, usualFuel, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportLast, airportWeek, airportYear, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
+  ACCOUNTS, AIRLINES, AIRPORTS, USUAL_OIL, usualFuel, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, LEAST, airChoice, flyLess, waiting, worthLess, airportLast, airportWeek, airportYear, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
   routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems, nameGoal, styleAhead, ticketNow, usualFare, type AirStyle,
 } from "../src/index";
 
@@ -211,6 +211,35 @@ describe("airports", () => {
     const plan = airportWeek(s, city); s = only(s, 1); expect(airportLast(s, city)).toBeLessThan(0); expect(airportLast(s, city)).toBe(s.air!.airports[city]!.history.at(-1)!.profit);
     // Plans and prices count with an ordinary week.
     expect(airportWeek(s, city)).toBeCloseTo(plan, -6); expect(airportYear(s, city, {}, true).pax).toBeLessThan(airportYear(s, city).pax * 0.4);
+  });
+});
+
+/** Bad times in which nearly nobody flies. */
+const empty = (s: GameState, kind = "home", depth = 1) => { s = structuredClone(s); s.crises = { since: 0, dials: {}, next: 1e6, past: [], asked: [], now: { id: `${kind}:1`, kind, depth, bite: 1.25, plan: "hold", extra: 0, week: s.week, end: s.week + 40 } } as unknown as NonNullable<GameState["crises"]>; return s; };
+
+describe("flying less in bad times", () => {
+  const known = () => { const s = calm(flying()); s.air!.routes[0]!.known = 1; s.air!.mood = 0.7; return s; };
+  it("loses less now, and you pay a part of it back later", () => {
+    const s = known(); expect(no(s, { type: "setAir", fly: "less" })).toMatch(/as usual/);
+    const bad = empty(s), x = airChoice(bad); expect(x.all).toBeLessThan(0); expect(x.less).toBeGreaterThan(x.all); expect(x.still).toBeGreaterThan(0); expect(worthLess(x)).toBe(true); expect(flyLess(bad)).toBe(false);
+    const all = only(ok(bad, { type: "setAir", fly: "all" }), 20), less = only(ok(bad, { type: "setAir", fly: "less" }), 20), lost = (t: GameState) => t.air!.history.slice(-20).reduce((c, w) => c + w.profit, 0);
+    expect(lost(less)).toBeGreaterThan(lost(all)); expect(sum(less)).toBe(0); expect(less.air!.routes[0]!.part).toBeGreaterThanOrEqual(LEAST); expect(less.air!.routes[0]!.part).toBeLessThan(1); expect(waiting(less).still).toBeGreaterThan(0); expect(waiting(all).still).toBe(0);
+    expect(less.air!.routes[0]!.known).toBeLessThan(0.95); expect(all.air!.routes[0]!.known).toBeGreaterThan(0.99); expect(less.air!.mood).toBeLessThan(all.air!.mood);
+    // When it is over the planes come back a few at a time, and you decide again the next time.
+    const part = less.air!.routes[0]!.part!; for (const t of [less, all]) delete t.crises!.now;
+    const one = only(less, 1); expect(one.air!.routes[0]!.part).toBeCloseTo(part + 0.25, 5); const back = only(less, 8); expect(back.air!.less).toBeUndefined(); expect(back.air!.fly).toBeUndefined(); expect(back.air!.routes[0]!.part).toBeUndefined();
+    expect(only(all, 1).air!.fly).toBeUndefined(); expect(lost(only(less, 20))).toBeLessThan(lost(only(all, 20))); expect(only(less, 90).air!.routes[0]!.known).toBeGreaterThan(0.95);
+  });
+  it("is up to whoever runs the airline, unless you say so", () => {
+    let s = known(); const b = airBosses(s)[0]!; s.air!.boss = { ...b, skill: 1, since: s.week }; s = empty(s); expect(flyLess(s)).toBe(false);
+    s = only(s, 3); expect(s.air!.less).toBeDefined(); expect(flyLess(s)).toBe(true); s = only(ok(s, { type: "setAir", fly: "all" }), 5); expect(s.air!.routes[0]!.part).toBeUndefined();
+    s = ok(s, { type: "setAir", fly: null }); expect(s.air!.fly).toBeUndefined(); expect(flyLess(only(s, 1))).toBe(true);
+    // Without anybody it is a question for you.
+    s.air!.boss = null; delete s.air!.less; expect(inboxItems(s).some((i) => i.id.startsWith("empty:"))).toBe(true); s = ok(s, { type: "setAir", fly: "all" }); expect(inboxItems(s).some((i) => i.id.startsWith("empty:"))).toBe(false);
+  });
+  it("leaves the planes in the air when they still pay for themselves, and buys no new ones while others wait", () => {
+    expect(worthLess(airChoice(empty(known(), "ai")))).toBe(false); expect(flyLess(empty(known(), "ai"))).toBe(false);
+    const s = only(ok(empty(known()), { type: "setAir", fly: "less" }), 1); s.air!.routes[0]!.last!.full = 0.99; expect(airPlan(s).planes).toEqual([]);
   });
 });
 

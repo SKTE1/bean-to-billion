@@ -9,6 +9,7 @@ import { AIRLINES, AIRPORTS, AIR_STYLES, LIVERIES, PLANES, flightsFor, flyersBet
 import { airportWeek, airportWorth, applyAirport, ownAirport, runAirports, type Airport, type AirportDecision, type Auction } from "./airports";
 import { answerAir, moodPull, runAirAsks, type AirAsk, type AirMood } from "./airasks";
 import { growAir, wishAir } from "./airplan";
+import { knownAfter, noFlyers, setParts, sulk, WAIT_PAY } from "./airless";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import { oilPrice } from "./energydata";
 import { planeStays } from "./megadata";
@@ -29,6 +30,7 @@ export interface Route {
   id: string; a: CityId; b: CityId; plane: PlaneId; /** 1 = the usual ticket price. */ price: number; /** You set the price yourself. */ mine?: true;
   /** How many people know that you fly here, 0..1. */ known: number; since: number;
   /** The one you meet here most, and how strong. */ foe: string; foeX: number; /** They throw with prices until this week. */ war?: number; /** Your price from before you went lower. */ back?: { price: number; mine?: true };
+  /** Only this part of the flights leaves, in bad times. */ part?: number;
   last?: RouteWeek; history: { week: number; profit: Cents; full: number }[];
 }
 export interface RouteWeek { flights: number; seats: number; pax: number; full: number; fare: number; sales: Cents; fuel: Cents; crew: Cents; upkeep: Cents; airports: Cents; care: Cents; selling: Cents; lease: Cents; wear: Cents; profit: Cents }
@@ -42,11 +44,12 @@ export interface AirState {
   /** 1 = the usual price of fuel, with the last year. */ fuel: number; fuelPast: number[]; /** The oil of your own fields covers it. */ ownFuel?: true; /** Agreed for a year. */ fixed?: { price: number; until: number };
   boss: Boss | null; /** The boss buys planes from what the airline earns, and what is ready for that. */ grow?: true; kitty?: Cents; /** What the boss asked you for: more planes than they may buy alone. */ wish?: AirAskPlanes; nextWish?: number; /** A city that sells its airport because you asked for it. */ nextCity?: CityId; airports: Partial<Record<CityId, Airport>>; /** Airports of somebody else. */ taken: Partial<Record<CityId, { by: string; week: number }>>; auction?: Auction; nextSale: number;
   ask?: AirAsk; nextAsk: number; /** What it was about last time. */ seen?: AirAsk["kind"]; moods?: AirMood[]; /** Nobody flies until this week. */ strike?: number; /** These stay on the ground for a check. */ checked?: { type: PlaneId; until: number };
+  /** Since this week part of the planes waits on the ground, and what you said about it yourself. */ less?: number; fly?: "less" | "all";
   history: AirWeek[]; /** The best place in the world so far. */ top?: number;
 }
 export type AirDecision =
   | { type: "foundAir"; name: string; livery?: string }
-  | { type: "setAir"; livery?: string; style?: AirStyle; pay?: AirPay; grow?: boolean }
+  | { type: "setAir"; livery?: string; style?: AirStyle; pay?: AirPay; grow?: boolean; /** In bad times: all flights or fewer, null = whoever runs it decides. */ fly?: "less" | "all" | null }
   | { type: "openRoute"; a: CityId; b: CityId; plane: PlaneId; n: number; how: PlaneHow; price?: number }
   | { type: "setRoute"; routeId: string; n?: number; how?: PlaneHow; /** null = the boss sets it again. */ price?: number | null }
   | { type: "addPlanes"; /** New planes for several routes in one go. */ list: { routeId: string; n: number }[] }
@@ -155,7 +158,7 @@ export function fly(s: GameState, f: Flying, at?: { week: number; luck: number; 
   const { sales, ...costs } = w;
   return { flights, seats, pax: Math.round(pax), full: seats ? pax / seats : 0, fare, ...w, profit: sales - Object.values(costs).reduce((x, y) => x + y, 0) };
 }
-const asFlying = (a: AirState, r: Route, planes: Flying["planes"]): Flying => ({ a: r.a, b: r.b, plane: r.plane, price: r.price, known: r.known, foeX: r.foeX, war: r.war !== undefined, links: linksOf(a, r), planes });
+export const asFlying = (a: AirState, r: Route, planes: Flying["planes"]): Flying => ({ a: r.a, b: r.b, plane: r.plane, price: r.price, known: r.known, foeX: r.foeX, war: r.war !== undefined, links: linksOf(a, r), planes });
 const same = (type: PlaneId, how: PlaneHow, n: number, week: number): Flying["planes"] => Array.from({ length: n }, () => ({ how, price: planePrice(type, how), since: week }));
 
 /** An ordinary week of a route once people know it, with other planes or another price if you like. */
@@ -246,6 +249,10 @@ export function applyAir(s: GameState, d: AirDecision, coValue: Cents, make: Mak
     case "setAir": {
       if (d.livery && LIVERIES.some((l) => l.id === d.livery)) a.livery = d.livery;
       if (d.pay && AIR_PAY[d.pay]) a.pay = d.pay;
+      if (d.fly !== undefined) {
+        if (!noFlyers(s) && a.less === undefined) return "People fly as usual.";
+        if (d.fly === null) delete a.fly; else if (d.fly === "less" || d.fly === "all") a.fly = d.fly;
+      }
       if (d.grow !== undefined) { if (d.grow) a.grow = true; else { delete a.grow; delete a.kitty; } }
       if (d.style && AIR_STYLES[d.style] && d.style !== a.style) {
         const cost = REFIT * a.planes.length;
@@ -388,6 +395,7 @@ export function runAir(s: GameState, say: Say): Pnl {
   if (a.strike !== undefined && a.strike <= s.week) { delete a.strike; say(`🛫 The strike is over: ${e.name} flies again.`, "good"); }
   if (a.checked && a.checked.until <= s.week) delete a.checked;
 
+  setParts(s, a, say);
   let sales = 0, pax = 0, profit = 0;
   const cost = (account: Account, x: Cents) => { if (x > 0) expense(e, account, x, pnl); profit -= x; };
   for (const r of a.routes) {
@@ -396,13 +404,13 @@ export function runAir(s: GameState, say: Say): Pnl {
     r.foeX = clamp(r.foeX + (1 + 0.12 * (s.industry?.fed.planes ?? 0) - r.foeX) * 0.01 + rng.normal(0, 0.012), 0.7, 1.45);
     const on = planesOn(a, r.id).filter((p) => flies(s, p)), still = a.checked?.type === r.plane;
     if (!on.length) continue;
-    const w = fly(s, asFlying(a, r, on), { week: s.week, luck: clamp(rng.normal(1, 0.035), 0.88, 1.12), part: a.strike !== undefined ? 0 : still ? 0.35 : 1 });
+    const w = fly(s, asFlying(a, r, on), { week: s.week, luck: clamp(rng.normal(1, 0.035), 0.88, 1.12), part: a.strike !== undefined ? 0 : Math.min(still ? 0.35 : 1, r.part ?? 1) });
     post(e, [["cash", w.sales], ["revenue", -w.sales]], pnl); sales += w.sales; pax += w.pax; profit += w.sales;
-    // Who strikes gets half their pay.
-    const crew = a.strike !== undefined ? Math.round(fly(s, asFlying(a, r, on)).crew / 2) : w.crew;
+    // Who strikes gets half their pay, and so does who waits until people fly again.
+    const crew = a.strike !== undefined ? Math.round(fly(s, asFlying(a, r, on)).crew / 2) : r.part !== undefined && !still ? Math.round(w.crew + (w.crew / r.part) * (1 - r.part) * WAIT_PAY) : w.crew;
     cost("cogs", w.fuel); cost("wages", crew); cost("maintenance", w.upkeep); cost("fees", w.airports + w.selling); cost("spoilage", w.care); cost("rent", w.lease);
     r.last = { ...w, crew, profit: w.profit + w.crew - crew }; r.history = [...r.history, { week: s.week, profit: r.last.profit, full: Math.round(w.full * 100) / 100 }].slice(-104);
-    r.known = a.strike !== undefined ? r.known : r.known + (1 - r.known) * 0.06;
+    r.known = a.strike !== undefined ? r.known : knownAfter(r);
   }
   // The planes that stand still cost rent too, and everything you own wears out.
   cost("rent", hangar(a).filter((p) => p.how === "lease").reduce((x, p) => x + leaseWeek(p.type), 0));
@@ -412,7 +420,7 @@ export function runAir(s: GameState, say: Say): Pnl {
   cost("wages", a.planes.length || a.routes.length ? money(60_000 + 3_500 * a.planes.length + 9_000 * a.routes.length) + (a.boss?.salaryWeek ?? 0) : a.boss?.salaryWeek ?? 0);
 
   const ports = runAirports(s, a, e, pnl, say);
-  a.mood = clamp(a.mood + (AIR_PAY[a.pay].mood - a.mood) * 0.03 + rng.normal(0, 0.012), 0.02, 0.98);
+  a.mood = clamp(a.mood + (AIR_PAY[a.pay].mood - sulk(s) - a.mood) * 0.03 + rng.normal(0, 0.012), 0.02, 0.98);
   a.name = clamp(a.name + (nameGoal(a) - a.name) * 0.02, 0.05, 0.97);
   a.history = [...a.history, { week: s.week, pax, sales: sales + ports.sales, profit: profit + ports.profit, airports: ports.profit }].slice(-156);
   const rank = worldRank(a);

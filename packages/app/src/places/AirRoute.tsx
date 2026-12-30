@@ -12,7 +12,7 @@ import { AirMap } from "../ui/AirMap";
 import { PlaneArt } from "../ui/PlaneArt";
 import { Step } from "../ui/Step";
 import { IdeaLine, paidBack, people, planeCount, sky } from "./AirPlace";
-import { Bar, Empty, Facts, Glance, Head, Picks, Seg, SureButton, goodBad, plural, signed, usdShort } from "./parts";
+import { Alerts, Bar, Empty, Facts, Glance, Head, Picks, Seg, SureButton, goodBad, plural, signed, usdShort } from "./parts";
 import "../css/air.css";
 
 const YEAR = 52 * 0.79;
@@ -64,6 +64,7 @@ export function AirRoutePlace({ routeId }: { routeId: string }) {
       <Glance tone="blue" items={w && up ? [{ label: "Profit", value: signed(w.profit), tone: goodBad(w.profit), sub: "a week" }, { label: "Seats taken", value: pct(w.full), tone: w.full > 0.85 ? "pos" : w.full > 0.7 ? "warn-text" : "neg", sub: `${people(w.pax)} people` }, { label: "A ticket", value: dollars(w.fare), sub: `${Math.round(w.flights)} flights a week` }]
         : [{ label: "Can become", value: signed(now.profit), tone: goodBad(now.profit), sub: "a week" }, { label: "First plane", value: all.length ? plural(Math.max(0, Math.min(...all.map((x) => x.since)) - game.week), "week") : "–", sub: "to wait" }, { label: "A ticket", value: dollars(now.fare), sub: "one way" }]} />
       <section className="stack">
+        <Alerts list={[r.part !== undefined && { icon: "pause", tone: "accent", title: `Only ${Math.round(r.part * 100)}% of the flights leave`, sub: "The others wait until people fly again", go: () => open({ kind: "air" }) }]} />
         <div className="card"><Head icon="ticket" tone="gold" end={a.boss && (r.mine ? <button className="btn small ghost" onClick={() => { setPrice(null); act({ type: "setRoute", routeId: r.id, price: null }); }}>Leave it to {a.boss.name.split(" ")[0]}</button> : <small className="muted">{a.boss.name.split(" ")[0]} sets it</small>)}>The ticket</Head>
           <Ticket price={p} km={km} style={a.style} onPick={setPrice} />
           {tried ? <><p className="small">{pct(tried.full)} of the seats taken, and <b className={goodBad(tried.profit)}>{signed(tried.profit)}</b> a week instead of <span className={goodBad(now.profit)}>{signed(now.profit)}</span>.</p><button className="btn primary" onClick={() => { act({ type: "setRoute", routeId: r.id, price: p }); setPrice(null); }}>Ask {dollars(usualFare(km) * AIR_STYLES[a.style].fare * p)}</button></> : !a.boss && <button className="btn small ghost" onClick={() => setPrice(bestPrice((x) => routeAhead(game, r, { price: x })))}>Try the price that brings most</button>}

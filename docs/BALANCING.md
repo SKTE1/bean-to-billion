@@ -858,3 +858,18 @@ The hard cities stay hard, but now have a cheaper first step. Fourteen games lea
 A big group with ten cities earns the same to the cent for the first ten weeks when it does nothing outside. Years to earn the money back there (median): hotels for sale 3.6 inside and outside, buildings 6.8 against 7.9, land to build on 6.2 against 8.2, land for a hotel 7.5 against 10.7.
 
 The largest group we have takes about 13% longer to work out a week (586 ms before, 664 ms now, on the test machine).
+
+## v0.81.0: flying less in a crisis
+
+One airline (38 routes, 170 planes, no airports), the same weeks with all flights and with fewer, two seeds, 90 weeks after the end counted too.
+
+| Crisis | All flights, during it | Fewer: saved during it | Lost afterwards | Left over | Least that flew |
+|---|---|---|---|---|---|
+| Empty streets, 30 weeks | -$1.3B | $1.05B | $0.5B | +$0.55B | 31% |
+| Empty streets, 50 weeks | -$2.3B | $1.55B | $0.55B | +$1.0B | 31% |
+| Oil shock, 36 weeks | -$0.05B | $0.1B | $0.15B | about 0 | 74% |
+| Standstill, bank crash, AI bubble | +$3.5B to +$4.6B | 0 | 0 | 0 | 99% |
+
+- A first version let people forget the airline more than twice as fast (3.5% a week with nothing in the air). Then flying less cost more than it saved, even in the worst crisis, and the choice was a trap. Now it is 1.5%.
+- Counting what a week on the ground costs later (half of what the route brings in good times) makes it cut less, and leaves more over.
+- In a mild crisis whoever runs the airline doesn't touch the flights: the saving has to be a tenth of the sales.
