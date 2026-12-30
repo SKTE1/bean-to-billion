@@ -504,6 +504,13 @@ export function generate(spec: CitySpec): CityPlan {
     known: (x, z, w, d) => inMap(x, z, Math.max(w, d) / 2 + EDGE),
   });
   sites.air = outer.air; sites.airport = outer.airport; sites.energy = outer.energy; sites.mega = outer.mega; sites.industry = outer.industry; if (outer.isle) sites.isle = outer.isle;
+  // The outer quarter is a place to live too: it has a heart or more of its own.
+  const { roam } = outer, solid = roads.filter((q) => q.kind === "boulevard" || q.kind === "motorway" || q.kind === "promenade");
+  hearts.push(...addHearts({
+    seed: spec.seed + 5, blocks, lots, props: clean, landmarks, scarce: () => false, first: lots.filter((l) => l.id.startsWith("heart.")).length, most: 4, seen: [...landmarks, ...arenas, ...hearts],
+    inside: (x, z) => { const [u, v] = uv(x, z); return !inMap(x, z) && Math.abs(v - roam.v) < roam.h / 2 - 5 && v * roam.v > 0 && Math.abs(u) < W / 2 - 6 && outer.shore(x, z) > 1.5; },
+    free: (x, z, w, d) => [-0.5, 0, 0.5].every((i) => [-0.5, 0, 0.5].every((j) => { const a = x + i * w, b = z + j * d; return outer.shore(a, b) > 1 && !solid.some((v) => lineDist(a, b, v.pts) < v.width / 2 + 0.3) && !bridges.some((v) => segDist(a, b, v.a, v.b).d < v.width / 2 + 0.4); })),
+  }));
   const ground = [...areas].sort((a, b) => a.lift - b.lift);
   return {
     city: spec.city, w: W, h: H, start, blocks, areas: ground, roads, bridges, lots, props: clean, landmarks, sites, arenas, districts, hearts,

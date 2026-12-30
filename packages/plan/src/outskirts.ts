@@ -73,7 +73,11 @@ export interface Outer { bounds: Bounds; roam: Bounds; soft: readonly [number, n
 
 /** What a block between the street lines is for. `old` = the city made it; `none` = water or a park of the city. */
 type Use = "old" | "none" | "coast" | "free" | "site" | "city" | "homes" | "works" | "green" | "land";
-interface Cell { i: number; j: number; x0: number; x1: number; z0: number; z1: number; x: number; z: number; u: number; k: number; back: number; wet: boolean; wild: boolean; use: Use; own?: string }
+/** The blocks of a small centre outside the city: shops in a row, big shops, offices, and plots where a hotel fits. */
+const CENTRE: readonly { pattern: Pattern; district: PlanDistrict; floors: number }[] = [
+  { pattern: "plots", district: "business", floors: 4 }, { pattern: "perimeter", district: "shopping", floors: 2.6 }, { pattern: "mall", district: "shopping", floors: 2 }, { pattern: "plots", district: "residential", floors: 3.4 }, { pattern: "perimeter", district: "residential", floors: 2.4 },
+];
+interface Cell { i: number; j: number; x0: number; x1: number; z0: number; z1: number; x: number; z: number; u: number; k: number; back: number; wet: boolean; wild: boolean; use: Use; own?: string; /** Part of a small centre. */ centre?: (typeof CENTRE)[number] }
 /** Some blocks together: from line `i0` to `i1`, and `j0` to `j1`. */
 interface Span { name: string; i0: number; i1: number; j0: number; j1: number }
 
@@ -222,6 +226,17 @@ export function addOutskirts(d: OutDraft): Outer {
     else c.use = t < 25 ? (dice > 0.93 ? "green" : "homes") : t < 33 && dice < 0.4 ? "homes" : "land";
   }
 
+  // ── Small centres of the outer quarter, the first one next to the airport: there the game has its big plots ──
+  /** Can a finger bring this block under the free middle of the screen? */
+  const within = (c: Cell) => c.k > 3 && c.k + (c.x1 - c.x0 + c.z1 - c.z0) / 2 / S2 < end - 1 && Math.abs(c.u) < W - 6;
+  const gate = o.sea ? { x: at(o.u, 9)[0], z: at(o.u, 9)[1] } : { x: spots.airport!.x + spots.airport!.w / 2, z: spots.airport!.z - spots.airport!.d / 2 }, middles: { x: number; z: number }[] = [];
+  const open = () => [...cells.values()].filter((c) => (c.use === "homes" || c.use === "works" || (c.use === "city" && c.k > 6)) && !c.centre && !c.wet && !c.wild && within(c) && Math.min(c.x1 - c.x0, c.z1 - c.z0) > 3.4);
+  for (let n = 0; n < 4; n++) {
+    const all = open(), far = (c: Cell, p: { x: number; z: number }) => Math.hypot(c.x - p.x, c.z - p.z), free = all.filter((c) => middles.every((p) => far(c, p) > 17)); if (!free.length) break;
+    const cost = (c: Cell) => (n ? 0 : far(c, gate)) - all.filter((q) => far(q, c) < 9).length * 3 + c.k * 0.1, best = free.reduce((a, b) => (cost(b) < cost(a) ? b : a)); middles.push({ x: best.x, z: best.z });
+    all.filter((c) => far(c, best) < 12).sort((a, b) => far(a, best) - far(b, best)).slice(0, CENTRE.length).forEach((c, i) => { c.use = "city"; c.centre = CENTRE[(i + n) % CENTRE.length]!; });
+  }
+
   // ── Streets: along everything that is built, and a few of the wide ones go on through the fields ──
   const built = (c?: Cell) => !!c && c.use !== "none" && c.use !== "coast" && c.use !== "land" && c.use !== "free";
   const long = { x: new Set<number>(), z: new Set<number>() };
@@ -278,10 +293,13 @@ export function addOutskirts(d: OutDraft): Outer {
     if ([[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].some(([a, b]) => { const x = l.x + (a! * l.w) / 2, z = l.z + (b! * l.d) / 2; return shore(x, z) < 0.75 || inPark(x, z, 0.15) || onWay(x, z, 0.45); })) continue;
     d.lots.push(l); note(l);
   }
-  for (const l of d.lots) if (!l.site && l.arena === undefined && Math.max(out(l.x, l.z), behind(l.x, l.z)) + (l.w + l.d) / 2 / S2 > LINE) { l.edge = true; l.play = false; }
+  // What lies beyond the edge is no part of the old quarters. On the side of the airport it belongs to the outer one, elsewhere it is only something to look at.
+  const usable = (l: Lot) => l.face <= 1 && Math.min(l.w, l.d) >= 1.1, reached = (l: Lot) => { const k = out(l.x, l.z), half = (l.w + l.d) / 2 / S2; return k + half < end - 3 && Math.abs(uv(l.x, l.z)[0]) + half < W - 2.5; };
+  const settle = (l: Lot) => { if (out(l.x, l.z) > 0 && reached(l)) { delete l.edge; l.out = true; l.play = usable(l); } else { delete l.out; l.edge = true; l.play = false; } };
+  for (const l of d.lots) if (!l.site && l.arena === undefined && Math.max(out(l.x, l.z), behind(l.x, l.z)) + (l.w + l.d) / 2 / S2 > LINE) settle(l);
 
   // ── New blocks ──
-  let count = 0; const look = { r, trees: o.trees, lawn: (o.land === "sand" || o.land === "dirt" ? "grass" : "lawn") as GroundKind, next: () => ++count };
+  let count = 0, name = ""; const look = { r, trees: o.trees, lawn: (o.land === "sand" || o.land === "dirt" ? "grass" : "lawn") as GroundKind, next: () => `${name}.${count++}` };
   const block = (c: Cell, ground: GroundKind, district: PlanDistrict, pattern: Pattern): Block => { const b: Block = { x: c.x, z: c.z, w: c.x1 - c.x0, d: c.z1 - c.z0, ground, district, pattern }; d.blocks.push(b); return b; };
   const raster = (c: Cell, m: number) => new Raster({ x0: c.x0 + m, x1: c.x1 - m, z0: c.z0 + m, z1: c.z1 - m }, 0.42, (x, z) => shore(x, z) < 0.95 || inPark(x, z, 0.3) || onWay(x, z, 0.62));
   const leaves = (g: Raster, q: Rect, dense: number) => { for (let x = q.x0 + 0.3; x < q.x1; x += 1.05) for (let z = q.z0 + 0.3; z < q.z1; z += 1.05) { const a = x + r.range(-0.15, 0.3), b = z + r.range(-0.15, 0.3); if (r.chance(dense) && g.free(a, b) && g.free(a - 0.25, b) && g.free(a, b - 0.25)) prop(r.chance(0.3) ? "bush" : r.pick(o.trees), a, b, r.range(0.6, 0.95)); } };
@@ -292,12 +310,12 @@ export function addOutskirts(d: OutDraft): Outer {
       leaves({ free: (x: number, z: number) => g.free(x, z) && !(pitch && Math.abs(x - c.x) < 2.1 && Math.abs(z - c.z) < 1.7) } as Raster, g.r, 0.5); continue;
     }
     if (c.use === "city") {
-      const zone = d.zoneAt(c.x, c.z), t = Math.max(0, Math.min(1, (Math.max(c.k, c.back) - 5) / 20)), mix = zone.mix ?? {}, green = (mix.garden ?? 0) + (mix.estate ?? 0) > (mix.perimeter ?? 0) + (mix.rows ?? 0) || (!zone.mix && zone.district === "residential");
-      const pattern: Pattern = green ? (r.chance(0.14) ? "estate" : "garden") : r.chance(t * 0.5) ? "garden" : r.weighted({ perimeter: 7, rows: 1.2, estate: 0.7, plots: 0.6 });
+      const zone: Zone = c.centre ? { district: c.centre.district, floors: [c.centre.floors, c.centre.floors] } : d.zoneAt(c.x, c.z), t = c.centre ? 0 : Math.max(0, Math.min(1, (Math.max(c.k, c.back) - 5) / 20)), mix = zone.mix ?? {}, green = (mix.garden ?? 0) + (mix.estate ?? 0) > (mix.perimeter ?? 0) + (mix.rows ?? 0) || (!zone.mix && zone.district === "residential");
+      const pattern: Pattern = c.centre ? c.centre.pattern : green ? (r.chance(0.14) ? "estate" : "garden") : r.chance(t * 0.5) ? "garden" : r.weighted({ perimeter: 7, rows: 1.2, estate: 0.7, plots: 0.6 });
       const f = zone.floors ?? [2, 4], b = block(c, pattern === "garden" || pattern === "estate" ? "lawn" : "paving", zone.district, pattern), site = siteOf(d, b, `edge${c.i}_${c.j}`, []), g = raster(c, 0.32), first = d.lots.length;
-      site.floors = Math.max(1.4, Math.min(5, f[0] + (Math.min(f[1], 7) - f[0]) * 0.2) * (1 - t * 0.35)); site.prime = 0;
+      site.floors = c.centre ? c.centre.floors : Math.max(1.4, Math.min(5, f[0] + (Math.min(f[1], 7) - f[0]) * 0.2) * (1 - t * 0.35)); site.prime = c.centre ? 0.45 : 0.15;
       for (let n = 0; n < 4; n++) { const q = g.biggest(1.25); if (!q || (q.x1 - q.x0) * (q.z1 - q.z0) < 2.2) break; fill(site, q); }
-      for (const l of d.lots.slice(first)) { l.play = false; l.edge = true; }
+      for (const l of d.lots.slice(first)) settle(l);
       if (g.blocked > 2) leaves(g, g.r, 0.62); else if ((pattern === "perimeter" || pattern === "rows") && c.x1 - c.x0 > 5 && c.z1 - c.z0 > 4.6) for (let n = 0; n < 3; n++) prop("tree", c.x + r.range(-0.5, 0.5) * (c.x1 - c.x0 - 4.4), c.z + r.range(-0.5, 0.5) * (c.z1 - c.z0 - 4.2), r.range(0.55, 0.8));
       continue;
     }
@@ -305,7 +323,9 @@ export function addOutskirts(d: OutDraft): Outer {
     const g = raster(c, 0.26), q = g.biggest(2.4); block(c, "paving", "residential", "estate");
     const works = c.use === "works" && !!q && q.x1 - q.x0 > 3.8 && q.z1 - q.z0 > 3.1;
     if (g.blocked > 2) d.areas.push({ poly: box(c.x0 + 0.26, c.z0 + 0.26, c.x1 - 0.26, c.z1 - 0.26), ground: look.lawn, lift: 0.078 });
+    name = `town${c.i}_${c.j}`; count = 0; const first = d.lots.length;
     if (q) townBlock(d, look, works ? "works" : "homes", q.x0, q.z0, q.x1, q.z1);
+    for (const l of d.lots.slice(first)) if (l.out) settle(l);
     if (g.blocked > 2) leaves(g, g.r, 0.5);
   }
 

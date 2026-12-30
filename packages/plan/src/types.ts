@@ -50,6 +50,8 @@ export interface Lot {
   arena?: number;
   /** Only something to look at: outside the city, or the church on the square of a quarter. */
   edge?: true;
+  /** A place of the game in the outer quarter, around the airport and the fields. For the game it lies there, whatever `district` says about its looks. */
+  out?: true;
 }
 
 export interface Block { x: number; z: number; w: number; d: number; ground: GroundKind; district: PlanDistrict; pattern: Pattern }

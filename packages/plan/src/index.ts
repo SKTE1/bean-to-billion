@@ -45,10 +45,10 @@ export function lotById(city: PlanCity, id: string): Lot | undefined {
   return m.get(id);
 }
 
-/** Can this spot be seen well? Around the visible map stand more houses, so that its edge is never empty. */
+/** Can a finger bring this spot into view? Around that stand more houses, so that the edge of the map is never empty. */
 export function onMap(p: CityPlan, at: { x: number; z: number }): boolean {
   const [u, v] = uv(at.x, at.z);
-  return Math.abs(u) < p.w / 2 - 2.5 && Math.abs(v) < p.h / 2 - 3;
+  return Math.abs(u) < p.roam.w / 2 - 2.5 && Math.abs(v - p.roam.v) < p.roam.h / 2 - 3;
 }
 
 /** Straight-line distance in metres between two points of the same city. */
