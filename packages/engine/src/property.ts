@@ -1,13 +1,14 @@
 import { bankOpen, cheap, hard } from "./crisisdata";
 import { buildBankBlocked, buildPay, openSite, repaySiteLoan } from "./buildPay";
 import { noteMoney } from "./moneyNotes";
-import { isHotelLand } from "./market";
+import { isOuter } from "./lots";
+import { innerDistricts, isHotelLand } from "./market";
 import { START_NEED, groupMoney, groupCovers } from "./groupCash";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
-import { DISTRICT_TEMPLATES, STREET_NAMES } from "./data/districts";
+import { DISTRICT_TEMPLATES, streetsOf } from "./data/districts";
 import { economyDemand } from "./economy";
 import { areaOf, ownBankCut } from "./banking";
 import { annuityWeeklyPayment, loanRate } from "./finance";
@@ -179,6 +180,7 @@ export const FIT: Record<DistrictState["kind"], Record<BuildingKind, number>> = 
   old_town: { residential: 0.6, mall: 0.5, office: 0.4 },
   residential: { residential: 1, mall: 0.45, office: 0.3 },
   university: { residential: 1, office: 0.45, mall: 0.4 },
+  suburb: { residential: 1, mall: 0.5, office: 0.35 },
 };
 
 // ───────────────────────── Helpers ─────────────────────────
@@ -450,9 +452,9 @@ export function develop(s: GameState, buildingId: string, d: Design & { name?: s
 }
 
 /** `level`: how well the brokers know you. They bring bigger buildings, next to the small ones. */
-export function makeBuildingListing(s: GameState, city: CityId, rng: Rng, level = 0): BuildingListing {
+export function makeBuildingListing(s: GameState, city: CityId, rng: Rng, level = 0, outer?: DistrictState): BuildingListing {
   const big = level ? rng.range(0, level) / 3 : 0;
-  const d = rng.pick(Object.values(s.districts).filter((x) => x.city === city));
+  const d = outer ?? rng.pick(innerDistricts(s, city));
   const kinds = (Object.keys(KINDS) as BuildingKind[]).sort((a, b) => FIT[d.kind][b] - FIT[d.kind][a]);
   const kind = rng.chance(0.65) ? kinds[0]! : rng.pick(kinds);
   const tier = rng.pick([1, 2, 2, 3, 3, 4]) as BuildingTier;
@@ -468,7 +470,7 @@ export function makeBuildingListing(s: GameState, city: CityId, rng: Rng, level 
   // Older buildings cost more to keep up and fetch a little less.
   const noi = potential * occupancy - (potential * KINDS[kind].opex + designCost(city, landM2, { kind, tier, floors, modules }).total * (0.014 + age * 0.0002));
   const price = Math.round((Math.max(noi, potential * 0.25) / capRate(b)) * rng.range(0.94, 1.1) * cheap(s, "property"));
-  return { id: `bl${s.nextId++}`, city, districtId: d.id, address: `${rng.int(2, 300)} ${rng.pick(STREET_NAMES[city])}`, kind, tier, landM2, floors, m2, modules, layout, occupancy: Math.round(occupancy * 100) / 100, price, weeksLeft: rng.int(3, 7), age };
+  return { id: outer ? `obl-${city}-${s.week}-${rng.int(1, 1_000_000_000)}` : `bl${s.nextId++}`, city, districtId: d.id, address: `${rng.int(2, 300)} ${rng.pick(streetsOf(d))}`, kind, tier, landM2, floors, m2, modules, layout, occupancy: Math.round(occupancy * 100) / 100, price, weeksLeft: rng.int(3, 7), age };
 }
 
 /** Buy a let building off the market (price plus transfer tax). */
@@ -743,7 +745,7 @@ function tickBuildingListings(s: GameState, rng: Rng): void {
   P.listings = P.listings.filter((l) => l.pack || (l.weeksLeft -= 1) > 0 || !rng.chance(0.6));
   for (const l of P.listings) if (!l.pack && l.weeksLeft <= 0) { l.price = Math.round(l.price * 0.97); l.weeksLeft = rng.int(2, 5); }
   const cities = new Set([...Object.values(s.shops).filter((x) => x.status !== "closed").map((x) => x.city), ...buildings(s).map((b) => b.city)]);
-  for (const city of cities) if (P.listings.filter((l) => l.city === city).length < 2 && rng.chance(0.35)) P.listings.push(makeBuildingListing(s, city, rng));
+  for (const city of cities) if (P.listings.filter((l) => l.city === city && !isOuter(l)).length < 2 && rng.chance(0.35)) P.listings.push(makeBuildingListing(s, city, rng));
 }
 
 /** Weekly cash the property company needs: loan payments, works and running costs. */

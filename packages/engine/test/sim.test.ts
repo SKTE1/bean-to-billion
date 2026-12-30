@@ -1,3 +1,5 @@
+import { isOuter } from "../src/lots";
+import { OUTER_UNITS } from "../src/market";
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, CITY_ORDER, annuityWeeklyPayment, balanceSheet, newGame, resolveWeek, type GameState,
@@ -127,8 +129,9 @@ describe("property market", () => {
   it("changes calmly: most listings survive a week, a few new ones appear", () => {
     const { states } = play(40, "london", 5, () => []);
     for (let i = 1; i < states.length; i++) {
-      const prev = new Set(states[i - 1]!.listings.map((l) => l.id));
-      const cur = states[i]!.listings;
+      const inner = states[i]!.listings.filter((l) => !isOuter(l)), outer = states[i]!.listings.filter(isOuter);
+      expect(outer.length, "always something to rent in the outer quarter").toBeGreaterThan(0); expect(outer.length).toBeLessThanOrEqual(OUTER_UNITS);
+      const prev = new Set(states[i - 1]!.listings.filter((l) => !isOuter(l)).map((l) => l.id)), cur = inner;
       const kept = cur.filter((l) => prev.has(l.id)).length;
       expect(cur.length - kept).toBeLessThanOrEqual(3);
       expect(kept).toBeGreaterThanOrEqual(Math.floor(prev.size / 3));

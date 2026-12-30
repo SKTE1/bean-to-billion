@@ -1,3 +1,4 @@
+import { isOuter } from "../src/lots";
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, BROKER_LEVELS, applyInstant, brokerLevel, groupMoney, hotelCo, hotelListingForecast, isHotelLand, newGame, packageItems, packageTotal, post, resolveWeek, valuation, type Decision, type GameState,
@@ -15,9 +16,10 @@ function group(estate = 0): GameState {
   if (estate) post(hotelCo(s)!, [["fixed_assets", estate], ["equity_capital", -estate]]);
   return resolveWeek(s, []).state;
 }
+const outer = (s: GameState) => { const at = (x: { districtId: string }) => x.districtId === "lisbon:suburb"; return { land: s.landPlots.filter((p) => at(p) && !isHotelLand(p)).length, hotelLand: s.landPlots.filter((p) => at(p) && isHotelLand(p)).length, buildings: s.property!.listings.filter(at).length, hotels: s.brokers!.hotels.filter(at).length }; };
 const count = (s: GameState) => ({
-  land: s.landPlots.filter((p) => p.city === "lisbon" && !isHotelLand(p)).length, hotelLand: s.landPlots.filter((p) => p.city === "lisbon" && isHotelLand(p)).length,
-  buildings: s.property!.listings.filter((l) => l.city === "lisbon" && !l.pack).length, hotels: s.brokers!.hotels.filter((l) => l.city === "lisbon" && !l.pack).length,
+  land: s.landPlots.filter((p) => p.city === "lisbon" && !isOuter(p) && !isHotelLand(p)).length, hotelLand: s.landPlots.filter((p) => p.city === "lisbon" && !isOuter(p) && isHotelLand(p)).length,
+  buildings: s.property!.listings.filter((l) => l.city === "lisbon" && !isOuter(l) && !l.pack).length, hotels: s.brokers!.hotels.filter((l) => l.city === "lisbon" && !isOuter(l) && !l.pack).length,
 });
 
 describe("brokers", () => {
@@ -28,6 +30,10 @@ describe("brokers", () => {
     const a = count(small), b = count(big), L = BROKER_LEVELS[3]!;
     expect(a.hotels).toBe(1);
     expect(b).toEqual({ land: L.land, hotelLand: L.hotelLand, buildings: L.buildings, hotels: L.hotels });
+    // The outer quarter has offers of its own on top of that.
+    let w = big; const most = { land: 0, hotelLand: 0, buildings: 0, hotels: 0 };
+    for (let i = 0; i < 12; i++) { w = resolveWeek(w, []).state; const o = outer(w); for (const k of Object.keys(most) as (keyof typeof most)[]) most[k] = Math.max(most[k], o[k]); }
+    expect(most).toEqual({ land: 2, hotelLand: 1, buildings: 2, hotels: 1 });
   });
 
   it("sell a hotel that is open the day you sign, with the books right", () => {

@@ -835,3 +835,26 @@ The value on the exchange against what the companies are worth, one run each, 48
 - For the largest group the net worth rises about 70% in half a year. That is not new money: the companies were worth it all along, and nothing can be bought with it unless shares are sold.
 - Not looked into: what a year of selling own shares at the higher price does.
 - Oil over 40 runs of 1,800 weeks: 1.19 times the quiet price on average, 1.11 in the middle, between 0.79 and 1.7 in eight of ten weeks. Plans for more planes in one airline went from 7 planes to 4, those that pay back with fuel at the usual price.
+
+## v0.80.0: the outer quarter
+
+Measured against 0.79.0 with a player who opens the best café they can pay every six weeks, 104 weeks, 14 games per city (median worth of the group).
+
+| City | Broke, before | Broke, now | Worth before | Worth now | Cafés outside |
+| --- | --- | --- | --- | --- | --- |
+| Lisbon | 0 | 0 | $3.4M | $2.4M | 1.2 of 8 |
+| Brussels | 0 | 1 | $3.0M | $3.9M | 1.4 of 8 |
+| Madrid | 1 | 1 | $1.3M | $1.6M | 1.5 of 5 |
+| Osaka | 1 | 0 | $3.9M | $5.2M | 2.1 of 10 |
+| Paris | 2 | 0 | $1.9M | $1.9M | 1.4 of 5 |
+| Dubai | 1 | 1 | $4.0M | $3.7M | 2.0 of 8 |
+| New York | 7 | 6 | $0.6M | $1.0M | 1.3 of 2 |
+| London | 9 | 8 | $0.1M | $0.1M | 0.4 of 1 |
+| Sydney | 7 | 5 | $0.3M | $0.2M | 0.2 of 1 |
+| Los Angeles | 8 | 3 | $0.1M | $0.6M | 0.7 of 2 |
+
+The hard cities stay hard, but now have a cheaper first step. Fourteen games leave much to luck, so the two largest differences were played again with 44 games each: Lisbon $2.1M before and $2.2M now, Osaka $3.8M and $4.3M. A sixth quarter gives a chain that keeps growing about a tenth more at most.
+
+A big group with ten cities earns the same to the cent for the first ten weeks when it does nothing outside. Years to earn the money back there (median): hotels for sale 3.6 inside and outside, buildings 6.8 against 7.9, land to build on 6.2 against 8.2, land for a hotel 7.5 against 10.7.
+
+The largest group we have takes about 13% longer to work out a week (586 ms before, 664 ms now, on the test machine).

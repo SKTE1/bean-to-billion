@@ -238,10 +238,10 @@ export function firstLook(marks: readonly Mark[], filter: Filter, best: { x: num
 }
 
 /** Middle of every quarter: where most of its houses stand together. A district with two far parts gets two names. */
-export function districtSpots(plan: CityPlan): { kind: PlanDistrict; x: number; z: number }[] {
-  const out: { kind: PlanDistrict; x: number; z: number }[] = [];
-  for (const kind of ["old_town", "business", "university", "residential", "shopping"] as const) {
-    let lots = plan.lots.filter((l) => l.district === kind && inMap(plan, l.x, l.z));
+export function districtSpots(plan: CityPlan): { kind: PlanDistrict | "suburb"; x: number; z: number }[] {
+  const out: { kind: PlanDistrict | "suburb"; x: number; z: number }[] = [];
+  for (const kind of ["old_town", "business", "university", "residential", "shopping", "suburb"] as const) {
+    let lots = plan.lots.filter((l) => (kind === "suburb" ? l.out && l.play : !l.out && l.district === kind && inMap(plan, l.x, l.z)));
     const total = lots.length;
     for (let i = 0; i < 2 && lots.length > Math.max(12, total * 0.25); i++) {
       let best = lots[0]!, most = -1;

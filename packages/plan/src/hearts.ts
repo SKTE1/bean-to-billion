@@ -15,6 +15,8 @@ export interface HeartDraft {
   /** Nothing else may lie here: water, a boulevard, a bridge. */
   free: (x: number, z: number, w: number, d: number) => boolean;
   scarce: (d: PlanDistrict) => boolean;
+  /** For the outer quarter, made later: the number of the first new building, and how many hearts at most. */
+  first?: number; most?: number;
 }
 export interface Heart { x: number; z: number; square: boolean; lots: string[] }
 
@@ -38,7 +40,7 @@ export function addHearts(d: HeartDraft): Heart[] {
   // Hills, dunes and the big things of a city are props too: how far each of them reaches.
   const big = d.props.flatMap((p) => { const far = p.kind === "hill" || p.kind.endsWith("hill") ? 4.6 * p.s : p.kind === "x_dune" ? 1.6 * p.s : /aqueduct|wall|gravel|lighthouse/.test(p.kind) ? 3.4 : 0; return far ? [{ x: p.x, z: p.z, far }] : []; });
   const clearOf = (x: number, z: number, w: number, dd: number) => big.every((p) => Math.hypot(Math.max(0, Math.abs(p.x - x) - w / 2), Math.max(0, Math.abs(p.z - z) - dd / 2)) > p.far);
-  let extra = 0;
+  let extra = d.first ?? 0;
   /** A new building, only to look at, on ground where nothing stands. */
   const build = (h: Heart, form: (typeof HEART_FORMS)[number], x: number, z: number, w: number, dd: number, district: PlanDistrict) => {
     clear(d.props, x, z, w / 2 + 0.3, dd / 2 + 0.45); const id = `heart.${extra++}`; h.lots.push(id); if (form in count) count[form as keyof typeof count]++;
@@ -61,7 +63,7 @@ export function addHearts(d: HeartDraft): Heart[] {
   };
   const open = (b: Block) => (b.pattern === "park" || b.pattern === "plaza") && Math.min(b.w, b.d) > 3.9 && !d.lots.some((l) => Math.abs(l.x - b.x) < b.w / 2 && Math.abs(l.z - b.z) < b.d / 2) && !d.landmarks.some((l) => Math.hypot(l.x - b.x, l.z - b.z) < 5 + Math.max(l.w, l.d) / 2);
   const blocks = d.blocks.filter((b) => d.inside(b.x, b.z)).map((b) => ({ b, square: open(b) }));
-  while (hearts.length < 16) {
+  while (hearts.length < (d.most ?? 16)) {
     let best: (typeof blocks)[number] | undefined, most = APART;
     for (const q of blocks) { let far = q.square ? 5 : 0, near = Infinity; for (const [x, z] of points) near = Math.min(near, Math.hypot(q.b.x - x, q.b.z - z)); far += near; if (near > 9 && far > most) { most = far; best = q; } }
     if (!best) break;

@@ -119,7 +119,7 @@ describe("multiple cities", () => {
     expect(r.warnings).toEqual([]);
     const s = r.state;
     expect(s.cities).toEqual(["lisbon", "madrid"]);
-    expect(Object.values(s.districts).filter((d) => d.city === "madrid")).toHaveLength(5);
+    expect(Object.values(s.districts).filter((d) => d.city === "madrid")).toHaveLength(6);
     expect(s.listings.some((l) => l.city === "madrid")).toBe(true);
     expect(s.landPlots.some((l) => l.city === "madrid")).toBe(true);
     expect(s.entities.co1!.ledger.cash).toBeLessThan(s0.entities.co1!.ledger.cash);
