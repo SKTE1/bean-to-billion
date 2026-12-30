@@ -26,8 +26,8 @@ function FrontCard({ C, f, plan, free, onSet }: { C: CrownState; f: Front; plan:
         {known ? <Dots n={them} them /> : <button className="mini" disabled={groupMoney(game) < price} onClick={() => act({ type: "crownLook", front: f.id })}><Icon name="search" size={16} />{usdShort(price)}</button>}
       </div>
       <footer>
-        <small className={known ? (move > 0 ? "pos" : move < 0 ? "neg" : "muted") : "muted"}>{known ? (move > 0 ? `Moves ${move} your way` : move < 0 ? `Moves ${-move} their way` : you === them ? "Nobody moves" : "Can't go further") : "You don't know how many they send"}</small>
-        <small className={week > 0 ? "pos" : week < 0 ? "neg" : "muted"}>{week ? `${signed(week)} a week` : "level"}</small>
+        <small className={known ? (move > 0 ? "pos" : move < 0 ? "neg" : "muted") : "muted"}>{known ? (move > 0 ? `Moves ${move} your way` : move < 0 ? `Moves ${-move} their way` : you === them ? "Nobody moves" : "Can't go further") : "You don't know how many go"}</small>
+        <small className={week > 0 ? "pos" : week < 0 ? "neg" : "muted"}>{week ? <span style={{ whiteSpace: "nowrap" }}>{signed(week)} a week</span> : "level"}</small>
       </footer>
     </article>
   );
