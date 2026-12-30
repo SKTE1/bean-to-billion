@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, AIRLINES, AIRPORTS, USUAL_OIL, usualFuel, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportWeek, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
+  ACCOUNTS, AIRLINES, AIRPORTS, USUAL_OIL, usualFuel, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, airportLast, airportWeek, airportYear, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
   routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems, nameGoal, styleAhead, ticketNow, usualFare, type AirStyle,
 } from "../src/index";
 
@@ -203,6 +203,14 @@ describe("airports", () => {
     }
     expect(s.air!.free[city]!).toBeGreaterThan(free); expect(airportWeek(s, city)).toBeGreaterThan(a); expect(no(s, { type: "growAirport", city, what: "tower" })).toBeTruthy();
     const before = groupMoney(s); s = ok(s, { type: "sellAirport", city }); expect(groupMoney(s)).toBeGreaterThan(before); expect(s.air!.airports[city]).toBeUndefined();
+  });
+  it("feel it when nobody flies, and show the week as it was", () => {
+    let s = forSale(); const city = s.air!.auction!.city; while (s.air!.auction) s = ok(s, { type: "bidAirport", step: 1 });
+    expect(airportLast(s, city)).toBe(airportWeek(s, city)); s = only(calm(s), 1); const good = airportLast(s, city); expect(good).toBeGreaterThan(0);
+    s.crises = { since: 0, dials: {}, next: 1e6, past: [], asked: [], now: { kind: "home", depth: 1, bite: 1.25, plan: "hold", extra: 0, week: s.week, end: s.week + 40 } } as unknown as NonNullable<GameState["crises"]>;
+    const plan = airportWeek(s, city); s = only(s, 1); expect(airportLast(s, city)).toBeLessThan(0); expect(airportLast(s, city)).toBe(s.air!.airports[city]!.history.at(-1)!.profit);
+    // Plans and prices count with an ordinary week.
+    expect(airportWeek(s, city)).toBeCloseTo(plan, -6); expect(airportYear(s, city, {}, true).pax).toBeLessThan(airportYear(s, city).pax * 0.4);
   });
 });
 

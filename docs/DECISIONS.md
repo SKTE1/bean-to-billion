@@ -534,6 +534,15 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.80.1: an airport shows the week as it was
+
+The player, in the middle of a crisis that keeps everybody at home: my flights lose money, but my airports still earn. Is that logical?
+
+- **It was not true, only shown.** Airports lose the same share of their passengers as airlines, and three of them together went from about +$70M to -$20M a week. But the list on the airline's page showed an ordinary week, without the crisis, in green, while the page behind it showed the real one in red. Now both show what the airport really brought last week (`airportLast`).
+- **"Is there room?" now counts who really comes.** In the same crisis it said "Too small" about halls that were 15% full.
+- **The reason stands on top** of the airline, the airports and each airport: the name of the crisis and how many passengers are left. One route that loses money is no longer pointed at when nearly all of them do.
+- **Plans keep the amounts of an ordinary week.** A runway stands for forty years, a crisis for one. The page says so while a crisis runs.
+
 ## v0.80.0: the outer quarters are part of the game
 
 The player: the new quarters look good but are empty, let cafés, restaurants, hotels and buildings come there too.

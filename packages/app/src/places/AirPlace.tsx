@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AIRLINES, BARREL, USUAL_OIL, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportName, airportWeek, airportWorth, auctionOpen, bidsFor, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, worldPax, worldRank,
+  AIRLINES, BARREL, USUAL_OIL, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, CRISES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportLast, airportName, airportWorth, auctionOpen, bidsFor, crisisNow, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, hard, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, worldPax, worldRank,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -72,15 +72,22 @@ export function fuelWord(s: GameState): [text: string, tone: string, short: stri
   return [d < 3 ? "The usual price" : `${d}% ${x > 1 ? "dearer" : "cheaper"} than usual`, x > 1.25 ? "neg" : x > 1.08 ? "warn-text" : x < 0.97 ? "pos" : "", d < 3 ? "Fuel as usual" : `Fuel ${x > 1 ? "+" : "−"}${d}%`];
 }
 
+/** In bad times for the whole world: why nobody comes, before anything else. */
+export function emptySky(s: GameState): Alert | false {
+  const c = crisisNow(s), left = hard(s, "air");
+  return !!c && left < 0.85 && { icon: CRISES[c.kind].icon, tone: "accent", title: `${CRISES[c.kind].name}: few people fly`, sub: `Only ${Math.round(left * 100)}% of the usual passengers. They come back when it is over`, go: () => useApp.getState().open({ kind: "world" }) };
+}
+
 function Routes({ a }: { a: AirState }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), q = airMoment(game), sale = a.auction, idle = hangar(a).filter((p) => flies(game, p)).length;
   const list = [...a.routes].sort((x, y) => (y.last?.profit ?? -1) - (x.last?.profit ?? -1)), bad = list.find((r) => r.last && r.known > 0.8 && r.last.profit < 0), war = list.find((r) => r.war !== undefined);
-  const alerts: (Alert | false)[] = [
+  const empty = emptySky(game), alerts: (Alert | false)[] = [
+    empty,
     !!sale && { icon: "gavel", tone: "gold", title: sale.opens <= game.week ? `Bid for ${airportName(sale.city)}` : `${airportName(sale.city)} is for sale`, sub: sale.opens <= game.week ? `${sale.until - game.week <= 1 ? "The last week" : `${sale.until - game.week} weeks left`}` : `The bidding starts in ${plural(sale.opens - game.week, "week")}`, go: () => open({ kind: "airport", city: sale.city }) },
     a.strike !== undefined && { icon: "megaphone", tone: "neg", title: "The crew is on strike", sub: `Nobody flies for ${plural(a.strike - game.week, "week")} more` },
     !!a.checked && { icon: "warning", tone: "neg", title: `Most ${PLANES[a.checked.type].name}s stay on the ground`, sub: `${plural(a.checked.until - game.week, "more week")} of checks` },
     !!war && { icon: "swords", tone: "accent", title: `${foeName(war.foe)} throws with prices`, sub: routeName(war), go: () => open({ kind: "airRoute", routeId: war.id }) },
-    !!bad && { icon: "trend_down", tone: "neg", title: `${routeName(bad)} loses money`, sub: `${usdShort(-bad.last!.profit)} a week`, go: () => open({ kind: "airRoute", routeId: bad.id }) },
+    !!bad && !empty && { icon: "trend_down", tone: "neg", title: `${routeName(bad)} loses money`, sub: `${usdShort(-bad.last!.profit)} a week`, go: () => open({ kind: "airRoute", routeId: bad.id }) },
     idle > 0 && { icon: "pause", tone: "muted", title: `${plural(idle, "plane")} ${idle === 1 ? "stands" : "stand"} still`, sub: "Put them on a route, or sell them", go: undefined },
   ];
   return (
@@ -141,7 +148,7 @@ function Ports({ a }: { a: AirState }) {
   return (
     <section className="stack">
       {sale && <button className="card air-sale" onClick={() => open({ kind: "airport", city: sale.city })}><i><Icon name="gavel" size={30} /></i><span className="grow"><b>{on ? `The bidding for ${airportName(sale.city)} is on` : `${airportName(sale.city)} is for sale`}</b><small>{on ? (sale.until - game.week <= 1 ? "This is the last week" : `${sale.until - game.week} weeks left`) : `It starts in ${plural(sale.opens - game.week, "week")}. Experts say ${usdShort(sale.low)} to ${usdShort(sale.high)}`}</small></span><Icon name="next" size={18} /></button>}
-      {mine.length > 0 && <><h3>Your airports</h3><div className="card lines">{mine.map((c) => { const w = airportWeek(game, c); return <Item key={c} pic={<Art name={airportPic(c)} className="ap-pic" />} title={airportName(c)} sub={a.airports[c]!.works ? `Building: ${plural(a.airports[c]!.works!.weeksLeft, "week")}` : `${flown(c)} of your routes`} right={<span className={goodBad(w)}>{signed(w)}</span>} note="a week" onClick={() => open({ kind: "airport", city: c })} />; })}</div></>}
+      {mine.length > 0 && <><Alerts list={[emptySky(game)]} /><h3>Your airports</h3><div className="card lines">{mine.map((c) => { const w = airportLast(game, c); return <Item key={c} pic={<Art name={airportPic(c)} className="ap-pic" />} title={airportName(c)} sub={a.airports[c]!.works ? `Building: ${plural(a.airports[c]!.works!.weeksLeft, "week")}` : `${flown(c)} of your routes`} right={<span className={goodBad(w)}>{signed(w)}</span>} note="a week" onClick={() => open({ kind: "airport", city: c })} />; })}</div></>}
       {!mine.length && !sale && <p className="small muted">Cities sell an airport only now and then, about once a year, to who bids the most. You hear it weeks ahead.</p>}
       <h3>{mine.length ? "The others" : "The airports of the world"}</h3>
       <div className="card lines">{rest.map((c) => <Item key={c} pic={<Art name={airportPic(c)} className="ap-pic" />} title={CITIES[c].name} sub={flown(c) ? `${plural(flown(c), "route")} of yours` : a.taken[c] ? `Owned by ${a.taken[c]!.by}` : "Owned by the city"} right={usdShort(airportWorth(game, c))} note={`${AIRPORTS[c].pax}M a year`} onClick={() => open({ kind: "airport", city: c })} />)}</div>
