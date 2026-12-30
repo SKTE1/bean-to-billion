@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shelfWantsKg } from "../src/shelves";
 import {
-  ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, USUAL_RIVAL, applyInstant, bossAdds, bossBuilds, bossKitty, bossPlan, chainAsk, chainForecast, chainRefitCost, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storesValue, valuation, wiseOpen, type Decision, type GameState,
+  ACCOUNTS, CHAIN_TAX, GOOD_YEARS, STORES_MIN_VALUE, STORE_STEP, USUAL_RIVAL, applyInstant, bossAdds, bossBuilds, bossKitty, bossPlan, chainAsk, chainForecast, chainRefitCost, chainWeek, chains, groupMoney, myChains, newGame, openCost, openGain, post, resolveWeek, roomFor, storeBosses, storeCo, storeSeason, storesValue, valuation, wiseOpen, type Decision, type GameState,
 } from "../src/index";
 
 /** A game with money to spend. */
@@ -39,6 +39,13 @@ describe("chains of stores", () => {
     expect(act(r.state, { type: "buyChain", chainId: c.id }).warnings.length).toBe(1);
     // It counts for what you paid, not for less, right after the deal.
     expect(storesValue(r.state)).toBeGreaterThan(ask * 0.9);
+  });
+  it("feels bad times in its own way: people at home buy more food and less perfume", () => {
+    const s = rich(), sold = (kind: string, now: boolean) => { const c = { ...chains(s).find((x) => x.kind === kind)!, since: s.week, mods: [] }; return chainWeek(s, c, { now }).sales; };
+    for (const k of ["food", "beauty", "home"]) expect(sold(k, true)).toBe(sold(k, false));
+    s.crises = { next: 1e9, past: [], asked: [], now: { id: "x", kind: "home", week: s.week - 12, end: s.week + 24, depth: 1, bite: 1, plan: "hold", extra: 0 } } as never;
+    expect(sold("food", true) / sold("food", false)).toBeGreaterThan(1.1); expect(sold("home", true) / sold("home", false)).toBeGreaterThan(1.05); expect(sold("beauty", true) / sold("beauty", false)).toBeLessThan(0.75);
+    expect(storeSeason("beauty", 50)).toBeGreaterThan(1.4); expect(storeSeason("food", 20)).toBe(1);
   });
   it("refuses what is not in your cities or too dear", () => {
     const s = started(), away = chains(s).find((x) => x.city === "london")!;

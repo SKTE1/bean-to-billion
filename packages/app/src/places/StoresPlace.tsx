@@ -1,3 +1,4 @@
+import { BadTimes } from "./BadTimes";
 import { useMemo, useState } from "react";
 import {
   allStores, contestedBy, depotsWeek, fullText, rivals, CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownCoffeeKg, ownMarket, planOf, PLANS, rivalTakes, roomForMore, storeMoment,
@@ -49,6 +50,7 @@ export function StoresPlace({ start, city }: { start?: "regions"; city?: CityId 
   return (
     <PlaceFrame title={e.name} subtitle={everything.length ? `${plural(own.length + list.length, "chain")}, ${plural(everything.reduce((a, c) => a + allStores(c), 0), "store")}` : "No chains yet"} icon="cart">
       <Glance tone="rose" items={[{ label: "Worth", value: usdShort(storesValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.sales)} sales` }, { label: "Supplies", value: `-${(buyingPower(game) * 100).toFixed(1)}%`, sub: "for buying big" }]} />
+      <BadTimes parts={[["food", "Food"], ["home", "Home"], ["beauty", "Beauty"]]} />
       <StoreQuestion />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", own.length + list.length], ["regions", "Regions", Object.keys(G.regions ?? {}).length || "new"], ["buy", "Take over", chains(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).length], ["boss", "Boss", G.boss ? G.boss.name.split(" ")[0] : "nobody"]]} />
       {tab === "mine" && <section className="stack">

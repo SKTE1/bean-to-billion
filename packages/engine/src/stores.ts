@@ -118,8 +118,8 @@ export function ensureChains(s: GameState): void {
 
 /** What people here spend, 1 = normal. */
 export const cityLevel = (city: CityId) => (CITIES[city].cappuccinoPrice / 3.5) * (0.75 + 0.4 * CITIES[city].purchasingPower);
-/** Christmas for perfume and gifts, autumn for the home; food hardly moves. */
-const season = (kind: ChainKind, week: number) => { const w = ((week % 52) + 52) % 52; return kind === "food" ? (w >= 49 ? 1.12 : 1) : kind === "beauty" ? (w >= 47 ? 1.55 : w >= 5 && w <= 7 ? 1.15 : 0.955) : w >= 38 && w <= 50 ? 1.16 : 0.95; };
+/** What a kind of store sells in this week of the year, against a usual one: Christmas for perfume and gifts, autumn for the home; food hardly moves. */
+export const storeSeason = (kind: ChainKind, week: number) => { const w = ((week % 52) + 52) % 52; return kind === "food" ? (w >= 49 ? 1.12 : 1) : kind === "beauty" ? (w >= 47 ? 1.55 : w >= 5 && w <= 7 ? 1.15 : 0.955) : w >= 38 && w <= 50 ? 1.16 : 0.95; };
 /** What suppliers give a big buyer: all your chains together. */
 export const buyingPower = (s: GameState): number => { const sales = myChains(s).reduce((a, c) => a + (c.history.at(-1)?.sales ?? 0), 0) / 100; return 0.014 * (sales / (sales + 12e6)); };
 
@@ -391,7 +391,7 @@ export function runStores(s: GameState, say: Say): Pnl {
       say(c.stores === 1 ? `🎉 The first ${c.name} in ${CITIES[c.city].name} is open.` : `🎉 ${c.name} opens ${n === 1 ? "a new store" : `${n} new stores`} in ${CITIES[c.city].name}, ${c.stores} in all.`, "good");
     }
     if (!s.chains[c.id] || c.stores === 0) continue;
-    const x = chainWeek(s, c, { now: true }, clamp(rng.normal(1, 0.025), 0.92, 1.08), season(c.kind, s.week)), p: Pnl = {};
+    const x = chainWeek(s, c, { now: true }, clamp(rng.normal(1, 0.025), 0.92, 1.08), storeSeason(c.kind, s.week)), p: Pnl = {};
     post(e, [["cash", x.sales], ["revenue", -x.sales]], p);
     expense(e, "cogs", x.goods, p);
     const wages = Math.round(x.costs * 0.58), rent = Math.round(x.costs * 0.24), light = Math.round(x.costs * 0.1);

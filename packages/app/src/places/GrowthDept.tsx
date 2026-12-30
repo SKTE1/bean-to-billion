@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
-import { CITIES, CONCEPTS, DECOR, GROWTH_TIERS, MACHINES, MAX_OPEN_PROPOSALS, plansAMonth, changesOf, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
+import { CITIES, CONCEPTS, DECOR, hard, GROWTH_TIERS, MACHINES, MAX_OPEN_PROPOSALS, plansAMonth, changesOf, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { Art } from "../ui/Art";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
@@ -23,7 +23,7 @@ export function GrowthDept() {
       {go ? (
         <div className="of-look t-green">
           <div className="of-look-top"><div><small>{GROWTH_TIERS[go.tier].label}</small><b className="of-big of-name">{go.name}</b></div><Portrait name={go.name} role="executive" size={74} /></div>
-          <p>{plans.length >= MAX_OPEN_PROPOSALS ? "The table is full. New plans come when you clear some." : go.tooBig ? "Everything on offer was too big for your money. The search goes on." : "Only brings plans that pay off fast and are big enough for your group. Say “Not now” and it stays away for a year."}</p>
+          <p>{plans.length >= MAX_OPEN_PROPOSALS ? "The table is full. New plans come when you clear some." : go.tooBig ? "Everything on offer was too big for your money. The search goes on." : hard(game, "dining") < 0.8 ? "Few people go out now, so a new café or restaurant hardly earns anything. More of those plans come when that is over." : "Only brings plans that pay off fast and are big enough for your group. Say “Not now” and it stays away for a year."}</p>
           <div className="of-facts">
             <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier))}</b><small>a week</small></div>
           </div>
@@ -61,7 +61,11 @@ function Advisors() {
 
 /** Rows of a long plan shown at first. */
 const FEW = 4;
-const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], upgrade: ["hammer", "accent", "Better cafés"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], chain: ["cart", "rose", "Chain of stores"], hotel: ["hotel", "violet", "Hotel"], found: ["🚀", "green", "New company"] };
+const KIND: Record<NonNullable<Proposal["kind"]>, [icon: string, tone: Tone, name: string]> = { cafe: ["cup", "accent", "New café"], city: ["plane", "blue", "New city"], upgrade: ["hammer", "accent", "Better cafés"], restaurant: ["dining", "rose", "Restaurant"], building: ["building", "blue", "Building"], chain: ["cart", "rose", "Chain of stores"], hotel: ["hotel", "violet", "Hotel"], quarter: ["homes", "green", "A new quarter"], found: ["🚀", "green", "New company"] };
+
+/** What a place in a plan for a whole quarter is. */
+const PART = { cafe: "Café", restaurant: "Restaurant", hotel: "Hotel for sale", building: "Building for sale" } as const;
+const partOf = (x: NonNullable<Proposal["places"]>[number]): keyof typeof PART => (x.hotel ? "hotel" : x.building ? "building" : x.restaurant ? "restaurant" : "cafe");
 
 /** One plan from the advisor, whatever part of the group it is for. */
 function Plan({ p }: { p: Proposal }) {
@@ -82,13 +86,14 @@ function Plan({ p }: { p: Proposal }) {
       case "chain": return p.chainId ? { kind: "chain", chainId: p.chainId } : null;
       case "upgrade": return p.upgrades?.length === 1 ? { kind: "shop", shopId: p.upgrades[0]!.shopId } : null;
       case "city": return { kind: "agency" };
+      case "quarter": return null;
       case "found": return { kind: p.sector === "dining" ? "dining" : p.sector === "property" ? "property" : p.sector === "hotels" ? "hotels" : p.sector === "stores" ? "stores" : p.sector === "sports" ? "sports" : p.sector === "air" ? "air" : p.sector === "energy" ? "energy" : p.sector === "mega" ? "mega" : p.sector === "industry" ? "industry" : "ai" };
     }
   })();
   const first = p.upgrades?.[0] && game.shops[p.upgrades[0].shopId];
   const bits = p.note.split(" · "), [all, setAll] = useState(false), many = p.places ?? [], ups = p.upgrades ?? [], count = Math.max(many.length, ups.length), shown = count > FEW + 1 && !all ? FEW : count;
   const towns = new Set([...many.map((x) => x.city), ...ups.map((u) => game.shops[u.shopId]?.city)]).size;
-  const see = (x: (typeof many)[number]): Place => (x.hotel ? { kind: "hotelListing", listingId: x.listingId } : kind === "restaurant" ? { kind: "newRestaurant", listingId: x.listingId } : { kind: "lease", listingId: x.listingId });
+  const see = (x: (typeof many)[number]): Place => (x.hotel ? { kind: "hotelListing", listingId: x.listingId } : x.building ? { kind: "buildingListing", listingId: x.listingId } : x.restaurant ? { kind: "newRestaurant", listingId: x.listingId } : { kind: "lease", listingId: x.listingId });
   return (
     <article className={`of-plan ${gone ? "gone" : ""}`}>
       <div className="of-plan-view"><Art name={kind === "cafe" ? "cafe-out-classic" : first ? `cafe-in-${first.look?.inside ?? "classic"}` : `city-${p.city}`} /><span className="badge">{towns > 1 ? `${towns} cities` : `${CITIES[p.city].flag} ${CITIES[p.city].name}`}</span></div>
@@ -99,7 +104,7 @@ function Plan({ p }: { p: Proposal }) {
           {!found && <>
             <div className="of-price"><span><small>You pay</small><b>{usd0(p.upfront)}</b></span><Icon name="next" size={15} className="muted" /><span><small>{kind === "upgrade" ? "More each week" : "Each week"}</small><b className={p.estWeeklyProfit < 0 ? "neg" : "pos"}>{signedShort(p.estWeeklyProfit)}</b></span><Sure c={p.confidence} /></div>
             {many.length > 0 && <div className="of-ups">{many.slice(0, shown).map((x) => <button key={x.listingId} className="wr-row" onClick={() => open(see(x))}>
-              <span className="wr-mid"><b>{x.address}</b><small>{CITIES[x.city].name}{x.restaurant ? `, ${CONCEPTS[x.restaurant.concept].label.toLowerCase()}` : ""}, {brief(x.weekly)} a week</small></span><b>{brief(x.upfront)}</b><Icon name="next" size={16} className="chev" /></button>)}</div>}
+              {kind === "quarter" && <IconTile name={KIND[partOf(x)][0]} tone={KIND[partOf(x)][1]} size={34} />}<span className="wr-mid"><b>{x.address}</b><small>{kind === "quarter" ? (x.restaurant ? CONCEPTS[x.restaurant.concept].label : PART[partOf(x)]) : <>{CITIES[x.city].name}{x.restaurant ? `, ${CONCEPTS[x.restaurant.concept].label.toLowerCase()}` : ""}</>}, {brief(x.weekly)} a week</small></span><b>{brief(x.upfront)}</b><Icon name="next" size={16} className="chev" /></button>)}</div>}
             {p.upgrades && <div className="of-ups">{p.upgrades.slice(0, shown).map((u) => { const x = game.shops[u.shopId]; return x && <button key={u.shopId} className="wr-row" onClick={() => open({ kind: "shop", shopId: x.id })}>
               <span className="wr-mid"><b>{x.address}</b><small>{changesOf(x, u).join(", ").replace(/^an? /, "").replace(/, an? /g, ", ").replace(/^./, (c) => c.toUpperCase())}</small></span><b>{brief(u.cost)}</b><Icon name="next" size={16} className="chev" /></button>; })}</div>}
             {shown < count && <button className="mini of-alone" onClick={() => setAll(true)}>Show the other {count - shown}</button>}
@@ -108,7 +113,7 @@ function Plan({ p }: { p: Proposal }) {
               {p.estVisitsPerDay > 0 && <KV k={kind === "restaurant" ? "Meals a day" : "Guests a day"} v={p.estVisitsPerDay} />}
               {(kind === "cafe" || kind === "city") && <KV k="Fit-out" v={`${MACHINES[p.fitout.machine].label}, ${p.fitout.seats} seats`} />}
               {(kind === "cafe" || kind === "city") && <KV k="Style" v={DECOR[p.fitout.decor].label} />}
-              {payer && <KV k="Paid by" v={payer.name} />}
+              {payer && kind !== "quarter" && <KV k="Paid by" v={payer.name} />}
               {listing && <KV k="For rent for" v={weeks(listing.weeksLeft)} />}
             </div>
           </>}

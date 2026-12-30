@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  CITIES, CITY_WORKS, PRODUCTS, PRODUCT_IDS, buildBankBlocked, buildPay, factoryIn, factoryOut, factoryPlan, factorySpeed, factoryWorth, groupMoney, haltText, industryBlocked, industryMoment, orderLate, ownNeed, valuation,
+  CITIES, CITY_WORKS, PRODUCTS, PRODUCT_IDS, buildBankBlocked, buildPay, calm, factoryIn, factoryOut, factoryPlan, factorySpeed, factoryWorth, groupMoney, haltText, industryBlocked, industryMoment, makesFull, orderLate, ownNeed, valuation, worldNeeds,
   type CityId, type Factory, type FactoryPlan, type ProductId,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -9,7 +9,7 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { FactoryArt, PRODUCT_LOOK } from "../ui/FactoryArt";
 import { Icon } from "../ui/Icon";
 import { PayPlan, SitePay } from "./BuildPay";
-import { fitWord } from "./IndustryPlace";
+import { fitWord, pc } from "./IndustryPlace";
 import { OwnLine, WaitNote } from "./OwnParts";
 import { Alerts, Bar, Facts, Glance, Head, Picks, SureButton, Works, goodBad, plural, signed, usdShort } from "./parts";
 import "../css/industry.css";
@@ -38,14 +38,29 @@ function New({ city, start }: { city: CityId; start?: ProductId }) {
     </section>
   );
 }
+/** Who takes what it would make more, and why it earns or loses: the one thing a price of today does not tell. */
+function Extra({ p, plan }: { p: ProductId; plan: FactoryPlan }) {
+  const game = useApp((s) => s.game)!, part = plan.world > 0 ? plan.worldFor / plan.world : 1, need = game.industry?.use[p] === "all" ? 0 : ownNeed(game, p), makes = makesFull(game, p), low = part < 0.93, x = game.industry?.prices[p].x ?? 1, scarce = makes > 0 && x > 1.12, world = worldNeeds(calm(game), p);
+  return (
+    <div className="in-extra">
+      <h4>Who takes {makes > 0 ? "the extra" : "it"}</h4>
+      <div className="in-flow"><div className="in-bar" aria-hidden>{plan.mine > 0 && <i className="own" style={{ flexGrow: plan.mine }} />}{plan.world > 0 && <i className="sold" style={{ flexGrow: plan.world }} />}</div>
+        <div className="in-key"><span className={plan.mine > 0 ? "" : "none"}><i className="own" />Your companies<b>{plan.mine > 0 ? usdShort(plan.mine) : "–"}</b></span><span className={plan.world > 0 ? "" : "none"}><i className="sold" />The world<b className={low ? "neg" : ""}>{plan.world > 0 ? usdShort(plan.world) : "–"}</b>{low && <small className="neg">pays {pc(Math.max(0, part))} of the price</small>}</span></div></div>
+      {makes > 0 && <p className="small muted">{plan.mine >= plan.more * 0.97 ? <>They used about {usdShort(need)} a week last year, and you make {usdShort(makes)}. What you lack, they buy elsewhere.</>
+        : low ? <>You make {usdShort(makes)} a week already. {need > 1_000_000_00 ? <>Your companies use {usdShort(need)} and the</> : "The"} world wants {usdShort(world)}. More than that only sells cheaper.</>
+        : <>The world still wants more {PRODUCTS[p].name.toLowerCase()} than you make.</>}{scarce ? ` It is scarce now (+${pc(x - 1)}), but that passes in some months, so it does not count here.` : ""}</p>}
+    </div>
+  );
+}
 /** What the next size costs, brings and asks, with the button. */
 function Order({ city, p, f, plan, label, why, onGo }: { city: CityId; p: ProductId; f?: Factory; plan: FactoryPlan; label: string; why?: string | null; onGo: (bank: boolean) => void }) {
-  const game = useApp((s) => s.game)!, [wants, setBank] = useState(false), P = PRODUCTS[p], money = groupMoney(game), bank = wants && !buildBankBlocked(game, buildPay(game, city, plan.cost, plan.weeks, true).later), pay = buildPay(game, city, plan.cost, plan.weeks, bank), fit = CITY_WORKS[city].fit[p], need = ownNeed(game, p);
+  const game = useApp((s) => s.game)!, [wants, setBank] = useState(false), P = PRODUCTS[p], money = groupMoney(game), bank = wants && !buildBankBlocked(game, buildPay(game, city, plan.cost, plan.weeks, true).later), pay = buildPay(game, city, plan.cost, plan.weeks, bank), fit = CITY_WORKS[city].fit[p];
   return (
     <>
       <div className="card"><Sizes product={p} level={f?.level ?? 0} next={plan.to} />
-        <Facts rows={[[f ? "Makes more" : "Makes", <>{usdShort(plan.more)} a week{Math.abs(fit - 1) > 0.015 && <span className={fitWord(fit)[1]}> ({fit > 1 ? "+" : "−"}{Math.round(Math.abs(fit - 1) * 100)}% here)</span>}</>], ["You use now", need > 1_000_000_00 ? `${usdShort(need)} a week` : "Almost nothing"], ["Costs", usdShort(plan.cost)], ["Ready in", plural(plan.weeks, "week")], [<b key="e">Earns</b>, <>{signed(plan.week)} a week<small className="muted"> · {(plan.back * 100).toFixed(0)}% a year</small></>, goodBad(plan.week)]]} />
-        <p className="small muted">In an ordinary week, with the price as it usually is. {f ? "It goes on working while they build." : `For: ${P.for[0]!.toLowerCase()}${P.for.slice(1)}. The rest goes to the world.`}</p></div>
+        <Facts rows={[[f ? "Makes more" : "Makes", <>{usdShort(plan.more)} a week{Math.abs(fit - 1) > 0.015 && <span className={fitWord(fit)[1]}> ({fit > 1 ? "+" : "−"}{Math.round(Math.abs(fit - 1) * 100)}% here)</span>}</>], ["Costs", usdShort(plan.cost)], ["Ready in", plural(plan.weeks, "week")], [<b key="e">Earns</b>, <>{signed(plan.week)} a week{plan.week > 0 && <small className="muted"> · {(plan.back * 100).toFixed(0)}% a year</small>}</>, goodBad(plan.week)]]} />
+        <Extra p={p} plan={plan} />
+        <p className="small muted">All amounts are for an ordinary week. {f ? "It goes on working while they build." : `For: ${P.for[0]!.toLowerCase()}${P.for.slice(1)}. The rest goes to the world.`}</p></div>
       <OwnLine deal={plan.own} />
       <PayPlan city={city} total={plan.cost} weeks={plan.weeks} bank={bank} onBank={setBank} open="Once it runs" />
       <button className="btn primary block" disabled={!!why || money < pay.first} onClick={() => onGo(bank)}>{label}<span className="btn-sub">{why ?? (money < pay.first ? `You need ${usdShort(pay.first)} to start, you have ${usdShort(money)}` : `${usdShort(pay.first)} now, ready in ${plural(plan.weeks, "week")}`)}</span></button>

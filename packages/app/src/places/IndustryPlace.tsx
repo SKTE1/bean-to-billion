@@ -17,7 +17,7 @@ import { Alerts, Bar, Empty, Facts, Glance, Head, Item, NeedsCard, Picks, Promis
 import "../css/industry.css";
 
 export type IndustryTab = "make" | "orders" | "company";
-const pc = (x: number, d = 0) => `${(x * 100).toFixed(d).replace(/\.0$/, "")}%`;
+export const pc = (x: number, d = 0) => `${(x * 100).toFixed(d).replace(/\.0$/, "")}%`;
 const low = (x: string) => x[0]!.toLowerCase() + x.slice(1);
 export const Flag = ({ city }: { city: CityId }) => <span className="air-ends" style={{ width: 34 }} aria-hidden><i>{CITIES[city].flag}</i></span>;
 /** How well a city suits a product, in one word. */

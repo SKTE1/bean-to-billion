@@ -5,8 +5,8 @@ import { groupCovers, groupMoney } from "./groupCash";
 import { payTaxNow } from "./finance";
 import { BUILD_LOAN_YEARS, buildBankBlocked, buildPay, openSite, siteDebts } from "./buildPay";
 import { CITY_POWER } from "./energydata";
-import { hard, type HardSector } from "./crisisdata";
-import { CITY_WORKS, HALT_WORD, OWN_PRICE, PRODUCTS, PRODUCT_IDS, SHELF_MOST, type ProductId } from "./industrydata";
+import { calm as ordinary, hard, type HardSector } from "./crisisdata";
+import { CITY_WORKS, HALT_WORD, HOUSE_USES, OWN_MOST, OWN_PRICE, PRODUCTS, PRODUCT_IDS, SHELF_MOST, type ProductId } from "./industrydata";
 import { bossOut, factoriesOf, factoryOut, factorySpeed, makesFull, makesNow, ownDeal, takeOwn, waitsFor, type Due, type Factory, type OwnDeal } from "./ownwork";
 import { runOrders, leaveOffer, takeOrder, type Offer, type Order } from "./industryorders";
 import { answerIndustry, runIndustryAsks, type IndustryAsk } from "./industryasks";
@@ -69,32 +69,41 @@ export function factoryRun(s: GameState, f: Pick<Factory, "city" | "product" | "
 /** What went into the halls that stand there now. */
 export const paidFor = (f: Pick<Factory, "costs" | "level">): Cents => f.costs.slice(0, f.level).reduce((x, c) => x + c, 0);
 export const factoryWear = (f: Pick<Factory, "costs" | "level">): Cents => Math.round(paidFor(f) / (YEARS * 52));
-/** What the world pays for so much of it this week: the price of the day, and less for every part above what it needs. */
+/** What the world pays for so much of it this week: the price of the day, and less for every part above what it needs. When it is scarce the world also takes more of it, and less when there is plenty. */
 export function worldPays(s: GameState, p: ProductId, amount: Cents, price = s.industry?.prices[p].x ?? 1, foes = !!s.industry?.foes[p]): Cents {
-  const most = worldNeeds(s, p, foes), x = amount <= most ? amount : Math.sqrt(amount * most);
+  const most = worldNeeds(s, p, foes) * price, x = amount <= most ? amount : Math.sqrt(amount * most);
   return Math.round(x * price * (foes ? 1.04 : 1));
 }
 const TIED: Record<ProductId, HardSector> = { stone: "property", goods: "home", chips: "ai", planes: "air" };
+/** What the world buys from you at the usual price without asking for less. */
 export const worldNeeds = (s: GameState, p: ProductId, foes = !!s.industry?.foes[p]): Cents => Math.round(cents(PRODUCTS[p].market) * hard(s, TIED[p]) * (foes ? 1.35 : 1));
-export interface FactoryPlan { to: 1 | 2 | 3; own: OwnDeal; cost: Cents; weeks: number; out: Cents; more: Cents; week: Cents; /** A year, against what it costs. */ back: number }
-/** What a new factory, or the next size of one you have, would do in an ordinary week. */
-export function factoryPlan(s: GameState, city: CityId, p: ProductId, f?: Factory): FactoryPlan | null {
-  const to = ((f?.level ?? 0) + 1) as 1 | 2 | 3;
-  if (to > 3) return null;
-  const T = PRODUCTS[p].sizes[to - 1]!, own = ownDeal(s, factoryCost(city, p, to), T.weeks, { stone: 0.25 }), at = f ?? { city, product: p, plus: 0 }, was = f?.level ?? 0, out = factoryOut(at, to), more = out - factoryOut(at, was), now = makesFull(s, p), need = ownNeed(s, p);
-  // First what your own companies use, then the world.
-  const use = s.industry?.use[p] === "all" ? 0 : need, brings = (x: Cents) => { const mine = Math.min(x, use); return mine + worldPays(s, p, x - mine, 1); };
-  const week = Math.round((brings(now + more) - brings(now)) - (factoryRun(s, at, to, 1, 1) - factoryRun(s, at, was, 1, 1)) - own.cost / (YEARS * 52));
-  return { to, own, cost: own.cost, weeks: own.weeks, out, more, week, back: (week * 52) / own.cost };
+export interface FactoryPlan {
+  to: 1 | 2 | 3; own: OwnDeal; cost: Cents; weeks: number; out: Cents; more: Cents; week: Cents; /** A year, against what it costs. */ back: number;
+  /** Who gets what it makes more: your own companies, and the world, which pays less for what it doesn't need. */ mine: Cents; world: Cents; worldFor: Cents;
 }
-/** What your own companies used of it lately, a week, for the usual price. */
+/** What a new factory, or the next size of one you have, would do in an ordinary week. Scarce or not, in a crisis or not: that is over before the money is back. */
+export function factoryPlan(now0: GameState, city: CityId, p: ProductId, f?: Factory): FactoryPlan | null {
+  const s = ordinary(now0), to = ((f?.level ?? 0) + 1) as 1 | 2 | 3;
+  if (to > 3) return null;
+  const T = PRODUCTS[p].sizes[to - 1]!, own = ownDeal(s, factoryCost(city, p, to), T.weeks, { stone: 0.25 }), at = f ?? { city, product: p, plus: 0 }, was = f?.level ?? 0, out = factoryOut(at, to), more = out - factoryOut(at, was), now = makesFull(s, p);
+  // First what your own companies use, then the world. Your sites take all there is until they have enough, so the world gets it in waves, and the store room takes only half of that away. Stores ask for the same every week.
+  const use = s.industry?.use[p] === "all" ? 0 : ownNeed(s, p), even = p === "goods" ? 1 : 0.5, sells = (x: Cents) => (x <= use ? 0 : Math.round(worldPays(s, p, x - use, 1) * even + (1 - use / x) * worldPays(s, p, x, 1) * (1 - even))), mine = Math.min(now + more, use) - Math.min(now, use), worldFor = sells(now + more) - sells(now);
+  const week = Math.round(mine + worldFor - (factoryRun(s, at, to, 1, 1) - factoryRun(s, at, was, 1, 1)) - own.cost / (YEARS * 52));
+  return { to, own, cost: own.cost, weeks: own.weeks, out, more, week, back: (week * 52) / own.cost, mine, world: more - mine, worldFor };
+}
+/** What your own companies used of it in the last year, a week, for the usual price: everything that asked your factories for a part (see `ownDeal`), also what they could not make in time. */
 export function ownNeed(s: GameState, p: ProductId): Cents {
-  const year = (x: number) => s.week - x < 52, sum = (xs: number[]) => xs.reduce((x, y) => x + y, 0);
+  const year = (x: number | null | undefined) => typeof x === "number" && s.week - x < 52, sum = (xs: number[]) => xs.reduce((x, y) => x + y, 0), week = (xs: number[]) => Math.round((sum(xs) * OWN_MOST) / 52);
+  const halls = (s.ai?.datacenters ?? []).filter((d) => d.status === "building" || d.depreciated / Math.max(1, d.cost) < 0.2);
+  const mega = (rocket: boolean) => (s.mega?.projects ?? []).flatMap((x) => x.parts).filter((q) => year(q.started) && (q.id === "rocket" || q.id === "big") === rocket).map((q) => q.cost * 0.35);
   switch (p) {
     case "goods": return Math.round(storeGoods(s) * SHELF_MOST);
-    case "planes": return Math.round(sum((s.air?.planes ?? []).filter((x) => x.how === "new" && year(x.since)).map((x) => x.price)) / 52);
-    case "chips": return Math.round(sum((s.ai?.datacenters ?? []).filter((d) => d.status === "building" || d.depreciated / Math.max(1, d.cost) < 0.2).map((d) => d.cost * 0.6)) / 52);
-    case "stone": return Math.round(sum([...Object.values(s.hotels ?? {}), ...Object.values(s.buildings ?? {})].filter((x) => x.status === "building" && x.works).map((x) => x.buildCost * 0.3)) / 40);
+    case "planes": return week([...(s.air?.planes ?? []).filter((x) => x.how === "new" && year(x.since)).map((x) => x.price), ...mega(true)]);
+    case "chips": return week(halls.map((d) => d.cost * 0.65));
+    case "stone": {
+      const hotels = Object.values(s.hotels ?? {}).filter((x) => !x.bought && (x.status === "building" || year(x.openedWeek))), homes = Object.values(s.buildings ?? {}).filter((x) => !x.bought && (x.status === "building" || year(x.completedWeek)));
+      return week([...[...hotels, ...homes].map((x) => x.buildCost * HOUSE_USES.stone!), ...halls.filter((d) => !d.swap).map((d) => d.cost * 0.14), ...mega(false), ...(s.industry?.factories ?? []).filter((f) => f.works).map((f) => f.costs[f.works!.to - 1]! * 0.25)]);
+    }
   }
 }
 /** How much the store room keeps for your own companies: what they use in some months, and always a few weeks of work. No more, or the money only lies there. */

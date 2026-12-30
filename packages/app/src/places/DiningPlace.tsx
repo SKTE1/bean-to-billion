@@ -1,3 +1,4 @@
+import { BadTimes } from "./BadTimes";
 import { useMemo, useState } from "react";
 import {
   CITIES, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
@@ -58,6 +59,7 @@ export function DiningPlace() {
   return (
     <PlaceFrame title={d.name} subtitle={`${plural(list.length, "restaurant")} in ${plural(cities.length, "city", "cities")}`} icon="restaurant">
       <Glance tone="rose" items={[{ label: "Worth", value: usdShort(diningValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last), tone: goodBad(last), sub: `of ${usdShort(sales)} sales` }, { label: "Guests", value: guests.toLocaleString("en-US"), sub: "last week" }]} />
+      <BadTimes parts={[["dining", "Restaurants"]]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Restaurants", list.length], ["spaces", "Open one", plural(spots.length, "space")], ["money", "Who runs it", crewCount(game.executives, ["coo", "cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
         <SaleCard kind="dining" />

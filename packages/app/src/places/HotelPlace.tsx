@@ -1,3 +1,4 @@
+import { BadTimes } from "./BadTimes";
 import { HotelsForSale, PackageCards } from "./ForSale";
 import { START_NEED } from "@b2b/engine";
 import { OwnLine, WaitNote } from "./OwnParts";
@@ -60,6 +61,7 @@ export function HotelsPlace() {
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(live.length, "hotel")} open, ${plural(rooms, "room")}`} icon="hotel">
       <Glance tone="violet" items={[{ label: "Worth", value: usdShort(hotelsValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.rev)} sales` }, { label: "Rooms full", value: live.length ? pct(full) : "–", sub: "last week" }]} />
+      <BadTimes parts={[["hotels", "Hotels"]]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Hotels", list.length], ["buy", "For sale", (game.brokers?.hotels.filter((l) => !l.pack).length ?? 0) + game.landPlots.filter(isHotelLand).length], ["money", "Who runs it", crewCount(game.executives, ["cmo", "chro"])]]} />
       {tab === "mine" && <section className="stack">
         <SaleCard kind="hotels" />

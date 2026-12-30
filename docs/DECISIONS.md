@@ -534,6 +534,19 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.82.0: a plan that says why, and a whole quarter at once
+
+The player: building material is scarce, so why would a bigger works lose money? And: why does the growth officer never bring anything in the new quarters?
+
+- **The plan of a factory counted the wrong use of your own.** For building material it only saw hotels and houses being built that very week. AI halls, megaprojects and factories were left out, so a group that takes every ton it makes read "You use now: almost nothing". `ownNeed` now counts everything that asked the factories for a part in the last year. In the player's game the promise went from -$7M to +$8.6M a week; measured over four years with the same building pace it is +$8M.
+- **An ordinary week is now really one.** The plan used what the world buys in the middle of a crisis. It now looks at the world without it (`calm`). Sites take all there is until they have enough, so the world gets the rest in waves and pays a little less for it; the plan counts that too.
+- **Scarce means that the world takes more, not only that it pays more.** And less when there is plenty. Over the years it evens out.
+- **The page shows who takes the extra**: your companies or the world, and what part of the price the world still pays. One sentence says why, and that a price of today does not count because it passes sooner than the builders are done.
+- **"Into Mirdif": one plan for a whole new quarter.** A café there brings a few thousand a week, and a plan for a large group has to bring a hundred thousand, so single ones never came. The officer now puts a café, a restaurant and what is for sale there in one plan. At most one café and one restaurant, because two of a kind take each other's guests. It may bring less than other plans (40% of the usual bar), has to pay back in four and a half years like a hotel, and a "not now" keeps the quarter away for a year.
+- **While few people go out the officer says so.** The new quarters came in the middle of the empty streets, when a new café or restaurant earns almost nothing anywhere. In ordinary weeks the plans with several cafés or restaurants pick most of theirs there by themselves.
+- Two plans of the same week no longer share a place.
+- **What bad times do, on the page of each part of the group.** The player saw full supermarkets in the middle of the empty streets and thought the event had missed them. It had not: people who stay at home buy more food and things for the house (+20% and +15%) and less perfume (-40%), and the weeks before New Year hid the last one. Stores, restaurants, hotels, clubs, buildings and cafés now show it in one card, only while it lasts, and say so when a busy season hides it. No amounts were changed.
+
 ## v0.81.0: an airline can fly less in bad times
 
 In a crisis that keeps everybody at home an airline flew every flight with one seat in eight taken. The player only watched the money go. Real airlines park their planes.
