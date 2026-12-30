@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
-  BARREL, USUAL_OIL, CARES, CITIES, CITY_POWER, ENERGY_FIRMS, ENERGY_MIN_VALUE, GROUNDS, PLAIN_IMAGE, PLANTS, PLANT_IDS, START_NEED, bidsFor, blockName, campus, energyBlocked, energyBosses, energyCo, energyGuests, energyMoment, energyRank, energyValue, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, oilPrice, onSale, placeOf, plantIdeas, plantPlan, plantsIn, runs, valuation, voteOdds,
-  type Block, type CityId, type EnergyState, type GameState, type OilCare,
+  BARREL, USUAL_OIL, CARES, CITIES, CITY_POWER, ENERGY_FIRMS, ENERGY_MIN_VALUE, GROUNDS, PLAIN_IMAGE, PLANTS, PLANT_IDS, START_NEED, TAP, bidsFor, blockName, campus, energyBlocked, energyBosses, energyCo, energyGuests, energyMoment, energyRank, energyValue, fieldWeek, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, oilPrice, onSale, placeOf, plantIdeas, plantPlan, plantsIn, pumpingFields, runs, tapNow, tapPlan, valuation, voteOdds,
+  type Block, type CityId, type EnergyState, type GameState, type OilCare, type OilTap,
 } from "@b2b/engine";
 import { oilWhy } from "./OilWhy";
 import { useApp } from "../store";
@@ -59,6 +59,7 @@ function Oil({ a }: { a: EnergyState }) {
       {(onSale(game, "energy") || bidsFor(game, "energy").length > 0) && <SaleCard kind="energy" />}
       {q && <ChoiceCard ask={q} until={q.until} who={a.boss?.name} onPick={(pick) => act({ type: "answerEnergy", pick })} />}
       <Alerts list={alerts} />
+      <Taps a={a} />
       {mine.length > 0 && <div className="card lines">{mine.map((b) => <Field key={b.id} b={b} onClick={go(b)} />)}</div>}
       <h3>Where you could drill</h3>
       {offers.length ? <div className="card lines">{offers.map((b) => { const [w, t] = betWord(game, b); return <Item key={b.id} icon="drill" tone="gold" title={blockName(b)} sub={`${GROUNDS[b.ground].name}, ${pct(b.odds)} chance`} right={<span className={t} style={{ fontSize: 15 }}>{w}</span>} note={`${usdShort(b.price + layerCost(b, 0))} to try`} onClick={go(b)} />; })}</div> : <Empty icon="drill" title="Nothing on offer now">A new place comes up every few weeks.</Empty>}
@@ -67,10 +68,24 @@ function Oil({ a }: { a: EnergyState }) {
     </section>
   );
 }
+/** Every field at once: pump, wait, or leave it to whoever runs the company. */
+function Taps({ a }: { a: EnergyState }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), all = pumpingFields(a), x = useMemo(() => tapPlan(game), [game]), now = tapNow(a), wait = all.filter((b) => b.rest).length, boss = a.boss?.name.split(" ")[0], price = Math.round(oilNow(game) * BARREL);
+  if (all.length < 2) return null;
+  return (
+    <div className="card"><Head icon="oil" tone="gold" end={<b className={wait ? "warn-text" : "pos"}>{!wait ? "All pump" : wait === all.length ? "All wait" : `${wait} of ${all.length} wait`}</b>}>All your oil</Head>
+      <Picks<OilTap> value={now ?? null} onPick={(tap) => act({ type: "setTap", tap })} options={[{ id: "open", icon: "play", tone: "green", label: "All on", sub: signed(x.open), subTone: goodBad(x.open) }, { id: "shut", icon: "pause", tone: "rose", label: "All off", sub: signed(x.shut), subTone: goodBad(x.shut) }, ...(boss ? [{ id: "boss" as const, icon: "person", tone: "blue" as const, label: boss, sub: "decides" }] : [])]} />
+      {x.planes > 0 && <Facts rows={[["With all off, your planes pay", `${usdShort(x.planes)} more`, "neg"]]} />}
+      <p className="tiny muted">{now === "boss" ? `Off below $${TAP.shut} a barrel, on again from $${TAP.open}. ` : ""}What your fields bring a week at ${price} a barrel, before wear. Oil you keep is sold years later: waiting only pays below about ${TAP.shut}.</p>
+    </div>
+  );
+}
 function Field({ b, onClick }: { b: Block; onClick: () => void }) {
   const game = useApp((s) => s.game)!, left = b.until - game.week;
+  // Turned on or off since last week: show what it brings from now on.
+  const turned = !!b.last && b.shut === undefined && !b.last.barrels !== !!b.rest, week = turned ? fieldWeek(b, oilNow(game), game.energy!.care, !!b.rest).profit : b.last?.profit ?? 0;
   const sub = b.state === "mine" ? `Ready to drill, ${pct(b.odds)} chance` : b.state === "study" ? <Works word="Being studied" weeksLeft={left} /> : b.state === "drilling" ? <Works word={`Drilling, layer ${b.layer + 1}`} weeksLeft={left} /> : b.state === "building" ? <Works word="Platform" weeksLeft={left} /> : b.state === "look" ? "Deeper, or stop?" : b.state === "found" ? <span className="pos">Oil: {barrels(b.size! * b.share)} barrels</span> : b.state === "empty" ? "Empty" : b.rest ? "Waits for a better price" : `${pct(b.left! / b.size!)} left`;
-  return <Item icon={b.size ? "oil" : "drill"} tone={b.state === "pumping" ? "green" : "gold"} title={blockName(b)} sub={sub} onClick={onClick} {...(b.state === "pumping" ? { right: <span className={goodBad(b.last?.profit ?? 0)}>{signed(b.last?.profit ?? 0)}</span>, note: "a week" } : { note: placeOf(b).where })} />;
+  return <Item icon={b.size ? "oil" : "drill"} tone={b.state === "pumping" ? "green" : "gold"} title={blockName(b)} sub={sub} onClick={onClick} {...(b.state === "pumping" ? { right: <span className={goodBad(week)}>{signed(week)}</span>, note: "a week" } : { note: placeOf(b).where })} />;
 }
 function PriceCard({ a }: { a: EnergyState }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), past = (game.oil?.past ?? []).slice(-104), [w, t] = oilWord(game), fixed = a.fixed && a.fixed.until > game.week ? a.fixed : undefined, f = oilFix(game), pumps = a.blocks.some((b) => b.state === "pumping");

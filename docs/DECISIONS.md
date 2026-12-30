@@ -534,6 +534,15 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.83.0: one switch for all your oil
+
+The player asked for one button to turn all oil on or off: it had to be done field by field.
+
+- **All on, all off, or the boss decides**, above the list of fields, as soon as two fields pump. Each choice shows what the fields bring in a week at today's price, and what the planes pay extra when they lose their own oil.
+- **All off counts for new fields too**: a platform that gets ready waits like the others. Touching one field by hand gives you back the choice per field.
+- **The game was too kind about waiting.** It said "close the tap while oil is cheap", but a barrel you keep is not sold next month: it comes up when the rest of the field is empty, years later. Measured, waiting only pays below about $40 a barrel (see BALANCING). Both pages say so now. No amounts were changed.
+- **The boss** closes below $40 and opens again from $46, so nobody forgets a closed field for a year. It is a comfort, not a way to earn more.
+
 ## v0.82.0: a plan that says why, and a whole quarter at once
 
 The player: building material is scarce, so why would a bigger works lose money? And: why does the growth officer never bring anything in the new quarters?
