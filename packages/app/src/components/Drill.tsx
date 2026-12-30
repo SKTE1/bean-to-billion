@@ -18,7 +18,7 @@ export function Drill({ ready }: { ready: boolean }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), a = game.energy, [shown, setShown] = useState<string | null>(null), box = useRef<HTMLDivElement>(null), [done, setDone] = useState(false);
   const all: Show[] = !a ? [] : [
     ...a.blocks.filter((b) => (b.state === "found" && b.until - game.week === 26) || (b.state === "look" && b.until - game.week === 4)).map((b) => ({ key: `${a.founded}:${b.id}:${b.layer}`, name: blockName(b), ground: b.ground, b, spent: b.spent })),
-    ...(a.empty && a.empty.week === game.week - 1 ? [{ key: `${a.founded}:${a.empty.place}:${a.empty.week}`, name: blockName(a.empty), ground: PLACES.find((p) => p.id === a.empty!.place)!.ground, spent: a.empty.spent }] : []),
+    ...(a.empty && a.empty.week === game.week - 1 && !game.small?.done.some((d) => d.icon === "🛢️" && d.week >= game.week - 2 && d.title.includes(blockName(a.empty!))) ? [{ key: `${a.founded}:${a.empty.place}:${a.empty.week}`, name: blockName(a.empty), ground: PLACES.find((p) => p.id === a.empty!.place)!.ground, spent: a.empty.spent }] : []),
   ], x = all.find((y) => !seen.has(y.key)), show = ready && !!x && !challenger(game), key = show ? x!.key : null;
   useEffect(() => { if (key && key !== shown) { setShown(key); setDone(matchMedia("(prefers-reduced-motion: reduce)").matches); } }, [key, shown]);
   useEffect(() => { if (!key || done) return; const t = setTimeout(() => setDone(true), 2300); return () => clearTimeout(t); }, [key, done, shown]);

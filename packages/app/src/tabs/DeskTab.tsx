@@ -6,6 +6,7 @@ import { useApp } from "../store";
 import { ActiveEffects, EventCards } from "../components/EventCards";
 import { Mentor } from "../components/Mentor";
 import { BackupCard } from "../components/BackupCard";
+import { SmallCard } from "../components/SmallCard";
 import { GoalsCard } from "../components/GoalsCard";
 import { NextPart } from "../components/NewPart";
 import { Art } from "../ui/Art";
@@ -37,6 +38,7 @@ export function DeskTab() {
 
       <EventCards />
       {(shops.length > 0 || inboxItems(game).length > 0) && <Today />}
+      <SmallCard />
       {shops.length > 0 && <Mentor />}
       {currentChapter(game) || goals ? <GoalsCard /> : <button className="menu-item" onClick={() => setGoals(true)}><IconTile name="trophy" tone="gold" /><span className="wr-mid"><b>You reached every goal</b><small>Look back at all of them</small></span><Icon name="plus" size={17} className="chev" /></button>}
       <NextPart />

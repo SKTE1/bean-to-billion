@@ -780,6 +780,10 @@ export interface GameState {
   politics?: import("./politics").PoliticsState;
   /** Bad times for the whole world: how it looks out there, and the crisis that runs now. Since 0.69. */
   crises?: import("./crisisdata").CrisesState;
+  /** What is too small for you, and what your people did about it; see small.ts. */
+  small?: import("./small").SmallState;
+  /** The last chapter: who is number one; see crown.ts. */
+  crown?: import("./crown").CrownState;
   /** The price of oil in the world. */
   oil?: import("./energydata").OilState;
   clubs?: Record<string, import("./clubs").Club>;
@@ -1032,6 +1036,8 @@ export interface WeekReport {
   };
   news: NewsItem[];
   warnings: string[];
+  /** Small things your people settled without you. */
+  small?: import("./small").SmallDone[];
   /** Movers, agenda and how your people did. */
   digest?: WeekDigest;
 }

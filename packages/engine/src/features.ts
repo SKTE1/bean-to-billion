@@ -16,6 +16,8 @@ import { applyShelf, type ShelfDecision } from "./shelves";
 import { applyPart, type PartDecision } from "./unlock";
 import { applyMonument, ensureMonuments, runMonuments, type MonumentDecision } from "./monuments";
 import { applyTeam, ensureTeams, runTeams, type TeamDecision } from "./teams";
+import { applyCrown, tickCrown, type CrownDecision } from "./crown";
+import { applySmall, type SmallDecision } from "./small";
 import { applyCrisis, tickCrises, type CrisisDecision } from "./crisis";
 import { applyPolitics, tickPolitics, type PoliticsDecision } from "./politics";
 import type { Account, Entity, GameState, NewsItem, Story } from "./types";
@@ -36,7 +38,7 @@ export interface FeatureCtx {
   say: Say;
 }
 
-export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision | PoliticsDecision | CrisisDecision | PartDecision;
+export type FeatureDecision = MonumentDecision | TeamDecision | LookDecision | RefitDecision | BankDecision | FranchiseDecision | ShelfDecision | PartyDecision | ShowDecision | AvatarDecision | PoliticsDecision | CrisisDecision | PartDecision | SmallDecision | CrownDecision;
 
 /** Returns what went wrong, or null. */
 export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d: import("./types").Decision) => void): string | null {
@@ -54,11 +56,13 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d
     case "setAvatar": return applyAvatar(s, d);
     case "setLobby": case "askFavour": case "answerState": case "answerProbe": case "hearingSay": case "settleFine": case "letGo": return applyPolitics(s, d, say, run);
     case "crisisPlan": case "answerCrisis": case "closeCrisis": case "spreadCash": return applyCrisis(s, d, say);
+    case "setSmall": return applySmall(s, d);
+    case "crownAnswer": case "crownPlan": case "crownTeam": case "crownLook": case "crownVote": case "crownSeen": case "crownStop": case "crownAgain": return applyCrown(s, d, say);
   }
 }
 
 /** Runs every week, after shops, restaurants, buildings and hotels, before interest and taxes. */
-export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickPolitics(s, c); tickCrises(s, c); tickMoguls(s, c); tickShows(s, c); }
+export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickPolitics(s, c); tickCrises(s, c); tickMoguls(s, c); tickCrown(s, c); tickShows(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
 export function ensureFeatures(s: GameState): void { fillOuter(s, ensureSuburbs(s), Rng.fromSeed(s.seed, "outer-first"), true); ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

@@ -1,6 +1,6 @@
 import type { BoardOutcome } from "@b2b/engine";
 import { create } from "zustand";
-import { SCHEMA_VERSION, applyInstant, migrateState, newGame, resolveWeek, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type ProductId, type SportId, type WeekReport } from "@b2b/engine";
+import { PLAY_ON_WEEKS, SCHEMA_VERSION, addPlayed, applyInstant, canPlayOn, haltNow, knownNow, migrateState, newGame, resolveWeek, startPlayed, type PlayOnFor, type PlayedOn, type Avatar, type BlocId, type CityId, type Decision, type GameState, type LandmarkId, type MegaKind, type ProductId, type SportId, type WeekReport } from "@b2b/engine";
 import { dropWaiting, onSaved, saveGame, saveSoon } from "./lib/saveStore";
 import { loadMentor, loadSeen, loadTheme, saveMentor, saveSeen, saveTheme, type ThemePref } from "./lib/settings";
 
@@ -23,6 +23,7 @@ export type Place =
   | { kind: "politics"; bloc?: BlocId }
   | { kind: "world" }
   | { kind: "rivals" }
+  | { kind: "crown" }
   | { kind: "dining" }
   | { kind: "property" }
   | { kind: "hotels" }
@@ -129,7 +130,17 @@ interface AppStore {
   queue: (...d: Decision[]) => void;
   unqueue: (pred: (d: Decision) => boolean) => void;
   nextWeek: () => Promise<void>;
+  /** Weeks that run by themselves: how far they are, and afterwards what happened in them. */
+  playing: PlayedOn | null; played: PlayedOn | null;
+  playOn: (what: PlayOnFor) => Promise<void>;
+  stopPlaying: () => void;
+  /** `report`: on to the report of the last of those weeks. */
+  closePlayed: (report?: boolean) => void;
 }
+
+/** Give the screen the time to draw. */
+const breathe = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+let stopped = false;
 
 export const useApp = create<AppStore>((set, get) => ({
   screen: "title",
@@ -169,7 +180,7 @@ export const useApp = create<AppStore>((set, get) => ({
     const r = applyInstant(g, ds);
     const ok = r.warnings.length === 0;
     // The page of your rivals shows itself what came of it.
-    const quiet = ok && (ds.every((d) => ["bidAirport", "answerRival", "rivalMove", "answerShow", "closeShow", "goFinal"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "setFounderHours", "resolveEvent", "partySeen", "partSeen", "answerShow", "closeShow", "goFinal", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove"].includes(d.type));
+    const quiet = ok && (ds.every((d) => ["bidAirport", "setSmall", "crownVote", "answerRival", "rivalMove", "answerShow", "closeShow", "goFinal"].includes(d.type)) || r.news.length === 0) && ds.every((d) => ["setTemplate", "setFounderHours", "resolveEvent", "partySeen", "partSeen", "answerShow", "closeShow", "goFinal", "setAvatar", "setFranchise", "setListing", "answerRival", "rivalMove", "crownVote", "crownSeen", "crownLook", "crownTeam"].includes(d.type));
     set({ game: r.state, toast: quiet ? get().toast : { text: ok ? (r.news[0] ?? "Done.") : r.warnings[0]!, tone: ok ? "good" : "bad" } });
     setTimeout(() => set({ toast: null }), 2600);
     saveSoon(AUTOSAVE_SLOT, r.state);
@@ -218,6 +229,37 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ game: r.state, lastReport: r.report, pending: [], busy: false, place: null, showEvents: events, showWeekReport: !events });
     dropWaiting();
     await saveGame(AUTOSAVE_SLOT, r.state);
+  },
+  playing: null, played: null,
+  playOn: async (what) => {
+    const from = get().game;
+    if (!from || get().busy || !canPlayOn(from)) return;
+    stopped = false;
+    const known = knownNow(from), p = startPlayed(from);
+    set({ busy: true, playing: { ...p }, played: null, place: null, sheet: null });
+    let game = from, report = get().lastReport, queue = get().pending;
+    dropWaiting();
+    while (p.weeks < PLAY_ON_WEEKS && !stopped) {
+      await breathe();
+      const r = resolveWeek(game, queue); queue = [];
+      game = r.state; report = r.report;
+      addPlayed(p, game, r.report.small);
+      p.halt = haltNow(game, known, what, r.report);
+      set({ playing: { ...p, week: [...p.week], heads: [...p.heads] } });
+      if (p.halt) break;
+      // A big game takes a while to save: now and then is enough on the way.
+      if (p.weeks % 8 === 0) await saveGame(AUTOSAVE_SLOT, game);
+    }
+    // One week needs no summary: that is an ordinary week.
+    const one = p.weeks === 1, events = game.pendingEvents.length > 0;
+    set({ game, lastReport: report, pending: [], busy: false, playing: null, played: one ? null : p, ...(one ? { showEvents: events, showWeekReport: !events } : {}) });
+    await saveGame(AUTOSAVE_SLOT, game);
+  },
+  stopPlaying: () => { stopped = true; },
+  closePlayed: (report) => {
+    const p = get().played, s = get().game, events = !!s?.pendingEvents.length;
+    // A final that was played, or a week you want to read: the report shows it.
+    set({ played: null, showEvents: events, showWeekReport: !events && (!!report || !!p?.halt?.report) });
   },
 }));
 

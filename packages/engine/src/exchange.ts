@@ -150,6 +150,13 @@ export const dividendYield = (c: ListedCo) => (c.price > 0 ? (c.lastDps * 4) / c
 export const range52 = (c: ListedCo): [Cents, Cents] => [Math.min(...c.history, c.price), Math.max(...c.history, c.price)];
 export const weekChange = (c: ListedCo) => { const prev = c.history.at(-2) ?? c.price; return prev ? c.price / prev - 1 : 0; };
 
+/** Sales a year from which a company starts to run out of new customers, and how many times that is as big as anybody gets. Both grow with prices. */
+const GIANT = { from: cents(400e9), span: 4, world: 0.025 };
+/** How much its size holds a company back, 0..1. Nobody keeps doubling: at some point everybody is a customer already. */
+export const tooBig = (s: Pick<GameState, "week">, c: Pick<ListedCo, "revenueQ">): number => clamp(Math.log((c.revenueQ * 4) / (GIANT.from * Math.pow(1.03, s.week / 52))) / Math.log(GIANT.span), 0, 1);
+/** The growth a company leans towards: that of its sector, more when it is run well, and that of the world when it is a giant. */
+const usualGrowth = (s: GameState, c: ListedCo): number => { const g = LISTED_SECTORS[c.sector].growth + (c.quality - 0.5) * 0.08; return g - Math.max(0, g - GIANT.world) * tooBig(s, c); };
+
 /** What the company is worth on its numbers alone: a year's profit at the normal price of its sector, more for growth. */
 export function numbersPrice(s: GameState, c: ListedCo): Cents {
   const sec = LISTED_SECTORS[c.sector];
@@ -316,7 +323,7 @@ export function runExchange(s: GameState, say: Say): void {
       c.price = Math.max(50, Math.round(c.price * Math.exp(all + drift + own + clamp(gap, -0.5, 0.5) * 0.06)));
     }
     c.sentiment *= 0.93;
-    c.growth = clamp(c.growth + (sec.growth + (c.quality - 0.5) * 0.08 - c.growth) * 0.01 + rng.normal(0, 0.0015), -0.08, 0.35);
+    c.growth = clamp(c.growth + (usualGrowth(s, c) - c.growth) * (0.01 + 0.015 * tooBig(s, c)) + rng.normal(0, 0.0015), -0.08, 0.35);
     c.history = [...c.history, c.price].slice(-52);
     splitShare(s, c, say);
   }

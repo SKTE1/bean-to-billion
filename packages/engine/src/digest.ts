@@ -73,7 +73,7 @@ export interface BigDay {
 export type DigestLink =
   | { kind: "shop"; shopId: string } | { kind: "restaurant"; restaurantId: string } | { kind: "hotel"; hotelId: string } | { kind: "building"; buildingId: string } | { kind: "chain"; chainId: string } | { kind: "label"; labelId: string } | { kind: "club"; clubId: string }
   | { kind: "listed"; listedId: string } | { kind: "startup"; startupId: string } | { kind: "monument"; id: LandmarkId }
-  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" | "air" | "energy" | "industry" }
+  | { kind: "bank" | "law" | "ai" | "funds" | "exchange" | "property" | "dining" | "hotels" | "stores" | "sports" | "air" | "energy" | "industry" | "crown" }
   | { kind: "mega"; project?: import("./megadata").MegaKind } | { kind: "politics" } | { kind: "world" }
   | { kind: "block"; id: string } | { kind: "plants"; city: CityId }
   | { kind: "airport"; city: CityId }
@@ -331,7 +331,7 @@ function marketOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
 // ───────────────────────── What is coming ─────────────────────────
 
 /** Everything the game already knows about the next quarter, soonest first. */
-function agendaOf(s: GameState): AgendaItem[] {
+export function agendaOf(s: GameState): AgendaItem[] {
   const w = s.week, out: AgendaItem[] = [], co = s.entities[s.mainCompanyId]!;
   const add = (week: number, icon: string, title: string, text: string, x: Partial<AgendaItem> = {}) => { if (week >= w && week <= w + AHEAD) out.push({ week, icon, title, text, ...x }); };
   /** Works count down at the end of each week: 1 left = done this coming week. */
@@ -401,6 +401,9 @@ function agendaOf(s: GameState): AgendaItem[] {
     for (const [city, p] of Object.entries(A.airports) as [CityId, Airport][]) if (p.works) add(done(p.works.weeksLeft), "crane", `${{ hall: "New hall", runway: "New runway", tower: "New tower", shops: "Your cafés", train: "The train" }[p.works.what]} at ${airportName(city)} ready`, "At your own airport", { link: { kind: "airport", city } });
   }
   if (aq) add(aq.until, "plane", aq.title, "Last week to decide", { needsYou: true, link: { kind: "air" } });
+  const CR = s.crown;
+  if (CR?.foe && CR.phase === "on") add(CR.due, "crown", `Round ${CR.round + 1} against ${CR.foe.name}`, CR.set ? "Your teams are in place" : "Place your teams", { ...(CR.set ? {} : { needsYou: true }), link: { kind: "crown" } });
+  if (CR?.foe && CR.phase === "vote") add(Math.max(w, CR.due), "crown", "The shareholders vote", `You against ${CR.foe.name}`, { link: { kind: "crown" } });
   const sq = storeMoment(s), lq = labMoment(s);
   if (sq) add(sq.until, "cart", sq.title, "Last week to decide", { needsYou: true, link: { kind: "stores" } });
   if (lq) add(lq.until, "ai", lq.title, "Last week to decide", { needsYou: true, link: { kind: "ai" } });

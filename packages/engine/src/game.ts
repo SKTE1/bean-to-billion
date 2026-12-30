@@ -33,7 +33,8 @@ import { applyCare, runCare } from "./upkeep";
 import { STARS, addFacility, buildHotel, buyHotelLand, foundHotels, fundHotels, hireHotelGm, hotelsUpstream, runHotels, setHotel } from "./hotel";
 import { bankCo, recordRates } from "./banking";
 import { fmtM } from "./sisters";
-import { digestLines, weekDigest } from "./digest";
+import { digestLines, agendaOf, weekDigest } from "./digest";
+import { settleSmall, type SmallDone } from "./small";
 import { applyFeature, ensureFeatures, runFeatures } from "./features";
 import { taxCut } from "./politics";
 import { defaultLook, lookCost } from "./looks";
@@ -982,6 +983,13 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       news(after === 0 ? `Loan fully repaid (${fmt(before)}).` : `Repaid ${fmt(before - after)} — ${fmt(after)} left on the loan.`);
       return;
     }
+    case "setSmall": {
+      const err = applyFeature(state, d, news, () => undefined);
+      if (err) return warn(err);
+      const did = settle(state);
+      if (did.length) news(`Your people settle ${did.length === 1 ? "one thing" : `${did.length} things`} from your desk.`, "good");
+      return;
+    }
     default: {
       const err = applyFeature(state, d, (t, tone, story) => news(t, tone, story), (x) => applyDecision(state, x, warn, news));
       if (err) warn(err);
@@ -1345,7 +1353,26 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   state.digestMemo = { week: reportWeek, lines: digestLines(report), ...(group ? { parts: group.parts.map((p) => ({ icon: p.icon, net: p.netProfit, lines: p.pnl ?? [] })) } : {}) };
   const whole = group ?? report;
   closeMoneyWeek(state, { week: reportWeek, mid, revenue: whole.revenue ?? 0, profit: whole.netProfit, pnl: whole.pnl, ...(group ? { parts: group.parts.map(({ name, icon, revenue, netProfit }) => ({ name, icon, revenue, netProfit })), ...(group.between ? { between: group.between } : {}) } : {}), flow: cashBridge(books, [company, ...subs.map((x) => x.e)], whole.netProfit, state.money?.came) });
+  const small = settle(state);
+  if (small.length) {
+    report.small = small;
+    // What somebody else has done already is not a question to you any more.
+    report.news = report.news.filter((n) => !small.some((x) => n.text.includes(x.title)));
+    state.news = state.news.filter((n) => n.week !== reportWeek || !small.some((x) => n.text.includes(x.title)));
+    if (report.digest) report.digest.agenda = agendaOf(state);
+  }
   return { state, report };
+}
+
+/** Your people do the small things, as if you had pressed the button yourself after the week. */
+function settle(state: GameState): SmallDone[] {
+  const did = settleSmall(state, (d) => {
+    let ok = true;
+    rememberDeed(state, d, () => applyDecision(state, d, () => { ok = false; }, () => undefined), () => undefined);
+    return ok;
+  });
+  if (did.length) openOwned(state);
+  return did;
 }
 
 /** Companies whose fixed assets are buildings, not the machines of a café. */

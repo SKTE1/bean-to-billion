@@ -53,6 +53,9 @@ export function richList(s: GameState, week = s.week): RichPerson[] {
     used.add(f.name);
     out.push({ name: f.name, from: c.name, listedId: c.id, worth: Math.round(marketCap(c) * (price / Math.max(1, c.price)) * f.part) });
   }
+  // Somebody who lost the last chapter sold most of what they had.
+  const fell = s.crown?.fell;
+  if (fell) for (const p of out) if (fell[p.name] !== undefined && !p.rival) p.worth = Math.round(p.worth * fell[p.name]!);
   return out.sort((x, y) => y.worth - x.worth).slice(0, RICH_SIZE);
 }
 

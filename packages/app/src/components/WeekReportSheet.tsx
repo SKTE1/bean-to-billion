@@ -4,6 +4,8 @@ import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import { FirstWeeks } from "./Coach";
 import { SheetBar } from "./SheetBar";
+import { SmallList } from "./SmallCard";
+import { Section } from "./report/parts";
 import { Agenda } from "./report/Agenda";
 import { Finals } from "./report/Finals";
 import { Hero } from "./report/Hero";
@@ -33,6 +35,7 @@ export function WeekReportSheet() {
         <FirstWeeks report={report} />
         {partOpen(game, "exchange") && <Paper game={game} report={report} />}
         <Stood game={game} report={report} i={2} />
+        {!!report.small?.length && <Section title="Done without you" note={`${report.small.length === 1 ? "one small thing" : `${report.small.length} small things`}`} i={3}><div className="wr-card"><SmallList done={report.small} show={2} /></div></Section>}
         {market && <Market market={market} i={3} />}
         {!!d?.people.length && <People people={d.people} i={4} />}
         {!!d?.agenda.length && !game.gameOver && <Agenda items={d.agenda} week={game.week} i={5} />}

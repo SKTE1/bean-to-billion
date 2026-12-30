@@ -942,3 +942,34 @@ The coming year costs 1.143 × price^0.156 × e^(-0.457 × lean), where lean is 
 | 3 years | -0.2% | -1.7% | -4.8% | -19.2% | -34.4% |
 
 **Credit the bank takes over**, a very large group with the best rating: the whole credit line costs 13.75%, a loan at home 5.57%, what the bank takes over 8.57%. It takes over at most a sixth of what the same bank lends at once, after eight weeks of dear credit on twice the amount. So it is never a cheap way to borrow.
+
+## v0.85.0: a late game with fewer questions, and number one
+
+A very large group (worth about $2T, 40 weeks). Other dice in the runs.
+
+**Small things.** New things on the desk in 40 weeks, nobody answers the rest:
+
+| Limit | New on the desk | Done without you | It cost |
+|---|---|---|---|
+| Off | 50 | 0 | |
+| $50M | 34 | 27 | $71M |
+| $250M, with plans | 24 | 42 | $657M |
+| $1B, with plans | 21 | 45 | $1.3B |
+
+What stays is rivals, other AI labs, governments, offers, and the big questions of stores and industry.
+
+**Play on.** Weeks in a row before it stops, limit $100M: "everything that asks me something" 1.6 to 1.9 (this game has something nearly every other week), "only the big moments" 4.8 to 6.0, and 3.6 with the last chapter running. That is why the second one is the usual choice.
+
+**Rich list.** Three dice, 26 weeks: the three richest people between $1.7T and $2.8T, where they were $5T to $9T before. The growth of the largest company goes from 15% to 10% a year in half a year. Rivals stay within 10% above the richest person who is not one.
+
+**Number one**, 60 duels for each way to play, five fronts, one of them the home of the opponent:
+
+| | All fronts together at the end (−15 to 15) | Chance to win the vote | It costs, on a worth of $2T |
+|---|---|---|---|
+| Let your people decide | −5.6 | 23% | 0 |
+| The best plan with what you can see | 2.4 | 77% | 0 |
+| Look everywhere as well | 4.5 | 88% | $45B |
+| One extra team every round | 4.8 | 87% | $20B |
+| Everything money can buy | 9.8 | 98% | $235B |
+
+The best plan was found by trying every one, so a person is below that. The three habits are within 5 points of each other, except that a careful opponent is weaker against somebody who does nothing (32%, others 17% and 19%).
