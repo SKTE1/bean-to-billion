@@ -24,12 +24,23 @@ export const oilBurns = (s: Pick<GameState, "crises" | "week">): number => { con
  * Where the price goes when nothing happens, and how fast. After a cheap year too many wells are closed, so it goes past the usual
  * price; after a dear year there are too many. So cheap and dear follow each other. In bad times the world burns less.
  */
-export function oilPull(s: Pick<GameState, "oil" | "crises" | "week">): { to: number; part: number } {
+export function oilPull(s: Pick<GameState, "oil" | "crises" | "week" | "economy">): { to: number; part: number } {
   const burns = oilBurns(s), lean = Math.max(-0.4, Math.min(0.4, oilLean(s) * (burns < 1 ? 0.4 : 1.5)));
-  return { to: 1.1 * burns * Math.exp(-lean), part: 0.045 };
+  // Factories and planes burn more in good years, and less in a recession.
+  return { to: 1.1 * burns * (1 + 0.07 * ((s.economy?.world ?? 0.3) - 0.3)) * Math.exp(-lean), part: 0.045 };
 }
 /** What a barrel costs over the coming year, as people who trade it see it. In a shock they expect it to stay dear. */
 export const oilYear = (s: Pick<GameState, "oil">): number => (s.oil?.held ? 1.5 : 1.143 * Math.pow(oilPrice(s), 0.156) * Math.exp(-0.457 * Math.max(-0.35, Math.min(0.35, oilLean(s)))));
+/** The price of oil next to the usual price. */
+export const oilRel = (s: Pick<GameState, "oil">): number => (s.oil ? oilPrice(s) / USUAL_OIL : 1);
+/** The same for who buys it by contract: power and transport follow in about eight weeks. */
+export function oilLately(s: Pick<GameState, "oil">): number {
+  const p = s.oil?.past.slice(-8) ?? [];
+  return p.length ? p.reduce((a, b) => a + b, 0) / p.length / USUAL_OIL : oilRel(s);
+}
+/** Dear oil leaves less for everything else, all over the world. */
+export const oilDrag = (s: Pick<GameState, "oil">): number => -0.13 * Math.max(-0.6, Math.min(1.2, oilLately(s) - 1));
+
 export const perBarrel = (s: Pick<GameState, "oil">): number => Math.round(oilPrice(s) * BARREL);
 
 // ───────────────────────── Oil ─────────────────────────

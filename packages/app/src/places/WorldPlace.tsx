@@ -5,6 +5,7 @@ import {
 } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { ChoiceCard } from "../components/ChoiceCard";
+import { EconomyFelt, OilFelt } from "./WorldFelt";
 import { Toggle } from "../components/ShopCards";
 import { PlaceFrame } from "../components/PlaceFrame";
 import { Icon, IconTile } from "../ui/Icon";
@@ -35,6 +36,8 @@ export function WorldPlace() {
         {c && <div className="card"><Head icon="compass" tone="blue" end={c.planWeek + PLAN_WEEKS > game.week && <small className="muted">fixed for {plural(c.planWeek + PLAN_WEEKS - game.week, "week")}</small>}>How you get through</Head><Plans /></div>}
         {c && <CheapCard />}
         {C && !c && <Ahead game={game} />}
+        <OilFelt game={game} />
+        <EconomyFelt game={game} />
         {C && C.past.length > 0 && <div className="card lines"><Head icon="clock" tone="muted">Before</Head>{[...C.past].reverse().slice(0, 4).map((p) => <Item key={p.id} icon={CRISES[p.kind].icon} tone="muted" title={CRISES[p.kind].name} sub={`${weekToDate(p.week)}, ${plural(p.weeks, "week")}`} right={<span className="wd-lost"><b className="neg">−{usdShort(p.missed)}</b></span>} />)}</div>}
       </section>
     </PlaceFrame>

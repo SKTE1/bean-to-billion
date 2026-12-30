@@ -101,11 +101,12 @@ const usedIn = (a: AiState, city: CityId): number => Math.round(a.datacenters.re
 const parkFor = (city: CityId, used: number): number => Math.min(1, (POWER[city].room * (1 + PARK_ROOM)) / Math.max(1, used));
 /** Which part of the halls runs on plants of your own energy company, and what that leaves of the power bill. */
 export const ownPart = (a: AiState, city: CityId): number => Math.min(1, (a.grid?.[city] ?? 0) / Math.max(1, usedIn(a, city)));
-const billPer = (a: AiState, city: CityId): number => GPU_OWN_RUN * (1 - POWER_PART + POWER_PART * POWER[city].price * (1 - (1 - OWN_POWER) * ownPart(a, city)) * (parkIn(a, city)?.status === "online" ? 1 - (1 - PARK_BILL) * parkFor(city, usedIn(a, city)) : 1));
+/** `x`: what power costs now next to usual. Your own plants don't mind. */
+const billPer = (a: AiState, city: CityId, x = 1): number => GPU_OWN_RUN * (1 - POWER_PART + POWER_PART * POWER[city].price * (x - (x - OWN_POWER) * ownPart(a, city)) * (parkIn(a, city)?.status === "online" ? 1 - (1 - PARK_BILL) * parkFor(city, usedIn(a, city)) : 1));
 /** Power and care of a hall, a week. */
-export const hallBill = (a: AiState, d: Pick<Datacenter, "city" | "gpus">, kind: ChipKind): Cents => Math.round(d.gpus * kind.slot * billPer(a, d.city) * (1 - perkOf(a, "power")));
+export const hallBill = (a: AiState, d: Pick<Datacenter, "city" | "gpus">, kind: ChipKind, x = 1): Cents => Math.round(d.gpus * kind.slot * billPer(a, d.city, x) * (1 - perkOf(a, "power")));
 /** Power and care of everything that runs. */
-export const chipBill = (a: AiState): Cents => a.datacenters.reduce((x, d) => x + (d.status === "online" ? hallBill(a, d, chipIn(a, d)) : 0), 0);
+export const chipBill = (a: AiState, px = 1): Cents => a.datacenters.reduce((x, d) => x + (d.status === "online" ? hallBill(a, d, chipIn(a, d), px) : 0), 0);
 export function campus(s: GameState, city: CityId): Campus {
   const a = s.ai!, halls = a.datacenters.filter((d) => d.city === city), park = parkIn(a, city), used = usedIn(a, city), room = Math.round(POWER[city].room * (park?.status === "online" ? 1 + PARK_ROOM : 1)) + (a.grid?.[city] ?? 0) + (s.politics?.grid?.[city] ?? 0);
   return { city, halls, chips: halls.reduce((x, d) => x + d.gpus, 0), used, room, free: Math.max(0, room - used), work: halls.reduce((x, d) => x + workOf(a, d), 0), bill: halls.reduce((x, d) => x + hallBill(a, d, chipIn(a, d)), 0), ...(park ? { park } : {}) };

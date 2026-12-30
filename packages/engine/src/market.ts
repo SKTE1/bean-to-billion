@@ -274,8 +274,8 @@ export function makeApplicant(state: GameState, city: CityId, rng: Rng): Applica
     city,
     name: personName(rng, city, [], { apart: state.applicants.filter((a) => a.city === city).map((a) => a.name) }),
     skill: Math.round(skill * 100) / 100,
-    // Better baristas ask for more.
-    wageAsk: Math.round((0.95 + skill * 0.45 + rng.range(-0.05, 0.08)) * 100) / 100,
+    // Better baristas ask for more, and everybody does when there is work everywhere.
+    wageAsk: Math.round((0.95 + skill * 0.45 + rng.range(-0.05, 0.08) + 0.04 * gapOf(state, city)) * 100) / 100,
     weeksLeft: rng.int(2, 4),
   };
 }

@@ -1,3 +1,4 @@
+import { ecoX, feel, oilyX, powerX } from "./links";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
@@ -60,11 +61,13 @@ export const hasFactory = (s: GameState, p: ProductId): boolean => factoriesOf(s
 // ───────────────────────── What it costs and earns ─────────────────────────
 
 export const factoryCost = (city: CityId, p: ProductId, to: 1 | 2 | 3): Cents => Math.round((PRODUCTS[p].sizes[to - 1]!.cost * (0.7 + 0.3 * CITIES[city].constructionIndex)) / 1e7) * 1e9;
+/** The part of what goes in that is oil (paint, plastic, ovens), and the part of the costs that is power. A plant of your own in the city keeps that the same. */
+const OIL_IN: Record<ProductId, number> = { stone: 0.18, goods: 0.3, chips: 0.06, planes: 0.12 }, POWER_IN = 0.12;
 /** What a week costs, with the halls running at `speed`. People and machines cost money when nothing comes out too. */
-export function factoryRun(s: GameState, f: Pick<Factory, "city" | "product" | "robots">, level: number, speed = 1, raw = s.industry?.raw.x ?? 1): Cents {
+export function factoryRun(s: GameState, f: Pick<Factory, "city" | "product" | "robots">, level: number, speed = 1, /** What it needs next to usual; without it the week as it is, with the price of oil in it. */ raw?: number): Cents {
   if (level < 1) return 0;
-  const P = PRODUCTS[f.product], power = (s.energy?.plants ?? []).some((p) => p.city === f.city && p.ready <= s.week) ? 0.95 : 1;
-  return Math.round(cents(P.sizes[level - 1]!.out * P.run) * (0.4 + 0.6 * CITY_WORKS[f.city].fit[f.product]) * (0.94 + 0.06 * CITY_POWER[f.city].price) * power * (f.robots ? 0.95 : 1) * (0.4 + 0.6 * speed * (0.6 + 0.4 * raw)));
+  const P = PRODUCTS[f.product], own = (s.energy?.plants ?? []).some((p) => p.city === f.city && p.ready <= s.week), power = own ? 0.95 : raw === undefined ? 1 + POWER_IN * (powerX(s) - 1) : 1, need = raw ?? (s.industry?.raw.x ?? 1) * oilyX(s, OIL_IN[f.product]);
+  return Math.round(cents(P.sizes[level - 1]!.out * P.run) * (0.4 + 0.6 * CITY_WORKS[f.city].fit[f.product]) * (0.94 + 0.06 * CITY_POWER[f.city].price) * power * (f.robots ? 0.95 : 1) * (0.4 + 0.6 * speed * (0.6 + 0.4 * need)));
 }
 /** What went into the halls that stand there now. */
 export const paidFor = (f: Pick<Factory, "costs" | "level">): Cents => f.costs.slice(0, f.level).reduce((x, c) => x + c, 0);
@@ -74,16 +77,18 @@ export function worldPays(s: GameState, p: ProductId, amount: Cents, price = s.i
   const most = worldNeeds(s, p, foes) * price, x = amount <= most ? amount : Math.sqrt(amount * most);
   return Math.round(x * price * (foes ? 1.04 : 1));
 }
+/** How much more of it the world wants in good times: builders first, then planes and chips, and people always need shoes. */
+export const SWINGS: Record<ProductId, number> = { stone: 0.14, goods: 0.06, chips: 0.09, planes: 0.1 };
 const TIED: Record<ProductId, HardSector> = { stone: "property", goods: "home", chips: "ai", planes: "air" };
 /** What the world buys from you at the usual price without asking for less. */
-export const worldNeeds = (s: GameState, p: ProductId, foes = !!s.industry?.foes[p]): Cents => Math.round(cents(PRODUCTS[p].market) * hard(s, TIED[p]) * (foes ? 1.35 : 1));
+export const worldNeeds = (s: GameState, p: ProductId, foes = !!s.industry?.foes[p]): Cents => Math.round(cents(PRODUCTS[p].market) * hard(s, TIED[p]) * ecoX(s, SWINGS[p]) * (foes ? 1.35 : 1));
 export interface FactoryPlan {
   to: 1 | 2 | 3; own: OwnDeal; cost: Cents; weeks: number; out: Cents; more: Cents; week: Cents; /** A year, against what it costs. */ back: number;
   /** Who gets what it makes more: your own companies, and the world, which pays less for what it doesn't need. */ mine: Cents; world: Cents; worldFor: Cents;
 }
 /** What a new factory, or the next size of one you have, would do in an ordinary week. Scarce or not, in a crisis or not: that is over before the money is back. */
 export function factoryPlan(now0: GameState, city: CityId, p: ProductId, f?: Factory): FactoryPlan | null {
-  const s = ordinary(now0), to = ((f?.level ?? 0) + 1) as 1 | 2 | 3;
+  const c = ordinary(now0), s: GameState = { ...c, oil: undefined, ...(c.economy ? { economy: { ...c.economy, world: 0 } } : {}) }, to = ((f?.level ?? 0) + 1) as 1 | 2 | 3;
   if (to > 3) return null;
   const T = PRODUCTS[p].sizes[to - 1]!, own = ownDeal(s, factoryCost(city, p, to), T.weeks, { stone: 0.25 }), at = f ?? { city, product: p, plus: 0 }, was = f?.level ?? 0, out = factoryOut(at, to), more = out - factoryOut(at, was), now = makesFull(s, p);
   // First what your own companies use, then the world. Your sites take all there is until they have enough, so the world gets it in waves, and the store room takes only half of that away. Stores ask for the same every week.
@@ -265,8 +270,8 @@ export function runIndustry(s: GameState, say: Say): Pnl {
     const P = PRODUCTS[p], F: FactoryFlow = (flow[p] = { made: 0, own: 0, orders: 0, sold: 0, got: 0 }), k = bossOut(s);
     let spent = 0;
     for (const f of fs) {
-      const x = factorySpeed(s, f), made = Math.round(factoryOut(f, f.level) * x * k * clamp(rng.normal(1, 0.02), 0.94, 1.06)), run = factoryRun(s, f, f.level, x), wear = Math.min(factoryWear(f), paidFor(f) - f.worn);
-      F.made += made; spent += run; if (wear > 0) { post(e, [["depreciation", wear], ["accum_depreciation", -wear]], pnl); f.worn += wear; profit -= wear; }
+      const x = factorySpeed(s, f), made = Math.round(factoryOut(f, f.level) * x * k * clamp(rng.normal(1, 0.02), 0.94, 1.06)), run = factoryRun(s, f, f.level, x), plain = factoryRun({ ...s, oil: undefined }, f, f.level, x), wear = Math.min(factoryWear(f), paidFor(f) - f.worn);
+      F.made += made; spent += run; feel(s, "oil", "industry", plain - run); if (wear > 0) { post(e, [["depreciation", wear], ["accum_depreciation", -wear]], pnl); f.worn += wear; profit -= wear; }
       f.last = { made, cost: run }; f.total = (f.total ?? 0) + made;
     }
     let pool = (a.stock[p] ?? 0) + F.made;

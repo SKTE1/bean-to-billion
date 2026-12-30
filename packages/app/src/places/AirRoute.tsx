@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AIRPORTS, USUAL_OIL, usualFuel, AIR_STYLES, AIRLINES, CITIES, PLANES, PLANE_IDS, airCo, bestPrice, buildWeeks, flies, foeName, foeOn, fuelNow, groupMoney, hoursFor, kmBetween, leaseWeek, liveryOf, morePlanes, newRouteAhead, planePrice, planesFit, planesFor, planesOn, routeAhead, routeBlocked, routeCost, routeIdea, slotsFor, usedLeft, usualFare, isFlown,
+  AIRPORTS, USUAL_OIL, usualFuel, AIR_STYLES, AIRLINES, CITIES, PLANES, PLANE_IDS, airCo, bestPrice, buildWeeks, flies, foeName, foeOn, fuelNow, groupMoney, hoursFor, kmBetween, leaseWeek, liveryOf, morePlanes, newRouteAhead, planePrice, planesFit, planesFor, planesOn, routeAhead, routeBlocked, routeCost, routeIdea, slotsFor, usedLeft, faresX, usualFare, isFlown,
   type Cents, type CityId, type PlaneHow, type PlaneId, type RouteWeek,
 } from "@b2b/engine";
 import { OwnLine } from "./OwnParts";
@@ -23,7 +23,7 @@ const HOWS: [PlaneHow, string][] = [["new", "New"], ["used", "Second-hand"], ["l
 
 /** The price of a ticket, from far under to far above what is usual. */
 function Ticket({ price, km, style, onPick }: { price: number; km: number; style: keyof typeof AIR_STYLES; onPick: (p: number) => void }) {
-  const others = usualFare(km), usual = others * AIR_STYLES[style].fare, d = Math.round((usual * price / others - 1) * 100);
+  const game = useApp((s) => s.game)!, others = usualFare(km) * faresX(game), usual = others * AIR_STYLES[style].fare, d = Math.round((usual * price / others - 1) * 100);
   return (
     <div className="air-ticket">
       <div className="row between"><span className="air-fare">{dollars(usual * price)}</span><small className="muted air-others">{Math.abs(d) < 2 ? "As much as others" : `${Math.abs(d)}% ${d > 0 ? "more" : "less"} than others`}<br />They ask {dollars(others)}</small></div>

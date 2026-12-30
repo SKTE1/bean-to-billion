@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { USUAL_OIL, AIR_STYLES, CITIES, airPlan, buildWeeks, fuelNow, groupMoney, kmBetween, routeName, usualFare, type AirState, type PlaneWish } from "@b2b/engine";
+import { USUAL_OIL, AIR_STYLES, CITIES, airPlan, buildWeeks, fuelNow, groupMoney, othersAsk, routeName, type AirState, type PlaneWish } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import { Ends, paidBack, planeCount } from "./AirPlace";
@@ -30,7 +30,7 @@ export function AirWishes({ a }: { a: AirState }) {
   ].filter(Boolean).join(" ");
   const why = !n ? (plan.planes.every((x) => x.cost > money) ? `You have ${usdShort(money)}` : "Tap the box in front of it")
     : short > 0 ? `You are ${usdShort(short)} short` : `${signed(sum(chosen, (x) => x.week))} a week, the first in ${plural(wait, "week")}`;
-  const fare = (r: PlaneWish["route"], price: number) => `$${Math.round(usualFare(kmBetween(r.a, r.b)) * AIR_STYLES[a.style].fare * price).toLocaleString("en-US")}`;
+  const fare = (r: PlaneWish["route"], price: number) => `$${Math.round(othersAsk(game, r) * AIR_STYLES[a.style].fare * price).toLocaleString("en-US")}`;
   const order = () => { if (act({ type: "addPlanes", list: chosen.map((x) => ({ routeId: x.route.id, n: x.n })) })) setFlips({}); };
   const one = plan.tickets.length === 1;
   return (

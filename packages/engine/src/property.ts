@@ -1,3 +1,4 @@
+import { loanX, powerBill } from "./links";
 import { PLACE_WEEKS } from "./calendar";
 import { bankOpen, cheap, hard } from "./crisisdata";
 import { buildBankBlocked, buildPay, openSite, repaySiteLoan } from "./buildPay";
@@ -322,6 +323,8 @@ function blank(): Omit<Building, "id" | "ownerId" | "name" | "city" | "districtI
 }
 
 /** Running costs a year: service and management, maintenance, property tax, modules (and the agent). */
+/** The part of what a building costs that is light and heat. */
+const HEAT = 0.35;
 export function yearlyCosts(b: Building, potentialYear: number): number {
   if (b.kind === "retail") return potentialYear * 0.08 + (b.landCost + b.buildCost) * 0.004;
   const mods = b.modules.reduce((a, m) => a + MODULES[m].upkeep * (MODULES[m].fixed + MODULES[m].perM2 * b.m2) * 100 * CITIES[b.city].constructionIndex, 0);
@@ -345,7 +348,7 @@ export function buildingValue(s: GameState, b: Building): Cents {
   const pace = (week: number) => (b.kind !== "retail" && week <= (s.rentsUpWeek ?? -1) ? CAP_PACE : 1);
   const noiYear = b.status === "premises" ? tenantRent(s, b) * 52 * 0.92 : (h.reduce((a, x) => a + x.noi * pace(x.week), 0) / h.length) * 52;
   const replace = (b.landCost + b.buildCost) * 1.2;
-  return Math.round(Math.max(b.landCost, Math.min(replace, noiYear / capRate(b))));
+  return Math.round(Math.max(b.landCost, Math.min(replace, (noiYear / capRate(b)) * loanX(s, b.city))));
 }
 
 export const securedDebt = (e: Entity): Cents => e.loans.reduce((a, l) => a + (l.secured ? l.balance : 0), 0);
@@ -470,7 +473,7 @@ export function makeBuildingListing(s: GameState, city: CityId, rng: Rng, level 
   const age = rng.int(2, 40);
   // Older buildings cost more to keep up and fetch a little less.
   const noi = potential * occupancy - (potential * KINDS[kind].opex + designCost(city, landM2, { kind, tier, floors, modules }).total * (0.014 + age * 0.0002));
-  const price = Math.round((Math.max(noi, potential * 0.25) / capRate(b)) * rng.range(0.94, 1.1) * cheap(s, "property"));
+  const price = Math.round((Math.max(noi, potential * 0.25) / capRate(b)) * rng.range(0.94, 1.1) * cheap(s, "property") * loanX(s, city));
   return { id: outer ? `obl-${city}-${s.week}-${rng.int(1, 1_000_000_000)}` : `bl${s.nextId++}`, city, districtId: d.id, address: `${rng.int(2, 300)} ${rng.pick(streetsOf(d))}`, kind, tier, landM2, floors, m2, modules, layout, occupancy: Math.round(occupancy * 100) / 100, price, weeksLeft: rng.int(3, 7), age };
 }
 
@@ -673,7 +676,7 @@ export function runProperties(s: GameState, rng: Rng, say: Say): { pnl: Pnl; int
       const rent = Math.round(potential * b.occupancy);
       if (rent > 0) post(e, [["cash", rent], ["revenue", -rent]], pnl);
       const costs = Math.round(yearlyCosts(b, potential * 52) / 52) + (b.agent ? Math.round(rent * 0.03) : 0);
-      expense(e, "utilities", costs, pnl);
+      expense(e, "utilities", powerBill(s, "property", b.city, costs, HEAT), pnl);
       b.history.push({ week: s.week, occupancy: Math.round(b.occupancy * 1000) / 1000, rent, noi: rent - costs });
     } else {
       const r = tenantRent(s, b);

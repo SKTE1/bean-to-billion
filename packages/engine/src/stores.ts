@@ -1,3 +1,4 @@
+import { HAULED, feel, oilyX, powerBill } from "./links";
 import { OWN_PRICE } from "./industrydata";
 import { SHORT_BITE, shelfPart, shelfShort } from "./ownwork";
 import { cheap, hard } from "./crisisdata";
@@ -399,9 +400,10 @@ export function runStores(s: GameState, say: Say): Pnl {
     if (!s.chains[c.id] || c.stores === 0) continue;
     const x = chainWeek(s, c, { now: true }, clamp(rng.normal(1, 0.025), 0.92, 1.08), storeSeason(c.kind, s.week)), p: Pnl = {};
     post(e, [["cash", x.sales], ["revenue", -x.sales]], p);
-    expense(e, "cogs", x.goods, p);
+    const haul = Math.round(x.goods * (oilyX(s, HAULED.stores) - 1)); feel(s, "oil", "stores", -haul);
+    expense(e, "cogs", x.goods + haul, p);
     const wages = Math.round(x.costs * 0.58), rent = Math.round(x.costs * 0.24), light = Math.round(x.costs * 0.1);
-    expense(e, "wages", wages, p); expense(e, "rent", rent, p); expense(e, "utilities", light, p); expense(e, "marketing", x.costs - wages - rent - light, p);
+    expense(e, "wages", wages, p); expense(e, "rent", rent, p); expense(e, "utilities", powerBill(s, "stores", c.city, light), p); expense(e, "marketing", x.costs - wages - rent - light, p);
     for (const [k, v] of Object.entries(p)) pnl[k as Account] = (pnl[k as Account] ?? 0) + (v ?? 0);
     if (!c.refit) c.look = clamp(c.look - WEAR, 0.2, 1);
     c.ownBrand = clamp(c.ownBrand + clamp(c.goal - c.ownBrand, -OWN_LABEL_WEEK, OWN_LABEL_WEEK), 0, 0.5);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, AIRLINES, AIRPORTS, USUAL_OIL, usualFuel, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, LEAST, airChoice, flyLess, waiting, worthLess, airportLast, airportWeek, airportYear, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
-  routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems, nameGoal, styleAhead, ticketNow, usualFare, type AirStyle,
+  faresX, routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems, nameGoal, styleAhead, ticketNow, usualFare, type AirStyle,
 } from "../src/index";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -53,7 +53,7 @@ describe("an airline", () => {
     for (const p of [0.6, 0.8, 1, 1.3, 1.7]) expect(at(best).profit).toBeGreaterThanOrEqual(at(p).profit);
   });
   it("asks more for comfort and less for low fares, and moves every ticket when you change", () => {
-    const s = calm(flying()), dress = (style: AirStyle, name = 0.8): GameState => ({ ...s, air: { ...s.air!, style, name } }), r = s.air!.routes[0]!, usual = usualFare(kmBetween(r.a, r.b)), at = (style: AirStyle, price = 1, name?: number) => routeAhead(dress(style, name), r, { price });
+    const s = calm(flying()), dress = (style: AirStyle, name = 0.8): GameState => ({ ...s, air: { ...s.air!, style, name } }), r = s.air!.routes[0]!, usual = usualFare(kmBetween(r.a, r.b)) * faresX(s), at = (style: AirStyle, price = 1, name?: number) => routeAhead(dress(style, name), r, { price });
     expect(at("normal").fare).toBeCloseTo(usual); expect(at("budget").fare).toBeCloseTo(usual * 0.8); expect(at("luxury").fare).toBeCloseTo(usual * 1.6);
     expect(at("luxury").seats).toBeLessThan(at("normal").seats); expect(at("normal").seats).toBeLessThan(at("budget").seats);
     // A dear ticket scares fewer people away from comfort.
@@ -63,7 +63,7 @@ describe("an airline", () => {
     expect(top("luxury", 0.85)).toBeGreaterThan(top("normal", 0.85)); expect(top("luxury", 0.45)).toBeLessThan(top("normal", 0.45)); expect(top("luxury", 0.85, "london")).toBeLessThan(top("normal", 0.85, "london"));
     // Your own price is a part above or under the usual one, so it moves along.
     let t = ok(s, { type: "setRoute", routeId: r.id, price: 1.1 }); t = ok(t, { type: "setAir", style: "luxury" }); expect(t.air!.routes[0]).toMatchObject({ price: 1.1, mine: true });
-    t = only(t, 1); const now = ticketNow(t.air!)!; expect(now.others).toBeCloseTo(usual); expect(now.mine).toBeCloseTo(usual * 1.6 * 1.1); expect(ticketNow(started().air!)).toBeNull();
+    t = only(t, 1); const now = ticketNow(t)!; expect(now.others).toBeCloseTo(usual * (faresX(t) / faresX(s))); expect(now.mine).toBeCloseTo(usual * (faresX(t) / faresX(s)) * 1.6 * 1.1); expect(ticketNow(started())).toBeNull();
   });
   it("has a boss who sets all tickets at once for another kind of airline", () => {
     let s = calm(flying()); s = ok(s, { type: "hireAirBoss", bossId: airBosses(s)[0]!.id }); s.air!.routes[0]!.price = 0.6;

@@ -1,3 +1,4 @@
+import { HAULED, oilyX } from "./links";
 import { cents, mulRate, type Cents } from "./money";
 import { CITIES } from "./data/cities";
 import { BEAN_TIERS } from "./data/menu";
@@ -165,7 +166,7 @@ export function roasteryWeek(s: GameState, p: Plan, shelves: Shelves = s.supply?
   let beans = 0, taste = 0;
   const bonus = ROAST_TASTE[p.taste]!.quality * cover;
   for (const x of supplied(s)) {
-    const market = BEAN_TIERS[x.beanTier].costPerKg * CITIES[x.city].ingredientIndex * modProduct(s, x, "beanCost");
+    const market = BEAN_TIERS[x.beanTier].costPerKg * oilyX(s, HAULED.beans) * CITIES[x.city].ingredientIndex * modProduct(s, x, "beanCost");
     beans += beansKg(x) * cover * Math.max(0, market - roastPerKg(s, p, x.beanTier, x.city, own[x.beanTier])) * 100;
     if (bonus > 0) taste += tasteLift(s, x, bonus);
   }

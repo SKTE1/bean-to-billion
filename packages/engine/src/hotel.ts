@@ -1,3 +1,4 @@
+import { powerBill } from "./links";
 import { personName } from "./data/names";
 import { PLACE_WEEKS } from "./calendar";
 import { calm, hard } from "./crisisdata";
@@ -491,7 +492,7 @@ export function simulateHotelWeek(s: GameState, h: Hotel, e: Entity, rng: Rng, p
   if (x.extraCost + roomCosts > 0) expense(e, "cogs", x.extraCost + roomCosts, pnl);
   expense(e, "wages", x.staffCost, pnl);
   expense(e, "fees", Math.round(x.roomRevenue * ONLINE_FEES), pnl);
-  expense(e, "utilities", cents((h.rooms * 20 + 400) * city.constructionIndex) + Math.round(((h.landCost + h.buildCost) * 0.006) / 52), pnl);
+  expense(e, "utilities", powerBill(s, "hotels", h.city, cents((h.rooms * 20 + 400) * city.constructionIndex), 0.8) + Math.round(((h.landCost + h.buildCost) * 0.006) / 52), pnl);
   expense(e, "maintenance", Math.round((h.buildCost * 0.012) / 52), pnl);
   if (h.marketingPerWeek > 0) expense(e, "marketing", h.marketingPerWeek, pnl);
   const dep = Math.min(h.buildCost - h.depreciated, Math.round(h.buildCost / DEPRECIATION_WEEKS));

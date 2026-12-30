@@ -229,7 +229,7 @@ function RestaurantMenu({ r }: { r: Restaurant }) {
       <div className="card">
         <Head icon="dining" tone="rose">The menu</Head>
         <Picks<MenuSize> value={r.menuSize} onPick={(menuSize) => set({ menuSize })} options={(Object.keys(MENU_SIZES) as MenuSize[]).map((m) => ({ id: m, label: MENU_SIZES[m].label, sub: effect(MENU_SIZES[m].quality) }))} />
-        <p className="tiny muted">A short menu wastes less and cooks better; a long one draws a few more guests.</p>
+        <p className="tiny muted">Full every night? A long menu sells more to every guest. Tables free? A short one cooks better and brings them in.</p>
         <h4 className="pg-sub">Ingredients</h4>
         <Picks<Produce> value={r.produce} onPick={(produce) => set({ produce })} options={(Object.keys(PRODUCE) as Produce[]).map((p) => ({ id: p, label: PRODUCE[p].label, sub: <>{effect(PRODUCE[p].quality)}<br />cost {pct(PRODUCE[p].cost)}</> }))} />
       </div>

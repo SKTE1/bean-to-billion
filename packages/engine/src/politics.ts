@@ -12,6 +12,7 @@ import { counselEdge } from "./legal";
 import { rivals } from "./moguls";
 import { lately } from "./scale";
 import { clamp, fmtM } from "./sisters";
+import { railPairs } from "./megadata";
 import { answerState, runStateAsks, type StateAsk } from "./politicsasks";
 import { answerProbe, letGo, runProbe, sayAtHearing, settleFine, type PastProbe, type Probe, type SaleOrder, type Verdict } from "./probe";
 import type { Pnl } from "./energy";
@@ -115,6 +116,12 @@ export const reignText = (s: GameState, k: GroupKind): string => (k === "ai" ? `
 // ───────────────────────── Seats ─────────────────────────
 
 export interface SeatReason { id: string; label: string; seats: number }
+/** How your prices feel to the people there, -1 (cheap) to 1 (dear): the train every day, and the airport in the holidays. */
+export function priceFeel(s: GameState, b: BlocId): number {
+  const fees = Object.entries(s.air?.airports ?? {}).filter(([c]) => blocOf(c as CityId) === b).map(([, p]) => (p!.fee === "high" ? 1 : p!.fee === "low" ? -1 : 0) as number), air = fees.length ? fees.reduce((x, y) => x + y, 0) / fees.length : 0;
+  const rail = s.mega?.projects.find((p) => p.kind === "rail"), there = rail && railPairs(rail.parts.filter((q) => q.opened !== undefined).map((q) => q.id)).some((q) => blocOf(q.a) === b || blocOf(q.b) === b);
+  return clamp((there ? (rail.fare === "high" ? 0.6 : rail.fare === "low" ? -0.6 : 0) : 0) + 0.4 * air, -1, 1);
+}
 /** Why they look at you. */
 export function pressure(s: GameState, b: BlocId): SeatReason[] {
   const top = topReigns(s, b), img = s.energy?.image ?? 0.55;
@@ -123,6 +130,7 @@ export function pressure(s: GameState, b: BlocId): SeatReason[] {
     ...(top[0] ? [{ id: "market", label: reignText(s, top[0].kind), seats: 18 * top[0].x }] : []),
     ...(top[1] ? [{ id: "second", label: `Your ${LABEL[top[1].kind]} too`, seats: 4 * top[1].x }] : []),
     { id: "oil", label: "Oil and leaks", seats: Math.max(0, 0.55 - img) * 14 },
+    { id: "prices", label: "Dear trains and airports", seats: 4 * Math.max(0, priceFeel(s, b)) },
     { id: "cross", label: "What they did not forget", seats: s.politics?.blocs[b].cross ?? 0 },
   ].filter((x) => x.seats >= 0.5);
 }
@@ -135,6 +143,7 @@ export function friendly(s: GameState, b: BlocId): SeatReason[] {
     { id: "jobs", label: "Jobs in their cities", seats: jobs(s, b) },
     { id: "lobby", label: "Your people there", seats: LOBBY[B?.lobby ?? 0].seats },
     { id: "good", label: "Favours you did", seats: B?.good ?? 0 },
+    { id: "prices", label: "Cheap trains and airports", seats: 4 * Math.max(0, -priceFeel(s, b)) },
     { id: "green", label: "Clean power", seats: Math.max(0, img - 0.6) * 8 },
   ].filter((x) => x.seats >= 0.5);
 }

@@ -2,11 +2,11 @@
 
 exports[`golden master > 2-year Lisbon run is stable 1`] = `
 {
-  "cash": 9607638,
+  "cash": 9919672,
   "listings": 9,
-  "nextId": 560,
+  "nextId": 567,
   "rating": 451,
-  "staff": 5,
-  "visitsLastWeek": 1604,
+  "staff": 4,
+  "visitsLastWeek": 1807,
 }
 `;

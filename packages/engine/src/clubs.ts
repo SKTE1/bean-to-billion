@@ -1,3 +1,4 @@
+import { powerBill } from "./links";
 import { cheap, hard } from "./crisisdata";
 import { perkOf } from "./aiperks";
 import { contestBlocked, takenBack } from "./contest";
@@ -190,7 +191,7 @@ export function clubYear(s: GameState, c: Club, t: Try = {}) {
   const full = Math.min(0.99, crowd(s, c, t)), down = t.now ? hard(s, "sports") : 1, tickets = seats * full * S.home * clubTicket(c) * CLUB_TICKETS[t.tickets ?? c.tickets].x * down;
   // Television money is shared: a giant gets more, but not as much more as it is bigger. Sponsors make up the rest.
   const P = leagueOf(c).pay, [, fTv, fSp, fSh] = P.from, all = leagueYear(c) * fTv * c.size ** (P.gap / 2), rest = Math.max(0.2 * Y, Y * (fTv + fSp + fSh) - all) / (fSp + fSh);
-  const tv = Math.max(0.3 * all, all - byPlace(c)) * (1.12 - (0.24 * (place - 1)) / (n - 1)), sponsors = rest * fSp * (0.45 + 1.1 * fans) * (0.88 + 0.24 * skill) * (own ? 0.55 : 1) * (0.5 + 0.5 * down), shirts = rest * fSh * (0.3 + 1.4 * fans) * (1 + 0.05 * Math.min(MOST_STARS, t.stars ?? starsOf(c).length));
+  const tv = Math.max(0.3 * all, all - byPlace(c)) * (1.12 - (0.24 * (place - 1)) / (n - 1)), sponsors = rest * fSp * (1 + 0.08 * gapOf(s, c.city)) * (0.45 + 1.1 * fans) * (0.88 + 0.24 * skill) * (own ? 0.55 : 1) * (0.5 + 0.5 * down), shirts = rest * fSh * (0.3 + 1.4 * fans) * (1 + 0.05 * Math.min(MOST_STARS, t.stars ?? starsOf(c).length));
   const sales = tickets + tv + sponsors + shirts, prizes = placePay(c, Math.round(place)) + euroYear(c, "euro" in t ? t.euro : c.euro), /* The league looks at a normal year, so bad times alone never cost you a fine. */ cap = WAGE_CAP * (sales + (tickets * (1 - down)) / down + (sponsors * (0.5 - 0.5 * down)) / (0.5 + 0.5 * down) + prizes);
   const players = t.wages ?? (c.squad ? wagesYear(c) : Math.min(cap, billFor(c, c.level - coaching(0.5, c.academy)))), fine = t.wages === undefined && s.week < (c.free ?? 0) ? 0 : Math.max(0, players - cap), staff = STAFF * (0.35 * Y + 0.65 * sales), stadium = Y * STADIUM * (0.4 + 0.6 * (seats / normalSeats(c))), academy = Y * (0.012 * (t.academy ?? c.academy) + 0.006 * (c.ground ?? 0)), bonus = BONUS * prizes;
   return { tickets, tv, sponsors, shirts, players, fine, staff, stadium, academy, bonus, sales, prizes, cap, costs: players + fine + staff + stadium + academy + bonus, full };
@@ -686,7 +687,7 @@ export function runClubs(s: GameState, say: Say): Pnl {
     const y = clubYear(s, c, { now: true }), week = (v: number) => cents(v / 52), gate = w !== null ? cents((y.tickets / S.weeks) * clamp(r.normal(1, 0.05), 0.85, 1.15)) : 0;
     const other = week(y.tv + y.sponsors + y.shirts), sales = gate + other;
     post(e, [["cash", sales], ["revenue", -sales]], p);
-    expense(e, "wages", week(y.players + y.staff), p); if (y.fine > 0) expense(e, "fees", week(y.fine), p); expense(e, "rent", week(y.stadium * 0.7), p); expense(e, "utilities", week(y.stadium * 0.3), p); if (y.academy) expense(e, "marketing", week(y.academy), p);
+    expense(e, "wages", week(y.players + y.staff), p); if (y.fine > 0) expense(e, "fees", week(y.fine), p); expense(e, "rent", week(y.stadium * 0.7), p); expense(e, "utilities", powerBill(s, "sports", c.city, week(y.stadium * 0.3)), p); if (y.academy) expense(e, "marketing", week(y.academy), p);
     if (w !== null && c.season) {
       const eu = c.season.euro, wins = eu?.games.filter((m) => m.us > m.them).length ?? 0, first = eu && !eu.games.length;
       for (const ev of playWeek(s, c, w)) cupNews(s, e, c, ev, p, say);

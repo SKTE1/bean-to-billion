@@ -1,3 +1,4 @@
+import { powerBill } from "./links";
 import { nameFor, personName } from "./data/names";
 import { PLACE_WEEKS } from "./calendar";
 import { hard } from "./crisisdata";
@@ -124,15 +125,17 @@ export const DECORS: Record<Tier, { label: string; mult: number; ambiance: numbe
   2: { label: "Stylish", mult: 1, ambiance: 0.65 },
   3: { label: "Stunning", mult: 1.5, ambiance: 0.85 },
 };
-export const PRODUCE: Record<Produce, { label: string; cost: number; quality: number }> = {
-  standard: { label: "Standard", cost: 0.9, quality: 0 },
-  fresh: { label: "Fresh & local", cost: 1, quality: 0.08 },
-  premium: { label: "Premium", cost: 1.25, quality: 0.16 },
+/** `ask` = what guests pay for a dish with it, per kind of restaurant: the finest fish is wasted in a bistro, and a fine restaurant cannot do without. */
+export const PRODUCE: Record<Produce, { label: string; cost: number; quality: number; ask: Record<Concept, number> }> = {
+  standard: { label: "Standard", cost: 0.9, quality: 0, ask: { bistro: 0.985, brasserie: 0.96, fine: 0.93 } },
+  fresh: { label: "Fresh & local", cost: 1, quality: 0.08, ask: { bistro: 1, brasserie: 1, fine: 1 } },
+  premium: { label: "Premium", cost: 1.25, quality: 0.16, ask: { bistro: 1.03, brasserie: 1.09, fine: 1.15 } },
 };
-export const MENU_SIZES: Record<MenuSize, { label: string; waste: number; quality: number; appeal: number }> = {
-  short: { label: "Short", waste: 0.95, quality: 0.05, appeal: 0.95 },
-  medium: { label: "Medium", waste: 1, quality: 0, appeal: 1 },
-  long: { label: "Long", waste: 1.08, quality: -0.05, appeal: 1.06 },
+/** `ask` = what one guest orders: starters, wine and dessert. `pace` = how many plates a cook gets out. */
+export const MENU_SIZES: Record<MenuSize, { label: string; waste: number; quality: number; appeal: number; ask: number; pace: number }> = {
+  short: { label: "Short", waste: 0.95, quality: 0.05, appeal: 0.95, ask: 0.96, pace: 1.12 },
+  medium: { label: "Medium", waste: 1, quality: 0, appeal: 1, ask: 1, pace: 1 },
+  long: { label: "Long", waste: 1.08, quality: -0.05, appeal: 1.04, ask: 1.055, pace: 0.9 },
 };
 
 export const DINING_MIN_CAFES = 5;
@@ -456,7 +459,7 @@ function onDuty(r: Restaurant, heads: number, kitchen: boolean): number {
 export function serviceCapacity(r: Restaurant, service: "lunch" | "dinner"): number {
   const c = CONCEPTS[r.concept];
   const seats = r.seats * (service === "lunch" ? c.turnsLunch : c.turnsDinner);
-  const kitchen = (onDuty(r, r.cooks, true) + (r.chef ? 1 : 0)) * c.coversPerCook * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3));
+  const kitchen = (onDuty(r, r.cooks, true) + (r.chef ? 1 : 0)) * c.coversPerCook * MENU_SIZES[r.menuSize].pace * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3));
   const floor = onDuty(r, r.waiters, false) * c.coversPerWaiter;
   return Math.max(0, Math.min(seats, kitchen, floor));
 }
@@ -499,13 +502,13 @@ export function recommendedStaff(r: Restaurant, per: { lunch: number; dinner: nu
   const peak = Math.min(Math.max(per.lunch / c.turnsLunch, per.dinner / c.turnsDinner, 1), r.seats) * Math.max(c.turnsLunch, c.turnsDinner);
   const hoursK = r.daysOpen * ((r.lunch ? HOURS.lunch : 0) + (r.dinner ? HOURS.dinner : 0) + HOURS.prep);
   const hoursF = r.daysOpen * ((r.lunch ? HOURS.lunch : 0) + (r.dinner ? HOURS.dinner : 0));
-  const cooksOnDuty = Math.max(1, peak / (c.coversPerCook * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3))) - (r.chef ? 1 : 0));
+  const cooksOnDuty = Math.max(1, peak / (c.coversPerCook * MENU_SIZES[r.menuSize].pace * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3))) - (r.chef ? 1 : 0));
   const waitersOnDuty = Math.max(1, peak / c.coversPerWaiter);
   return { cooks: Math.max(1, Math.ceil((cooksOnDuty * hoursK) / STAFF_WEEK_HOURS)), waiters: Math.max(1, Math.ceil((waitersOnDuty * hoursF) / STAFF_WEEK_HOURS)) };
 }
 
 export const avgTicket = (r: Restaurant, service: "lunch" | "dinner"): Cents =>
-  cents(CONCEPTS[r.concept][service] * Math.pow(level(r.city), 0.8) * r.priceLevel);
+  cents(CONCEPTS[r.concept][service] * Math.pow(level(r.city), 0.8) * r.priceLevel * PRODUCE[r.produce].ask[r.concept] * MENU_SIZES[r.menuSize].ask);
 
 export function weeklyStaffCost(r: Restaurant): Cents {
   const city = CITIES[r.city];
@@ -545,7 +548,7 @@ export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, r
   // Card fees, linen, cleaning, music and the till system.
   if (netC > 0) expense(e, "fees", Math.round(netC * OPEX), pnl);
   expense(e, "rent", r.rentPerWeek, pnl);
-  expense(e, "utilities", cents((180 + 14 * r.sizeM2) * city.constructionIndex), pnl);
+  expense(e, "utilities", powerBill(s, "dining", r.city, cents((180 + 14 * r.sizeM2) * city.constructionIndex), 0.8), pnl);
   expense(e, "maintenance", cents(KITCHENS[r.kitchen].upkeep * city.constructionIndex), pnl);
   if (r.marketingPerWeek > 0) expense(e, "marketing", r.marketingPerWeek, pnl);
   const dep = Math.min(r.capex - r.depreciated, Math.round(r.capex / DEPRECIATION_WEEKS));

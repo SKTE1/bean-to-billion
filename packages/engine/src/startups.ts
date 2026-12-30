@@ -1,3 +1,6 @@
+import { NEUTRAL_RATE } from "./economy";
+import { oilLately } from "./energydata";
+import { worldGap } from "./links";
 import { hqCity } from "./office";
 import { nameFor, nameFrom } from "./data/names";
 import { noteMoney } from "./moneyNotes";
@@ -469,10 +472,15 @@ const held = (s: GameState, st: Startup) => (st.shareholders[s.holdingId] ?? 0) 
 /** Yours or your fund's: such a startup lives on when its round is over. */
 const kept = (s: GameState, st: Startup) => held(s, st) || fundSharesIn(s, st.shareholders) > 0;
 
+/** Where the interest in a sector goes: money is loose in good times and when loans are cheap, clean energy is wanted when oil is dear, and nobody wants AI after a bubble. */
+export function heatGoal(s: GameState, k: StartupSector): number {
+  const loans = s.economy ? s.economy.rates.USD - NEUTRAL_RATE.USD : 0, c = s.crises?.now?.kind;
+  return clamp(0.48 + 0.1 * worldGap(s) - 3 * loans + (k === "climate" ? 0.14 * (oilLately(s) - 1) : k === "logistics" ? -0.08 * (oilLately(s) - 1) : 0) + (c === "ai" && k === "ai" ? -0.3 : c === "home" && k === "health" ? 0.22 : c === "banks" && k === "fintech" ? -0.2 : 0), 0.15, 0.85);
+}
 export function runStartups(s: GameState, say: Say): void {
   if (!s.hub) return;
   const hr = Rng.fromSeed(s.seed, `hub:${s.week}`);
-  for (const k of SECTOR_IDS) s.hub.heat[k] = clamp(s.hub.heat[k] + hr.normal(0, 0.03) + (0.5 - s.hub.heat[k]) * 0.02, 0.1, 0.9);
+  for (const k of SECTOR_IDS) s.hub.heat[k] = clamp(s.hub.heat[k] + hr.normal(0, 0.03) + (heatGoal(s, k) - s.hub.heat[k]) * 0.02, 0.1, 0.9);
 
   for (const st of Object.values(s.startups)) {
     if (st.status !== "active") continue;

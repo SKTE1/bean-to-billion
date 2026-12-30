@@ -1,3 +1,4 @@
+import { ecoX, feel, powerX } from "./links";
 import { hqCity } from "./office";
 import { known } from "./people";
 import { WORLD, personName } from "./data/names";
@@ -490,7 +491,7 @@ export function aiWeek(s: GameState): AiWeek {
   const m = bestModel(s);
   if (!m) return { apiRevenue: 0, share: 0, demand: 0, basic: 0, capacity: 0 };
   const share = apiShare(s);
-  const mood = moodFactor(s) * wary(a) * nearbyFactor(a) * keptCustomers(s) * hard(s, "ai"), basic = Math.round(aiMarket(s) * share * mood), demand = basic + Math.round(jobsNow(s).reduce((x, j) => x + j.demand, 0) * mood);
+  const mood = moodFactor(s) * wary(a) * nearbyFactor(a) * keptCustomers(s) * hard(s, "ai") * ecoX(s, 0.05), basic = Math.round(aiMarket(s) * share * mood), demand = basic + Math.round(jobsNow(s).reduce((x, j) => x + j.demand, 0) * mood);
   const capacity = servingGpus(a) * revenuePerGpu(a, m);
   return { apiRevenue: Math.min(demand, capacity), share, demand, basic, capacity };
 }
@@ -739,7 +740,8 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     else workDone(s, a, e, d, (t, tone, story) => say(`${t}${debt}`, tone, story));
   }
   // Costs.
-  const people = researchCost(a), power = chipBill(a), rent = a.gpusRented * GPU_RENT_WEEK; let wear = 0;
+  const people = researchCost(a), power = chipBill(a, powerX(s)), rent = a.gpusRented * GPU_RENT_WEEK; let wear = 0;
+  feel(s, "oil", "ai", chipBill(a) - power);
   expense(e, "wages", people, pnl);
   if (rent) expense(e, "rent", rent, pnl);
   if (power) expense(e, "utilities", power, pnl);

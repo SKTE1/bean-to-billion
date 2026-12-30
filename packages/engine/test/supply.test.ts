@@ -6,8 +6,8 @@ import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
 
-function hq(cafes = 1): GameState {
-  const s = structuredClone(play(20).state) as GameState;
+function hq(cafes = 1, seed = 7): GameState {
+  const s = structuredClone(play(20, "lisbon", seed).state) as GameState;
   const base = Object.values(s.shops)[0]!;
   for (let i = 1; i < cafes; i++) s.shops[`x${i}`] = { ...structuredClone(base), id: `x${i}` };
   s.entities.co1!.ledger.cash += 200_000_000; s.entities.co1!.ledger.equity_capital -= 200_000_000;
@@ -46,22 +46,25 @@ describe("roastery", () => {
   });
 
   it("earns more than it costs at 8 cafés", () => {
-    const base = done(hq(8), "roasting");
-    let a = applyInstant(base, [{ type: "buildRoastery", city: base.startCity }]).state;
-    let b = base;
-    const ahead = () => a.entities.co1!.ledger.cash + roasteryBuildCost(base.startCity) - b.entities.co1!.ledger.cash;
-    let begin = 0, before = 0;
-    for (let i = 0; i < 14; i++) {
-      a = resolveWeek(a, []).state; b = resolveWeek(b, []).state;
-      if (i === 3) { begin = ahead(); before = a.supply.roastery!.earned; } // the shelves are full of your own beans by now
+    // One game alone swings a quarter up or down, so four of them together.
+    let gain = 0, said = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const base = done(hq(8, seed), "roasting");
+      let a = applyInstant(base, [{ type: "buildRoastery", city: base.startCity }]).state;
+      let b = base;
+      const ahead = () => a.entities.co1!.ledger.cash + roasteryBuildCost(base.startCity) - b.entities.co1!.ledger.cash;
+      let begin = 0, before = 0;
+      for (let i = 0; i < 14; i++) {
+        a = resolveWeek(a, []).state; b = resolveWeek(b, []).state;
+        if (i === 3) { begin = ahead(); before = a.supply.roastery!.earned; } // the shelves are full of your own beans by now
+      }
+      expect(ahead() - begin).toBeGreaterThan(0);
+      gain += ahead() - begin; said += a.supply.roastery!.earned - before;
+      expect(roasteryFixedWeek(base.startCity)).toBeGreaterThan(0);
     }
-    const gain = ahead() - begin;
-    expect(gain).toBeGreaterThan(0);
-    expect(roasteryFixedWeek(base.startCity)).toBeGreaterThan(0);
     // What the page says it brought is what really came in, give or take a bit.
-    const said = a.supply.roastery!.earned - before;
-    expect(said).toBeGreaterThan(gain * 0.7);
-    expect(said).toBeLessThan(gain * 1.3);
+    expect(said).toBeGreaterThan(gain * 0.75);
+    expect(said).toBeLessThan(gain * 1.25);
   });
 
   it("grows in size, taste and sales, and every step is paid for", () => {
