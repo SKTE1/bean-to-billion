@@ -507,7 +507,7 @@ export function recommendedStaff(r: Restaurant, per: { lunch: number; dinner: nu
   return { cooks: Math.max(1, Math.ceil((cooksOnDuty * hoursK) / STAFF_WEEK_HOURS)), waiters: Math.max(1, Math.ceil((waitersOnDuty * hoursF) / STAFF_WEEK_HOURS)) };
 }
 
-export const avgTicket = (r: Restaurant, service: "lunch" | "dinner"): Cents =>
+export const avgTicket = (r: Pick<Restaurant, "concept" | "city" | "priceLevel" | "produce" | "menuSize">, service: "lunch" | "dinner"): Cents =>
   cents(CONCEPTS[r.concept][service] * Math.pow(level(r.city), 0.8) * r.priceLevel * PRODUCE[r.produce].ask[r.concept] * MENU_SIZES[r.menuSize].ask);
 
 export function weeklyStaffCost(r: Restaurant): Cents {

@@ -98,7 +98,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
   if (!l || !d || !bring) return <PlaceFrame title="Restaurant" onBack={back}><Empty icon="key" title={d ? "Someone else took this space" : "You need a restaurant group first"} /></PlaceFrame>;
   const net = bring.weeklyProfit - bring.takes, max = maxRestaurantSeats(l.sizeM2, concept), seats = seatsNow, near = restaurantsNear(game, l.districtId), cost = restaurantCost(l, concept, kitchen, decor);
   const district = game.districts[l.districtId]!, C = CONCEPTS[concept], enough = groupMoney(game) >= cost.grandTotal;
-  const ticket = (c: Concept, sv: "lunch" | "dinner") => avgTicket({ concept: c, city: l.city, priceLevel: 1 } as Restaurant, sv);
+  const ticket = (c: Concept, sv: "lunch" | "dinner") => avgTicket({ concept: c, city: l.city, priceLevel: 1, produce: "fresh", menuSize: "medium" }, sv);
   const food = restaurantQuality({ kitchen, cuisine, produce: "fresh", menuSize: "medium", chef: { skill: 0.6, style: cuisine } } as Restaurant);
   const crowd = (Object.entries(C.appeal) as [SegmentId, number][]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([g]) => GUESTS[g]).join(" and ");
   const money = (tier: Tier) => usdShort(Math.round(KITCHENS[tier].dollars * CITIES[l.city].constructionIndex) * 100);
