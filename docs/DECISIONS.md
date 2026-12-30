@@ -534,6 +534,39 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.87.0: details that hang together, names that fit the city, and twice as many questions
+
+**One price reaches everybody** (`links.ts`). Oil already moved what an airline pays for fuel. Now it also moves the tickets and passengers of all airlines, trains (more people take them when flying is dear), beans, goods in the stores, what factories need, and power for halls, hotels and clubs. Your own power plant keeps power in its city from getting dearer than usual, for all your companies there. The economy moves factories, the AI lab, startups, sponsors and wages; the interest of a country moves what its buildings and hotels fetch.
+
+**You can see it.** The world page shows per company what oil and the economy do this week, the energy page shows what the oil price does to the rest of the group, and the week report says so when oil jumps. Every company writes down what it felt (`feel`), so the page never guesses.
+
+**No choice with one answer that is always best.** We measured every choice that stays: menu, ingredients, airport prices, train tickets, care for oil fields, opening hours, beans, ads. The first five had one best answer. Now a longer menu slows the kitchen, better ingredients only pay where people ask for them, dear airports lose airlines, and dear trains and airports cost seats in parliament. The buttons say what they do to the bill.
+
+**Names.** Everybody you hire or meet has a name that fits the city: 10 cities with their own lists, and nobody comes back while they still work for you.
+
+**Questions.** More of them in every part of the game, and a memory (`notLately`): what never came up goes first, then what was asked longest ago.
+
+| | Before | Now |
+|---|---|---|
+| Phone calls | 20 | 38 |
+| Airline and airports | 10 | 19 |
+| Energy | 11 | 19 |
+| Factories | 9 | 19 |
+| AI contracts | 12 | 20 |
+| Chains you took over | 16 | 22 |
+| Your own chain | 8 | 15 |
+| Big works | 16 | 23 |
+| Parliament | 20 | 28 |
+| Bad times | 18 | 24 |
+| Votes at listed companies | 10 | 18 |
+| Votes at startups | 16 | 22 |
+| Startup ideas | 24 | 48 |
+| Witnesses and questions at a hearing | 6 + 14 | 11 + 18 |
+| Trouble at a partner | 4 | 10 |
+| Stories in the paper of a rival | 5 | 13 |
+
+`scenarios.test.ts` opens every question, checks that its icon exists and its text fits, and gives every answer with the books right. It found one old mistake: the question about a new competitor could stop the game when a chain had no rival yet.
+
 ## v0.86.0: full quarters, features that explain themselves, and a check of every page
 
 **Empty quarters.** Your own places took guests from each other in the whole quarter, so a large group saw every free unit in a quarter as a bad one, and the growth officer never went there.

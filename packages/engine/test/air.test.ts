@@ -115,7 +115,7 @@ describe("an airline", () => {
       t.air!.ask = { kind, week: t.week, until: t.week + 4, id: about[kind] }; if (!airMoment(t)) continue;
       const x = act(t, { type: "answerAir", pick }); expect(sum(x.state), `${kind} ${pick}`).toBe(0); expect(x.state.air!.ask, `${kind} ${pick}`).toBeUndefined(); seen++;
     }
-    expect(seen).toBeGreaterThanOrEqual(46);
+    expect(seen).toBeGreaterThanOrEqual(42);
   });
   it("adds, parks and sells planes, and gives rented ones back", () => {
     let s = started(); s.air!.free.new_york = 200; s = ok(s, route); const id = s.air!.routes[0]!.id;

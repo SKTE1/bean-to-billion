@@ -53,7 +53,7 @@ describe("What comes up at a contract", () => {
   };
   it("has three ways to go each time, costs what it says, and keeps the books right", () => {
     for (const [kind, d] of Object.entries(KINDS) as [AiAskKind, EnterpriseDeal][]) for (let pick = 0; pick < 3; pick++) {
-      const s = lab(); s.ai!.deals = [structuredClone(d)]; s.ai!.ask = { kind, dealId: d.id, week: s.week, until: s.week + AI_ASK_WEEKS, who: "r3" };
+      const s = lab(); s.ai!.deals = [structuredClone(d), ...(kind === "both" ? [deal("licence")] : [])]; s.ai!.ask = { kind, dealId: d.id, week: s.week, until: s.week + AI_ASK_WEEKS, who: "r3" };
       const m = labMoment(s)!; expect(m, kind).toBeTruthy(); expect(m.options.length).toBe(3);
       const o = m.options[pick]!, before = groupMoney(s), r = applyInstant(s, [{ type: "answerLab", pick }]);
       if (o.off) { expect(r.warnings.length).toBe(1); continue; }

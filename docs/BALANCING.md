@@ -1008,3 +1008,27 @@ All 30 emptiest quarters asked at once: 24 give a plan, 103 places together for 
 **A tenth for the others.** Share of the coffee in a city where you have dozens of cafés: 100% before, at most 95% now. Your own cafés sell what they sold; only the total of the city is counted right.
 
 **Time and size**, the same very late game: a week takes about 1 second instead of 2.8, and the game 22 MB of memory instead of 35 after eight weeks (places remember 60 weeks).
+
+## v0.87.0: oil and the economy in every company
+
+**What oil does to one very large group, a week**, against the usual price:
+
+| | Oil at $45 | Oil at $170 |
+|---|---|---|
+| Airline | +$44M | -$111M |
+| Factories | +$12M | -$27M |
+| Stores | +$9M | -$15M |
+| Trains | -$9M | +$22M |
+| Energy (most taps shut) | -$10M | +$24M |
+
+**The game as a whole**, three seeds each, against 0.85.1. The links cancel each other out over the years, so nobody gets richer or poorer by them.
+
+| | Before | Now |
+|---|---|---|
+| Beginner, 150 weeks: worth | x1.53, x1.31, x1.47 | x2.10, x1.25, x1.24 |
+| Middle of the game: profit a week | $21.4M, $20.9M, $20.3M | $20.9M, $19.4M, $23.7M |
+| Very late: profit a week, 3 to 12 weeks | $3.06B, $2.96B, $2.90B | $3.11B, $3.03B, $2.97B |
+
+The very late runs are short, because a week takes long there. They only show that the new questions don't bring in or cost a lot of money.
+
+**Café choices**, 30 weeks, three seeds: longer hours cost a small café money, better beans mostly pay, $100 to $250 of ads works best and $1,000 loses.
