@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  BARREL, GROUNDS, OIL_PACES, blockName, blockWorth, cleanCost, drillWorth, energyCo, expected, fieldPlan, groupMoney, layerCost, layerWeeks, nextOdds, oilNow, placeOf, sizeRange, studyCost,
+  BARREL, GROUNDS, OIL_PACES, TAP, blockName, blockWorth, cleanCost, drillWorth, energyCo, expected, fieldPlan, groupMoney, layerCost, layerWeeks, nextOdds, oilNow, placeOf, sizeRange, studyCost,
   type Block, type GameState, type OilPace,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -113,7 +113,7 @@ function Pumping({ b }: { b: Block }) {
       {shut && <div className="card"><Works word="Repairs" weeksLeft={b.shut! - game.week} /></div>}
       <div className="card"><Head icon="oil" tone="gold">What is left</Head><Bar label={`${barrels(b.left! * b.share)} barrels`} value={left} word={pct(left)} tone={left > 0.4 ? "pos" : left > 0.18 ? "warn-text" : "neg"} color="#5b4a3a" /><p className="tiny muted">Below half, less comes up every week.</p>
         {h.length > 6 && <LineChart height={110} series={[{ name: "Profit a week", color: "var(--gold, #b0812c)", points: h.map((x) => [x.week, x.profit / 100] as const) }]} format={(v) => usdShort(v * 100)} label={(x) => (x >= game.week - 1 ? "last week" : `${game.week - x} weeks ago`)} from={0} />}</div>
-      <div className="card lines"><Setting icon="pause" title="Wait for a better price" sub={b.rest ? "The oil stays in the ground. The platform costs a little" : "Close the tap while oil is cheap"}><Toggle on={!!b.rest} onChange={(rest) => act({ type: "restField", id: b.id, rest })} /></Setting></div>
+      <div className="card lines"><Setting icon="pause" title="Wait for a better price" sub={b.rest ? "The oil stays in the ground. The platform costs a little" : `You sell it years later: only pays below about $${TAP.shut} a barrel`}><Toggle on={!!b.rest} onChange={(rest) => act({ type: "restField", id: b.id, rest })} /></Setting></div>
       <Sell b={b} />
     </section>
   );

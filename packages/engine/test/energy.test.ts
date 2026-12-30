@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, BARREL, CITY_POWER, ENERGY_FIRMS, ENERGY_MIN_VALUE, GROUNDS, PLACES, PLANTS, PLAIN_IMAGE, applyInstant, blockWorth, campus, cents, chipsOn, newGame, drillWorth, energyBosses, energyCo, energyGuests, energyMoment, energyRank, energyUpstream, energyValue,
-  expected, fieldPlan, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, plantIdeas, plantPlan, post, resolveWeek, studyCost, voteOdds, type Block, type CityId, type Decision, type GameState, type GroundId,
+  expected, fieldPlan, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, plantIdeas, plantPlan, post, resolveWeek, pumpingFields, studyCost, TAP, tapNow, tapPlan, voteOdds, type Block, type CityId, type Decision, type GameState, type GroundId,
 } from "../src";
 import { runEnergy } from "../src/energy";
 import { runOil } from "../src/oil";
@@ -65,6 +65,21 @@ describe("an energy company", () => {
     expect(the(at(2)).last!.profit).toBeGreaterThan(first.profit * 1.8); expect(the(at(0.45)).last!.profit).toBeLessThan(first.profit * 0.3);
     const rest = ok(s, { type: "restField", id: "x", rest: true }), waited = only(rest, 10, quiet); expect(the(waited).left).toBe(the(s).left); expect(the(waited).last!.profit).toBeLessThan(0);
     s = only(s, 420, (x) => { quiet(x); x.energy!.care = "high"; }); const e = energyCo(s)!; expect(s.energy!.blocks).toHaveLength(0); expect(e.ledger.fixed_assets).toBe(0); expect(e.ledger.accum_depreciation).toBe(0); expect(sum(s)).toBe(0);
+  });
+
+  it("one switch for all fields: on, off for the new ones too, or as the boss sees fit", () => {
+    const fields = (n: number): GameState => { const s = start(); quiet(s); s.energy!.nextOffer = s.week + 9_999; s.energy!.blocks = (["desert", "coast", "deep"] as const).slice(0, n).map((ground, i) => ({ ...structuredClone(block(s, ground, 1)), id: `f${i}`, state: "pumping" as const, layer: 1, size: 100, left: 90, pace: "normal" as const, paid: cents(1e9), since: 1, history: [], total: 0 })); return s; };
+    const s = fields(3); expect(tapNow(s.energy!)).toBe("open"); expect(no(start(), { type: "setTap", tap: "shut" })).toContain("Nothing"); expect(no(s, { type: "setTap", tap: "boss" })).toContain("Nobody");
+    // The amounts are what a week really brings.
+    const plan = tapPlan(s), week = (x: GameState) => pumpingFields(only(x, 1, quiet).energy!).reduce((y, b) => y + b.last!.profit, 0), off = ok(s, { type: "setTap", tap: "shut" });
+    expect(Math.abs(week(s) / plan.open - 1)).toBeLessThan(0.08); expect(week(off)).toBe(plan.shut); expect(plan.shut).toBeLessThan(0); expect(tapNow(off.energy!)).toBe("shut");
+    // One that is ready while everything is off waits too; one you open yourself is yours again.
+    const late = structuredClone(off); Object.assign(late.energy!.blocks[2]!, { state: "building", until: late.week }); delete late.energy!.blocks[2]!.rest; const ready = only(late, 1, quiet); expect(ready.energy!.blocks[2]!.state).toBe("pumping"); expect(ready.energy!.blocks[2]!.rest).toBe(true);
+    const mixed = ok(off, { type: "restField", id: "f1", rest: false }); expect(tapNow(mixed.energy!)).toBeUndefined(); expect(mixed.energy!.tap).toBeUndefined(); expect(tapNow(ok(mixed, { type: "setTap", tap: "open" }).energy!)).toBe("open");
+    // The boss closes when oil is nearly worthless, and does not flutter around the edge.
+    const led = ok(ok(s, { type: "hireEnergyBoss", bossId: energyBosses(s)[0]!.id }), { type: "setTap", tap: "boss" }), at = (x: GameState, dollars: number) => only(x, 1, (y) => { quiet(y); y.oil!.price = dollars / BARREL; }), waits = (x: GameState) => pumpingFields(x.energy!).filter((b) => b.rest).length;
+    expect(waits(led)).toBe(0); const low = at(led, TAP.shut - 4), between = at(low, TAP.shut + 3), high = at(between, TAP.open + 2); expect([waits(low), waits(between), waits(high), waits(at(high, TAP.shut + 3))]).toEqual([3, 3, 0, 0]); expect(tapNow(low.energy!)).toBe("boss");
+    const alone = ok(low, { type: "fireEnergyBoss" }); expect(alone.energy!.tap).toBeUndefined(); expect(tapNow(alone.energy!)).toBe("shut"); expect(sum(high)).toBe(0);
   });
 
   it("agrees on a price for a year", () => {

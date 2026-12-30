@@ -1,11 +1,12 @@
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense } from "./ledger";
-import { ENERGY_FIRMS, GROUNDS, PLAIN_IMAGE, PLANTS, oilPrice, oilYear } from "./energydata";
+import { BARREL, ENERGY_FIRMS, GROUNDS, PLAIN_IMAGE, PLANTS, TAP, oilPrice, oilYear } from "./energydata";
 import { answerEnergy, runEnergyAsks, type EnergyAsk } from "./energyasks";
-import { applyOil, blockWorth, offerBlock, runOil, type Block, type OilCare, CARES, type OilDecision } from "./oil";
+import { applyOil, blockWorth, fieldWeek, offerBlock, runOil, type Block, type OilCare, CARES, type OilDecision } from "./oil";
 import { applyPlants, feedChips, plantIdeas, plantWorth, runPlants, type Plant, type PlantDecision, type Vote } from "./plants";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
+import { OWN_FUEL } from "./air";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
 
@@ -19,6 +20,7 @@ export interface EnergyWeek { week: number; sales: Cents; oil: Cents; plants: Ce
 export interface EnergyState {
   companyId: string; founded: number; n: number;
   blocks: Block[]; /** Places that came by lately. */ seen: string[]; nextOffer: number; care: OilCare; /** What you sell your oil for, for a year. */ fixed?: { price: number; until: number };
+  /** All fields at once: closed, new ones too, or as your boss sees fit. Nothing = field by field. */ tap?: "shut" | "boss";
   found: number; dry: number; spills: number; /** Money that went into dry holes. */ lost: Cents; /** The last hole with nothing in it. */ empty?: { place: string; spent: Cents; week: number };
   plants: Plant[]; votes: Partial<Record<CityId, Vote>>; /** Cheap power for the people until this week. */ cheap?: number;
   /** What people think, 0..1, and how much an energy company of this size counts in the group, 0..1. */ image: number; weight: number;
@@ -27,9 +29,11 @@ export interface EnergyState {
   history: EnergyWeek[]; top?: number;
 }
 export type EnergyDecision =
-  | { type: "foundEnergy"; name: string } | { type: "setEnergy"; care?: OilCare; grow?: boolean } | { type: "fixOil" }
+  | { type: "foundEnergy"; name: string } | { type: "setEnergy"; care?: OilCare; grow?: boolean } | { type: "fixOil" } | /** Every oil field at once. */ { type: "setTap"; tap: OilTap }
   | { type: "hireEnergyBoss"; bossId: string } | { type: "fireEnergyBoss" } | { type: "answerEnergy"; pick: number }
   | OilDecision | PlantDecision;
+
+export type OilTap = "open" | "shut" | "boss";
 
 export const ENERGY_MIN_VALUE: Cents = cents(1_000_000_000);
 export const OIL_FIX_WEEKS = 52;
@@ -40,6 +44,34 @@ export const bossOf = (a: EnergyState): Boss | null => a.boss;
 export const oilFix = (s: GameState): number => Math.round(oilYear(s) * 0.89 * 100) / 100;
 /** What you get for a barrel now, against the usual price. */
 export const oilNow = (s: GameState): number => { const f = s.energy?.fixed; return f && f.until > s.week ? f.price : oilPrice(s); };
+/** What your planes pay for fuel in a week, and how many barrels that is: with that much oil of your own it is cheaper. */
+const planesFuel = (s: GameState): Cents => (s.air ? s.air.routes.reduce((x, r) => x + (r.last?.fuel ?? 0), 0) : 0), planesNeed = (s: GameState): number => planesFuel(s) / cents(110 * oilPrice(s));
+export const pumpingFields = (a: EnergyState): Block[] => a.blocks.filter((b) => b.state === "pumping");
+/** How all your oil fields stand now; nothing when some pump and some wait. */
+export function tapNow(a: EnergyState): OilTap | undefined {
+  if (a.tap === "boss") return "boss";
+  const all = pumpingFields(a), wait = all.filter((b) => b.rest).length;
+  return !wait ? "open" : wait === all.length ? "shut" : undefined;
+}
+/** A week with every tap open, and with every tap closed, at what you get for a barrel now. Before wear, as on the page of a field. */
+export function tapPlan(s: GameState): { open: Cents; shut: Cents; /** Your planes fly on your own oil, but only when enough of it comes up. */ planes: Cents } {
+  const a = s.energy!, price = oilNow(s), fuel = planesFuel(s);
+  let open = 0, shut = 0, barrels = 0;
+  for (const b of pumpingFields(a)) { const on = fieldWeek(b, price, a.care, b.shut !== undefined && b.shut > s.week); open += on.profit; barrels += on.barrels; shut += fieldWeek(b, price, a.care, true).profit; }
+  return { open, shut, planes: fuel > 0 && barrels >= planesNeed(s) ? Math.round(s.air!.ownFuel ? fuel * (1 / OWN_FUEL - 1) : fuel * (1 - OWN_FUEL)) : 0 };
+}
+function turn(a: EnergyState, shut: boolean): number {
+  const all = pumpingFields(a).filter((b) => !!b.rest !== shut);
+  for (const b of all) if (shut) b.rest = true; else delete b.rest;
+  return all.length;
+}
+/** Your boss closes the taps when a barrel brings next to nothing, and opens them again in time. */
+function mindTaps(s: GameState, a: EnergyState, say: Say): void {
+  if (a.tap !== "boss") return;
+  if (!a.boss) { delete a.tap; return; }
+  const price = oilNow(s) * BARREL, shut = price < TAP.shut, n = shut || price >= TAP.open ? turn(a, shut) : 0;
+  if (n) say(`🛢️ ${a.boss.name} ${shut ? "closes" : "opens"} the tap of ${n} oil field${n > 1 ? "s" : ""}: a barrel brings ${shut ? "only " : ""}$${Math.round(price)}${shut ? "" : " again"}.`, shut ? "neutral" : "good");
+}
 export function energyBlocked(s: GameState, coValue: Cents): string | null {
   if (s.energy) return "You already have an energy company.";
   return coValue < ENERGY_MIN_VALUE ? `Your company must be worth ${fmtM(ENERGY_MIN_VALUE)} first.` : null;
@@ -73,6 +105,12 @@ export function applyEnergy(s: GameState, d: EnergyDecision, coValue: Cents, mak
       if (d.care && CARES[d.care]) a.care = d.care;
       if (d.grow !== undefined) { if (d.grow) a.grow = true; else { delete a.grow; delete a.kitty; } }
       return null;
+    case "setTap":
+      if (d.tap === "boss" && !a.boss) return "Nobody runs the energy company.";
+      if (!pumpingFields(a).length) return "Nothing comes up yet.";
+      if (d.tap === "open") delete a.tap; else a.tap = d.tap;
+      turn(a, d.tap === "shut" || (d.tap === "boss" && oilNow(s) * BARREL < TAP.shut));
+      return null;
     case "fixOil":
       if (a.fixed && a.fixed.until > s.week) return `The price is agreed for ${a.fixed.until - s.week} more weeks.`;
       a.fixed = { price: oilFix(s), until: s.week + OIL_FIX_WEEKS };
@@ -88,7 +126,7 @@ export function applyEnergy(s: GameState, d: EnergyDecision, coValue: Cents, mak
     }
     case "fireEnergyBoss":
       if (!a.boss) return "Nobody runs the energy company.";
-      expense(e, "wages", a.boss.salaryWeek * 8); say(`👋 ${a.boss.name} leaves ${e.name}.`, "neutral"); a.boss = null; delete a.grow;
+      expense(e, "wages", a.boss.salaryWeek * 8); say(`👋 ${a.boss.name} leaves ${e.name}.`, "neutral"); a.boss = null; delete a.grow; if (a.tap === "boss") delete a.tap;
       return null;
     case "answerEnergy": return answerEnergy(s, a, e, d.pick, say);
     case "buildPlant": case "sellPlant": case "askAtom": { const err = applyPlants(s, a, e, d, say); feedChips(s); return err; }
@@ -111,6 +149,7 @@ export function runEnergy(s: GameState, say: Say): Pnl {
   const pnl: Pnl = {}, a = s.energy, e = energyCo(s);
   if (!a || !e || e.bankrupt) return pnl;
   if (a.fixed && a.fixed.until <= s.week) { delete a.fixed; say("🤝 Your agreed oil price has ended. From now on you get the price of the day.", "neutral"); }
+  mindTaps(s, a, say);
   const oil = runOil(s, a, e, pnl, say, oilNow(s)), power = runPlants(s, a, e, pnl, say);
   const office = Math.round(cents(a.blocks.some((b) => b.state !== "offer") || a.plants.length ? 70_000 + 14_000 * a.blocks.filter((b) => b.state !== "offer").length + 6_000 * a.plants.length : 0)) + (a.boss?.salaryWeek ?? 0);
   if (office) expense(e, "wages", office, pnl);
@@ -119,7 +158,7 @@ export function runEnergy(s: GameState, say: Say): Pnl {
   a.image = Math.round(clamp(a.image + (imageGoal(a) - a.image) * 0.022, 0, 1) * 10_000) / 10_000;
   a.history = [...a.history, { week: s.week, sales, oil: oil.profit, plants: power.profit, profit, barrels: Math.round(oil.barrels) }].slice(-156);
   // Planes that fly on your own oil skip the refinery and the trader.
-  if (s.air) { const need = s.air.routes.reduce((x, r) => x + (r.last?.fuel ?? 0), 0) / cents(110 * oilPrice(s)); if (oil.barrels > 0 && oil.barrels >= need) s.air.ownFuel = true; else delete s.air.ownFuel; }
+  if (s.air) { if (oil.barrels > 0 && oil.barrels >= planesNeed(s)) s.air.ownFuel = true; else delete s.air.ownFuel; }
   const rank = energyRank(a);
   if (sales > 0 && rank < (a.top ?? ENERGY_FIRMS.length + 1)) {
     a.top = rank; const passed = ENERGY_FIRMS[rank - 1]!;

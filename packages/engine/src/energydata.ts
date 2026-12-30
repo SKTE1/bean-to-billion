@@ -10,6 +10,8 @@ export const BARREL = 62, OVER_YEARS = 1.17;
 /** What people call the usual price, for oil and for what planes burn: half of all weeks are cheaper, half are dearer. */
 export const USUAL_OIL = 1.12;
 export interface OilState { price: number; past: number[]; /** A shock holds the price up (or down) here until that week. */ held?: { at: number; until: number } }
+/** Closing the tap keeps the oil, but you sell it years later: measured over many worlds it only pays when a barrel is this cheap, in dollars. */
+export const TAP = { shut: 40, open: 46 } as const;
 export const oilPrice = (s: Pick<GameState, "oil">): number => s.oil?.price ?? 1;
 /** How many weeks oil has been cheap (below zero) or dear (above zero) in a row: more than a tenth away from the usual price. */
 export function oilSpell(s: Pick<GameState, "oil">): number {

@@ -751,7 +751,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err) warn(err);
       return;
     }
-    case "foundEnergy": case "setEnergy": case "fixOil": case "hireEnergyBoss": case "fireEnergyBoss": case "answerEnergy":
+    case "foundEnergy": case "setEnergy": case "setTap": case "fixOil": case "hireEnergyBoss": case "fireEnergyBoss": case "answerEnergy":
     case "buyBlock": case "studyBlock": case "drill": case "stopDrill": case "buildField": case "sellBlock": case "shareFind": case "restField": case "cleanField": case "buildPlant": case "sellPlant": case "askAtom": {
       const err = applyEnergy(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "energy", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);

@@ -904,3 +904,18 @@ The guess of traders for the coming year (`oilYear`) is within 1% on average, an
 | +90% | $134M | $115M | $127M | $118M |
 
 At the end shoppers like it 2.5 to 4 points less with "first come", 1.5 to 2.5 with "two each", 0.3 to 1.7 with "pay more". (Measured with suppliers at 4.5% more; it is 3.5% now, about $2M a week better.) With "first come" the worst week sells 30 to 40% less than without hoarding, and the first one 30 to 45% more.
+
+## v0.83.0: does closing the tap pay?
+
+One new field, the game's own oil price, 1500 worlds, no crises. Close below the first price, open again from the second; against a field that always pumps. "8% a year" = money now is worth more than money later; "3 years" = only what you have earned after three years.
+
+| Desert field | $40 / $46 | $45 / $52 | $50 / $56 | $60 / $66 |
+|---|---|---|---|---|
+| From $43, 8% a year | +0.1% | +0.1% | -0.3% | -5.3% |
+| From $43, no hurry at all | +0.4% | +2.5% | +3.6% | +6.7% |
+| From $43, 3 years | -0.7% | -7.1% | -12.2% | -34.9% |
+| From $68, 8% a year | +0.1% | +0.1% | +0.1% | -3.6% |
+| From $68, no hurry at all | +0.1% | +0.4% | +1.2% | +3.7% |
+| From $68, 3 years | -0.1% | -0.9% | -3.2% | -20.7% |
+
+A field in the deep sea gives the same picture, within 0.5 points. So the boss works with $40 and $46: it hardly matters over the years, and it never hurts much on the way.

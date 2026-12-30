@@ -180,6 +180,8 @@ export function applyOil(s: GameState, a: EnergyState, e: Entity, d: OilDecision
     case "restField":
       if (b.state !== "pumping") return "Nothing comes up here now.";
       if (d.rest) b.rest = true; else delete b.rest;
+      // From now on you decide field by field again.
+      delete a.tap;
       return null;
     case "cleanField": {
       if (b.state !== "empty") return "It is still in use.";
@@ -204,6 +206,14 @@ function clean(s: GameState, a: EnergyState, e: Entity, b: Block, leave: boolean
 }
 
 // ───────────────────────── Every week ─────────────────────────
+
+/** What a field brings in a week when `full` million barrels could come up and `q` do. Standing still costs a little too. */
+function fieldMoney(b: Block, full: number, q: number, price: number, care: OilCare): { barrels: number; got: Cents; lift: Cents; state: Cents; profit: Cents } {
+  const g = GROUNDS[b.ground], barrels = q * 1e6 * b.share, got = money(barrels * price * BARREL), lift = money(barrels * (g.lift * 0.7 + CARES[care].cost) + full * 1e6 * b.share * g.lift * 0.3), state = Math.max(0, Math.round((got - lift) * g.state));
+  return { barrels, got, lift, state, profit: got - lift - state };
+}
+/** An ordinary week of a field at this price, before wear. */
+export const fieldWeek = (b: Block, price: number, care: OilCare, still: boolean): { barrels: number; profit: Cents } => { const full = flow(b.size!, b.left!, b.pace!); return fieldMoney(b, full, still ? 0 : full, price, care); };
 
 /** Oil that runs where it should not. `x` = how bad: 1 is an ordinary one. */
 export function spill(s: GameState, a: EnergyState, e: Entity, b: Block, x: number, say: Say, pnl?: Pnl): void {
@@ -245,12 +255,13 @@ export function runOil(s: GameState, a: EnergyState, e: Entity, pnl: Pnl, say: S
       applyOil(s, a, e, deeper ? { type: "drill", id: b.id } : { type: "stopDrill", id: b.id }, () => undefined);
     } else if (b.state === "building" && b.until <= s.week) {
       b.state = "pumping"; b.since = s.week; b.history = []; b.total = 0;
-      say(`🛢️ The first barrel comes up at ${blockName(b)}.`, "good", energyStory(s, `First oil from ${blockName(b)}`, `${e.name} pumps ${Math.round((flow(b.size!, b.size!, b.pace!) * b.share * 1e6) / 7000).toLocaleString("en-US")} thousand barrels a day there.`, 74));
+      if (a.tap === "shut") { b.rest = true; say(`🛢️ ${blockName(b)} is ready to pump. It waits, like your other fields.`, "neutral"); }
+      else say(`🛢️ The first barrel comes up at ${blockName(b)}.`, "good", energyStory(s, `First oil from ${blockName(b)}`, `${e.name} pumps ${Math.round((flow(b.size!, b.size!, b.pace!) * b.share * 1e6) / 7000).toLocaleString("en-US")} thousand barrels a day there.`, 74));
     } else if (b.state === "empty" && b.until <= s.week) clean(s, a, e, b, false, say, pnl);
     if (b.state !== "pumping") continue;
     if (b.shut !== undefined && b.shut <= s.week) delete b.shut;
-    const still = b.rest || b.shut !== undefined, full = flow(b.size!, b.left!, b.pace!), q = still ? 0 : Math.min(b.left!, full * clamp(rng.normal(1, 0.025), 0.9, 1.1)), barrels = q * 1e6 * b.share, usual = full * 1e6 * b.share;
-    const got = money(barrels * price * BARREL), lift = money(barrels * (g.lift * 0.7 + C.cost) + usual * g.lift * 0.3), state = Math.max(0, Math.round((got - lift) * g.state)), wear = Math.min(b.paid - b.worn, Math.round((b.paid * q) / (b.size! * (1 - EMPTY))));
+    const still = b.rest || b.shut !== undefined, full = flow(b.size!, b.left!, b.pace!), q = still ? 0 : Math.min(b.left!, full * clamp(rng.normal(1, 0.025), 0.9, 1.1));
+    const { barrels, got, lift, state } = fieldMoney(b, full, q, price, a.care), wear = Math.min(b.paid - b.worn, Math.round((b.paid * q) / (b.size! * (1 - EMPTY))));
     if (got) post(e, [["cash", got], ["revenue", -got]], pnl);
     if (lift > 0) expense(e, "cogs", lift, pnl);
     if (state) expense(e, "fees", state, pnl);
