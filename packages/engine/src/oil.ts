@@ -1,9 +1,10 @@
+import { feel } from "./links";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { payTaxNow } from "./finance";
 import { valuation } from "./ownership";
-import { BARREL, GROUNDS, LAYERS, MUD, OVER_YEARS, PLACES, STUDY, oilPrice, type GroundId } from "./energydata";
+import { USUAL_OIL, BARREL, GROUNDS, LAYERS, MUD, OVER_YEARS, PLACES, STUDY, oilPrice, type GroundId } from "./energydata";
 import { bossOf, energyStory, type EnergyState, type Pnl } from "./energy";
 import { clamp, fmtM } from "./sisters";
 import type { Say } from "./features";
@@ -18,7 +19,7 @@ export type OilPace = "slow" | "normal" | "fast";
 export const OIL_PACES: Record<OilPace, { label: string; build: number; rate: number }> = { slow: { label: "Small", build: 0.9, rate: 0.13 }, normal: { label: "Normal", build: 1, rate: 0.2 }, fast: { label: "Large", build: 1.12, rate: 0.32 } };
 export type OilCare = "low" | "normal" | "high";
 /** Dollars a barrel, and how often something leaks. */
-export const CARES: Record<OilCare, { label: string; cost: number; spill: number; text: string }> = { low: { label: "Little", cost: -2, spill: 2.3, text: "Cheap, until it isn't" }, normal: { label: "Normal", cost: 0, spill: 1, text: "As the law asks" }, high: { label: "A lot", cost: 3, spill: 0.3, text: "Leaks are rare" } };
+export const CARES: Record<OilCare, { label: string; cost: number; spill: number; text: string }> = { low: { label: "Little", cost: -1.5, spill: 2.5, text: "Cheap, until it isn't" }, normal: { label: "Normal", cost: 0, spill: 1, text: "As the law asks" }, high: { label: "A lot", cost: 1.4, spill: 0.25, text: "Leaks are rare" } };
 
 export interface Block {
   id: string; place: string; ground: GroundId; /** How big things are here, against a group worth ten billion. */ k: number;
@@ -261,6 +262,7 @@ export function runOil(s: GameState, a: EnergyState, e: Entity, pnl: Pnl, say: S
     if (b.state !== "pumping") continue;
     if (b.shut !== undefined && b.shut <= s.week) delete b.shut;
     const still = b.rest || b.shut !== undefined, full = flow(b.size!, b.left!, b.pace!), q = still ? 0 : Math.min(b.left!, full * clamp(rng.normal(1, 0.025), 0.9, 1.1));
+    feel(s, "oil", "energy", fieldMoney(b, full, q, price, a.care).profit - fieldMoney(b, full, q, USUAL_OIL, a.care).profit);
     const { barrels, got, lift, state } = fieldMoney(b, full, q, price, a.care), wear = Math.min(b.paid - b.worn, Math.round((b.paid * q) / (b.size! * (1 - EMPTY))));
     if (got) post(e, [["cash", got], ["revenue", -got]], pnl);
     if (lift > 0) expense(e, "cogs", lift, pnl);

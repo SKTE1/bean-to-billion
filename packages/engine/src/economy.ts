@@ -1,3 +1,4 @@
+import { oilDrag } from "./energydata";
 import { Rng } from "./rng";
 import { CITIES } from "./data/cities";
 import { airGuests } from "./airdata";
@@ -117,7 +118,8 @@ export function tickEconomy(state: GameState, rng: Rng): void {
     };
     say(...text[next]);
   }
-  e.world = clamp(e.world + (PHASE_TARGET[e.phase] - e.world) * 0.04 + rng.normal(0, 0.02), -1.2, 1.2);
+  // Dear oil leaves less for everything else. In an oil shock the crisis does that already.
+  e.world = clamp(e.world + (PHASE_TARGET[e.phase] + (state.oil?.held ? 0 : oilDrag(state)) - e.world) * 0.04 + rng.normal(0, 0.02), -1.2, 1.2);
   for (const [country, c] of Object.entries(e.countries)) {
     c.local = clamp(c.local * 0.97 + rng.normal(0, 0.02), -0.4, 0.4);
     c.gap = Math.round(clamp(e.world * (WORLD_BETA[country] ?? 1) + c.local, -1.3, 1.3) * 1000) / 1000;

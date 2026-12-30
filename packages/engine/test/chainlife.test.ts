@@ -16,7 +16,7 @@ function shops(): GameState {
   expect(takenOver(s).length).toBe(2);
   return s;
 }
-const KINDS: SceneKind[] = ["war", "pay", "supplier", "rivalsale", "theft", "warehouse", "online", "hype", "tired", "headhunt", "film", "station", "deal", "newcomer", "sunday", "fridge"];
+const KINDS: SceneKind[] = ["war", "pay", "supplier", "rivalsale", "theft", "warehouse", "online", "hype", "tired", "headhunt", "film", "station", "deal", "newcomer", "sunday", "fridge", "mouse", "parking", "lottery", "grandma", "music", "tomorrow"];
 
 describe("life of a chain you took over", () => {
   it("gives every chain a rival that grows where people don't love your stores, and takes shoppers", () => {

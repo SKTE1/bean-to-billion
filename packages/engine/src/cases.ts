@@ -1,9 +1,10 @@
+import { nameFrom } from "./data/names";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { CITIES } from "./data/cities";
-import { CASES, type CaseDef, type CaseScene, type CaseTarget, type Turn } from "./data/cases";
+import { CASES, PEOPLE, type CaseDef, type CaseScene, type CaseTarget, type Turn } from "./data/cases";
 import { COUNSEL, bigSuit, bigTurn, counselEdge, lawyersOf, legal, openSuits, type Counsel, type Lawsuit } from "./legal";
 import { lastWord } from "./shows";
 import { groupWeek } from "./scale";
@@ -371,7 +372,7 @@ export function makeCase(s: GameState, rng: Rng, only?: string): MyCase | null {
   const c = scene(s, rng), list = only ? CASES.filter((d) => d.id === only) : possibleCases(c);
   if (!list.length) return null;
   const def = rng.pick(list), site = def.id === "late_builder" ? c.site : undefined, city = site?.city ?? c.city;
-  const against = def.names.length ? rng.pick(def.names) : c.rival!.name;
+  const against = def.names === PEOPLE ? nameFrom(rng.next(), city) : def.names.length ? rng.pick(def.names) : c.rival!.name;
   const [low, high] = def.range, size = Math.pow(Math.max(1, Math.sqrt(c.cafes / 3)), def.grow);
   // Never more than a slice of what the company is worth: a case is a side story, not the way to get rich.
   const most = Math.max(cents(low), Math.round(valuation(s).equity * 0.12));

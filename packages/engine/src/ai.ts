@@ -1,3 +1,7 @@
+import { ecoX, feel, powerX } from "./links";
+import { hqCity } from "./office";
+import { known } from "./people";
+import { WORLD, personName } from "./data/names";
 import { hard } from "./crisisdata";
 import { keptCustomers } from "./politics";
 import { CHIP_LOAN_YEARS, buildBankBlocked, buildPay, openSite, type SiteWorks } from "./buildPay";
@@ -122,8 +126,6 @@ const RIVALS: RivalLab[] = [
   { id: "kestrel", name: "Kestrel Intelligence", score: 62, icon: "🦅" },
   { id: "vantage", name: "Vantage Minds", score: 55, icon: "🔭" },
 ];
-const FIRST = ["Ada", "Bram", "Chen", "Dalia", "Emre", "Freya", "Goran", "Hana", "Ivo", "Jun", "Kira", "Leif", "Mira", "Nikhil", "Ona", "Priya", "Rune", "Sana", "Tobias", "Wen"];
-const LAST = ["Abara", "Bergström", "Chandra", "Duarte", "Erikson", "Fang", "Grünwald", "Hosseini", "Ivanova", "Kowalski", "Lindqvist", "Mbeki", "Novak", "Okonkwo", "Park", "Quist", "Rahman", "Sorensen", "Tanaka", "Varga"];
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const fmt = (c: Cents) => {
@@ -241,9 +243,9 @@ export function researchLevel(s: GameState): { least: number; usual: number } {
   const t = clamp(Math.log(Math.max(1, aiValue(s)) / SMALL_LAB) / Math.log(TOP_LAB / SMALL_LAB), 0, 1);
   return { least: Math.round((0.3 + 0.5 * t) * 100) / 100, usual: 0.55 + 0.35 * t };
 }
-function makeResearcher(id: string, rng: Rng, { least, usual }: ReturnType<typeof researchLevel>): Researcher {
+function makeResearcher(s: GameState, id: string, rng: Rng, { least, usual }: ReturnType<typeof researchLevel>, not: Iterable<string> = []): Researcher {
   const star = rng.chance(0.1), skill = Math.round((star ? rng.range(Math.max(0.85, usual), 0.98) : clamp(rng.normal(usual, (usual - least) * 0.6), least, 0.97)) * 100) / 100;
-  return { id, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, specialty: rng.pick(FOCUS_IDS), star: star || undefined, salaryWeek: askingPay(skill, star, rng) };
+  return { id, name: personName(rng, hqCity(s), known(s), { ...WORLD, apart: not }), skill, specialty: rng.pick(FOCUS_IDS), star: star || undefined, salaryWeek: askingPay(skill, star, rng) };
 }
 
 /** So many ideas a week fill a model of a small lab in half a year; the biggest fleets have work for more people. */
@@ -276,7 +278,7 @@ function buildTeam(s: GameState, a: AiState, say: Say): void {
   const move = (out: Researcher | undefined, tag: string) => {
     const { level, bar, room } = teamState(s, a), most = out ? Math.max(0, room + teamBudget(s, a) * SWAP_ROOM) : room, names = new Set([sc, ...a.researchers].map((x) => x.name));
     // A better chief talks to more people before choosing one. A swap may go a little over the limit, or cost no more than who leaves; someone extra has to fit in it, and be good enough.
-    const found = Array.from({ length: 1 + Math.round(sc.skill * 2) }, (_, i) => makeResearcher(`${tag}${s.week}${i}`, rng, level))
+    const found = Array.from({ length: 1 + Math.round(sc.skill * 2) }, (_, i) => makeResearcher(s, `${tag}${s.week}${i}`, rng, level))
       .filter((x) => !names.has(x.name) && x.salaryWeek - (out?.salaryWeek ?? 0) <= most && x.skill >= (out ? out.skill + 0.03 : bar)).sort((x, y) => y.skill - x.skill)[0];
     if (!found || !mayManagersSpend(s, found.salaryWeek * 12)) return;
     a.researchers = [...a.researchers.filter((x) => x !== out), found];
@@ -309,7 +311,7 @@ export function fillChiefs(s: GameState): void {
   const list = (a.chiefs ??= []), rng = Rng.fromSeed(s.seed, `aichief:${s.week}`), { least, usual } = execLevel(valuation(s).equity);
   const known = [...list, ...a.researchers, ...a.candidates, ...(a.scientist ? [a.scientist] : [])], names = new Set(known.map((x) => x.name)), ids = new Set(known.map((x) => x.id));
   for (let i = 0; list.length < 3 && i < 40; i++) {
-    const id = `chief${s.week}_${i}`, name = `${rng.pick(FIRST)} ${rng.pick(LAST)}`, star = rng.chance(0.1), skill = Math.round(Math.min(0.99, Math.max(least, rng.normal(usual, (usual - least) * 0.6))) * 100) / 100, specialty = rng.pick(FOCUS_IDS), pay = askingPay(skill, star, rng);
+    const id = `chief${s.week}_${i}`, name = personName(rng, hqCity(s), names, { ...WORLD, apart: list.map((x) => x.name) }), star = rng.chance(0.1), skill = Math.round(Math.min(0.99, Math.max(least, rng.normal(usual, (usual - least) * 0.6))) * 100) / 100, specialty = rng.pick(FOCUS_IDS), pay = askingPay(skill, star, rng);
     if (names.has(name) || ids.has(id)) continue;
     names.add(name);
     list.push({ id, name, skill, specialty, star: star || undefined, salaryWeek: Math.round(pay * CHIEF_PAY) });
@@ -323,7 +325,8 @@ export function aiCandidates(s: GameState): Researcher[] {
   if (s.week - a.candWeek >= NEW_NAMES_WEEKS) {
     a.candWeek = s.week;
     const rng = Rng.fromSeed(s.seed, `airesearch:${s.week}`), level = researchLevel(s);
-    a.candidates = Array.from({ length: 5 }, (_, i) => makeResearcher(`res${s.week}${i}`, rng, level));
+    a.candidates = [];
+    for (let i = 0; i < 5; i++) a.candidates.push(makeResearcher(s, `res${s.week}${i}`, rng, level, a.candidates.map((x) => x.name)));
   }
   return a.candidates;
 }
@@ -488,7 +491,7 @@ export function aiWeek(s: GameState): AiWeek {
   const m = bestModel(s);
   if (!m) return { apiRevenue: 0, share: 0, demand: 0, basic: 0, capacity: 0 };
   const share = apiShare(s);
-  const mood = moodFactor(s) * wary(a) * nearbyFactor(a) * keptCustomers(s) * hard(s, "ai"), basic = Math.round(aiMarket(s) * share * mood), demand = basic + Math.round(jobsNow(s).reduce((x, j) => x + j.demand, 0) * mood);
+  const mood = moodFactor(s) * wary(a) * nearbyFactor(a) * keptCustomers(s) * hard(s, "ai") * ecoX(s, 0.05), basic = Math.round(aiMarket(s) * share * mood), demand = basic + Math.round(jobsNow(s).reduce((x, j) => x + j.demand, 0) * mood);
   const capacity = servingGpus(a) * revenuePerGpu(a, m);
   return { apiRevenue: Math.min(demand, capacity), share, demand, basic, capacity };
 }
@@ -737,7 +740,8 @@ export function runAiLab(s: GameState, rng: Rng, say: Say): Pnl {
     else workDone(s, a, e, d, (t, tone, story) => say(`${t}${debt}`, tone, story));
   }
   // Costs.
-  const people = researchCost(a), power = chipBill(a), rent = a.gpusRented * GPU_RENT_WEEK; let wear = 0;
+  const people = researchCost(a), power = chipBill(a, powerX(s)), rent = a.gpusRented * GPU_RENT_WEEK; let wear = 0;
+  feel(s, "oil", "ai", chipBill(a) - power);
   expense(e, "wages", people, pnl);
   if (rent) expense(e, "rent", rent, pnl);
   if (power) expense(e, "utilities", power, pnl);

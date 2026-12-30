@@ -98,7 +98,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
   if (!l || !d || !bring) return <PlaceFrame title="Restaurant" onBack={back}><Empty icon="key" title={d ? "Someone else took this space" : "You need a restaurant group first"} /></PlaceFrame>;
   const net = bring.weeklyProfit - bring.takes, max = maxRestaurantSeats(l.sizeM2, concept), seats = seatsNow, near = restaurantsNear(game, l.districtId), cost = restaurantCost(l, concept, kitchen, decor);
   const district = game.districts[l.districtId]!, C = CONCEPTS[concept], enough = groupMoney(game) >= cost.grandTotal;
-  const ticket = (c: Concept, sv: "lunch" | "dinner") => avgTicket({ concept: c, city: l.city, priceLevel: 1 } as Restaurant, sv);
+  const ticket = (c: Concept, sv: "lunch" | "dinner") => avgTicket({ concept: c, city: l.city, priceLevel: 1, produce: "fresh", menuSize: "medium" }, sv);
   const food = restaurantQuality({ kitchen, cuisine, produce: "fresh", menuSize: "medium", chef: { skill: 0.6, style: cuisine } } as Restaurant);
   const crowd = (Object.entries(C.appeal) as [SegmentId, number][]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([g]) => GUESTS[g]).join(" and ");
   const money = (tier: Tier) => usdShort(Math.round(KITCHENS[tier].dollars * CITIES[l.city].constructionIndex) * 100);
@@ -218,7 +218,7 @@ function RestaurantTeam({ r }: { r: Restaurant }) {
 
 function RestaurantMenu({ r }: { r: Restaurant }) {
   const act = useApp((s) => s.act), set = (patch: RestaurantPatch) => act({ type: "setRestaurant", restaurantId: r.id, patch });
-  const { who, name } = useWho(r), hoursBy = who("hours"), priceBy = who("prices"), adsBy = who("marketing"), effect = (q: number) => (q ? `food ${q > 0 ? "+" : "−"}${Math.abs(Math.round(q * 100))}` : "food as is");
+  const { who, name } = useWho(r), hoursBy = who("hours"), priceBy = who("prices"), adsBy = who("marketing"), spends = (x: number) => (x === 1 ? "usual bill" : `bill ${x > 1 ? "+" : "−"}${Math.abs(Math.round((x - 1) * 100))}%`), effect = (q: number) => (q ? `food ${q > 0 ? "+" : "−"}${Math.abs(Math.round(q * 100))}` : "food as is");
   return (
     <section className="stack">
       <div className="card">
@@ -228,10 +228,10 @@ function RestaurantMenu({ r }: { r: Restaurant }) {
       </div>
       <div className="card">
         <Head icon="dining" tone="rose">The menu</Head>
-        <Picks<MenuSize> value={r.menuSize} onPick={(menuSize) => set({ menuSize })} options={(Object.keys(MENU_SIZES) as MenuSize[]).map((m) => ({ id: m, label: MENU_SIZES[m].label, sub: effect(MENU_SIZES[m].quality) }))} />
-        <p className="tiny muted">A short menu wastes less and cooks better; a long one draws a few more guests.</p>
+        <Picks<MenuSize> value={r.menuSize} onPick={(menuSize) => set({ menuSize })} options={(Object.keys(MENU_SIZES) as MenuSize[]).map((m) => ({ id: m, label: MENU_SIZES[m].label, sub: <>{effect(MENU_SIZES[m].quality)}<br />{spends(MENU_SIZES[m].ask)}</> }))} />
+        <p className="tiny muted">Full every night? A long menu sells more to every guest. Tables free? A short one cooks better and brings them in.</p>
         <h4 className="pg-sub">Ingredients</h4>
-        <Picks<Produce> value={r.produce} onPick={(produce) => set({ produce })} options={(Object.keys(PRODUCE) as Produce[]).map((p) => ({ id: p, label: PRODUCE[p].label, sub: <>{effect(PRODUCE[p].quality)}<br />cost {pct(PRODUCE[p].cost)}</> }))} />
+        <Picks<Produce> value={r.produce} onPick={(produce) => set({ produce })} options={(Object.keys(PRODUCE) as Produce[]).map((p) => ({ id: p, label: PRODUCE[p].label, sub: <>{effect(PRODUCE[p].quality)}<br />cost {pct(PRODUCE[p].cost)}<br />{spends(PRODUCE[p].ask[r.concept])}</> }))} />
       </div>
       <div className="card">
         <Head icon="clock" tone="gold" end={hoursBy !== "you" && <By>{name(hoursBy)}</By>}>Opening hours</Head>

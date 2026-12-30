@@ -6,7 +6,7 @@ import { groupMoney } from "./groupCash";
 import { CHAIN_KINDS, OPEN_WEEKS, chainRefitCost, chainWeek, chains, openCost, roomFor, takenOver, type ChainKind, type StoreChain, type StoreGroup } from "./stores";
 import { allStores } from "./regions";
 import { clamp, fmtM } from "./sisters";
-import type { Dilemma } from "./moments";
+import { notLately, noteAsked, type Dilemma } from "./moments";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
 
@@ -94,7 +94,7 @@ export const planOf = (s: GameState): StorePlan => (s.storeGroup?.boss ? s.store
 export interface ChainMod { what: string; until: number; sales?: number; margin?: number; costs?: number }
 /** What is going on in a chain now: a strike, a price war, dearer supplies. */
 export const modsOf = (s: GameState, c: StoreChain): ChainMod[] => (c.mods ?? []).filter((m) => m.until > s.week);
-export type SceneKind = "war" | "pay" | "supplier" | "rivalsale" | "theft" | "warehouse" | "online" | "hype" | "tired" | "headhunt" | "film" | "station" | "deal" | "newcomer" | "sunday" | "fridge";
+export type SceneKind = "war" | "pay" | "supplier" | "rivalsale" | "theft" | "warehouse" | "online" | "hype" | "tired" | "headhunt" | "film" | "station" | "deal" | "newcomer" | "sunday" | "fridge" | "mouse" | "parking" | "lottery" | "grandma" | "music" | "tomorrow";
 export interface StoreScene { kind: SceneKind; chainId: string; week: number; until: number; n?: number }
 export const SCENE_WEEKS = 4;
 
@@ -138,6 +138,48 @@ const SCENES: Record<SceneKind, { can: (c: StoreChain, s: GameState) => boolean;
       { label: `Buy all ${n} stores`, sub: "They become yours, and there is hardly a rival left", cost: Math.round(one * 0.95) * n, run: () => { builds(h, n, Math.round(one * 0.95) * n); c.rival!.strength = 0.05; h.say(`🛍️ ${h.e.name} buys ${r} in ${city}. Its ${n} stores become ${c.name}.`, "good"); } },
       { label: `Only the ${few} best`, sub: "The rest closes, and someone new may come", cost: Math.round(one * 1.05) * few, run: () => { builds(h, few, Math.round(one * 1.05) * few); push(c, -0.15); } },
       { label: "Leave it", sub: "A stronger owner takes over", run: () => { push(c, 0.22); h.say(`⚠️ ${r} in ${city} has a new owner with deep pockets.`, "bad"); } }] };
+  } },
+  mouse: { can: (c) => c.kind === "food", show: (h) => {
+    const { c } = h, all = salesOf(h.s, [c]), cost = round(all * 0.25);
+    return { icon: "warning", title: `There is a mouse in ${CITIES[c.city].name}`, text: `In the window of ${c.name}, next to the cheese, looking out. Nine thousand people took a picture. It is a very photogenic mouse.`, quiet: 0, options: [
+      { label: "Close, clean, and open again", sub: "A week less of sales in that city, and nobody talks about it any more", cost, run: () => { pay(h, cost, "maintenance"); like([c], 0.01); } },
+      { label: "Give it a name", sub: "Half a chance that people laugh. If not, 7% fewer sales for 10 weeks", run: () => { if (h.rng.chance(0.5)) { like([c], 0.03); h.say("🐭 Its name is Gerard. Children bring him cheese.", "good"); } else { mod(h, [c], 10, { what: "The mouse", sales: -0.07 }); h.say("🐭 The inspectors don't know that it has a name.", "bad"); } } },
+      { label: "It is a toy", sub: "It blinks. 4% fewer sales for 8 weeks", run: () => { mod(h, [c], 8, { what: "The mouse", sales: -0.04 }); } }] };
+  } },
+  parking: { can: (c) => c.stores >= 5, show: (h) => {
+    const { c } = h, city = CITIES[c.city].name, cost = round(salesOf(h.s, [c]) * 0.55);
+    return { icon: "car", title: `No more cars in the centre of ${city}`, text: `From next month people walk. ${c.name} has a very large car park there, and a duck lives on it now.`, quiet: 1, options: [
+      { label: "Make a square of it, with trees", sub: "4% more sales there for a year, and people like us more", cost, run: () => { pay(h, cost, "maintenance"); mod(h, [c], 52, { what: "The square", sales: 0.04 }); like([c], 0.03); h.say(`🌳 The nicest square of ${city} belongs to ${c.name}. The duck stays.`, "good"); } },
+      { label: "Bring it to their door", sub: "2 cents less on a dollar for 20 weeks. Nobody goes away", run: () => { mod(h, [c], 20, { what: "Brought to the door", margin: -0.02 }); } },
+      { label: "They can walk", sub: "5% fewer sales for 26 weeks", run: () => { mod(h, [c], 26, { what: "No cars in the centre", sales: -0.05 }); } }] };
+  } },
+  lottery: { can: () => true, show: (h) => {
+    const { c, same } = h, all = salesOf(h.s, same), cost = round(all * 0.3);
+    return { icon: "ticket", title: "Four hundred winners, one prize", text: `${c.name} had a lottery with one car. Somebody printed the winning number four hundred times. They are all here, and they all brought their family.`, quiet: 1, options: [
+      { label: "A car for everybody", sub: "Small ones. Nobody will ever forget it: 5% more sales for 16 weeks", cost: round(cost * 2.2), run: () => { pay(h, round(cost * 2.2)); mod(h, same, 16, { what: "Four hundred cars", sales: 0.05 }); like(same, 0.03); h.say("🚗 Four hundred small red cars drive through the city, one behind the other.", "good"); } },
+      { label: "Draw again, and dinner for the others", sub: "Most of them like dinner", cost: round(cost * 0.5), run: () => { pay(h, round(cost * 0.5)); } },
+      { label: "Only the first one wins", sub: "The other 399 stay for a while", run: () => { like([c], -0.05); h.say(`🎟️ 399 people stand in front of ${c.name} with a ticket.`, "bad"); } }] };
+  } },
+  grandma: { can: (c) => c.stores >= 3, show: (h) => {
+    const { c } = h, all = salesOf(h.s, [c]), cost = round(all * 0.2), food = c.kind === "food";
+    return { icon: "heart", title: food ? "The best jam comes from number 14" : "The best soap comes from number 14", text: `She is 82, she makes it in her kitchen in ${CITIES[c.city].name}, and people ask for it at ${c.name} every day. She can make nine a day. Ten when it rains.`, quiet: 1, options: [
+      { label: "Build her a larger kitchen", sub: "2 in 3 that it still tastes the same: 5% more sales for 26 weeks".replace("tastes", food ? "tastes" : "smells"), cost, run: () => { pay(h, cost); if (h.rng.chance(2 / 3)) { mod(h, [c], 26, { what: "From number 14", sales: 0.05 }); like([c], 0.02); h.say("👵 She has eleven people now, and all of them do it wrong, she says. It sells out every day.", "good"); } else h.say("👵 It was the old spoon. Nobody can find the old spoon.", "neutral"); } },
+      { label: "Nine a day", sub: "People stand in line for it, and buy something else too", run: () => { mod(h, [c], 12, { what: "Nine a day", sales: 0.015 }); } },
+      { label: "Make it ourselves, with her face on it", sub: "0.6 cent more on a dollar for half a year. 1 in 2 that she calls a newspaper", run: () => { mod(h, [c], 26, { what: "Her face on it", margin: 0.006 }); if (h.rng.chance(0.5)) { like([c], -0.06); h.say(`👵 "That is not my jam," she says on television.`.replace("jam", food ? "jam" : "soap"), "bad"); } } }] };
+  } },
+  music: { can: () => true, show: (h) => {
+    const { same, c } = h, all = salesOf(h.s, same), cost = round(all * 0.12);
+    return { icon: "mic", title: "The same song since 2011", text: `A woman at the till of ${c.name} heard it forty thousand times. She wrote you a letter. It rhymes.`, quiet: 1, options: [
+      { label: "Musicians in every store, on Saturday", sub: "3% more sales for 20 weeks", cost, run: () => { pay(h, cost); mod(h, same, 20, { what: "Music on Saturday", sales: 0.03 }); like(same, 0.01); h.say("🎻 On Saturday people shop to a violin. They walk slower, and they buy more.", "good"); } },
+      { label: "Let the people at the till choose", sub: "It is loud on Mondays. They like it", run: () => { like(same, 0.01); } },
+      { label: "It is a good song", sub: "She hums it at you", run: () => { like(same, -0.01); } }] };
+  } },
+  tomorrow: { can: (c) => c.kind === "food" && c.stores >= 4, show: (h) => {
+    const { c, same } = h, all = salesOf(h.s, same), cost = round(all * 0.18);
+    return { icon: "bread", title: "Forty trucks of good bread, in the bin", text: `Every night, at ten past nine. A student stood behind ${c.name} in ${CITIES[c.city].name} with a camera and a spoon.`, quiet: 0, options: [
+      { label: "Give it away, every night", sub: "To who needs it. People like us a lot more", cost, run: () => { pay(h, cost); like(same, 0.045); h.say("🥖 At ten past nine there is a table outside. The student helps, with the spoon.", "good"); } },
+      { label: "Half price after eight", sub: "2% more sales, and a little less on each, for a year", run: () => { mod(h, same, 52, { what: "Half price after eight", sales: 0.02, margin: -0.003 }); } },
+      { label: "Put a lock on the bin", sub: "The film gets a second part", run: () => { like(same, -0.05); } }] };
   } },
   theft: { can: (c) => c.stores >= 4, show: (h) => {
     const { c } = h, cost = round(cents(9_000) * c.stores);
@@ -202,7 +244,7 @@ const SCENES: Record<SceneKind, { can: (c: StoreChain, s: GameState) => boolean;
       { label: "No, thank you", sub: "Everything stays as it is", run: () => undefined },
       { label: "Tell the watchdog", sub: `${r} gets into trouble, and people trust you more`, run: () => { push(c, -0.14); like([c], 0.02); mod(h, takenOver(h.s).filter((o) => o !== c && o.city === c.city), 10, { what: "The watchdog looks at everyone", costs: 0.02 }); mod(h, [c], 10, { what: "Letters from lawyers", costs: 0.03 }); h.say(`⚖️ ${r} wanted a secret price deal. ${c.name} told the watchdog.`, "good"); } }] };
   } },
-  newcomer: { can: (c) => (c.rival?.strength ?? 0) < 0.6 && c.stores >= 5, show: (h) => {
+  newcomer: { can: (c) => !!c.rival && c.rival.strength < 0.6 && c.stores >= 5, show: (h) => {
     const { c } = h, city = CITIES[c.city].name, cost = round(salesOf(h.s, [c]) * 0.6), r = c.rival!.name;
     return { icon: "flag", title: `${r} has big plans in ${city}`, text: "It has found new money and looks at the streets around your stores.", quiet: 2, options: [
       { label: "Be there first", sub: "Rent the best corners before them, and keep them empty", cost, run: () => { pay(h, cost, "fees"); push(c, 0.03); h.say(`🔑 ${c.name} takes the best corners of ${city} before ${r} can.`, "good"); } },
@@ -275,11 +317,11 @@ export function runChainLife(s: GameState, e: Entity, say: Say, pnl: Pnl): void 
   G.nextScene ??= s.week + rng.int(2, 5);
   if (s.week < G.nextScene) return;
   // Something new, in a chain where it can happen; not what came up lately.
-  const open = (Object.keys(SCENES) as SceneKind[]).filter((k) => !(G.lastScenes ?? []).includes(k)).map((k) => ({ k, at: list.filter((c) => SCENES[k].can(c, s)) })).filter((x) => x.at.length);
+  const open = notLately((Object.keys(SCENES) as SceneKind[]).map((k) => ({ k, at: list.filter((c) => SCENES[k].can(c, s)) })).filter((x) => x.at.length), G.lastScenes);
   if (!open.length) { G.nextScene = s.week + 3; return; }
   const { k, at } = rng.pick(open), c = rng.pick(at), n = k === "rivalsale" ? clamp(Math.round(c.stores * 0.25), 3, Math.min(20, space(c))) : k === "tired" ? clamp(Math.round(c.stores * 0.08), 2, 8) : undefined;
   G.scene = { kind: k, chainId: c.id, week: s.week, until: s.week + SCENE_WEEKS, ...(n ? { n } : {}) };
-  G.lastScenes = [...(G.lastScenes ?? []), k].slice(-8);
+  G.lastScenes = noteAsked(G.lastScenes, k);
 }
 
 export type ChainLifeDecision = { type: "answerStores"; pick: number } | { type: "addService"; chainId: string; service: ServiceId; /** Instead of this one, when there are two already. */ instead?: ServiceId; /** In every chain of this kind that has room for it, not only here. */ all?: boolean } | { type: "dropService"; chainId: string; service: ServiceId } | { type: "setStorePlan"; plan: StorePlan };
@@ -311,3 +353,5 @@ export function serviceElsewhere(s: GameState, c: StoreChain, id: ServiceId): { 
 export const chainCity = (c: StoreChain): string => CITIES[c.city as CityId].name;
 /** Chains you took over that still have room for something extra. */
 export const roomForMore = (s: GameState): StoreChain[] => chains(s).filter((c) => c.since !== undefined && !c.label && !c.adding && (c.services?.length ?? 0) < SERVICE_SLOTS);
+/** Everything that can come up here, to check it. */
+export { SCENES as STORE_SCENES };

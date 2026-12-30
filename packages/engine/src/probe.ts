@@ -75,7 +75,7 @@ const letter = (h: Here): Dilemma => ({
   ],
 });
 
-export type WitnessKind = "box" | "mail" | "rival" | "report" | "queue" | "dinner";
+export type WitnessKind = "box" | "mail" | "rival" | "report" | "queue" | "dinner" | "teacher" | "tape" | "farmer" | "robot" | "bill";
 const WITNESS: Record<WitnessKind, { fits: (h: Here) => boolean; show: (h: Here) => Dilemma }> = {
   box: { fits: () => true, show: (h) => ({ icon: "box", title: "A box with 11,000 pages", quiet: 0, text: "Somebody who worked for you until May has brought it to the parliament. By bike.", options: [
     { label: "Explain every page", sub: "Slow and dear, but the doubters see that you do it", cost: h.u * 2, run: () => { pay(h, h.u * 2); sway(h, 0.07); } },
@@ -96,6 +96,31 @@ const WITNESS: Record<WitnessKind, { fits: (h: Here) => boolean; show: (h: Here)
     { label: "Give her everything", sub: "What is in it helps you, or it doesn't: 3 in 5 that it does", run: () => { if (h.rng.chance(0.6)) { sway(h, 0.13); h.say("📘 Her report: your prices went down more often than up.", "good"); } else { sway(h, -0.12); h.say("📘 Her report has a graph. It goes up very steeply.", "bad"); } } },
     { label: "Pay for a report of your own", sub: "900 pages, and a nicer graph", cost: h.u * 2, run: () => { pay(h, h.u * 2); sway(h, 0.06); } },
     { label: "Send her half of it", sub: "She will notice", run: () => sway(h, -0.05) },
+  ] }) },
+  teacher: { fits: () => true, show: (h) => ({ icon: "school", title: "Your old teacher takes the stand", quiet: 1, text: "She is 84, she has brought your drawings, and she looks at you over her glasses. The whole room sits up straight.", options: [
+    { label: "“Good morning, miss”", sub: "3 in 5 that she says something kind", run: () => { if (h.rng.chance(0.6)) { sway(h, 0.12); h.say("🍎 “Always gave half of the sandwich away,” she says. Two members look for a handkerchief.", "good"); } else { sway(h, -0.09); h.say("🍎 “Never gave the ball back,” she says. The whole room writes it down.", "bad"); } } },
+    { label: "Let her talk", sub: "It takes an hour, and it is mostly about her cat", run: () => sway(h, 0.02) },
+    { label: "Ask to hear somebody else", sub: "She heard that", run: () => sway(h, -0.08) },
+  ] }) },
+  tape: { fits: () => true, show: (h) => ({ icon: "mic", title: "There is a tape of a meeting", quiet: 0, text: "Forty minutes, from two years ago. Most of it is somebody who can't find the light. At minute thirty-one it gets interesting.", options: [
+    { label: "Play all of it", sub: "The light is found at minute nine. It helps that you hide nothing", run: () => { if (h.rng.chance(0.65)) { sway(h, 0.09); h.say("📼 By minute thirty-one everybody was asleep.", "good"); } else { sway(h, -0.1); h.say("📼 Nobody was asleep at minute thirty-one.", "bad"); } } },
+    { label: "Your lawyers say it may not be used", sub: "It costs money. The judge agrees, and everybody wonders", cost: h.u * 1.5, run: () => { pay(h, h.u * 1.5); sway(h, -0.01); } },
+    { label: "“That is not my voice”", sub: "You sneeze exactly like that", run: () => sway(h, -0.12) },
+  ] }) },
+  farmer: { fits: () => true, show: (h) => ({ icon: "leaf", title: "A farmer came by tractor", quiet: 0, text: "Nine hours, for three sentences. He sells you beans, milk or land, he can't remember which, and he wants to say something about it.", options: [
+    { label: "Thank him, and pay for the diesel", sub: "The three sentences are kind", cost: Math.round(h.u * 0.1), run: () => { pay(h, Math.round(h.u * 0.1)); sway(h, 0.06); } },
+    { label: "Tell all farmers they get more", sub: "It is true from tomorrow on", cost: h.u * 3, run: () => { pay(h, h.u * 3); sway(h, 0.15); h.say("🚜 Forty tractors blow their horns in front of the parliament. It is meant nicely.", "good"); } },
+    { label: "Ask who sent him", sub: "His wife. She is watching", run: () => sway(h, -0.07) },
+  ] }) },
+  robot: { fits: (h) => h.p.sector === "ai", show: (h) => ({ icon: "ai", title: "They want to hear the machine itself", quiet: 1, text: "It gets a chair, a glass of water and a name tag. Everybody is a bit nervous, except the machine.", options: [
+    { label: "Let it say what it wants", sub: "2 in 3 that it goes well", run: () => { if (h.rng.chance(2 / 3)) { sway(h, 0.16); h.say("🤖 “I would also like some rules,” it says. They clap.", "good"); } else { sway(h, -0.15); h.say("🤖 It corrected the president. Three times.", "bad"); } } },
+    { label: "Read out something you wrote", sub: "It is polite, and a bit dull", run: () => sway(h, 0.03) },
+    { label: "It is not well today", sub: "They have never heard that one before", run: () => sway(h, -0.06) },
+  ] }) },
+  bill: { fits: () => true, show: (h) => ({ icon: "receipt", title: "Somebody kept every receipt", quiet: 1, text: "A woman from a village has bought from you every week for nineteen years. She puts four shoe boxes on the table.", options: [
+    { label: "Go through them with her", sub: "It takes the whole afternoon. 3 in 5 that it helps", run: () => { if (h.rng.chance(0.6)) { sway(h, 0.13); h.say("🧾 It got cheaper, all in all. She is as surprised as everybody.", "good"); } else { sway(h, -0.1); h.say("🧾 There is a graph on the last shoe box. She drew it herself.", "bad"); } } },
+    { label: "Give her nineteen years of discount", sub: "She blushes. Some members think it is a trick", cost: Math.round(h.u * 0.3), run: () => { pay(h, Math.round(h.u * 0.3)); sway(h, 0.04); } },
+    { label: "Ask if she is a member of the club", sub: "She has never heard of a club. That is the problem", run: () => sway(h, -0.06) },
   ] }) },
   queue: { fits: (h) => h.p.sector !== "mega", show: (h) => ({ icon: "team", title: "Your customers want to help", quiet: 0, text: "Two thousand of them stand in front of the parliament. They made their own signs, and most of the words are spelled right.", options: [
     { label: "Bring them soup", sub: "That is all", cost: Math.round(h.u * 0.2), run: () => { pay(h, Math.round(h.u * 0.2)); sway(h, 0.05); } },
@@ -151,6 +176,10 @@ const QUESTIONS: Q[] = [
   { text: "Who tells you no?", answers: { facts: "“A board of nine. They said no 14 times last year.”", plain: "“You do, today.”", joke: "“My cat. Every morning.”", praise: "“People like you, and that is how it should be.”" } },
   { text: "What do you pay in tax here?", answers: { facts: "“It is in the green folder, week by week.”", plain: "“A lot, and I don't like it more than you do.”", promise: "“From now on every cent is on a website.”", praise: "“You wrote that law yourself, didn't you? It is very good.”" } },
   { text: "If you stop tomorrow, what happens to my town?", answers: { facts: "“4,200 jobs, and 61 bakeries that sell to us.”", plain: "“It would be bad. So we don't stop.”", promise: "“We sign for twenty years. I have a pen with me.”", joke: "“Then finally somebody finds a place to park.”" } },
+  { text: "What did the last thing you bought cost?", answers: { facts: "“Four dollars twenty. I have the receipt here.”", plain: "“A coffee. I paid for it, yes.”", joke: "“It depends. Is this parliament for sale?”", praise: "“Less than what this building gives to people.”" } },
+  { text: "Would your own grandmother buy from you?", answers: { facts: "“She does. On Thursdays, for 38 dollars.”", plain: "“She does, and she complains.”", joke: "“Only with a discount. I taught her that.”", promise: "“I will ask her tonight, and I do what she says.”" } },
+  { text: "Why did you need four lawyers to come here today?", answers: { facts: "“They read 6,100 pages. I read 900.”", plain: "“Because I am a bit afraid of you.”", joke: "“The fifth one is parking the car.”", praise: "“Because you ask better questions than most people.”" } },
+  { text: "What will you do differently next year?", answers: { facts: "“Three things. They are on page 2, with a date.”", plain: "“Listen earlier. This is no fun.”", promise: "“I will come back here in a year, without being asked.”", praise: "“Exactly what you wrote in your letter of March.”" } },
   { of: "ai", text: "Can you switch it off?", answers: { facts: "“Yes. Four people have a key, and it takes nine seconds.”", plain: "“Yes. There is a plug.”", joke: "“I asked it. It said: ask me after lunch.”", promise: "“You get a red button of your own, in this room.”" } },
   { of: "ai", text: "Does it know what I ate yesterday?", answers: { facts: "“No. Conversations are deleted after 30 days.”", plain: "“Only if you told it.”", joke: "“No, but the sauce on your tie does.”", praise: "“No. And you look like somebody who eats very well.”" } },
   { of: "ai", text: "My daughter lets it do her homework. Is that normal?", answers: { facts: "“41% of all children do. Their marks went up by half a point.”", plain: "“Mine too. We talk about it at home.”", promise: "“It will ask her a question back, from Monday on.”", joke: "“Is she looking for a job?”" } },
@@ -307,9 +336,11 @@ export function runProbe(s: GameState, P: PoliticsState, say: Say, pnlFor: (e: E
   if (p.done.includes("hearing")) { if (s.week >= p.vote) vote(s, P, p, say); return; }
   if (s.week < p.next) return;
   if (!p.done.includes("witness")) {
-    const told = P.asked.filter((x) => x.startsWith("w:")).slice(-3), cans = WITNESSES.filter((k) => WITNESS[k].fits(h) && !told.includes(`w:${k}`)), what = Rng.fromSeed(s.seed, `witness:${p.id}`).pick(cans);
+    const told = P.asked.filter((x) => x.startsWith("w:")).slice(-7), cans = WITNESSES.filter((k) => WITNESS[k].fits(h) && !told.includes(`w:${k}`)), what = Rng.fromSeed(s.seed, `witness:${p.id}`).pick(cans);
     p.step = { kind: "witness", what, until: s.week + WAIT }; P.asked = [...P.asked, `w:${what}`].slice(-30);
   } else {
     p.step = { kind: "hearing", until: s.week + WAIT, hearing: stage(s, p) }; say(`🏛️ ${BLOCS[p.bloc].label} invites you to a hearing. You can't send anybody else.`, "neutral");
   }
 }
+/** Everybody who can take the stand, to check it. */
+export { WITNESS as PROBE_WITNESS };

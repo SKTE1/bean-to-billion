@@ -11,7 +11,8 @@ import { answerAir, moodPull, runAirAsks, type AirAsk, type AirMood } from "./ai
 import { growAir, wishAir } from "./airplan";
 import { knownAfter, noFlyers, setParts, sulk, WAIT_PAY } from "./airless";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
-import { oilPrice, oilYear } from "./energydata";
+import { USUAL_OIL, oilPrice, oilYear } from "./energydata";
+import { faresX, feel, flyersX } from "./links";
 import { planeStays } from "./megadata";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
@@ -43,7 +44,7 @@ export interface AirState {
   /** What people think of you, 0..1. */ name: number; pay: AirPay; /** Of the crew, 0..1. */ mood: number;
   /** 1 = the usual price of fuel, with the last year. */ fuel: number; fuelPast: number[]; /** The oil of your own fields covers it. */ ownFuel?: true; /** Agreed for a year. */ fixed?: { price: number; until: number };
   boss: Boss | null; /** The boss buys planes from what the airline earns, and what is ready for that. */ grow?: true; kitty?: Cents; /** What the boss asked you for: more planes than they may buy alone. */ wish?: AirAskPlanes; nextWish?: number; /** A city that sells its airport because you asked for it. */ nextCity?: CityId; airports: Partial<Record<CityId, Airport>>; /** Airports of somebody else. */ taken: Partial<Record<CityId, { by: string; week: number }>>; auction?: Auction; nextSale: number;
-  ask?: AirAsk; nextAsk: number; /** What it was about last time. */ seen?: AirAsk["kind"]; moods?: AirMood[]; /** Nobody flies until this week. */ strike?: number; /** These stay on the ground for a check. */ checked?: { type: PlaneId; until: number };
+  ask?: AirAsk; nextAsk: number; /** What came up before, the last one at the end. */ had?: AirAsk["kind"][]; moods?: AirMood[]; /** Nobody flies until this week. */ strike?: number; /** These stay on the ground for a check. */ checked?: { type: PlaneId; until: number };
   /** Since this week part of the planes waits on the ground, and what you said about it yourself. */ less?: number; fly?: "less" | "all";
   history: AirWeek[]; /** The best place in the world so far. */ top?: number;
 }
@@ -146,9 +147,9 @@ export interface Flying { a: CityId; b: CityId; plane: PlaneId; price: number; k
 export function fly(s: GameState, f: Flying, at?: { week: number; luck: number; part: number }): RouteWeek {
   const a = s.air!, T = PLANES[f.plane], Y = AIR_STYLES[a.style], km = kmBetween(f.a, f.b), n = f.planes.length, old = n ? f.planes.filter((p) => p.how === "used").length / n : 0;
   const skill = bossSkill(a), flights = flightsFor(km) * n * (0.955 + 0.045 * skill) * (at?.part ?? 1), seats = flights * T.seats * Y.seats, far = clamp((km - 900) / 6_500, 0, 1);
-  const eco = (["a", "b"] as const).reduce((x, k) => x + (plainDemand(s, f[k], "tourists") + plainDemand(s, f[k], "office")) / 4, 0), many = flyersBetween(f.a, f.b) * planeStays(s, f.a, f.b) * eco * (at ? hard(s, "air") : 1) * (1 + 0.012 * Math.min(40, Math.max(0, (s.week - a.founded) / 52))) * (at ? season(at.week) * at.luck : 1);
+  const eco = (["a", "b"] as const).reduce((x, k) => x + (plainDemand(s, f[k], "tourists") + plainDemand(s, f[k], "office")) / 4, 0), many = flyersBetween(f.a, f.b) * planeStays(s, f.a, f.b) * eco * flyersX(s) * (at ? hard(s, "air") : 1) * (1 + 0.012 * Math.min(40, Math.max(0, (s.week - a.founded) / 52))) * (at ? season(at.week) * at.luck : 1);
   const pull = seats * (Y.near + (Y.far - Y.near) * far) * (0.72 + 0.75 * a.name + Y.trust * (a.name - 0.8)) * f.known * hub(f.links) * (1 + moodPull(s)) * f.price ** -Y.feel, foe = many * 1.02 * f.foeX * (f.war ? 1.7 : 1);
-  const pax = seats ? Math.min(seats * 0.97, many * (1 + (0.35 * seats) / (seats + many)) * (pull / (pull + foe))) : 0, fare = usualFare(km) * Y.fare * f.price;
+  const pax = seats ? Math.min(seats * 0.97, many * (1 + (0.35 * seats) / (seats + many)) * (pull / (pull + foe))) : 0, fare = usualFare(km) * faresX(s) * Y.fare * f.price;
   const hours = flights * hoursFor(km), cost = 1.03 - 0.08 * skill, home = (["a", "b"] as const).reduce((x, k) => x + (ownAirport(s, f[k]) ? 0.4 : 1), 0);
   const w = {
     sales: money(pax * fare), fuel: money(flights * km * T.fuel * fuelNow(s) * (1 + (OLD.fuel - 1) * old)), crew: money(hours * T.crew * AIR_PAY[a.pay].x * Y.crew * cost), upkeep: money(hours * T.upkeep * (1 + (OLD.upkeep - 1) * old) * cost),
@@ -184,10 +185,12 @@ export function styleAhead(s: GameState, style: AirStyle): Cents {
   const a = s.air!, t: GameState = { ...s, air: { ...a, style, name: nameGoal(a, style) } };
   return a.routes.reduce((x, r) => (planesOn(a, r.id).length ? x + routeAhead(t, r, { price: bestPrice((price) => routeAhead(t, r, { price })) }).profit : x), 0);
 }
+/** What other airlines ask between two cities now: a little more when fuel is dear. */
+export const othersAsk = (s: GameState, r: Pick<Route, "a" | "b">): number => usualFare(kmBetween(r.a, r.b)) * faresX(s);
 /** The average ticket of last week, and what other airlines ask for the same flights, in dollars. Null = nobody flew. */
-export function ticketNow(a: AirState): { mine: number; others: number } | null {
+export function ticketNow(s: GameState, a: AirState = s.air!): { mine: number; others: number } | null {
   let pax = 0, mine = 0, others = 0;
-  for (const r of a.routes) if (r.last?.pax) { pax += r.last.pax; mine += r.last.pax * r.last.fare; others += r.last.pax * usualFare(kmBetween(r.a, r.b)); }
+  for (const r of a.routes) if (r.last?.pax) { pax += r.last.pax; mine += r.last.pax * r.last.fare; others += r.last.pax * othersAsk(s, r); }
   return pax ? { mine: mine / pax, others: others / pax } : null;
 }
 
@@ -404,7 +407,8 @@ export function runAir(s: GameState, say: Say): Pnl {
     r.foeX = clamp(r.foeX + (1 + 0.12 * (s.industry?.fed.planes ?? 0) - r.foeX) * 0.01 + rng.normal(0, 0.012), 0.7, 1.45);
     const on = planesOn(a, r.id).filter((p) => flies(s, p)), still = a.checked?.type === r.plane;
     if (!on.length) continue;
-    const w = fly(s, asFlying(a, r, on), { week: s.week, luck: clamp(rng.normal(1, 0.035), 0.88, 1.12), part: a.strike !== undefined ? 0 : Math.min(still ? 0.35 : 1, r.part ?? 1) });
+    const luck = clamp(rng.normal(1, 0.035), 0.88, 1.12), part = a.strike !== undefined ? 0 : Math.min(still ? 0.35 : 1, r.part ?? 1), w = fly(s, asFlying(a, r, on), { week: s.week, luck, part });
+    if (w.pax) { const calm = fly({ ...s, oil: undefined, air: { ...a, fuel: USUAL_OIL, fixed: undefined } }, asFlying(a, r, on), { week: s.week, luck: luck, part }); feel(s, "oil", "air", w.profit - calm.profit); }
     post(e, [["cash", w.sales], ["revenue", -w.sales]], pnl); sales += w.sales; pax += w.pax; profit += w.sales;
     // Who strikes gets half their pay, and so does who waits until people fly again.
     const crew = a.strike !== undefined ? Math.round(fly(s, asFlying(a, r, on)).crew / 2) : r.part !== undefined && !still ? Math.round(w.crew + (w.crew / r.part) * (1 - r.part) * WAIT_PAY) : w.crew;

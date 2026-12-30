@@ -1,3 +1,6 @@
+import { hqCity } from "./office";
+import { known } from "./people";
+import { WORLD, nameFor } from "./data/names";
 import { cents, type Cents } from "./money";
 import { groupValue } from "./ipo";
 import { activeFunds, fundSharesIn, fundsValue } from "./funds";
@@ -96,7 +99,6 @@ export function yourSeats(s: GameState, companyId: string): number {
   return Math.max(1, Math.min(SEATS, Math.round(stakeOf(co, s.holdingId) * SEATS)));
 }
 
-const DIRECTOR_NAMES = ["Hélène Vasseur", "Kwame Asante", "Ines Calderón", "Joost de Wit", "Priya Raman", "Tobias Lindqvist", "Mei-Ling Chow", "Rafael Nunes", "Grace Okafor", "Anders Holm"];
 const hashOf = (t: string) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Directors in the seats you don't hold: investors with a board seat first. */
@@ -110,11 +112,11 @@ export function directorsOf(s: GameState, companyId: string): Director[] {
   for (const inv of s.ownership.investors.filter((x) => x.boardSeat)) {
     if (out.length >= free) break;
     const leaning: Leaning = inv.kind === "vc" ? "growth" : inv.kind === "family_office" ? "payout" : "numbers";
-    out.push({ id: `dir:${inv.id}`, name: DIRECTOR_NAMES[hashOf(inv.id) % DIRECTOR_NAMES.length]!, leaning, note: `For ${inv.name}.`, investorId: inv.id });
+    out.push({ id: `dir:${inv.id}`, name: nameFor(inv.id, hqCity(s), out.map((d) => d.name), WORLD), leaning, note: `For ${inv.name}.`, investorId: inv.id });
   }
   const indie: Leaning[] = ["numbers", "cash", "people", "loyal"];
   for (let i = 0; out.length < free; i++) {
-    out.push({ id: `dir:ind${i}`, name: DIRECTOR_NAMES[(hashOf(companyId) + i * 3) % DIRECTOR_NAMES.length]!, leaning: indie[i % indie.length]!, note: "Independent director." });
+    out.push({ id: `dir:ind${i}`, name: nameFor(`${companyId}:${i}`, hqCity(s), out.map((d) => d.name), WORLD), leaning: indie[i % indie.length]!, note: "Independent director." });
   }
   return out;
 }
@@ -444,7 +446,7 @@ const DEFS: Record<DecisionKind, Def> = {
       const salaryWeek = execSalary(s, skill);
       if (raiseCash(s, co.id, salaryWeek * SIGNING_WEEKS)) return say("🎩 No new face at the top: there is not enough cash for the signing bonus.", "bad");
       expense(co, "wages", salaryWeek * SIGNING_WEEKS);
-      const name = o === 0 ? STAR_NAMES[hashOf(role + s.week) % STAR_NAMES.length]! : INSIDE_NAMES[hashOf(role + s.week) % INSIDE_NAMES.length]!;
+      const name = nameFor(`${role}:${s.week}:${s.seed}`, hqCity(s), known(s), o === 0 ? WORLD : {});
       s.executives[role] = { id: `exec${s.nextId++}`, role, name, skill, salaryWeek, bio: o === 0 ? "Headhunted star." : "Promoted from your own ranks.", hiredWeek: s.week };
       if (o === 0) issueShares(s, co, "team", 0.01);
       say(`🎩 ${name} joins as ${EXEC_INFO[role].short}${o === 0 ? " (1% of the company in shares)" : ""}.`, "good");
@@ -635,8 +637,6 @@ const DEFS: Record<DecisionKind, Def> = {
 export const BOARD_DECISIONS = DEFS;
 
 const STAR_ROLES: ExecRole[] = ["coo", "cmo", "chro", "cfo"];
-const STAR_NAMES = ["Valentina Rossi-Hart", "Julian Achterberg", "Naomi Takahashi", "Omar Haddad"];
-const INSIDE_NAMES = ["Lucía Ferreira", "Ben Okoro", "Sanne Visser", "Diego Morales"];
 const PARTNER = "Delivery app deal";
 
 function rivalTarget(s: GameState) {

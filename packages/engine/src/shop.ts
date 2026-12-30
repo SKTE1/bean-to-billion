@@ -1,3 +1,4 @@
+import { HAULED, oilyX, powerBill } from "./links";
 import { hard } from "./crisisdata";
 import { cents, mulRate, type Cents } from "./money";
 import type { Rng } from "./rng";
@@ -33,7 +34,7 @@ export const refPrice = (city: CityDef, item: MenuItemId): Cents => cents(city.c
 export function unitCosts(shop: Shop, state?: Pick<GameState, "modifiers"> & Partial<GameState>) {
   const idx = CITIES[shop.city].ingredientIndex;
   return {
-    beanPerG: beanCostPerG(state ?? { modifiers: [] }, shop.beanTier, shop.city, BEAN_TIERS[shop.beanTier].costPerKg * idx * modProduct(state, shop, "beanCost")),
+    beanPerG: beanCostPerG(state ?? { modifiers: [] }, shop.beanTier, shop.city, BEAN_TIERS[shop.beanTier].costPerKg * (state ? oilyX(state, HAULED.beans) : 1) * idx * modProduct(state, shop, "beanCost")),
     milkPerMl: (INGREDIENT_COST.milkPerL / 1000) * idx * modProduct(state, shop, "milkCost"),
     cup: INGREDIENT_COST.cup * idx * modProduct(state, shop, "cupCost"),
     food: INGREDIENT_COST.foodUnit * idx * modProduct(state, shop, "foodCost"),
@@ -334,7 +335,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
   const wages = mulRate(Math.round(wageBill * (1 - ROSTER_SAVING * teamPower(state, "hr", shop.city))), 1 + city.employerPayrollTax);
   expense(entity, "wages", wages, pnl);
   expense(entity, "rent", shop.rentPerWeek, pnl);
-  expense(entity, "utilities", cents((UTILITIES_BASE_WEEK + UTILITIES_PER_M2_WEEK * shop.sizeM2) * city.constructionIndex * modProduct(state, shop, "utilityCost")), pnl);
+  expense(entity, "utilities", powerBill(state, "coffee", shop.city, cents((UTILITIES_BASE_WEEK + UTILITIES_PER_M2_WEEK * shop.sizeM2) * city.constructionIndex * modProduct(state, shop, "utilityCost")), 0.8), pnl);
   expense(entity, "maintenance", cents(MACHINES[shop.machine].maintenancePerWeek * city.constructionIndex), pnl);
   if (shop.marketingPerWeek > 0) expense(entity, "marketing", shop.marketingPerWeek, pnl);
   const dep = Math.min(shop.capex - shop.depreciated, Math.round(shop.capex / DEPRECIATION_WEEKS));

@@ -1,3 +1,5 @@
+import { known } from "./people";
+import { WORLD, personName } from "./data/names";
 import { contestedBy } from "./contest";
 import { CHAIN_KINDS, chainForecast, chains, storeCo, storesBlocked } from "./stores";
 import { sportsBlocked } from "./clubs";
@@ -46,7 +48,6 @@ export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
   partner: { label: "Chief Growth Officer", wageMult: 9, odds: [0.42, 0.29, 0.18, 0.11], patience: 3, error: 0.03, miss: 0.04, slack: 1.2, scope: "all", pitch: "Finds the most across the whole group: a quiet week, then one plan, then maybe three. Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
 };
 
-const NAMES = ["Camille Laurent", "Diego Ferreira", "Hannah Weiss", "Kofi Mensah", "Lucía Ortega", "Mika Tanaka", "Noah Brennan", "Sana Iqbal", "Theo Vasquez", "Zara Ahmed"];
 /** With this many plans on the table the advisor waits for you. */
 export const MAX_OPEN_PROPOSALS = 4;
 /** Plans an advisor brings in an average month. */
@@ -66,7 +67,7 @@ export function hireGrowthOfficer(state: GameState, company: Entity, tier: Growt
   if (company.ledger.cash < fee) return "Not enough cash for the signing fee (two weeks' salary).";
   expense(company, "wages", fee);
   const rng = Rng.fromSeed(state.seed, `growth:${state.week}:${tier}`);
-  state.growthOfficer = { id: `go${state.nextId++}`, name: rng.pick(NAMES), tier, hiredWeek: state.week, nextProposalWeek: state.week + 1, quiet: GROWTH_TIERS[tier].patience };
+  state.growthOfficer = { id: `go${state.nextId++}`, name: personName(rng, growthHqCity(state), known(state), WORLD), tier, hiredWeek: state.week, nextProposalWeek: state.week + 1, quiet: GROWTH_TIERS[tier].patience };
   state.proposals = [];
   return null;
 }

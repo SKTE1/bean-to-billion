@@ -1,3 +1,5 @@
+import { powerBill } from "./links";
+import { nameFor, personName } from "./data/names";
 import { PLACE_WEEKS } from "./calendar";
 import { hard } from "./crisisdata";
 import { START_NEED, groupMoney, managersPay, mayManagersSpend } from "./groupCash";
@@ -123,15 +125,17 @@ export const DECORS: Record<Tier, { label: string; mult: number; ambiance: numbe
   2: { label: "Stylish", mult: 1, ambiance: 0.65 },
   3: { label: "Stunning", mult: 1.5, ambiance: 0.85 },
 };
-export const PRODUCE: Record<Produce, { label: string; cost: number; quality: number }> = {
-  standard: { label: "Standard", cost: 0.9, quality: 0 },
-  fresh: { label: "Fresh & local", cost: 1, quality: 0.08 },
-  premium: { label: "Premium", cost: 1.25, quality: 0.16 },
+/** `ask` = what guests pay for a dish with it, per kind of restaurant: the finest fish is wasted in a bistro, and a fine restaurant cannot do without. */
+export const PRODUCE: Record<Produce, { label: string; cost: number; quality: number; ask: Record<Concept, number> }> = {
+  standard: { label: "Standard", cost: 0.9, quality: 0, ask: { bistro: 0.985, brasserie: 0.96, fine: 0.93 } },
+  fresh: { label: "Fresh & local", cost: 1, quality: 0.08, ask: { bistro: 1, brasserie: 1, fine: 1 } },
+  premium: { label: "Premium", cost: 1.25, quality: 0.16, ask: { bistro: 1.03, brasserie: 1.09, fine: 1.15 } },
 };
-export const MENU_SIZES: Record<MenuSize, { label: string; waste: number; quality: number; appeal: number }> = {
-  short: { label: "Short", waste: 0.95, quality: 0.05, appeal: 0.95 },
-  medium: { label: "Medium", waste: 1, quality: 0, appeal: 1 },
-  long: { label: "Long", waste: 1.08, quality: -0.05, appeal: 1.06 },
+/** `ask` = what one guest orders: starters, wine and dessert. `pace` = how many plates a cook gets out. */
+export const MENU_SIZES: Record<MenuSize, { label: string; waste: number; quality: number; appeal: number; ask: number; pace: number }> = {
+  short: { label: "Short", waste: 0.95, quality: 0.05, appeal: 0.95, ask: 0.96, pace: 1.12 },
+  medium: { label: "Medium", waste: 1, quality: 0, appeal: 1, ask: 1, pace: 1 },
+  long: { label: "Long", waste: 1.08, quality: -0.05, appeal: 1.04, ask: 1.055, pace: 0.9 },
 };
 
 export const DINING_MIN_CAFES = 5;
@@ -365,8 +369,6 @@ export function setRestaurant(s: GameState, id: string, p: RestaurantPatch): str
   return null;
 }
 
-const FIRST = ["Aurélie", "Bruno", "Camila", "Dario", "Elif", "Felix", "Giulia", "Hiro", "Inès", "Jonah", "Keiko", "Luca", "Marisol", "Noor", "Olaf", "Pilar", "Rafael", "Selma", "Tomasz", "Yara"];
-const LAST = ["Arnaud", "Bianchi", "Costa", "Delacroix", "Eriksen", "Fujita", "Garrido", "Hoffmann", "Ito", "Jansen", "Kaur", "Lemaire", "Moreau", "Nakamura", "Okafor", "Pereira", "Quintana", "Rossi", "Sato", "Vidal"];
 const weekWage = (city: CityId) => cents(CITIES[city].baristaWageHourly * STAFF_WEEK_HOURS);
 
 /** Head chefs on the market in a city (refreshed every 4 weeks). */
@@ -376,10 +378,11 @@ export function chefsFor(s: GameState, city: CityId): Chef[] {
   if (s.week - D.chefsWeek >= 4) { D.chefs = {}; D.gms = {}; D.chefsWeek = s.week; }
   if (!D.chefs[city]) {
     const rng = Rng.fromSeed(s.seed, `chefs:${city}:${D.chefsWeek}`);
+    const apart: string[] = [];
     D.chefs[city] = Array.from({ length: 4 }, (_, i) => {
       const skill = Math.round(clamp(rng.normal(0.55, 0.18), 0.25, 0.97) * 100) / 100;
       return {
-        id: `chef${city}${D.chefsWeek}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, style: rng.pick(CUISINE_IDS),
+        id: `chef${city}${D.chefsWeek}${i}`, name: (apart[i] = personName(rng, city, [], { apart, away: 0.35 })), skill, style: rng.pick(CUISINE_IDS),
         salaryWeek: Math.round(chefSalary(city, skill) * rng.range(0.9, 1.1)), fame: skill > 0.85 ? Math.round(rng.range(0.05, 0.25) * 100) / 100 : 0,
       };
     });
@@ -391,7 +394,7 @@ export function hireChef(s: GameState, id: string, chefId: string | "promote", s
   const r = s.restaurants?.[id];
   if (!r || r.status === "closed") return "Restaurant not found.";
   if (chefId === "promote") {
-    r.chef = { id: `chef${s.nextId++}`, name: `${FIRST[s.week % FIRST.length]} ${LAST[(s.week * 7) % LAST.length]}`, skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
+    r.chef = { id: `chef${s.nextId++}`, name: nameFor(`${r.id}:${s.week}`, r.city), skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
     say(`👩‍🍳 A cook at ${r.name} becomes head chef.`, "neutral");
     delete r.chefLeftSkill;
     return null;
@@ -414,10 +417,11 @@ export function gmsFor(s: GameState, city: CityId): GeneralManager[] {
   D.gms ??= {};
   if (!D.gms[city]) {
     const rng = Rng.fromSeed(s.seed, `gms:${city}:${D.chefsWeek}`);
+    const apart = D.chefs[city]!.map((x) => x.name);
     D.gms[city] = Array.from({ length: 3 }, (_, i) => {
       const star = rng.chance(0.08);
       const skill = Math.round((star ? rng.range(0.85, 0.96) : clamp(rng.normal(0.55, 0.15), 0.25, 0.9)) * 100) / 100;
-      return { id: `gm${city}${D.chefsWeek}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, star: star || undefined,
+      return { id: `gm${city}${D.chefsWeek}${i}`, name: (apart[apart.length] = personName(rng, city, [], { apart })), skill, star: star || undefined,
         salaryWeek: Math.round(weekWage(city) * (1.5 + 1.4 * skill + (star ? 0.5 : 0)) * rng.range(0.93, 1.07)) };
     });
   }
@@ -455,7 +459,7 @@ function onDuty(r: Restaurant, heads: number, kitchen: boolean): number {
 export function serviceCapacity(r: Restaurant, service: "lunch" | "dinner"): number {
   const c = CONCEPTS[r.concept];
   const seats = r.seats * (service === "lunch" ? c.turnsLunch : c.turnsDinner);
-  const kitchen = (onDuty(r, r.cooks, true) + (r.chef ? 1 : 0)) * c.coversPerCook * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3));
+  const kitchen = (onDuty(r, r.cooks, true) + (r.chef ? 1 : 0)) * c.coversPerCook * MENU_SIZES[r.menuSize].pace * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3));
   const floor = onDuty(r, r.waiters, false) * c.coversPerWaiter;
   return Math.max(0, Math.min(seats, kitchen, floor));
 }
@@ -498,13 +502,13 @@ export function recommendedStaff(r: Restaurant, per: { lunch: number; dinner: nu
   const peak = Math.min(Math.max(per.lunch / c.turnsLunch, per.dinner / c.turnsDinner, 1), r.seats) * Math.max(c.turnsLunch, c.turnsDinner);
   const hoursK = r.daysOpen * ((r.lunch ? HOURS.lunch : 0) + (r.dinner ? HOURS.dinner : 0) + HOURS.prep);
   const hoursF = r.daysOpen * ((r.lunch ? HOURS.lunch : 0) + (r.dinner ? HOURS.dinner : 0));
-  const cooksOnDuty = Math.max(1, peak / (c.coversPerCook * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3))) - (r.chef ? 1 : 0));
+  const cooksOnDuty = Math.max(1, peak / (c.coversPerCook * MENU_SIZES[r.menuSize].pace * KITCHENS[r.kitchen].capacity * (0.75 + 0.5 * (r.chef?.skill ?? 0.3))) - (r.chef ? 1 : 0));
   const waitersOnDuty = Math.max(1, peak / c.coversPerWaiter);
   return { cooks: Math.max(1, Math.ceil((cooksOnDuty * hoursK) / STAFF_WEEK_HOURS)), waiters: Math.max(1, Math.ceil((waitersOnDuty * hoursF) / STAFF_WEEK_HOURS)) };
 }
 
-export const avgTicket = (r: Restaurant, service: "lunch" | "dinner"): Cents =>
-  cents(CONCEPTS[r.concept][service] * Math.pow(level(r.city), 0.8) * r.priceLevel);
+export const avgTicket = (r: Pick<Restaurant, "concept" | "city" | "priceLevel" | "produce" | "menuSize">, service: "lunch" | "dinner"): Cents =>
+  cents(CONCEPTS[r.concept][service] * Math.pow(level(r.city), 0.8) * r.priceLevel * PRODUCE[r.produce].ask[r.concept] * MENU_SIZES[r.menuSize].ask);
 
 export function weeklyStaffCost(r: Restaurant): Cents {
   const city = CITIES[r.city];
@@ -544,7 +548,7 @@ export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, r
   // Card fees, linen, cleaning, music and the till system.
   if (netC > 0) expense(e, "fees", Math.round(netC * OPEX), pnl);
   expense(e, "rent", r.rentPerWeek, pnl);
-  expense(e, "utilities", cents((180 + 14 * r.sizeM2) * city.constructionIndex), pnl);
+  expense(e, "utilities", powerBill(s, "dining", r.city, cents((180 + 14 * r.sizeM2) * city.constructionIndex), 0.8), pnl);
   expense(e, "maintenance", cents(KITCHENS[r.kitchen].upkeep * city.constructionIndex), pnl);
   if (r.marketingPerWeek > 0) expense(e, "marketing", r.marketingPerWeek, pnl);
   const dep = Math.min(r.capex - r.depreciated, Math.round(r.capex / DEPRECIATION_WEEKS));
@@ -666,7 +670,7 @@ function findChef(s: GameState, r: Restaurant, floor: number, headhunt: boolean,
   if (!headhunt) return null;
   const rng = Rng.fromSeed(s.seed, `${tag}:${r.id}:${s.week}`);
   const skill = Math.round(Math.min(0.97, floor + rng.range(0, 0.04)) * 100) / 100;
-  return { id: `chef${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, style: r.cuisine, salaryWeek: chefSalary(r.city, skill), fame: 0 };
+  return { id: `chef${s.nextId++}`, name: personName(rng, r.city), skill, style: r.cuisine, salaryWeek: chefSalary(r.city, skill), fame: 0 };
 }
 
 /** The level of head chef a restaurant aims for: fine dining needs more, a better manager aims higher. */
@@ -800,7 +804,7 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
         else {
           const rng = Rng.fromSeed(s.seed, `chrogm:${r.id}:${s.week}`);
           const skill = Math.round(Math.min(0.95, floor + rng.range(0, 0.05)) * 100) / 100;
-          c = { id: `gm${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, salaryWeek: Math.round(weekWage(r.city) * (1.55 + 1.4 * skill)) };
+          c = { id: `gm${s.nextId++}`, name: personName(rng, r.city), skill, salaryWeek: Math.round(weekWage(r.city) * (1.55 + 1.4 * skill)) };
         }
         r.gm = { ...c, weeks: 0 };
         expense(e, "fees", c.salaryWeek * 3, pnl);
@@ -817,7 +821,7 @@ export function runDiningExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): voi
           delete r.chefLeftSkill;
           say(`👩‍🍳 ${chro.name} (CHRO) hired ${pick.name} as head chef at ${r.name}.`, "good");
         } else if (!r.chef && r.status === "open") {
-          r.chef = { id: `chef${s.nextId++}`, name: `${FIRST[s.week % FIRST.length]} ${LAST[(s.week * 7) % LAST.length]}`, skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
+          r.chef = { id: `chef${s.nextId++}`, name: nameFor(`${r.id}:${s.week}`, r.city), skill: 0.35, style: r.cuisine, salaryWeek: Math.round(weekWage(r.city) * 1.3), fame: 0 };
         }
       }
     }

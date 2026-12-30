@@ -1,3 +1,5 @@
+import { powerBill } from "./links";
+import { personName } from "./data/names";
 import { PLACE_WEEKS } from "./calendar";
 import { calm, hard } from "./crisisdata";
 import { buildBankBlocked, buildPay, openSite } from "./buildPay";
@@ -299,8 +301,6 @@ export function setHotel(s: GameState, id: string, p: HotelPatch): string | null
 
 // ───────────────────────── Managers ─────────────────────────
 
-const FIRST = ["Adèle", "Bastian", "Carmen", "Dmitri", "Esther", "Farid", "Greta", "Hamza", "Ingrid", "Julien", "Kaito", "Leonor", "Matteo", "Nadia", "Oskar", "Paloma", "Quentin", "Rosa", "Sven", "Talia"];
-const LAST = ["Andrade", "Brandt", "Castillo", "Dubois", "Engel", "Ferreira", "Gallo", "Haas", "Iglesias", "Jovanović", "Klein", "Laurent", "Marino", "Nilsson", "Ortega", "Petit", "Ramos", "Schmidt", "Takeda", "Weiss"];
 
 /** Hotel managers on the market in a city (refreshed every 6 weeks). */
 export function hotelGmsFor(s: GameState, city: CityId): GeneralManager[] {
@@ -310,10 +310,11 @@ export function hotelGmsFor(s: GameState, city: CityId): GeneralManager[] {
   H.gms ??= {};
   if (!H.gms[city]) {
     const rng = Rng.fromSeed(s.seed, `hotelgms:${city}:${H.gmsWeek}`);
+    const apart: string[] = [];
     H.gms[city] = Array.from({ length: 3 }, (_, i) => {
       const star = rng.chance(0.08);
       const skill = Math.round((star ? rng.range(0.85, 0.96) : clamp(rng.normal(0.55, 0.15), 0.25, 0.9)) * 100) / 100;
-      return { id: `hgm${city}${H.gmsWeek}${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, star: star || undefined,
+      return { id: `hgm${city}${H.gmsWeek}${i}`, name: (apart[i] = personName(rng, city, [], { apart })), skill, star: star || undefined,
         salaryWeek: Math.round(weekWage(city) * (2.6 + 2.4 * skill + (star ? 1 : 0)) * rng.range(0.93, 1.07)) };
     });
   }
@@ -491,7 +492,7 @@ export function simulateHotelWeek(s: GameState, h: Hotel, e: Entity, rng: Rng, p
   if (x.extraCost + roomCosts > 0) expense(e, "cogs", x.extraCost + roomCosts, pnl);
   expense(e, "wages", x.staffCost, pnl);
   expense(e, "fees", Math.round(x.roomRevenue * ONLINE_FEES), pnl);
-  expense(e, "utilities", cents((h.rooms * 20 + 400) * city.constructionIndex) + Math.round(((h.landCost + h.buildCost) * 0.006) / 52), pnl);
+  expense(e, "utilities", powerBill(s, "hotels", h.city, cents((h.rooms * 20 + 400) * city.constructionIndex), 0.8) + Math.round(((h.landCost + h.buildCost) * 0.006) / 52), pnl);
   expense(e, "maintenance", Math.round((h.buildCost * 0.012) / 52), pnl);
   if (h.marketingPerWeek > 0) expense(e, "marketing", h.marketingPerWeek, pnl);
   const dep = Math.min(h.buildCost - h.depreciated, Math.round(h.buildCost / DEPRECIATION_WEEKS));
@@ -558,7 +559,7 @@ export function runHotelExecs(s: GameState, e: Entity, pnl: Pnl, say: Say): void
       else {
         const rng = Rng.fromSeed(s.seed, `chrohgm:${h.id}:${s.week}`);
         const skill = Math.round(Math.min(0.95, floor + rng.range(0, 0.05)) * 100) / 100;
-        c = { id: `hgm${s.nextId++}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, salaryWeek: Math.round(weekWage(h.city) * (2.6 + 2.4 * skill)) };
+        c = { id: `hgm${s.nextId++}`, name: personName(rng, h.city), skill, salaryWeek: Math.round(weekWage(h.city) * (2.6 + 2.4 * skill)) };
       }
       h.gm = { ...c, weeks: 0 };
       expense(e, "fees", c.salaryWeek * 3, pnl);

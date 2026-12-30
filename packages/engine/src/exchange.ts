@@ -1,3 +1,4 @@
+import { nameFor, nameFrom } from "./data/names";
 import { marketFear } from "./crisisdata";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
@@ -115,19 +116,17 @@ export interface Exchange {
 // ───────────────────────── Data ─────────────────────────
 
 const COLORS = ["#e9a23b", "#d16ba5", "#8e6cd1", "#22b8cf", "#4cc38a", "#f06d4f", "#c99a3c", "#5b8def", "#b5c94a", "#e05d8c", "#3fb6a8", "#f2c14e"];
-const DIRECTOR_POOL: { name: string; leaning: Leaning; note: string }[] = [
-  { name: "Beatrix Kaur", leaning: "payout", note: "For a pension fund." },
-  { name: "Ola Nordström", leaning: "numbers", note: "Former regulator." },
-  { name: "Samuel Achebe", leaning: "growth", note: "For a growth fund." },
-  { name: "Lucía Ferrer", leaning: "cash", note: "Chairs the audit committee." },
-  { name: "Viktor Hale", leaning: "numbers", note: "Former chief executive." },
-  { name: "Naomi Fujita", leaning: "people", note: "Ran a union." },
-  { name: "Pieter Smit", leaning: "payout", note: "For a family trust." },
-  { name: "Clara Weiss", leaning: "growth", note: "Tech investor." },
-  { name: "Ahmed Rahimi", leaning: "cash", note: "Former banker." },
-];
+/** Who sits on a board of seven, next to the chief executive. */
+const DIRECTOR_POOL: Leaning[] = ["payout", "numbers", "growth", "cash", "numbers", "people", "payout", "growth", "cash"];
+const DIRECTOR_NOTES: Record<Leaning, string[]> = {
+  payout: ["For a pension fund.", "For a family trust.", "For the widows' fund of the navy.", "Lives from dividends, and says so."],
+  numbers: ["Former regulator.", "Former chief executive.", "Professor of finance.", "Wrote the book about bad mergers."],
+  growth: ["For a growth fund.", "Tech investor.", "Founded two companies, sold three.", "Never saw a map without wanting the rest of it."],
+  cash: ["Chairs the audit committee.", "Former banker.", "Was there in the last crash.", "Asks what it costs. Always."],
+  people: ["Ran a union.", "Started on the factory floor.", "Ran a hospital with 9,000 people.", "Knows the porter by name."],
+  loyal: ["Friend of the house."],
+};
 
-export const CEOS = ["Marta Kowalski", "Jonas Berg", "Elif Demir", "Hugo Laurent", "Sanne Bakker", "Ravi Iyer", "Fiona Gallagher", "Kenta Ito", "Bianca Rossi", "Owen Price", "Lea Hoffmann", "Diego Morales", "Amara Diallo", "Tobias Lund", "Mei Tan", "Rafael Costa", "Ingrid Moen", "Yusuf Aydin", "Clara Jensen", "Pavel Novak", "Nora Quinn", "Luca Ferri", "Aiko Mori", "Stefan Vogel"];
 
 export const LISTED_SEATS = 7;
 /** You can't own more than this without a seat on the board. */
@@ -223,7 +222,11 @@ export function makeListed(s: GameState, info: CoInfo, o: NewCo): ListedCo {
   c.lastDps = Math.max(0, Math.round(c.lastEps * c.payout));
   const pool = DIRECTOR_POOL.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = rng.int(0, i); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
-  c.directors = [{ id: `${o.id}:ceo`, name: rng.pick(CEOS), leaning: "numbers", note: "Chief executive." }, ...pool.slice(0, LISTED_SEATS - 1).map((d, i) => ({ id: `${o.id}:d${i}`, ...d }))];
+  c.directors = [{ id: `${o.id}:ceo`, name: nameFrom(rng.next(), s.startCity, [], { away: 1 }), leaning: "numbers", note: "Chief executive." }];
+  for (const [i, leaning] of pool.slice(0, LISTED_SEATS - 1).entries()) {
+    const key = `${s.seed}:${o.id}:${i}`, notes = DIRECTOR_NOTES[leaning].filter((x) => !c.directors.some((d) => d.note === x));
+    c.directors.push({ id: `${o.id}:d${i}`, name: nameFor(key, s.startCity, [], { away: 1, apart: c.directors.map((d) => d.name) }), leaning, note: notes[(k + i * 3) % notes.length]! });
+  }
   // Not every share costs what the numbers say: some are loved, some forgotten.
   c.lift = o.fresh ? 0 : clamp(rng.normal(0, 0.16), -0.4, 0.4);
   c.price = fairPrice(s, c);
@@ -567,6 +570,54 @@ export const LISTED_DECISIONS: Record<string, ListedDef> = {
     question: (c) => `Should ${c.name} replace its chief executive?`, facts: (c) => [marginFact(c), growthFact(c), f$("Last results", c.results.at(-1) ? `${pctSign(c.results.at(-1)!.eps / Math.max(1, c.results.at(-1)!.expected) - 1)} vs forecast` : "—")],
     options: [["Hire a new one", "A fresh start; costs a quarter of turmoil.", ["growth"], { quality: 0.15, sentiment: -0.02, growth: -0.005 }], ["A coach and a deputy", "A smaller fix.", ["people"], { quality: 0.05 }], ["Keep the current one", "Nothing changes.", ["cash"], {}]],
     pick: () => 2,
+  },
+  prices: {
+    title: "Prices", blocked: () => null, weight: (c) => (c.margin < LISTED_SECTORS[c.sector].margin ? 1 : 0.6),
+    question: (c) => `Should ${c.name} ask more for what it sells?`, facts: (c) => [marginFact(c), growthFact(c)],
+    options: [["Ask 8% more", "More on every sale; some customers walk away.", ["cash"], { margin: 0.018, growth: -0.018 }], ["Ask 3% more", "Hardly anybody notices.", ["cash", "growth"], { margin: 0.006, growth: -0.005 }], ["Go 5% lower", "More customers, less on each.", ["growth"], { margin: -0.015, growth: 0.022 }]],
+    pick: () => 1,
+  },
+  big_pay: {
+    title: "The pay of the boss", blocked: () => null, weight: () => 0.6,
+    question: (c) => `The boss of ${c.name} asks for twice the pay. What now?`, facts: (c) => [marginFact(c), f$("Price vs a year ago", `${pctSign(c.price / (c.history[0] ?? c.price) - 1)}`)],
+    options: [["Yes, but only for good results", "Works harder; owners like the rule.", ["growth", "payout"], { quality: 0.05, sentiment: 0.012 }], ["Yes", "A happy boss, and angry owners.", ["people"], { quality: 0.07, sentiment: -0.04 }], ["No", "The boss looks around a bit more.", ["cash"], { quality: -0.04, sentiment: 0.008 }]],
+    pick: () => 0,
+  },
+  staff_shares: {
+    title: "Shares for the people", blocked: () => null, weight: (c) => (c.quality < 0.5 ? 0.9 : 0.4),
+    question: (c) => `Should everybody who works at ${c.name} get shares?`, facts: (c) => [growthFact(c), cashFact(c)],
+    options: [["For everybody", "They care more; every owner gets a bit less.", ["people"], { issue: 0.03, quality: 0.09, sentiment: -0.01 }], ["Only for the best", "A smaller step.", ["people", "cash"], { issue: 0.01, quality: 0.035 }], ["A cake", "It is a good cake.", ["cash"], {}]],
+    pick: () => 1,
+  },
+  campaign: {
+    title: "Be seen", blocked: (c) => (c.cash < c.revenueQ * 0.15 ? "Not enough cash." : null), weight: (c) => (["food", "retail", "luxury", "media"].includes(c.sector) ? 1 : 0.5),
+    question: (c) => `${c.name} can be on every screen for a year. Do it?`, facts: (c) => [cashFact(c), growthFact(c)],
+    options: [["Every screen", "Everybody hears the name; it costs a lot.", ["growth"], { growth: 0.03, cashQ: -0.25, sentiment: 0.015 }], ["Only the big match", "Half a minute, very well made.", ["growth", "cash"], { growth: 0.011, cashQ: -0.07 }], ["Good things sell themselves", "Nothing changes.", ["cash"], {}]],
+    pick: (c) => (c.cash > c.revenueQ * 0.8 ? 1 : 2),
+  },
+  headquarters: {
+    title: "A new head office", blocked: () => null, weight: () => 0.45,
+    question: (c) => `Should ${c.name} build a tower with its name on it?`, facts: (c) => [cashFact(c), marginFact(c)],
+    options: [["Sixty floors", "The best people want to work there; the market rolls its eyes.", ["people"], { quality: 0.08, cashQ: -0.35, sentiment: -0.025 }], ["Sell the old one, and rent", "Cash in; a bit less every quarter.", ["cash"], { cashQ: 0.3, margin: -0.004 }], ["Paint the old one", "Nothing changes.", ["cash"], {}]],
+    pick: () => 2,
+  },
+  clean: {
+    title: "Clean by the end of next year", blocked: () => null, weight: (c) => (["energy", "industry", "travel", "mobility"].includes(c.sector) ? 1.1 : 0.4),
+    question: (c) => `Should ${c.name} stop burning oil and gas?`, facts: (c) => [marginFact(c), cashFact(c)],
+    options: [["All of it", "Dear now, cheaper later; people like the shares more.", ["growth", "people"], { margin: -0.012, growth: 0.012, sentiment: 0.035, cashQ: -0.12 }], ["Half of it", "A smaller step.", ["people", "cash"], { margin: -0.004, sentiment: 0.014 }], ["Buy a small forest", "It is really very small.", ["cash"], { sentiment: -0.008 }]],
+    pick: () => 1,
+  },
+  apology: {
+    title: "A promise that was not kept", blocked: (c) => ((c.results.at(-1)?.eps ?? 0) >= (c.results.at(-1)?.expected ?? 0) ? "The last results were fine." : null), weight: () => 1.1,
+    question: (c) => `${c.name} earned less than it said. What does it tell its owners?`, facts: (c) => [marginFact(c), growthFact(c)],
+    options: [["Exactly what went wrong", "It hurts today; people trust the numbers again.", ["people"], { sentiment: -0.02, quality: 0.08 }], ["\"The weather\"", "Nobody believes it, but nobody can prove it.", ["cash"], { sentiment: 0.008, quality: -0.05 }], ["A plan for next year", "With arrows that go up.", ["growth"], { sentiment: 0.012, growth: 0.006, margin: -0.004 }]],
+    pick: () => 2,
+  },
+  four_days: {
+    title: "Friday off", blocked: () => null, weight: () => 0.4,
+    question: (c) => `Everybody at ${c.name} asks for a week of four days, for the same pay. Yes?`, facts: (c) => [marginFact(c), growthFact(c)],
+    options: [["Yes", "Better people, and a quiet Friday.", ["people"], { quality: 0.1, margin: -0.01 }], ["Try it for half a year", "In two offices.", ["people", "cash"], { quality: 0.035, margin: -0.002 }], ["No", "They already knew.", ["cash"], { quality: -0.02 }]],
+    pick: () => 1,
   },
   spin_off: {
     title: "Split the company", blocked: () => null, weight: () => 0.4,

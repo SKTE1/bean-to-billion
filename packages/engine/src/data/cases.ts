@@ -74,7 +74,8 @@ const works = (weeks: number): Turn => ({ t: "works", weeks });
 const rivalName = (pct: number): Turn => ({ t: "rivalName", pct });
 const sueBack = (pct: number): Turn => ({ t: "sueBack", pct });
 
-const PEOPLE = ["Oscar Lindqvist", "Nadia Benali", "Victor Almeida", "Clara Jansen", "Theo Marchetti", "Ruth Adeyemi", "Felix Novak", "Yuki Tanabe", "Elena Costa", "Marcus Hale", "Sofie Peeters", "Omar Rahimi", "Julia Kowal", "Dev Kapoor"];
+/** A guest or somebody who worked for you: the name comes from the city. */
+export const PEOPLE = ["Somebody"];
 const rivalHere = (c: CaseScene) => !!c.rival;
 
 export const CASES: CaseDef[] = [

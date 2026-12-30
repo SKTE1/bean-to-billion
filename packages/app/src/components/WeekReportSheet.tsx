@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { START_YEAR, groupMoney, partOpen } from "@b2b/engine";
+import { START_YEAR, groupMoney, oilOff, oilTold, partOpen } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon } from "../ui/Icon";
 import { FirstWeeks } from "./Coach";
 import { SheetBar } from "./SheetBar";
 import { SmallList } from "./SmallCard";
+import { OilRows, oilLine, oilSum } from "../places/WorldFelt";
+import { signed } from "../places/parts";
 import { Section } from "./report/parts";
 import { Agenda } from "./report/Agenda";
 import { Finals } from "./report/Finals";
@@ -35,6 +37,7 @@ export function WeekReportSheet() {
         <FirstWeeks report={report} />
         {partOpen(game, "exchange") && <Paper game={game} report={report} />}
         <Stood game={game} report={report} i={2} />
+        {oilTold(game) && <Section title={oilOff(game) < 0 ? "Oil is cheap" : "Oil is dear"} note={signed(oilSum(game))} i={3}><div className="wr-card"><p className="small wf-top">{oilLine(game)}.</p><OilRows game={game} top={5} /></div></Section>}
         {!!report.small?.length && <Section title="Done without you" note={`${report.small.length === 1 ? "one small thing" : `${report.small.length} small things`}`} i={3}><div className="wr-card"><SmallList done={report.small} show={2} /></div></Section>}
         {market && <Market market={market} i={3} />}
         {!!d?.people.length && <People people={d.people} i={4} />}

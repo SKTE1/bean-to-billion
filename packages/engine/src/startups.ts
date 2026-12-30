@@ -1,3 +1,8 @@
+import { NEUTRAL_RATE } from "./economy";
+import { oilLately } from "./energydata";
+import { worldGap } from "./links";
+import { hqCity } from "./office";
+import { nameFor, nameFrom } from "./data/names";
 import { noteMoney } from "./moneyNotes";
 import { cents, type Cents } from "./money";
 import { noteSale, repListing, repSells, repVotes } from "./rep";
@@ -201,24 +206,21 @@ const POST: Record<StartupSector, string[]> = {
   consumer: ["Goods", "Club", "Wear", "Box"], proptech: ["Keys", "Nest", "Spaces", "Estate"],
 };
 const PITCHES: Record<StartupSector, string[]> = {
-  food: ["Meal kits from surplus produce.", "Ghost kitchens run by software.", "Plant-based cheese that melts."],
-  fintech: ["Payroll for café chains.", "Instant invoices for freelancers.", "A bank account for teenagers."],
-  health: ["Physio at home by video.", "Blood tests without the waiting room.", "Sleep coaching on your phone."],
-  climate: ["Batteries for small shops.", "Heat pumps on a subscription.", "Carbon tracking for supply chains."],
-  ai: ["An assistant that does the bookkeeping.", "Shelf cameras that count stock.", "Translation for hotel staff."],
-  logistics: ["Same-day delivery by cargo bike.", "Spare truck space sold by the hour.", "Lockers for every apartment block."],
-  consumer: ["Refill shops for household goods.", "Running shoes made to measure.", "Rental for kids' clothes."],
-  proptech: ["Rent paid in instalments.", "Short leases for empty shops.", "Smart locks for landlords."],
+  food: ["Meal kits from surplus produce.", "Ghost kitchens run by software.", "Plant-based cheese that melts.", "Lunch from yesterday's bread.", "A fridge that orders for you.", "Honey from city roofs."],
+  fintech: ["Payroll for café chains.", "Instant invoices for freelancers.", "A bank account for teenagers.", "Loans for people who fix things.", "A piggy bank that talks back.", "Splitting the bill, without a fight."],
+  health: ["Physio at home by video.", "Blood tests without the waiting room.", "Sleep coaching on your phone.", "Glasses that follow your eyes.", "A nurse who answers at night.", "Shoes that notice a fall."],
+  climate: ["Batteries for small shops.", "Heat pumps on a subscription.", "Carbon tracking for supply chains.", "Wind power for one house.", "Bricks made of old bricks.", "Paint that cools a roof."],
+  ai: ["An assistant that does the bookkeeping.", "Shelf cameras that count stock.", "Translation for hotel staff.", "A machine that reads small print.", "Homework help that says no.", "A voice for old radios."],
+  logistics: ["Same-day delivery by cargo bike.", "Spare truck space sold by the hour.", "Lockers for every apartment block.", "Boxes that fold themselves.", "Ferries without a captain.", "A map of every loading dock."],
+  consumer: ["Refill shops for household goods.", "Running shoes made to measure.", "Rental for kids' clothes.", "One soap for everything.", "Toys that travel by post.", "Umbrellas you give back."],
+  proptech: ["Rent paid in instalments.", "Short leases for empty shops.", "Smart locks for landlords.", "Houses out of a printer.", "Neighbours who share a drill.", "Lifts that know where you live."],
 };
-const FOUNDERS = ["Amara Osei", "Lukas Brandt", "Sofia Marques", "Kenji Mori", "Leila Haddad", "Tomás Rivera", "Eva Lindgren", "Arjun Mehta", "Chloé Martin", "Noah Visser", "Zainab Bello", "Felix Wagner"];
-const DIRECTOR_POOL: { name: string; leaning: Leaning; note: string }[] = [
-  { name: "Margaux Lefèvre", leaning: "growth", note: "Partner at a venture fund." },
-  { name: "Daniel Abara", leaning: "cash", note: "Former finance chief." },
-  { name: "Yuki Sato", leaning: "people", note: "Built three teams from scratch." },
-  { name: "Henrik Dahl", leaning: "numbers", note: "Angel investor." },
-  { name: "Carmen Ruiz", leaning: "payout", note: "Family office." },
-  { name: "Olu Adeyemi", leaning: "growth", note: "Serial founder." },
-  { name: "Iris van Dijk", leaning: "cash", note: "Ran a listed company." },
+const DIRECTOR_POOL: [leaning: Leaning, note: string][] = [
+  ["growth", "Partner at a venture fund."], ["growth", "Serial founder."], ["growth", "Sold a games studio."], ["growth", "Backed forty startups, and lost thirty."],
+  ["cash", "Former finance chief."], ["cash", "Ran a listed company."], ["cash", "Once saw a company die with a full order book."], ["cash", "Turned a shipyard around."],
+  ["people", "Built three teams from scratch."], ["people", "Ran a school for forty years."], ["people", "Hired the first thousand people of a bank."],
+  ["numbers", "Angel investor."], ["numbers", "Professor of statistics."], ["numbers", "Reads every page twice."], ["numbers", "Former auditor."],
+  ["payout", "Family office."], ["payout", "For a pension fund."], ["payout", "Inherited a paper mill, and sold it well."],
 ];
 
 export function newHub(week: number): Hub {
@@ -229,7 +231,7 @@ function makeStartup(s: GameState, rng: Rng): Startup {
   const sector = rng.pick(SECTOR_IDS);
   const risk: Startup["risk"] = rng.chance(0.35) ? "moonshot" : "steady";
   const id = `su${s.nextId++}`;
-  const founder = rng.pick(FOUNDERS);
+  const founder = nameFrom(rng.next(), hqCity(s), Object.values(s.startups ?? {}).map((x) => x.founder), { away: 0.7 });
   const m = (lo: number, hi: number) => Math.round(rng.range(lo, hi));
   const st: Startup = {
     id, name: `${rng.pick(PRE)}${rng.pick(POST[sector])}`, sector, pitch: rng.pick(PITCHES[sector]), founder, risk, foundedWeek: s.week, status: "active", stage: 0,
@@ -244,8 +246,13 @@ function makeStartup(s: GameState, rng: Rng): Startup {
   };
   st.directors = [
     { id: `${id}:f`, name: founder, leaning: "loyal", note: "Founder and CEO." },
-    ...[0, 1, 2, 3].map((i) => { const d = DIRECTOR_POOL[(rng.int(0, DIRECTOR_POOL.length - 1) + i * 2) % DIRECTOR_POOL.length]!; return { id: `${id}:d${i}`, ...d }; }),
   ];
+  for (let i = 0, at = 0; i < 4; i++) {
+    // Four different people with four different stories.
+    for (at = rng.int(0, DIRECTOR_POOL.length - 1); st.directors.some((d) => d.note === DIRECTOR_POOL[at]![1]); at = (at + 1) % DIRECTOR_POOL.length);
+    const [leaning, note] = DIRECTOR_POOL[at]!;
+    st.directors.push({ id: `${id}:d${i}`, name: nameFor(`${s.seed}:${id}:${i}`, hqCity(s), [], { away: 0.8, apart: st.directors.map((d) => d.name) }), leaning, note });
+  }
   // The founder backs management, not you.
   st.directors[0]!.leaning = "numbers";
   st.lastQuarter = meters(st);
@@ -465,10 +472,15 @@ const held = (s: GameState, st: Startup) => (st.shareholders[s.holdingId] ?? 0) 
 /** Yours or your fund's: such a startup lives on when its round is over. */
 const kept = (s: GameState, st: Startup) => held(s, st) || fundSharesIn(s, st.shareholders) > 0;
 
+/** Where the interest in a sector goes: money is loose in good times and when loans are cheap, clean energy is wanted when oil is dear, and nobody wants AI after a bubble. */
+export function heatGoal(s: GameState, k: StartupSector): number {
+  const loans = s.economy ? s.economy.rates.USD - NEUTRAL_RATE.USD : 0, c = s.crises?.now?.kind;
+  return clamp(0.48 + 0.1 * worldGap(s) - 3 * loans + (k === "climate" ? 0.14 * (oilLately(s) - 1) : k === "logistics" ? -0.08 * (oilLately(s) - 1) : 0) + (c === "ai" && k === "ai" ? -0.3 : c === "home" && k === "health" ? 0.22 : c === "banks" && k === "fintech" ? -0.2 : 0), 0.15, 0.85);
+}
 export function runStartups(s: GameState, say: Say): void {
   if (!s.hub) return;
   const hr = Rng.fromSeed(s.seed, `hub:${s.week}`);
-  for (const k of SECTOR_IDS) s.hub.heat[k] = clamp(s.hub.heat[k] + hr.normal(0, 0.03) + (0.5 - s.hub.heat[k]) * 0.02, 0.1, 0.9);
+  for (const k of SECTOR_IDS) s.hub.heat[k] = clamp(s.hub.heat[k] + hr.normal(0, 0.03) + (heatGoal(s, k) - s.hub.heat[k]) * 0.02, 0.1, 0.9);
 
   for (const st of Object.values(s.startups)) {
     if (st.status !== "active") continue;
@@ -594,6 +606,48 @@ export const STARTUP_DECISIONS: Record<string, StartupDef> = {
     question: (st) => `Should ${st.name} sign with a big partner?`,
     options: [["Sign the big partner", "Traction up; the product team gets distracted.", ["growth"], { traction: 10, product: -4 }], ["A small pilot", "A careful test.", ["growth", "cash"], { traction: 4 }], ["No", "Stay independent.", ["cash"], {}]],
     pick: (st) => (st.traction < 50 ? 1 : 2),
+  },
+  copycat: {
+    title: "A big one copies you", meter: "market", facts: ["market", "product", "traction"],
+    blocked: (_s, st) => (st.product < 40 ? "Product must reach 40." : null), weight: () => 0.7,
+    question: (st) => `A very large company now makes the same as ${st.name}, for free. What now?`,
+    options: [["Be better, faster", "Product up a lot; it costs money.", ["growth"], { product: 11, burn: 0.14, market: -4 }], ["Look for people they forget", "A small market, but it is yours.", ["growth", "cash"], { market: -8, traction: 9 }], ["Say thank you for the attention", "Some customers go and look.", ["cash"], { traction: -7 }]],
+    pick: (st) => (runwayWeeks(st) > 35 ? 0 : 1),
+  },
+  loud_film: {
+    title: "A film everybody sees", meter: "traction", facts: ["traction", "runway"],
+    blocked: () => null, weight: (_s, st) => (st.traction < 45 ? 1 : 0.4),
+    question: (st) => `Somebody wants to film the founder of ${st.name} with a llama. Yes?`,
+    options: [["With the llama", "Everybody sees it; not everybody knows what it is about.", ["growth"], { traction: 11, product: -3, burn: 0.05 }], ["Without the llama", "A nice film.", ["growth", "cash"], { traction: 3 }], ["No film", "The llama is free on Friday anyway.", ["cash"], {}]],
+    pick: () => 1,
+  },
+  garage: {
+    title: "Out of the garage", meter: "team", facts: ["team", "runway"],
+    blocked: () => null, weight: (_s, st) => (st.team < 55 ? 0.9 : 0.3),
+    question: (st) => `Eleven people share four chairs at ${st.name}. A real office?`,
+    options: [["With a view", "Better people come; the rent comes too.", ["people"], { team: 10, burn: 0.13 }], ["Above a bakery", "Small, warm, and it smells good.", ["people", "cash"], { team: 5, burn: 0.04 }], ["Buy seven chairs", "It is a start.", ["cash"], { team: 1 }]],
+    pick: () => 1,
+  },
+  free: {
+    title: "Give it away", meter: "traction", facts: ["traction", "product", "runway"],
+    blocked: (_s, st) => (st.traction < 20 ? "Traction must reach 20." : null), weight: () => 0.6,
+    question: (st) => `Should ${st.name} be free for people who only use it a little?`,
+    options: [["Free for everybody small", "A lot more people, and less money for a while.", ["growth"], { traction: 14, price: -0.12, market: 3 }], ["Free for a month", "Then most of them stay.", ["growth", "cash"], { traction: 5 }], ["Nothing is free", "Nothing changes.", ["cash", "payout"], {}]],
+    pick: (st) => (runwayWeeks(st) > 45 ? 0 : 1),
+  },
+  slow_down: {
+    title: "Everything breaks", meter: "product", facts: ["product", "team", "traction"],
+    blocked: (_s, st) => (st.traction < 35 ? "Not enough customers to break it." : null), weight: (_s, st) => (st.product < 55 ? 1 : 0.4),
+    question: (st) => `${st.name} grew so fast that it falls over twice a day. What now?`,
+    options: [["Stop for a quarter, and repair", "Product up a lot; nothing new for a while.", ["people"], { product: 14, traction: -5 }], ["Repair at night", "A better product, and tired people.", ["growth"], { product: 7, team: -6 }], ["Switch it off and on again", "It works, until Tuesday.", ["cash"], { product: -5 }]],
+    pick: (st) => (st.product < 45 ? 0 : 1),
+  },
+  rich_uncle: {
+    title: "Money with a string on it", meter: "runway", facts: ["runway", "team"],
+    blocked: (_s, st) => (runwayWeeks(st) > 60 ? "Not needed: cash lasts." : null), weight: (_s, st) => (runwayWeeks(st) < 25 ? 1.3 : 0.4),
+    question: (st) => `A rich uncle wants to put money in ${st.name}, and a desk for himself. Yes?`,
+    options: [["The money and the desk", "26 weeks of cash for 4%; he has ideas, every day.", ["cash"], { cashWeeks: 26, dilute: 0.04, team: -7 }], ["The money, no desk", "12 weeks of cash for 3%.", ["cash", "people"], { cashWeeks: 12, dilute: 0.03 }], ["Lunch", "He pays.", ["people"], {}]],
+    pick: (st) => (runwayWeeks(st) < 15 ? 0 : runwayWeeks(st) < 35 ? 1 : 2),
   },
   price: {
     title: "Price", meter: "product", facts: ["product", "traction", "runway"],

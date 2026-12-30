@@ -71,7 +71,7 @@ export const railWeek = (open: readonly string[]): number => railPairs(open).red
 export const FARES: Record<Fare, { label: string; week: number; guests: number; text: string }> = {
   low: { label: "Cheap", week: 0.72, guests: 0.045, text: "Full trains, and full terraces where they stop" },
   normal: { label: "Normal", week: 1, guests: 0.028, text: "Less than a plane, and faster than a car" },
-  high: { label: "Dear", week: 1.1, guests: 0.012, text: "White tablecloths. Families take the car" },
+  high: { label: "Dear", week: 1.08, guests: 0.012, text: "White tablecloths. Families take the car" },
 };
 
 export const ISLE_STYLES: Record<IsleStyle, { label: string; icon: string; text: string; week: number; /** A part of the price that comes back at once, when people buy. */ sold: number; swing: number; guests: number }> = {

@@ -1,9 +1,10 @@
+import { feel } from "./links";
 import { friendsHelp } from "./politics";
 import type { Cents } from "./money";
 import { Rng } from "./rng";
 import { expense, post } from "./ledger";
 import { payTaxNow } from "./finance";
-import { CHIPS_PER_MW, CITY_POWER, PLANTS, PLANT_IDS, POWER_USUAL, oilPrice, type PlantId } from "./energydata";
+import { CHIPS_PER_MW, CITY_POWER, PLANTS, PLANT_IDS, POWER_USUAL, USUAL_OIL, oilPrice, type PlantId } from "./energydata";
 import { energyStory, type EnergyState, type Pnl } from "./energy";
 import { clamp, fmtM } from "./sisters";
 import { CITIES } from "./data/cities";
@@ -29,6 +30,7 @@ export const runs = (s: GameState, p: Plant): boolean => p.ready <= s.week;
 export const plantRoom = (a: EnergyState, city: CityId, kind: PlantId): number => CITY_POWER[city].fit[kind] - plantsIn(a, city, kind).length;
 export const plantCost = (city: CityId, kind: PlantId): Cents => Math.round((PLANTS[kind].mw * PLANTS[kind].price * (0.7 + 0.3 * CITIES[city].constructionIndex)) / 1e7) * 1e9;
 /** Dollars for a megawatt hour: dear power follows dear oil a little. */
+const USUAL = { oil: { price: USUAL_OIL, past: [] } };
 export const powerPrice = (s: Pick<GameState, "oil">, city: CityId): number => POWER_USUAL * CITY_POWER[city].price * (0.75 + 0.25 * oilPrice(s));
 /** Megawatts it makes on average, day and night. */
 export const plantPower = (city: CityId, kind: PlantId, mw = PLANTS[kind].mw): number => mw * CITY_POWER[city][kind];
@@ -116,6 +118,7 @@ export function runPlants(s: GameState, a: EnergyState, e: Entity, pnl: Pnl, say
     const x = p.shut !== undefined ? 0 : p.kind === "sun" ? (1 + 0.38 * summer) * clamp(rng.normal(1, 0.1), 0.6, 1.3) : p.kind === "wind" ? (1 - 0.2 * summer) * clamp(rng.normal(1, 0.2), 0.3, 1.6) : clamp(rng.normal(1, 0.01), 0.95, 1.03);
     const w = plantWeek(s, p.city, p.kind, x * winter, p.paid), wear = Math.min(w.wear, p.paid - p.worn);
     if (w.sales) post(e, [["cash", w.sales], ["revenue", -w.sales]], pnl);
+    feel(s, "oil", "energy", w.sales * (1 - powerPrice(USUAL, p.city) / powerPrice(s, p.city)));
     expense(e, "maintenance", w.run, pnl);
     if (wear > 0) { post(e, [["depreciation", wear], ["accum_depreciation", -wear]], pnl); p.worn += wear; }
     p.last = { sales: w.sales, profit: w.sales - w.run - wear }; p.total = (p.total ?? 0) + w.sales - w.run; sales += w.sales; profit += w.sales - w.run - wear;

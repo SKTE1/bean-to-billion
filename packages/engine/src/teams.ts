@@ -1,3 +1,4 @@
+import { personName } from "./data/names";
 import { CITIES } from "./data/cities";
 import type { FeatureCtx, Say } from "./features";
 import { hotels } from "./hotel";
@@ -50,8 +51,6 @@ export const MARKETING_GUESTS = 0.07, ROSTER_SAVING = 0.09;
 export const TEAM_SEVERANCE_WEEKS = 2;
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
-const FIRST = ["Alma", "Ben", "Carla", "Dario", "Elif", "Felix", "Greta", "Hugo", "Ines", "Jonas", "Keiko", "Luca", "Maya", "Noor", "Omar", "Petra", "Rafael", "Sofia", "Tariq", "Vera"];
-const LAST = ["Almeida", "Bauer", "Castro", "Dupont", "Engel", "Fischer", "Greco", "Haddad", "Ito", "Janssen", "Keller", "Lopes", "Marin", "Novak", "Okafor", "Palmer", "Reyes", "Sato", "Turner", "Vidal"];
 
 // ───────────────────────── Readings ─────────────────────────
 
@@ -140,7 +139,7 @@ export function teamNote(s: GameState, dept: Department, city: CityId): string {
 
 export function newTeam(s: GameState, dept: Department, city: CityId, size = 1): OfficeTeam {
   const rng = Rng.fromSeed(s.seed, `team:${city}:${dept}`);
-  return { lead: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, size, pay: 1, skill: 0.5, mood: 0.62, away: 0, byHand: false };
+  return { lead: personName(rng, city), size, pay: 1, skill: 0.5, mood: 0.62, away: 0, byHand: false };
 }
 
 export function applyTeam(s: GameState, d: TeamDecision, say: Say): string | null {

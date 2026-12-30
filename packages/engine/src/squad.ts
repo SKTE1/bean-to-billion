@@ -1,3 +1,4 @@
+import { personName } from "./data/names";
 import { LEAGUES, type SportId } from "./data/clubs";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -76,18 +77,17 @@ export function teamLevel(s: Pick<GameState, "week">, c: Pick<Club, "squad" | "s
 /** The shape that fits these players best. */
 export const bestShape = (s: Pick<GameState, "week">, c: Pick<Club, "squad" | "sport">): Shape => (Object.keys(SHAPES) as Shape[]).map((shape) => ({ shape, x: teamLevel(s, { ...c, shape }) })).reduce((a, b) => (b.x > a.x + 0.05 ? b : a)).shape;
 
-const FIRST = ["Tiago", "Ruben", "Mateo", "Iker", "Jonas", "Lucas", "Moussa", "Karim", "Theo", "Callum", "Declan", "Marcus", "Darius", "Trey", "Kenji", "Haruto", "Sota", "Omar", "Yusuf", "Lachlan", "Cooper", "Milan", "Emil", "Nico", "Andre", "Leon", "Rafa", "Hugo", "Sven", "Ivan", "Amadou", "Diego", "Paulo", "Niels", "Jordan", "Eli"];
-const LAST = ["Vidal", "Sorrento", "Okafor", "Lindqvist", "Marchetti", "Duarte", "Verhaegen", "Castro", "Mbaye", "Whitlock", "Rhodes", "Carver", "Hollis", "Tanabe", "Morishita", "Haddad", "Farouk", "Brennan", "Kowalski", "Petrov", "Navarro", "Lemaire", "Osei", "Bergman", "Silva", "Novak", "Almeida", "Janssens", "Keita", "Romero", "Dubois", "Hartley", "Ferrante", "Aydin", "Sakura", "Pereira", "Nilsen", "Diallo"];
-export const newName = (rng: Rng, taken: Set<string>): string => { let n = ""; for (let i = 0; i < 20; i++) { n = `${rng.pick(FIRST)} ${rng.pick(LAST)}`; if (!taken.has(n)) break; } taken.add(n); return n; };
+/** Half of a team was born in the country of the club; in America and Japan more. */
+const newName = (rng: Rng, c: Pick<Club, "city">, taken: Set<string>): string => { const n = personName(rng, c.city, taken, { men: true, away: c.city === "new_york" || c.city === "los_angeles" || c.city === "osaka" ? 0.3 : 0.5 }); taken.add(n); return n; };
 const round1 = (x: number) => Math.round(x * 10) / 10;
 export const makePlayer = (c: Pick<Club, "league" | "sport" | "size">, id: string, name: string, ln: number, age: number, lvl: number, pot: number, since: number): Player => ({ id, name, line: ln, age, lvl: round1(lvl), pot: round1(Math.max(pot, lvl)), wage: wageOf(c, lvl), paid: 0, since });
 
 /** The squad a club of this strength has: a first team, a bench a little less good, some young and some old. */
-export function makeSquad(s: Pick<GameState, "seed" | "week">, c: Pick<Club, "id" | "sport" | "league" | "shape" | "size">, lvl: number, tag = "squad"): Player[] {
+export function makeSquad(s: Pick<GameState, "seed" | "week">, c: Pick<Club, "id" | "city" | "sport" | "league" | "shape" | "size">, lvl: number, tag = "squad"): Player[] {
   const rng = Rng.fromSeed(s.seed, `${tag}:${c.id}:${s.week}`), names = new Set<string>(), out: Player[] = [], need = needs(c);
   LINES[c.sport].forEach((l, i) => { for (let k = 0; k < l.squad; k++) {
     const first = k < need[i]!, age = first ? rng.int(21, 31) : rng.chance(0.55) ? rng.int(18, 22) : rng.int(24, 33), at = lvl + (first ? rng.range(-3.5, 3.5) : -BENCH + rng.range(-2.5, 2));
-    out.push(makePlayer(c, `${c.id}-s${s.week}-${i}${k}`, newName(rng, names), i, age, at, at + (age <= 20 ? rng.range(4, 14) : age <= 23 ? rng.range(1, 8) : 0), s.week - SETTLE));
+    out.push(makePlayer(c, `${c.id}-s${s.week}-${i}${k}`, newName(rng, c, names), i, age, at, at + (age <= 20 ? rng.range(4, 14) : age <= 23 ? rng.range(1, 8) : 0), s.week - SETTLE));
   } });
   // The first team is as good as asked for.
   const off = lvl - teamLevel(s, { ...c, squad: out });
@@ -108,7 +108,7 @@ export const MARKET_WEEKS = 4;
 export function market(s: GameState, c: Club, teamsIn: number): Target[] {
   const round = Math.floor(s.week / MARKET_WEEKS), rng = Rng.fromSeed(s.seed, `market:${c.id}:${round}`), names = new Set((c.squad ?? []).map((p) => p.name)), pull = clubPull(c, teamsIn), out: Target[] = [];
   LINES[c.sport].forEach((_, i) => ([["talent", 17, 20], ["prime", 22, 27], ["star", 23, 29], ["old", 29, 32]] as const).forEach(([kind, a, b], k) => {
-    const skip = rng.next() < (kind === "old" ? 0.55 : kind === "star" ? 0.3 : 0.15), age = rng.int(a, b), lvl = clamp(pull + (kind === "talent" ? rng.range(-13, -5) : kind === "prime" ? rng.range(-3, 3) : kind === "star" ? rng.range(2, 11) : rng.range(-1, 5)), 40, 90), pot = kind === "talent" ? lvl + rng.range(6, 20) : lvl + (age <= 23 ? rng.range(1, 6) : 0), name = newName(rng, names), extra = rng.range(1.02, 1.18);
+    const skip = rng.next() < (kind === "old" ? 0.55 : kind === "star" ? 0.3 : 0.15), age = rng.int(a, b), lvl = clamp(pull + (kind === "talent" ? rng.range(-13, -5) : kind === "prime" ? rng.range(-3, 3) : kind === "star" ? rng.range(2, 11) : rng.range(-1, 5)), 40, 90), pot = kind === "talent" ? lvl + rng.range(6, 20) : lvl + (age <= 23 ? rng.range(1, 6) : 0), name = newName(rng, c, names), extra = rng.range(1.02, 1.18);
     if (skip) return;
     const p = makePlayer(c, `${c.id}-${round}-${i}${k}`, name, i, age, lvl, Math.min(pot, 92), s.week);
     if ((c.squad ?? []).some((q) => q.id === p.id) || (c.spent ?? []).some((q) => q.star === p.id)) return;
@@ -138,7 +138,7 @@ export function nextYear(s: GameState, c: Club): { stopped: Player[]; came: Play
   const names = new Set(c.squad.map((p) => p.name)), L = LINES[c.sport], count = c.academy >= 2 ? 3 : c.academy === 1 ? 2 : 1;
   for (let i = 0; i < count; i++) {
     const short = L.map((l, k) => c.squad!.filter((p) => p.line === k).length / l.squad), ln = short.indexOf(Math.min(...short)), lvl = NORMAL - 12 + 2 * c.academy + rng.range(-2, 4);
-    const p = { ...makePlayer(c, `${c.id}-a${s.week}-${i}`, newName(rng, names), ln, rng.int(17, 19), lvl, lvl + rng.range(4, 11) + 2.5 * c.academy, s.week), own: true };
+    const p = { ...makePlayer(c, `${c.id}-a${s.week}-${i}`, newName(rng, c, names), ln, rng.int(17, 19), lvl, lvl + rng.range(4, 11) + 2.5 * c.academy, s.week), own: true };
     c.squad.push(p); came.push(p);
   }
   return { stopped, came };

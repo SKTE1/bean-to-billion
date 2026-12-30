@@ -1,3 +1,4 @@
+import { personName } from "./data/names";
 import { cents, mulRate, type Cents } from "./money";
 import type { Rng } from "./rng";
 import { CITIES } from "./data/cities";
@@ -23,15 +24,13 @@ export function defaultTemplate(): ChainTemplate {
   };
 }
 
-const FIRST = ["Alex", "Sofia", "Marco", "Léa", "Jonas", "Aiko", "Priya", "Tomás", "Nadia", "Oliver", "Yara", "Felix", "Inés", "Ravi", "Hugo", "Mei"];
-const LAST = ["Moreau", "Santos", "Becker", "Ito", "Khan", "Novak", "Rossi", "Clarke", "Haddad", "Fernández", "Lindqvist", "Okafor"];
 
 export function makeManagerCandidate(state: GameState, city: CityId, rng: Rng): ManagerCandidate {
   const skill = Math.min(0.95, Math.max(0.2, rng.normal(0.55, 0.15)));
   const c: ManagerCandidate = {
     id: `mgr${state.nextId++}`,
     city,
-    name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`,
+    name: personName(rng, city, [], { apart: state.managerCandidates.filter((c) => c.city === city).map((c) => c.name) }),
     skill: Math.round(skill * 100) / 100,
     // A shift manager earns a bit more than a barista and works the bar most of the week.
     wageAsk: Math.round((1.0 + skill * 0.3 + rng.range(-0.04, 0.06)) * 100) / 100,

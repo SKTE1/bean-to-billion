@@ -11,7 +11,7 @@ import type { Say } from "./features";
 import type { GameState } from "./types";
 
 /** What people in a capital ask from somebody with a lot of money. A yes wins seats, a no costs some. */
-export type StateAskId = "shop" | "bridge" | "school" | "factory" | "photo" | "summit" | "flood" | "roof" | "nephew" | "key" | "tax" | "statue" | "chair" | "robots" | "stamp" | "pandas" | "weather" | "train" | "power" | "museum";
+export type StateAskId = "shop" | "bridge" | "school" | "factory" | "photo" | "summit" | "flood" | "roof" | "nephew" | "key" | "tax" | "statue" | "chair" | "robots" | "stamp" | "pandas" | "weather" | "train" | "power" | "museum" | "bees" | "hospital" | "song" | "wine" | "debate" | "clock" | "spy" | "island";
 export interface StateAsk { id: StateAskId; bloc: BlocId; week: number; until: number }
 const WEEKS = 4;
 
@@ -28,6 +28,37 @@ const no = (h: Here, label: string, sub: string, n: number) => ({ label, sub: n 
 const ASKS: Record<StateAskId, { fits?: (s: GameState, b: BlocId) => boolean; show: (h: Here) => Dilemma }> = {
   shop: { show: (h) => ({ icon: "cart", title: "The last shop of the village", quiet: 1, text: "800 people, one shop, and it closes on Friday. The minister grew up there. His mother still lives there, and she calls him every day.", options: [
     give(h, "Open one for them", "It will never earn a cent", 0.8, 4), give(h, "A van, twice a week", "With bread, milk and gossip", 0.2, 2), no(h, "Wish them luck", "His mother heard it", 2),
+  ] }) },
+  bees: { show: (h) => ({ icon: "leaf", title: "The last beekeeper", quiet: 1, text: "She is 71, she has 200 hives, and she speaks to the minister like a mother. If she stops, there will be no apples.", options: [
+    give(h, "Hives on all your roofs", "With somebody who looks after them", 0.7, 4), give(h, "Buy her honey, all of it", "", 0.15, 1), no(h, "You like pears", "She remembers your face", 2),
+  ] }) },
+  hospital: { show: (h) => ({ icon: "heart", title: "One bed for nine hundred people", quiet: 1, text: "It is a good bed. The doctor drives two hours to it, and the road is bad too.", options: [
+    give(h, "Build a hospital", "With a road to it", 6, 10, () => h.say("🏥 The first baby born there has your first name. The second one too.", "good", politicsStory(h.s, "A hospital, and a road to it", `${mainCo(h.s).name} builds what three governments promised. The doctor drives eleven minutes now.`, 83))),
+    give(h, "A bus with a doctor in it", "It stops in every village on Tuesday", 1, 4), no(h, "Send plasters", "With little dogs on them", 3),
+  ] }) },
+  song: { show: (h) => ({ icon: "mic", title: "A song about you", quiet: 1, text: "It is number one, and it is not a kind song. The chorus is mostly your name. Even the president hums it.", options: [
+    { label: "Sing along, on television", sub: `Half a chance: ${plus(5)}, or ${minus(3)}`, run: () => { if (h.rng.chance(0.5)) { win(h.B, 5); h.say("🎤 You knew all of the words. The singer asks you for a duet.", "good"); } else { lose(h.B, 3); h.say("🎤 You sang it a bit too high. There is a new song now.", "bad"); } } },
+    { label: "Do nothing", sub: "It is gone by summer. 1 seat turns against you", run: () => lose(h.B, 1) },
+    no(h, "Buy the record company", "Everybody buys the record first", 4),
+  ] }) },
+  wine: { show: (h) => ({ icon: "wine", title: "Nobody drinks their wine any more", quiet: 1, text: "Six thousand farmers, one very large lake of wine, and an election in spring. They have tractors, and they know where the capital is.", options: [
+    give(h, "Pour it in all your restaurants", "It is better than it sounds", 1.4, 5), give(h, "Buy half of the lake", "", 0.6, 2), no(h, "Drink water", "The tractors stand in front of your office", 3),
+  ] }) },
+  debate: { fits: (s) => !!s.storeGroup || !!s.dining, show: (h) => ({ icon: "vote", title: "How much is a loaf of bread?", quiet: 1, text: "They ask it to every candidate on television, and all of them are wrong. They call you just before the show. You are the one who sells it.", options: [
+    { label: "Tell all of them", sub: plus(2), run: () => win(h.B, 2) },
+    { label: "Tell only the one who will win", sub: `3 in 5 that you guess right: ${plus(6)}. Otherwise ${minus(5)}`, run: () => { if (h.rng.chance(0.6)) { win(h.B, 6); h.say("🍞 \"Two dollars forty,\" and the room goes wild.", "good"); } else { lose(h.B, 5); h.say("🍞 The other one won, and knows now who called whom.", "bad"); } } },
+    { label: "You don't know either", sub: "1 seat turns against you", run: () => lose(h.B, 1) },
+  ] }) },
+  clock: { show: (h) => ({ icon: "clock", title: "The clock of the parliament stands still", quiet: 1, text: "Since Tuesday it is ten to four, all day. The debates take much longer now, and nobody dares to say why.", options: [
+    give(h, "Have it repaired", "A man of 80 climbs up, with a sandwich", 0.25, 2), give(h, "Give them a new one", "With your name, very small, on the long hand", 0.9, 4, () => { if (h.rng.chance(0.25)) { lose(h.B, 3); h.say("🕰️ The long hand points at your name at half past six. Somebody measured the letters.", "bad"); } }), no(h, "Ten to four is a good time", "", 1),
+  ] }) },
+  spy: { fits: (s) => !!s.air?.routes.length || !!s.ai, show: (h) => ({ icon: "eye", title: "A man in your canteen writes everything down", quiet: 1, text: "He has been there for six weeks, and he always takes the soup. He is from the ministry. He thinks that nobody noticed.", options: [
+    { label: "Give him a desk", sub: `He blushes. ${plus(3)}`, run: () => { win(h.B, 3); h.say("🕵️ He has a desk, a plant and a badge now. His reports are very friendly.", "good"); } },
+    { label: "Let him have his soup", sub: `1 in 3 that he heard something: ${minus(4)}`, run: () => { if (h.rng.chance(1 / 3)) { lose(h.B, 4); h.say("🕵️ He heard the joke about the minister.", "bad"); } } },
+    { label: "Tell the newspapers", sub: `Half a chance: ${plus(5)}, or ${minus(5)}`, run: () => { if (h.rng.chance(0.5)) { win(h.B, 5); h.say("🕵️ The whole country laughs, and the minister has to laugh too.", "good", politicsStory(h.s, "He always took the soup", "For six weeks a man from the ministry wrote down what people said in a canteen. Most of it is about the soup.", 80)); } else { lose(h.B, 5); h.say("🕵️ He was there about the salt in the soup. It is a very serious ministry.", "bad"); } } },
+  ] }) },
+  island: { show: (h) => ({ icon: "island", title: "An island for sale", quiet: 2, text: "It belongs to the state, it has two goats on it, and nobody may know that they need the money. You may keep the goats.", options: [
+    give(h, "Buy it, and say nothing", "It costs more than it is worth", 2.2, 6), give(h, "Buy it, and make it a park", "Everybody may walk there. The goats too", 3, 8), { label: "No, thank you", sub: "Nothing changes", run: () => undefined },
   ] }) },
   bridge: { show: (h) => ({ icon: "map", title: "Half a bridge", quiet: 1, text: "It starts on one side of the river, and stops in the middle. The money was gone. They would put your name on it.", options: [
     give(h, "Pay for the other half", "Your name in letters of two metres", 5, 8), give(h, "Pay for the lamps", "Then everybody sees where it stops", 0.8, 2), no(h, "A bridge is their job", "", 1),
@@ -125,3 +156,5 @@ export function runStateAsks(s: GameState, P: PoliticsState, say: Say, pnl: Pnl)
   P.ask = { id: x.id, bloc: x.b, week: s.week, until: s.week + WEEKS }; P.asked = [...P.asked, x.id].slice(-30);
 }
 
+/** Everything that can come up here, to check it. */
+export { ASKS as STATE_ASKS };

@@ -1,9 +1,12 @@
+import { hqCity } from "./office";
+import { known } from "./people";
+import { WORLD, personName } from "./data/names";
 import { Rng } from "./rng";
 import { cents, type Cents } from "./money";
 import { post } from "./ledger";
 import { trailing } from "./credit";
 import { debtOf, valuation } from "./ownership";
-import type { Entity, GameState } from "./types";
+import type { CityId, Entity, GameState } from "./types";
 
 /**
  * Companies next to the coffee company that you fill by taking over what others built: chains of stores and sports clubs.
@@ -64,15 +67,13 @@ export const stillYoung = (s: GameState, paid: Cents, since: number): Cents => M
 
 export interface Boss { id: string; name: string; skill: number; salaryWeek: Cents; since?: number }
 
-const FIRST = ["Agnes", "Baptiste", "Carla", "Dirk", "Elena", "Femke", "Gustav", "Helena", "Ibrahim", "Joana", "Karim", "Livia", "Marcus", "Nadia", "Oscar", "Paula", "Quentin", "Renata", "Simon", "Tessa", "Ulrik", "Vera", "Wim", "Yasmin"];
-const LAST = ["Aldana", "Beaumont", "Claes", "Dekker", "Estrada", "Fontaine", "Grimaldi", "Hayashi", "Ibsen", "Jacobs", "Keller", "Lombardi", "Moreau", "Nakata", "Oliveira", "Pettersson", "Quintero", "Rahman", "Sorensen", "Tavares", "Ueda", "Vermeer", "Winters", "Zieliński"];
 const NEW_EVERY = 6;
 
 /** Who would like the job right now. The more your company is worth, the better they are; others come by every few weeks. */
-export function bossChoices(s: GameState, job: string, pay: (skill: number) => number, not: readonly string[] = []): Boss[] {
-  const rng = Rng.fromSeed(s.seed, `boss:${job}:${Math.floor(s.week / NEW_EVERY)}`), worth = valuation(s).equity / 100, usual = clamp(0.55 + 0.13 * Math.log10(Math.max(1, worth / 25e6)), 0.5, 0.88);
+export function bossChoices(s: GameState, job: string, pay: (skill: number) => number, not: readonly string[] = [], /** Where they work; else at the head office. */ home?: CityId): Boss[] {
+  const rng = Rng.fromSeed(s.seed, `boss:${job}:${Math.floor(s.week / NEW_EVERY)}`), worth = valuation(s).equity / 100, usual = clamp(0.55 + 0.13 * Math.log10(Math.max(1, worth / 25e6)), 0.5, 0.88), others = known(s), list: string[] = [];
   return [-0.09, 0, 0.06].map((x, i) => {
     const skill = Math.round(clamp(usual + x + rng.range(-0.03, 0.03), 0.35, 0.97) * 100) / 100;
-    return { id: `${job}-${Math.floor(s.week / NEW_EVERY)}-${i}`, name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`, skill, salaryWeek: Math.round(cents(pay(skill)) / 100_00) * 100_00 };
+    return { id: `${job}-${Math.floor(s.week / NEW_EVERY)}-${i}`, name: (list[list.length] = personName(rng, home ?? hqCity(s), others, { ...WORLD, apart: list })), skill, salaryWeek: Math.round(cents(pay(skill)) / 100_00) * 100_00 };
   }).filter((b) => !not.includes(b.id));
 }

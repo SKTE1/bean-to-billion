@@ -1,3 +1,4 @@
+import { HAULED, oilyX } from "./links";
 import { Rng } from "./rng";
 import { researched } from "./research";
 import type { BeanTier, GameState } from "./types";
@@ -16,8 +17,9 @@ export function worldBeanMod(s: Pick<GameState, "modifiers">): number {
   return v;
 }
 
+/** Beans come by ship, and ships burn oil. */
 export const greenPrice = (s: GameState, tier: BeanTier) =>
-  GREEN_PRICE[tier] * (s.supply?.greenIndex ?? 1) * worldBeanMod(s) * (researched(s, "direct_trade") ? 0.92 : 1);
+  GREEN_PRICE[tier] * oilyX(s, HAULED.beans) * (s.supply?.greenIndex ?? 1) * worldBeanMod(s) * (researched(s, "direct_trade") ? 0.92 : 1);
 
 /** Slow random walk of the green coffee price around 1. */
 export function tickGreenMarket(s: GameState): void {

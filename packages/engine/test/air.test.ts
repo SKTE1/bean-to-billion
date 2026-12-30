@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, AIRLINES, AIRPORTS, USUAL_OIL, usualFuel, AIR_MIN_VALUE, AIR_WORKS, airHas, airMax, airWorks, PLANES, PLANE_IDS, airBosses, airGuests, airMoment, airUpstream, airValue, LEAST, airChoice, flyLess, waiting, worthLess, airportLast, airportWeek, airportYear, airportWorth, applyInstant, auctionOpen, bestPrice, fuelFix, fuelNow, groupMoney, isFlown, kmBetween, migrateState, morePlanes, newGame, newRouteAhead, nextBid, planePrice, planesOn, post, resolveWeek,
-  routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems, nameGoal, styleAhead, ticketNow, usualFare, type AirStyle,
+  faresX, routeAhead, routeBlocked, routeCost, routeIdea, routeIdeas, runAir, slotsFor, slotsUsed, worldRank, type CityId, type Decision, type GameState, airPlan, FULL, PLANE_PAYS, inboxItems, nameGoal, styleAhead, ticketNow, usualFare, type AirStyle,
 } from "../src/index";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -53,7 +53,7 @@ describe("an airline", () => {
     for (const p of [0.6, 0.8, 1, 1.3, 1.7]) expect(at(best).profit).toBeGreaterThanOrEqual(at(p).profit);
   });
   it("asks more for comfort and less for low fares, and moves every ticket when you change", () => {
-    const s = calm(flying()), dress = (style: AirStyle, name = 0.8): GameState => ({ ...s, air: { ...s.air!, style, name } }), r = s.air!.routes[0]!, usual = usualFare(kmBetween(r.a, r.b)), at = (style: AirStyle, price = 1, name?: number) => routeAhead(dress(style, name), r, { price });
+    const s = calm(flying()), dress = (style: AirStyle, name = 0.8): GameState => ({ ...s, air: { ...s.air!, style, name } }), r = s.air!.routes[0]!, usual = usualFare(kmBetween(r.a, r.b)) * faresX(s), at = (style: AirStyle, price = 1, name?: number) => routeAhead(dress(style, name), r, { price });
     expect(at("normal").fare).toBeCloseTo(usual); expect(at("budget").fare).toBeCloseTo(usual * 0.8); expect(at("luxury").fare).toBeCloseTo(usual * 1.6);
     expect(at("luxury").seats).toBeLessThan(at("normal").seats); expect(at("normal").seats).toBeLessThan(at("budget").seats);
     // A dear ticket scares fewer people away from comfort.
@@ -63,7 +63,7 @@ describe("an airline", () => {
     expect(top("luxury", 0.85)).toBeGreaterThan(top("normal", 0.85)); expect(top("luxury", 0.45)).toBeLessThan(top("normal", 0.45)); expect(top("luxury", 0.85, "london")).toBeLessThan(top("normal", 0.85, "london"));
     // Your own price is a part above or under the usual one, so it moves along.
     let t = ok(s, { type: "setRoute", routeId: r.id, price: 1.1 }); t = ok(t, { type: "setAir", style: "luxury" }); expect(t.air!.routes[0]).toMatchObject({ price: 1.1, mine: true });
-    t = only(t, 1); const now = ticketNow(t.air!)!; expect(now.others).toBeCloseTo(usual); expect(now.mine).toBeCloseTo(usual * 1.6 * 1.1); expect(ticketNow(started().air!)).toBeNull();
+    t = only(t, 1); const now = ticketNow(t)!; expect(now.others).toBeCloseTo(usual * (faresX(t) / faresX(s))); expect(now.mine).toBeCloseTo(usual * (faresX(t) / faresX(s)) * 1.6 * 1.1); expect(ticketNow(started())).toBeNull();
   });
   it("has a boss who sets all tickets at once for another kind of airline", () => {
     let s = calm(flying()); s = ok(s, { type: "hireAirBoss", bossId: airBosses(s)[0]!.id }); s.air!.routes[0]!.price = 0.6;
@@ -105,17 +105,17 @@ describe("an airline", () => {
     s = only(s, 12); expect(s.air!.routes[0]!.price).toBe(1.1); expect(s.air!.routes[0]!.war).toBeUndefined();
   });
   it("answers every question in every way with the books in balance", () => {
-    const kinds = ["union", "fault", "snow", "baby", "places", "film", "video", "trader", "night"] as const, s = calm(only(calm(flying(20_000_000_000_00)), 6)), r = s.air!.routes[0]!;
+    const kinds = ["union", "fault", "snow", "baby", "places", "film", "video", "trader", "night", "sings", "suitcases", "tray", "pink", "asleep", "dog", "shirt", "ash", "lives_here"] as const, s = calm(only(calm(flying(20_000_000_000_00)), 6)), r = s.air!.routes[0]!;
     s.air!.fuel = 1.3; s.air!.mood = 0.4; s.air!.free.madrid = 0;
-    const about: Record<string, string> = { union: "crew", fault: "merlin", snow: "madrid", baby: r.id, places: "madrid", film: "film", video: "video", trader: "fuel", night: "madrid" };
+    const about: Record<string, string> = { union: "crew", fault: "merlin", snow: "madrid", baby: r.id, places: "madrid", film: "film", video: "video", trader: "fuel", night: "madrid", sings: "sings", suitcases: "madrid", tray: "tray", pink: "pink", asleep: "asleep", dog: r.id, shirt: "shirt", ash: "ash", lives_here: "madrid" };
     let seen = 0;
     for (const kind of kinds) for (const pick of [0, 1, 2]) {
-      const t = structuredClone(s); if (kind === "night") t.air!.airports.madrid = { since: s.week, paid: 1, worn: 0, halls: 0, runways: 0, fee: "fair", history: [] };
+      const t = structuredClone(s); if (kind === "night" || kind === "lives_here") t.air!.airports.madrid = { since: s.week, paid: 1, worn: 0, halls: 0, runways: 0, fee: "fair", history: [] };
       if (kind === "video") t.air!.routes[0]!.last!.full = 0.95;
       t.air!.ask = { kind, week: t.week, until: t.week + 4, id: about[kind] }; if (!airMoment(t)) continue;
       const x = act(t, { type: "answerAir", pick }); expect(sum(x.state), `${kind} ${pick}`).toBe(0); expect(x.state.air!.ask, `${kind} ${pick}`).toBeUndefined(); seen++;
     }
-    expect(seen).toBeGreaterThanOrEqual(21);
+    expect(seen).toBeGreaterThanOrEqual(42);
   });
   it("adds, parks and sells planes, and gives rented ones back", () => {
     let s = started(); s.air!.free.new_york = 200; s = ok(s, route); const id = s.air!.routes[0]!.id;

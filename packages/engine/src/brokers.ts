@@ -1,3 +1,4 @@
+import { loanX } from "./links";
 import { calm, cheap } from "./crisisdata";
 import { contestBlocked } from "./contest";
 import { Rng } from "./rng";
@@ -91,7 +92,7 @@ export function makeHotelListing(s: GameState, city: CityId, rng: Rng, level = 0
     landM2, stars, floors, rooms: c.rooms, suitePct, facilities, rating: Math.round(clamp(rng.normal(3.9, 0.3), 3.2, 4.6) * 10) / 10, awareness: Math.round(rng.range(0.5, 0.8) * 100) / 100, age: rng.int(4, 45), price: c.total, weeksLeft: rng.int(5, 10),
   };
   // Buyers pay for what it earns; never more than a good third above a new one, as this one is open tomorrow.
-  l.price = Math.round((clamp(yearOf(calm(s), asHotel(l)).gopYear * rng.range(6, 7.4), c.total * 0.35, c.total * 1.35) * cheap(s, "hotels")) / 1e7) * 1e7;
+  l.price = Math.round((clamp(yearOf(calm(s), asHotel(l)).gopYear * rng.range(6, 7.4), c.total * 0.35, c.total * 1.35) * cheap(s, "hotels") * loanX(s, city)) / 1e7) * 1e7;
   return l;
 }
 

@@ -1,3 +1,4 @@
+import { feel, flyersX, powerBill } from "./links";
 import { hard } from "./crisisdata";
 import { AIRFIELDS } from "@b2b/plan";
 import type { Cents } from "./money";
@@ -19,7 +20,7 @@ import type { Account, CityId, Entity, GameState } from "./types";
  */
 export type AirportFee = "low" | "fair" | "high";
 export const AIRPORT_FEES: Record<AirportFee, { label: string; x: number; crowd: number; text: string }> = {
-  low: { label: "Low", x: 0.82, crowd: 1.07, text: "More airlines come" }, fair: { label: "Normal", x: 1, crowd: 1, text: "As everywhere" }, high: { label: "High", x: 1.24, crowd: 0.86, text: "Airlines move elsewhere" },
+  low: { label: "Low", x: 0.84, crowd: 1.2, text: "Fills empty halls" }, fair: { label: "Normal", x: 1, crowd: 1, text: "As everywhere" }, high: { label: "High", x: 1.2, crowd: 0.74, text: "Airlines move elsewhere" },
 };
 export interface Airport { since: number; paid: Cents; worn: Cents; /** All halls and runways that stand there. */ halls: number; runways: number; fee: AirportFee; /** A tall new tower. */ tower?: true; /** Your own cafés and stores in the hall. */ shops?: true; /** A train to the city. */ train?: true; works?: { what: AirWork; weeksLeft: number }; history: { week: number; pax: number; profit: Cents }[] }
 export interface Bidder { name: string; /** One of your rivals. */ mogul?: string; /** Nobody knows this but them. */ limit: Cents; out?: true }
@@ -66,7 +67,7 @@ export const airHas = (p: Airport, k: AirWork): number => (k === "hall" ? p.hall
 export function airportYear(s: GameState, city: CityId, t: Partial<Built> = {}, /** The week as it really is: bad times in the world count. */ now = false) {
   const base = AIRPORTS[city].pax, b = { ...builtNow(s.air?.airports[city] ?? firstDay(city)), ...t }, F = AIRFIELDS[city].start, more = b.halls - F.halls, strips = b.runways - F.strips, first = { tower: !!F.tower, train: !!F.train }, rich = AIRPORTS[city].rich, H = step(city, "hall"), R = step(city, "runway"), fee = AIRPORT_FEES[b.fee];
   const years = Math.min(40, Math.max(0, (s.week - (s.air?.founded ?? s.week)) / 52)), eco = (plainDemand(s, city, "tourists") + plainDemand(s, city, "office")) / 2;
-  const want = base * 1.24 * (1 + 0.02 * years) * eco * (now ? hard(s, "air") : 1) * fee.crowd * (1 + 0.03 * more) * (b.train && !first.train ? 1.12 : 1);
+  const want = base * 1.24 * (1 + 0.02 * years) * eco * (now ? hard(s, "air") * flyersX(s) : 1) * fee.crowd * (1 + 0.03 * more) * (b.train && !first.train ? 1.12 : 1);
   const halls = base * (1.13 + H * more), runways = base * (1.2 + R * strips) * (b.tower && !first.tower ? 1.13 : 1), room = Math.min(halls, runways), pax = (want ** -QUEUE + halls ** -QUEUE + runways ** -QUEUE) ** (-1 / QUEUE);
   const sales = rich * pax * (15 * fee.x + 9 + (b.shops ? 2.2 : 0)), costs = base * (9.4 * (0.5 + 0.5 * rich) + 1.8 * H * more + 1.25 * R * strips + (b.tower && !first.tower ? 0.1 : 0) + (b.train && !first.train ? 0.2 : 0)) + pax * 2.3;
   return { pax, want, halls, runways, room, sales, costs, profit: sales - costs };
@@ -191,9 +192,10 @@ export function runAirports(s: GameState, a: AirState, e: Entity, pnl: Partial<R
     const y = airportYear(s, city, {}, true), rng = Rng.fromSeed(s.seed, `airport:${city}:${s.week}`), x = 1 + 0.14 * Math.cos((((s.week % 52) - 29) / 52) * 2 * Math.PI) + rng.normal(0, 0.02), week = (v: number) => Math.round(money(v * 1e6) / 52);
     const got = week(y.sales * x), cost = week(y.costs), wear = Math.min(p.paid - p.worn, Math.round(p.paid / (LAST * 52)));
     post(e, [["cash", got], ["other_income", -got]], pnl);
-    const wages = Math.round(cost * 0.42), power = Math.round(cost * 0.36); expense(e, "wages", wages, pnl); expense(e, "utilities", power, pnl); expense(e, "maintenance", cost - wages - power, pnl);
+    const wages = Math.round(cost * 0.42), light = Math.round(cost * 0.36), power = powerBill(s, "airports", city, light), full = airportYear({ ...s, oil: undefined }, city, {}, true); feel(s, "oil", "airports", got - week(full.sales * x) - (cost - week(full.costs)));
+    expense(e, "wages", wages, pnl); expense(e, "utilities", power, pnl); expense(e, "maintenance", cost - wages - light, pnl);
     if (wear > 0) { post(e, [["depreciation", wear], ["accum_depreciation", -wear]], pnl); p.worn += wear; }
-    p.history = [...p.history, { week: s.week, pax: Math.round((y.pax * x * 1e6) / 52), profit: got - cost }].slice(-104); sales += got; profit += got - cost;
+    p.history = [...p.history, { week: s.week, pax: Math.round((y.pax * x * 1e6) / 52), profit: got - cost - power + light }].slice(-104); sales += got; profit += got - cost - power + light;
   }
   if (a.auction && s.week >= a.auction.until) sold(s, a, say, a.auction.log.length > 0);
   else if (!a.auction && s.week >= a.nextSale) announce(s, a, say);

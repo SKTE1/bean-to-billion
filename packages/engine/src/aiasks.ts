@@ -6,14 +6,14 @@ import type { Cents } from "./money";
 import { Rng } from "./rng";
 import { clamp, fmtM } from "./sisters";
 import { groupMoney } from "./groupCash";
-import type { Dilemma } from "./moments";
+import { notLately, noteAsked, type Dilemma } from "./moments";
 import type { Say } from "./features";
 import type { Account, Entity, GameState } from "./types";
 
 type Pnl = Partial<Record<Account, Cents>>;
 
 /** What comes up while the lab works for a client: they want more, it takes longer, another lab is cheaper, a file lies on the street. */
-export type AiAskKind = "more" | "late" | "wrong" | "cheaper" | "leak" | "broke" | "person" | "out" | "buy" | "press" | "protest" | "stuck";
+export type AiAskKind = "more" | "late" | "wrong" | "cheaper" | "leak" | "broke" | "person" | "out" | "buy" | "press" | "protest" | "stuck" | "boss" | "both" | "prize" | "first" | "jobs" | "dialect" | "bill" | "voice";
 export interface AiAsk { kind: AiAskKind; dealId: string; week: number; until: number; /** The researcher it is about. */ who?: string }
 /** What the world thinks of the lab for a while: more or fewer customers. */
 export interface AiMood { what: string; x: number; until: number }
@@ -111,6 +111,62 @@ const ASKS: Record<AiAskKind, { can: (d: EnterpriseDeal, a: AiState, s: GameStat
       { label: "Rules, and somebody who checks them", sub: "The contract goes on, and it gets quiet", cost, run: () => { pay(h, cost); } },
       { label: "Go on", sub: "5% fewer customers for half a year, and a third of a chance that somebody leaves", run: () => { mood(h, "The protest", -0.05, 26); const r = a.researchers.at(-1); if (r && a.researchers.length > 2 && h.rng.chance(1 / 3)) { a.researchers = a.researchers.filter((y) => y !== r); h.say(`👋 ${r.name} does not want to work for a lab like this.`, "bad"); } } }] };
   } },
+  boss: { can: (d) => runs(d) && d.weeksLeft > 10 && d.gpus > 0, show: (h) => {
+    const { d } = h, up = (x: number) => { d.perWeek = Math.round((d.perWeek * x) / 1_000_00) * 1_000_00; };
+    return { icon: "suit", title: `Your AI runs ${d.client} now`, text: "Nobody meant it that way. First it wrote the letters, then it answered them, and since Monday it decides who gets a day off.", quiet: 1, options: [
+      { label: "Let it, and ask more money", sub: `${fmtM(d.perWeek * 1.25)} a week. 1 in 4 that it goes wrong: they leave, and everybody hears why`, run: () => { if (h.rng.chance(0.25)) { stop(h); mood(h, "The boss in the computer", -0.04, 16); h.say(`👔 It gave everybody at ${d.client} a day off. The same day.`, "bad"); } else { up(1.25); h.say(`👔 ${d.client} never had a boss who listened so well.`, "good"); } } },
+      { label: "Teach them to decide again", sub: "The contract runs half a year longer", run: () => { d.weeksLeft += 26; h.say(`🤝 At ${d.client} people hold meetings again. Short ones.`, "good"); } },
+      { label: "It is their business", sub: "1 in 4 that they get tired of it, and leave", run: () => { if (h.rng.chance(0.25)) { stop(h); h.say(`👋 ${d.client} wants a boss with a face again.`, "bad"); } } }] };
+  } },
+  both: { can: (d, a) => runs(d) && d.weeksLeft > 8 && a.deals.filter((x) => runs(x)).length > 1, show: (h) => {
+    const { d, a } = h, o = a.deals.filter((x) => runs(x) && x.id !== d.id).sort((x, y) => x.perWeek - y.perWeek)[0]!, cost = round(d.perWeek * 4);
+    return { icon: "eye", title: `${d.client} saw ${o.client} at your door`, text: "They can't stand each other. It has to do with a boat, twenty years ago. Now they both want to know what the other one asks you.", quiet: 0, options: [
+      { label: "A wall between the two", sub: "Two teams, two floors, two coffee machines. Both stay", cost, run: () => { pay(h, cost); h.say(`🧱 ${d.client} and ${o.client} never meet, not even at the coffee machine.`, "good"); } },
+      { label: `Choose ${d.client}`, sub: `They pay ${fmtM(d.perWeek * 1.35)} a week. ${o.client} leaves, with ${fmtM(o.perWeek)}`, run: () => { d.perWeek = Math.round((d.perWeek * 1.35) / 1_000_00) * 1_000_00; o.status = "done"; h.say(`🤝 ${h.e.name} works for ${d.client}, and not for ${o.client} any more.`, "neutral"); } },
+      { label: "It is none of their business", sub: "1 in 3 that one of them leaves", run: () => { if (h.rng.chance(1 / 3)) { const x = h.rng.chance(0.5) ? d : o; x.status = "done"; h.say(`👋 ${x.client} leaves. It is about the boat.`, "bad"); } } }] };
+  } },
+  prize: { can: (d) => runs(d) && d.weeksLeft > 6, show: (h) => {
+    const { d } = h, cost = round(d.perWeek * 2);
+    return { icon: "medal", title: `${d.client} wins a big prize`, text: "For an idea that your model had, at night, between two questions about parking. They thanked their mothers. They did not thank you.", quiet: 1, options: [
+      { label: "Put it on every wall in town", sub: "\"Guess who helped.\" 3% more customers for 20 weeks", cost, run: () => { pay(h, cost); mood(h, "The prize", 0.03, 20); h.say(`🏅 Everybody knows now who helped ${d.client}.`, "good"); } },
+      { label: "Send flowers", sub: "They blush, and stay half a year longer", run: () => { d.weeksLeft += 26; } },
+      { label: "Send a bill", sub: `1 in 2 that they pay ${fmtM(cost * 3)}. If not, they leave when the contract ends`, run: () => { if (h.rng.chance(0.5)) { get(h, cost * 3); h.say(`🏅 ${d.client} pays ${fmtM(cost * 3)} for a very good idea.`, "good"); } else { d.weeksLeft = Math.min(d.weeksLeft, 6); h.say(`🏅 ${d.client} finds a bill between the flowers of others.`, "bad"); } } }] };
+  } },
+  first: { can: (d, a) => runs(d) && d.weeksLeft > 8 && a.models.length > 0, show: (h) => {
+    const { d, a } = h, sum = round(d.perWeek * 5);
+    return { icon: "hourglass", title: `${d.client} can't wait`, text: "They heard that something new is cooking in your lab. They want to taste it now, before anybody else, and they brought a spoon.", quiet: 2, options: [
+      { label: "Let them, for a good price", sub: `${fmtM(sum)}. 1 in 3 that ${topLab(a)} hears how it works`, run: () => { get(h, sum); if (h.rng.chance(1 / 3)) { const r = a.rivals.reduce((x, y) => (y.score > x.score ? y : x)); r.score = Math.round((r.score + 0.9) * 10) / 10; h.say(`🥄 Somebody at ${d.client} talked about it on a train. ${r.name} was sitting behind them.`, "bad"); } } },
+      { label: "Let them, for free", sub: "They tell you what is wrong with it, and stay 20 weeks longer", run: () => { d.weeksLeft += 20; mood(h, "They tasted it first", 0.005, 12); } },
+      { label: "It is ready when it is ready", sub: "They put the spoon back", run: () => undefined }] };
+  } },
+  jobs: { can: (d) => runs(d) && d.weeksLeft > 12 && kindOf(d) !== "doubt", show: (h) => {
+    const { d } = h, cost = round(d.perWeek * 5), x = (k: number) => Math.round((d.perWeek * k) / 1_000_00) * 1_000_00;
+    return { icon: "team", title: `Four hundred people at ${d.client}`, text: "Your AI does their work in an afternoon. The director asks you to come along when she tells them. You don't have to say anything.", quiet: 2, options: [
+      { label: "Teach them something new first", sub: "A year of school for all of them. 3% more customers for half a year", cost, run: () => { pay(h, cost); mood(h, "A year of school", 0.03, 26); h.say(`🎓 Four hundred people of ${d.client} go back to school, and ${h.e.name} pays.`, "good"); } },
+      { label: "Come along", sub: `${fmtM(x(1.2))} a week from now on. 3% fewer customers for 20 weeks`, run: () => { d.perWeek = x(1.2); mood(h, "Four hundred people", -0.03, 20); } },
+      { label: "Not with our AI", sub: `They keep their work. ${fmtM(x(0.88))} a week`, run: () => { d.perWeek = x(0.88); } }] };
+  } },
+  dialect: { can: (d, a) => runs(d) && d.weeksLeft > 6 && freePeople(a) >= 2, show: (h) => {
+    const { d, a } = h;
+    return { icon: "book", title: "It has to speak like grandmother", text: `${d.client} works on an island where nine thousand people speak a language that nobody ever wrote down. Your AI thinks they are singing.`, quiet: 0, options: [
+      { label: "Two of your people move there", sub: "For 8 weeks. The contract runs half a year longer", run: () => { (a.lent ??= []).push({ n: 2, until: h.s.week + 8 }); d.weeksLeft += 26; h.say("🏝️ Two researchers live on an island for 8 weeks. They asked if it can take longer.", "good"); } },
+      { label: "Ask a grandmother", sub: "1 in 2 that she likes computers. Then the whole world hears about it", run: () => { if (h.rng.chance(0.5)) { mood(h, "The grandmother", 0.03, 14); d.weeksLeft += 13; h.say("👵 She taught it nine hundred words, and eleven that we can't print.", "good"); } else h.say("👵 She only wanted to talk about her neighbour.", "neutral"); } },
+      { label: "They can learn English", sub: "1 in 3 that they leave", run: () => { if (h.rng.chance(1 / 3)) { stop(h); h.say(`👋 ${d.client} says goodbye. We think it was goodbye.`, "bad"); } } }] };
+  } },
+  bill: { can: (d) => runs(d) && d.weeks - d.weeksLeft > 6, show: (h) => {
+    const { d } = h, cost = round(d.perWeek * 3);
+    return { icon: "receipt", title: `${d.client} paid too much`, text: `For months. It is your mistake: ${fmtM(cost)}. A young woman in the office found it, and nobody else knows.`, quiet: 0, options: [
+      { label: "Send it back, with a cake", sub: "They tell everybody. 1.5% more customers for 20 weeks", cost, run: () => { pay(h, cost); mood(h, "The honest bill", 0.015, 20); d.weeksLeft += 8; h.say(`🎂 ${d.client} gets ${fmtM(cost)} back, and a cake.`, "good"); } },
+      { label: "Give it as a discount next year", sub: "They stay 13 weeks longer, for 10% less", run: () => { d.weeksLeft += 13; d.perWeek = Math.round((d.perWeek * 0.9) / 1_000_00) * 1_000_00; } },
+      { label: "Put the paper back in the drawer", sub: "2 in 5 that they find it too, and leave", run: () => { if (h.rng.chance(0.4)) { stop(h); mood(h, "The paper in the drawer", -0.03, 16); h.say(`🗄️ ${d.client} can count too. They leave.`, "bad"); } } }] };
+  } },
+  voice: { can: (d) => runs(d) && d.gpus > 0, show: (h) => {
+    const { d } = h, cost = round(d.perWeek * 1.5);
+    return { icon: "mic", title: "Everybody at the desk has the same voice", text: `${d.client} gave your AI the voice of its founder, who died in 1974. Customers like it. His children don't.`, quiet: 0, options: [
+      { label: "Give it a voice of its own", sub: "Somebody friendly, from the canteen. The children thank you", cost, run: () => { pay(h, cost); d.weeksLeft += 13; mood(h, "The voice from the canteen", 0.01, 14); } },
+      { label: "Ask the children what they want", sub: "2 in 3 that they say yes, for a part of the money", run: () => { if (h.rng.chance(2 / 3)) d.perWeek = Math.round((d.perWeek * 0.95) / 1_000_00) * 1_000_00; else { d.perWeek = Math.round((d.perWeek * 0.8) / 1_000_00) * 1_000_00; h.say(`🎙️ ${d.client} is silent for weeks, and pays you less.`, "bad"); } } },
+      { label: "He had a nice voice", sub: "1 in 3 that it ends up in the paper: 3% fewer customers for 12 weeks", run: () => { if (h.rng.chance(1 / 3)) { mood(h, "The voice from 1974", -0.03, 12); h.say("🎙️ \"My father did not know the word 'app'\", says his daughter on the front page.", "bad"); } } }] };
+  } },
   stuck: { can: (d) => isBuilding(d) && kindOf(d) === "research" && d.build!.left >= 3, show: (h) => {
     const { d, a } = h, now = clamp(worksOut(a) + (d.luck ?? 0), 0, 0.97);
     return { icon: "flask", title: `A dead end with ${d.client}`, text: `It does not work the way everybody thought. One of the young ones has another idea.`, quiet: 1, options: [
@@ -157,9 +213,11 @@ export function runLabAsks(s: GameState, a: AiState, e: Entity, say: Say, pnl: P
   if (!active.length) return;
   a.nextAsk ??= s.week + rng.int(2, 5);
   if (s.week < a.nextAsk) return;
-  const open = (Object.keys(ASKS) as AiAskKind[]).filter((k) => !(a.lastAsks ?? []).includes(k)).map((k) => ({ k, at: active.filter((d) => ASKS[k].can(d, a, s)) })).filter((x) => x.at.length);
+  const open = notLately((Object.keys(ASKS) as AiAskKind[]).map((k) => ({ k, at: active.filter((d) => ASKS[k].can(d, a, s)) })).filter((x) => x.at.length), a.lastAsks);
   if (!open.length) { a.nextAsk = s.week + 3; return; }
   const { k, at } = rng.pick(open), d = rng.pick(at);
   a.ask = { kind: k, dealId: d.id, week: s.week, until: s.week + AI_ASK_WEEKS, ...(k === "person" ? { who: [...a.researchers].sort((x, y) => y.skill - x.skill)[rng.int(0, Math.min(2, a.researchers.length - 1))]!.id } : {}) };
-  a.lastAsks = [...(a.lastAsks ?? []), k].slice(-6);
+  a.lastAsks = noteAsked(a.lastAsks, k);
 }
+/** Everything that can come up here, to check it. */
+export { ASKS as LAB_ASKS };

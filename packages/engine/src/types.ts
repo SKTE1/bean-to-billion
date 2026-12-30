@@ -788,6 +788,8 @@ export interface GameState {
   crown?: import("./crown").CrownState;
   /** The price of oil in the world. */
   oil?: import("./energydata").OilState;
+  /** What the price of oil did to every company this week. */
+  felt?: import("./links").Felt;
   clubs?: Record<string, import("./clubs").Club>;
   /** Football teams that went up or down, per country: the division they play in now. */
   clubMoves?: Record<string, Record<string, number>>;

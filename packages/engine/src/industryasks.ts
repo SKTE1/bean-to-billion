@@ -8,12 +8,12 @@ import { factoryName, industryStory, paidFor, type IndustryState } from "./indus
 import { clamp, fmtM } from "./sisters";
 import { CITIES } from "./data/cities";
 import type { Pnl } from "./energy";
-import type { Dilemma } from "./moments";
+import { notLately, noteAsked, type Dilemma } from "./moments";
 import type { Say } from "./features";
 import type { Entity, GameState } from "./types";
 
 /** What comes up in the factories. What stands still hurts everything of yours that counts on it. */
-export type IndustryAskKind = "strike" | "broken" | "raw" | "foe" | "batch" | "smoke" | "idea" | "robots" | "short";
+export type IndustryAskKind = "strike" | "broken" | "raw" | "foe" | "batch" | "smoke" | "idea" | "robots" | "short" | "smell" | "class" | "thief" | "canteen" | "spy" | "road" | "rush" | "old_hand" | "heat" | "fake";
 export interface IndustryAsk { kind: IndustryAskKind; week: number; until: number; /** The factory it is about. */ id: string }
 const WEEKS = 3;
 
@@ -89,6 +89,76 @@ const ASKS: Record<IndustryAskKind, { about: (s: GameState, a: IndustryState) =>
       { label: "Only for the heavy work", sub: "The people like it", cost: round(cost * 0.25), run: () => { pay(h, round(cost * 0.25)); mood(h, 0.12); } },
       { label: "People make better things", sub: "They hang that sentence on the wall", run: () => mood(h, 0.05) }] };
   } },
+  smell: { about: (s, a) => runs(s, a).map((f) => f.id), show: (h) => {
+    const { f } = h, cost = round(out(f) * 0.7);
+    return { icon: "fire", title: "Smoke above hall three", text: `Only a little, and only at night. The man who saw it in ${CITIES[f.city].name} says it smelled like toast. ${countOnIt(h.s, f.product)}.`, quiet: 0, options: [
+      { label: "Everybody out, and look for it", sub: "It stands still for 2 weeks", run: () => { mood(h, 0.04); stop(h, "check", 2); } },
+      { label: "New wires, while it runs", sub: "Half speed for 2 weeks", cost, run: () => { pay(h, cost); slow(h, 2); } },
+      { label: "It was toast", sub: "1 in 4 that it was not: 8 weeks, and the people don't forget it", run: () => { if (h.rng.chance(0.25)) { mood(h, -0.15); stop(h, "broken", 8); } else h.say("🍞 It was toast. Somebody has a toaster in hall three.", "good"); } }] };
+  } },
+  class: { about: (_, a) => a.factories.filter((f) => f.level > 0).map((f) => f.id), show: (h) => {
+    const { f } = h, cost = round(out(f) * 0.05), loved = (x: number) => { h.s.brand[f.city] = clamp((h.s.brand[f.city] ?? 0) + x, 0, 0.95); };
+    return { icon: "school", title: "Forty children in yellow helmets", text: `A school in ${CITIES[f.city].name} wants to see how ${what(f.product)} are made. One of them has already asked what the red button does.`.replace("stone are", "stone is"), quiet: 0, options: [
+      { label: "Show them everything, with cake", sub: "The city likes you more, and so do your people", cost, run: () => { pay(h, cost); loved(0.02); mood(h, 0.04); } },
+      { label: "Let them press it", sub: "1 in 2 that the whole city hears how nice it was. If not: half speed for 2 weeks", run: () => { if (h.rng.chance(0.5)) { loved(0.04); mood(h, 0.05); h.say("🔴 It was the button of the bell. Forty children want to work for you.", "good"); } else { slow(h, 2); h.say("🔴 It was not the button of the bell.", "bad"); } } },
+      { label: "It is not a zoo", sub: "Your people had hung up flags already", run: () => mood(h, -0.03) }] };
+  } },
+  thief: { about: (_, a) => a.factories.filter((f) => f.level > 0 && (a.stock[f.product] ?? 0) > out(f)).map((f) => f.id), show: (h) => {
+    const { f, a } = h, gone = round((a.stock[f.product] ?? 0) * 0.15), cost = round(out(f) * 0.25), take = () => { const have = a.stock[f.product] ?? 0, x = Math.min(have, gone), c = have > 0 ? Math.round((a.made[f.product] ?? 0) * (x / have)) : 0; a.stock[f.product] = have - x; if (c > 0) { a.made[f.product] = (a.made[f.product] ?? 0) - c; post(h.e, [["inventory", -c], ["fees", c]], h.pnl); } };
+    return { icon: "search", title: "The store room gets lighter", text: `Every Tuesday a truck without a name leaves ${CITIES[f.city].name}. It has a very friendly driver.`, quiet: 0, options: [
+      { label: "Cameras and a new lock", sub: "The truck does not come back", cost, run: () => { pay(h, cost); h.say("📷 The friendly driver waved at the new camera, and drove on.", "good"); } },
+      { label: "Ask everybody what they know", sub: `2 in 3 that somebody talks. If not, ${fmtM(gone)} is gone`, run: () => { mood(h, -0.04); if (h.rng.chance(2 / 3)) h.say("🔦 It was the man who counts the boxes. He counted very well.", "good"); else take(); } },
+      { label: "Count again next year", sub: `${fmtM(gone)} of ${what(f.product)} is gone`, run: take }] };
+  } },
+  canteen: { about: (_, a) => a.factories.filter((f) => f.level > 0 && f.mood < 0.9).map((f) => f.id), show: (h) => {
+    const { f } = h, cost = round(out(f) * 0.35), less = round(out(f) * 0.15);
+    return { icon: "bowl", title: "Nobody eats in the canteen", text: `Not even the cook. In ${CITIES[f.city].name} they have a word for the Wednesday soup, and it is not in the dictionary.`, quiet: 0, options: [
+      { label: "A real cook, and real plates", sub: "The people like it here a lot more", cost, run: () => { pay(h, cost); mood(h, 0.13); h.say("🍲 There is a queue for the Wednesday soup.", "good"); } },
+      { label: "Close it, they bring bread", sub: `It saves ${fmtM(less)}. They like it less`, run: () => { payIn(h, less); mood(h, -0.08); } },
+      { label: "Soup is soup", sub: "They like it a bit less", run: () => mood(h, -0.03) }] };
+  } },
+  spy: { about: (s, a) => runs(s, a).filter((f) => f.level > 1).map((f) => f.id), show: (h) => {
+    const { f, a } = h, cost = round(out(f) * 0.5), P = a.prices[f.product];
+    return { icon: "camera", title: "Somebody takes pictures of your machines", text: `A man with a fishing rod, next to the factory in ${CITIES[f.city].name}. There is no water there.`, quiet: 0, options: [
+      { label: "Lawyers, and a high fence", sub: "Nobody learns anything", cost, run: () => pay(h, cost) },
+      { label: "Show him the wrong machine", sub: "3 in 5 that they build it, and pay for it: the price goes up", run: () => { if (h.rng.chance(0.6)) { P.x = clamp(P.x + 0.08, 0.6, 1.8); h.say(`🎣 They built the wrong machine, all of them. There is less ${what(f.product)} in the world now.`.replace("less chips", "fewer chips").replace("less planes", "fewer planes"), "good"); } else { P.x = clamp(P.x - 0.08, 0.6, 1.8); h.say("🎣 He knew which one was the right one.", "bad"); } } },
+      { label: "Wish him a good catch", sub: `They learn from you: what you sell gets cheaper`, run: () => { P.x = clamp(P.x - 0.06, 0.6, 1.8); } }] };
+  } },
+  road: { about: (s, a) => runs(s, a).map((f) => f.id), show: (h) => {
+    const { f } = h, cost = round(paidFor(f) * 0.025), fine = round(out(f) * 1.6);
+    return { icon: "truck", title: "Nine hundred trucks, one small village", text: `Every day, past the church, near ${CITIES[f.city].name}. On Sunday the priest stopped one and got in.`, quiet: 0, options: [
+      { label: "Build your own road", sub: "The village waves at you from now on", cost, run: () => { pay(h, cost); h.s.brand[f.city] = clamp((h.s.brand[f.city] ?? 0) + 0.02, 0, 0.95); mood(h, 0.02); } },
+      { label: "Drive at night", sub: `The drivers don't like it. 1 in 3 that it costs ${fmtM(fine)}`, run: () => { mood(h, -0.05); if (h.rng.chance(1 / 3)) { const x = Math.min(fine, Math.max(0, h.e.ledger.cash)); pay(h, x); h.say(`⚖️ The village did not sleep, and the judge lives there: ${fmtM(x)}.`, "bad"); } } },
+      { label: "Fewer trucks", sub: "Half speed for 4 weeks, until another road opens", run: () => slow(h, 4) }] };
+  } },
+  rush: { about: (s, a) => runs(s, a).filter((f) => f.mood > 0.35).map((f) => f.id), show: (h) => {
+    const { f } = h, all = round(out(f) * 0.8), some = round(out(f) * 0.35);
+    return { icon: "clock", title: "It had to be ready yesterday", text: `Somebody forgot to order, and now he stands in ${CITIES[f.city].name} with his hat in his hands. He pays double.`, quiet: 1, options: [
+      { label: "The whole weekend, everybody", sub: `${fmtM(all)}. The people don't thank you for it`, run: () => { payIn(h, all); mood(h, -0.09); } },
+      { label: "Only who wants to", sub: `${fmtM(some)}, and nobody is angry`, run: () => payIn(h, some) },
+      { label: "The weekend is the weekend", sub: "They tell it at home", run: () => mood(h, 0.05) }] };
+  } },
+  old_hand: { about: (s, a) => runs(s, a).filter((f) => s.week - f.since > 60).map((f) => f.id), show: (h) => {
+    const { f } = h, cost = round(out(f) * 0.12);
+    return { icon: "cap", title: "He goes home on Friday, for good", text: `Forty-four years on the same machine in ${CITIES[f.city].name}. Nobody else knows why it only starts when you say good morning.`, quiet: 1, options: [
+      { label: "Ask him for one more year", sub: "With three young people next to him", cost, run: () => { pay(h, cost); mood(h, 0.04); h.say("👴 He stays one more year, and says good morning to four machines now.", "good"); } },
+      { label: "Film everything he does", sub: "3 in 4 that it is enough. If not: half speed for 5 weeks", run: () => { if (h.rng.chance(0.75)) h.say("🎬 Six hours of film. The machine starts.", "good"); else { slow(h, 5); h.say("🎬 In the film you can't hear what he whispers.", "bad"); } } },
+      { label: "A big party, and goodbye", sub: "Everybody cries. Half speed for 3 weeks", run: () => { mood(h, 0.07); slow(h, 3); } }] };
+  } },
+  heat: { about: (_, a) => a.factories.filter((f) => f.level > 0 && !f.warm).map((f) => f.id), show: (h) => {
+    const { f } = h, cost = round(paidFor(f) * 0.03), sum = round(out(f) * 0.4);
+    return { icon: "home", title: "You heat the clouds", text: `All the warmth of the factory in ${CITIES[f.city].name} goes up the chimney. Next door, a whole quarter pays for its heating.`, quiet: 1, options: [
+      { label: "Pipes to every house, for free", sub: "The city doesn't forget it", cost, run: () => { pay(h, cost); f.warm = true; h.s.brand[f.city] = clamp((h.s.brand[f.city] ?? 0) + 0.05, 0, 0.95); mood(h, 0.06); h.say(`🏘️ In ${CITIES[f.city].name} nine thousand people shower with the warmth of your factory.`, "good"); } },
+      { label: "Sell it to the city", sub: `They pay ${fmtM(sum)}, and build the pipes`, run: () => { payIn(h, sum); f.warm = true; } },
+      { label: "Clouds like it too", sub: "Nothing changes", run: () => undefined }] };
+  } },
+  fake: { about: (_, a) => a.factories.filter((f) => f.level > 0 && (f.product === "goods" || f.product === "chips")).map((f) => f.id), show: (h) => {
+    const { f, a } = h, cost = round(out(f) * 0.6), sum = round(out(f) * 1.7), P = a.prices[f.product];
+    return { icon: "tag", title: "Your name, spelled wrong", text: f.product === "goods" ? "It looks like your soap and it smells like your soap. It does not wash." : "They sell chips with your name on them. Inside is a very small biscuit.", quiet: 1, options: [
+      { label: "Send the lawyers after them", sub: `1 in 2 that you get ${fmtM(sum)}`, cost, run: () => { pay(h, cost); if (h.rng.chance(0.5)) { payIn(h, sum); h.say(`⚖️ They pay ${fmtM(sum)}, and learn to spell.`, "good"); } else h.say("⚖️ The address was a field. There was a cow.", "neutral"); } },
+      { label: "Show people the difference", sub: "A film, a poster and a very honest cow", cost: round(cost * 0.3), run: () => { pay(h, round(cost * 0.3)); P.x = clamp(P.x + 0.02, 0.6, 1.8); } },
+      { label: "It is a compliment", sub: "What you sell gets a bit cheaper", run: () => { P.x = clamp(P.x - 0.05, 0.6, 1.8); } }] };
+  } },
   short: { about: (s, a) => a.factories.filter((f) => f.level > 0 && a.prices[f.product].x > 1.18 && factorySpeed(s, f) > 0).map((f) => f.id), show: (h) => {
     const { f, a } = h, P = PRODUCTS[f.product], have = a.stock[f.product] ?? 0, big = Math.round(have * a.prices[f.product].x * 1.25);
     return { icon: "price", title: `Everybody runs after ${what(f.product)}`, text: `Somebody offers a suitcase for whatever is in your store room. ${countOnIt(h.s, f.product)}.`, quiet: 1, options: [
@@ -130,8 +200,10 @@ export function runIndustryAsks(s: GameState, a: IndustryState, e: Entity, say: 
     return;
   }
   if (s.week < a.nextAsk || !factoriesOf(s).some((f) => f.level > 0)) return;
-  const cans = KINDS.flatMap((k) => { const about = ASKS[k].about(s, a); return about.length && a.lastAsk !== k ? [{ k, id: rng.pick(about), w: OFTEN[k] ?? 1 }] : []; }), sum = cans.reduce((x, c) => x + c.w, 0);
+  const cans = KINDS.flatMap((k) => { const about = ASKS[k].about(s, a); return about.length ? [{ k, id: rng.pick(about), w: OFTEN[k] ?? 1 }] : []; }), open = notLately(cans, a.had), sum = open.reduce((x, c) => x + c.w, 0);
   if (!cans.length) { a.nextAsk = s.week + 4; return; }
-  let at = rng.range(0, 1) * sum; const x = cans.find((c) => (at -= c.w) <= 0) ?? cans[0]!;
-  a.ask = { kind: x.k, week: s.week, until: s.week + WEEKS, id: x.id }; a.lastAsk = x.k;
+  let at = rng.range(0, 1) * sum; const x = open.find((c) => (at -= c.w) <= 0) ?? open[0]!;
+  a.ask = { kind: x.k, week: s.week, until: s.week + WEEKS, id: x.id }; a.had = noteAsked(a.had, x.k);
 }
+/** Everything that can come up here, to check it. */
+export { ASKS as INDUSTRY_ASKS };
