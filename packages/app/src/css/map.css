@@ -24,6 +24,8 @@
 .mk[data-side="left"] .mk-text { padding: 0 6px 0 12px; text-align: right; }
 /* The point on the roof, or a pole when the marker looks over its neighbour. */
 .mk-point { position: absolute; left: -6px; bottom: 0; width: 12px; height: 9px; background: var(--ring); clip-path: polygon(0 0, 100% 0, 58% 88%, 50% 100%, 42% 88%); }
+/* The weeks still to go hang where the point is: then that is the point. */
+.mk:not([data-lift]):has(.mk-weeks) .mk-point { display: none; }
 .mk[data-lift] .mk-point { left: -1.5px; width: 3px; height: calc(9px + var(--lift)); clip-path: none; border-radius: 2px; box-shadow: 0 0 2px rgba(44, 28, 14, .5); }
 .mk::before { content: ""; position: absolute; left: -9px; bottom: -4px; width: 18px; height: 8px; border-radius: 50%; background: radial-gradient(closest-side, rgba(30, 18, 8, .42), transparent); }
 

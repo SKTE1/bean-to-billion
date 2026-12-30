@@ -37,15 +37,13 @@ export function FinanceTab() {
 
       {year.length > 3 && <Section title="Cash" note={left !== null && left < 26 ? `Enough for ${weeks(left)}` : `The next ${AHEAD} weeks`} i={1}>
         <div className="wr-card of-chart">
-          <LineChart height={150} format={minus} label={(x) => (x > game.week ? `in ${AHEAD} weeks` : weekToDate(x))} series={[{ name: "Cash", color: "var(--blue)", points: stats.slice(-26).map((p) => [p.week, p.cash] as const) }, { name: "Forecast", color: "var(--caramel)", points: [[last!.week, last!.cash], [last!.week + AHEAD, ahead]] }]} />
-          <div className="share-legend tiny"><span><i style={{ background: "var(--blue)" }} />Cash until now</span><span><i style={{ background: "var(--caramel)" }} />If it goes on like the last {past.length} weeks</span></div>
+          <LineChart height={150} format={minus} label={(x) => (x > game.week ? `in ${AHEAD} weeks` : weekToDate(x))} series={[{ name: "Cash", color: "var(--blue)", points: stats.slice(-26).map((p) => [p.week, p.cash] as const) }, { name: `Like the last ${past.length} weeks`, color: "var(--caramel)", points: [[last!.week, last!.cash], [last!.week + AHEAD, ahead]] }]} />
           <KV k={`In ${AHEAD} weeks`} v={<span className={ahead < 0 ? "neg" : ""}>{minus(ahead)}</span>} /><KV k="Change each week" v={<span className={tone(step)}>{signedShort(step)}</span>} />
         </div>
       </Section>}
 
       {year.length > 3 && <Section title="Sales and result" note={`${year.length} weeks`} i={2}>
-        <div className="wr-card of-chart"><LineChart height={140} format={minus} label={weekToDate} series={[{ name: "Sales", color: "var(--caramel)", points: year.map((p) => [p.week, p.revenue] as const) }, { name: "Result", color: "var(--pos)", points: year.map((p) => [p.week, p.profit] as const) }]} />
-          <div className="share-legend tiny"><span><i style={{ background: "var(--caramel)" }} />Sales</span><span><i style={{ background: "var(--pos)" }} />Result</span></div></div>
+        <div className="wr-card of-chart"><LineChart height={140} format={minus} label={weekToDate} series={[{ name: "Sales", color: "var(--caramel)", points: year.map((p) => [p.week, p.revenue] as const) }, { name: "Result", color: "var(--pos)", points: year.map((p) => [p.week, p.profit] as const) }]} /></div>
       </Section>}
 
       {lines.length > 0 && <Section title="This year" note={<span className={tone(profit)}>{group ? signedShort(profit) : signed(profit)}</span>} i={3}>
