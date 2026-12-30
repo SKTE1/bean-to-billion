@@ -7,7 +7,7 @@ import { CITIES, CITY_ORDER as CITY_IDS } from "./data/cities";
 import { BEAN_TIERS } from "./data/menu";
 import { leverageRatio } from "./credit";
 import { bankView } from "./bankView";
-import { takeLoan } from "./finance";
+import { creditFirst, takeLoan } from "./finance";
 import { EXEC_INFO, SIGNING_WEEKS, execLocked, execSalary } from "./execs";
 import { groupMoney, groupWeeklyCosts, raiseCash, safeCash } from "./groupCash";
 import { RESEARCH, RESEARCH_IDS, researchBlocked, researched, startResearch } from "./research";
@@ -359,7 +359,7 @@ const DEFS: Record<DecisionKind, Def> = {
   raise_money: {
     title: "Raise money",
     // A board only exists on the exchange, where nobody invests privately: this is about a loan.
-    blocked: (s) => (lastWeekRevenue(s.entities[s.mainCompanyId]!) > 0 ? null : "No sales yet."),
+    blocked: (s) => { const co = s.entities[s.mainCompanyId]!; return creditFirst(co) > 0 ? "First pay back your credit line." : lastWeekRevenue(co) > 0 ? null : "No sales yet."; },
     reading: cashReading,
     weight: (s) => (cashWeeks(s) < 10 ? 2 : 0.4),
     build: (s) => {

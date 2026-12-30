@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CREDIT_LINE_MOST, LOAN_TERMS, OVERDRAFT_RATE, RATINGS, applyInstant, annuityWeeklyPayment, bankView, covenantAtRisk, creditLineRate, founderHoursElsewhere,
+  ACCOUNTS, CREDIT_LINE_MOST, LOAN_TERMS, areaRooms, OVERDRAFT_RATE, RATINGS, applyInstant, annuityWeeklyPayment, bankView, covenantAtRisk, creditLineRate, founderHoursElsewhere,
   leverageRatio, loanOffer, loanRate, newGame, post, resolveWeek, staffHours, trailing, type CreditWeek, type GameState,
 } from "../src";
 import { play } from "./helpers";
@@ -88,15 +88,16 @@ describe("a loan is for building, credit for a bad week", () => {
     for (const t of LOAN_TERMS) expect(loanRate(s, me, t)).toBeGreaterThan(s.economy.rates.EUR);
   });
 
-  it("moves what you used of the credit line into a loan", () => {
+  it("gives no new loan while you use credit, at home or abroad", () => {
     let s = play(30).state;
     s = applyInstant(s, [{ type: "drawCredit", amount: 500_000 }]).state;
-    const cash = main(s).ledger.cash, sumOf = Math.min(500_000, loanOffer(s, 10)), r = applyInstant(s, [{ type: "takeLoan", amount: sumOf, years: 10 }, { type: "repayCredit", amount: sumOf }]);
-    expect(r.warnings).toEqual([]);
-    expect(main(r.state).creditLine!.drawn).toBe(500_000 - sumOf);
-    expect(main(r.state).ledger.cash).toBe(cash);
-    expect(main(r.state).loans.at(-1)!.balance).toBe(sumOf);
-    expect(sum(r.state)).toBe(0);
+    expect(loanOffer(s, 10)).toBe(0); expect(areaRooms(s).every((x) => x.room === 0)).toBe(true);
+    // Not by taking the loan first and paying the credit with it, and not after paying back only a part.
+    const both = applyInstant(s, [{ type: "takeLoan", amount: 100_000, years: 10 }, { type: "repayCredit", amount: 100_000 }]);
+    expect(both.warnings[0]).toContain("credit line"); expect(main(both.state).loans).toHaveLength(main(s).loans.length); expect(main(both.state).creditLine!.drawn).toBe(400_000); expect(loanOffer(both.state, 10)).toBe(0);
+    const clean = applyInstant(both.state, [{ type: "repayCredit", amount: 400_000 }]); expect(clean.warnings).toEqual([]);
+    const most = loanOffer(clean.state, 10); expect(most).toBeGreaterThan(0);
+    const r = applyInstant(clean.state, [{ type: "takeLoan", amount: most, years: 10 }]); expect(r.warnings).toEqual([]); expect(main(r.state).loans.at(-1)!.balance).toBe(most); expect(sum(r.state)).toBe(0);
   });
 });
 

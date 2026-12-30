@@ -42,10 +42,12 @@ const STARTER_WORTH: Cents = 10_000_000;
 /** What the bank lends against: the value of the whole group, so every company and every good year counts. */
 export const lendingBase = (s: GameState): Cents => { const worth = valuation(s).equity; return Math.round(worth * 0.15 + Math.min(worth, STARTER_WORTH) * 0.85); };
 
-/** What you can still borrow: the base × a multiple that grows with the credit rating, less what you owe. */
+/** Credit is for a bad week, and you pay it back from what you earn. Whoever could move it into a cheap loan at once would never feel what it costs. */
+export const creditFirst = (e: Entity): Cents => e.creditLine?.drawn ?? 0;
+/** What you can still borrow: the base × a multiple that grows with the credit rating, less what you owe. Nothing as long as you use your credit line. */
 export function borrowingCapacity(s: GameState): Cents {
   const e = s.entities[s.mainCompanyId]!;
-  if (e.credit?.covenant.status === "breach") return 0;
+  if (e.credit?.covenant.status === "breach" || creditFirst(e) > 0) return 0;
   return Math.max(0, Math.round(lendingBase(s) * ratingTerms(e).capacity * bankOpen(s)) - totalDebt(e));
 }
 
@@ -146,6 +148,7 @@ export function takeLoan(state: GameState, entity: Entity, amount: Cents, years:
   if (!LOAN_TERMS.includes(years as LoanTerm)) return "The bank offers loans of 2, 5 or 10 years.";
   if (ratingOf(entity) === "D") return "The bank won't lend to a company in default.";
   if (entity.credit?.covenant.status === "breach") return "The bank won't lend more until you meet your loan covenant again.";
+  if (creditFirst(entity) > 0) return "First pay back your credit line: the bank gives no new loan while you use it.";
   const area = from ?? homeArea(state), offer = loanOffer(state, years as LoanTerm, area);
   if (amount > offer) return `For a ${years}-year loan the bank lends you at most $${(offer / 100).toLocaleString("en-US")} now.`;
   const rate = loanRate(state, entity, years as LoanTerm, area);

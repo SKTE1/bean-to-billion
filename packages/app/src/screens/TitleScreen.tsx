@@ -58,7 +58,7 @@ export function TitleScreen() {
           <button onClick={() => how("top")}><Icon name="book" size={19} />How to play</button>
           <button onClick={pick}><Icon name="download" size={19} />Load a backup</button>
         </div>
-        <span className="title-version">Version 0.83.0</span>
+        <span className="title-version">Version 0.83.1</span>
         {input}
       </div>
       {ask && meta && (
