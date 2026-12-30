@@ -3,6 +3,7 @@ import {
   BARREL, USUAL_OIL, CARES, CITIES, CITY_POWER, ENERGY_FIRMS, ENERGY_MIN_VALUE, GROUNDS, PLAIN_IMAGE, PLANTS, PLANT_IDS, START_NEED, bidsFor, blockName, campus, energyBlocked, energyBosses, energyCo, energyGuests, energyMoment, energyRank, energyValue, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, oilPrice, onSale, placeOf, plantIdeas, plantPlan, plantsIn, runs, valuation, voteOdds,
   type Block, type CityId, type EnergyState, type GameState, type OilCare,
 } from "@b2b/engine";
+import { oilWhy } from "./OilWhy";
 import { useApp } from "../store";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { ChoiceCard } from "../components/ChoiceCard";
@@ -77,6 +78,7 @@ function PriceCard({ a }: { a: EnergyState }) {
     <div className="card"><Head icon="price" tone="rose" end={<b className={t}>{w}</b>}>A barrel of oil</Head>
       <div className="en-price"><strong>{barrel(game)}</strong><small className="muted">usual is about ${Math.round(BARREL * USUAL_OIL)}{game.air ? ", also for your planes" : ""}</small></div>
       {past.length > 8 && <LineChart height={112} series={[{ name: "Price of a barrel", color: "var(--rose)", points: past.map((v, i) => [i - past.length + 1, v * BARREL] as const) }]} format={(v) => `$${Math.round(v)}`} label={(x) => (x === 0 ? "now" : `${-x} weeks ago`)} from={20} />}
+      {oilWhy(game) && <p className="small">{oilWhy(game)}</p>}
       {fixed ? <p className="small">You get ${Math.round(oilNow(game) * BARREL)} a barrel for {plural(fixed.until - game.week, "more week")}, whatever happens.</p>
         : pumps ? <><p className="small muted">A buyer pays the same price for a year. {f < oilPrice(game) ? "It is lower than today: they don't believe it stays this dear." : "It is higher than today: they think it gets dearer."}</p><button className="btn" onClick={() => act({ type: "fixOil" })}>Agree on ${Math.round(f * BARREL)} for a year</button></>
           : <p className="small muted">Wars, storms and good years move it. Your planes pay the same price for their fuel.</p>}

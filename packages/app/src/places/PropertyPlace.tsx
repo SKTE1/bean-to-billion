@@ -1,3 +1,4 @@
+import { BadTimes } from "./BadTimes";
 import { BuildingsForSale, PackageCards } from "./ForSale";
 import { areaOf } from "@b2b/engine";
 import { START_NEED } from "@b2b/engine";
@@ -68,6 +69,7 @@ export function PropertyPlace() {
   return (
     <PlaceFrame title={e.name} subtitle={`${plural(list.length, "property", "properties")}, ${m2(space)} to let`} icon="building">
       <Glance tone="teal" items={[{ label: "Worth", value: usdShort(propertyValue(game)), sub: debt ? `after ${usdShort(debt)} debt` : "no debt" }, { label: "Rent last week", value: usdShort(rent), sub: <><span className={goodBad(noi)}>{usdShort(noi)}</span> after costs</> }, { label: "Let", value: let_.length ? pct(full) : "–", sub: "of your space" }]} />
+      <BadTimes parts={[["property", "Buildings"]]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", list.length], ["buy", "For sale", forSale], ["money", "Mortgage", debt ? usdShort(debt) : "none"]]} />
       {tab === "mine" && <section className="stack">
         <SaleCard kind="property" />

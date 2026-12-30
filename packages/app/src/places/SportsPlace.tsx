@@ -1,3 +1,4 @@
+import { BadTimes } from "./BadTimes";
 import { useMemo, useState } from "react";
 import {
   CITIES, CLUB_BUDGETS, CLUB_TAX, CONTINENT, contestedBy, rivals, LEAGUES, SPORTS, SPORTS_MIN_VALUE, START_NEED, chairRuns, clubAsk, clubBooks, clubForecast, clubResult, clubTicket, clubYear, clubs, clubsAhead, euroFor, groupHelp, groupMoney, landOf, leagueOf, myClubs, reachOf, sameLeague, seasonWeek, seat, sportCo, sportsBlocked, sportsValue, strength, teamRating, teamsIn, topOf, upFrom, valuation, wageRoom, wantsSeats, weeksToStart,
@@ -48,6 +49,7 @@ export function SportsPlace({ at }: { at?: At }) {
   return (
     <PlaceFrame title={e.name} subtitle={list.length ? plural(list.length, "club") : "No club yet"} icon="trophy">
       <Glance tone="blue" items={[{ label: "Worth", value: usdShort(sportsValue(game)), sub: "in your group" }, { label: "Profit a week", value: usdShort(week), tone: goodBad(week), sub: books.real ? "past year" : "over a year" }, { label: "Trophies", value: titles, sub: titles ? "with you" : "none yet" }]} />
+      <BadTimes parts={[["sports", "Tickets"]]} />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Your clubs", list.length], ["buy", "Take over", clubs(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).length]]} />
       {tab === "mine" && <section className="stack">
         <SaleCard kind="sports" />

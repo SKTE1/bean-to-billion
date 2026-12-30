@@ -3,6 +3,7 @@ import {
   CEO_STYLES, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, LOCAL_COST, MOST_LOCAL, askCityCost, askText, branchGain, branchIn, branches, ceoAdapts, ceoChoices, ceoChooses, ceoPlan, chainWorth, changeCost, changeCostIn, cityYears, differs, openingCostIn, storesInAYear, styleIn, convertCost, convertGain, firstStoreRange, firstStyle, fitOf, gripLoss,
   groupMoney, labelFor, labelOf, myChains, opinions, outside, roomFor, storeCost, storesOf, waveOf, type Cents, type Ceo, type CeoStyle, type ChainKind, type CityId, type Dim, type Formula, type Opinion, type Pace, type StoreChain, type StoreLabel,
 } from "@b2b/engine";
+import { emptyShelves } from "./Shelves";
 import { useApp } from "../store";
 import { Toggle } from "../components/ShopCards";
 import { ChoiceCard } from "../components/ChoiceCard";
@@ -93,6 +94,7 @@ function StoreTab({ l, start }: { l: StoreLabel; start?: CityId }) {
   const c = branchIn(game, l, city), says = c ? opinions(game, l, c) : [], hist = (branchIn(game, l, city)?.history ?? []), adapts = ceoAdapts(l), act = useApp((s) => s.act);
   return (
     <section className="stack">
+      {l.kind === "food" && list.length > 0 && <Alerts list={[emptyShelves(game)]} />}
       {!list.length && <Alerts list={[{ icon: "crane", tone: "gold", title: "The first store is being built", sub: `It opens in ${plural(branches(game, l)[0]?.opening?.weeksLeft ?? 1, "week")}. Then shoppers start to talk.` }]} />}
       <div className="card"><Head icon="heart" tone="rose">What shoppers say</Head>
         {list.length > 1 && <div className="chips pg-chips">{list.map((x) => <button key={x.city} className={x.city === city ? "on" : ""} aria-pressed={x.city === city} onClick={() => { setCity(x.city); setDim(null); }}>{CITIES[x.city].flag} {CITIES[x.city].name}</button>)}</div>}

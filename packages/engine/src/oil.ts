@@ -44,7 +44,7 @@ export const blockName = (b: Pick<Block, "place">): string => placeOf(b).name;
 /** What is left of a barrel after bringing it up and after the country took its part, in dollars. */
 export const perBarrelLeft = (ground: GroundId, price: number, care: OilCare = "normal"): number => { const g = GROUNDS[ground], x = price * BARREL - g.lift - CARES[care].cost; return x > 0 ? x * (1 - g.state) : x; };
 /** Very cheap or very dear oil never stays that way: this is what you may count on over the years. */
-export const longPrice = (s: Pick<GameState, "oil">): number => OVER_YEARS * Math.pow(oilPrice(s) / OVER_YEARS, 0.45);
+export const longPrice = (s: Pick<GameState, "oil">): number => OVER_YEARS * Math.pow(oilPrice(s) / OVER_YEARS, 0.25);
 
 /** Millions of barrels in a week: steady until half is gone, then less and less. */
 const flow = (size: number, left: number, pace: OilPace): number => Math.min(left, (OIL_PACES[pace].rate / 52) * Math.min(size, 2 * left));

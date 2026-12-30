@@ -1,15 +1,29 @@
+import { CRISES, crisisNow } from "./crisisdata";
 import type { CityId, GameState } from "./types";
 
 /** Everything about energy that does not change: the ground you drill in, the places, what the sun and the wind do in the ten cities, and the others. */
 
 // ───────────────────────── The price of oil ─────────────────────────
 
-/** Dollars for a barrel in quiet times. `s.oil.price` is 1 then; with the shocks it is a little more over the years. */
-export const BARREL = 62, OVER_YEARS = 1.2;
+/** `s.oil.price` 1 is this many dollars for a barrel. With the shocks it is a little more over the years. */
+export const BARREL = 62, OVER_YEARS = 1.17;
 /** What people call the usual price, for oil and for what planes burn: half of all weeks are cheaper, half are dearer. */
 export const USUAL_OIL = 1.12;
 export interface OilState { price: number; past: number[]; /** A shock holds the price up (or down) here until that week. */ held?: { at: number; until: number } }
 export const oilPrice = (s: Pick<GameState, "oil">): number => s.oil?.price ?? 1;
+/** How many weeks oil has been cheap (below zero) or dear (above zero) in a row: more than a tenth away from the usual price. */
+export function oilSpell(s: Pick<GameState, "oil">): number {
+  const past = s.oil?.past ?? [], side = (x: number) => (x < USUAL_OIL * 0.9 ? -1 : x > USUAL_OIL * 1.1 ? 1 : 0), now = side(oilPrice(s));
+  let n = 0; while (now && n < past.length && side(past[past.length - 1 - n]!) === now) n++;
+  return n ? now * n : 0;
+}
+/** Where the price goes when nothing happens, and how fast. The longer it is cheap, the more wells close; the longer it is dear, the more open. In bad times the world burns less. */
+export function oilPull(s: Pick<GameState, "oil" | "crises" | "week">): { to: number; part: number } {
+  const c = crisisNow(s), burns = c ? 1 - (1 - (CRISES[c.kind].burns ?? 1)) * c.depth : 1;
+  return { to: 1.07 * burns, part: Math.min(0.065, 0.02 + 0.001 * Math.abs(oilSpell(s))) };
+}
+/** What a barrel costs over the coming year, as people who trade it see it. In a shock they expect it to stay dear. */
+export const oilYear = (s: Pick<GameState, "oil">): number => (s.oil?.held ? 1.06 * Math.pow(oilPrice(s), 0.8) : 1.11 * Math.pow(oilPrice(s), 0.31));
 export const perBarrel = (s: Pick<GameState, "oil">): number => Math.round(oilPrice(s) * BARREL);
 
 // ───────────────────────── Oil ─────────────────────────

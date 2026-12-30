@@ -12,6 +12,7 @@ export type CheapKind = "hotels" | "property" | "stores" | "sports";
 export interface CrisisDef {
   name: string; icon: string; /** One line that says what goes on. */ line: string;
   /** Where the world economy goes, and what the exchange loses on top of that. */ world: number; market: number; weeks: [number, number];
+  /** What is left of what the world burns, and so where the price of oil goes. */ burns?: number;
   /** What is left of the sales at the worst moment. */ hit: Partial<Record<HardSector, number>>;
   /** What is left of the price of things that are for sale. */ cheap: Partial<Record<CheapKind, number>>;
   /** Weeks of sales that customers never pay any more, on the first day. */ owed: number;
@@ -24,7 +25,7 @@ export interface CrisisDef {
 export const CRISIS_KINDS: readonly CrisisKind[] = ["freeze", "oil", "banks", "ai", "home"];
 export const CRISES: Record<CrisisKind, CrisisDef> = {
   freeze: {
-    name: "The great standstill", icon: "snow", line: "People keep their money in their pocket", world: -1.2, market: -0.24, weeks: [38, 62],
+    name: "The great standstill", icon: "snow", line: "People keep their money in their pocket", world: -1.2, market: -0.24, weeks: [38, 62], burns: 0.88,
     hit: { coffee: 0.78, dining: 0.68, hotels: 0.68, property: 0.82, food: 0.95, beauty: 0.7, home: 0.64, air: 0.72, sports: 0.86, ai: 0.57, sights: 0.75, mega: 0.82 }, cheap: { hotels: 0.66, property: 0.7, stores: 0.72, sports: 0.78 }, owed: 1.2,
     head: "Nobody buys anything", text: "It started with a man who kept his old sofa for another year. Then his whole street did. Now shops close at three, because nobody came.",
     over: "A queue in front of a furniture shop. People take photos of it.",
@@ -40,7 +41,7 @@ export const CRISES: Record<CrisisKind, CrisisDef> = {
     ready: [{ icon: "plane", title: "Fix the price of your fuel", sub: "Then your planes don't feel it", go: "air" }, { icon: "oil", title: "An oil field of your own", sub: "Its owner is the only one who smiles", go: "energy" }],
   },
   banks: {
-    name: "The bank crash", icon: "bank", line: "Banks don't trust each other any more", world: -0.95, market: -0.4, weeks: [32, 52],
+    name: "The bank crash", icon: "bank", line: "Banks don't trust each other any more", world: -0.95, market: -0.4, weeks: [32, 52], burns: 0.92,
     hit: { coffee: 0.88, dining: 0.78, hotels: 0.78, property: 0.86, food: 0.97, beauty: 0.8, home: 0.72, air: 0.8, sports: 0.9, ai: 0.58, sights: 0.82, mega: 0.84 }, cheap: { hotels: 0.68, property: 0.62, stores: 0.7, sports: 0.74 }, owed: 0.8,
     head: "The machine gives no money", text: "One bank had lent money to people who had lent it to people who had none. On Monday it did not open. By Wednesday there were eleven.",
     over: "The first bank lends money to another bank. Both of them cry a little.",
@@ -56,7 +57,7 @@ export const CRISES: Record<CrisisKind, CrisisDef> = {
     ready: [{ icon: "handshake", title: "Contracts", sub: "Whoever signed keeps paying. Everybody else can leave tomorrow", go: "aiSales" }, { icon: "wallet", title: "Keep cash", sub: "Other labs fall over, and their customers need somebody", go: "money" }],
   },
   home: {
-    name: "The empty streets", icon: "homes", line: "A flu goes around, and everybody stays at home", world: -0.6, market: -0.26, weeks: [30, 50],
+    name: "The empty streets", icon: "homes", line: "A flu goes around, and everybody stays at home", world: -0.6, market: -0.26, weeks: [30, 50], burns: 0.86,
     hit: { coffee: 0.62, dining: 0.5, hotels: 0.36, property: 0.88, food: 1.12, beauty: 0.66, home: 1.08, air: 0.3, sports: 0.6, ai: 1.04, sights: 0.25, mega: 0.6 }, cheap: { hotels: 0.58, property: 0.8, sports: 0.74 }, owed: 1,
     head: "The streets are empty", text: "Doctors ask everybody to stay in for a while. A fox walks across the busiest square of the city, and looks at the menu.",
     over: "The first full terrace. Everybody hugs the waiter.",

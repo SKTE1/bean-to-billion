@@ -762,7 +762,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err) warn(err);
       return;
     }
-    case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": case "answerStores": case "addService": case "dropService": case "setStorePlan": case "openRegion": case "closeRegion": case "openOut": {
+    case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": case "setHoard": case "answerStores": case "addService": case "dropService": case "setStorePlan": case "openRegion": case "closeRegion": case "openOut": {
       const err = applyStores(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "stores", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;
@@ -907,6 +907,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (p.places) {
         for (const x of p.places) {
           if (x.hotel) { if (takeHotel(x.listingId)) done = true; continue; }
+          if (x.building) { applyDecision(state, { type: "buyBuilding", listingId: x.listingId }, warn, news); if (!state.property?.listings.some((l) => l.id === x.listingId)) done = true; continue; }
           if (x.restaurant) applyDecision(state, { type: "openRestaurant", listingId: x.listingId, name: "", ...x.restaurant } as Decision, warn, news);
           else applyDecision(state, { type: "openShop", listingId: x.listingId, name: "", fitout: x.fitout ?? p.fitout }, warn, news);
           if (!state.listings.some((l) => l.id === x.listingId)) done = true;

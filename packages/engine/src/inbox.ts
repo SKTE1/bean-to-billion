@@ -31,6 +31,7 @@ import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
 import { askText, labels } from "./labels";
 import { storeMoment } from "./chainlife";
+import { hoardBoss, hoardNow } from "./hoard";
 import { labMoment } from "./aiasks";
 import { raceMoment } from "./airace";
 import { battleOf, emptyChairs, rivals } from "./moguls";
@@ -146,6 +147,8 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (b.state === "found") out.push({ id: `found:${b.id}`, priority: "opportunity", icon: "🛢️", title: `Oil at ${blockName(b)}`, text: `${Math.round(b.size! * b.share).toLocaleString("en-US")} million barrels for you. Build a platform, or sell the find.`, link: { kind: "block", id: b.id } });
     if (b.state === "empty") out.push({ id: `empty:${b.id}`, priority: "opportunity", icon: "🧹", title: `${blockName(b)} is empty`, text: "Clean it up, or leave it there.", link: { kind: "block", id: b.id } });
   }
+  const hoard = hoardNow(s), keeper = hoardBoss(s);
+  if (hoard && !hoard.mine && (!keeper || s.week - hoard.since < 3)) out.push({ id: `hoard:${hoard.since}`, priority: "urgent", icon: "🧻", title: "People empty your supermarkets", text: `The shelves are ${Math.round(hoard.stock * 100)}% full. Who gets the last packet? ${keeper ? `You decide, or else ${keeper.name} does.` : "You decide."}`, link: { kind: "stores" } });
   if (s.air && !s.air.boss && !s.air.fly && noFlyers(s)) {
     const x = airChoice(s);
     if (worthLess(x)) out.push({ id: `empty:${s.crises!.now!.id}`, priority: "urgent", icon: "🛬", title: "Your planes fly nearly empty", text: `Everything in the air: ${fmtM(x.all)} this week. With ${x.still} of ${x.planes} planes on the ground: ${fmtM(x.less)}.`, link: { kind: "air" } });

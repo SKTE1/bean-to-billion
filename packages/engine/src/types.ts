@@ -375,7 +375,7 @@ export interface ExecCandidate {
   weeksLeft: number;
 }
 
-export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "chain" | "found";
+export type ProposalKind = "cafe" | "city" | "upgrade" | "restaurant" | "building" | "hotel" | "quarter" | "chain" | "found";
 export type GroupSector = "dining" | "property" | "hotels" | "ai" | "stores" | "sports" | "air" | "energy" | "mega" | "industry";
 
 /** A ready-to-sign expansion plan from the Growth Officer: anywhere in the group. */
@@ -402,7 +402,8 @@ export interface Proposal {
   /** For kind "upgrade": your cafés that get better, and how. */
   upgrades?: import("./refit").ShopUpgrade[];
   /** Several cafés, restaurants or running hotels in one plan, for a group that is too big for one at a time. */
-  places?: { listingId: string; address: string; city: CityId; upfront: Cents; weekly: Cents; fitout?: Fitout; restaurant?: Proposal["restaurant"]; /** The place is a running hotel for sale. */ hotel?: true }[];
+  places?: { listingId: string; address: string; city: CityId; upfront: Cents; weekly: Cents; fitout?: Fitout; restaurant?: Proposal["restaurant"]; /** The place is a running hotel for sale. */ hotel?: true; /** Or a building with tenants. */ building?: true }[];
+  /** For kind "quarter": the quarter outside the city where all those places are. */ districtId?: string;
   hotel?: import("./hotel").HotelDesign;
   /** For kind "city": the address of the café unit the scout picked there. */
   address?: string;

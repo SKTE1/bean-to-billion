@@ -873,3 +873,34 @@ One airline (38 routes, 170 planes, no airports), the same weeks with all flight
 - A first version let people forget the airline more than twice as fast (3.5% a week with nothing in the air). Then flying less cost more than it saved, even in the worst crisis, and the choice was a trap. Now it is 1.5%.
 - Counting what a week on the ground costs later (half of what the route brings in good times) makes it cut less, and leaves more over.
 - In a mild crisis whoever runs the airline doesn't touch the flights: the saving has to be a tenth of the sales.
+
+## v0.82.0: what a bigger factory really brings
+
+A large group with eight factories. The own companies go on building at the pace of last year, one order every 6, 10 or 16 weeks, 208 weeks, prices swing as usual, no strikes. "Measured" is profit of the factories plus what the own companies save, with the next size minus without.
+
+| Next size | Old promise | New promise | Measured |
+|---|---|---|---|
+| Building material, own companies lack it | -$7.0M a week | +$8.6M | +$7.8M to +$8.2M |
+| Planes, the world still wants some | -$34.4M | +$14.5M | +$9.3M to +$11.7M |
+| Chips, far more than anybody needs | -$31.0M | -$31.7M | -$27.4M to -$35.5M |
+
+A quarter plan costs $12M to $38M and brings $80K to $235K a week, back in 2.8 to 4.2 years, the same as the hotels the officer brings. In 14 weeks of saying yes to everything: one or two quarters, next to two to five hotel plans. In the empty streets the officer brought no plan for several cafés and one for three restaurants; in an ordinary game 24 of the 32 places in the plans of 14 weeks lay there.
+
+**Oil**, the world alone, 16 worlds of 2500 weeks (60 of 4000 for the old way), in what `s.oil.price` says (1.12 is usual, $69):
+
+| | 5% | half | 95% | Average | Weeks in a cheap spell of over a year | Longest cheap spell |
+|---|---|---|---|---|---|---|
+| Before | 0.73 | 1.12 | 1.90 | 1.19 | 17% | 342 weeks |
+| Now, no crises | 0.85 | 1.15 | 1.65 | 1.18 | 1% | 79 weeks |
+| Now, with crises | 0.85 | 1.15 | 1.79 | 1.20 | 1% | 78 weeks |
+
+The guess of traders for the coming year (`oilYear`) is within 1% on average, and within 8% from $50, $68, $99 and $124. Fuel for a year costs 1% less than that guess, a buyer of oil pays 11% less. A field counts with $72 over the years instead of $74.
+
+**Empty shelves**, twenty supermarket chains, a fifth of the goods from own factories, 30 weeks from the start:
+
+| How much more people want at the worst moment | Nothing happens | First come | Two each | Pay more |
+|---|---|---|---|---|
+| +60% | $134M a week | $123M | $131M | $127M |
+| +90% | $134M | $115M | $127M | $118M |
+
+At the end shoppers like it 2.5 to 4 points less with "first come", 1.5 to 2.5 with "two each", 0.3 to 1.7 with "pay more". (Measured with suppliers at 4.5% more; it is 3.5% now, about $2M a week better.) With "first come" the worst week sells 30 to 40% less than without hoarding, and the first one 30 to 45% more.

@@ -194,6 +194,24 @@ describe("growth officer across the group", () => {
     expect(there(left) - there(one)).toBe(many!.places!.length - 1);
   });
 
+  it("brings a large group a whole new quarter in one plan", () => {
+    let s = rich();
+    const co = s.entities[s.mainCompanyId]!;
+    co.ledger.cash += 2_500_000_000_00; co.ledger.equity_capital -= 2_500_000_000_00;
+    s = applyInstant(s, s.listings.slice(0, 5).map((l) => ({ type: "openShop" as const, listingId: l.id, name: "C", fitout: { machine: 2 as const, decor: 1 as const, seats: 10, beanTier: "specialty" as const } }))).state;
+    for (let i = 0; i < 6; i++) s = resolveWeek(s, []).state;
+    s = applyInstant(s, [{ type: "foundDining", name: "D" } as never, { type: "hireGrowthOfficer", tier: "partner" }, ...(["madrid", "paris", "london", "osaka", "dubai", "sydney", "brussels", "new_york"] as const).map((city) => ({ type: "enterCity" as const, city }))]).state;
+    let plan = null as null | GameState["proposals"][number];
+    for (let i = 0; i < 40 && !plan; i++) { s.proposals = []; s = resolveWeek(s, []).state; plan = s.proposals.find((p) => p.kind === "quarter") ?? null; }
+    const there = (g: GameState) => [g.shops, g.restaurants, g.hotels, g.buildings].reduce((a, l) => a + Object.values((l ?? {}) as Record<string, { districtId: string }>).filter((x) => x.districtId === plan!.districtId).length, 0);
+    expect(plan!.districtId).toBe(`${plan!.city}:suburb`); expect(plan!.places!.length).toBeGreaterThan(2); expect(plan!.places!.reduce((a, x) => a + x.upfront, 0)).toBe(plan!.upfront); expect(plan!.upfront / plan!.estWeeklyProfit).toBeLessThanOrEqual(HURDLE_WEEKS.quarter);
+    // One café and one restaurant at most: two of a kind would take each other's guests.
+    expect(plan!.places!.filter((x) => x.fitout).length).toBeLessThan(2); expect(plan!.places!.filter((x) => x.restaurant).length).toBeLessThan(2);
+    const r = applyInstant(s, [{ type: "approveProposal", proposalId: plan!.id }]); expect(r.warnings).toEqual([]); expect(there(r.state) - there(s)).toBe(plan!.places!.length); expect(sum(r.state)).toBe(0);
+    // A no counts for the whole quarter.
+    expect(applyInstant(s, [{ type: "dismissProposal", proposalId: plan!.id }]).state.growthOfficer!.refused![`quarter:${plan!.districtId}`]).toBe(s.week);
+  }, 60_000);
+
   it("drops a proposal whose unit was leased by someone else", () => {
     let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
     s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;

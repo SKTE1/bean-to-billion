@@ -11,7 +11,7 @@ import { answerAir, moodPull, runAirAsks, type AirAsk, type AirMood } from "./ai
 import { growAir, wishAir } from "./airplan";
 import { knownAfter, noFlyers, setParts, sulk, WAIT_PAY } from "./airless";
 import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
-import { oilPrice } from "./energydata";
+import { oilPrice, oilYear } from "./energydata";
 import { planeStays } from "./megadata";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
@@ -62,7 +62,7 @@ export type AirDecision =
 export const AIR_MIN_VALUE: Cents = cents(1_000_000_000);
 /** Years a plane lasts, and what you pay a week for a rented one. */
 export const PLANE_YEARS: Record<PlaneHow, number> = { new: 25, used: 13, lease: 25 };
-export const LEASE = 0.00215, LEASE_OUT = 8, USED = 0.5, FUEL_FIX = 1.06, FUEL_WEEKS = 52, REFIT = 450_000_00;
+export const LEASE = 0.00215, LEASE_OUT = 8, USED = 0.5, FUEL_FIX = 0.99, FUEL_WEEKS = 52, REFIT = 450_000_00;
 /** An older plane drinks more and needs more care. */
 const OLD = { fuel: 1.13, upkeep: 1.4 };
 const LINE = 3;
@@ -77,7 +77,7 @@ export const planePrice = (type: PlaneId, how: PlaneHow): Cents => money(PLANES[
 export const leaseWeek = (type: PlaneId): Cents => Math.round((planePrice(type, "new") * LEASE) / 100_00) * 100_00;
 export const planeWorth = (p: Plane): Cents => (p.how === "lease" ? 0 : Math.round(Math.max(p.price * 0.05, p.price - p.worn) * 0.9));
 /** What a seller asks to keep the price the same for a year. They look ahead too: very cheap or very dear fuel never stays that way. */
-export const fuelFix = (s: GameState): number => Math.round(Math.pow(s.air!.fuel, 0.65) * FUEL_FIX * 100) / 100;
+export const fuelFix = (s: GameState): number => Math.round(oilYear({ oil: { ...(s.oil ?? { past: [] }), price: s.air!.fuel } }) * FUEL_FIX * 100) / 100;
 export const OWN_FUEL = 0.85;
 export const fuelNow = (s: GameState, a: AirState = s.air!): number => (a.fixed && a.fixed.until > s.week ? a.fixed.price : a.fuel) * (a.ownFuel ? OWN_FUEL : 1);
 export const routeName = (r: Pick<Route, "a" | "b">): string => `${CITIES[r.a].name} – ${CITIES[r.b].name}`;

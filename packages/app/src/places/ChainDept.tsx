@@ -4,6 +4,7 @@ import { useApp } from "../store";
 import { Stepper } from "../components/ShopCards";
 import { Icon, IconTile } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
+import { BadTimes } from "./BadTimes";
 import { Bar, byCity, Fold, Look, plural, Section, Setting, shortName } from "./office/parts";
 
 const STRATS: { id: PriceStrategy; label: string; note: string }[] = [
@@ -22,6 +23,7 @@ export function ChainDept() {
   const on = shops.filter((s) => s.manager && joins(s)), own = shops.filter((s) => s.manager && !joins(s)), alone = shops.filter((s) => !s.manager);
   return (
     <section className="stack">
+      <BadTimes parts={[["coffee", "Cafés"]]} />
       <Look tone="teal" icon="clipboard" label="Cafés that follow your standards" value={shops.length ? <>{on.length} <small>of {shops.length}</small></> : "None yet"} note={shops.length ? "A café needs a manager to follow them. Managers apply them every week." : "Set the rules now. Your cafés follow them as soon as they have a manager."}>{shops.length > 0 && <Bar v={on.length / shops.length} tone="var(--teal)" />}</Look>
 
       <Section title="Prices" note="against the city" i={1}>

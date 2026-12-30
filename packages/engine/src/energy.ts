@@ -1,7 +1,7 @@
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense } from "./ledger";
-import { ENERGY_FIRMS, GROUNDS, PLAIN_IMAGE, PLANTS, oilPrice } from "./energydata";
+import { ENERGY_FIRMS, GROUNDS, PLAIN_IMAGE, PLANTS, oilPrice, oilYear } from "./energydata";
 import { answerEnergy, runEnergyAsks, type EnergyAsk } from "./energyasks";
 import { applyOil, blockWorth, offerBlock, runOil, type Block, type OilCare, CARES, type OilDecision } from "./oil";
 import { applyPlants, feedChips, plantIdeas, plantWorth, runPlants, type Plant, type PlantDecision, type Vote } from "./plants";
@@ -37,7 +37,7 @@ export const OIL_FIX_WEEKS = 52;
 export const energyCo = (s: GameState): Entity | undefined => (s.energy ? s.entities[s.energy.companyId] : undefined);
 export const bossOf = (a: EnergyState): Boss | null => a.boss;
 /** What a buyer offers for your oil, the whole year long: they look ahead too. */
-export const oilFix = (s: GameState): number => Math.round(Math.pow(oilPrice(s), 0.65) * 0.95 * 100) / 100;
+export const oilFix = (s: GameState): number => Math.round(oilYear(s) * 0.89 * 100) / 100;
 /** What you get for a barrel now, against the usual price. */
 export const oilNow = (s: GameState): number => { const f = s.energy?.fixed; return f && f.until > s.week ? f.price : oilPrice(s); };
 export function energyBlocked(s: GameState, coValue: Cents): string | null {

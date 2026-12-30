@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCOUNTS, CHIPS, CITY_WORKS, FINE, HOUSE_USES, INDUSTRY_MIN_VALUE, MOST_ORDERS, OWN_FASTER, OWN_MOST, OWN_PRICE, PRODUCTS, PRODUCT_IDS, applyInstant, cents, factoriesOf, factoryIn, factoryOut, factoryPlan, factorySpeed, factoryWorth, groupMoney, hallDeal, haltText, industryBosses, industryCo,
-  industryMoment, industryValue, makesFull, newGame, orderFits, orderLate, ownDeal, post, resolveWeek, storeRoom, takeOwn, valuation, waitsFor, worldNeeds, worldPays, type CityId, type Decision, type GameState, type ProductId,
+  industryMoment, industryValue, makesFull, newGame, orderFits, orderLate, ownDeal, ownNeed, post, resolveWeek, storeRoom, takeOwn, valuation, waitsFor, worldNeeds, worldPays, type CityId, type Decision, type GameState, type ProductId,
 } from "../src";
 import { openCity } from "../src/game";
 import { runIndustry } from "../src/industry";
@@ -40,6 +40,26 @@ describe("your own factories", () => {
     const full = only(s, 60).industry!; expect(full.stock.stone!).toBeLessThanOrEqual(storeRoom(s, "stone") * 1.01); expect(full.stock.stone!).toBeGreaterThan(storeRoom(s, "stone") * 0.9); expect(full.made.stone!).toBeGreaterThan(0);
     // Nobody of yours builds now, so only a few weeks of work are kept.
     expect(storeRoom(s, "stone")).toBeLessThan(makesFull(s, "stone") * 5); expect(storeRoom(ok(s, { type: "setIndustry", product: "stone", use: "all" }), "stone")).toBe(0);
+  });
+});
+
+describe("what a bigger factory would bring", () => {
+  const hall = (id: string, cost: number, extra = {}) => ({ id, city: "osaka" as CityId, gpus: 25_000, status: "online" as const, cost: cents(cost), depreciated: 0, ...extra });
+  it("counts everything your own companies built in the last year", () => {
+    const s = only(run("stone"), 1); expect(ownNeed(s, "stone")).toBe(0);
+    s.ai = { ...(s.ai ?? {}), datacenters: [hall("a", 5.2e9)] } as unknown as GameState["ai"]; expect(ownNeed(s, "stone") / cents(5.2e9 * 0.14 * OWN_MOST / 52)).toBeCloseTo(1, 3); expect(ownNeed(s, "chips")).toBeGreaterThan(ownNeed(s, "stone") * 4);
+    // New chips in an old hall need no steel, and a hall of years ago no longer counts.
+    s.ai!.datacenters = [hall("a", 5.2e9, { swap: true }), hall("b", 5.2e9, { depreciated: cents(3e9) })]; expect(ownNeed(s, "stone")).toBe(0);
+    s.mega = { projects: [{ kind: "isle", city: "new_york", parts: [{ id: "sand", cost: cents(5.2e9), started: s.week - 10 }, { id: "shore", cost: cents(5.2e9), started: s.week - 60 }] }] } as unknown as GameState["mega"]; expect(ownNeed(s, "stone") / cents(5.2e9 * 0.35 * OWN_MOST / 52)).toBeCloseTo(1, 3);
+  });
+  it("earns well when your own companies lack it, badly when the world has enough, and does not look at a crisis or at the price of today", () => {
+    const s = only(run("stone", "osaka"), 1), f = the(s); f.level = 3; f.costs = [cents(1e9), cents(1e9), cents(1e9)]; s.industry!.factories.push({ ...f, id: "f9", city: "paris", level: 2, costs: [cents(1e9), cents(1e9)] });
+    const two = s.industry!.factories[1]!, full = factoryPlan(s, "paris", "stone", two)!; expect(full.mine).toBe(0); expect(full.world).toBe(full.more); expect(full.worldFor).toBeLessThan(full.world * 0.8); expect(full.week).toBeLessThan(0);
+    const busy = structuredClone(s); busy.ai = { datacenters: [hall("a", 60e9)] } as unknown as GameState["ai"]; const wanted = factoryPlan(busy, "paris", "stone", two)!; expect(wanted.mine).toBe(wanted.more); expect(wanted.world).toBe(0); expect(wanted.week).toBeGreaterThan(0);
+    const odd = structuredClone(s); odd.industry!.prices.stone.x = 1.4; odd.crises = { now: { kind: "freeze", depth: 1, bite: 1, plan: "hold", extra: 0 } } as unknown as GameState["crises"]; expect(worldNeeds(odd, "stone")).toBeLessThan(worldNeeds(s, "stone")); expect(factoryPlan(odd, "paris", "stone", two)!.week).toBe(full.week);
+  });
+  it("sells more when it is scarce, also of what is too much in other weeks", () => {
+    const s = run("stone"), most = worldNeeds(s, "stone"); expect(worldPays(s, "stone", most * 2, 1.4)).toBeGreaterThan(worldPays(s, "stone", most * 2, 1) * 1.6); expect(worldPays(s, "stone", most * 1.3, 1.4)).toBe(Math.round(most * 1.3 * 1.4)); expect(worldPays(s, "stone", most, 0.8)).toBeLessThan(most * 0.8);
   });
 });
 
