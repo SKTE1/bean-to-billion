@@ -403,6 +403,7 @@ export function agendaOf(s: GameState): AgendaItem[] {
   if (aq) add(aq.until, "plane", aq.title, "Last week to decide", { needsYou: true, link: { kind: "air" } });
   const CR = s.crown;
   if (CR?.foe && CR.phase === "on") add(CR.due, "crown", `Round ${CR.round + 1} against ${CR.foe.name}`, CR.set ? "Your teams are in place" : "Place your teams", { ...(CR.set ? {} : { needsYou: true }), link: { kind: "crown" } });
+  if (CR?.foe && CR.phase === "lost" && CR.from >= w) add(CR.from, "crown", `You can challenge ${CR.foe.name} again`, "Five new rounds", { link: { kind: "crown" } });
   if (CR?.foe && CR.phase === "vote") add(Math.max(w, CR.due), "crown", "The shareholders vote", `You against ${CR.foe.name}`, { link: { kind: "crown" } });
   const sq = storeMoment(s), lq = labMoment(s);
   if (sq) add(sq.until, "cart", sq.title, "Last week to decide", { needsYou: true, link: { kind: "stores" } });

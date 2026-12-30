@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNTS, CROWN_ROUNDS, CROWN_WEEKS, Rng, addPlayed, applyInstant, canPlayOn, casesToAnswer, crownLeft, crownReady, crownStakes, crownStep, crownVoteNow, crownWaits, crownWeek, foeWorth, groupMoney, haltNow, inboxItems, knownNow, makeCase, netWorth,
+  ACCOUNTS, CROWN_ROUNDS, CROWN_WEEKS, Rng, addPlayed, applyInstant, canPlayOn, casesToAnswer, crownLeft, crownReady, crownRematch, crownStakes, crownStep, crownVoteNow, crownWaits, crownWeek, foeWorth, groupMoney, haltNow, inboxItems, knownNow, makeCase, netWorth,
   newGame, post, rankOn, resolveWeek, richList, rivals, smallJobs, smallLimits, smallNow, smallOpen, startPlayed, storeBosses, teamPrice, tooBig, trophies, voteChance, winVote, yourTeams,
   type Decision, type ExecRole, type Executive, type GameState, type ListedCo, type MyCase, type SceneKind,
 } from "../src";
@@ -105,6 +105,8 @@ describe("giants", () => {
   it("no rival who comes for you is richer than the richest person there is", () => {
     const s = rich(); s.moguls!.arrive = s.week; const t = weeks(s, 4), top = Math.max(netWorth(t), ...richList(t).filter((p) => !p.rival).map((p) => p.worth));
     expect(rivals(t).length).toBeGreaterThan(0); for (const m of rivals(t)) expect(m.worth).toBeLessThanOrEqual(top * 1.12);
+    // One from an older game, who is far above that, comes down within half a year.
+    for (const m of t.moguls!.list) { m.worth = top * 2; m.them = 3; } const u = weeks(t, 26), first = Math.max(netWorth(u), ...richList(u).filter((p) => !p.rival).map((p) => p.worth)); for (const m of rivals(u)) expect(m.worth).toBeLessThanOrEqual(first * 1.05);
   });
 });
 
@@ -142,16 +144,29 @@ describe("number one", () => {
   }, 60_000);
 
   /** Right before the vote, with every front as far as it goes. */
-  const evening = (at: number): GameState => { let s = start(); const C = s.crown!; C.round = CROWN_ROUNDS - 1; C.due = s.week; s = weeks(s, 1); s = act(s, { type: "crownSeen" }); expect(s.crown!.phase).toBe("vote"); s = weeks(s, 3); expect(crownVoteNow(s)).toBe(true); for (const f of s.crown!.fronts) f.at = at; return s; };
+  const evening = (at: number): GameState => { let s = start(); for (const m of rivals(s)) m.worth = netWorth(s) * 3; const C = s.crown!; C.round = CROWN_ROUNDS - 1; C.due = s.week; s = weeks(s, 1); s = act(s, { type: "crownSeen" }); expect(s.crown!.phase).toBe("vote"); s = weeks(s, 3); expect(crownVoteNow(s)).toBe(true); for (const f of s.crown!.fronts) f.at = at; return s; };
+  let night: GameState | undefined;
+  const evening0 = (i: number): GameState => { night ??= evening(0); const s = structuredClone(night); s.seed += i * 101; return s; };
   it("winning makes you number one, with a part of their company, and the game goes on", () => {
-    const s = evening(3); expect(voteChance(s.crown!.fronts[0]!)).toBe(0.95); expect(voteChance({ id: "name", at: 0 }, "name")).toBe(0.7); const stakes = crownStakes(s); expect(stakes.worth).toBeGreaterThan(0);
+    const s = evening(3); for (const [at, alone, spoken] of [[1, 1, 1], [0, 0.5, 0.75], [-1, 0, 0.3], [-2, 0, 0]] as const) { expect(voteChance({ id: "name", at })).toBe(alone); expect(voteChance({ id: "name", at }, "name")).toBe(spoken); } const stakes = crownStakes(s); expect(stakes.worth).toBeGreaterThan(0);
     const t = act(s, { type: "crownVote", speech: s.crown!.fronts[0]!.id }); expect(t.crown!.phase).toBe("won"); expect(t.gameOver).toBeFalsy(); expect(foeWorth(t)).toBeLessThan(netWorth(t)); expect(trophies(t).some((x) => x.kind === "crown")).toBe(true); expect(books(t)).toBe(true);
-    expect(rankOn(richList(t), netWorth(t))!).toBeLessThanOrEqual(rankOn(richList(s), netWorth(s))!); const c = t.exchange!.companies[t.crown!.foe!.listedId ?? ""]; if (c) expect(Object.values(c.holders).reduce((a, n) => a + n, 0)).toBe(c.shares);
+    expect(rankOn(richList(t), netWorth(t))).toBe(1); const c = t.exchange!.companies[t.crown!.foe!.listedId ?? ""]; if (c) expect(Object.values(c.holders).reduce((a, n) => a + n, 0)).toBe(c.shares);
     const u = weeks(act(t, { type: "crownSeen" }), 3); expect(u.gameOver).toBeFalsy(); expect(u.crown!.phase).toBe("won"); expect(books(u)).toBe(true);
+  });
+  it("whoever leads in most places always wins, whatever the dice say", () => {
+    for (let i = 0; i < 25; i++) { const s = evening0(i), n = Math.floor(s.crown!.fronts.length / 2) + 1; s.crown!.fronts.forEach((f, j) => { f.at = j < n ? 1 : -3; }); expect(winVote(s.crown!)).toBe(1); expect(act(s, { type: "crownVote", speech: s.crown!.fronts.at(-1)!.id }).crown!.phase).toBe("won"); }
+  });
+  it("counts the votes again for who led and lost under the old dice, and pays the costs back", () => {
+    let s = act(evening(-3), { type: "crownVote", speech: "name" }), C = s.crown!; expect(C.phase).toBe("lost"); s = act(s, { type: "crownSeen" }); expect(resolveWeek(sold(s), []).state.crown!.phase).toBe("lost");
+    C = s.crown!; const fee = C.prize!.fee!; C.log.at(-1)!.rows.forEach((r, i) => { r.to = i === 0 ? 0 : 1; }); const r = resolveWeek(sold(s), []).state;
+    expect(r.crown!.phase).toBe("won"); expect(r.crown!.recount).toBe(fee); expect(r.crown!.fresh).toBe(true); expect(rankOn(richList(r), netWorth(r))).toBe(1); expect(books(r)).toBe(true); expect(resolveWeek(sold(act(r, { type: "crownSeen" })), []).state.crown!.phase).toBe("won");
   });
   it("losing costs money, never the game, and you can try again after a year", () => {
     const s = evening(-3), before = groupMoney(s), t = act(s, { type: "crownVote", speech: s.crown!.fronts[0]!.id }); expect(t.crown!.phase).toBe("lost"); expect(before - groupMoney(t)).toBe(t.crown!.prize!.fee); expect(groupMoney(t)).toBeGreaterThan(before / 2); expect(t.gameOver).toBeFalsy(); expect(books(t)).toBe(true);
-    expect(no(t, { type: "crownAgain" })).toBe("Not yet."); t.week = t.crown!.from; expect(act(sold(t), { type: "crownAgain" }).crown!.phase).toBe("asked");
+    expect(no(t, { type: "crownAgain" })).toBe("Not yet."); expect(crownRematch(t)).toBe(false); const rematch = (x: GameState) => inboxItems(x).some((i) => i.id.startsWith("crown:again:")); expect(rematch(t)).toBe(false);
+    // After the year it comes on the desk, stops "play on" once, and does not stay there for ever.
+    const known = knownNow(act(t, { type: "crownSeen" })); t.week = t.crown!.from; const u = act(sold(t), { type: "crownSeen" }); u.shows = undefined as never; delete u.party; expect(crownRematch(u)).toBe(true); expect(rematch(u)).toBe(true); expect(haltNow(u, known, "big")?.link).toEqual({ kind: "crown" }); expect(haltNow(u, knownNow(u), "big")).toBeNull();
+    expect(rematch({ ...u, week: u.week + 30 })).toBe(false); expect(crownRematch({ ...u, week: u.week + 30 })).toBe(true); expect(act(u, { type: "crownAgain" }).crown!.phase).toBe("asked");
   });
   it("counts the votes without you when you stay away, and stops when you have had enough", () => {
     const s = weeks(evening(0), 6); expect(["won", "lost"]).toContain(s.crown!.phase); expect(s.crown!.votes).toHaveLength(s.crown!.fronts.length);

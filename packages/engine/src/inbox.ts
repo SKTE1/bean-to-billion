@@ -32,7 +32,7 @@ import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
 import { askText, labels } from "./labels";
 import { storeMoment } from "./chainlife";
-import { crownLeft, crownVoteNow } from "./crown";
+import { crownLeft, crownRematch, crownVoteNow } from "./crown";
 import { hoardBoss, hoardNow } from "./hoard";
 import { labMoment } from "./aiasks";
 import { raceMoment } from "./airace";
@@ -124,6 +124,8 @@ export function inboxItems(s: GameState): InboxItem[] {
   // A rival is up to something. Nobody answers for you.
   const CR = s.crown;
   if (CR?.foe && (CR.phase === "asked" || (CR.phase === "on" && !CR.set) || crownVoteNow(s))) out.push({ id: `crown:${CR.phase}:${CR.from}:${CR.round}`, priority: "urgent", icon: "👑", ...(CR.phase === "asked" ? { title: `${CR.foe.name} wants to talk to you`, text: "About who is number one." } : CR.phase === "on" ? { title: `Round ${CR.round + 1}: place your teams`, text: `${CR.foe.name} has done it already. ${crownLeft(s) <= 1 ? "This is the last week." : `You have ${crownLeft(s)} weeks.`}` } : { title: "The shareholders vote today", text: `You against ${CR.foe.name}.` }), link: { kind: "crown" } });
+  // The year after a lost vote is over. It stays here for half a year; the rich list always has it.
+  if (CR?.foe && s.week < CR.from + 26 && crownRematch(s)) out.push({ id: `crown:again:${CR.from}`, priority: "opportunity", icon: "👑", title: `Challenge ${CR.foe.name} again`, text: "The year is over. You choose when it starts.", link: { kind: "crown" } });
   for (const m of rivals(s)) { const q = battleOf(s, m); if (q) out.push({ id: `rival:${m.id}:${m.battle!.week}`, priority: "urgent", icon: "⚔️", title: q.title, text: `${q.text} ${q.until - s.week <= 1 ? "Answer this week." : `Answer within ${q.until - s.week} weeks.`}`, link: { kind: "rivals" } }); }
   for (const x of emptyChairs(s)) out.push({ id: `chair:${x.seat}`, priority: "opportunity", icon: "🪑", title: x.title, text: "A rival took them. Look for somebody new.", link: x.link });
   // Something came up at a chain of your own.
