@@ -72,6 +72,8 @@ export function airportYear(s: GameState, city: CityId, t: Partial<Built> = {}, 
   return { pax, want, halls, runways, room, sales, costs, profit: sales - costs };
 }
 export const airportWeek = (s: GameState, city: CityId, t: Parameters<typeof airportYear>[2] = {}): Cents => Math.round(money(airportYear(s, city, t).profit * 1e6) / 52);
+/** What one of yours really brought last week, bad times and all; an ordinary week as long as there was none. */
+export const airportLast = (s: GameState, city: CityId): Cents => s.air?.airports[city]?.history.at(-1)?.profit ?? airportWeek(s, city);
 /** What a buyer pays for it: so many times the profit of a year. Everybody wants the famous ones. */
 const times = (city: CityId): number => 12 + (AIRPORTS[city].rich - 1) * 11;
 export const airportWorth = (s: GameState, city: CityId): Cents => Math.round(money(Math.max(0, airportYear(s, city).profit) * 1e6 * times(city)) / 10_000_000_00) * 10_000_000_00;

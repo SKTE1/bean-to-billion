@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  AIRPORTS, AIRPORT_FEES, AIRPORT_TAX, AIR_WORKS, CITIES, airCo, airWorks, airportName, airportPull, airportWeek, airportWorth, airportYear, auctionOpen, firstDay, groupMoney, nextBid, routeName, slotPrice, slotsUsed, stillIn,
+  AIRPORTS, AIRPORT_FEES, AIRPORT_TAX, AIR_WORKS, CITIES, airCo, airWorks, airportLast, airportName, airportPull, airportWeek, airportWorth, airportYear, auctionOpen, firstDay, groupMoney, nextBid, routeName, slotPrice, slotsUsed, stillIn,
   type AirWork, type AirportFee, type Auction, type CityId,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -9,8 +9,8 @@ import { PlaceFrame } from "../components/PlaceFrame";
 import { Icon } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { You } from "../ui/You";
-import { people } from "./AirPlace";
-import { Bar, Empty, Facts, Glance, Head, Item, Picks, SureButton, Works, goodBad, plural, signed, usdShort, yearsBack } from "./parts";
+import { emptySky, people } from "./AirPlace";
+import { Alerts, Bar, Empty, Facts, Glance, Head, Item, Picks, SureButton, Works, goodBad, plural, signed, usdShort, yearsBack } from "./parts";
 import "../css/air.css";
 
 const WORK: Record<AirWork, { icon: string; tone: "blue" | "green" | "gold" | "accent" | "violet" }> = { hall: { icon: "building", tone: "blue" }, runway: { icon: "plane", tone: "green" }, tower: { icon: "tower", tone: "gold" }, shops: { icon: "cup", tone: "accent" }, train: { icon: "train", tone: "violet" } };
@@ -35,7 +35,7 @@ export function AirportSize({ city }: { city: CityId }) {
 export function AirportPlace({ city }: { city: CityId }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), a = game.air, back = () => open({ kind: "air", tab: "airports" }), [won, setWon] = useState<string | null>(null), money = groupMoney(game), art = airportPic(city);
   if (!a || !airCo(game)) return <PlaceFrame title={airportName(city)} art={art} onBack={() => open({ kind: "air" })}><Empty icon="tower" title="Start an airline first" /></PlaceFrame>;
-  const p = a.airports[city], sale = a.auction?.city === city ? a.auction : undefined, y = airportYear(game, city), week = airportWeek(game, city), worth = airportWorth(game, city), routes = a.routes.filter((r) => r.a === city || r.b === city), used = slotsUsed(a, city), have = a.slots[city] ?? 0;
+  const p = a.airports[city], sale = a.auction?.city === city ? a.auction : undefined, y = airportYear(game, city, {}, true), week = airportWeek(game, city), worth = airportWorth(game, city), routes = a.routes.filter((r) => r.a === city || r.b === city), used = slotsUsed(a, city), have = a.slots[city] ?? 0;
   const flights = (
     <div className="card lines">
       {routes.map((r) => <Item key={r.id} icon="plane" tone="blue" title={routeName(r)} right={r.last ? <span className={goodBad(r.last.profit)}>{signed(r.last.profit)}</span> : "Soon"} note={r.last ? "a week" : undefined} onClick={() => open({ kind: "airRoute", routeId: r.id })} />)}
@@ -49,12 +49,13 @@ export function AirportPlace({ city }: { city: CityId }) {
       <section className="stack"><AirportSize city={city} />{flights}<p className="small muted">{game.cities.includes(city) ? "Not for sale now. When it is, you hear it weeks ahead, and who bids the most gets it." : `A city only talks about its airport with somebody who has a business there. Start something in ${CITIES[city].name} first.`}</p></section>
     </PlaceFrame>
   );
-  const plans = airWorks(game, city), last = p.history.at(-1), word = (x: number) => (x > 1.02 ? "Too small" : x > 0.93 ? "Full" : `${Math.round(x * 100)}% full`), tone = (x: number) => (x > 1.02 ? "neg" : x > 0.93 ? "warn-text" : "pos"), H = y.want / y.halls, R = y.want / y.runways;
+  const empty = emptySky(game), plans = airWorks(game, city), last = p.history.at(-1), word = (x: number) => (x > 1.02 ? "Too small" : x > 0.93 ? "Full" : `${Math.round(x * 100)}% full`), tone = (x: number) => (x > 1.02 ? "neg" : x > 0.93 ? "warn-text" : "pos"), H = y.want / y.halls, R = y.want / y.runways;
   return (
     <PlaceFrame title={airportName(city)} subtitle={`Yours since ${Math.max(0, game.week - p.since) < 52 ? plural(Math.max(1, game.week - p.since), "week") : plural(Math.floor((game.week - p.since) / 52), "year")}`} icon="tower" onBack={back} art={art}>
       {won === city && <Confetti count={90} />}
-      <Glance tone="gold" items={[{ label: "Earns", value: signed(last?.profit ?? week), tone: goodBad(last?.profit ?? week), sub: "a week" }, { label: "Passengers", value: people(last?.pax ?? (y.pax * 1e6) / 52), sub: "a week" }, { label: "Worth", value: usdShort(worth), sub: `you paid ${usdShort(p.paid)}` }]} />
+      <Glance tone="gold" items={[{ label: "Earns", value: signed(airportLast(game, city)), tone: goodBad(airportLast(game, city)), sub: "a week" }, { label: "Passengers", value: people(last?.pax ?? (y.pax * 1e6) / 52), sub: "a week" }, { label: "Worth", value: usdShort(worth), sub: `you paid ${usdShort(p.paid)}` }]} />
       <section className="stack">
+        <Alerts list={[empty]} />
         <AirportSize city={city} />
         <div className="card"><Head icon="suitcase" tone="blue">Is there room?</Head>
           <Bar label="Halls" value={Math.min(1, H)} word={word(H)} tone={tone(H)} />
@@ -62,10 +63,10 @@ export function AirportPlace({ city }: { city: CityId }) {
         {p.works && <div className="card"><Works word={`Being built: ${SHORT[p.works.what]}`} weeksLeft={p.works.weeksLeft} /></div>}
         {plans.length > 0 ? <><h3>Make it bigger</h3><div className="card lines">{plans.map((w) => <Item key={w.what} icon={WORK[w.what].icon} tone={WORK[w.what].tone} title={AIR_WORKS[w.what].name}
           sub={w.after ? `Only helps after ${SHORT[w.after]}` : w.gain > 0 && w.years < 60 ? <><span className="pos">{signed(w.gain)} a week</span>, {yearsBack(w.years)}. {plural(AIR_WORKS[w.what].weeks, "week")} of work</> : "Not needed yet"}>
-          <button className="btn small" disabled={!!p.works || w.cost > money} onClick={() => act({ type: "growAirport", city, what: w.what })}>{usdShort(w.cost)}</button></Item>)}</div>{p.works && <p className="tiny muted">One building site at a time.</p>}</> : !p.works && <div className="card lines"><Item icon="check" tone="green" title="Everything is built" sub="One of the great airports of the world" /></div>}
+          <button className="btn small" disabled={!!p.works || w.cost > money} onClick={() => act({ type: "growAirport", city, what: w.what })}>{usdShort(w.cost)}</button></Item>)}</div>{(p.works || empty) && <p className="tiny muted">{[p.works && "One building site at a time.", empty && "The amounts are for an ordinary week."].filter(Boolean).join(" ")}</p>}</> : !p.works && <div className="card lines"><Item icon="check" tone="green" title="Everything is built" sub="One of the great airports of the world" /></div>}
         <div className="card"><Head icon="price" tone="gold">What airlines pay here</Head>
           <Picks<AirportFee> value={p.fee} onPick={(fee) => act({ type: "setAirport", city, fee })} options={(Object.keys(AIRPORT_FEES) as AirportFee[]).map((id) => { const w = airportWeek(game, city, { fee: id }); return { id, label: AIRPORT_FEES[id].label, sub: signed(w), subTone: goodBad(w) }; })} />
-          <p className="tiny muted">{AIRPORT_FEES[p.fee].text}.</p></div>
+          <p className="tiny muted">{AIRPORT_FEES[p.fee].text}.{empty && " The amounts are for an ordinary week."}</p></div>
         <h3>Your flights here</h3>{flights}
         <div className="card"><Head icon="star" tone="gold">What it does for you</Head><Facts rows={[["Landing your own planes", "−60%", "pos"], ["New take-off places", "−60%", "pos"], ["Visitors for your cafés and hotels", `+${(airportPull(p) * 100).toFixed(1)}%`, "pos"]]} /></div>
         <div className="row between"><small className="muted">A buyer pays {usdShort(Math.round(worth * 0.95))} today.</small><SureButton yes="Yes, sell it" onYes={() => { act({ type: "sellAirport", city }); back(); }}>Sell the airport</SureButton></div>
