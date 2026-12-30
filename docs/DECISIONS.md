@@ -534,6 +534,11 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.84.1: a copy of the game you can send
+
+- **The file with your game is packed.** After 38 years with hundreds of places it was 30 MB of text, too large to send. Nearly all of it repeats itself, so packed it is a fifth: 6 MB. It stays a .json file with the company and the week readable on top, because phones and chat apps know what to do with that and not with a zip. Plain files from before still load.
+- It is packed in one go and not in the background, because a phone only lets a page save a file right after a tap. That takes a second or so on a very large game.
+
 ## v0.84.0: oil has its ups and downs, and credit has a dear way out
 
 **Oil**
