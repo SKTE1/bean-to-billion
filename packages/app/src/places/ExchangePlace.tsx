@@ -18,7 +18,7 @@ import { PriceChart } from "../ui/PriceChart";
 import { LockedPlace } from "./LockedPlace";
 import { Alerts, Empty, Facts, Glance, Head, Item, Seg, Tabs, goodBad, plural, signed, usdShort } from "./parts";
 
-const price$ = (c: number) => `$${(c / 100).toFixed(2)}`;
+const price$ = (c: number) => (c >= 1e6 ? usdShort(c) : `$${(c / 100).toFixed(2)}`);
 const pct = (x: number, d = 1) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(d)}%`;
 const share = (x: number) => `${(x * 100).toFixed(x > 0 && x < 0.001 ? 2 : 1)}%`;
 /** The last weeks of a price with their week numbers, for a chart. */
@@ -74,7 +74,7 @@ function NewsTab() {
         const list = ex.headlines.filter((h) => h.week === w).sort((a, b) => weight(b) - weight(a)), open = older.includes(w), n = w === weeks[0] ? 7 : 3;
         return (
           <div key={w} className="stack tight">
-            <h3>{w >= game.week - 1 ? "This week" : w === game.week - 2 ? "Last week" : weekToDate(w)}</h3>
+            <h3>{w >= game.week - 1 ? "This week" : w === game.week - 2 ? "Last week" : game.week - w < 9 ? `${game.week - w - 1} weeks ago` : weekToDate(w)}</h3>
             <div className="card lines">{(open ? list : list.slice(0, n)).map((h, i) => <News key={i} h={h} />)}
               {list.length > n && <button className="ex-more" onClick={() => setOlder(open ? older.filter((x) => x !== w) : [...older, w])}>{open ? "Show fewer" : `${list.length - n} more`}</button>}</div>
           </div>

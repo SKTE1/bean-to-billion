@@ -32,6 +32,19 @@ export function* spots(s: GameState): Generator<Spot> {
   for (const c of Object.values(s.rivalChains)) if (c.status === "active") for (const x of c.stores) yield { p: x, need: "unit", want: 0.6 };
 }
 
+/** Places of yours in a quarter, whatever they are. */
+export const placesIn = (s: GameState, districtId: string): number => [s.shops, s.restaurants, s.hotels, s.buildings].reduce((a, l) => a + Object.values((l ?? {}) as Record<string, { districtId: string; status: string }>).filter((x) => x.districtId === districtId && x.status !== "closed" && x.status !== "sold").length, 0);
+const rooms = new Map<string, number>();
+/** From how many places of yours on a quarter counts as full. The larger it is on the map, the more fit in it. */
+export function fullAt(d: { id: string; city: CityId; kind: string }): number {
+  let n = rooms.get(d.id);
+  if (n === undefined) { const plan = planFor(d.city); rooms.set(d.id, (n = plan.lots.filter((l) => !l.site && !l.edge && l.arena === undefined && (d.kind === "suburb" ? l.out : l.district === d.kind && !l.out) && onMap(plan, l)).length)); }
+  return Math.max(12, Math.min(40, Math.round(n * 0.16)));
+}
+/** The quarters of your cities with the most room left, the emptiest first: how full they are by your own places, 0..1. */
+export const emptyQuarters = (s: GameState, cities: readonly CityId[] = s.cities): { id: string; city: CityId; name: string; have: number; full: number; share: number }[] =>
+  Object.values(s.districts).filter((d) => cities.includes(d.city)).map((d) => { const have = placesIn(s, d.id), full = fullAt(d); return { id: d.id, city: d.city, name: d.name, have, full, share: Math.min(1, have / full) }; }).filter((q) => q.share < 1).sort((a, b) => a.share - b.share);
+
 /** The sports that are played in a city. Every one has a stadium; the first one has the biggest ground. */
 export function sportsIn(city: CityId): SportId[] {
   const all = [...new Set(CLUBS[city].map((c) => c.sport))];
@@ -102,6 +115,20 @@ export function ensureLots(s: GameState): void {
 }
 
 export const lotOf = (p: { city: CityId; lot?: string } | undefined): Lot | undefined => (p?.lot ? lotById(p.city, p.lot) : undefined);
+
+/** Next door, and how fast it fades further away, in metres. The other end of a large quarter is another town to somebody who wants a coffee. */
+const NEXT_DOOR = 250, FADES = 550, LEAST_NEAR = 0.12;
+/** How much two places of yours in one quarter take each other's guests: 1 = all of them. */
+export function closeness(a: { city: CityId; lot?: string }, b: { city: CityId; lot?: string }): number {
+  const m = distanceM(a, b);
+  return m === null || m <= NEXT_DOOR ? 1 : Math.max(LEAST_NEAR, Math.exp(-(m - NEXT_DOOR) / FADES));
+}
+/** The places of a list that stand near one of them, each for as much as it takes guests from it. */
+export function nearOf<T extends Placed>(all: readonly T[], x: Placed, weight: (o: T) => number = () => 1): number {
+  let n = 0;
+  for (const o of all) if (o.id !== x.id && o.districtId === x.districtId) n += weight(o) * closeness(o, x);
+  return Math.round(n * 20) / 20;
+}
 
 /** Metres between two places in the same city (null when either has no spot). */
 export function distanceM(a: { city: CityId; lot?: string } | undefined, b: { city: CityId; lot?: string } | undefined): number | null {

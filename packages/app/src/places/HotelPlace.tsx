@@ -20,7 +20,7 @@ import { pct, usd0, weekly } from "../lib/format";
 import { Icon, IconTile } from "../ui/Icon";
 import { LineChart } from "../ui/LineChart";
 import { BuildingDrawing } from "./drawing";
-import { crewCount, Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, sentence, usdShort, yearsBack, type Alert } from "./parts";
+import { crewCount, Alerts, By, CrewCard, DemandBar, Empty, Facts, Glance, Head, Item, Person, Picks, Setting, StartCompany, Tabs, Works, goodBad, plural, tenure, sentence, usdShort, yearsBack, type Alert } from "./parts";
 
 const FACILITY_ICON: Record<FacilityId, string> = { restaurant: "restaurant", bar: "wine", spa: "spa", pool: "pool", gym: "gym", meeting: "mic", parking: "car", cafe: "cup" };
 const perCent = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -194,7 +194,7 @@ export function HotelPlace({ hotelId }: { hotelId: string }) {
       </section>}
       {tab === "run" && <section className="stack">
         <div className="card"><Head icon="suit" tone="blue">Manager</Head>
-          {h.gm ? <Person name={h.gm.name} role="manager" star={h.gm.star} skill={h.gm.skill} pay={h.gm.salaryWeek} sub={h.gm.weeks ? `${plural(h.gm.weeks, "week")} here` : "new"}><button className="btn small ghost" onClick={() => act({ type: "hireHotelGm", hotelId: h.id, candidateId: null })}>Let go</button></Person>
+          {h.gm ? <Person name={h.gm.name} role="manager" star={h.gm.star} skill={h.gm.skill} pay={h.gm.salaryWeek} sub={h.gm.weeks ? tenure(h.gm.weeks) : "new"}><button className="btn small ghost" onClick={() => act({ type: "hireHotelGm", hotelId: h.id, candidateId: null })}>Let go</button></Person>
             : <p className="small muted">Sets the staff every week{ex?.cmo ? "" : ", moves prices with how full it is"} and lifts reviews.{ex?.chro ? ` ${ex.chro.name} (CHRO) is looking for one.` : ""}</p>}
           {!h.gm && gms.map((c) => <Person key={c.id} name={c.name} role="manager" star={c.star} skill={c.skill} pay={c.salaryWeek} sub={c.star ? "proven star" : undefined}><button className="btn small" onClick={() => act({ type: "hireHotelGm", hotelId: h.id, candidateId: c.id! })}>Hire {c.name.split(" ")[0]}</button></Person>)}
           {!h.gm && !gms.length && <p className="tiny muted">Nobody is looking for work now. New names come every 6 weeks.</p>}</div>

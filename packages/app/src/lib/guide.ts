@@ -1,4 +1,4 @@
-import { START_NEED, casesToAnswer, forecastShop, groupMoney, loanOffer, maxSeats, openingCost, staffGap, suitsToAnswer, whoDoes, type Decision, type Fitout, type GameState, type GroupSector, type Listing, type PartId, type Shop } from "@b2b/engine";
+import { START_NEED, casesToAnswer, forecastShop, groupMoney, loanOffer, maxSeats, openingCost, staffGap, suitsToAnswer, whoDoes, type Decision, type Fitout, type GameState, type GroupSector, type Listing, type PartId, type Shop, type TipId } from "@b2b/engine";
 import type { Place } from "../store";
 import type { Tone } from "../ui/Icon";
 import { usdShort } from "./format";
@@ -74,6 +74,34 @@ export const PART_LOOK: Record<PartId, { icon: string; tone: Tone; place: Place 
   stores: { icon: "cart", tone: "rose", place: { kind: "stores" } }, funds: { icon: "fund", tone: "gold", place: { kind: "funds" } }, hotels: { icon: "hotel", tone: "violet", place: { kind: "hotels" } },
   sports: { icon: "trophy", tone: "blue", place: { kind: "sports" } }, ai: { icon: "ai", tone: "violet", place: { kind: "ai" } }, air: { icon: "plane", tone: "blue", place: { kind: "air" } },
   energy: { icon: "bolt", tone: "green", place: { kind: "energy" } }, industry: { icon: "factory", tone: "gold", place: { kind: "industry" } }, mega: { icon: "crane", tone: "violet", place: { kind: "mega" } },
+};
+/** How it works, in three points: for the popup when a part appears. */
+export const PART_HOW: Record<PartId, How> = {
+  law: [["gavel", "You see your chance to win before you go to court"], ["handshake", "Or settle, and it is over today"], ["shield", "A lawyer in your office can take it off your hands"]],
+  roastery: [["beans", "Your cafés get fresher beans, for less"], ["truck", "What you do not need, you sell to others"], ["leaf", "Later you can buy the farm too"]],
+  exchange: [["news", "Prices move on news, so read the paper first"], ["coins", "Good companies pay you a part of the profit"], ["warning", "Prices fall too. Spread your money"]],
+  dining: [["chef", "Pick the kitchen, the menu and a head chef"], ["star", "Good food brings stars, and stars bring guests"], ["clock", "Lunch or dinner: every street has its own crowd"]],
+  hub: [["search", "Look at the team and the idea before you buy"], ["vote", "With a big enough share you have a say in the board"], ["warning", "Most stay small. One good one pays for all"]],
+  property: [["land", "Buy land and build, or buy a building with people in it"], ["coins", "Rent comes in every week"], ["hammer", "Fix up what is old, and ask more"]],
+  stores: [["cart", "Buy a chain that is there, or start a brand"], ["person", "A boss runs it, and you choose the plan"], ["swords", "Another chain fights back"]],
+  funds: [["handshake", "Investors trust you with their money"], ["percent", "You get a fee for it, and more when it grows"], ["warning", "Do badly, and they leave"]],
+  hotels: [["ruler", "Choose the stars, the rooms and what is in it"], ["bed", "Set the price, or let somebody do it"], ["sun", "Busy in summer, quiet in winter"]],
+  sports: [["ticket", "Tickets, sponsors and prizes bring money in"], ["team", "Choose your own stars, within a limit for wages"], ["trophy", "Win, and you go up"]],
+  ai: [["chip", "Chips do the work: build a hall, and fill it"], ["flask", "Train a model, and see how it ranks"], ["coins", "Sell it to companies, or make an app"]],
+  air: [["plane", "Buy planes, and choose where they go"], ["ticket", "A full plane? Add one, or ask more"], ["tower", "Now and then an airport is for sale"]],
+  energy: [["drill", "Look for oil: it can be a lot, or nothing"], ["wind", "Wind and sun bring in money for years"], ["bolt", "Your own companies use it too"]],
+  industry: [["factory", "One factory in a city, for one product"], ["truck", "Your own companies buy first, the rest is sold"], ["up", "Start small, and make it bigger later"]],
+  mega: [["money", "It costs billions, and takes years"], ["warning", "Work can run late, and get dearer"], ["flag", "Once it is open, more people visit the city"]],
+};
+export type How = [icon: string, text: string][];
+/** Features that come later: the same popup. Without a place there is nothing to open, the button is already there. */
+export const TIPS: Record<TipId, { name: string; line: string; icon: string; tone: Tone; how: How; place?: Place }> = {
+  fill: { name: "Empty quarters", line: "Your growth advisor can fill the quarters where you have few places.", icon: "homes", tone: "green", place: { kind: "office", dept: "growth" },
+    how: [["map", "See which quarters of your cities have the most room"], ["pushpin", "Ask for a plan for one of them, and it is there at once"], ["refresh", "Or let your advisor do it: every week one quarter"]] },
+  small: { name: "Small things", line: "Your group is big now. Your people can settle the small stuff.", icon: "check", tone: "teal", place: { kind: "office", dept: "desk" },
+    how: [["money", "You choose a limit. What costs less, they decide"], ["scroll", "The week report tells you what they did"], ["stop", "You can turn it off again at any time"]] },
+  playon: { name: "Play on", line: "Let the weeks run by themselves, until something needs you.", icon: "play", tone: "accent",
+    how: [["play", "The button stands below Next week"], ["bell", "It stops for a rival, a final, or when money goes the wrong way"], ["news", "Then you read what happened in those weeks"]] },
 };
 /** What must be on the balance before you can start there; null when it costs nothing to begin. */
 export const startMoney = (id: PartId): number | null => (id in START_NEED ? START_NEED[id as GroupSector] : null);

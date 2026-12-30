@@ -144,4 +144,4 @@ export function RivalsPlace() {
 }
 
 const Beaten = ({ list }: { list: { name: string; week: number; friend?: boolean }[] }) => (!list.length ? null
-  : <div className="card rv-beaten"><Head icon="trophy" tone="gold">Beaten by you</Head><div>{list.slice(-6).map((b) => <span key={b.name + b.week}><Portrait name={b.name} role="investor" size={44} /><small>{first(b.name)}{b.friend && <Icon name="handshake" size={13} />}</small></span>)}</div></div>);
+  : <div className="card rv-beaten"><Head icon="trophy" tone="gold">Beaten by you</Head><div>{list.slice(-5).map((b) => <span key={b.name + b.week}><Portrait name={b.name} role="investor" size={44} /><small>{first(b.name)}{b.friend && <Icon name="handshake" size={13} />}</small></span>)}</div></div>);

@@ -1,6 +1,7 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import {
-  CEO_STYLES, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, LOCAL_COST, MOST_LOCAL, askCityCost, askText, branchGain, branchIn, branches, ceoAdapts, ceoChoices, ceoChooses, ceoPlan, chainWorth, changeCost, changeCostIn, cityYears, differs, openingCostIn, storesInAYear, styleIn, convertCost, convertGain, firstStoreRange, firstStyle, fitOf, gripLoss,
+  CEO_STYLES, fullChains, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, LOCAL_COST, MOST_LOCAL, askCityCost, askText, branchGain, branchIn, branches, ceoAdapts, ceoChoices, ceoChooses, ceoPlan, chainWorth, changeCost, changeCostIn, cityYears, differs, openingCostIn, storesInAYear, styleIn, convertCost, convertGain, firstStoreRange, firstStyle, fitOf, gripLoss,
   groupMoney, labelFor, labelOf, myChains, opinions, outside, roomFor, storeCost, storesOf, waveOf, type Cents, type Ceo, type CeoStyle, type ChainKind, type CityId, type Dim, type Formula, type Opinion, type Pace, type StoreChain, type StoreLabel,
 } from "@b2b/engine";
 import { emptyShelves } from "./Shelves";
@@ -103,7 +104,7 @@ function StoreTab({ l, start }: { l: StoreLabel; start?: CityId }) {
         <p className="tiny muted">{storesOf(game, l) > 1 ? `A city may differ in ${MOST_LOCAL} things, prices aside. Each one costs ${Math.round(LOCAL_COST * 100)}% more to run there.` : "Tap one to change it. With one store that is cheap."}</p></div>
       {c && c.stores > 0 && <div className="card"><Head icon="pin" tone="green">In {CITIES[city].name}</Head>
         <Bar label="People know it" value={c.known ?? 1} word={(c.known ?? 1) > 0.9 ? "Everybody" : (c.known ?? 1) > 0.6 ? "Many" : "A few"} tone={(c.known ?? 1) > 0.6 ? "pos" : "warn-text"} /><Bar label="Liked here" value={c.liked} word={c.liked > 0.7 ? "Love it" : c.liked > 0.55 ? "Like it" : c.liked > 0.4 ? "It's all right" : "Not really"} tone={c.liked > 0.55 ? "pos" : c.liked > 0.4 ? "warn-text" : "neg"} />
-        {hist.length > 3 && <LineChart height={110} from={0} series={[{ name: "Profit", color: "var(--teal)", points: hist.map((h) => [h.week, h.profit] as const) }]} format={usdShort} label={(x) => `week ${Math.round(x) + 1}`} />}</div>}
+        {hist.length > 3 && <LineChart height={110} from={0} series={[{ name: "Profit", color: "var(--teal)", points: hist.map((h) => [h.week, h.profit] as const) }]} format={usdShort} label={(x) => weekToDate(Math.round(x))} />}</div>}
       <LastCard l={l} />
     </section>
   );
@@ -152,7 +153,7 @@ function CeoCard({ l }: { l: StoreLabel }) {
 }
 
 function GrowTab({ l }: { l: StoreLabel }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), n = storesOf(game, l), set = (x: { pace?: Pace; grow?: boolean; extra?: Cents }) => act({ type: "setLabel", labelId: l.id, ...x }), year = storesInAYear(game, l), rich = l.kitty > storeCost(l.kind, l.home, l) * waveOf(game, l) * 1.5;
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), n = storesOf(game, l), set = (x: { pace?: Pace; grow?: boolean; extra?: Cents }) => act({ type: "setLabel", labelId: l.id, ...x }), year = storesInAYear(game, l), full = fullChains(game).some((c) => c.label === l.id), rich = l.kitty > storeCost(l.kind, l.home, l) * waveOf(game, l) * 1.5;
   return (
     <section className="stack">
       <CeoCard l={l} />
@@ -161,7 +162,7 @@ function GrowTab({ l }: { l: StoreLabel }) {
           <Picks<Pace> value={l.pace} onPick={(pace) => set({ pace })} options={(Object.keys(PACES) as Pace[]).map((id) => ({ id, label: PACES[id].label, sub: `${plural(waveOf(game, l, id), "store")} at a time` }))} />
           <Bar label="Quality" value={l.grip} word={`${Math.round(l.grip * 100)}%`} tone={l.grip > 0.75 ? "pos" : l.grip > 0.55 ? "warn-text" : "neg"} />
           <p className="tiny muted">Every round of new stores costs quality, and that costs sales everywhere. It comes back slowly.</p>
-          <Item icon="up" tone="green" title={`About ${year > 20 ? Math.round(year / 5) * 5 : year} stores in a year`} sub={rich ? `There is money enough: ${l.ceo.style === "maker" ? "a CEO who watches the quality opens fewer at a time" : "opening more at a time would cost too much quality"}` : "At this pace, with this money"} /></div>
+          {year <= n ? <Item icon="up" tone="gold" title={full ? "Its cities are full" : "It does not grow now"} sub={full ? "Open a region outside the city, and it grows on" : !l.grow && !l.extra ? "It gets no money for new stores" : "No city where a new store pays, or too little money"} /> : <Item icon="up" tone="green" title={`About ${year > 20 ? Math.round(year / 5) * 5 : year} stores in a year`} sub={rich ? `There is money enough: ${l.ceo.style === "maker" ? "a CEO who watches the quality opens fewer at a time" : "opening more at a time would cost too much quality"}` : "At this pace, with this money"} />}</div>
         <div className="card"><Head icon="wallet" tone="gold" end={<small className="muted">{usdShort(l.kitty)} ready</small>}>With what money?</Head>
           <Setting title="What the stores earn" sub={l.grow ? "Goes into new stores" : "Goes to your group"}><Seg<"y" | "n"> value={l.grow ? "y" : "n"} onPick={(v) => set({ grow: v === "y" })} options={[["y", "Yes"], ["n", "No"]]} /></Setting>
           <small className="muted">And every week from your group</small>
@@ -183,10 +184,12 @@ function MoreStores({ l }: { l: StoreLabel }) {
   );
 }
 
+/** Rebuilding a chain is only shown when it is back within this many years. */
+const WORTH_IT = 15;
 /** Chains you took over can become part of your own. */
 function Bought({ l }: { l: StoreLabel }) {
-  const list = myChains(useApp((s) => s.game)!).filter((c) => !c.label && c.kind === l.kind);
-  return list.length ? <div className="card lines">{list.map((c) => <Convert key={c.id} l={l} c={c} />)}</div> : null;
+  const game = useApp((s) => s.game)!, all = myChains(game).filter((c) => !c.label && c.kind === l.kind), list = all.filter((c) => c.refit?.to === l.id || convertGain(game, l, c) * 52 * WORTH_IT > convertCost(l, c)), stay = all.length - list.length;
+  return all.length ? <div className="card lines">{list.map((c) => <Convert key={c.id} l={l} c={c} />)}{stay > 0 && <Item icon="cart" tone="muted" title={`${plural(stay, list.length ? "other chain" : "chain")} you took over`} sub={`Best left as ${stay === 1 ? "it is" : "they are"}: ${l.name} would hardly earn more there`} />}</div> : null;
 }
 export function Convert({ l, c }: { l: StoreLabel; c: StoreChain }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), cost = convertCost(l, c), gain = convertGain(game, l, c), money = groupMoney(game), drop = gripLoss(game, l, c.stores), busy = c.refit?.to === l.id;

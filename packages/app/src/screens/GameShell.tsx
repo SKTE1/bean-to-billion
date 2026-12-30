@@ -20,7 +20,7 @@ import { ChainPlace, StoresPlace } from "../places/StoresPlace";
 import { LabelPlace, NewLabelPlace } from "../places/LabelPlace";
 import { HotelListingPlace, PackagePlace } from "../places/ForSale";
 import { MoneySheet } from "../components/MoneySheet";
-import { Component, createRef, useEffect, useState, type ReactNode } from "react";
+import { Component, createRef, useEffect, useMemo, useState, type ReactNode } from "react";
 import { HotelPlace, HotelsPlace } from "../places/HotelPlace";
 import { AiLabPlace } from "../places/AiLabPlace";
 import { BuildingListingPlace, BuildingPlace, PropertyPlace } from "../places/PropertyPlace";
@@ -44,7 +44,7 @@ import { RichSheet } from "../components/RichSheet";
 import { Moment } from "../components/Moment";
 import { Coach, useStep } from "../components/Coach";
 import { HowTo } from "../components/HowTo";
-import { NewPart } from "../components/NewPart";
+import { NewPart, Tip } from "../components/NewPart";
 import { Party } from "../components/Party";
 import { AgendaSheet, MeetingSheet } from "../components/BoardSheets";
 import { OutcomeSheet } from "../components/OutcomeSheet";
@@ -120,6 +120,7 @@ export function GameShell() {
       <Countdown ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       <Duel ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
       {!!game.partsNew?.length && !place && !game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && <NewPart />}
+      <Tip ready={!game.partsNew?.length && !place && !game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver} />
       <HowTo />
       {face && <AvatarEditor name={game.playerName || "You"} from={game.avatar} onClose={() => setFace(false)} onDone={(look) => { act({ type: "setAvatar", look }); setFace(false); }} />}
       <Toast />
@@ -210,7 +211,7 @@ function TopBar() {
   const open = useApp((s) => s.open);
   const go = useApp((s) => s.go);
   const setSheet = useApp((s) => s.setSheet);
-  const [ask, setAsk] = useState(false), [on, setOn] = useState(false);
+  const [ask, setAsk] = useState(false), [on, setOn] = useState(false), playOn = useMemo(() => canPlayOn(game), [game]);
   const [busy, setBusy] = useState(false), hint = !!useStep()?.week;
   const meetings = Object.values(game.boards ?? {}).filter((b) => waitsForYou(game, b)).length;
   const waiting = game.pendingEvents.length + meetings + (challenger(game) ? 1 : 0);
@@ -239,7 +240,7 @@ function TopBar() {
           <i className="go" aria-hidden><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4.8v14.4a1.2 1.2 0 0 0 1.8 1l12-7.2a1.2 1.2 0 0 0 0-2l-12-7.2A1.2 1.2 0 0 0 7 4.8z" fill="currentColor" /></svg></i>
           {waiting > 0 && !busy && <i className="dot-badge">{waiting}</i>}
         </button>
-        {canPlayOn(game) && <button className="po-btn" disabled={busy} onClick={() => setOn(true)}><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden><path d="M3 5.6v12.8a1 1 0 0 0 1.6.8L11.5 14v4.4a1 1 0 0 0 1.6.8l8.2-6.4a1 1 0 0 0 0-1.6l-8.2-6.4a1 1 0 0 0-1.6.8V10L4.6 4.8A1 1 0 0 0 3 5.6z" fill="currentColor" /></svg>Play on</button>}
+        {playOn && <button className="po-btn" disabled={busy} onClick={() => setOn(true)}><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden><path d="M3 5.6v12.8a1 1 0 0 0 1.6.8L11.5 14v4.4a1 1 0 0 0 1.6.8l8.2-6.4a1 1 0 0 0 0-1.6l-8.2-6.4a1 1 0 0 0-1.6.8V10L4.6 4.8A1 1 0 0 0 3 5.6z" fill="currentColor" /></svg>Play on</button>}
         </div>
       )}
       {on && <PlayOnAsk onClose={() => setOn(false)} />}

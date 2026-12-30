@@ -138,6 +138,8 @@ export function seedChains(state: GameState, city: CityId): void {
 
 // ───────────────────────── Weekly market ─────────────────────────
 
+/** Part of a quarter that never comes to you, not even with a café on every corner. */
+const OTHERS_KEEP = 0.1;
 /** Splits each district's café customers between you, independents and chain stores. */
 export function tickMarket(state: GameState, cities: CityId[]): void {
   state.market ??= {};
@@ -151,8 +153,9 @@ export function tickMarket(state: GameState, cities: CityId[]): void {
     const player = Object.values(state.shops)
       .filter((s) => s.districtId === d.id && s.status === "open")
       .reduce((a, s) => a + (s.history.at(-1)?.visits ?? 0) / 7, 0);
-    const restFrac = occTotal > 0 ? Math.max(0, 1 - player / occTotal) : 0;
-    t.totalPerDay += Math.max(occTotal, player);
+    // However many cafés you have: one in ten people goes to the place around the corner.
+    const restFrac = occTotal > 0 ? Math.max(OTHERS_KEEP, 1 - player / occTotal) : 0;
+    t.totalPerDay += player + occTotal * restFrac;
     t.playerPerDay += player;
     const stores: { chain: RivalChain; st: RivalStore }[] = [];
     for (const chain of Object.values(state.rivalChains)) {

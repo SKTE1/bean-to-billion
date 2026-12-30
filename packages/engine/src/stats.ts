@@ -25,7 +25,7 @@ export function recordStats(s: GameState, revenue: Cents, profit: Cents, weekNew
   };
   s.stats = [...(s.stats ?? []), p].slice(-MAX_POINTS);
   for (const m of CAFE_MARKS) if (p.cafes >= m && (prev?.cafes ?? 0) < m) moment(s, "☕", m === 1 ? "Your first café opens." : `${m} cafés open.`);
-  if (prev && p.cities > prev.cities) moment(s, "🌍", `You are now in ${p.cities} cities.`);
+  if (prev && p.cities > prev.cities && p.cities > 1) moment(s, "🌍", `You are now in ${p.cities} cities.`);
   for (const m of WORTH_MARKS) if (p.netWorth >= m && (prev?.netWorth ?? 0) < m) moment(s, "💰", `Your net worth passes ${usd(m)}.`);
   for (const n of weekNews) {
     const st = n.story;

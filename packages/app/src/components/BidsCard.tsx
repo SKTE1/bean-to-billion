@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { LABEL, bidLeaves, bidsFor, groupCoValue, onSale, over, saleWaits, type GroupKind } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
@@ -46,5 +47,5 @@ export function SoldNote({ kind }: { kind: GroupKind }) {
   const game = useApp((s) => s.game)!;
   const x = [...(game.sold ?? [])].reverse().find((s) => s.kind === kind);
   if (!x) return null;
-  return <div className="card"><div className="line"><IconTile name="money" tone="gold" /><span className="grow"><b>{x.name} was sold</b><small className="muted">{x.buyer} bought it in week {x.week} for {usdShort(x.price)}. You can start a new one.</small></span></div></div>;
+  return <div className="card"><div className="line"><IconTile name="money" tone="gold" /><span className="grow"><b>{x.name} was sold</b><small className="muted">{x.buyer} bought it in {weekToDate(x.week)} for {usdShort(x.price)}. You can start a new one.</small></span></div></div>;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AIRPORTS, USUAL_OIL, usualFuel, AIR_STYLES, AIRLINES, CITIES, PLANES, PLANE_IDS, airCo, bestPrice, buildWeeks, flies, foeName, foeOn, fuelNow, groupMoney, hoursFor, kmBetween, leaseWeek, liveryOf, morePlanes, newRouteAhead, planePrice, planesFit, planesFor, planesOn, routeAhead, routeBlocked, routeCost, routeIdea, slotsFor, usedLeft, usualFare, isFlown,
   type Cents, type CityId, type PlaneHow, type PlaneId, type RouteWeek,
@@ -90,18 +90,21 @@ export function AirRoutePlace({ routeId }: { routeId: string }) {
 
 /** Draw a line between two cities: from, to, with what and for how much. */
 export function NewRoutePlace({ a: from, b: to }: { a?: CityId; b?: CityId }) {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), x = game.air, money = groupMoney(game), mine = game.cities.filter((c) => AIRPORTS[c]), [a, setA] = useState<CityId>(from ?? game.hqCity ?? game.startCity), [b, setB] = useState<CityId | undefined>(to), map = useMemo(() => sky(game), [game]);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), x = game.air, money = groupMoney(game), mine = game.cities.filter((c) => AIRPORTS[c]), [a, setA] = useState<CityId>(() => { const free = (c: CityId) => (Object.keys(AIRPORTS) as CityId[]).some((d) => d !== c && !isFlown(game, c, d)), hq = game.hqCity ?? game.startCity; return from ?? (free(hq) ? hq : mine.find(free) ?? hq); }), [b, setB] = useState<CityId | undefined>(to), map = useMemo(() => sky(game), [game]);
   const all = useMemo(() => (Object.keys(AIRPORTS) as CityId[]).filter((c) => c !== a && !isFlown(game, a, c)).map((c) => ({ c, idea: x ? routeIdea(game, a, c, Math.max(money, 0)) : null })).sort((p, q) => (q.idea?.back ?? -1) - (p.idea?.back ?? -1)), [game, a, x, money]), idea = all.find((o) => o.c === b)?.idea;
   const [plane, setPlane] = useState<PlaneId | null>(null), [n, setN] = useState<number | null>(null), [how, setHow] = useState<PlaneHow>("new"), [price, setPrice] = useState<number | null>(null);
+  const chip = useRef<HTMLButtonElement>(null);
+  useEffect(() => { chip.current?.scrollIntoView({ block: "nearest", inline: "center" }); }, [a, b]);
   const back = () => (b ? setB(undefined) : open({ kind: "air" })), clear = () => { setPlane(null); setN(null); setPrice(null); setHow("new"); };
   if (!x || !airCo(game)) return <PlaceFrame title="A new route" onBack={() => open({ kind: "air" })}><Empty icon="plane" title="Start an airline first" /></PlaceFrame>;
   const c = liveryOf(x), hero = <AirMap lines={[...map.lines, ...(b ? [{ id: "new", a, b, planes: 1, tone: "idea" as const }] : [])]} spots={map.spots} view={b ? { a, b } : "world"} color={c.a} second={c.b} label="Your new route" onCity={b ? undefined : (city) => { if (city !== a && !isFlown(game, a, city)) { clear(); setB(city); } }} />;
   if (!b) return (
     <PlaceFrame title="A new route" subtitle="Where to?" icon="plane" onBack={back} hero={hero}>
       <section className="stack">
-        {mine.length > 1 && <><h3>From</h3><div className="chips pg-chips">{mine.map((m) => <button key={m} className={m === a ? "on" : ""} aria-pressed={m === a} onClick={() => { clear(); setA(m); }}>{CITIES[m].flag} {CITIES[m].name}</button>)}</div></>}
+        {mine.length > 1 && <><h3>From</h3><div className="chips pg-chips">{mine.map((m) => <button key={m} ref={m === a ? chip : undefined} className={m === a ? "on" : ""} aria-pressed={m === a} onClick={() => { clear(); setA(m); }}>{CITIES[m].flag} {CITIES[m].name}</button>)}</div></>}
         <h3>To</h3>
-        <div className="card lines">{all.map(({ c: city, idea: i }) => i ? <IdeaLine key={city} x={i} onClick={() => { clear(); setB(city); }} /> : <button key={city} className="plain line" onClick={() => { clear(); setB(city); }}><span className="air-ends" aria-hidden><i>{CITIES[a].flag}</i><i>{CITIES[city].flag}</i></span><span className="grow"><b>{CITIES[a].name} – {CITIES[city].name}</b><small className="muted">Doesn't pay now</small></span></button>)}{!all.length && <Empty icon="plane" title={`You fly everywhere from ${CITIES[a].name}`} />}</div>
+        {!all.length && <Empty icon="plane" title={`You fly everywhere from ${CITIES[a].name}`} />}
+        {all.length > 0 && <div className="card lines">{all.map(({ c: city, idea: i }) => i ? <IdeaLine key={city} x={i} onClick={() => { clear(); setB(city); }} /> : <button key={city} className="plain line" onClick={() => { clear(); setB(city); }}><span className="air-ends" aria-hidden><i>{CITIES[a].flag}</i><i>{CITIES[city].flag}</i></span><span className="grow"><b>{CITIES[a].name} – {CITIES[city].name}</b><small className="muted">Doesn't pay now</small></span></button>)}</div>}
       </section>
     </PlaceFrame>
   );

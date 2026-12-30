@@ -1,6 +1,8 @@
 /** Game calendar: week 0 starts Monday 4 January 2027. 52-week years. */
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const START_YEAR = 2027;
+/** Weeks a café, restaurant, hotel or building remembers: a year and a bit. With hundreds of them this is most of a saved game. */
+export const PLACE_WEEKS = 60;
 
 export function weekToDate(week: number): string {
   const year = START_YEAR + Math.floor(week / 52);

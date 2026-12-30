@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import { RESEARCH, RESEARCH_IDS, hqCity, officeIn, researchBlocked, researched, type ResearchId } from "@b2b/engine";
 import { useApp } from "../store";
@@ -32,7 +33,7 @@ export function ResearchDept() {
         {SINGLES.length > 0 && <div className="of-path"><h4>In every café</h4><div className="of-level">{SINGLES.map(node)}</div></div>}
       </div>
 
-      <Section title={d.label} note={st === "done" ? `done in week ${game.research.done[id]! + 1}` : undefined} i={1}>
+      <Section title={d.label} note={st === "done" ? `done in ${weekToDate(game.research.done[id]!)}` : undefined} i={1}>
         <div className="wr-card of-detail">
           <div className="wr-row"><IconTile name={d.icon} tone={st === "done" ? "pos" : "gold"} size={48} /><p className="of-what">{d.what}</p></div>
           <div><KV k="Cost" v={usd0(d.cost)} /><KV k="Time" v={weeks(d.weeks)} />{d.requires.length > 0 && <KV k="Builds on" v={`${d.requires.map((r) => RESEARCH[r].label).join(", ")}${d.needsRoastery ? " and a roastery" : ""}`} />}{!!d.upkeep && <KV k="To keep it running" v={`${usd0(d.upkeep)} a week`} />}</div>

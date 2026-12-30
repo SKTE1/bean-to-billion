@@ -1,7 +1,7 @@
 import { BadTimes } from "./BadTimes";
 import { useMemo, useState } from "react";
 import {
-  CITIES, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
+  CITIES, restaurantName, restaurantNames, CONCEPTS, CONCEPT_IDS, CUISINES, CUISINE_IDS, DECORS, DINING_MIN_CAFES, DINING_MIN_VALUE, KITCHENS, MENU_SIZES, PRODUCE, RESTAURANT_FIT_WEEKS, RESTAURANT_MIN_M2,
   START_NEED, avgTicket, chefsFor, groupMoney, restaurantEstimate, restaurantsNear, diningWhoDoes, gmsFor, diningBlocked, diningCo, diningValue, expectedCovers, maxRestaurantSeats, recommendedStaff, restaurantCost, restaurantQuality, restaurants,
   valuation, weekToDate, weeklyStaffCost, type CityId, type Concept, type Cuisine, type MenuSize, type Produce, type Restaurant, type RestaurantPatch, type SegmentId, type Tier,
 } from "@b2b/engine";
@@ -16,7 +16,7 @@ import { LineChart } from "../ui/LineChart";
 import { Portrait } from "../ui/Portrait";
 import { PremisesCard } from "./PropertyPlace";
 import { RoomDrawing } from "./drawing";
-import { crewCount, Alerts, Bar, By, CrewCard, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, Setting, StartCompany, Tabs, goodBad, plural, usdShort, type Alert } from "./parts";
+import { crewCount, Alerts, Bar, By, CrewCard, Empty, Facts, Glance, Head, Item, Person, Picks, Seg, Setting, StartCompany, Tabs, goodBad, plural, tenure, usdShort, type Alert } from "./parts";
 
 const TIERS: Tier[] = [1, 2, 3];
 const CONCEPT_LOOK: Record<Concept, { icon: string; tone: Tone }> = { bistro: { icon: "bowl", tone: "gold" }, brasserie: { icon: "wine", tone: "rose" }, fine: { icon: "star", tone: "violet" } };
@@ -127,7 +127,7 @@ export function NewRestaurantPlace({ listingId }: { listingId: string }) {
         <h3>Dining room</h3>
         <Picks value={decor} onPick={setDecor} options={TIERS.map((t) => ({ id: t, label: DECORS[t].label, sub: <>{DECOR_WORD[t]}<br />{usdShort(restaurantCost(l, concept, kitchen, t).fitout)}</> }))} />
         <div className="card"><Setting title="Seats" sub={`Room for ${max}`} icon="chair"><Stepper value={seats} min={10} max={max} step={4} onChange={setSeats} /></Setting>
-          <label className="field">Name<input value={name} placeholder={`${CUISINES[cuisine].label} ${C.label}`} onChange={(e) => setName(e.target.value)} maxLength={40} /></label></div>
+          <label className="field">Name<input value={name} placeholder={restaurantName(concept, l.address, restaurantNames(game))} onChange={(e) => setName(e.target.value)} maxLength={40} /></label></div>
         <div className="card"><strong>What you pay</strong>
           <Facts rows={[["Building the room", usd0(cost.fitout)], ["Kitchen", usd0(cost.kitchen)], ["Deposit, 13 weeks of rent", usd0(cost.deposit)], [<b key="t">Together</b>, usd0(cost.grandTotal)], [`${d.name} has`, usd0(groupMoney(game)), enough ? "" : "neg"]]} /></div>
       </section>
@@ -193,7 +193,7 @@ function RestaurantTeam({ r }: { r: Restaurant }) {
     <section className="stack">
       <div className="card">
         <Head icon="suit" tone="blue">Manager</Head>
-        {r.gm ? <Person name={r.gm.name} role="manager" star={r.gm.star} skill={r.gm.skill} pay={r.gm.salaryWeek} sub={r.gm.weeks ? `${plural(r.gm.weeks, "week")} here` : "new"}><button className="btn small ghost" onClick={() => act({ type: "hireGm", restaurantId: r.id, candidateId: null })}>Let go</button></Person>
+        {r.gm ? <Person name={r.gm.name} role="manager" star={r.gm.star} skill={r.gm.skill} pay={r.gm.salaryWeek} sub={r.gm.weeks ? tenure(r.gm.weeks) : "new"}><button className="btn small ghost" onClick={() => act({ type: "hireGm", restaurantId: r.id, candidateId: null })}>Let go</button></Person>
           : <p className="small muted">Picks the head chef, sets the team and the hours{game.executives?.cmo ? "" : ", prices and marketing"}. Without one you do it all.{game.executives?.chro ? ` ${game.executives.chro.name} (CHRO) is looking for one.` : ""}</p>}
         {!r.gm && gms.map((c) => <Person key={c.id} name={c.name} role="manager" star={c.star} skill={c.skill} pay={c.salaryWeek} sub={c.star ? "proven star" : undefined}><button className="btn small" onClick={() => act({ type: "hireGm", restaurantId: r.id, candidateId: c.id! })}>Hire {c.name.split(" ")[0]}</button></Person>)}
         {!r.gm && !gms.length && <p className="tiny muted">Nobody is looking for work now. New names come every 4 weeks.</p>}

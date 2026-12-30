@@ -9,14 +9,15 @@ import type { Cents } from "./money";
 import { battleOf, challenger } from "./moguls";
 import { smallJobs, smallLimits, type SmallDone } from "./small";
 import type { ShowKind } from "./shows";
+import { playOnOpen } from "./tips";
 import type { GameState, WeekReport } from "./types";
 
 /**
  * Playing on: week after week without you, until something big happens. This says when that is. Everything the desk can do without
  * you for a while goes on; a rival, a call, a final, a vote, or your money going the wrong way does not.
  */
-export const PLAY_ON_WEEKS = 26, PLAY_ON_FROM = 52;
-export const canPlayOn = (s: GameState): boolean => s.week >= PLAY_ON_FROM && !s.gameOver;
+export const PLAY_ON_WEEKS = 26;
+export const canPlayOn = (s: GameState): boolean => !s.gameOver && playOnOpen(s);
 export interface Halt { icon: string; title: string; text?: string; link?: InboxLink; /** A screen of its own opens by itself. */ self?: true; /** The report of this week shows it. */ report?: true }
 
 /** What makes you stop: everything that asks you something, or only what you would not want to miss. */

@@ -2,7 +2,7 @@ import { cents } from "./money";
 import { teamPower } from "./teams";
 import { gapOf } from "./economy";
 import { Rng } from "./rng";
-import { isOuter, lotForPlot, lotForUnit } from "./lots";
+import { emptyQuarters, isOuter, lotForPlot, lotForUnit } from "./lots";
 import { sightsRent } from "./monuments";
 import { CITIES } from "./data/cities";
 import { DISTRICT_KINDS, DISTRICT_NAMES, DISTRICT_TEMPLATES, streetsOf, SUBURB_NAMES } from "./data/districts";
@@ -220,7 +220,7 @@ export const hasManyPlaces = (s: GameState): boolean =>
  * relisted at a discount), and ~1–2 new ones appear, so the board changes slowly.
  */
 export function tickListings(state: GameState, cities: CityId[], rng: Rng): void {
-  const keep: Listing[] = [], outerLuck = Rng.fromSeed(state.seed, `outer:${state.week}`);
+  const keep: Listing[] = [], outerLuck = Rng.fromSeed(state.seed, `outer:${state.week}`), spareLuck = Rng.fromSeed(state.seed, `spare:${state.week}`);
   for (const l of state.listings) {
     const luck = isOuter(l) ? outerLuck : rng;
     l.weeksLeft -= 1;
@@ -240,7 +240,7 @@ export function tickListings(state: GameState, cities: CityId[], rng: Rng): void
   }
   state.listings = keep;
   for (const city of cities) {
-    const count = state.listings.filter((l) => l.city === city && !isOuter(l)).length;
+    const count = state.listings.filter((l) => l.city === city && !isOuter(l) && !isSpare(l)).length;
     let fresh = rng.int(0, 2);
     if (count < LISTING_TARGET_PER_CITY - 2) fresh += 1;
     fresh = Math.max(fresh, 5 - count);
@@ -249,6 +249,19 @@ export function tickListings(state: GameState, cities: CityId[], rng: Rng): void
     }
     const out = outerOf(state, city);
     if (out) for (let n = state.listings.filter((l) => l.districtId === out.id).length; n < OUTER_UNITS; n++) if (outerLuck.chance(0.6)) state.listings.push(makeListing(state, city, outerLuck, false, out));
+    fillSpare(state, city, spareLuck, 0.6);
+  }
+}
+
+/** A group with many places hears of more than what hangs in the window: so many units to let in the two quarters with the most room. */
+const SPARE_UNITS = 8, SPARE_QUARTERS = 2;
+const isSpare = (l: Listing): boolean => l.id.startsWith("spare-");
+export function fillSpare(state: GameState, city: CityId, luck: Rng, chance = 1, only?: string): void {
+  if (!hasManyPlaces(state)) return;
+  const empty = emptyQuarters(state, [city]);
+  for (const q of only ? empty.filter((x) => x.id === only) : empty.slice(0, SPARE_QUARTERS)) {
+    const d = state.districts[q.id]!, want = Math.min(SPARE_UNITS, q.full - q.have);
+    for (let n = state.listings.filter((l) => l.districtId === d.id).length; n < want; n++) if (luck.chance(chance)) { const l = makeListing(state, city, luck, true, d); l.id = `spare-${l.id}`; state.listings.push(l); }
   }
 }
 

@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { BadTimes } from "./BadTimes";
 import { Shelves, emptyShelves } from "./Shelves";
 import { useMemo, useState } from "react";
@@ -212,7 +213,7 @@ export function ChainPlace({ chainId }: { chainId: string }) {
           {labelFor(game, c.kind) && <Convert l={labelFor(game, c.kind)!} c={c} />}
           {c.kind === "food" && !!game.supply.roastery && <Item icon="cup" tone="accent" title="Your coffee on the best shelf" sub={game.supply.shelves?.[c.city] ? `${Math.round(ownCoffeeKg(game, c)).toLocaleString("en-US")} kg a week from your roastery: more when these stores sell more` : ownMarket(game, c.city) ? "Free for you: put it there on the Supply page" : "Not there yet: put it on the shelves on the Supply page"} onClick={() => open({ kind: "office", dept: "supply" })} />}
         </div>
-        {c.history.length > 3 && <div className="card"><Head icon="up" tone="green">Profit a week</Head><LineChart height={120} from={0} series={[{ name: "Profit", color: "var(--teal)", points: c.history.map((h) => [h.week, h.profit] as const) }]} format={usdShort} label={(x) => `week ${Math.round(x) + 1}`} /></div>}
+        {c.history.length > 3 && <div className="card"><Head icon="up" tone="green">Profit a week</Head><LineChart height={120} from={0} series={[{ name: "Profit", color: "var(--teal)", points: c.history.map((h) => [h.week, h.profit] as const) }]} format={usdShort} label={(x) => weekToDate(Math.round(x))} /></div>}
         <div className="card lines"><Item icon="money" tone="muted" title="Sell this chain" sub={`A buyer pays about ${usdShort(worth)}; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellChain", chainId: c.id })) back(); }}>Sell</SureButton></Item></div>
       </section>
     </PlaceFrame>

@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import {
   COVENANT_GRACE_WEEKS, bankView, RATINGS, RATING_TERMS, STARTUP_WEEKS, covenantLimit, creditFactors, creditLineMax, leverageRatio, sizeCap, trailing, type GameState,
 } from "@b2b/engine";
@@ -60,7 +61,7 @@ export function RatingTab({ game }: { game: GameState }) {
         <div className="row between"><strong>Loan covenant</strong><span className={`badge ${cov.status === "ok" ? "good" : "warn"}`}>{cov.status === "ok" ? "OK" : cov.status === "waiver" ? "WAIVER" : "BROKEN"}</span></div>
         <p className="tiny muted">Rule: net debt (loans minus cash) at most {covenantLimit(co)}× a year of EBITDA (what all your companies earn before interest, tax and wear). Tested every quarter, starting a year after your first loan.</p>
         <div className="row between small"><span className="muted">Right now</span><b>{lev === 0 ? "no net debt" : Number.isFinite(lev) ? `${lev.toFixed(1)}×` : "no earnings yet"}</b></div>
-        <div className="row between small"><span className="muted">Next test</span><span>{testsFrom === null ? "no loans" : testsFrom > nextQuarter ? `from week ${testsFrom + 1}` : `end of week ${nextQuarter + 1}`}</span></div>
+        <div className="row between small"><span className="muted">Next test</span><span>{testsFrom === null ? "no loans" : testsFrom > nextQuarter ? `from ${weekToDate(testsFrom)}` : `end of ${weekToDate(nextQuarter)}`}</span></div>
         {cov.status === "waiver" && <p className="tiny neg">Broken once: +1% on your loans. Break it again and the bank shortens your loans.</p>}
         {cov.status === "breach" && <p className="tiny neg">Broken twice: shorter loans and no new lending until you're back under {covenantLimit(co)}×. Repay debt or grow profits.</p>}
       </div>

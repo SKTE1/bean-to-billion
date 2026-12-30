@@ -35,21 +35,23 @@ export function LaunchCard() {
   );
 }
 
+/** After so many launches your people know how it goes, and can do it without you. */
+const PEOPLE_FROM = 3;
 interface Opened { key: string; kind: MegaKind; id: string; late: number; over: number; all: boolean }
 const opened = (s: GameState): Opened[] => (s.mega?.projects ?? []).flatMap((p) => p.parts.filter((q) => q.opened === s.week - 1).map((q) => ({ key: `${s.mega!.founded}:${p.kind}:${q.id}`, kind: p.kind, id: q.id, late: q.done - q.said, over: Math.round(((q.paid - q.first) / q.first) * 100), all: openParts(p).length === MEGA[p.kind].parts.length }))).filter((x) => !seen.has(x.key));
-/** The first ones, and the ones that people talk about. The others wait on the page. */
-function special(s: GameState): string | null {
+/** A rocket on the pad asks you every time, unless your people press the button. */
+function onPad(s: GameState): string | null {
   const sp = projectOf(s, "space")?.space, l = sp?.launch;
   if (!sp || !l || sp.auto || l.week > s.week) return null;
-  const c = cargoOf(l), key = `${s.mega!.founded}:${l.n}:${l.waits}`;
-  return !seen.has(key) && (sp.n < 3 || c.first || (!!c.big && sp.bigGood === 0)) ? key : null;
+  const key = `${s.mega!.founded}:${l.n}:${l.waits}`;
+  return seen.has(key) ? null : key;
 }
 
 /** An opening day, or a rocket that counts to zero. `ready`: nothing else is on the screen. */
 export function Countdown({ ready }: { ready: boolean }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), asked = useApp((s) => s.countdown), setAsked = useApp((s) => s.setCountdown), box = useRef<HTMLDivElement>(null), [, again] = useState(0);
   const [flew, setFlew] = useState<{ ok: boolean; pay: number; name: string; big: boolean; people: boolean; first: boolean } | null>(null), [done, setDone] = useState(false);
-  const p = projectOf(game, "space"), sp = p?.space, l = sp?.launch, part = opened(game)[0], key = special(game), free = !challenger(game) && !auctionOpen(game);
+  const p = projectOf(game, "space"), sp = p?.space, l = sp?.launch, part = opened(game)[0], key = onPad(game), free = !challenger(game) && !auctionOpen(game);
   const day = !flew && !asked && ready && free ? part : undefined, fly = !!flew || (!!l && l.week <= game.week && (asked || (ready && free && !part && !!key))), up = !!day || fly;
   useEffect(() => { if (up) box.current?.focus({ preventScroll: true }); }, [up]);
   useEffect(() => { if (!flew || done) return; const t = setTimeout(() => setDone(true), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 2900); return () => clearTimeout(t); }, [flew, done]);
@@ -88,7 +90,8 @@ export function Countdown({ ready }: { ready: boolean }) {
       <span className="mom-tag">{CITIES[p!.city].name}, the control room</span>
       <div className="dl-body in"><h2>{c.name}</h2><p>{c.text}. They pay {usdShort(c.pay * 100)}, a launch costs {usdShort(F.cost * 100)}, and a lost rocket {usdShort(F.lost * 100)}.</p>
         <Checks l={l!} risk={risk} />
-        <div className="mg-go"><button className="btn primary block" onClick={go}>Launch</button><div className="two"><button className="btn" onClick={() => later("wait")}>Wait a week</button><button className="btn" onClick={() => later("check")}>{l!.light ? "Find the fault" : "Check it all again"}<small className="muted"> {usdShort(CHECK_COST)}</small></button></div></div></div>
+        <div className="mg-go"><button className="btn primary block" onClick={go}>Launch</button><div className="two"><button className="btn" onClick={() => later("wait")}>Wait a week</button><button className="btn" onClick={() => later("check")}>{l!.light ? "Find the fault" : "Check it all again"}<small className="muted"> {usdShort(CHECK_COST)}</small></button></div></div>
+        {sp!.n >= PEOPLE_FROM && <button className="mg-people" onClick={() => { if (act({ type: "setLaunch", auto: true })) close(); }}><Icon name="team" size={20} /><span><b>Let my people do this from now on</b><small>They wait for good weather. Change it back at the spaceport.</small></span></button>}</div>
     </Shell>
   );
 }

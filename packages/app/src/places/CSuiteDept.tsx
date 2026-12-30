@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import { EXEC_INFO, EXEC_ROLES, SEVERANCE_WEEKS, SIGNING_WEEKS, execLevel, execLocked, execPayroll, valuation, type ExecCandidate, type ExecRole } from "@b2b/engine";
@@ -31,7 +32,7 @@ export function CSuiteDept() {
         ); })}
       </div>
 
-      <Section title={info.title} note={boss ? `since week ${boss.hiredWeek + 1}` : undefined} i={1}>
+      <Section title={info.title} note={boss ? `since ${weekToDate(boss.hiredWeek)}` : undefined} i={1}>
         {boss && <Boss role={role} />}
         {boss && role === "rep" && <><RepBuys list={4} /><RepSells list={5} /></>}
         {!boss && !locked && <Shortlist list={game.execCandidates.filter((c) => c.role === role).sort((a, b) => b.skill - a.skill)} role={role} />}

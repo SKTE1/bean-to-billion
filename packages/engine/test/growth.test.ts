@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leastGain, HURDLE_WEEKS, ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState } from "../src";
+import { closeness, emptyQuarters, placesIn, leastGain, HURDLE_WEEKS, ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -204,12 +204,29 @@ describe("growth officer across the group", () => {
     let plan = null as null | GameState["proposals"][number];
     for (let i = 0; i < 40 && !plan; i++) { s.proposals = []; s = resolveWeek(s, []).state; plan = s.proposals.find((p) => p.kind === "quarter") ?? null; }
     const there = (g: GameState) => [g.shops, g.restaurants, g.hotels, g.buildings].reduce((a, l) => a + Object.values((l ?? {}) as Record<string, { districtId: string }>).filter((x) => x.districtId === plan!.districtId).length, 0);
-    expect(plan!.districtId).toBe(`${plan!.city}:suburb`); expect(plan!.places!.length).toBeGreaterThan(2); expect(plan!.places!.reduce((a, x) => a + x.upfront, 0)).toBe(plan!.upfront); expect(plan!.upfront / plan!.estWeeklyProfit).toBeLessThanOrEqual(HURDLE_WEEKS.quarter);
-    // One café and one restaurant at most: two of a kind would take each other's guests.
-    expect(plan!.places!.filter((x) => x.fitout).length).toBeLessThan(2); expect(plan!.places!.filter((x) => x.restaurant).length).toBeLessThan(2);
+    expect(s.districts[plan!.districtId!]!.city).toBe(plan!.city); expect(plan!.places!.length).toBeGreaterThan(2); expect(plan!.places!.reduce((a, x) => a + x.upfront, 0)).toBe(plan!.upfront); expect(plan!.upfront / plan!.estWeeklyProfit).toBeLessThanOrEqual(HURDLE_WEEKS.quarter);
+    // Two of a kind stand well apart: they would take each other's guests.
+    for (const kind of ["fitout", "restaurant"] as const) { const l = plan!.places!.filter((x) => x[kind]).map((x) => s.listings.find((y) => y.id === x.listingId)!); for (const a of l) for (const b of l) if (a !== b) expect(closeness(a, b)).toBeLessThanOrEqual(0.6); }
     const r = applyInstant(s, [{ type: "approveProposal", proposalId: plan!.id }]); expect(r.warnings).toEqual([]); expect(there(r.state) - there(s)).toBe(plan!.places!.length); expect(sum(r.state)).toBe(0);
     // A no counts for the whole quarter.
     expect(applyInstant(s, [{ type: "dismissProposal", proposalId: plan!.id }]).state.growthOfficer!.refused![`quarter:${plan!.districtId}`]).toBe(s.week);
+  }, 60_000);
+
+  it("makes a plan for the quarter you point at, or fills the emptiest ones by itself", () => {
+    let s = rich();
+    const co = s.entities[s.mainCompanyId]!;
+    co.ledger.cash += 2_500_000_000_00; co.ledger.equity_capital -= 2_500_000_000_00;
+    expect(applyInstant(s, [{ type: "askQuarter", districtId: "lisbon:suburb" }]).warnings).toEqual(["Hire a growth advisor first."]);
+    s = applyInstant(s, [{ type: "foundDining", name: "D" } as never, { type: "hireGrowthOfficer", tier: "partner" }, ...(["madrid", "dubai"] as const).map((city) => ({ type: "enterCity" as const, city }))]).state;
+    expect(applyInstant(s, [{ type: "askQuarter", districtId: "paris:suburb" }]).warnings).toEqual(["You are not in this city yet."]);
+    const asks = emptyQuarters(s).map((q) => ({ q, r: applyInstant({ ...s, proposals: [] }, [{ type: "askQuarter", districtId: q.id }]) })), yes = asks.filter((x) => !x.r.warnings.length);
+    expect(yes.length).toBeGreaterThan(3);
+    for (const { q, r } of yes) { const p = r.state.proposals.at(-1)!; expect(p.kind).toBe("quarter"); expect(p.districtId).toBe(q.id); expect(p.upfront / p.estWeeklyProfit).toBeLessThan(HURDLE_WEEKS.quarter * 1.7); expect(applyInstant(r.state, [{ type: "askQuarter", districtId: q.id }]).warnings).toHaveLength(1);
+      const done = applyInstant(r.state, [{ type: "approveProposal", proposalId: p.id }]); expect(done.warnings).toEqual([]); expect(placesIn(done.state, q.id)).toBe(q.have + p.places!.length); expect(sum(done.state)).toBe(0); }
+    // As an order: week after week, without asking again.
+    s = applyInstant(s, [{ type: "fillQuarters", on: true }]).state; let plans = 0;
+    for (let i = 0; i < 12; i++) { s = resolveWeek(s, []).state; plans += s.proposals.filter((p) => p.kind === "quarter").length; s.proposals = []; }
+    expect(plans).toBeGreaterThan(5);
   }, 60_000);
 
   it("drops a proposal whose unit was leased by someone else", () => {

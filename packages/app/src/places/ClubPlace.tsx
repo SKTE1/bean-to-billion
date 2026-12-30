@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import {
   ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, FEWER_HURT, GROUND_WEEKS, LINES, MAX_ACADEMY, MAX_GROUND, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, biggest, budgetAhead, buildCost, chairChoices, chairRuns, clubBooks, clubResult, clubTicket, clubWorth, clubYear, fansGoal, firstTeam, groupMoney, isHurt, leagueOf, mayReturn, nextSeats, playersForSale, rating, reachOf, seasonWeek, seat, seatsPlan, sellPrice, settling, sideOf, signBlocked, teamRating, wageRoom, yourTie,
@@ -183,7 +184,7 @@ function ClubTab({ c }: { c: Club }) {
         {([["Players", y.players + y.bonus], ["Fine", y.fine], ["Staff", y.staff + boss], ["Stadium", y.stadium + y.academy]] as const).filter(([l, v]) => l !== "Fine" || v > 0).map(([l, v]) => <Bar key={l} label={l} value={v / top} word={`−${wk(v)}`} color="var(--caramel)" />)}
         <div className="sp-left"><b>Left</b><b className={goodBad(left)}>{signed(Math.round((left * 100) / 52))}</b></div>
         <p className="tiny muted">Tickets come in during the season and prize money at the end of it, so real weeks go up and down.{past.real ? ` The past year brought ${signed(Math.round(past.left / 52))} a week.` : ""}</p></div>
-      <div className="card lines"><Item icon={c.from ? "gavel" : "handshake"} tone="blue" title={`Yours since week ${c.since! + 1}`} sub={c.from ? `Won from ${c.from}` : "You took it over"} /><Item icon="money" tone="muted" title="Sell this club" sub={`A buyer pays about ${usdShort(clubWorth(game, c))}, players included; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellClub", clubId: c.id })) open({ kind: "sports" }); }}>Sell</SureButton></Item></div>
+      <div className="card lines"><Item icon={c.from ? "gavel" : "handshake"} tone="blue" title={`Yours since ${weekToDate(c.since!)}`} sub={c.from ? `Won from ${c.from}` : "You took it over"} /><Item icon="money" tone="muted" title="Sell this club" sub={`A buyer pays about ${usdShort(clubWorth(game, c))}, players included; you put in ${usdShort(c.paid ?? 0)}`}><SureButton yes="Yes, sell it" onYes={() => { if (act({ type: "sellClub", clubId: c.id })) open({ kind: "sports" }); }}>Sell</SureButton></Item></div>
     </section>
   );
 }

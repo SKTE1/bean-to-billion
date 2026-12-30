@@ -534,6 +534,40 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.86.0: full quarters, features that explain themselves, and a check of every page
+
+**Empty quarters.** Your own places took guests from each other in the whole quarter, so a large group saw every free unit in a quarter as a bad one, and the growth officer never went there.
+
+- Places of your own now take guests from each other by distance on the map (`lots.ts`): next door a lot, at the other end of the quarter hardly anything. A quarter where you have little hears of more free units, land and buildings.
+- **Room for more** (Office, Plans): the emptiest quarters of all your cities with a button to ask for a plan, and a switch **Fill them for me**: every week one plan for a quarter. Existing places earn 2 to 6% more by the distance rule; a first café earns the same.
+
+**Popups.** The countdown of a rocket opens by itself every time, with a button to leave it to your people from now on. **Play on** comes at a group worth of $100B (it was after the first year) and stays once you had it: before that every week asks for you. Every part of the game and every feature that appears later explains itself once, in a popup of three points and a button that goes there. *Whoever adds a part or a feature that shows later writes its entry in `tips.ts` (`TIPS`) or `PART_HOW`.*
+
+**Map.** Airline, airport, energy, factories, big works, island, stores and sports each have a colour of their own; five of them were the same blue.
+
+**The books of the group.** The page Finance showed only the coffee company, with the head office in it, while the group earned most of its money elsewhere.
+
+- `yearBooks` adds up all companies, without what they pay each other, and the page shows sales, costs and net per company. Interest, lawyers, politics and the fight for number one are a line of their own, "Head office" (`yearSoFar`, counted from the first week of this version on; until New Year they stay in the coffee line, and the page says so).
+- "What you own and owe" and the loans are those of the whole group too. What was earned in the weeks and what one decision brought or cost (a sale, a case, a fight) are two lines, so the page and the statistics no longer seem to disagree.
+
+**Smaller and faster.**
+
+- Cafés, restaurants, hotels and buildings remember 60 weeks (`PLACE_WEEKS`) instead of several years: no page shows more than a year. A very large game takes a third less memory and saves twice as fast.
+- What the big works, the crises and the monuments do for a place is worked out once a week per street instead of once per place.
+
+**The others stay in the market.** With hundreds of cafés your share of the coffee in a city was exactly 100%, and all small cafés sold nothing. They now keep a tenth of every quarter between them (`OTHERS_KEEP`).
+
+**Names.** A restaurant without a name of its own is called after its street, "Brasserie Rue Haute", and the next one there gets its number. 553 of them were all called "Local Brasserie"; those are renamed, names you typed stay.
+
+**Every page looked at**, on 402 and 375 points wide, light and dark, with a new, a middle and a very late game (`packages/app/tools/audit.mjs` opens them all, with letters a little wider than on the phone, and lists what overlaps, is cut off or is hard to read). What was wrong and is right now:
+
+- Pages said "W27" or "week 1,204" where a date is what you want.
+- Large amounts to the cent, or cut off, on small screens.
+- Chains you took over were offered to be rebuilt into your own at a loss. Only what is back within 15 years is offered now.
+- Two of the same investor in one fund, medals of your net worth in the wrong order, "You are now in 1 cities", growth of −934% where last year was a loss, "You have no stores yet" for who has some.
+- The same insurance claim listed forty times is one line with a count.
+- The page for a new route starts at a city where a route is still free.
+
 ## v0.85.1: how to challenge the number one again
 
 - After a lost last chapter you could try again after a year, but nothing told you the year was over, and the button sat three screens deep: your face, the rich list, the row about the two of you. Now it comes on the desk after that year (for half a year) and in the calendar, "Play on" stops for it once, and the row on the rich list says how many weeks are left or that you can start. If you are not close enough by then, the page says what is needed instead of showing nothing.

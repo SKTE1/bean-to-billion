@@ -1,3 +1,4 @@
+import { PLACE_WEEKS } from "./calendar";
 import { bankOpen, cheap, hard } from "./crisisdata";
 import { buildBankBlocked, buildPay, openSite, repaySiteLoan } from "./buildPay";
 import { noteMoney } from "./moneyNotes";
@@ -680,7 +681,7 @@ export function runProperties(s: GameState, rng: Rng, say: Say): { pnl: Pnl; int
       expense(e, "utilities", costs, pnl);
       b.history.push({ week: s.week, occupancy: 1, rent: r, noi: r - costs });
     }
-    if (b.history.length > 104) b.history.splice(0, b.history.length - 104);
+    if (b.history.length > PLACE_WEEKS) b.history.splice(0, b.history.length - PLACE_WEEKS);
     const dep = Math.min(Math.round(b.buildCost / DEPRECIATION_WEEKS), Math.max(0, e.ledger.fixed_assets + e.ledger.accum_depreciation));
     if (dep > 0) { post(e, [["depreciation", dep], ["accum_depreciation", -dep]], pnl); b.depreciated += dep; }
     sale(s, e, b, pnl, rng, say);

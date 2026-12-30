@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { SheetBar } from "./SheetBar";
-import { EXEC_INFO, LEANING_TEXT, MEETING_EVERY, agendaOptions, ownPrivate, seatsOf, boardName, boardOf, directorsOf, tally, yourSeats, type BoardDecision, type GameState } from "@b2b/engine";
+import { EXEC_INFO, LEANING_TEXT, MEETING_EVERY, agendaOptions, ownPrivate, seatsOf, boardName, boardOf, directorsOf, tally, yourSeats, weekToDate, type BoardDecision, type GameState } from "@b2b/engine";
 
 const stakeOfAny = (g: GameState, id: string) => { const lc = g.exchange?.companies[id]; if (lc) return (lc.holders[g.holdingId] ?? 0) / lc.shares; const st = g.startups?.[id]; const sh = st ? st.shareholders : g.entities[id]!.shareholders; const n = st ? st.sharesOutstanding : g.entities[id]!.sharesOutstanding; return (sh[g.holdingId] ?? 0) / n; };
 import { useApp } from "../store";
@@ -52,7 +52,7 @@ export function BoardCard({ companyId }: { companyId: string }) {
       {rep ? <div className="row between small"><span>{rep.name} votes here<br /><small className="muted">{b.self ? "Off: you vote at this company yourself." : "For what your shares gain by most."}</small></span><Toggle on={!b.self} onChange={(on) => act({ type: "setBoardSelf", companyId, on: !on })} /></div>
         : <div className="row between small"><span>Let the board vote without me<br /><small className="muted">Your seats follow management.{isStartup && " The sale of a whole startup still comes to you."}</small></span><Toggle on={b.autoVote} onChange={(on) => act({ type: "setBoardAutoVote", companyId, on })} /></div>}
       {dirs.map((d) => <div key={d.id} className="line"><Portrait name={d.name} role="director" size={36} /><span className="grow"><b>{d.name}</b><small className="muted">{[d.note.replace(/\.$/, ""), LEANING_TEXT[d.leaning]].filter(Boolean).join(" · ")}</small></span></div>)}
-      {b.log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">W{(l.week % 52) + 1}: {l.text}</p>)}
+      {b.log.slice(0, 3).map((l) => <p key={l.week + l.text} className="tiny muted">{weekToDate(l.week)}: {l.text}</p>)}
     </div>
   );
 }

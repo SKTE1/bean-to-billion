@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SheetBar } from "./SheetBar";
-import { yearTotals, type StatPoint } from "@b2b/engine";
+import { START_YEAR, weekToDate, yearTotals, type StatPoint } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
 import { Sparkline } from "./Sparkline";
@@ -38,7 +38,7 @@ export function StatsSheet() {
           const ch = first ? now / first - 1 : 0;
           return (
             <div className="card" key={s.id}>
-              <div className="row between"><span className="small muted">{s.label}</span><span className="right"><b>{s.money ? usdShort(now) : now}</b> {first !== 0 && <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{Math.round(ch * 100)}%</small>}</span></div>
+              <div className="row between"><span className="small muted">{s.label}</span><span className="right"><b>{s.money ? usdShort(now) : now}</b> {first > 0 && Math.abs(ch) < 10 && <small className={ch >= 0 ? "pos" : "neg"}>{ch >= 0 ? "+" : ""}{Math.round(ch * 100)}%</small>}</span></div>
               <Sparkline values={vals} height={44} />
             </div>
           );
@@ -48,13 +48,13 @@ export function StatsSheet() {
         <div className="card">
           <table className="year-table">
             <thead><tr><th>Year</th><th>Sales</th><th>Profit</th><th>Cafés</th><th>Net worth</th></tr></thead>
-            <tbody>{years.map((y) => <tr key={y.year}><td><b>{y.year + 1}</b>{y.weeks < 52 && <small className="muted"> {y.weeks} wk</small>}</td><td>{usdShort(y.revenue)}</td><td className={y.profit >= 0 ? "pos" : "neg"}>{usdShort(y.profit)}</td><td>{y.cafes}</td><td>{usdShort(y.netWorth)}</td></tr>)}</tbody>
+            <tbody>{years.map((y) => <tr key={y.year}><td><b>{START_YEAR + y.year}</b>{y.weeks < 52 && <small className="muted"> {y.weeks} wk</small>}</td><td>{usdShort(y.revenue)}</td><td className={y.profit >= 0 ? "pos" : "neg"}>{usdShort(y.profit)}</td><td>{y.cafes}</td><td>{usdShort(y.netWorth)}</td></tr>)}</tbody>
           </table>
         </div>
 
         <h3>Timeline</h3>
         <div className="card timeline">
-          {timeline.length ? timeline.slice(0, 60).map((m, i) => <div key={i}><IconTile name={m.icon} size={34} /><span className="grow">{m.text}<small>Week {m.week}</small></span></div>) : <p className="small muted">Your big moments show up here.</p>}
+          {timeline.length ? timeline.slice(0, 60).map((m, i) => <div key={i}><IconTile name={m.icon} size={34} /><span className="grow">{m.text}<small>{weekToDate(m.week)}</small></span></div>) : <p className="small muted">Your big moments show up here.</p>}
         </div>
       </div>
     </div>
