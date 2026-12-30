@@ -75,7 +75,7 @@ const ASKS: Record<string, Ask> = {
   ] }) },
   boxes: { on: ["home", "oil"], fits: (s) => !!s.air?.routes.length, show: (h) => ({ icon: "plane", title: "Planes with nobody in them", quiet: 1, text: "Your pilots fly forty empty rows across the sea, and make their announcements anyway. A mechanic asks if he may take the seats out.", options: [
     opt("Seats out, boxes in", `Brings about ${fmtM(nice(h.u * 5))}`, () => { pay(h, nice(h.u * 1.5)); get(h, nice(h.u * h.rng.range(4, 6))); h.say("📦 Row 14 is full of tomatoes, and nobody complains about the legroom.", "good"); }, cost(h, 1.5)),
-    opt("Leave them on the ground", "They look very sad in a row", () => undefined),
+    opt("Leave the seats in", "The pilots like the silence", () => undefined),
     opt("A teddy bear on every empty seat", after(0.012), () => { pay(h, nice(h.u * 2)); later(h, 0.012); h.say("🧸 The photo of row 23 goes around the world. The bears wear their belts.", "good", story(h, "Full, with bears", `Every empty seat of ${h.e.name} has a teddy bear in it. Children may keep them afterwards.`)); }, cost(h, 2)),
   ] }) },
   lab: { on: ["ai"], fits: (s) => !!s.ai && labShares(s).some((x) => x.id !== null), show: (h) => { const lab = [...labShares(h.s)].filter((x) => x.id !== null).sort((a, b) => a.share - b.share)[0]!, name = h.s.ai!.rivals.find((r) => r.id === lab.id)?.name ?? "A rival lab"; return { icon: "ai", title: `${name} can't pay on Friday`, quiet: 2, text: "Their coffee machine is already gone. The founder calls you from the stairs, because the chairs are gone too.", options: [

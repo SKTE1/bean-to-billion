@@ -86,6 +86,7 @@ export * from "./oil";
 export * from "./plants";
 export { energyMoment, askWhere, type EnergyAskKind } from "./energyasks";
 export { AIRPORT_FEES, AIRPORT_TAX, AIR_WORKS, AIR_WORK_IDS, BID_STEPS, airHas, airportLast, airMax, firstDay, airWorks, airportName, airportWorth, airportYear, auctionOpen, nextBid, ownAirport, stillIn, workCost, type AirWork, type Airport, type AirportFee, type WorkPlan, type Auction, type Bidder } from "./airports";
+export { LEAST, WAIT_PAY, airChoice, flyLess, noFlyers, waiting, worthLess, type AirChoice } from "./airless";
 export { airMoment, airMoods, type AirAskKind } from "./airasks";
 export { AIRLINES, AIRPORTS, AIR_STYLES, LIVERIES, PLANES, PLANE_IDS, airGuests, airportPull, flightsFor, flyersBetween, hoursFor, kmBetween, usualFare, type AirStyle, type PlaneHow, type PlaneId } from "./airdata";
 export * from "./squad";

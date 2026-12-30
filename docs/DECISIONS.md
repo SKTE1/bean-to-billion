@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.81.0: an airline can fly less in bad times
+
+In a crisis that keeps everybody at home an airline flew every flight with one seat in eight taken. The player only watched the money go. Real airlines park their planes.
+
+- **One choice for the whole airline, not per route:** "All flights" or "Fewer flights", with what both bring next week. Behind "fewer" every route gets the part of its flights that is best for it, between a fifth and all of them (`bestPart`). A fifth always leaves, or you would lose your take-off places.
+- **It is not free.** Crew that waits gets half its pay and sulks. The longer planes wait, the more people get used to another airline (`known` drops), and when it is over only a quarter of the planes comes back each week. On the way it looks at what a week on the ground costs afterwards (`LATER`), so in a mild crisis nearly everything keeps flying.
+- **Whoever runs the airline decides, unless you do.** Good ones see it sooner. Without anybody it is a question on your desk. The next crisis starts with a clean slate.
+- **No new planes while others wait,** neither bought by the boss nor asked for.
+- **It ends by itself.** When people come back, so do the flights.
+- The card is only there when it makes a difference. In a recession or a bank crash nearly every flight still pays for itself.
+- Also: on "All debts" the plus and minus next to an amount of billions stuck out of the card on a narrow phone.
+
 ## v0.80.1: an airport shows the week as it was
 
 The player, in the middle of a crisis that keeps everybody at home: my flights lose money, but my airports still earn. Is that logical?

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  AIRLINES, BARREL, USUAL_OIL, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, CRISES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airCo, airMoment, airMoods, airValue, airportLast, airportName, airportWorth, auctionOpen, bidsFor, crisisNow, flies, foeName, fuelFix, fuelNow, groupMoney, hangar, hard, kmBetween, liveryOf, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, worldPax, worldRank,
+  AIRLINES, BARREL, USUAL_OIL, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, CRISES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airChoice, airCo, airMoment, airMoods, airValue, airportLast, airportName, airportWorth, auctionOpen, bidsFor, crisisNow, flies, flyLess, foeName, fuelFix, fuelNow, groupMoney, hangar, hard, kmBetween, liveryOf, noFlyers, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, waiting, worldPax, worldRank, worthLess,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
 import { useApp } from "../store";
@@ -28,7 +28,7 @@ export const paidBack = (back: number) => (back === Infinity ? "costs nothing" :
 
 /** What the map shows of an airline: a line per route, a dot per city. */
 export function sky(s: GameState): { lines: AirLine[]; spots: AirSpot[] } {
-  const a = s.air, home = s.hqCity ?? s.startCity, lines = (a?.routes ?? []).map((r): AirLine => { const n = planesOn(a!, r.id).filter((p) => flies(s, p)).length; return { id: r.id, a: r.a, b: r.b, planes: n, tone: !n ? "soon" : (r.last?.profit ?? 0) < 0 && r.known > 0.8 ? "loss" : "good" }; });
+  const a = s.air, home = s.hqCity ?? s.startCity, lines = (a?.routes ?? []).map((r): AirLine => { const n = planesOn(a!, r.id).filter((p) => flies(s, p)).length; return { id: r.id, a: r.a, b: r.b, planes: Math.min(n, Math.max(1, Math.round(n * (r.part ?? 1)))), tone: !n ? "soon" : (r.last?.profit ?? 0) < 0 && r.known > 0.8 ? "loss" : "good" }; });
   return { lines, spots: (Object.keys(AIRPORTS) as CityId[]).map((city) => ({ city, tone: a?.airports[city] ? "own" : a?.routes.some((r) => r.a === city || r.b === city) ? "flown" : city === home ? "home" : "other", ...(a?.auction?.city === city ? { sale: true } : {}) })) };
 }
 const EUROPEAN: CityId[] = ["lisbon", "madrid", "brussels", "paris", "london"];
@@ -52,7 +52,7 @@ export function AirPlace({ start }: { start?: AirTab }) {
       </PlaceFrame>
     );
   }
-  const last = a.history.at(-1), up = a.planes.filter((p) => p.route && flies(game, p)).length, rank = worldRank(a), pax = worldPax(a);
+  const last = a.history.at(-1), up = a.planes.filter((p) => p.route && flies(game, p)).length - waiting(game).still, rank = worldRank(a), pax = worldPax(a);
   return (
     <PlaceFrame title={e.name} subtitle={a.routes.length ? `${plural(a.routes.length, "route")}, ${plural(up, "plane")} in the air` : "Not in the air yet"} icon="plane" hero={hero}
       footer={tab === "routes" ? <button className="btn primary" onClick={() => open({ kind: "newRoute" })}>Draw a new route</button> : undefined}>
@@ -75,7 +75,20 @@ export function fuelWord(s: GameState): [text: string, tone: string, short: stri
 /** In bad times for the whole world: why nobody comes, before anything else. */
 export function emptySky(s: GameState): Alert | false {
   const c = crisisNow(s), left = hard(s, "air");
-  return !!c && left < 0.85 && { icon: CRISES[c.kind].icon, tone: "accent", title: `${CRISES[c.kind].name}: few people fly`, sub: `Only ${Math.round(left * 100)}% of the usual passengers. They come back when it is over`, go: () => useApp.getState().open({ kind: "world" }) };
+  return !!c && noFlyers(s) && { icon: CRISES[c.kind].icon, tone: "accent", title: `${CRISES[c.kind].name}: few people fly`, sub: `Only ${Math.round(left * 100)}% of the usual passengers. They come back when it is over`, go: () => useApp.getState().open({ kind: "world" }) };
+}
+
+/** In bad times: everything in the air, or only what still makes sense. Whoever runs the airline decides, unless you do. */
+function HowMuch({ a }: { a: AirState }) {
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), empty = noFlyers(game), x = useMemo(() => airChoice(game), [game]), now = waiting(game), less = flyLess(game), boss = a.boss?.name.split(" ")[0];
+  if (a.less === undefined && !a.fly && !(empty && worthLess(x))) return null;
+  const fly = now.planes ? (now.planes - now.still) / now.planes : 1;
+  return (
+    <div className="card"><Head icon="plane" tone="blue" end={empty && boss && (a.fly ? <button className="btn small ghost" onClick={() => act({ type: "setAir", fly: null })}>Leave it to {boss}</button> : <small className="muted">{boss} decides</small>)}>{empty ? "Your flights" : "People fly again"}</Head>
+      {empty && <Picks<"all" | "less"> value={less ? "less" : "all"} onPick={(fly) => act({ type: "setAir", fly })} options={[{ id: "all", label: "All flights", sub: signed(x.all), subTone: goodBad(x.all) }, { id: "less", label: "Fewer flights", sub: signed(x.less), subTone: goodBad(x.less) }]} />}
+      <Bar label="In the air" value={fly} word={`${now.planes - now.still} of ${now.planes}`} tone={fly > 0.9 ? "pos" : "warn-text"} />
+      <p className="tiny muted">{empty ? "What your flights bring next week. Crew that waits gets half its pay, and the longer planes wait, the longer it takes before everybody flies with you again." : "A few more planes leave every week. Not everybody knows you as well as before, but they come back."}</p>
+    </div>);
 }
 
 function Routes({ a }: { a: AirState }) {
@@ -94,7 +107,7 @@ function Routes({ a }: { a: AirState }) {
     <section className="stack">
       {(onSale(game, "air") || bidsFor(game, "air").length > 0) && <SaleCard kind="air" />}
       {q && <ChoiceCard ask={q} until={q.until} who={a.boss?.name} onPick={(pick) => act({ type: "answerAir", pick })} />}
-      <Alerts list={alerts} />
+      <Alerts list={alerts} /><HowMuch a={a} />
       <AirWishes a={a} />
       {list.length > 0 && <div className="card lines">{list.map((r) => <RouteLine key={r.id} r={r} />)}</div>}
       {!list.length && <Empty icon="plane" title="No route yet">Choose two cities. One of them must be a city where you have a business.</Empty>}
@@ -106,7 +119,7 @@ export const Ends = ({ a, b }: { a: CityId; b: CityId }) => <span className="air
 function RouteLine({ r }: { r: Route }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), all = planesOn(game.air!, r.id), up = all.filter((p) => flies(game, p)), first = Math.min(...all.map((p) => p.since)) - game.week;
   return <Item pic={<Ends a={r.a} b={r.b} />} title={routeName(r)} onClick={() => open({ kind: "airRoute", routeId: r.id })}
-    sub={!all.length ? <span className="neg">No planes</span> : !up.length ? `First plane in ${plural(first, "week")}` : `${planeCount(up.length, r.plane)}, ${Math.round((r.last?.full ?? 0) * 100)}% full`}
+    sub={!all.length ? <span className="neg">No planes</span> : !up.length ? `First plane in ${plural(first, "week")}` : `${r.part ? `${Math.round(r.part * 100)}% of the flights` : planeCount(up.length, r.plane)}, ${Math.round((r.last?.full ?? 0) * 100)}% full`}
     {...(r.last && up.length ? { right: <span className={goodBad(r.last.profit)}>{signed(r.last.profit)}</span>, note: "a week" } : {})} />;
 }
 /** Where to fly next, worked out for the money and the room there is. */
@@ -181,7 +194,7 @@ function Company({ a }: { a: AirState }) {
         <Picks<AirPay> value={a.pay} onPick={(pay) => act({ type: "setAir", pay })} options={(Object.keys(AIR_PAY) as AirPay[]).map((id) => ({ id, label: AIR_PAY[id].label, sub: id === "low" ? "−10%" : id === "good" ? "+13%" : "Usual" }))} />
         {moods.length > 0 && <Facts rows={moods.map((m) => [m.what, `${m.x > 0 ? "+" : "−"}${Math.round(Math.abs(m.x) * 100)}% passengers, ${plural(m.until - game.week, "week")}`, goodBad(m.x)])} />}
       </div>
-      <BossCard boss={a.boss} role="Runs your airline" does={["Sets the price of every ticket", "Keeps the costs down", "Answers when something comes up and you don't"]} choices={airBosses(game)} onHire={(bossId) => act({ type: "hireAirBoss", bossId })} onFire={() => act({ type: "fireAirBoss" })} />
+      <BossCard boss={a.boss} role="Runs your airline" does={["Sets the price of every ticket", "Keeps the costs down", "Keeps planes on the ground when nobody flies", "Answers when something comes up and you don't"]} choices={airBosses(game)} onHire={(bossId) => act({ type: "hireAirBoss", bossId })} onFire={() => act({ type: "fireAirBoss" })} />
       {a.boss && <div className="card lines"><Setting icon="plane" title="Let them buy planes" sub={a.grow ? `For routes that are full, from what the airline earns. ${usdShort(a.kitty ?? 0)} ready` : "For routes that are full, from what the airline earns. New routes you draw yourself"}><Toggle on={!!a.grow} onChange={(grow) => act({ type: "setAir", grow })} /></Setting></div>}
       <div className="card"><Head icon="palette" tone="rose">Your colours</Head>
         <div className="air-pic plain"><PlaneArt type="merlin" livery={a.livery} /></div>

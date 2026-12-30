@@ -14,7 +14,7 @@ export function AmountPicker({ label, value, min = 0, max, onChange, grain = 100
     <div className="amount">
       <div className="row between">
         <Step label={`Less, ${usd0(step)}`} disabled={off || value <= min} onStep={() => put(Math.ceil(value / step - 1) * step)}>−</Step>
-        <div className="amount-now"><small>{label}</small><b>{usd0(value)}</b></div>
+        <div className={usd0(value).length > 13 ? "amount-now long" : "amount-now"}><small>{label}</small><b>{usd0(value)}</b></div>
         <Step label={`More, ${usd0(step)}`} disabled={off || value >= max} onStep={() => put(Math.floor(value / step + 1) * step)}>+</Step>
       </div>
       <div className="move"><div className="move-track">

@@ -1,4 +1,5 @@
 import { airMoment } from "./airasks";
+import { airChoice, noFlyers, worthLess } from "./airless";
 import { energyMoment } from "./energyasks";
 import { industryMoment } from "./industryasks";
 import { orderLate } from "./industryorders";
@@ -144,6 +145,10 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (b.state === "look") out.push({ id: `look:${b.id}:${b.layer}`, priority: "urgent", icon: "⛏️", title: `${blockName(b)}: deeper, or stop?`, text: `Nothing so far. The next layer has a chance of ${Math.round(nextOdds(b) * 100)}%.`, link: { kind: "block", id: b.id } });
     if (b.state === "found") out.push({ id: `found:${b.id}`, priority: "opportunity", icon: "🛢️", title: `Oil at ${blockName(b)}`, text: `${Math.round(b.size! * b.share).toLocaleString("en-US")} million barrels for you. Build a platform, or sell the find.`, link: { kind: "block", id: b.id } });
     if (b.state === "empty") out.push({ id: `empty:${b.id}`, priority: "opportunity", icon: "🧹", title: `${blockName(b)} is empty`, text: "Clean it up, or leave it there.", link: { kind: "block", id: b.id } });
+  }
+  if (s.air && !s.air.boss && !s.air.fly && noFlyers(s)) {
+    const x = airChoice(s);
+    if (worthLess(x)) out.push({ id: `empty:${s.crises!.now!.id}`, priority: "urgent", icon: "🛬", title: "Your planes fly nearly empty", text: `Everything in the air: ${fmtM(x.all)} this week. With ${x.still} of ${x.planes} planes on the ground: ${fmtM(x.less)}.`, link: { kind: "air" } });
   }
   const aq = airMoment(s), sale = s.air?.auction, want = s.air?.wish;
   if (want && want.until > s.week && want.cost <= groupMoney(s)) out.push({ id: `planes:${want.week}`, priority: "opportunity", icon: "🛫", title: want.routes === 1 ? "A full route wants more planes" : `${want.routes} full routes want more planes`, text: `${s.air!.boss ? `${s.air!.boss.name} asks for` : "It would take"} ${want.n} plane${want.n === 1 ? "" : "s"} for ${fmtM(want.cost)}. ${want.n === 1 ? "It brings" : "They bring"} ${fmtM(want.gain)} more a week.`, link: { kind: "air" } });
