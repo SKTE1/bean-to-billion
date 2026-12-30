@@ -762,7 +762,7 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       if (err) warn(err);
       return;
     }
-    case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": case "answerStores": case "addService": case "dropService": case "setStorePlan": case "openRegion": case "closeRegion": case "openOut": {
+    case "foundStores": case "buyChain": case "sellChain": case "setChain": case "refitChain": case "openStores": case "hireStoreBoss": case "fireStoreBoss": case "setStorePurse": case "setHoard": case "answerStores": case "addService": case "dropService": case "setStorePlan": case "openRegion": case "closeRegion": case "openOut": {
       const err = applyStores(state, d, valuation(state).equity, (id, name, owner) => makeEntity(id, name, "company", "stores", hqCity(state), owner), (t, tone, x) => news(t, tone, x));
       if (err) warn(err);
       return;

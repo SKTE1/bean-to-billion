@@ -1,4 +1,4 @@
-import { CRISES, crisisNow, hard, storeSeason, type ChainKind, type HardSector } from "@b2b/engine";
+import { CRISES, crisisNow, hard, hoardNow, storeSeason, type ChainKind, type HardSector } from "@b2b/engine";
 import { useApp } from "../store";
 import { Icon, IconTile } from "../ui/Icon";
 import "../css/world.css";
@@ -8,7 +8,7 @@ const STORES: Partial<Record<HardSector, ChainKind>> = { food: "food", beauty: "
 export function BadTimes({ parts }: { parts: [sector: HardSector, name: string][] }) {
   const game = useApp((s) => s.game)!, open = useApp((s) => s.open), c = crisisNow(game);
   if (!c) return null;
-  const list = parts.map(([k, name]) => ({ k, name, x: hard(game, k) - 1, busy: STORES[k] ? storeSeason(STORES[k]!, game.week - 1) : 1 })), felt = list.filter((p) => Math.abs(p.x) > 0.03), hidden = felt.filter((p) => p.x < 0 && p.busy > 1.1);
+  const list = parts.map(([k, name]) => ({ k, name, x: hard(game, k) * (k === "food" ? hoardNow(game)?.sold ?? 1 : 1) - 1, busy: STORES[k] ? storeSeason(STORES[k]!, game.week - 1) : 1 })), felt = list.filter((p) => Math.abs(p.x) > 0.03), hidden = felt.filter((p) => p.x < 0 && p.busy > 1.1);
   if (!felt.length) return null;
   return (
     <button className="card bad-times" onClick={() => open({ kind: "world" })}>

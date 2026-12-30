@@ -62,6 +62,7 @@ export * from "./hotel";
 export * from "./upkeep";
 export * from "./sisters";
 export * from "./stores";
+export { HOARD_PLANS, hoardAhead, hoardBest, hoardBoss, hoardNow, hoardWeek, type Hoard, type HoardAhead, type HoardPlan } from "./hoard";
 export * from "./labels";
 export * from "./regions";
 export * from "./chainlife";

@@ -1,17 +1,19 @@
 import { Rng } from "./rng";
 import { clamp } from "./sisters";
 import type { Say } from "./features";
+import { oilPull, oilSpell } from "./energydata";
 import type { GameState } from "./types";
 
 /** What happens in the world, whoever you are: the price of oil. */
 
-/** Oil drifts, comes back slowly, and jumps now and then. Everybody who burns it or sells it feels it. */
+/** Oil drifts, comes back, and jumps now and then: more often up when it is cheap, more often down when it is dear. Everybody who burns it or sells it feels it. */
 export function tickOil(s: GameState, say: Say): void {
   const o = (s.oil ??= { price: s.air?.fuel ?? 1, past: [] }), rng = Rng.fromSeed(s.seed, `fuel:${s.week}`), was = o.price;
-  let l = Math.log(o.price) * 0.982 + rng.normal(0, 0.026);
+  const { to, part } = oilPull(s), away = Math.sign(oilSpell(s)), up = away < 0 ? 1.6 : away > 0 ? 0.5 : 1, down = away < 0 ? 0.5 : away > 0 ? 1.6 : 1;
+  let l = Math.log(o.price) + (Math.log(to) - Math.log(o.price)) * part + rng.normal(0, 0.031);
   if (o.held && o.held.until <= s.week) delete o.held;
   if (o.held) l += (Math.log(o.held.at) - l) * 0.2;
-  else if (rng.chance(0.012)) l += rng.range(0.28, 0.55); else if (rng.chance(0.009)) l -= rng.range(0.2, 0.35);
+  else if (rng.chance(0.012 * up)) l += rng.range(0.28, 0.55); else if (rng.chance(0.009 * down)) l -= rng.range(0.2, 0.35);
   o.price = Math.round(clamp(Math.exp(l), 0.45, 2.6) * 100) / 100; o.past = [...o.past, o.price].slice(-104);
   if (s.air) { s.air.fuel = o.price; s.air.fuelPast = o.past; }
   if (!s.air && !s.energy) return;

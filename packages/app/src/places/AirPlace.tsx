@@ -3,6 +3,7 @@ import {
   AIRLINES, BARREL, USUAL_OIL, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, CRISES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airChoice, airCo, airMoment, airMoods, airValue, airportLast, airportName, airportWorth, auctionOpen, bidsFor, crisisNow, flies, flyLess, foeName, fuelFix, fuelNow, groupMoney, hangar, hard, kmBetween, liveryOf, noFlyers, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, waiting, worldPax, worldRank, worthLess,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
+import { oilWhy } from "./OilWhy";
 import { useApp } from "../store";
 import { SaleCard, SoldNote } from "../components/BidsCard";
 import { ChoiceCard } from "../components/ChoiceCard";
@@ -180,6 +181,7 @@ function Company({ a }: { a: AirState }) {
       <div className="card"><Head icon="fire" tone="rose" end={<b className={ft}>{fw}</b>}>Fuel</Head>
         <p className="small">It follows the price of oil: <b>{$b(a.fuel)} a barrel</b> now, usual is about {$b(USUAL_OIL)}.{a.ownFuel && <> Yours comes from your own fields, 15% cheaper.</>}</p>
         {past.length > 8 && <LineChart height={104} series={[{ name: "Price of a barrel", color: "var(--rose)", points: past.map((v, i) => [i - past.length + 1, v] as const) }]} format={$b} label={(x) => (x === 0 ? "now" : `${-x} weeks ago`)} from={0.32} />}
+        {oilWhy(game) && <p className="small">{oilWhy(game)}</p>}
         {fixed ? <p className="small">You pay {$b(fixed.price)} a barrel for {plural(fixed.until - game.week, "more week")}, whatever happens.</p>
           : <><p className="small muted">A quarter of every ticket goes into the tanks. You can agree on a price for a year, so nothing surprises you. {fuelFix(game) > a.fuel ? "It is higher than today: the seller doesn't think this lasts." : "It is lower than today: the seller thinks fuel will get cheaper."}</p><button className="btn" onClick={() => act({ type: "fixFuel" })}>Agree on {$b(fuelFix(game))} for a year</button></>}
       </div>

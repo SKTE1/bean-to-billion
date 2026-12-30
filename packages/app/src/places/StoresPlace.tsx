@@ -1,4 +1,5 @@
 import { BadTimes } from "./BadTimes";
+import { Shelves, emptyShelves } from "./Shelves";
 import { useMemo, useState } from "react";
 import {
   allStores, contestedBy, depotsWeek, fullText, rivals, CHAIN_KINDS, CHAIN_KIND_IDS, CHAIN_PRICES, CHAIN_REFIT_WEEKS, CHAIN_TAX, CITIES, EXTRAS, GOOD_YEARS, MOST_AT_ONCE, OPEN_WEEKS, START_NEED, STORES_MIN_VALUE, bossBuilds, bossKitty, bossPlan, buyingPower, chainAsk, chainForecast, chainRefitCost, chainWorth, chains, groupMoney, labelFor, labels, likedGoal, myChains, openCost, openGain, ownCoffeeKg, ownMarket, planOf, PLANS, rivalTakes, roomForMore, storeMoment,
@@ -51,6 +52,7 @@ export function StoresPlace({ start, city }: { start?: "regions"; city?: CityId 
     <PlaceFrame title={e.name} subtitle={everything.length ? `${plural(own.length + list.length, "chain")}, ${plural(everything.reduce((a, c) => a + allStores(c), 0), "store")}` : "No chains yet"} icon="cart">
       <Glance tone="rose" items={[{ label: "Worth", value: usdShort(storesValue(game)), sub: "in your group" }, { label: "Profit last week", value: usdShort(last.profit), tone: goodBad(last.profit), sub: `of ${usdShort(last.sales)} sales` }, { label: "Supplies", value: `-${(buyingPower(game) * 100).toFixed(1)}%`, sub: "for buying big" }]} />
       <BadTimes parts={[["food", "Food"], ["home", "Home"], ["beauty", "Beauty"]]} />
+      <Shelves />
       <StoreQuestion />
       <Tabs value={tab} onPick={setTab} options={[["mine", "Yours", own.length + list.length], ["regions", "Regions", Object.keys(G.regions ?? {}).length || "new"], ["buy", "Take over", chains(game).filter((c) => c.since === undefined && game.cities.includes(c.city)).length], ["boss", "Boss", G.boss ? G.boss.name.split(" ")[0] : "nobody"]]} />
       {tab === "mine" && <section className="stack">
@@ -192,6 +194,7 @@ export function ChainPlace({ chainId }: { chainId: string }) {
     <PlaceFrame title={c.name} subtitle={sub} icon={look.icon} onBack={back}>
       <Glance tone={look.tone} items={[{ label: "Profit last week", value: k ? usdShort(k.profit) : "new", tone: k ? goodBad(k.profit) : "", sub: k ? `${pct(k.profit / Math.max(1, k.sales))} of sales` : "first week to come" }, { label: "Sales", value: k ? usdShort(k.sales) : "–", sub: "last week" }, { label: "Stores", value: c.stores, sub: c.opening ? `${c.opening.stores} more in ${c.opening.weeksLeft} wk` : `room for ${room.most}` }]} />
       {storeMoment(game)?.chainId === c.id && <StoreQuestion />}
+      {c.kind === "food" && <Alerts list={[emptyShelves(game)]} />}
       <section className="stack">
         <div className="card"><Head icon="heart" tone="rose">How it is doing</Head>{bars}<RivalBar c={c} /><GoingOn c={c} />
           <p className="tiny muted">{Math.abs(goal - c.liked) < 0.03 ? "This is where it stays with these choices." : goal > c.liked ? "People like it more every week." : "People like it less every week: look at prices, the own brand and how the stores look."}</p></div>
