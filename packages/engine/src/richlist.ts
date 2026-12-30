@@ -51,7 +51,8 @@ export function richList(s: GameState, week = s.week): RichPerson[] {
     const f = founderOf(s, c), price = back > 0 ? c.history.at(-1 - back) ?? c.history[0] ?? c.price : c.price;
     if (used.has(f.name)) continue;
     used.add(f.name);
-    out.push({ name: f.name, from: c.name, listedId: c.id, worth: Math.round(marketCap(c) * (price / Math.max(1, c.price)) * f.part) });
+    // Somebody who lost the last chapter sold most of it.
+    out.push({ name: f.name, from: c.name, listedId: c.id, worth: Math.round(marketCap(c) * (price / Math.max(1, c.price)) * f.part * (s.crown?.fell?.[f.name] ?? 1)) });
   }
   return out.sort((x, y) => y.worth - x.worth).slice(0, RICH_SIZE);
 }

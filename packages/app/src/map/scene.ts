@@ -228,6 +228,6 @@ export function spotOf(game: GameState, place: Place | null, viewCity: CityId): 
     case "club": { const c = game.clubs?.[place.clubId]; return lot(c?.since === undefined ? `arena:${c?.sport}` : c.id, c) ?? site("sports", hq); }
     case "chain": return lot(place.chainId, game.chains?.[place.chainId]?.since !== undefined ? game.chains[place.chainId] : undefined) ?? site("stores", hq);
     case "ai": return site("ai", hq);
-    case "rivals": return null;
+    case "rivals": case "crown": return null;
   }
 }

@@ -15,6 +15,7 @@ import { expense, post } from "./ledger";
 import type { Choice, Dilemma } from "./moments";
 import { noteMoney } from "./moneyNotes";
 import type { Cents } from "./money";
+import { richList } from "./richlist";
 import { Rng } from "./rng";
 import { clamp, fmtM } from "./sisters";
 import { sellPrice, type Player } from "./squad";
@@ -515,12 +516,18 @@ export function applyMogul(s: GameState, d: MogulDecision, say: Say): string | n
 
 // ───────────────────────── Every week ─────────────────────────
 
+/**
+ * How rich a rival can be. They are richer than you, but not richer than the richest people there are: if they always had twice
+ * what you have, nobody could ever become number one. Once you are, they come from behind.
+ */
+const richest = (s: GameState, W: Cents): Cents => Math.max(W * 0.85, (richList(s).find((p) => !p.rival)?.worth ?? 0) * 0.92);
+
 /** Somebody who wants your place. */
 function arrive(s: GameState, slot: number, W: Cents, rng: Rng, say: Say): void {
   const M = s.moguls!, order = (["cold", "proud", "sly"] as MogulStyle[]).map((x) => ({ x, k: Rng.fromSeed(s.seed, `rivalstyle:${x}`).next() })).sort((a, b) => a.k - b.k).map((o) => o.x), style = order[slot]!;
   let free = CAST.filter((c) => c.style === style && !M.met.includes(c.name));
   if (!free.length) { M.met = M.met.filter((n) => !CAST.some((c) => c.name === n && c.style === style)); free = CAST.filter((c) => c.style === style); }
-  const p = rng.pick(free), tough = Math.min(4, M.beaten.length), worth = round(W * RICHER[slot]! * (1 + 0.2 * tough) * rng.range(0.9, 1.15));
+  const p = rng.pick(free), tough = Math.min(4, M.beaten.length), worth = round(Math.min(richest(s, W) * [0.92, 1, 0.8][slot]!, W * RICHER[slot]! * (1 + 0.2 * tough)) * rng.range(0.9, 1.1));
   const m: Mogul = { id: `rival${s.nextId++}`, name: p.name, from: p.from, style, line: p.line, slot, ...(tough ? { tough } : {}), worth, purse: Math.round(worth * CHEST * 0.8), history: [worth], since: s.week, you: 0, them: 0, owns: [], last: [] };
   M.met.push(p.name); M.list.push(m); M.list.sort((a, b) => a.slot - b.slot);
   M.next = Math.max(M.next, s.week + rng.int(3, 5)); M.arrive = s.week + 8;
@@ -549,11 +556,12 @@ function startBattle(s: GameState, rng: Rng, say: Say): void {
 export function tickMoguls(s: GameState, { pnlFor, say }: FeatureCtx): void {
   const W = netWorth(s);
   if (!s.moguls && W < RIVALS_FROM[0]!) return;
+  const top = s.moguls?.list.length ? richest(s, W) : 0;
   const M = (s.moguls ??= { list: [], next: 0, arrive: 0, turn: 0, met: [], beaten: [], loyal: {}, recent: [] }), rng = Rng.fromSeed(s.seed, `moguls:${s.week}`), co = mainOf(s), pnl = pnlFor(co), L = s.ownListing;
   for (const m of [...M.list]) {
     // They grow with you; the further behind they are, the harder they work. Every fight they lose keeps them smaller.
-    const goal = Math.max(1, W) * RICHER[m.slot]! * (1 + 0.2 * (m.tough ?? 0)) * (1 - 0.07 * (m.you - m.them));
-    m.worth = Math.max(1_000_000_00, Math.round(m.worth * (1 + 0.0006 + clamp(0.012 * Math.log(goal / m.worth), -0.002, 0.012) + rng.normal(0, 0.004))));
+    const most = top * [0.92, 1, 0.8][m.slot]!, goal = Math.max(1, Math.min(most, Math.max(1, W) * RICHER[m.slot]! * (1 + 0.2 * (m.tough ?? 0)))) * (1 - 0.07 * (m.you - m.them));
+    m.worth = Math.max(1_000_000_00, Math.round(m.worth * (1 + 0.0006 + clamp(0.012 * Math.log(goal / m.worth), m.worth > most * 1.1 ? -0.02 : -0.002, 0.012) + rng.normal(0, 0.004))));
     m.purse = Math.min(Math.round(m.worth * CHEST), m.purse + Math.round(m.worth * REFILL));
     m.history = [...m.history, m.worth].slice(-60);
     if (m.truce !== undefined && (s.week >= m.truce || (m.style === "sly" && rng.chance(0.006)))) { if (s.week < m.truce) say(`⚔️ ${m.name} breaks the peace.`, "bad", paper(m, `${m.name} breaks the peace`, "A promise is only a promise.", 88)); delete m.truce; }

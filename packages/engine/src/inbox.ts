@@ -32,6 +32,7 @@ import { staffGap, whoDoes } from "./duties";
 import { INSOLVENCY_WEEKS } from "./finance";
 import { askText, labels } from "./labels";
 import { storeMoment } from "./chainlife";
+import { crownLeft, crownVoteNow } from "./crown";
 import { hoardBoss, hoardNow } from "./hoard";
 import { labMoment } from "./aiasks";
 import { raceMoment } from "./airace";
@@ -57,6 +58,7 @@ export type InboxLink =
   | { kind: "lease"; listingId: string } | { kind: "building"; buildingId: string } | { kind: "hotel"; hotelId: string }
   | { kind: "law" } | { kind: "politics" } | { kind: "world" } | { kind: "rivals" } | { kind: "club"; clubId: string } | { kind: "airport"; city: CityId } | { kind: "energy" } | { kind: "block"; id: string } | { kind: "mega"; project?: import("./megadata").MegaKind }
   | { kind: "package"; packId: string }
+  | { kind: "crown" }
   | { kind: "stores"; tab: "regions" } | { kind: "monument"; id: LandmarkId }
   | { kind: GroupKind } | { kind: "ai"; tab: "compute" }
   | { kind: "office"; dept: "growth" | "market" | "hr" | "desk" | "csuite" | "rnd" | "supply" | "owners" | "franchise" };
@@ -120,6 +122,8 @@ export function inboxItems(s: GameState): InboxItem[] {
     if (x) out.push({ id: "shelves", priority: "urgent", icon: "🛒", title: n > 1 ? `Too little coffee for ${n} supermarkets` : `Half-empty shelves at ${SUPERMARKETS[x.cities[0]!].name}`, text: `${n > 1 ? "The first stop" : "They stop"} in ${x.weeks} week${x.weeks === 1 ? "" : "s"}. ${bigger ? "A bigger roastery can fill them." : "Your roastery is full: keep the ones that pay best."}`, link: { kind: "office", dept: "supply" } });
   }
   // A rival is up to something. Nobody answers for you.
+  const CR = s.crown;
+  if (CR?.foe && (CR.phase === "asked" || (CR.phase === "on" && !CR.set) || crownVoteNow(s))) out.push({ id: `crown:${CR.phase}:${CR.from}:${CR.round}`, priority: "urgent", icon: "👑", ...(CR.phase === "asked" ? { title: `${CR.foe.name} wants to talk to you`, text: "About who is number one." } : CR.phase === "on" ? { title: `Round ${CR.round + 1}: place your teams`, text: `${CR.foe.name} has done it already. ${crownLeft(s) <= 1 ? "This is the last week." : `You have ${crownLeft(s)} weeks.`}` } : { title: "The shareholders vote today", text: `You against ${CR.foe.name}.` }), link: { kind: "crown" } });
   for (const m of rivals(s)) { const q = battleOf(s, m); if (q) out.push({ id: `rival:${m.id}:${m.battle!.week}`, priority: "urgent", icon: "⚔️", title: q.title, text: `${q.text} ${q.until - s.week <= 1 ? "Answer this week." : `Answer within ${q.until - s.week} weeks.`}`, link: { kind: "rivals" } }); }
   for (const x of emptyChairs(s)) out.push({ id: `chair:${x.seat}`, priority: "opportunity", icon: "🪑", title: x.title, text: "A rival took them. Look for somebody new.", link: x.link });
   // Something came up at a chain of your own.

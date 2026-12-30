@@ -1,0 +1,30 @@
+/* Small things your people settle ("sm-"), and playing on until something happens ("po-"). */
+.sm-card > p { margin: 0; padding: 12px 0 2px; font-size: 14.5px; line-height: 1.42; }
+.sm-limits { display: flex; gap: 6px; padding: 10px 0 12px; } .sm-limits button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 4px 2px; border: 0; border-radius: 14px; font: 720 14px/1.15 var(--round); color: var(--text); background: color-mix(in srgb, var(--text) 7%, var(--surface)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sm-limits button.on { background: var(--accent); color: var(--accent-text); } .sm-card > :is(.of-set, .wr-row) { border-top: 1px solid var(--line); }
+
+/* The second button, under the week button */
+.hud-next { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; } .hud-next > * { pointer-events: auto; }
+.po-btn { height: 40px; display: flex; align-items: center; gap: 7px; padding: 0 15px 0 12px; border: 0; border-radius: 20px; font: 700 14px/1 var(--round); color: var(--text); background: var(--float); box-shadow: var(--float-shadow); } .po-btn svg { color: var(--accent-ink); } .po-btn:active { transform: scale(.96); } .po-btn:disabled { opacity: .5; }
+
+.po-for { display: flex; flex-direction: column; gap: 8px; } .po-for button { min-height: 62px; padding: 10px 15px; border: 2px solid transparent; border-radius: 18px; text-align: left; font: inherit; color: var(--text); background: var(--surface); } .po-for button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.po-for b { display: block; font: 750 16px/1.25 var(--round); } .po-for small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
+.po-small { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 15px; border-radius: 16px; font-size: 14px; background: color-mix(in srgb, var(--butter) 20%, var(--surface)); }
+
+/* While it runs */
+.po-run { position: fixed; inset: 0; z-index: 65; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: calc(var(--sat) + 16px) 26px calc(var(--sab) + 22px); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); animation: fade .2s; }
+.po-leaf { width: 148px; padding: 0 0 13px; overflow: hidden; border-radius: 22px; text-align: center; background: var(--surface); box-shadow: var(--lift); animation: poFlip .3s ease-out; transform-origin: 50% 0; } .po-leaf small { display: block; padding: 9px 0 8px; font: 750 15px/1 var(--round); color: var(--accent-text); background: var(--accent); }
+.po-leaf b { display: block; padding-top: 9px; font: 850 64px/1 var(--round); letter-spacing: -.04em; font-variant-numeric: tabular-nums; } .po-leaf span { font: 650 14px/1.2 var(--round); color: var(--muted); }
+.po-run > p { margin: 0; min-height: 2.7em; max-width: 320px; text-align: center; font: 700 17px/1.35 var(--round); text-wrap: balance; } .po-run > .btn { min-width: 190px; }
+@keyframes poFlip { from { transform: perspective(500px) rotateX(-55deg); opacity: .4; } }
+
+.po-weeks { width: 100%; display: flex; flex-direction: column; gap: 6px; } .po-weeks > div { position: relative; height: 74px; display: grid; gap: 2px; } .po-weeks > small { text-align: center; font-size: 13px; } .po-weeks b { color: var(--text); }
+.po-weeks button { position: relative; min-width: 0; padding: 0; border: 0; background: none; } .po-weeks button i { position: absolute; left: 0; right: 0; max-width: 26px; margin: 0 auto; border-radius: 4px 4px 0 0; background: var(--green); } .po-weeks button.neg i { border-radius: 0 0 4px 4px; background: var(--neg); } .po-weeks button.on i { outline: 2px solid var(--text); outline-offset: 1px; }
+.po-weeks u { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+
+.po-why { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px 14px; padding: 16px; border-radius: 22px; background: radial-gradient(130% 170px at 0 0, color-mix(in srgb, var(--butter) 34%, var(--surface)), var(--surface)); box-shadow: var(--shadow); }
+.po-why small { font: 700 13px/1.2 var(--round); color: var(--muted); } .po-why b { display: block; font: 800 20px/1.2 var(--round); letter-spacing: -.02em; text-wrap: balance; } .po-why p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.4; } .po-why .btn { grid-column: 1 / 3; }
+.po-sums { padding-block: 14px; display: flex; flex-direction: column; gap: 14px; } .po-sums > div:first-child { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .po-sums > div:first-child span { min-width: 0; text-align: center; } .po-sums > div:first-child small { display: block; font-size: 13px; color: var(--muted); } .po-sums > div:first-child b { font: 800 19px/1.25 var(--round); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.po-heads p { margin: 0; padding: 11px 0; display: grid; grid-template-columns: 40px 1fr; gap: 6px; font: 650 15px/1.35 var(--round); } .po-heads p + p { border-top: 1px solid var(--line); } .po-heads small { font: 700 12.5px/1.6 var(--round); color: var(--muted); }
+.po-foot { display: flex; gap: 10px; } .po-foot .btn { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
+@media (prefers-reduced-motion: reduce) { .po-leaf { animation: none; } }

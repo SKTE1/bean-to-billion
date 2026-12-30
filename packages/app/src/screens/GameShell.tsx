@@ -49,6 +49,9 @@ import { Party } from "../components/Party";
 import { AgendaSheet, MeetingSheet } from "../components/BoardSheets";
 import { OutcomeSheet } from "../components/OutcomeSheet";
 import { ExchangePlace, ListedPlace } from "../places/ExchangePlace";
+import { PlayedSheet, PlayingOn, PlayOnAsk } from "../components/PlayOn";
+import { Crown } from "../components/Crown";
+import { CrownPlace } from "../places/CrownPlace";
 import { SkipConfirm } from "../components/SkipConfirm";
 import { usdShort } from "../lib/format";
 import { useTheme } from "../lib/settings";
@@ -66,7 +69,7 @@ import { LeasePlace } from "../places/LeasePlace";
 import { LockedPlace } from "../places/LockedPlace";
 import { HubPlace, StartupPlace } from "../places/HubPlace";
 import { LandListPlace, PlotPlace } from "../places/LandPlace";
-import { auctionOpen, hasDept, challenger, waitsForYou } from "@b2b/engine";
+import { auctionOpen, canPlayOn, hasDept, challenger, waitsForYou } from "@b2b/engine";
 
 export function GameShell() {
   const game = useApp((s) => s.game)!;
@@ -85,7 +88,7 @@ export function GameShell() {
   const citySheet = useApp((s) => s.citySheet);
   const sheet = useApp((s) => s.sheet);
   const viewCity = useApp((s) => s.viewCity) ?? game.startCity;
-  const covered = showReport || showEvents;
+  const covered = useApp((s) => !!s.playing || !!s.played) || showReport || showEvents;
 
   return (
     <div className="game">
@@ -105,8 +108,11 @@ export function GameShell() {
       {sheet?.kind === "outcomes" && <OutcomeSheet items={sheet.items} />}
       {showEvents && <EventPopup />}
       {!showEvents && showReport && <WeekReportSheet />}
+      <PlayingOn />
+      <PlayedSheet />
       {game.party && !covered && !sheet && !game.gameOver && <Party />}
       {game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !face && !game.gameOver && <Moment />}
+      <Crown ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "crown"} />
       <Hammer ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "airport"} />
       <Drill ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals" && place?.kind !== "block" && !auctionOpen(game)} />
       <Crash ready={!game.shows?.open && !game.party && !covered && !sheet && !menuOpen && !citySheet && !face && !game.gameOver && place?.kind !== "rivals"} />
@@ -159,6 +165,7 @@ function PlaceView({ place }: { place: Place }) {
     case "world": return <WorldPlace />;
     case "politics": return <PoliticsPlace bloc={place.bloc} />;
     case "rivals": return <RivalsPlace />;
+    case "crown": return <CrownPlace />;
     case "dining": return <DiningPlace />;
     case "property": return <PropertyPlace />;
     case "building": return <BuildingPlace buildingId={place.buildingId} />;
@@ -203,7 +210,7 @@ function TopBar() {
   const open = useApp((s) => s.open);
   const go = useApp((s) => s.go);
   const setSheet = useApp((s) => s.setSheet);
-  const [ask, setAsk] = useState(false);
+  const [ask, setAsk] = useState(false), [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false), hint = !!useStep()?.week;
   const meetings = Object.values(game.boards ?? {}).filter((b) => waitsForYou(game, b)).length;
   const waiting = game.pendingEvents.length + meetings + (challenger(game) ? 1 : 0);
@@ -226,12 +233,16 @@ function TopBar() {
       {game.gameOver ? (
         <button className="weekbtn over" onClick={() => go("title")}><span><b>Game over</b><small>Back to the title</small></span></button>
       ) : (
+        <div className="hud-next">
         <button className={`weekbtn ${busy ? "busy" : hint ? "hint" : ""}`} disabled={busy} onClick={play} aria-label={`Play week ${(game.week % 52) + 1}${waiting ? `, ${waiting} decisions wait` : ""}`}>
           <span><b>{busy ? "One moment" : "Next week"}</b><small>{pending > 0 ? `${pending} queued` : `W${(game.week % 52) + 1} · ${START_YEAR + Math.floor(game.week / 52)}`}</small></span>
           <i className="go" aria-hidden><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4.8v14.4a1.2 1.2 0 0 0 1.8 1l12-7.2a1.2 1.2 0 0 0 0-2l-12-7.2A1.2 1.2 0 0 0 7 4.8z" fill="currentColor" /></svg></i>
           {waiting > 0 && !busy && <i className="dot-badge">{waiting}</i>}
         </button>
+        {canPlayOn(game) && <button className="po-btn" disabled={busy} onClick={() => setOn(true)}><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden><path d="M3 5.6v12.8a1 1 0 0 0 1.6.8L11.5 14v4.4a1 1 0 0 0 1.6.8l8.2-6.4a1 1 0 0 0 0-1.6l-8.2-6.4a1 1 0 0 0-1.6.8V10L4.6 4.8A1 1 0 0 0 3 5.6z" fill="currentColor" /></svg>Play on</button>}
+        </div>
       )}
+      {on && <PlayOnAsk onClose={() => setOn(false)} />}
       {ask && <SkipConfirm onClose={() => setAsk(false)} onSkip={() => { setAsk(false); run(); }} />}
     </header>
   );

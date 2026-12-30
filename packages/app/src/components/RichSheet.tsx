@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { RICH_SIZE, richView } from "@b2b/engine";
 import { useApp } from "../store";
 import { usdShort } from "../lib/format";
-import { Icon } from "../ui/Icon";
+import { Icon, IconTile } from "../ui/Icon";
 import { Portrait } from "../ui/Portrait";
 import { You } from "../ui/You";
 import { Fold } from "./report/parts";
@@ -32,6 +32,7 @@ export function RichSheet() {
           {rank && v.above && <p><Icon name="target" size={16} /> {usdShort(v.gap)} more and you pass {v.above.name}.</p>}
         </div>
 
+        {game.crown?.foe && game.crown.phase !== "wait" && <button className="menu-item" onClick={() => { close(); open({ kind: "crown" }); }}><IconTile name="crown" tone="gold" /><span className="wr-mid"><b>{game.crown.phase === "won" ? "You are number one" : `You against ${game.crown.foe.name}`}</b><small>{game.crown.phase === "asked" ? "Wants to talk to you" : game.crown.phase === "on" ? `Round ${game.crown.round + 1}` : game.crown.phase === "vote" ? "The shareholders vote soon" : "How it went"}</small></span><Icon name="next" size={18} className="chev" /></button>}
         <div className="rl-top">{[full[1]!, full[0]!, full[2]!].map((p) => <div key={p.name} className={`p${p.rank}`}><Portrait name={p.you ? game.playerName || "You" : p.name} role={p.you ? "player" : "investor"} look={p.you ? game.avatar : undefined} size={p.rank === 1 ? 62 : 50} /><b>{p.you ? "You" : p.name}</b><small>{usdShort(p.worth)}</small><i>{p.rank}</i></div>)}</div>
 
         {!(rank && rank <= 10) && <><h3>{rank ? "Around you" : "The last ones on it"}</h3><div className="wr-card rl">{near.map(row)}</div></>}
