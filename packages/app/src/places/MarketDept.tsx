@@ -63,8 +63,8 @@ export function MarketDept() {
       {(m?.history.length ?? 0) > 2 && <Section title="Your share over time" i={3}><div className="wr-card of-chart"><LineChart height={120} format={(v) => `${v.toFixed(1)}%`} label={(x) => `week ${x + 1}`} series={[{ name: "Your share", color: "var(--teal)", points: m!.history.map((h) => [h.week, h.share * 100] as const) }]} /></div></Section>}
 
       <Section title="District by district" note={mine.length > 0 && <span className="of-key"><i style={{ background: YOU }} />yours</span>} i={4}>
-        <div className="wr-card">{districts.slice(0, streets ? undefined : 5).map(({ d, you, rivals }) => <div key={d.id} className="of-street"><span className="wr-mid"><b>{d.name}</b><small>{plural(d.competitors, "small café")}</small></span><span className="of-dots" role="img" aria-label={`${you} of yours, ${rivals.length} of rivals`}>{Array.from({ length: you }, (_, i) => <i key={i} className="you" />)}{rivals.map((c, i) => <i key={`r${i}`} style={{ background: color(c) }} />)}{you + rivals.length === 0 && <small className="muted">no chain yet</small>}</span></div>)}
-          {districts.length > 5 && <Fold open={streets} onClick={() => setStreets(!streets)}>{streets ? "Show fewer" : `${districts.length - 5} more`}</Fold>}</div>
+        <div className="wr-card">{districts.slice(0, streets ? undefined : 6).map(({ d, you, rivals }) => <div key={d.id} className="of-street"><span className="wr-mid"><b>{d.name}</b><small>{plural(d.competitors, "small café")}</small></span><span className="of-dots" role="img" aria-label={`${you} of yours, ${rivals.length} of rivals`}>{Array.from({ length: you }, (_, i) => <i key={i} className="you" />)}{rivals.map((c, i) => <i key={`r${i}`} style={{ background: color(c) }} />)}{you + rivals.length === 0 && <small className="muted">no chain yet</small>}</span></div>)}
+          {districts.length > 6 && <Fold open={streets} onClick={() => setStreets(!streets)}>{streets ? "Show fewer" : `${districts.length - 6} more`}</Fold>}</div>
       </Section>
     </section>
   );

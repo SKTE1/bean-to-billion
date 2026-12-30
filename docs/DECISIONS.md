@@ -534,6 +534,17 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.80.0: the outer quarters are part of the game
+
+The player: the new quarters look good but are empty, let cafés, restaurants, hotels and buildings come there too.
+
+- **A sixth district per city (`suburb`), not more room in the old ones.** Guests are shared per district. Had the new streets belonged to, say, the residential quarter, every new café there would have fished in the same pond, and ten quarters would have looked full without being worth anything. So each city got a real place with a name (Canarsie, Saint-Denis, Olivais ...), its own passers-by, rents, small rivals and two stores of the big chains.
+- **What it is like:** cheap and quiet. About half the rent, few tourists, mostly families and people on their way to work. Hotels live on people with an early flight, in every season. Land is cheap and always big. In return almost everything is earned back a little more slowly than inside the city, so it is a choice and not the new best answer.
+- **What is on offer:** four units, a plot for homes, offices or shops, a plot for a hotel, and once you have those companies a building and a hotel; two plots and two buildings when the big brokers call. All of it on top of what there was.
+- **Own luck.** Everything outside uses its own random streams, so nothing else in a running game changes. Existing games get the quarter, filled, the first time they are loaded, with one line in the news. A game from before land or hotels were unlocked only hears about guests and places to rent.
+- **Places (`Lot.out`).** 72 to 138 per city: a corner shop in every block of houses, and up to four small centres of five blocks (big plots, shopping street, mall, homes) of which the first lies next to the airport. No existing place moved and none disappeared. The outer quarter has two or three hearts of its own (church, mosque or temple, school, market).
+- The name on the map, the list of districts and the café styles know the sixth quarter; its streets have names of their own.
+
 ## v0.79.0: cities without a seam
 
 The airport, the factories, the energy field and the field for big plans were added around finished cities, and it showed: a strip of loose houses and concrete decks behind the last street. They also stopped under the buttons, and whole quarters far from the monuments had nothing but rows of houses.

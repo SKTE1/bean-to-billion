@@ -30,7 +30,9 @@ export type CityId =
   | "lisbon" | "madrid" | "brussels" | "paris" | "london"
   | "dubai" | "osaka" | "sydney" | "new_york" | "los_angeles";
 
-export type DistrictKind = "old_town" | "business" | "university" | "residential" | "shopping";
+export type DistrictKind = "old_town" | "business" | "university" | "residential" | "shopping"
+  /** The quarter outside the old city, around the airport and the fields. */
+  | "suburb";
 export type SegmentId = "students" | "office" | "tourists" | "snobs" | "families";
 export type MenuItemId =
   | "espresso" | "cappuccino" | "latte" | "filter" | "cold_brew" | "tea" | "pastry" | "sandwich";

@@ -38,7 +38,7 @@ export const RIVAL_CHAINS: RivalChainDef[] = [
     id: "penny", name: "Penny Cup", archetype: "budget", tagline: "Coffee for a coin. Nobody beats them on price.",
     color: "#c99a1c", quality: 0.36, priceIndex: 0.76, brand: 0.48,
     cities: ["lisbon", "madrid", "brussels", "paris", "london", "dubai"], storesPerCity: 3,
-    likes: ["university", "residential", "shopping"],
+    likes: ["university", "residential", "shopping", "suburb"],
   },
   {
     id: "noir", name: "Maison Noir", archetype: "premium", tagline: "Marble counters, velvet chairs, steep prices.",
@@ -70,7 +70,7 @@ export const RIVAL_CHAINS: RivalChainDef[] = [
   {
     id: "milestone", name: "Morning Mile", archetype: "budget", tagline: "Drive-thru speed, diner prices.",
     color: "#9a5bb0", quality: 0.4, priceIndex: 0.8, brand: 0.55, cities: ["new_york", "los_angeles"], storesPerCity: 3,
-    likes: ["business", "residential", "shopping"],
+    likes: ["business", "residential", "shopping", "suburb"],
   },
 ];
 

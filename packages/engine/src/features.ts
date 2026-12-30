@@ -7,6 +7,9 @@ import type { Cents } from "./money";
 import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
 import { applyRefit, type RefitDecision } from "./refit";
 import { ensureLots } from "./lots";
+import { ensureSuburbs } from "./market";
+import { fillOuter } from "./brokers";
+import { Rng } from "./rng";
 import { applyShow, tickShows, type ShowDecision } from "./shows";
 import { applyAvatar, type AvatarDecision } from "./avatar";
 import { applyShelf, type ShelfDecision } from "./shelves";
@@ -58,4 +61,4 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d
 export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickPolitics(s, c); tickCrises(s, c); tickMoguls(s, c); tickShows(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
-export function ensureFeatures(s: GameState): void { ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }
+export function ensureFeatures(s: GameState): void { fillOuter(s, ensureSuburbs(s), Rng.fromSeed(s.seed, "outer-first"), true); ensureLots(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

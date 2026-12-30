@@ -4,12 +4,13 @@ import { Rng } from "./rng";
 import { cents, type Cents } from "./money";
 import { post } from "./ledger";
 import { CITIES } from "./data/cities";
-import { STREET_NAMES } from "./data/districts";
+import { streetsOf } from "./data/districts";
 import { groupMoney } from "./groupCash";
-import { hotelDistricts, isHotelLand, makeLandPlot } from "./market";
+import { isOuter } from "./lots";
+import { fillOuterLand, hotelDistricts, isHotelLand, makeLandPlot } from "./market";
 import { TRANSFER_TAX, buyBuilding, makeBuildingListing, propertyCo, propertyValue } from "./property";
 import { FACILITIES, FACILITY_IDS, HOTEL_TRANSFER_TAX, STARS, hotelCo, hotelDesignCost, hotelWeek, hotelsValue, recommendedHotelStaff, type FacilityId, type Hotel, type HotelStars } from "./hotel";
-import type { CityId, GameState, NewsItem, Story } from "./types";
+import type { CityId, DistrictState, GameState, NewsItem, Story } from "./types";
 
 /**
  * What is for sale for a bigger group. The more land, buildings and hotels you own, the more brokers call you:
@@ -78,15 +79,15 @@ function hotelName(s: GameState, city: CityId, rng: Rng): string {
 }
 
 /** Better brokers bring bigger and better hotels, next to the small ones. */
-export function makeHotelListing(s: GameState, city: CityId, rng: Rng, level = 0): HotelListing {
-  const big = rng.range(0, level) / 3, d = rng.pick(hotelDistricts(s, city)), u = Math.min(0.999, rng.next() + big * 0.35), stars = (u < 0.2 ? 2 : u < 0.55 ? 3 : u < 0.83 ? 4 : 5) as HotelStars;
+export function makeHotelListing(s: GameState, city: CityId, rng: Rng, level = 0, outer?: DistrictState): HotelListing {
+  const big = rng.range(0, level) / 3, d = outer ?? rng.pick(hotelDistricts(s, city)), u = Math.min(0.999, rng.next() + big * 0.35), stars = (u < 0.2 ? 2 : u < 0.55 ? 3 : u < 0.83 ? 4 : 5) as HotelStars;
   const landM2 = Math.round((rng.range(500, 1500) * (1 + big)) / 50) * 50, most = 200 + 250 * big, suitePct = stars >= 4 ? rng.pick([0, 0.05, 0.1, 0.2]) : 0;
   const facilities = FACILITY_IDS.filter((f) => f !== "cafe" && FACILITIES[f].minStars <= stars && rng.chance(STARS[stars].expects.includes(f) ? 0.7 : 0.25));
   let floors = rng.int(4, 11) + Math.round(big * 8), c = hotelDesignCost(city, landM2, { stars, floors, suitePct, facilities });
   while (c.rooms < 30 && floors < 20) c = hotelDesignCost(city, landM2, { stars, floors: ++floors, suitePct, facilities });
   while (c.rooms > most && floors > 3) c = hotelDesignCost(city, landM2, { stars, floors: --floors, suitePct, facilities });
   const l: HotelListing = {
-    id: `hsale-${city}-${s.week}-${rng.int(1, 1_000_000_000)}`, city, districtId: d.id, address: `${rng.int(2, 220)} ${rng.pick(STREET_NAMES[city])}`, name: hotelName(s, city, rng),
+    id: `hsale-${city}-${s.week}-${rng.int(1, 1_000_000_000)}`, city, districtId: d.id, address: `${rng.int(2, 220)} ${rng.pick(streetsOf(d))}`, name: hotelName(s, city, rng),
     landM2, stars, floors, rooms: c.rooms, suitePct, facilities, rating: Math.round(clamp(rng.normal(3.9, 0.3), 3.2, 4.6) * 10) / 10, awareness: Math.round(rng.range(0.5, 0.8) * 100) / 100, age: rng.int(4, 45), price: c.total, weeksLeft: rng.int(5, 10),
   };
   // Buyers pay for what it earns; never more than a good third above a new one, as this one is open tomorrow.
@@ -167,6 +168,18 @@ export function buyPackage(s: GameState, packId: string, say: Say): string | nul
 
 // ───────────────────────── The week ─────────────────────────
 
+/** Offers in the outer quarters, with their own luck: big brokers have a second plot and a second building there. */
+export function fillOuter(s: GameState, cities: CityId[], luck: Rng, sure = false): void {
+  const B = s.brokers; if (!B) return;
+  const two = B.level >= 2 ? 2 : 1, some = sure ? 1 : 0.4;
+  for (const city of cities) {
+    const d = s.districts[`${city}:suburb`]; if (!d) continue;
+    const add = (have: number, target: number, push: () => void) => { for (let n = have; n < target; n++) if (luck.chance(some)) push(); };
+    if (s.property) { fillOuterLand(s, city, luck, two, 0, some); add(s.property.listings.filter((l) => l.districtId === d.id && !l.pack).length, two, () => s.property!.listings.push(makeBuildingListing(s, city, luck, B.level, d))); }
+    if (s.hotelGroup) add(B.hotels.filter((l) => l.districtId === d.id && !l.pack).length, 1, () => B.hotels.push(makeHotelListing(s, city, luck, B.level, d)));
+  }
+}
+
 export function tickBrokers(s: GameState, say: Say): void {
   if (!s.property && !s.hotelGroup) return;
   const first = !s.brokers, B = (s.brokers ??= { level: 0, hotels: [], packages: [], last: s.week - PACK_PAUSE }), rng = Rng.fromSeed(s.seed, `brokers:${s.week}`), level = brokerLevel(s), up = level > B.level, L = BROKER_LEVELS[level]!;
@@ -185,15 +198,16 @@ export function tickBrokers(s: GameState, say: Say): void {
   // A new level shows at once; after that a free place fills up in a few weeks.
   const want = BROKER_LEVELS[B.level]!, fill = (have: number, target: number, add: () => void) => { for (let n = have; n < target; n++) if (up || first || rng.chance(0.4)) add(); };
   for (const city of s.cities) {
-    const plots = s.landPlots.filter((p) => p.city === city), mine = plots.filter(isHotelLand).length;
+    const plots = s.landPlots.filter((p) => p.city === city && !isOuter(p)), mine = plots.filter(isHotelLand).length;
     if (s.property) {
       fill(plots.length - mine, want.land, () => s.landPlots.push(makeLandPlot(s, city, rng)));
-      fill(s.property.listings.filter((l) => l.city === city && !l.pack).length, want.buildings, () => s.property!.listings.push(makeBuildingListing(s, city, rng, B.level)));
+      fill(s.property.listings.filter((l) => l.city === city && !l.pack && !isOuter(l)).length, want.buildings, () => s.property!.listings.push(makeBuildingListing(s, city, rng, B.level)));
     }
     if (s.hotelGroup) {
       fill(mine, want.hotelLand, () => s.landPlots.push(makeLandPlot(s, city, rng, true)));
-      fill(B.hotels.filter((l) => l.city === city && !l.pack).length, want.hotels, () => B.hotels.push(makeHotelListing(s, city, rng, B.level)));
+      fill(B.hotels.filter((l) => l.city === city && !l.pack && !isOuter(l)).length, want.hotels, () => B.hotels.push(makeHotelListing(s, city, rng, B.level)));
     }
   }
+  fillOuter(s, s.cities, Rng.fromSeed(s.seed, `outer-brokers:${s.week}`));
   if (!B.packages.length && s.week - B.last >= (s.crises?.now ? 3 : PACK_PAUSE) && rng.chance(want.packages)) makePackage(s, rng, say);
 }

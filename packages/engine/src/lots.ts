@@ -9,6 +9,9 @@ import type { CityId, GameState } from "./types";
  */
 export interface Placed { id: string; city: CityId; districtId: string; lot?: string }
 
+/** In the outer quarter of its city? */
+export const isOuter = (x: { districtId: string }): boolean => x.districtId.endsWith(":suburb");
+
 /** What the place needs: a shop unit in a street or a plot of its own. */
 type Need = "unit" | "big_unit" | "plot";
 interface Spot { p: Placed; need: Need; /** How central it should be, 0..1. */ want: number }
@@ -60,7 +63,7 @@ export function findLot(s: GameState, p: Placed, need: Need, want: number, used:
     if (l.site || l.edge || l.arena !== undefined || used.has(l.id)) continue;
     // Never leave the district while it has room; a back street, or a spot beyond the edge of
     // the map, only when nothing else is left.
-    let v = (l.district === kind ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5 + (isHeart(l) ? 0.9 : 0);
+    let v = ((kind === "suburb" ? l.out : l.district === kind && !l.out) ? 0 : 6) + (l.play ? 0 : 3) + (onMap(plan, l) ? 0 : 20) + MISMATCH[need][l.size] + Math.abs(l.prime - want) * 0.8 + hash2(key, text(l.id)) * 0.5 + (isHeart(l) ? 0.9 : 0);
     if (v >= score) continue;
     // Spread over the whole district: not where the streets are full already, while others are empty.
     let crowd = 0; for (const o of near) { const far = Math.hypot(o.x - l.x, o.z - l.z); if (far < CROWD) crowd += 1 - far / CROWD; }

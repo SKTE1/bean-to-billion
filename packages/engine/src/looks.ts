@@ -28,8 +28,8 @@ export interface StyleDef {
 export const OUTSIDE: StyleDef[] = [
   { id: "classic", label: "Corner café", line: "Striped awnings and a round tower.", cost: 0, guests: { tourists: 0.03, families: 0.02, snobs: -0.02 }, suits: ["old_town", "residential"] },
   { id: "loft", label: "Brick workshop", line: "Tall steel windows and lights on a line.", cost: 2500, guests: { snobs: 0.05, students: 0.03, families: -0.03 }, suits: ["university", "shopping"] },
-  { id: "nordic", label: "Nordic house", line: "White boards, pale wood, a grass roof.", cost: 2000, guests: { families: 0.05, snobs: 0.02, tourists: -0.02 }, suits: ["residential"] },
-  { id: "garden", label: "Garden house", line: "A green wall and a winter garden.", cost: 5500, guests: { families: 0.05, tourists: 0.03, office: -0.02 }, suits: ["residential", "university"] },
+  { id: "nordic", label: "Nordic house", line: "White boards, pale wood, a grass roof.", cost: 2000, guests: { families: 0.05, snobs: 0.02, tourists: -0.02 }, suits: ["residential", "suburb"] },
+  { id: "garden", label: "Garden house", line: "A green wall and a winter garden.", cost: 5500, guests: { families: 0.05, tourists: 0.03, office: -0.02 }, suits: ["residential", "university", "suburb"] },
   { id: "retro", label: "Neon diner", line: "Round corners, bright metal, a big cup.", cost: 3000, guests: { students: 0.06, families: 0.03, snobs: -0.05 }, suits: ["university", "shopping"] },
   { id: "deco", label: "Art deco", line: "A golden sun above the door, like an old cinema.", cost: 6000, guests: { tourists: 0.06, snobs: 0.02, students: -0.02 }, suits: ["old_town", "shopping"] },
   { id: "coastal", label: "Seaside house", line: "Pastel walls and flowers over the terrace.", cost: 3500, guests: { tourists: 0.05, families: 0.03, office: -0.03 }, suits: ["old_town"] },
@@ -40,9 +40,9 @@ export const OUTSIDE: StyleDef[] = [
 export const INSIDE: StyleDef[] = [
   { id: "classic", label: "Grand café", line: "Checked floor, brass and a red bench.", cost: 0, guests: { tourists: 0.03, families: 0.02, students: -0.02 }, suits: ["old_town"] },
   { id: "loft", label: "Industrial", line: "Bare brick, steel and warm bulbs.", cost: 1500, guests: { students: 0.03, snobs: 0.04, families: -0.03 }, suits: ["university", "shopping"] },
-  { id: "nordic", label: "Light and calm", line: "Pale wood, paper lamps and a stove.", cost: 2500, guests: { office: 0.04, families: 0.03, tourists: -0.02 }, suits: ["residential", "business"] },
+  { id: "nordic", label: "Light and calm", line: "Pale wood, paper lamps and a stove.", cost: 2500, guests: { office: 0.04, families: 0.03, tourists: -0.02 }, suits: ["residential", "business", "suburb"] },
   { id: "jungle", label: "Jungle", line: "Plants everywhere, green tiles, rattan.", cost: 4500, guests: { students: 0.04, tourists: 0.03, office: -0.02 }, suits: ["shopping"] },
-  { id: "retro", label: "Diner", line: "Red booths, a juke box and neon.", cost: 3000, guests: { families: 0.05, students: 0.03, snobs: -0.05 }, suits: ["shopping"] },
+  { id: "retro", label: "Diner", line: "Red booths, a juke box and neon.", cost: 3000, guests: { families: 0.05, students: 0.03, snobs: -0.05 }, suits: ["shopping", "suburb"] },
   { id: "library", label: "Reading room", line: "Books, armchairs and an open fire.", cost: 4000, guests: { students: 0.05, snobs: 0.03, office: -0.03 }, suits: ["university", "old_town"] },
   { id: "gallery", label: "Gallery", line: "Soft shapes, art and a curved counter.", cost: 5000, guests: { snobs: 0.05, office: 0.03, families: -0.04 }, suits: ["business"] },
 ];

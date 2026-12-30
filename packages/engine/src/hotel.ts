@@ -355,13 +355,15 @@ export function hotelDemand(s: GameState, districtId: string, stars: HotelStars,
   const mix = DISTRICT_TEMPLATES[d.kind].segmentMix;
   const season = seasonFactor(city, week, "tourists");
   const leisure = (mix.tourists * 1.6 + mix.snobs * (stars >= 4 ? 0.9 : 0.3) + mix.families * 0.25) * (0.55 + 0.75 * city.tourism) * season * airGuests(s, d.city) * megaGuests(s, d.city);
-  const business = (mix.office * 1.25 + mix.snobs * 0.2) * clamp(economyDemand(s, d.city, "office"), 0.75, 1.2) * (0.7 + 0.5 * city.purchasingPower);
+  // In the outer quarter: people with an early flight, whatever the season.
+  const flights = d.kind === "suburb" ? 0.32 : 0;
+  const business = (mix.office * 1.25 + mix.snobs * 0.2 + flights) * clamp(economyDemand(s, d.city, "office"), 0.75, 1.2) * (0.7 + 0.5 * city.purchasingPower);
   const own = hotels(s).filter((h) => h.id !== exclude && !h.bought && h.city === d.city && (h.status === "open" || h.status === "building")).reduce((a, h) => a + h.rooms * (h.districtId === districtId ? 1 : 0.25), 0);
   const room = 900 * city.sizeFactor;
   const supply = 1 / (1 + own / room);
   const score = clamp((leisure + business) * 1.25 * supply * hard(s, "hotels"), 0.15, 1.5);
   const label = score >= 1.05 ? "Very high" : score >= 0.8 ? "High" : score >= 0.55 ? "Medium" : "Low";
-  const parts = [leisure > business ? "mostly visitors" : "mostly business travellers", season > 1.08 ? "high season now" : season < 0.92 ? "low season now" : "", own ? `you already have ${Math.round(own)} rooms nearby` : ""].filter(Boolean);
+  const parts = [flights ? "people with an early flight" : leisure > business ? "mostly visitors" : "mostly business travellers", season > 1.08 ? "high season now" : season < 0.92 ? "low season now" : "", own ? `you already have ${Math.round(own)} rooms nearby` : ""].filter(Boolean);
   return { score, label, business: business / Math.max(0.01, leisure + business), leisure: leisure / Math.max(0.01, leisure + business), why: parts.join("; "), rooms: Math.round(own) };
 }
 

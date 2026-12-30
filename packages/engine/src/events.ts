@@ -306,8 +306,10 @@ export function rollEvents(state: GameState, cities: CityId[], rng: Rng, news: (
   }
   for (const city of cities) {
     if (!rng.chance(P_CITY)) continue;
-    const districts = Object.values(state.districts).filter((d) => d.city === city);
-    const mine = districts.filter((d) => Object.values(state.shops).some((s) => s.districtId === d.id));
+    const here = (d: DistrictState) => Object.values(state.shops).some((s) => s.districtId === d.id);
+    // Nobody tells you about the outer quarter as long as you have no café there.
+    const districts = Object.values(state.districts).filter((d) => d.city === city && (d.kind !== "suburb" || here(d)));
+    const mine = districts.filter(here);
     const d = mine.length && rng.chance(0.6) ? rng.pick(mine) : rng.pick(districts);
     pick(["district", "city"], { districtId: d.id, city });
   }

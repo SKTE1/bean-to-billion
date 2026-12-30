@@ -75,7 +75,7 @@ import { bankView } from "./bankView";
 import { FOUNDER_MAX_HOURS, chroStaffManagers, founderHoursElsewhere, orderStockNow, runMarketing } from "./duties";
 import { EXEC_INFO, fillShortlists, fireExecutive, hireExecutive, payExecutives, tickExecCandidates } from "./execs";
 import { openingAwareness, seedChains, tickChains, tickMarket } from "./rivals";
-import { createDistricts, makeApplicant, seedLand, seedListings, sizeRentFactor, splitLand, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
+import { createDistricts, ensureSuburbs, makeApplicant, seedLand, seedListings, sizeRentFactor, splitLand, tickApplicants, tickLand, tickListings, tickRivals } from "./market";
 import { closeOfficeFloor, moveHq, payOffice, rentOfficeFloor } from "./office";
 import { CITIES as CITY_DATA } from "./data/cities";
 import { applyManagement, defaultTemplate, hireManager, makeManagerCandidate, managerWeeklyCost, payManager, tickManagerCandidates } from "./managers";
@@ -230,6 +230,7 @@ export function openCity(state: GameState, city: CityId): void {
   for (let i = 0; i < 6; i++) state.applicants.push(makeApplicant(state, city, rng));
   for (let i = 0; i < 3; i++) state.managerCandidates.push(makeManagerCandidate(state, city, rng));
   if (!state.cities.includes(city)) state.cities.push(city);
+  ensureSuburbs(state, true);
   ensureChains(state);
   ensureClubs(state);
   ensureLots(state);
