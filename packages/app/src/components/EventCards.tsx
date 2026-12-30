@@ -38,7 +38,7 @@ export function EventCards() {
 export function ActiveEffects() {
   const game = useApp((s) => s.game)!;
   const seen = new Map<string, number>();
-  for (const m of game.modifiers) if (m.weeksLeft < 500) seen.set(m.label, Math.max(seen.get(m.label) ?? 0, m.weeksLeft));
+  for (const m of game.modifiers) if (m.weeksLeft < 500 && !m.label.startsWith("Host of ")) seen.set(m.label, Math.max(seen.get(m.label) ?? 0, m.weeksLeft));
   if (seen.size === 0) return null;
   return (
     <div className="card">

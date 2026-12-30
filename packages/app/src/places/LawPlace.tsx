@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   BLOCS, BLOC_IDS, VOTES, lead, politicsWaits, votesOf,
   COUNSEL, DEDUCTIBLE, POLICIES, POLICY_IDS, adviseSettle, casesToAnswer, claimLoad, courtFeesPerWeek, firmsPaid, legal, liveCases, loseChance, myCases, policyBlocked, premium, retainer, settleOffer, totalPremium, weekToDate,
-  type Counsel, type Deductible, type LawKind, type Lawsuit, type PolicyId,
+  type Counsel, type Deductible, type GameState, type LawKind, type Lawsuit, type PolicyId,
 } from "@b2b/engine";
 import { useApp } from "../store";
 import { PlaceFrame } from "../components/PlaceFrame";
@@ -18,8 +18,19 @@ const STATUS: Record<Lawsuit["status"], string> = { open: "Waits for your answer
 const POLICY: Record<PolicyId, { icon: string; tone: Tone; name: string }> = { property: { icon: "fire", tone: "accent", name: "Your things" }, liability: { icon: "health", tone: "rose", name: "Your guests" }, interruption: { icon: "pause", tone: "gold", name: "Your sales" }, directors: { icon: "crown", tone: "violet", name: "You and the board" } };
 const SUIT: Record<LawKind, { icon: string; tone: Tone }> = { injury: { icon: "health", tone: "rose" }, food: { icon: "bread", tone: "gold" }, dismissal: { icon: "person", tone: "blue" }, supplier: { icon: "truck", tone: "green" }, trademark: { icon: "tag", tone: "violet" }, regulator: { icon: "hall", tone: "teal" }, shareholders: { icon: "exchange", tone: "blue" }, market: { icon: "hall", tone: "accent" }, privacy: { icon: "eye", tone: "violet" }, neighbours: { icon: "building", tone: "gold" }, patent: { icon: "bulb", tone: "teal" } };
 
+type Claim = NonNullable<GameState["insurance"]>["claims"][number];
+/** What the insurance paid, the last one first. A court case costs money every week: that is one line, not ten. */
+function paidFor(all: readonly Claim[]): (Claim & { n: number })[] {
+  const out = new Map<string, Claim & { n: number }>();
+  for (const c of [...all].reverse()) {
+    const had = out.get(c.text);
+    if (had) { had.loss += c.loss; had.paid += c.paid; had.n += 1; } else out.set(c.text, { ...c, n: 1 });
+  }
+  return [...out.values()];
+}
+
 function Insurance() {
-  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), ins = game.insurance, load = claimLoad(game), claims = [...(ins?.claims ?? [])].reverse().slice(0, 12);
+  const game = useApp((s) => s.game)!, act = useApp((s) => s.act), ins = game.insurance, load = claimLoad(game), claims = paidFor(ins?.claims ?? []).slice(0, 8);
   return (
     <section className="stack">
       {POLICY_IDS.map((id) => {
@@ -33,7 +44,7 @@ function Insurance() {
           </div>);
       })}
       <p className="tiny muted">You pay the first part of every damage yourself; the insurer pays the rest. A claim makes your insurance 15% dearer for a year{load > 0 ? ` (now +${Math.round(load * 100)}%)` : ""}.</p>
-      {claims.length > 0 && <><h3>What it paid for</h3><div className="card lines">{claims.map((c, i) => <Item key={i} icon={POLICY[c.policy].icon} tone={POLICY[c.policy].tone} title={c.text} sub={`${weekToDate(c.week)} · damage ${usd0(c.loss)}`} right={<span className={goodBad(c.paid)}>{c.paid ? `+${usd0(c.paid)}` : "$0"}</span>} note={c.paid ? undefined : "too small"} />)}</div></>}
+      {claims.length > 0 && <><h3>What it paid for</h3><div className="card lines">{claims.map((c, i) => <Item key={i} icon={POLICY[c.policy].icon} tone={POLICY[c.policy].tone} title={c.text} sub={`${weekToDate(c.week)}${c.n > 1 ? `, ${c.n} times` : ""} · damage ${usdShort(c.loss)}`} right={<span className={goodBad(c.paid)}>{c.paid ? `+${usdShort(c.paid)}` : "$0"}</span>} note={c.paid ? undefined : "too small"} />)}</div></>}
     </section>
   );
 }

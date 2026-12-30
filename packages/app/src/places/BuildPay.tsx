@@ -49,7 +49,7 @@ export function SitePay({ siteId, named, open = "it is open", until = "it opens"
   const no = offer && bankBuilds(game) ? buildBankBlocked(game, offer.later) : null;
   return (
     <div className="card">
-      <Head icon={l && !l.builder ? "bank" : "hammer"} tone="gold" end={named && (w ? <span className="right"><b>{plural(w.weeksLeft, "week")}</b><small className={w.paused ? "neg" : "muted"}>{w.paused ? "builders stopped" : "to go"}</small></span> : <span className="pos">running</span>)}>{named ? <>{site.name}<small className="muted sub">{named}</small></> : l ? (l.builder ? "You still owe the builders" : `Loan from ${c?.name ?? "the bank"}`) : "How it is paid"}</Head>
+      <Head icon={l && !l.builder ? "bank" : "hammer"} tone="gold" end={named && (w ? <span className="right"><b>{plural(w.weeksLeft, "week")}</b><small className={w.paused ? "neg" : "muted"}>{w.paused ? "builders stopped" : "to go"}</small></span> : <span className="pos">Running</span>)}>{named ? <>{site.name}<small className="muted sub">{named}</small></> : l ? (l.builder ? "You still owe the builders" : `Loan from ${c?.name ?? "the bank"}`) : "How it is paid"}</Head>
       {w ? <div className="facts">
         <Fact label={`Until ${until}`} value={usdShort(w.toPay > 0 ? w.perWeek : 0)} sub="a week" />
         {later > 0 && <Fact label={`Once ${open}`} value={usdShort(per)} sub={w.bank ? `a week, ${years}` : `a week, ${plural(Math.ceil(later / Math.max(1, w.perWeek)), "week")}`} />}

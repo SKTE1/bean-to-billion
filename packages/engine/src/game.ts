@@ -1333,6 +1333,11 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
       cashFlow: cashBridge(prev, [company, ...subs.map((x) => x.e)], profitOf(weekPnl) + subs.reduce((t, x) => t + profitOf(x.pnl), 0), state.money?.came),
     };
   }
+  const soFar = endOfYear || reportWeek === 0 ? { hq: {}, between: 0 } : state.yearSoFar;
+  if (soFar) {
+    if (!endOfYear) { for (const k of Object.keys(hqPnl) as Account[]) soFar.hq[k] = (soFar.hq[k] ?? 0) + (hqPnl[k] ?? 0); soFar.between += group?.between ?? 0; }
+    state.yearSoFar = soFar;
+  }
   const report: WeekReport = {
       week: reportWeek,
       cashStart,
@@ -1375,6 +1380,21 @@ function settle(state: GameState): SmallDone[] {
   });
   if (did.length) openOwned(state);
   return did;
+}
+
+const SIGN: Partial<Record<Entity["sector"], string>> = { coffee: "☕", dining: "🍽️", property: "🏢", hotels: "🏨", ai: "🤖", stores: "🛍️", sports: "🏟️", air: "✈️", energy: "⚡", mega: "🏗️", industry: "🏭" };
+/** The books of this year so far, per company as in the week report, and added up. The head office is only apart from the first full year on. */
+export function yearBooks(s: GameState): { parts: { name: string; icon: string; revenue: Cents; netProfit: Cents; pnl: ReportLine[] }[]; between: Cents; revenue: Cents; netProfit: Cents; accounts: Partial<Record<Account, Cents>> } {
+  const main = s.entities[s.mainCompanyId]!, hq = s.yearSoFar?.hq ?? {}, all = [main, ...Object.values(s.entities).filter((e) => e !== main && e.kind === "company" && e.shareholders[main.id] && SIGN[e.sector])];
+  const rev = (p: Partial<Record<Account, Cents>>) => -((p.revenue ?? 0) + (p.other_income ?? 0)), accounts: Partial<Record<Account, Cents>> = {};
+  const parts = all.map((e) => {
+    const p = Object.fromEntries(PNL_LABELS.map(([a]) => [a, e.ledger[a] - (e === main ? hq[a] ?? 0 : 0)])) as Partial<Record<Account, Cents>>, icon = SIGN[e.sector] ?? "☕";
+    for (const [a] of PNL_LABELS) accounts[a] = (accounts[a] ?? 0) + e.ledger[a];
+    return { name: e.name, icon, revenue: rev(p), netProfit: profitOf(p), pnl: linesOf(p, icon) };
+  });
+  if (all.length > 1 && Object.values(hq).some(Boolean)) parts.push({ name: "Head office", icon: "🏛️", revenue: rev(hq), netProfit: profitOf(hq), pnl: linesOf(hq, "🏛️") });
+  const between = s.yearSoFar?.between ?? 0;
+  return { parts, between, revenue: parts.reduce((t, p) => t + p.revenue, 0) - between, netProfit: parts.reduce((t, p) => t + p.netProfit, 0), accounts };
 }
 
 /** Companies whose fixed assets are buildings, not the machines of a café. */

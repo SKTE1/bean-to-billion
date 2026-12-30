@@ -9,7 +9,7 @@ import {
   UTILITIES_BASE_WEEK, UTILITIES_PER_M2_WEEK,
 } from "./data/menu";
 import { expense, post } from "./ledger";
-import { marketGrowth, monthOf } from "./calendar";
+import { PLACE_WEEKS, marketGrowth, monthOf } from "./calendar";
 import { modProduct, modSum } from "./mods";
 import { MARKETING_GUESTS, ROSTER_SAVING, teamPower } from "./teams";
 import { runDailyStock } from "./duties";
@@ -402,7 +402,7 @@ export function simulateShopWeek(state: GameState, shop: Shop, entity: Entity, r
     stockoutRate: round2(stockoutRate),
   };
   shop.history.push(kpis);
-  if (shop.history.length > 156) shop.history.shift();
+  if (shop.history.length > PLACE_WEEKS) shop.history.splice(0, shop.history.length - PLACE_WEEKS);
   return { kpis, pnl, events };
 }
 

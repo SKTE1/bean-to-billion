@@ -90,13 +90,13 @@ export function AiLabPlace({ start }: { start?: "compute" }) {
       {tab === "people" && <section className="stack">
         <div className="card"><Head icon="target" tone="gold" end={by}>What they work on</Head>
           {sc ? <Item icon={FOCUS_ICON[a.focus]} tone="gold" title={FOCI[a.focus].label} sub={FOCI[a.focus].text} /> : <><Picks value={a.focus} cols={2} onPick={(focus) => set({ focus })} options={FOCUS_IDS.map((f) => ({ id: f, label: FOCI[f].label, icon: FOCUS_ICON[f], tone: "gold" }))} /><p className="small muted">{FOCI[a.focus].text}</p></>}
-          <Facts rows={[["Ideas a week", researchPerWeek(a).toFixed(1)], ["Saved up for the next model", `${Math.round(a.researchPoints)} points`], ["Salaries", `${usd0(researchCost(a))} a week`]]} />
+          <Facts rows={[["Ideas a week", researchPerWeek(a).toFixed(1)], ["Saved up for the next model", `${Math.round(a.researchPoints)} points`], ["Salaries", `${usdShort(researchCost(a))} a week`]]} />
           <p className="tiny muted">In their own field people work 30% better.</p></div>
         <ChiefCard />
         <div className="card"><Head icon="team" tone="rose">{plural(a.researchers.length, "researcher")}</Head>
           {sc && <Setting icon="crown" title={`${first} builds the team`} sub={builds ? "Hires people and replaces the weakest" : "You hire and let people go yourself"}><Toggle on={builds} onChange={(chiefTeam) => set({ chiefTeam })} /></Setting>}
           {plan && <p className={`ai-plan ${plan.tone}`}><Icon name={plan.tone === "warn" ? "warning" : plan.text.startsWith("Looks") ? "search" : "check"} size={16} />{plan.text}.</p>}
-          {builds && <Bar label="Ideas a week" value={ownIdeas(a) / ideasWanted(a)} word={`${Math.round(ownIdeas(a))} of ${ideasWanted(a)}`} color="var(--violet)" />}
+          {builds && <Bar label="Ideas a week" value={ownIdeas(a) / ideasWanted(a)} word={ownIdeas(a) >= ideasWanted(a) ? String(Math.round(ownIdeas(a))) : `${Math.round(ownIdeas(a))} of ${ideasWanted(a)}`} color="var(--violet)" />}
           <Bar label="New people" value={researchLevel(game).usual} word={`about ${Math.round(researchLevel(game).usual * 100)}`} color="var(--rose)" />
           {builds && <Facts rows={[["Pay of the team", `${usdShort(researchCost(a) - (sc?.salaryWeek ?? 0))} a week`], [`${first} may go up to`, `${usdShort(teamBudget(game, a))} a week`]]} />}
           <p className="tiny muted">The more your lab is worth, the better the people who want to work here. Everyone learns from each new model.</p>

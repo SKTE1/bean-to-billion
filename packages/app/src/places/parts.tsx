@@ -16,14 +16,16 @@ export const goodBad = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 export const plain = (name: string) => name.replace(/[.\s]+$/, "");
 /** Words of the engine as a sentence: a capital first and a full stop. */
 export const sentence = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1).replace(/\.?\s*$/, ".") : t);
+/** How long somebody works for you. */
+export const tenure = (weeks: number) => `${weeks < 104 ? plural(weeks, "week") : plural(Math.floor(weeks / 52), "year")} here`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 export interface Figure { label: string; value: ReactNode; sub?: ReactNode; tone?: string }
 /** The state in one look: two or three big figures on a tinted panel. */
 export function Glance({ items, tone = "gold", children }: { items: Figure[]; tone?: Tone; children?: ReactNode }) {
   return (
-    <div className={`pg-over t-${tone}`} style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
-      {items.map((x) => <div key={x.label}><small>{x.label}</small><b className={x.tone}>{x.value}</b>{x.sub !== undefined && <small>{x.sub}</small>}</div>)}
+    <div className={`pg-over t-${tone}`} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(min-content, 1fr))` }}>
+      {items.map((x) => <div key={x.label}><small>{x.label}</small><b className={x.tone} data-long={(items.length > 2 && typeof x.value === "string" && x.value.length > 7) || undefined}>{x.value}</b>{x.sub !== undefined && <small>{x.sub}</small>}</div>)}
       {children && <div className="pg-more">{children}</div>}
     </div>
   );

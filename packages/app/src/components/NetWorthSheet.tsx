@@ -92,7 +92,7 @@ function Companies({ game }: { game: GameState }) {
     {list.length > 0 && <div className="card lines"><h4 className="worth-in">What is in it{mine < 0.999 && <small className="muted">worth as a whole, not just your part</small>}</h4>
       {rows.map((x) => <Item key={x.id} pic={<Chip id={x.id} />} title={x.name} sub={x.has} right={x.worth ? usdShort(x.worth) : "$0"} note={`${gainText(x.week)} ${x.over ?? "last week"}`} noteTone={tone(x.week)} onClick={x.go} />)}
       {/* What the whole group pays for: it is not the cafés that lose it. */}
-      {office !== 0 && <Item icon="suit" tone="muted" title="Head office" sub="Interest, insurance, lawyers, politics" right="" note={`${gainText(office)} last week`} noteTone={tone(office)} onClick={() => go({ kind: "office", dept: "today" })} />}</div>}
+      {office !== 0 && <Item icon="suit" tone="muted" title="Head office" sub="Insurance, lawyers, politics" right="" note={`${gainText(office)} last week`} noteTone={tone(office)} onClick={() => go({ kind: "office", dept: "today" })} />}</div>}
   </>;
 }
 const Chip = ({ id }: { id: WorthId }) => <span className={`w-chip w-ink w-${id}`} style={{ background: `var(--w-${id})` }} aria-hidden><Icon name={WORTH[id].icon} size={21} /></span>;
@@ -129,7 +129,7 @@ export function NetWorthSheet() {
           <div className="card" key={c.id}>
             <div className="line">
               <Logo logo={c.logo} /><span className="grow"><b>{c.name}</b><small className="muted">{LISTED_SECTORS[c.sector].label} · group company</small></span>
-              <span className="right"><b>{usdShort(value)}</b><small className={tone(profitQ)}>{gainText(profitQ)} a quarter</small></span>
+              <span className="right"><b>{usdShort(value)}</b><small className={tone(profitQ)}>{gainText(Math.round(profitQ / 13))} a week</small></span>
             </div>
             <div className="row between tiny"><span className="muted">You own 100% · cost {usdShort(c.yourCost)}</span><span className="pos">Profit paid to you {usdShort(c.yourDividends)}</span></div>
           </div>

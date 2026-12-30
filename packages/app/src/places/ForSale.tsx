@@ -117,7 +117,7 @@ export function HotelListingPlace({ listingId }: { listingId: string }) {
           </div>
           <p className="tiny muted">After tax. In good hands: a manager, better reviews{f.lacks.length ? ", and what its guests now miss" : ""}. {chro ? `${chro.name} (CHRO) finds the manager.` : "You hire the manager yourself."}</p></div>
         {f.lacks.length > 0 && <div className="card lines">{f.lacks.map((x) => <Item key={x} icon={ICON[x]} tone="gold" title={`Guests miss a ${FACILITIES[x].label.toLowerCase()}`} sub="You can build it after buying, in 8 weeks" />)}<div className="line"><span className="grow">To build {f.lacks.length > 1 ? "all of them" : "it"}</span><b>{usdShort(f.fix)}</b></div></div>}
-        <div className="card"><Head icon="suitcase" tone="blue">Guests</Head><DemandBar label="Demand" d={dem} /><p className="tiny muted">{sentence(dem.why)}. This hotel was already there, so it takes no guests from your others.</p>
+        <div className="card"><Head icon="suitcase" tone="blue">Guests</Head><DemandBar label="Demand" d={dem} /><p className="tiny muted">{sentence(dem.why)} This hotel was already there, so it takes no guests from your others.</p>
           {l.facilities.length > 0 && <div className="chips">{l.facilities.map((x) => <span key={x} className="badge"><Icon name={ICON[x]} size={14} /> {FACILITIES[x].label}</span>)}</div>}</div>
         <Facts rows={[["It opens under your name", "the day you sign"], ["For sale", inWeeks(l.weeksLeft)]]} />
       </section>

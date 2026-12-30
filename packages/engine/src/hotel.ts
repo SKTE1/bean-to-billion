@@ -1,3 +1,4 @@
+import { PLACE_WEEKS } from "./calendar";
 import { calm, hard } from "./crisisdata";
 import { buildBankBlocked, buildPay, openSite } from "./buildPay";
 import { START_NEED, groupMoney, groupCovers } from "./groupCash";
@@ -512,7 +513,7 @@ export function simulateHotelWeek(s: GameState, h: Hotel, e: Entity, rng: Rng, p
     roomRevenue: Math.round(x.roomRevenue / (1 + city.salesTaxFoodService)), extraRevenue: Math.round(x.extraRevenue / (1 + city.salesTaxFoodService)),
     revenueNet: net, profit, business: Math.round(x.business * 100) / 100, satisfaction: Math.round(q * 100) / 100, stars: Math.round(weekStars * 100) / 100,
   };
-  h.history = [...h.history, kpi].slice(-104);
+  h.history = [...h.history, kpi].slice(-PLACE_WEEKS);
   return kpi;
 }
 

@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useEffect } from "react";
 import { CITIES, hqCity, officeIn, type CityId } from "@b2b/engine";
 import { useApp, type Department } from "../store";
@@ -34,7 +35,7 @@ export function OfficePlace({ dept }: { dept: Department }) {
   );
   if (!room) return (
     <PlaceFrame title={game.companyName} subtitle={seat ? `Head office, ${seat.address}, ${CITIES[hq].name}` : "A small office with big plans"} icon="building">
-      {game.gameOver && <div className="card alert"><strong>Game over</strong><p className="small">{game.gameOver.reason} The bank closed your accounts in week {game.gameOver.week + 1}.</p></div>}
+      {game.gameOver && <div className="card alert"><strong>Game over</strong><p className="small">{game.gameOver.reason} The bank closed your accounts in {weekToDate(game.gameOver.week)}.</p></div>}
       <House />
     </PlaceFrame>
   );

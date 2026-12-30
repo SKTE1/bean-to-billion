@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import {
   BONUS, CONTINENT, CUP_ROUNDS, CUP_WEEKS, EURO_ROUNDS, EURO_WEEKS, LEAGUES, SPORTS, asItStands, downFrom, euroFor, groupTable, leagueOf, leagueWeeks, matchesLeft, nextCup, playedOf, pointsOf, seasonWeek, seat, sideOf, tables, toWin, topOf, upFrom, weeksToStart, winnerOf, wonLately, yourTie,
@@ -83,7 +84,7 @@ function Trophies({ c }: { c: Club }) {
   if (!by.size) return null;
   return (
     <div className="card"><Head icon="trophy" tone="gold" end={<small className="muted">{c.titles.length} with you</small>}>Trophies</Head>
-      <div className="sp-won">{[...by].sort((a, b) => b[1].length - a[1].length).map(([name, weeks]) => <div key={name}><span className="sp-cups"><Icon name="trophy" size={20} /><b>{weeks.length}</b></span><span className="grow"><b>{name}</b><small className="muted">{weeks.length > 1 ? "Last won" : "Won"} in week {weeks.at(-1)! + 1}</small></span></div>)}</div></div>
+      <div className="sp-won">{[...by].sort((a, b) => b[1].length - a[1].length).map(([name, weeks]) => <div key={name}><span className="sp-cups"><Icon name="trophy" size={20} /><b>{weeks.length}</b></span><span className="grow"><b>{name}</b><small className="muted">{weeks.length > 1 ? "Last won" : "Won"} in {weekToDate(weeks.at(-1)!)}</small></span></div>)}</div></div>
   );
 }
 
@@ -98,7 +99,7 @@ function Ended({ c, x, live, onBack }: { c: Club; x: Past; live: boolean; onBack
     ...(x.euro ? [run(CONTINENT[top.region!][x.euro.tier - 1]!, x.euro, EURO_ROUNDS, x.euro.games.slice(6))] : []),
   ];
   return (
-    <div className="card sp-ended"><Head icon="flag" tone="blue" end={live ? <button className="mini" onClick={onBack}>This season</button> : <small className="muted">week {x.week + 1}</small>}>How last season ended</Head>
+    <div className="card sp-ended"><Head icon="flag" tone="blue" end={live ? <button className="mini" onClick={onBack}>This season</button> : <small className="muted">{weekToDate(x.week)}</small>}>How last season ended</Head>
       {list.map((r) => <div key={r.name} className={r.good ? "good" : ""}><span className="sp-cup"><Icon name={r.good ? "trophy" : "minus"} size={18} /></span><span className="grow"><small className="muted">{r.name}</small><b>{r.text}</b>{r.vs && <small className="sp-vs"><Crest name={r.vs} size={16} />{r.vs}</small>}</span>{r.score && <b className={`sp-res ${r.good ? "pos" : ""}`}>{r.score}</b>}</div>)}
       {x.reach && <p className="tiny muted">{nth(at.place)} in the table{L.halves ? ` of the ${at.name}` : ""}. {x.champion === c.name ? "The whole city was out on the street." : `Champions: ${x.champion}.`}</p>}
       {!x.reach && x.place > 1 && <p className="tiny muted">Champions: {x.champion}.</p>}

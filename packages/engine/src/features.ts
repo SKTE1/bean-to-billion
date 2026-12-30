@@ -7,6 +7,7 @@ import type { Cents } from "./money";
 import { applyLook, ensureLooks, runLooks, type LookDecision } from "./looks";
 import { applyRefit, type RefitDecision } from "./refit";
 import { ensureLots } from "./lots";
+import { nameRestaurants } from "./restaurant";
 import { ensureSuburbs, fillSpare } from "./market";
 import { fillOuter } from "./brokers";
 import { Rng } from "./rng";
@@ -67,4 +68,4 @@ export function applyFeature(s: GameState, d: FeatureDecision, say: Say, run: (d
 export function runFeatures(s: GameState, c: FeatureCtx): void { runMonuments(s, c); runTeams(s, c); runLooks(s, c); runBanking(s, c); runFranchise(s, c); tickPolitics(s, c); tickCrises(s, c); tickMoguls(s, c); tickCrown(s, c); tickShows(s, c); }
 
 /** Fills in what a new game or an older save does not have yet. Runs on every load. */
-export function ensureFeatures(s: GameState): void { fillOuter(s, ensureSuburbs(s), Rng.fromSeed(s.seed, "outer-first"), true); ensureLots(s); if ((s.spread ?? 0) < 2) { const luck = Rng.fromSeed(s.seed, "spare-first"); for (const c of s.cities) fillSpare(s, c, luck); s.spread = 2; } ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }
+export function ensureFeatures(s: GameState): void { fillOuter(s, ensureSuburbs(s), Rng.fromSeed(s.seed, "outer-first"), true); ensureLots(s); if ((s.spread ?? 0) < 2) { const luck = Rng.fromSeed(s.seed, "spare-first"); for (const c of s.cities) fillSpare(s, c, luck); s.spread = 2; } nameRestaurants(s); ensureMonuments(s); ensureTeams(s); ensureLooks(s); ensureBanking(s); ensureGoals(s); if (s.supply && !s.supply.farmsOpen) tickFarmMarket(s); }

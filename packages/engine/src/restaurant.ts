@@ -1,3 +1,4 @@
+import { PLACE_WEEKS } from "./calendar";
 import { hard } from "./crisisdata";
 import { START_NEED, groupMoney, managersPay, mayManagersSpend } from "./groupCash";
 import { cents, mulRate, type Cents } from "./money";
@@ -291,6 +292,19 @@ const SETTLE_ROUNDS = 4;
 
 export interface RestaurantSetup { listingId: string; name: string; concept: Concept; cuisine: Cuisine; kitchen: Tier; decor: Tier; seats: number }
 
+/** What a restaurant is called when you do not choose a name: by its street, and with the number from the second one there on. */
+export function restaurantName(concept: Concept, address: string, taken: ReadonlySet<string>): string {
+  const word = concept === "fine" ? "Restaurant" : CONCEPTS[concept].label, name = `${word} ${address.replace(/^\d+\s*/, "")}`;
+  return taken.has(name) ? `${word} ${address}` : name;
+}
+export const restaurantNames = (s: GameState): Set<string> => new Set(Object.values(s.restaurants ?? {}).map((r) => r.name));
+/** They all used to be "Local Brasserie": the ones you never named yourself get the name of their street. */
+export function nameRestaurants(s: GameState): void {
+  const old = new Set(Object.values(CUISINES).flatMap((c) => Object.values(CONCEPTS).map((k) => `${c.label} ${k.label}`)));
+  const taken = restaurantNames(s);
+  for (const r of Object.values(s.restaurants ?? {})) if (old.has(r.name)) { r.name = restaurantName(r.concept, r.address, taken); taken.add(r.name); }
+}
+
 export function openRestaurant(s: GameState, x: RestaurantSetup, say: Say): string | null {
   const d = diningCo(s);
   if (!d) return "Found a restaurant group first.";
@@ -304,7 +318,7 @@ export function openRestaurant(s: GameState, x: RestaurantSetup, say: Say): stri
   post(d, [["fixed_assets", cost.total], ["deposits", cost.deposit], ["cash", -cost.grandTotal]]);
   const id = `rst${s.nextId++}`;
   const base: Omit<Restaurant, "cooks" | "waiters"> = {
-    id, ownerId: d.id, name: x.name.trim() || `${CUISINES[x.cuisine].label} ${CONCEPTS[x.concept].label}`, city: l.city, districtId: l.districtId, lot: l.lot, address: l.address,
+    id, ownerId: d.id, name: x.name.trim() || restaurantName(x.concept, l.address, restaurantNames(s)), city: l.city, districtId: l.districtId, lot: l.lot, address: l.address,
     sizeM2: l.sizeM2, visibility: l.visibility, rentPerWeek: l.rentPerWeek, deposit: cost.deposit, status: "fitting_out", weeksUntilOpen: RESTAURANT_FIT_WEEKS, openedWeek: null,
     concept: x.concept, cuisine: x.cuisine, seats: x.seats, kitchen: x.kitchen, decor: x.decor, priceLevel: 1, menuSize: "medium", produce: "fresh",
     lunch: x.concept !== "fine", dinner: true, daysOpen: 6, chef: null, gm: null, marketingPerWeek: 0, capex: cost.total, depreciated: 0,
@@ -557,7 +571,7 @@ export function simulateRestaurantWeek(s: GameState, r: Restaurant, e: Entity, r
     occupancy: cap > 0 ? Math.round((covers / cap) * 100) / 100 : 0, quality: Math.round(q * 100) / 100, satisfaction: Math.round(satisfaction * 100) / 100,
     stars: Math.round(weekStars * 100) / 100, foodCostPct: netC > 0 ? Math.round((food / netC) * 100) / 100 : 0,
   };
-  r.history = [...r.history, k2].slice(-104);
+  r.history = [...r.history, k2].slice(-PLACE_WEEKS);
   return k2;
 }
 

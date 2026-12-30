@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import { groupMoney } from "@b2b/engine";
 import { CITIES, currentChapter, inboxItems } from "@b2b/engine";
@@ -47,7 +48,7 @@ export function DeskTab() {
       {news.length > 0 && (
         <Section title="News" i={4}>
           <div className="wr-card wr-news of-news">
-            {news.slice(0, more ? undefined : 4).map((n, i) => <p key={i} className={n.tone}><Rich text={n.text} size={15} /> <small className="muted">Week {n.week + 1}</small></p>)}
+            {news.slice(0, more ? undefined : 4).map((n, i) => <p key={i} className={n.tone}><Rich text={n.text} size={15} /> <small className="muted">{weekToDate(n.week)}</small></p>)}
             {news.length > 4 && <Fold open={more} onClick={() => setMore(!more)}>{more ? "Show fewer" : `${news.length - 4} more`}</Fold>}
           </div>
         </Section>

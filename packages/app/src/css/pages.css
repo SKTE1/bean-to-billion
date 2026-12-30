@@ -1,8 +1,8 @@
 /* Styles of the institutions and companies: exchange, startups, restaurants, hotels, property, law, funds, AI. */
 /* The state in one look. */
 .pg-over { display: grid; gap: 4px 0; padding: 12px 4px; margin-bottom: 12px; border-radius: var(--radius); --mix: 13%; background: color-mix(in srgb, var(--tone) var(--mix), var(--surface)); box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
-.pg-over > div { display: flex; flex-direction: column; gap: 1px; padding: 0 10px; min-width: 0; } .pg-over > div + div:not(.pg-more) { border-left: 1px solid color-mix(in srgb, var(--tone) 28%, transparent); }
-.pg-over > div > b { font: 800 20px/1.25 var(--round); letter-spacing: -.02em; white-space: nowrap; } .pg-over > div > small { font-size: 11.5px; line-height: 1.3; color: color-mix(in srgb, var(--muted) 75%, var(--text)); }
+.pg-over > div { display: flex; flex-direction: column; gap: 1px; padding: 0 9px; } .pg-over > div + div:not(.pg-more) { border-left: 1px solid color-mix(in srgb, var(--tone) 28%, transparent); }
+.pg-over > div > b { font: 800 20px/1.25 var(--round); letter-spacing: -.02em; white-space: nowrap; } .pg-over > div > b[data-long] { font-size: 17px; line-height: 25px; letter-spacing: -.035em; } .pg-over > div > small { font-size: 11.5px; line-height: 1.3; color: color-mix(in srgb, var(--muted) 75%, var(--text)); }
 .pg-over > .pg-more { grid-column: 1 / -1; padding-top: 6px; }
 .place-body > .stack + .stack, .place-body > .pg-tabs + * { margin-top: 0; }
 .pg-tabs { margin-bottom: 14px; }

@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import { ARCHETYPE_LABEL, CITIES, chainDef, chainPriceIndex, type CityId, type RivalChain } from "@b2b/engine";
 import { useApp } from "../store";
@@ -7,6 +8,8 @@ import { pct } from "../lib/format";
 import { CityButton } from "./office/CityButton";
 import { Bar, Fold, KV, plural, Section, weeks } from "./office/parts";
 
+/** Is this colour too light for white letters? */
+const pale = (hex: string) => { const n = /^#[\da-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : 0; return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 150; };
 const YOU = "var(--text)", INDIE = "color-mix(in srgb, var(--muted) 50%, var(--surface))";
 const taste = (q: number) => (q >= 0.7 ? "excellent" : q >= 0.55 ? "good" : q >= 0.42 ? "average" : "basic");
 
@@ -40,7 +43,7 @@ export function MarketDept() {
           {table.map((x) => { const c = chains.find((k) => k.id === x.id), fresh = c ? here(c).filter((s) => game.week - s.openedWeek <= 8).length : 0, on = who === x.id; return (
             <div key={x.id} className="wr-group">
               <button className="wr-row of-rival" disabled={!c} aria-expanded={c ? on : undefined} onClick={() => setWho(on ? null : x.id)}>
-                <span className={`of-mark ${x.id === "you" ? "you" : ""}`} style={{ background: x.color }}>{x.id === "you" ? <Icon name="star" size={18} /> : x.name.split(" ").filter((w) => /\w/.test(w)).map((w) => w[0]).join("").slice(0, 2)}</span>
+                <span className={`of-mark ${x.id === "you" ? "you" : ""}`} style={{ background: x.color, ...(pale(x.color) && { color: "#33241a" }) }}>{x.id === "you" ? <Icon name="star" size={18} /> : x.name.split(" ").filter((w) => /\w/.test(w)).map((w) => w[0]).join("").slice(0, 2)}</span>
                 <span className="wr-mid"><b>{x.name}</b>{m && <Bar v={x.v / top} tone={x.color} />}<small>{plural(x.n, "café")}{fresh > 0 && <span className="neg">, {fresh} new</span>}</small></span>{m && <b className="wr-num">{pct(x.v)}</b>}<span className="of-sign">{c && <Icon name={on ? "minus" : "plus"} size={15} />}</span>
               </button>
               {c && on && <Chain chain={c} city={city} />}
@@ -60,7 +63,7 @@ export function MarketDept() {
         <p className="of-hint">In a new café in {name}, {pct(Math.max(0.06, brand * 0.55))} of the people around know you from the start. More cafés and marketing raise that.</p>
       </Section>
 
-      {(m?.history.length ?? 0) > 2 && <Section title="Your share over time" i={3}><div className="wr-card of-chart"><LineChart height={120} format={(v) => `${v.toFixed(1)}%`} label={(x) => `week ${x + 1}`} series={[{ name: "Your share", color: "var(--teal)", points: m!.history.map((h) => [h.week, h.share * 100] as const) }]} /></div></Section>}
+      {(m?.history.length ?? 0) > 2 && <Section title="Your share over time" i={3}><div className="wr-card of-chart"><LineChart height={120} format={(v) => `${v.toFixed(1)}%`} label={weekToDate} series={[{ name: "Your share", color: "var(--teal)", points: m!.history.map((h) => [h.week, h.share * 100] as const) }]} /></div></Section>}
 
       <Section title="District by district" note={mine.length > 0 && <span className="of-key"><i style={{ background: YOU }} />yours</span>} i={4}>
         <div className="wr-card">{districts.slice(0, streets ? undefined : 6).map(({ d, you, rivals }) => <div key={d.id} className="of-street"><span className="wr-mid"><b>{d.name}</b><small>{plural(d.competitors, "small café")}</small></span><span className="of-dots" role="img" aria-label={`${you} of yours, ${rivals.length} of rivals`}>{Array.from({ length: you }, (_, i) => <i key={i} className="you" />)}{rivals.map((c, i) => <i key={`r${i}`} style={{ background: color(c) }} />)}{you + rivals.length === 0 && <small className="muted">no chain yet</small>}</span></div>)}

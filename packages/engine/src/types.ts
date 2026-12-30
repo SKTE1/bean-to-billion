@@ -809,6 +809,8 @@ export interface GameState {
   monuments?: MonumentState;
   /** Last week's result per line, for the week report. */
   digestMemo?: DigestMemo;
+  /** This year so far, what no company's own books show: the head office inside the first company, and what the companies paid each other. */
+  yearSoFar?: { hq: Partial<Record<Account, Cents>>; between: Cents };
   /** Why your balance changed: the last weeks, with every big sum by name. */
   money?: MoneyLog;
   restaurants?: Record<string, Restaurant>;

@@ -1,6 +1,7 @@
 import { perkOf } from "./aiperks";
 import { aiValue, fillChiefs } from "./ai";
 import { netWorth } from "./boards";
+import { weekToDate } from "./calendar";
 import { contestedBy, type Thing } from "./contest";
 import { CLUB_TAX, applyClubs, clubAsk, clubWorth, clubs, myClubs, sameLeague } from "./clubs";
 import { CITIES } from "./data/cities";
@@ -468,7 +469,7 @@ export function movesFor(s: GameState, m: Mogul): MoveOption[] {
     { id: "strike", icon: "tag", label: "Attack their business", sub: chest(m) < 0.4 ? "Their chest is low: a good moment" : "Works best when their chest is low", cost: round(W * 0.0025 * hard(m)), chance: clamp(0.25 + 0.45 * (1 - chest(m)) - less(m), 0.2, 0.7), off: again("strike") },
     { id: "hunt", icon: "person", label: "Take their right hand", sub: "They are quiet for a while, and better people come to you", cost: round(W * 0.0012 * hard(m)), chance: clamp(0.3 + 0.3 * execSkill(s, "chro") - less(m), 0.25, 0.6), off: again("hunt") },
     { id: "dig", icon: "search", label: "Find out what they hide", sub: "A scandal empties their chest. If they notice, they come for you", cost: round(W * 0.0005 * hard(m)), chance: clamp(0.25 + 0.3 * execSkill(s, "gc") - less(m), 0.2, 0.55), off: again("dig") },
-    m.truce !== undefined && m.truce > s.week ? { id: "peace", icon: "handshake", label: "Peace", sub: "They leave you alone", cost: 0, off: `Until week ${m.truce}` }
+    m.truce !== undefined && m.truce > s.week ? { id: "peace", icon: "handshake", label: "Peace", sub: "They leave you alone", cost: 0, off: `Until ${weekToDate(m.truce)}` }
       : { id: "peace", icon: "handshake", label: "Peace for a year", sub: m.style === "sly" ? "Cheap, but they may break it" : m.style === "proud" ? `${me} respects you when you are two ahead` : "They leave you alone, and you them", cost: m.style === "proud" ? 0 : round(W * (m.style === "sly" ? 0.0006 : 0.0015)), off: busy ?? (m.style === "proud" && m.you < m.them + 2 ? "First get two ahead" : undefined) },
   ];
   if (part > 0 && s.ownListing) list.unshift({ id: "buyout", icon: "exchange", label: `Buy back their ${pct(part)}`, sub: `They want ${pct(EXTRA[m.style] - 1)} more than today's price`, cost: Math.round((mainOf(s).shareholders[m.id] ?? 0) * s.ownListing.price * EXTRA[m.style]), off: busy });

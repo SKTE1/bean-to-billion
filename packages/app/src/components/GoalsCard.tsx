@@ -1,3 +1,4 @@
+import { weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import { CHAPTERS, CHAPTER_IDS, GOALS, currentChapter, type Chapter, type GoalDef } from "@b2b/engine";
 import { useApp, type Place } from "../store";
@@ -31,7 +32,7 @@ function Goal({ g }: { g: GoalDef }) {
         <span className="small">{g.title}</span>
         {!isDone && <span className="tiny muted block">{fmt(cur, target) ? `${g.hint.replace(/\.$/, "")} · ${fmt(cur, target)}` : g.hint}</span>}
         {!isDone && target > 1 && <span className="meter thin"><span style={{ width: `${Math.min(100, (cur / target) * 100)}%` }} /></span>}
-        {isDone && at >= 0 && <span className="tiny muted block">week {at + 1}</span>}
+        {isDone && at >= 0 && <span className="tiny muted block">{weekToDate(at)}</span>}
       </span>
       {go && <Icon name="next" size={17} className="chev" />}
     </Tag>

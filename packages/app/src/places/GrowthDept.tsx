@@ -73,7 +73,7 @@ function Advisors() {
     <Section title={go ? "Another advisor?" : "Hire an advisor"} i={2}>
       <div className="wr-card of-advisors">
         <div className="offers">
-          {TIERS.map((x) => <button key={x} className={`offer ${x === t ? "on" : ""}`} aria-pressed={x === t} onClick={() => setT(x)}><b>{SHORT[x]}</b><span className="offer-amt">{usd0(growthWeeklyCost(game, x))}</span><small>a week</small><small>{x === go?.tier ? "works for you" : `up to ${plansAMonth(x)} plans a month`}</small><small>{oneIn(GROWTH_TIERS[x].miss)} wrong</small></button>)}
+          {TIERS.map((x) => <button key={x} className={`offer ${x === t ? "on" : ""}`} aria-pressed={x === t} onClick={() => setT(x)}><b>{SHORT[x]}</b><span className="offer-amt">{usd0(growthWeeklyCost(game, x))}</span><small>a week</small><small>{x === go?.tier ? "works for you" : `up to ${plansAMonth(x)} plans a month`}</small><small>{oneIn(x === go?.tier ? growthMissChance(game) : GROWTH_TIERS[x].miss)} wrong</small></button>)}
         </div>
         <p className="small muted">{GROWTH_TIERS[t].pitch}</p>
         {t !== go?.tier && <button className="btn primary" disabled={poor} onClick={() => act({ type: "hireGrowthOfficer", tier: t })}>Hire {GROWTH_TIERS[t].label.toLowerCase().replace("chief growth officer", "a Chief Growth Officer").replace(/^(junior|senior)/, "a $1")}<span className="btn-sub">{poor ? `You need ${usd0(cost * 2)} for the start` : `${usd0(cost * 2)} now, then ${usd0(cost)} a week`}</span></button>}
