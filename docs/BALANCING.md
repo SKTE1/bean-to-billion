@@ -1032,3 +1032,32 @@ All 30 emptiest quarters asked at once: 24 give a plan, 103 places together for 
 The very late runs are short, because a week takes long there. They only show that the new questions don't bring in or cost a lot of money.
 
 **Café choices**, 30 weeks, three seeds: longer hours cost a small café money, better beans mostly pay, $100 to $250 of ads works best and $1,000 loses.
+
+## Measured on 0.87.0: the first three years, and one full year very late
+
+Nothing in the game changed; these are only measurements, played by a script.
+
+**A beginner with one café**, 150 weeks, 16 games in each of the 10 cities. The café is opened once and then only kept staffed. Worth is against the $60K at the start, a bankrupt game counts as 0.
+
+| | Café with the most passers-by for its rent | Café with the best forecast |
+|---|---|---|
+| Worth, middle game | x10.6 | x16.2 |
+| Worth, 8 of 10 games | x1.6 to x23.7 | x6.4 to x32.4 |
+| Bankrupt, all cities | 15 of 160 | 7 of 160 |
+| Los Angeles | 7 of 16 | 2 of 16 |
+| London | 5 of 16 | 2 of 16 |
+| Sydney | 3 of 16 | 1 of 16 |
+| New York | 0 of 16 | 2 of 16 |
+| The other six | 0 of 96 | 0 of 96 |
+
+**A very large group, 52 weeks.** Three groups built by a script, with money added to get there, then cut back to $50B in cash. They are worth $304B to $435B and are smaller than the very late game in the table of 0.87.0. Each was played with four sets of dice, 12 years for each way of playing.
+
+| | Left to your people | Also builds and opens |
+|---|---|---|
+| Profit in the year, average | $25.7B | $27.3B |
+| Worth after the year, average | +8% | +10% |
+| Worth, worst and best | -14%, +30% | -12%, +35% |
+| Weeks with a loss | 0 or 1 | 0 or 1 |
+| Bankrupt | 0 of 12 | 0 of 12 |
+
+"Also builds" is a simple player: good plans, oil fields, stores and air routes. It buys no companies and leaves politics alone.
