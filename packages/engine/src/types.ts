@@ -287,10 +287,14 @@ export interface ManagerCandidate {
 export type GrowthTier = "junior" | "senior" | "partner";
 
 /** Expansion advisor who scouts locations and proposes new cafés. */
+/** Plans a month you ask an advisor for. */
+export type GrowthPace = 1 | 2 | 3 | 4;
 export interface GrowthOfficer {
   id: string;
   name: string;
   tier: GrowthTier;
+  /** Missing in older games: what was usual for the level. */
+  pace?: GrowthPace;
   hiredWeek: number;
   /** The advisor starts to look in this week. */
   nextProposalWeek: number;
@@ -900,7 +904,7 @@ export type Decision =
   | { type: "refinanceLoan"; loanId: string }
   /** The bank takes over a part of what you use of your credit line, as much as `creditMove` says. */
   | { type: "moveCredit" }
-  | { type: "hireGrowthOfficer"; tier: GrowthTier }
+  | { type: "hireGrowthOfficer"; tier: GrowthTier; /** Plans a month. */ pace?: GrowthPace }
   | { type: "fireGrowthOfficer" }
   /** Your answer to the one-time clean-up: these places close, the others stay. */
   | { type: "tidyUp"; close: string[] }

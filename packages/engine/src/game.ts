@@ -872,8 +872,9 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       return;
     }
     case "hireGrowthOfficer": {
-      const err = hireGrowthOfficer(state, company, d.tier);
+      const same = state.growthOfficer?.tier === d.tier, err = hireGrowthOfficer(state, company, d.tier, d.pace);
       if (err) return warn(err);
+      if (same) return news(`${state.growthOfficer!.name} now looks for about ${d.pace === 1 ? "one plan" : `${d.pace} plans`} a month.`);
       news(`${state.growthOfficer!.name} joins as your growth advisor. First proposal next week.`, "good");
       return;
     }

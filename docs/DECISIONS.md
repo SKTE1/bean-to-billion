@@ -542,6 +542,8 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 
 **Pay** (`pay.ts`, `grown` in `sisters.ts`). People who run a part of the group are a luxury, not the first thing to buy after a sector opens. Pay follows the sales of what they run, about twice for ten times the sales, as in the real world. Finding one costs `FIND_WEEKS` (16) of pay. `reviewPay` raises everybody once a year, all in one week and one message, at most 1.5 times, never down; so older games move there slowly. Growth advisors follow the sales of the group and cost 8 weeks to find (`GROWTH_FIND`).
 
+**A growth advisor in steps** (`GROWTH_PACES`, `growthFee` in `growth.ts`). Two choices: how good (Junior, Senior, Chief) and about how many plans a month (1 to 4). Every next plan costs a bit less than the one before. Asking your own advisor for more costs eight weeks of the extra pay, so nobody hires small and raises for free; asking for less is free. A first version with only dearer levels put the Junior out of reach until about week 90, too late for a first help. Older games keep the number that was usual for the level.
+
 **Fix.** The price of a director is now known before the purchase (`priceOf`), so candidates no longer change while you hire one. Before, the money of the group was lent to the company for a moment, which made it look richer.
 
 ## v0.87.0: details that hang together, names that fit the city, and twice as many questions

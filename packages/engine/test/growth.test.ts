@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROWTH_FIND, closeness, emptyQuarters, placesIn, leastGain, HURDLE_WEEKS, ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState } from "../src";
+import { GROWTH_FIND, GROWTH_PACES, growthFee, closeness, emptyQuarters, placesIn, leastGain, HURDLE_WEEKS, ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
@@ -351,13 +351,30 @@ describe("CEO inbox", () => {
   });
 });
 
+describe("how many plans you ask for", () => {
+  it("costs more for more plans, starts within reach, and keeps your advisor when you change it", () => {
+    let s = saved(newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" }));
+    const pay = ([1, 2, 3, 4] as const).map((n) => growthWeeklyCost(s, "junior", n));
+    for (let i = 1; i < 4; i++) { expect(pay[i]!).toBeGreaterThan(pay[i - 1]!); expect(pay[i]! / (i + 1)).toBeLessThan(pay[i - 1]! / i); }
+    for (const n of [1, 2, 3, 4] as const) { expect(growthWeeklyCost(s, "senior", n)).toBeGreaterThan(growthWeeklyCost(s, "junior", n)); expect(growthWeeklyCost(s, "partner", n)).toBeGreaterThan(growthWeeklyCost(s, "senior", n)); }
+    const cash = () => s.entities.co1!.ledger.cash; let had = cash();
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "junior", pace: 1 }]).state; expect(had - cash()).toBe(pay[0]! * GROWTH_FIND);
+    const id = s.growthOfficer!.id, up = growthFee(s, "junior", 3); had = cash(); expect(up).toBe((pay[2]! - pay[0]!) * GROWTH_FIND);
+    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "junior", pace: 3 }]).state; expect(had - cash()).toBe(up); expect(s.growthOfficer).toMatchObject({ id, pace: 3 });
+    had = cash(); s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "junior", pace: 1 }]).state; expect(cash()).toBe(had); expect(s.growthOfficer).toMatchObject({ id, pace: 1 });
+    expect(applyInstant(s, [{ type: "hireGrowthOfficer", tier: "junior", pace: 1 }]).warnings).toHaveLength(1); expect(sum(s)).toBe(0);
+    // An older game has no number: it keeps what was usual.
+    delete s.growthOfficer!.pace; had = cash(); s = resolveWeek(s, []).state; expect(sum(s)).toBe(0); expect(growthFee(s, "junior", 2)).toBe(0);
+  });
+});
+
 describe("a calm desk", () => {
   it("brings a changing number of plans: some weeks none, some one, two or three, together never above the cash", () => {
-    const run = (tier: GrowthTier) => {
+    const run = (tier: GrowthTier, pace?: 1 | 4) => {
       let s = structuredClone(play(40).state) as GameState;
       const co = s.entities[s.mainCompanyId]!;
       co.ledger.cash += 2_000_000_00; co.ledger.equity_capital -= 2_000_000_00;
-      s = applyInstant(s, [{ type: "hireGrowthOfficer", tier }]).state;
+      s = applyInstant(s, [{ type: "hireGrowthOfficer", tier, ...(pace ? { pace } : {}) }]).state;
       const counts: number[] = [];
       for (let i = 0; i < 60; i++) {
         s = resolveWeek(s, []).state;
@@ -374,9 +391,9 @@ describe("a calm desk", () => {
     // No rhythm: the pauses between two plans are not all the same.
     const at = chief.flatMap((n, i) => (n ? [i] : [])), gaps = new Set(at.slice(1).map((w, i) => w - at[i]!));
     expect(gaps.size).toBeGreaterThan(2);
-    expect(Math.max(...gaps)).toBeLessThanOrEqual(GROWTH_TIERS.partner.patience + 2);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(GROWTH_PACES[4].patience + 2);
     const all = (c: number[]) => c.reduce((a, b) => a + b, 0);
-    expect(all(run("junior"))).toBeLessThan(all(chief));
+    expect(all(run("junior"))).toBeLessThan(all(chief)); expect(all(run("junior", 1))).toBeLessThan(all(run("junior", 4)));
   });
 
   it("prime spots leave the desk once you have twenty places", () => {

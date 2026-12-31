@@ -41,7 +41,7 @@ import { EXEC_INFO, EXEC_ROLES } from "./execs";
 import { comingUp } from "./marketNews";
 import { LISTED_SECTORS, yourShares, type ListedCo } from "./exchange";
 import { INSOLVENCY_WEEKS } from "./finance";
-import { MAX_OPEN_PROPOSALS, growthWeeklyCost } from "./growth";
+import { MAX_OPEN_PROPOSALS, growthWeeklyCost, paceOf } from "./growth";
 import { KINDS } from "./property";
 import { managerWeeklyCost } from "./managers";
 import { MONUMENTS, type LandmarkId } from "./monuments";
@@ -537,7 +537,7 @@ function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
     const had = (prev.proposals ?? []).some((p) => p.week === week - 1), judgePlan = (pay: number | null | undefined): Mark => (pay == null ? 3 : pay <= 78 ? 5 : pay <= 156 ? 4 : 3);
     const full = (s.proposals ?? []).length >= MAX_OPEN_PROPOSALS;
     out.push({
-      id: go.id, name: go.name, role: "growth", title: "Growth", cost: growthWeeklyCost(s, go.tier), brought: best && best.estWeeklyProfit > 0 ? best.estWeeklyProfit : null, broughtLabel: "plan, a week",
+      id: go.id, name: go.name, role: "growth", title: "Growth", cost: growthWeeklyCost(s, go.tier, paceOf(go)), brought: best && best.estWeeklyProfit > 0 ? best.estWeeklyProfit : null, broughtLabel: "plan, a week",
       mark: best ? judgePlan(best.estPaybackWeeks) : 3, before: go.hiredWeek < week ? (had ? judgePlan(prev.proposals.find((p) => p.week === week - 1)!.estPaybackWeeks) : 3) : null,
       line: best ? `New plan: ${best.title ?? "a new place"}${best.estPaybackWeeks ? `, earns itself back in ${best.estPaybackWeeks > 104 ? `${Math.round(best.estPaybackWeeks / 52)} years` : `${best.estPaybackWeeks} weeks`}` : ""}` : full ? "Waits for your answer on the plans" : go.tooBig ? "Found nothing that fits your money, keeps looking" : "Looked around, found nothing worth your money this week",
       link: { kind: "office", dept: "growth" },
