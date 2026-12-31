@@ -29,7 +29,7 @@ export function SmallCard() {
   return (
     <Section title="Small things" note={on ? `up to ${usdShort(on)}` : "you answer all of it"} i={1}>
       <div className="wr-card sm-card">
-        <p>{on ? "Your people answer these without you. What is dearer, or bad for you, still comes here." : `Lawyers, shop bosses and drillers can answer small questions for you.${waiting ? ` ${plural(waiting, "thing")} on your desk now would be done.` : ""}`}</p>
+        <p>{on ? "Your people answer these without you. What is dearer, or bad for you, still comes here." : `Lawyers, directors and drillers can answer small questions for you.${waiting ? ` ${plural(waiting, "thing")} on your desk now would be done.` : ""}`}</p>
         <div className="sm-limits" role="group" aria-label="What is small">
           <button className={on ? "" : "on"} aria-pressed={!on} onClick={() => set(0)}>Ask me</button>
           {limits.map((x) => <button key={x} className={on === x ? "on" : ""} aria-pressed={on === x} onClick={() => set(x)}>{usdShort(x)}</button>)}

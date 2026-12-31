@@ -1,3 +1,4 @@
+import { lately } from "./scale";
 import { HAULED, feel, oilyX, powerBill } from "./links";
 import { OWN_PRICE } from "./industrydata";
 import { SHORT_BITE, shelfPart, shelfShort } from "./ownwork";
@@ -12,7 +13,7 @@ import { gapOf } from "./economy";
 import { energyGuests } from "./energydata";
 import { groupMoney, raiseCash } from "./groupCash";
 import { payTaxNow } from "./finance";
-import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, stillYoung, type Boss, type MakeEntity } from "./sisters";
+import { FIND_WEEKS, grown, bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, stillYoung, type Boss, type MakeEntity } from "./sisters";
 import { EXTRAS, labelEffect, labelWorksDone, labelOf, runLabels, type Formula, type StoreLabel } from "./labels";
 import { HAUL, allStores, applyRegions, fullChains, newOut, openRegions, outCost, outGain, outSales, pricesOf, regionOf, runRegions, startOut, wiseOut, type Depot, type StoreRegion, type RegionDecision } from "./regions";
 import { PLANS, USUAL_RIVAL, applyChainLife, modsOf, planOf, rivalGoal, rivalTakes, runChainLife, servicesDo, type ChainLifeDecision, type ChainMod, type Rival, type SceneKind, type ServiceId, type StorePlan, type StoreScene } from "./chainlife";
@@ -208,8 +209,8 @@ export function storesBlocked(s: GameState, coValue: Cents): string | null {
   if (s.storeGroup) return "You already run a store company.";
   return coValue < STORES_MIN_VALUE ? `Your company needs to be worth ${fmtM(STORES_MIN_VALUE)} (now ${fmtM(coValue)}).` : null;
 }
-const bossPay = (skill: number) => 6_000 + 26_000 * skill * skill;
-export const storeBosses = (s: GameState): Boss[] => bossChoices(s, "stores", bossPay, s.storeGroup?.boss ? [s.storeGroup.boss.id] : []);
+export const storesPay = (s: GameState) => (k: number): number => (8_000 + 32_000 * k * k) * grown(lately(s.entities[s.storeGroup?.companyId ?? ""]).sales, 3e6);
+export const storeBosses = (s: GameState): Boss[] => bossChoices(s, "stores", storesPay(s), s.storeGroup?.boss ? [s.storeGroup.boss.id] : []);
 
 const logo = { icon: "🛍️", color: "#b5543c" };
 export function applyStores(s: GameState, d: StoreDecision, coValue: Cents, make: MakeEntity, say: Say): string | null {
@@ -238,8 +239,8 @@ export function applyStores(s: GameState, d: StoreDecision, coValue: Cents, make
   if (d.type === "hireStoreBoss") {
     const b = storeBosses(s).find((x) => x.id === d.bossId);
     if (!b) return "This candidate took another job.";
-    if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
-    expense(e, "fees", b.salaryWeek * 4);
+    if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
+    expense(e, "fees", b.salaryWeek * FIND_WEEKS);
     G.boss = { ...b, since: s.week };
     say(`🤝 ${b.name} now runs ${e.name}.`, "good");
     return null;

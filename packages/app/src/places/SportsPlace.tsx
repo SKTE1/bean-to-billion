@@ -42,7 +42,7 @@ export function SportsPlace({ at }: { at?: At }) {
   const books = clubBooks(game, list), week = Math.round(books.left / 52), go = (c: Club) => open({ kind: "club", clubId: c.id }), titles = list.reduce((a, c) => a + c.titles.length, 0);
   const wait = game.sportGroup?.helps ? 0 : list.filter((c) => wantsSeats(game, c)).length, alone = list.find((c) => !c.chair), over = list.find((c) => { const w = wageRoom(game, c); return w.fine > w.cap * 0.02; }), worst = [...list].sort((a, b) => clubResult(game, a) - clubResult(game, b))[0], loss = worst && clubResult(game, worst) < 0 ? worst : undefined;
   const alerts: (Alert | false)[] = [
-    !!alone && { icon: "suit", tone: "blue", title: `${alone.name} has no chair`, sub: "You buy the players yourself", go: () => go(alone) },
+    !!alone && { icon: "suit", tone: "blue", title: `${alone.name} has no Club Director`, sub: "You buy the players yourself", go: () => go(alone) },
     !!over && { icon: "wallet", tone: "neg", title: `${over.name} pays a fine`, sub: "Wages are above what the league allows", go: () => go(over) },
     !!loss && loss !== over && { icon: "trend_down", tone: "neg", title: `${loss.name} costs ${usdShort(-clubResult(game, loss))} a week`, sub: whyLoss(game, loss), go: () => go(loss) },
   ];
@@ -94,7 +94,7 @@ function AimCard({ list }: { list: Club[] }) {
     <div className="card"><Head icon="target" tone="gold" end={<small className="muted">{plural(list.length, "club")}</small>}>What to go for</Head>
       <Picks<Aim> value={value} onPick={(budget) => act({ type: "setSports", budget })} options={AIMS.map(([id, label, icon], i) => { const d = then[i]!.week - now.week, is = value === id || Math.abs(d) < 100_000_00; return {
         id, label, icon, tone: id === "low" ? "green" : id === "big" ? "gold" : id === "fair" ? "teal" : "blue", sub: <span className="sp-aims"><i className={is ? "muted" : goodBad(d)}>{is ? "as now" : signed(d)}</i><i><Icon name="trophy" size={13} />{then[i]!.first}</i></span> }; })} />
-      <p className="tiny muted">Profit a week against now, and how many clubs usually end first. The chairs change their teams little by little: it takes about two years.{value === null ? " Now it is not the same at every club." : ""}</p>
+      <p className="tiny muted">Profit a week against now, and how many clubs usually end first. The Club Directors change their teams little by little: it takes about two years.{value === null ? " Now it is not the same at every club." : ""}</p>
     </div>
   );
 }
@@ -102,7 +102,7 @@ function AimCard({ list }: { list: Club[] }) {
 /** One switch for all clubs: may the chairs build with money of the group? */
 export function GroupHelps({ wait = 0 }: { /** Full stadiums that wait for money. */ wait?: number }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), on = !!game.sportGroup?.helps;
-  return <div className="card lines"><Setting icon="crane" title="The group helps to build" sub={on ? `At all your clubs, up to ${usdShort(groupHelp(game))} a building now` : `${wait ? `${plural(wait, "full stadium")} could be bigger, but a club only` : "Now a club only"} builds from its own profit. With this on, the chairs of all your clubs use money of the group`}><Toggle on={on} onChange={(helps) => act({ type: "setSports", helps })} /></Setting></div>;
+  return <div className="card lines"><Setting icon="crane" title="The group helps to build" sub={on ? `At all your clubs, up to ${usdShort(groupHelp(game))} a building now` : `${wait ? `${plural(wait, "full stadium")} could be bigger, but a club only` : "Now a club only"} builds from its own profit. With this on, the Club Directors of all your clubs use money of the group`}><Toggle on={on} onChange={(helps) => act({ type: "setSports", helps })} /></Setting></div>;
 }
 
 export const Form = ({ c }: { c: Club }) => <span className="sp-form">{((c.season ?? c.past)?.last ?? []).slice(-5).map((m, i) => { const r = m.us > m.them || m.pens ? "W" : m.us < m.them || m.pens === false ? "L" : "D"; return <i key={i} className={r}>{r}</i>; })}</span>;
@@ -134,7 +134,7 @@ function ToTakeOver({ at }: { at?: At }) {
       {rest.length > 0 && <><h3>Only for a higher price</h3><div className="card lines">{rest.map(row)}</div></>}
       {shut.length > 0 && <><h3>In a country where you have a club</h3><div className="card lines">{shut.map(row)}</div><p className="tiny muted">Nobody may own two clubs that can play each other.</p></>}
       {!list.length && <Empty icon="trophy" title="No clubs here" />}
-      <p className="tiny muted">What they earn a week is after tax, after two seasons with a good chair.</p>
+      <p className="tiny muted">What they earn a week is after tax, after two seasons with a good Club Director.</p>
     </section>
   );
 }
@@ -176,7 +176,7 @@ export function Offer({ c }: { c: Club }) {
             <div className="fact"><small>In good hands</small><b className={goodBad(f.later)}>{usdShort(f.later)}</b><small>a week</small></div>
             <div className="fact"><small>Then worth</small><b className={goodBad(f.worthLater - ask)}>{usdShort(f.worthLater)}</b><small>to a buyer</small></div>
           </div>
-          <p className="tiny muted">{yearsBack(years(f.total + f.fix, f.later)).replace(/^b/, "B").replace(/^n/, "N")} from the weekly profit alone. In good hands: a good chair, an academy ({usdShort(f.fix)}) and two seasons of patience{(L.div ?? 1) > 1 ? ", still in the same division" : ""}. Results are never certain.</p></div>
+          <p className="tiny muted">{yearsBack(years(f.total + f.fix, f.later)).replace(/^b/, "B").replace(/^n/, "N")} from the weekly profit alone. In good hands: a good Club Director, an academy ({usdShort(f.fix)}) and two seasons of patience{(L.div ?? 1) > 1 ? ", still in the same division" : ""}. Results are never certain.</p></div>
         <WayUp c={c} />
         <div className="card"><Head icon="team" tone="blue">The club</Head>
           <Bar label="Team" value={(st - 45) / 40} word={teamRating(game, c)} tone={st > 66 ? "pos" : st > 58 ? "" : "neg"} /><Bar label="Fans" value={c.fans} word={pct(c.fans)} tone={tone} /><Bar label="Seats taken" value={y.full} word={pct(y.full)} tone={y.full > 0.9 ? "pos" : y.full > 0.7 ? "warn-text" : "neg"} />

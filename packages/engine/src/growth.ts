@@ -1,3 +1,5 @@
+import { groupSales } from "./scale";
+import { grown } from "./sisters";
 import { known } from "./people";
 import { WORLD, personName } from "./data/names";
 import { contestedBy } from "./contest";
@@ -43,9 +45,9 @@ export interface GrowthTierDef {
 }
 
 export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
-  junior: { label: "Junior scout", wageMult: 2.5, odds: [0.68, 0.21, 0.08, 0.03], patience: 5, error: 0.15, miss: 0.3, slack: 3, scope: "all", pitch: "Cheap. Many quiet weeks, sometimes a few ideas at once, and about one in three is badly off. Double-check the numbers." },
-  senior: { label: "Senior expansion manager", wageMult: 5, odds: [0.54, 0.27, 0.13, 0.06], patience: 4, error: 0.08, miss: 0.12, slack: 1.6, scope: "all", pitch: "Looks at every company and city. One week nothing, another week two plans. Usually right; now and then a dud." },
-  partner: { label: "Chief Growth Officer", wageMult: 9, odds: [0.42, 0.29, 0.18, 0.11], patience: 3, error: 0.03, miss: 0.04, slack: 1.2, scope: "all", pitch: "Finds the most across the whole group: a quiet week, then one plan, then maybe three. Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
+  junior: { label: "Junior scout", wageMult: 3, odds: [0.68, 0.21, 0.08, 0.03], patience: 5, error: 0.15, miss: 0.3, slack: 3, scope: "all", pitch: "Cheap. Many quiet weeks, sometimes a few ideas at once, and about one in three is badly off. Double-check the numbers." },
+  senior: { label: "Senior expansion manager", wageMult: 8, odds: [0.54, 0.27, 0.13, 0.06], patience: 4, error: 0.08, miss: 0.12, slack: 1.6, scope: "all", pitch: "Looks at every company and city. One week nothing, another week two plans. Usually right; now and then a dud." },
+  partner: { label: "Chief Growth Officer", wageMult: 16, odds: [0.42, 0.29, 0.18, 0.11], patience: 3, error: 0.03, miss: 0.04, slack: 1.2, scope: "all", pitch: "Finds the most across the whole group: a quiet week, then one plan, then maybe three. Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
 };
 
 /** With this many plans on the table the advisor waits for you. */
@@ -55,16 +57,19 @@ export const plansAMonth = (t: GrowthTier) => Math.round(GROWTH_TIERS[t].odds.re
 
 export const growthHqCity = (s: GameState): CityId => s.hqCity ?? s.startCity;
 
+/** Weeks of pay it takes to find one. */
+export const GROWTH_FIND = 8;
+/** Someone who looks around for a bigger group asks for more. */
 export function growthWeeklyCost(state: GameState, tier: GrowthTier): Cents {
   const city = CITIES[growthHqCity(state)];
-  return mulRate(cents(city.baristaWageHourly * 40 * GROWTH_TIERS[tier].wageMult), 1 + city.employerPayrollTax);
+  return mulRate(cents(city.baristaWageHourly * 40 * GROWTH_TIERS[tier].wageMult * grown(groupSales(state), 2e6)), 1 + city.employerPayrollTax);
 }
 
-/** Hire (or change) the Growth Officer: a signing fee of two weeks' salary, paid now. */
+/** Hire (or change) the Growth Officer: eight weeks' salary for the search, paid now. */
 export function hireGrowthOfficer(state: GameState, company: Entity, tier: GrowthTier): string | null {
   if (state.growthOfficer?.tier === tier) return "You already have that advisor.";
-  const fee = growthWeeklyCost(state, tier) * 2;
-  if (company.ledger.cash < fee) return "Not enough cash for the signing fee (two weeks' salary).";
+  const fee = growthWeeklyCost(state, tier) * GROWTH_FIND;
+  if (company.ledger.cash < fee) return "Not enough cash for the search (eight weeks' salary).";
   expense(company, "wages", fee);
   const rng = Rng.fromSeed(state.seed, `growth:${state.week}:${tier}`);
   state.growthOfficer = { id: `go${state.nextId++}`, name: personName(rng, growthHqCity(state), known(state), WORLD), tier, hiredWeek: state.week, nextProposalWeek: state.week + 1, quiet: GROWTH_TIERS[tier].patience };
@@ -295,7 +300,7 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents, /** Only what
     const f = chainForecast(state, c), upfront = f.total + f.fix;
     out.push({ kind: "chain", key: c.id, trueWeekly: f.later, upfront, scale: Math.max(Math.abs(f.later), Math.round(upfront * 0.0006)),
       p: { kind: "chain", listingId: "", chainId: c.id, city: c.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: storesCo.id,
-        title: `Take over ${c.name}`, estVisitsPerDay: 0, note: `${CHAIN_KINDS[c.kind].label}: ${c.stores} stores, and the owner wants to sell; earns this once the stores are fresh and a good boss runs them` } });
+        title: `Take over ${c.name}`, estVisitsPerDay: 0, note: `${CHAIN_KINDS[c.kind].label}: ${c.stores} stores, and the owner wants to sell; earns this once the stores are fresh and a good Retail Director runs them` } });
   }
   // Hotels on land, if you run a hotel company.
   const hotelsCo = hotelCo(state);
@@ -418,8 +423,8 @@ function sectorIdeas(state: GameState): Omit<Proposal, "id" | "week" | "confiden
     ["dining", !state.dining && !diningBlocked(state, v), "Start a restaurant group", "Your cafés have proven the brand; a restaurant group can use bigger units in the same streets.", START_NEED.dining],
     ["property", !state.property && !propertyBlocked(state, v), "Start a property company", "Own the buildings your cafés rent, and earn rent from offices and flats.", START_NEED.property],
     ["hotels", !state.hotelGroup && !hotelsBlocked(state, v), "Start a hotel group", "Build hotels on land in tourist and business districts.", START_NEED.hotels],
-    ["stores", !state.storeGroup && !storesBlocked(state, v), "Take over chains of stores", "Whole chains of supermarkets, beauty or home stores, with a boss who runs them.", START_NEED.stores],
-    ["sports", !state.sportGroup && !sportsBlocked(state, v), "Take over a sports club", "Full stands, a title now and then, and a name the whole city knows. A chair runs it day to day.", START_NEED.sports],
+    ["stores", !state.storeGroup && !storesBlocked(state, v), "Take over chains of stores", "Whole chains of supermarkets, beauty or home stores, with a Retail Director who runs them.", START_NEED.stores],
+    ["sports", !state.sportGroup && !sportsBlocked(state, v), "Take over a sports club", "Full stands, a title now and then, and a name the whole city knows. A Club Director runs it day to day.", START_NEED.sports],
     ["air", !state.air && !airBlocked(state, v), "Start an airline", "Draw routes between your cities, and one day buy the airport too. It costs a fortune and can go wrong, but the whole world sees your name.", START_NEED.air],
     ["energy", !state.energy && !energyBlocked(state, v), "Start an energy company", "Drill for oil, which is a gamble, or build wind and sun, which is not. Your AI chips and your planes can run on it.", START_NEED.energy],
     ["industry", !state.industry && !industryBlocked(state, v) && [state.ai, state.air, state.storeGroup, state.hotelGroup].filter(Boolean).length > 1, "Build your own factories", "Your companies buy chips, planes, steel and soap from others. What you make yourself costs less and is there sooner, but everything hangs together then.", START_NEED.industry],

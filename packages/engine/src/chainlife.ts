@@ -328,7 +328,7 @@ export type ChainLifeDecision = { type: "answerStores"; pick: number } | { type:
 export function applyChainLife(s: GameState, e: Entity, d: ChainLifeDecision, say: Say): string | null {
   const G = s.storeGroup!;
   if (d.type === "answerStores") return answerStores(s, e, d.pick, say);
-  if (d.type === "setStorePlan") { if (!PLANS[d.plan]) return "Choose a plan."; if (!G.boss) return "Hire a boss first."; G.plan = d.plan; say(`🧭 ${G.boss.name} goes for "${PLANS[d.plan].label.toLowerCase()}".`, "neutral"); return null; }
+  if (d.type === "setStorePlan") { if (!PLANS[d.plan]) return "Choose a plan."; if (!G.boss) return "Hire a Retail Director first."; G.plan = d.plan; say(`🧭 ${G.boss.name} goes for "${PLANS[d.plan].label.toLowerCase()}".`, "neutral"); return null; }
   const c = s.chains?.[d.chainId];
   if (!c || c.since === undefined || c.label) return "That chain is not yours to steer.";
   if (d.type === "dropService") { if (!c.services?.includes(d.service)) return "Your stores don't do that."; c.services = c.services.filter((x) => x !== d.service); return null; }

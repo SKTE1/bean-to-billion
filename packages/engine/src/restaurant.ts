@@ -689,7 +689,7 @@ function gmKeepsChef(s: GameState, r: Restaurant, say: Say): void {
     if (c) {
       r.chef = c;
       delete r.chefLeftSkill;
-      say(`👩‍🍳 ${m.name}, manager of ${r.name}, hired ${c.name} (skill ${Math.round(c.skill * 100)}) as head chef${left !== undefined ? `, replacing a chef of skill ${Math.round(left * 100)}` : ""}.`, "good");
+      say(`👩‍🍳 ${m.name}, Restaurant Manager of ${r.name}, hired ${c.name} (skill ${Math.round(c.skill * 100)}) as head chef${left !== undefined ? `, replacing a chef of skill ${Math.round(left * 100)}` : ""}.`, "good");
     }
     return;
   }
@@ -732,7 +732,7 @@ function chefMayLeave(s: GameState, r: Restaurant, say: Say): void {
   const c = r.chef;
   r.chefLeftSkill = c.skill;
   r.chef = null;
-  const who = r.gm ? `${r.gm.name} (manager) is looking for a replacement at least as good.` : s.executives?.chro ? `${s.executives.chro.name} (CHRO) is looking for a replacement.` : "Hire a new head chef on the restaurant's page.";
+  const who = r.gm ? `${r.gm.name} (Restaurant Manager) is looking for a replacement at least as good.` : s.executives?.chro ? `${s.executives.chro.name} (CHRO) is looking for a replacement.` : "Hire a new head chef on the restaurant's page.";
   say(`👋 ${c.name}, head chef at ${r.name}, ${c.fame > 0 ? "was poached by a rival" : "left to open their own place"}. ${who}`, r.gm || s.executives?.chro ? "neutral" : "bad");
 }
 

@@ -1,4 +1,4 @@
-import { weekToDate } from "@b2b/engine";
+import { FIND_WEEKS, weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import {
   ACADEMY_WEEKS, CHAIR_STYLES, CITIES, CLUB_BUDGETS, CLUB_TICKETS, FEWER_HURT, GROUND_WEEKS, LINES, MAX_ACADEMY, MAX_GROUND, MAX_SQUAD, SEAT_WEEKS, SHAPES, SPORTS, STAR, addsNow, backWeeks, biggest, budgetAhead, buildCost, chairChoices, chairRuns, clubBooks, clubResult, clubTicket, clubWorth, clubYear, fansGoal, firstTeam, groupMoney, isHurt, leagueOf, mayReturn, nextSeats, playersForSale, rating, reachOf, seasonWeek, seat, seatsPlan, sellPrice, settling, sideOf, signBlocked, teamRating, wageRoom, yourTie,
@@ -26,7 +26,7 @@ export function ClubPlace({ clubId, ground }: { clubId: string; ground?: boolean
     <PlaceFrame title={c.name} subtitle={`${SPORTS[c.sport].label} in ${CITIES[c.city].name}`} icon={BALL[c.sport]} onBack={back}>
       <Glance tone="blue" items={[tie && tie.in && tie.best > 1 ? { label: "Play-offs", value: `${tie.tie.won[me]}–${tie.tie.won[1 - me]}`, sub: tie.name } : { label: on ? "Now" : "Last season", value: nth(on ? at.place : c.past?.place ?? at.place), sub: reach || at.name }, { label: "Fans", value: pct(c.fans), tone, sub: word }, { label: "Profit a week", value: usdShort(w), tone: goodBad(w), sub: real ? "past year" : "over a year" }]} />
       <Scoreboard c={c} />
-      <Tabs value={tab} onPick={setTab} options={[["team", "Team", `rated ${teamRating(game, c)}`], ["table", "Matches", c.season?.playOffs ? "play-offs" : nth(at.place)], ["ground", "Stadium", c.works ? "building" : c.seats.toLocaleString("en-US")], ["club", "Club", c.chair ? "a chair" : "just you"]]} />
+      <Tabs value={tab} onPick={setTab} options={[["team", "Team", `rated ${teamRating(game, c)}`], ["table", "Matches", c.season?.playOffs ? "play-offs" : nth(at.place)], ["ground", "Stadium", c.works ? "building" : c.seats.toLocaleString("en-US")], ["club", "Club", c.chair ? "Director" : "just you"]]} />
       {tab === "club" && <ClubTab c={c} />}
       {tab === "ground" && <GroundTab c={c} />}
       {tab === "team" && <TeamTab c={c} toChair={() => setTab("club")} />}
@@ -102,7 +102,7 @@ type Aim = ClubBudget | "auto";
 /** Who picks the players: you, or the chair. A chair who does it gets one thing to aim for from you. */
 function RunsCard({ c, toChair }: { c: Club; toChair: () => void }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), b = c.chair, first = b?.name.split(" ")[0], on = chairRuns(c), aim: Aim = c.myBudget ? c.budget : "auto", x = budgetAhead(game, c, c.budget), L = LINES[c.sport];
-  if (!b) return <div className="card lines"><Item icon="suit" tone="blue" title="You run the team" sub="Nobody comes or goes without you. A chair can do it for you."><button className="mini" onClick={toChair}>Choose</button></Item></div>;
+  if (!b) return <div className="card lines"><Item icon="suit" tone="blue" title="You run the team" sub="Nobody comes or goes without you. A Club Director can do it for you."><button className="mini" onClick={toChair}>Choose</button></Item></div>;
   return (
     <div className="card"><div className="line"><Portrait name={b.name} role="suit" size={44} /><span className="grow"><b>{on ? `${first} runs the team` : `Let ${first} run the team`}</b><small className="muted">{on ? "Buys and sells by position, wages and quality" : "Now you do: nobody comes or goes without you"}</small></span><Toggle on={on} onChange={(runs) => act({ type: "setClub", clubId: c.id, runs })} /></div>
       {on && <>
@@ -134,15 +134,15 @@ const STYLE_ICON = { winner: "trophy", builder: "crane", saver: "coins" } as con
 function ChairCard({ c }: { c: Club }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [look, setLook] = useState(false), b = c.chair, style = (x: Chair) => <span className="sp-style"><Icon name={STYLE_ICON[x.style]} size={15} />{CHAIR_STYLES[x.style].label}</span>;
   return (
-    <div className="card"><Head icon="suit" tone="blue">{b ? "Your chair" : "Choose a chair"}</Head>
+    <div className="card"><Head icon="suit" tone="blue">{b ? "Your Club Director" : "Choose a Club Director"}</Head>
       {b && <><div className="pg-person"><Portrait name={b.name} role="suit" size={46} /><span className="grow"><b>{b.name}</b>{style(b)}<small className="muted">{usdShort(b.salaryWeek)} a week</small></span><Ring value={b.skill * 100} size={38} /></div>
         <p className="small muted">{CHAIR_STYLES[b.style].text}</p></>}
-      {!b && <p className="small muted">The chair runs the club: players, tickets and the stadium. Pick one who thinks like you.</p>}
+      {!b && <p className="small muted">The Club Director runs the club: players, tickets and the stadium. Pick one who thinks like you.</p>}
       {b && <><Setting icon="team" title="Runs the team" sub={c.runs ? "Buys and sells the players" : "You pick every player"}><Toggle on={!!c.runs} onChange={(runs) => act({ type: "setClub", clubId: c.id, runs })} /></Setting>
         <Setting icon="crane" title="May build" sub={c.purse ? (game.sportGroup?.helps ? "Stadium, training and academy, with money of the group" : "Stadium, training and academy, from what the club earned") : "You decide on every building"}><Toggle on={c.purse} onChange={(on) => act({ type: "setClub", clubId: c.id, purse: on })} /></Setting></>}
       {b && <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><SureButton yes={`Yes, pay ${usdShort(b.salaryWeek * 8)}`} onYes={() => act({ type: "fireChair", clubId: c.id })}>Let go</SureButton></div>}
-      {(!b || look) && chairChoices(game, c).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{style(x)}<small className="muted">{CHAIR_STYLES[x.style].text}</small></span><Ring value={x.skill * 100} size={38} />
-        <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireChair", clubId: c.id, bossId: x.id }); }}>Hire for {usdShort(x.salaryWeek)} a week</button></div></div>)}
+      {(!b || look) && chairChoices(game, c).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{style(x)}<small className="muted">{CHAIR_STYLES[x.style].text}</small><small className="muted">{usdShort(x.salaryWeek * FIND_WEEKS)} to find one · {usdShort(x.salaryWeek)} a week</small></span><Ring value={x.skill * 100} size={38} />
+        <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireChair", clubId: c.id, bossId: x.id }); }}>Hire</button></div></div>)}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import {
+import { JOBS,
   CITIES, CITY_WORKS, INDUSTRY_MIN_VALUE, MOST_ORDERS, PRODUCTS, PRODUCT_IDS, bidsFor, countOnIt, factoriesOf, factoryIn, factoryName, factoryPlan, factorySpeed, factoryWorth, groupMoney, haltText, industryBlocked, industryBosses, industryCo, industryMoment, onSale, orderFits, orderLate, ownNeed, priceWord, storeRoom, valuation, waitsFor,
   type Cents, type CityId, type Factory, type Fit, type GameState, type IndustryState, type Offer, type Order, type ProductId,
 } from "@b2b/engine";
@@ -59,7 +59,7 @@ function Make({ a, pick, setPick, toBoss }: { a: IndustryState; pick: ProductId;
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), open = useApp((s) => s.open), q = industryMoment(game), waits = [...new Map(a.dues.filter((d) => waitsFor(game, d.id)).map((d) => [d.id, d])).values()], short = a.orders.filter((o) => orderLate(game, o) > 0);
   const alerts: (Alert | false)[] = [
     ...a.factories.filter((f) => haltText(game, f)).map((f): Alert => ({ icon: "warning", tone: "neg", title: `${factoryName(f)} stands still`, sub: haltText(game, f)!, go: () => open({ kind: "factory", city: f.city }) })),
-    a.factories.length > 1 && !a.boss && { icon: "suit", tone: "blue", title: "Nobody runs your factories", sub: "A boss gets a little more out of every one", go: toBoss },
+    a.factories.length > 1 && !a.boss && { icon: "suit", tone: "blue", title: "Nobody runs your factories", sub: "A Head of Manufacturing gets a little more out of every one", go: toBoss },
     ...waits.slice(0, 2).map((d): Alert => ({ icon: PRODUCT_LOOK[d.product].icon, tone: "neg", title: `${d.name} waits`, sub: `No ${low(PRODUCTS[d.product].name)} left for it`, go: () => open(siteLink(game, d.id)) })),
     short.length > 0 && { icon: "clock", tone: "gold", title: `${short[0]!.who} will get it too late`, sub: `About ${plural(Math.min(99, orderLate(game, short[0]!)), "week")} late, as things go now`, go: () => open({ kind: "industry", tab: "orders" }) },
   ];
@@ -157,7 +157,7 @@ function Company({ a }: { a: IndustryState }) {
     <section className="stack">
       {past.length > 8 && <div className="card"><Head icon="chart" tone="gold">What they earn a week</Head><LineChart height={120} series={[{ name: "Profit a week", color: "var(--gold)", points: past.map((w) => [w.week - game.week, w.profit / 100] as const) }]} format={(v) => usdShort(v * 100)} label={(x) => (x >= -1 ? "last week" : `${-x} weeks ago`)} from={0} /></div>}
       <div className="card"><Head icon="receipt" tone="muted">In numbers</Head><Facts rows={rows} /></div>
-      <BossCard boss={a.boss} role="Runs your factories" does={["A little more from every factory", "Answers when something comes up and you don't", "Can take the orders that are easy"]} choices={industryBosses(game)} onHire={(bossId) => act({ type: "hireIndustryBoss", bossId })} onFire={() => act({ type: "fireIndustryBoss" })} />
+      <BossCard boss={a.boss} job={JOBS.industry} does={["A little more from every factory", "Answers when something comes up and you don't", "Can take the orders that are easy"]} choices={industryBosses(game)} onHire={(bossId) => act({ type: "hireIndustryBoss", bossId })} onFire={() => act({ type: "fireIndustryBoss" })} />
       {a.boss && <div className="card lines"><Setting icon="box" title="Let them take easy orders" sub="Only what fits, and never from a rival"><Toggle on={!!a.auto} onChange={(auto) => act({ type: "setIndustry", auto })} /></Setting></div>}
       <SaleCard kind="industry" />
     </section>

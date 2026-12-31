@@ -1,3 +1,4 @@
+import { lately } from "./scale";
 import { ecoX, feel, oilyX, powerX } from "./links";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
@@ -11,7 +12,7 @@ import { CITY_WORKS, HALT_WORD, HOUSE_USES, OWN_MOST, OWN_PRICE, PRODUCTS, PRODU
 import { bossOut, factoriesOf, factoryOut, factorySpeed, makesFull, makesNow, ownDeal, takeOwn, waitsFor, type Due, type Factory, type OwnDeal } from "./ownwork";
 import { runOrders, leaveOffer, takeOrder, type Offer, type Order } from "./industryorders";
 import { answerIndustry, runIndustryAsks, type IndustryAsk } from "./industryasks";
-import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
+import { FIND_WEEKS, grown, bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import { cutRibbon } from "./stage";
 import { storeGoods } from "./stores";
 import { CITIES } from "./data/cities";
@@ -51,7 +52,8 @@ const YEARS = 20;
 
 export const industryCo = (s: GameState): Entity | undefined => (s.industry ? s.entities[s.industry.companyId] : undefined);
 export const industryBlocked = (s: GameState, coValue: Cents): string | null => (!s.industry && coValue < INDUSTRY_MIN_VALUE ? `Your company must be worth ${fmtM(INDUSTRY_MIN_VALUE)} first.` : null);
-export const industryBosses = (s: GameState): Boss[] => bossChoices(s, "industry", (k) => 7_500 + 40_000 * k * k, s.industry?.boss ? [s.industry.boss.id] : []);
+export const industryPay = (s: GameState) => (k: number): number => (14_000 + 70_000 * k * k) * grown(lately(s.entities[s.industry?.companyId ?? ""]).sales, 20e6);
+export const industryBosses = (s: GameState): Boss[] => bossChoices(s, "industry", industryPay(s), s.industry?.boss ? [s.industry.boss.id] : []);
 export const industryStory = (s: GameState, headline: string, body: string, importance: number) => ({ headline, body, company: industryCo(s)?.name ?? "", logo: { icon: "🏭", color: "#8a5a3c" }, tag: "Industry", badge: "you" as const, section: "coffee" as const, importance, kind: "other" as const });
 export const factoryName = (f: Pick<Factory, "product" | "city">): string => `${PRODUCTS[f.product].one} in ${CITIES[f.city].name}`;
 export const factoryIn = (s: GameState, city: CityId): Factory | undefined => s.industry?.factories.find((f) => f.city === city);
@@ -182,8 +184,8 @@ export function applyIndustry(s: GameState, d: IndustryDecision, coValue: Cents,
     case "hireIndustryBoss": {
       const b = industryBosses(s).find((x) => x.id === d.bossId);
       if (!b) return "This candidate took another job.";
-      if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
-      expense(e, "fees", b.salaryWeek * 4); a.boss = { ...b, since: s.week };
+      if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
+      expense(e, "fees", b.salaryWeek * FIND_WEEKS); a.boss = { ...b, since: s.week };
       say(`🤝 ${b.name} runs ${e.name} from now on.`, "good");
       return null;
     }

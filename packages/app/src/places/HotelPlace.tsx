@@ -38,7 +38,7 @@ export function HotelsPlace() {
     return (
       <PlaceFrame title="Hotels" subtitle="Build and run hotels" icon="hotel"><SoldNote kind="hotels" />
         <StartCompany icon="hotel" tone="violet" headline="Design your own hotels, from two stars to five" why={hotelsBlocked(game, value)} need={START_NEED.hotels} suffix="Hotels"
-          promises={[["crane", "You draw it", "Stars, floors, suites, a pool or a rooftop bar"], ["bed", "Guests pay every night", "Prices follow the season; a manager can run it"], ["chart", "Land and building stay yours", "Good streets make them worth more"]]}
+          promises={[["crane", "You draw it", "Stars, floors, suites, a pool or a rooftop bar"], ["bed", "Guests pay every night", "Prices follow the season; a General Manager can run it"], ["chart", "Land and building stay yours", "Good streets make them worth more"]]}
           needs={[{ label: "Worth of your company", have: value, want: HOTELS_MIN_VALUE, show: usdShort }]}
           hint="A plot costs a few million; 100 rooms $8M to $40M, built in one to two years." onStart={(name) => act({ type: "foundHotels", name })} />
       </PlaceFrame>
@@ -52,7 +52,7 @@ export function HotelsPlace() {
   const alerts: (Alert | false)[] = [
     !!land && { icon: "land", tone: "gold", title: "Land without a hotel", sub: `${land.address}: design it now`, go: () => go(land) },
     !!loss && { icon: "trend_down", tone: "neg", title: `${loss.name} loses money`, sub: `${pct(week(loss)!.occupancy)} full last week`, go: () => go(loss) },
-    !!alone && !game.executives?.chro && { icon: "suit", tone: "blue", title: `${alone.name} has no manager`, sub: "You set prices and staff yourself", go: () => go(alone) },
+    !!alone && !game.executives?.chro && { icon: "suit", tone: "blue", title: `${alone.name} has no General Manager`, sub: "You set prices and staff yourself", go: () => go(alone) },
     bankAlert(game, "hotels", (hotelId) => open({ kind: "hotel", hotelId })),
     !!stopped && { icon: "warning", tone: "neg", title: `Works at ${stopped.name} have stopped`, sub: `The builders need ${usdShort(stopped.works!.perWeek)} a week`, go: () => go(stopped) },
     !careOf(game, "hotels").boss && jobs.length >= 3 && { icon: "hammer", tone: "green", title: `${jobs.length} upgrades pay for themselves`, sub: `Together ${usdShort(jobs.reduce((a, u) => a + u.gain, 0))} a week more. Let somebody do it`, go: () => setTab("money") },
@@ -78,7 +78,7 @@ export function HotelsPlace() {
       </section>}
       {tab === "money" && <section className="stack">
         {live.length > 0 && <CareCard of="hotels" />}
-        <CrewCard duties={{ cmo: "Sets prices and marketing", chro: "Hires the hotel managers" }} />
+        <CrewCard duties={{ cmo: "Sets prices and marketing", chro: "Hires the General Managers" }} />
       </section>}
     </PlaceFrame>
   );
@@ -182,7 +182,7 @@ export function HotelPlace({ hotelId }: { hotelId: string }) {
       {tab === "overview" && <section className="stack">
         <Alerts list={[
           !!h.works?.paused && { icon: "warning", tone: "neg", title: "The builders have stopped", sub: `They go on as soon as your companies have ${usdShort(h.works.perWeek)} a week` },
-          !h.gm && { icon: "suit", tone: "blue", title: "No manager yet", sub: h.status === "building" ? "Hire one now, to be ready on day one" : "They set staff and prices, and lift reviews", go: () => setTab("run") },
+          !h.gm && { icon: "suit", tone: "blue", title: "No General Manager yet", sub: h.status === "building" ? "Hire one now, to be ready on day one" : "They set staff and prices, and lift reviews", go: () => setTab("run") },
           h.status === "open" && lacks.length > 0 && { icon: "warning", tone: "gold", title: `Guests miss a ${FACILITIES[lacks[0]!].label.toLowerCase()}`, sub: "It pulls the reviews down", go: () => setTab("building") },
           h.status === "open" && !!h.works && { icon: "hammer", tone: "blue", title: h.works.what, sub: `Ready in ${plural(h.works.weeksLeft, "week")}${h.works.toPay ? `, ${usdShort(h.works.toPay)} still to pay` : ""}` },
           !!k && k.lostRooms > 20 && { icon: "door", tone: "gold", title: `${k.lostRooms} nights turned away`, sub: "The hotel is full: prices can go up", go: () => setTab("run") }]} />

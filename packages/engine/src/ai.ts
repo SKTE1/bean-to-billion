@@ -69,7 +69,7 @@ export interface AiState {
   chiefChips?: boolean; // the chief rents the chips and divides them; not set = yes
   lastChips?: { week: number; from: number; to: number };
   safeAsked?: number; // the last week a client wanted a safe model and there was none
-  chiefSigns?: boolean; // the chief signs contracts that cost no training
+  chiefSigns?: boolean; // the chief answers every contract: signs what costs no training, turns down the rest
   sublet?: boolean; // idle chips of your own go to other companies; not set = yes when the chief runs the chips
   researchPoints: number; // since the last model
   models: AiModel[];
@@ -226,13 +226,15 @@ export function setAi(s: GameState, p: AiPatch): string | null {
 /** So often there are new names. */
 export const NEW_NAMES_WEEKS = 6;
 /** A chief runs the lab, and asks half more than as one of the team. */
-export const CHIEF_PAY = 1.5;
+export const CHIEF_PAY = 2.5;
 /** The ideas of a chief count for this many researchers. */
 export const CHIEF_IDEAS = 2;
 /** So much better the chief and the whole team get with every model they finish. */
 export const LEARN = 0.02;
 const LAB_FULL = 60;
-const askingPay = (skill: number, star: boolean, rng: Rng): Cents => Math.round((4_000_00 + 30_000_00 * skill * skill + (star ? 25_000_00 : 0)) * rng.range(0.9, 1.1));
+/** What a researcher this good earns. */
+export const usualPay = (skill: number, star?: boolean): Cents => 4_000_00 + 30_000_00 * skill * skill + (star ? 25_000_00 : 0);
+const askingPay = (skill: number, star: boolean, rng: Rng): Cents => Math.round(usualPay(skill, star) * rng.range(0.9, 1.1));
 
 const SMALL_LAB: Cents = 20_000_000_00, TOP_LAB: Cents = 1_000_000_000_00;
 /**
@@ -350,7 +352,7 @@ function nameChief(s: GameState, a: AiState, id: string): string | null {
   if (!c) return "That researcher has taken another job.";
   const team = a.researchers.filter((x) => x !== c), old = a.scientist;
   if (old && team.length >= LAB_FULL) return "The lab is full: 60 researchers at most.";
-  a.researchers = old ? [...team, { ...old, salaryWeek: Math.round(old.salaryWeek / CHIEF_PAY) }] : team;
+  a.researchers = old ? [...team, { ...old, salaryWeek: Math.min(Math.round(old.salaryWeek / CHIEF_PAY), Math.round(usualPay(old.skill, old.star) * 1.1)) }] : team;
   a.scientist = { ...c, salaryWeek: hunted ? c.salaryWeek : Math.round(c.salaryWeek * CHIEF_PAY) };
   a.chiefs = a.chiefs?.filter((x) => x !== c);
   a.candidates = a.candidates.filter((x) => x !== c);

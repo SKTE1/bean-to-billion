@@ -558,15 +558,15 @@ function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
     const link: DigestLink = { kind: "restaurant", restaurantId: x.id }, fresh = x.openedWeek !== null && week - x.openedWeek < 10;
     const kitchen = (h: typeof k): Point[] => [...(h.quality >= 0.72 ? [[1, "the food is excellent"] as Point] : h.quality < 0.45 ? [[-1, "the food is below par"] as Point] : []), ...(h.stars >= 4.4 ? [[0.75, `guests give ${h.stars.toFixed(1)} stars`] as Point] : h.stars < 3.5 ? [[-0.75, `only ${h.stars.toFixed(1)} stars from guests`] as Point] : []), ...(h.foodCostPct > 0.38 ? [[-0.5, `${Math.round(h.foodCostPct * 100)}% of sales went into ingredients`] as Point] : [])];
     const floor = (h: typeof k, i: number): Point[] => [...moneyPoints(x.history.slice(0, x.history.length - i).slice(-6), fresh), ...(h.lostCovers > h.covers * 0.08 ? [[-0.5, `${Math.round(h.lostCovers)} guests found no table`] as Point] : []), ...(h.occupancy > 0.8 ? [[0.5, "nearly every table taken"] as Point] : [])];
-    if (x.gm) { const a = judge(floor(k, 0), "a normal week"); out.push({ id: x.gm.id ?? `gm:${x.id}`, name: x.gm.name, role: "manager", title: "Restaurant manager", where: x.name, city: x.city, cost: x.gm.salaryWeek, brought: k.profit, broughtLabel: "result", mark: a.mark, before: b && (x.gm.weeks ?? 9) > 1 ? judge(floor(b, 1), "").mark : null, line: a.line, link }); }
-    if (x.chef?.name) { const a = judge(kitchen(k), "solid cooking, no surprises"); out.push({ id: x.chef.id, name: x.chef.name, role: "chef", title: "Head chef", where: x.name, city: x.city, cost: x.chef.salaryWeek, brought: null, mark: a.mark, before: b ? judge(kitchen(b), "").mark : null, line: a.line, link }); }
+    if (x.gm) { const a = judge(floor(k, 0), "a normal week"); out.push({ id: x.gm.id ?? `gm:${x.id}`, name: x.gm.name, role: "manager", title: "Restaurant Manager", where: x.name, city: x.city, cost: x.gm.salaryWeek, brought: k.profit, broughtLabel: "result", mark: a.mark, before: b && (x.gm.weeks ?? 9) > 1 ? judge(floor(b, 1), "").mark : null, line: a.line, link }); }
+    if (x.chef?.name) { const a = judge(kitchen(k), "solid cooking, no surprises"); out.push({ id: x.chef.id, name: x.chef.name, role: "chef", title: "Head Chef", where: x.name, city: x.city, cost: x.chef.salaryWeek, brought: null, mark: a.mark, before: b ? judge(kitchen(b), "").mark : null, line: a.line, link }); }
   }
   for (const x of Object.values(s.hotels ?? {})) {
     const k = x.history.at(-1), b = x.history.at(-2);
     if (x.status !== "open" || k?.week !== week || !x.gm) continue;
     const pts = (h: typeof k, i: number): Point[] => [...moneyPoints(x.history.slice(0, x.history.length - i).slice(-6), x.openedWeek !== undefined && week - x.openedWeek < 16), ...(h.occupancy > 0.82 ? [[0.5, `${Math.round(h.occupancy * 100)}% of the rooms taken`] as Point] : h.occupancy < 0.5 ? [[-0.75, `only ${Math.round(h.occupancy * 100)}% of the rooms taken`] as Point] : [])];
     const a = judge(pts(k, 0), "a normal week");
-    out.push({ id: x.gm.id ?? `hgm:${x.id}`, name: x.gm.name, role: "manager", title: "Hotel manager", where: x.name, city: x.city, cost: x.gm.salaryWeek, brought: k.profit, broughtLabel: "result", mark: a.mark, before: b && (x.gm.weeks ?? 9) > 1 ? judge(pts(b, 1), "").mark : null, line: a.line, link: { kind: "hotel", hotelId: x.id } });
+    out.push({ id: x.gm.id ?? `hgm:${x.id}`, name: x.gm.name, role: "manager", title: "General Manager", where: x.name, city: x.city, cost: x.gm.salaryWeek, brought: k.profit, broughtLabel: "result", mark: a.mark, before: b && (x.gm.weeks ?? 9) > 1 ? judge(pts(b, 1), "").mark : null, line: a.line, link: { kind: "hotel", hotelId: x.id } });
   }
   const label = labeller(s);
   for (const x of cafes) {
@@ -574,7 +574,7 @@ function peopleOf(prev: GameState, s: GameState, r: Omit<WeekReport, "digest">, 
     if (!m) continue;
     const a = cafeJudge(x, 0, week, staffGap(x))!, old = prev.shops[x.id];
     out.push({
-      id: m.id, name: m.name, role: "manager", title: "Café manager", where: label(x), city: x.city, cost: managerWeeklyCost(x), brought: x.history.at(-1)!.profit, broughtLabel: "result",
+      id: m.id, name: m.name, role: "manager", title: "Café Manager", where: label(x), city: x.city, cost: managerWeeklyCost(x), brought: x.history.at(-1)!.profit, broughtLabel: "result",
       mark: a.mark, before: m.weeksEmployed > 1 && old?.history.at(-1)?.week === week - 1 ? cafeJudge(old, 0, week - 1, staffGap(old))!.mark : null, line: a.line, link: { kind: "shop", shopId: x.id },
     });
   }

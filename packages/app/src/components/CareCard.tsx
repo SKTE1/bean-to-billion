@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CARE_SHARES, CARE_YEARS, careBudget, careChoices, careOf, careTeam, upgradesFor, worthDoing, type CareOf } from "@b2b/engine";
+import { FIND_WEEKS, CARE_SHARES, CARE_YEARS, careBudget, careChoices, careOf, careTeam, upgradesFor, worthDoing, type CareOf } from "@b2b/engine";
 import { useApp } from "../store";
 import { Head, Item, Person, Picks, SureButton, Works, plural, usdShort } from "../places/parts";
 
@@ -13,7 +13,7 @@ export function CareCard({ of }: { of: CareOf }) {
   const cost = all.reduce((a, u) => a + u.cost, 0), gain = all.reduce((a, u) => a + u.gain, 0), money = careBudget(game, of), last = [...care.jobs].reverse().slice(0, 3);
   const go = (id: string) => open(of === "hotels" ? { kind: "hotel", hotelId: id } : { kind: "building", buildingId: id });
   const left = (id: string, what: string) => (of === "hotels" ? game.hotels?.[id]?.works?.what === what && game.hotels[id]!.works!.weeksLeft : game.buildings?.[id]?.works?.weeksLeft) || 0;
-  const people = (!b || look) && careChoices(game, of).map((x) => <Person key={x.id} name={x.name} role="suit" skill={x.skill} pay={x.salaryWeek}><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireCare", of, bossId: x.id }); }}>Hire</button></Person>);
+  const people = (!b || look) && careChoices(game, of).map((x) => <Person key={x.id} name={x.name} role="suit" skill={x.skill} pay={x.salaryWeek} sub={`${usdShort(x.salaryWeek * FIND_WEEKS)} to find one`}><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireCare", of, bossId: x.id }); }}>Hire</button></Person>);
   return (
     <div className="card"><Head icon="hammer" tone="accent" end={b ? undefined : <small className="muted">{all.length ? plural(all.length, "chance") : "all done"}</small>}>Upgrades</Head>
       {!b && <>
@@ -21,7 +21,7 @@ export function CareCard({ of }: { of: CareOf }) {
         {look ? people : <button className="btn small" onClick={() => setLook(true)}>Let somebody look after this</button>}
       </>}
       {b && <>
-        <Person name={b.name} role="suit" skill={b.skill} pay={b.salaryWeek} sub="Head of upgrades" />
+        <Person name={b.name} role="suit" skill={b.skill} pay={b.salaryWeek} sub="Head of Renovation" />
         <p className="tiny muted">Goes past all your {W.all} every month with a team for {plural(careTeam(game, of), "job")} at once. Only does what is earned back within {CARE_YEARS} years, and never borrows.</p>
         <h4 className="sp-ask">May spend, from what your {W.all} earn</h4>
         <Picks<number> value={care.share} onPick={(share) => act({ type: "setCare", of, share })} options={CARE_SHARES.map((x) => ({ id: x, label: LABEL[x]!, sub: `${usdShort(Math.round(careBudget(game, of, x).year / 52))} a week` }))} />

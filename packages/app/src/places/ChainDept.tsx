@@ -24,7 +24,7 @@ export function ChainDept() {
   return (
     <section className="stack">
       <BadTimes parts={[["coffee", "Cafés"]]} />
-      <Look tone="teal" icon="clipboard" label="Cafés that follow your standards" value={shops.length ? <>{on.length} <small>of {shops.length}</small></> : "None yet"} note={shops.length ? "A café needs a manager to follow them. Managers apply them every week." : "Set the rules now. Your cafés follow them as soon as they have a manager."}>{shops.length > 0 && <Bar v={on.length / shops.length} tone="var(--teal)" />}</Look>
+      <Look tone="teal" icon="clipboard" label="Cafés that follow your standards" value={shops.length ? <>{on.length} <small>of {shops.length}</small></> : "None yet"} note={shops.length ? "A café needs a Café Manager to follow them. They apply them every week." : "Set the rules now. Your cafés follow them as soon as they have a manager."}>{shops.length > 0 && <Bar v={on.length / shops.length} tone="var(--teal)" />}</Look>
 
       <Section title="Prices" note="against the city" i={1}>
         <div className="seg">{STRATS.map((s) => <button key={s.id} className={t.priceStrategy === s.id ? "on" : ""} aria-pressed={t.priceStrategy === s.id} onClick={() => set({ priceStrategy: s.id })}>{s.label}<small>{s.note}</small></button>)}</div>
@@ -38,7 +38,7 @@ export function ChainDept() {
       <Section title="Menu" note={`${MENU_IDS.filter((id) => t.menu[id]).length} of ${MENU_IDS.length} on the board`} i={3}>
         <div className="of-menu">{MENU_IDS.map((id) => <button key={id} role="switch" aria-checked={t.menu[id]} className={t.menu[id] ? "on" : ""} onClick={() => set({ menu: { ...t.menu, [id]: !t.menu[id] } })}><Icon name={PIC[id]} size={24} /><span>{MENU[id].label}</span><i><Icon name={t.menu[id] ? "check" : "plus"} size={12} /></i></button>)}</div>
         <div className="wr-card"><Setting name="Open each day" note="for guests"><Stepper value={t.hoursPerDay} step={1} min={6} max={18} format={(v) => `${v} hours`} onChange={(v) => set({ hoursPerDay: v })} /></Setting></div>
-        <p className="of-hint">Marketing is not a standard: each manager spends 3 to 6% of sales, or a CMO sets it per city.</p>
+        <p className="of-hint">Marketing is not a standard: each Café Manager spends 3 to 6% of sales, or a CMO sets it per city.</p>
       </Section>
 
       <Section title="Cafés" note={shops.length ? plural(shops.length, "café") : undefined} i={4}>

@@ -55,7 +55,7 @@ export const EXEC_INFO: Record<ExecRole, { title: string; short: string; icon: s
     does: "Takes care of everyone who works for you.",
     duties: [
       "Hires baristas wherever cafés are short — headhunts when nobody applies",
-      "Replaces managers who quit with someone as good, and staffs every new café with a manager",
+      "Replaces managers who quit with someone as good, and staffs every new café with a Café Manager",
       "Answers poaching offers: keeps the good ones, lets the rest go",
       "Raises pay that falls below market and steps in when morale drops",
       "Answers staff events (training, parties, unions, star hires)",

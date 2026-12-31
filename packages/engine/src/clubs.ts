@@ -15,7 +15,7 @@ import { payTaxNow } from "./finance";
 import { finishNight } from "./bigmatch";
 import { cutRibbon } from "./stage";
 import { remember } from "./trophies";
-import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
+import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, FIND_WEEKS, type Boss, type MakeEntity } from "./sisters";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
 
@@ -346,7 +346,8 @@ export function sportsBlocked(s: GameState, coValue: Cents): string | null {
 }
 const STYLE_IDS = Object.keys(CHAIR_STYLES) as ChairStyle[];
 /** Three who would like to chair this club, each with a way of their own. */
-export const chairChoices = (s: GameState, c: Club): Chair[] => bossChoices(s, `chair:${c.id}`, (k) => (2_500 + 14_000 * k * k) * Math.sqrt(yearly(c) / 1e8), c.chair ? [c.chair.id] : [], c.city).map((b, i) => ({ ...b, style: STYLE_IDS[(i + Math.floor(s.week / 6)) % 3]! }));
+export const chairPay = (c: Club) => (k: number): number => (4_000 + 22_000 * k * k) * Math.sqrt(yearly(c) / 1e8);
+export const chairChoices = (s: GameState, c: Club): Chair[] => bossChoices(s, `chair:${c.id}`, chairPay(c), c.chair ? [c.chair.id] : [], c.city).map((b, i) => ({ ...b, style: STYLE_IDS[(i + Math.floor(s.week / 6)) % 3]! }));
 
 const logo = (c?: Club) => ({ icon: "🏟️", color: c?.color ?? "#2f6f9f" });
 const story = (c: Club, headline: string, body: string, importance: number) => ({ headline, body, company: c.name, logo: logo(c), tag: SPORTS[c.sport].label, badge: "you" as const, section: "coffee" as const, importance, kind: "other" as const });
@@ -395,7 +396,7 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
   switch (d.type) {
     case "setClub":
       if (d.runs !== undefined) {
-        if (d.runs && !c.chair) return "Choose a chair first.";
+        if (d.runs && !c.chair) return "Choose a Club Director first.";
         // Who takes over starts with a free hand.
         c.runs = d.runs; if (d.runs) { delete c.myBudget; delete c.myShape; chairSets(s, c); }
       }
@@ -411,17 +412,17 @@ export function applyClubs(s: GameState, d: ClubDecision, coValue: Cents, make: 
       if (d.purse !== undefined) c.purse = !!d.purse;
       return null;
     case "fireChair":
-      if (!c.chair) return "Nobody chairs this club.";
+      if (!c.chair) return "This club has no Club Director.";
       say(`👋 ${c.chair.name} leaves ${c.name}.`, "neutral"); expense(e, "wages", c.chair.salaryWeek * 8); c.chair = null;
       return null;
     case "hireChair": {
       const b = chairChoices(s, c).find((x) => x.id === d.bossId);
       if (!b) return "This candidate took another job.";
-      if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
-      expense(e, "fees", b.salaryWeek * 4); c.chair = { ...b, since: s.week };
+      if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
+      expense(e, "fees", b.salaryWeek * FIND_WEEKS); c.chair = { ...b, since: s.week };
       // Somebody new runs the team, unless you have been picking players here yourself.
       c.runs ??= !c.squad!.some((p) => p.mine);
-      say(`🤝 ${b.name} is the new chair of ${c.name}.`, "good");
+      say(`🤝 ${b.name} is the new Club Director of ${c.name}.`, "good");
       return null;
     }
     case "buildClub": return build(s, e, c, d.what, say);

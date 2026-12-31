@@ -70,7 +70,7 @@ function DecisionCard({ companyId, d, choice, onChoose, n, total }: { companyId:
       </div>
       {d.options.map((o, i) => (
         <button key={o.label} className={`choice ${choice === i ? "on" : ""}`} onClick={() => onChoose(i)}>
-          <b>{o.label}</b><small>{o.hint}</small>{i === d.pick && <small className="you-text">{alone ? "Your manager suggests this" : "Management proposes this"}</small>}
+          <b>{o.label}</b><small>{o.hint}</small>{i === d.pick && <small className="you-text">{alone ? "Your CEO suggests this" : "Management proposes this"}</small>}
         </button>
       ))}
       {!alone && <><div className="votes">
@@ -98,7 +98,7 @@ export function MeetingSheet({ companyId }: { companyId: string }) {
   return (
     <div className="sheet-backdrop" onClick={close}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <SheetBar title={m.title} subtitle={<>{boardName(game, companyId)} · {ownPrivate(game, companyId) ? `your manager's suggestion goes ahead in ${m.weeksLeft} wk` : `votes without you in ${m.weeksLeft} wk`}</>} onClose={close} />
+        <SheetBar title={m.title} subtitle={<>{boardName(game, companyId)} · {ownPrivate(game, companyId) ? `your CEO's suggestion goes ahead in ${m.weeksLeft} wk` : `votes without you in ${m.weeksLeft} wk`}</>} onClose={close} />
         {game.startups?.[companyId] && (
           <div className="card meeting-meters">
             <div className="row between"><strong>How {game.startups[companyId]!.name} is doing</strong><span className="tiny muted">vs last quarter</span></div>

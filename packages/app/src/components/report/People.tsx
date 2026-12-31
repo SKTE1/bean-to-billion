@@ -10,7 +10,7 @@ function Person({ p, where = true }: { p: PersonWeek; where?: boolean }) {
       <Portrait name={p.name} role={p.role} size={44} />
       <span className="wr-mid">
         <span className="wr-top"><b>{p.name}</b><Beans mark={p.mark} before={p.before} /></span>
-        <small className="wr-job">{p.where && where ? `${p.title === "Café manager" ? "" : `${p.title}, `}${p.where}` : p.title}</small>
+        <small className="wr-job">{p.where && where ? `${p.title === "Café Manager" ? "" : `${p.title}, `}${p.where}` : p.title}</small>
         <small className="wr-line">{p.line}</small>
         <small className="wr-pay">Pay {brief(p.cost)}{p.brought !== null && (p.brought === 0 ? "" : <> · <b className={p.brought < 0 ? "neg" : "pos"}>{minus(/less|more sales lost|fewer/.test(p.broughtLabel ?? "") ? Math.abs(p.brought) : p.brought)}</b> {p.broughtLabel}</>)}</small>
       </span>
@@ -24,7 +24,7 @@ const TITLES = ["", "Poor", "Weak", "Fair", "Good", "Excellent"];
 /** Your top people one by one. A big team of café managers becomes a summary: the best, who needs help, and a list per city. */
 export function People({ people, i }: { people: PersonWeek[]; i: number }) {
   const [all, setAll] = useState(false), [city, setCity] = useState<CityId | null>(null), [leads, setLeads] = useState(false);
-  const cafe = people.filter((p) => p.title === "Café manager"), rest = people.filter((p) => p.title !== "Café manager");
+  const cafe = people.filter((p) => p.title === "Café Manager"), rest = people.filter((p) => p.title !== "Café Manager");
   const head = leads ? rest : rest.slice(0, 7), big = cafe.length > 5, sorted = [...cafe].sort(byMark), best = sorted[0], weak = sorted.filter((p) => p.mark <= 2).reverse();
   const cities = [...new Set(cafe.map((p) => p.city!))].map((c) => ({ c, list: sorted.filter((p) => p.city === c) })).sort((a, b) => b.list.length - a.list.length);
   const avg = (l: PersonWeek[]) => Math.round(l.reduce((a, p) => a + p.mark, 0) / l.length);
@@ -38,7 +38,7 @@ export function People({ people, i }: { people: PersonWeek[]; i: number }) {
           <div className="wr-dist" role="img" aria-label={[5, 4, 3, 2, 1].map((m) => `${cafe.filter((p) => p.mark === m).length} ${TITLES[m]}`).join(", ")}>
             {[5, 4, 3, 2, 1].map((m) => { const n = cafe.filter((p) => p.mark === m).length; return n ? <div key={m} className={`k${m}`} style={{ flexGrow: n }}><i /><b>{n}</b><small>{TITLES[m]}</small></div> : null; })}
           </div>
-          <h4 className="wr-sub">Manager of the week</h4>
+          <h4 className="wr-sub">Café Manager of the week</h4>
           <Person p={best} />
           {weak.length > 0 && <><h4 className="wr-sub">Could use your help</h4>{weak.slice(0, 2).map((p) => <Person key={p.id} p={p} />)}</>}
           <Fold open={all} onClick={() => setAll(!all)}>{all ? "Hide the list" : cities.length > 1 ? "All managers per city" : "All managers"}</Fold>

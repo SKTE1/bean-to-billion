@@ -194,7 +194,7 @@ const dealFacts = (game: GameState, d: EnterpriseDeal): [string, ReactNode, stri
   return null;
 };
 /** Work with a catch: say it before you sign. */
-const CATCH: Partial<Record<WorkKind, string>> = { exclusive: "As long as this runs, you may not start with anybody new. Clients you have may stay.", doubt: "People talk about this: 3% fewer customers as long as it runs. Your chief leaves it to you.", rescue: "Another lab let them down. They want an answer this week." };
+const CATCH: Partial<Record<WorkKind, string>> = { exclusive: "As long as this runs, you may not start with anybody new. Clients you have may stay.", doubt: "People talk about this: 3% fewer customers as long as it runs.", rescue: "Another lab let them down. They want an answer this week." };
 
 function Offer({ d }: { d: EnterpriseDeal }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), kind = kindOf(d), W = WORK[kind], why = workBlocked(game, d), b = d.build, tender = kind === "tender" && !d.again, chips = chipCount(game.ai!, Math.max(d.gpus, b?.chips ?? 0));
@@ -225,7 +225,7 @@ function Contracts() {
       {list.map((d) => { const W = WORK[kindOf(d)], b = isBuilding(d) ? d.build! : null; return <Item key={d.id} icon={W.icon} tone={W.tone} title={d.client} sub={d.status === "bid" ? `Your bid: an answer in ${plural(Math.max(1, (d.verdict ?? 0) - game.week), "week")}` : b ? <Works word={kindOf(d) === "research" ? "Looking for it" : "Building it"} weeksLeft={b.left} /> : d.pause ? `Pays again in ${plural(d.pause, "week")}` : `${W.label} · ${d.weeksLeft} weeks left`} right={usdShort(b ? d.reward ?? 0 : d.pause ? 0 : d.perWeek)} note={b ? "when ready" : d.status === "bid" ? `${pct(bidChance(game, d.price ?? "fair"))} chance` : "a week"} />; })}
       {!list.length && <p className="small muted">Companies come to you when your model is close to the top. The better and safer it is, the more they want.</p>}
       {busy > 0 && <p className="tiny muted">{busy} of your {a.researchers.length} researchers work for clients now.</p>}
-      {sc && <Setting icon="crown" title={`${sc.name.split(" ")[0]} signs contracts`} sub="With idle chips and people who can be missed. Work with a catch stays with you"><Toggle on={!!a.chiefSigns} onChange={(chiefSigns) => act({ type: "setAi", patch: { chiefSigns } })} /></Setting>}
+      {sc && <Setting icon="crown" title={`${sc.name.split(" ")[0]} handles contracts`} sub="Everyday work. What costs you customers or slows down your next model stays with you"><Toggle on={!!a.chiefSigns} onChange={(chiefSigns) => act({ type: "setAi", patch: { chiefSigns } })} /></Setting>}
     </div>
   );
 }

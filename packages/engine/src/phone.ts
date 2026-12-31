@@ -99,7 +99,7 @@ export const CALLS: Record<string, CallDef> = {
   kitchen_fire: {
     of: "hotels", icon: "fire", tone: "accent", title: "The hotel is on fire", who: "The night porter", job: "Hotel", role: "manager", quiet: 0,
     texts: ["{name}, {city}. Flames in the kitchen. The cook says it is under control, from outside.", "Smoke on two floors of {name}. Half of the guests are in the bar and think it is a show."],
-    when: (s) => { const x = topHotel(s); return x ? { ...caller(x.gm, "Hotel manager", "manager"), city: x.city, ref: x.id, name: x.name } : null; },
+    when: (s) => { const x = topHotel(s); return x ? { ...caller(x.gm, "General Manager", "manager"), city: x.city, ref: x.id, name: x.name } : null; },
     answers: (h) => [
       { label: "Everybody out, now", sub: `Two weeks closed: ${m(h, 0.33)}`, run: () => { const x = lose(h, 0.33); rate(h.s, h.c.ref, 0.05); return so("Everybody is safe", `Four hundred people in bathrobes sing in the street. It costs ${x}.`); } },
       { label: "Let the cook put it out", sub: `60% that it works. If not: ${m(h, 0.8)}`, run: () => lucky(h, 0.6, () => yes("Out, with nine pans of soup", `Only the curtains are gone: ${lose(h, 0.03)}. The soup was not very good anyway.`), () => { rate(h.s, h.c.ref, -0.3); return no("It took the roof along", `Nobody is hurt, but it costs ${lose(h, 0.8)}, and guests don't forget it.`); }) },
@@ -109,7 +109,7 @@ export const CALLS: Record<string, CallDef> = {
   storm: {
     of: "hotels", icon: "plane", tone: "blue", title: "No plane leaves tonight", who: "The front desk", job: "Hotel", role: "staff", quiet: 1,
     texts: ["Snow in {city}. Nine hundred people stand in the lobby of {name}, and one of them has a goat.", "The airport of {city} is shut. The lobby of {name} is full of wet coats and tired children."],
-    when: (s) => { const x = topHotel(s); return x ? { ...caller(x.gm, "Hotel manager", "manager"), city: x.city, ref: x.id, name: x.name } : null; },
+    when: (s) => { const x = topHotel(s); return x ? { ...caller(x.gm, "General Manager", "manager"), city: x.city, ref: x.id, name: x.name } : null; },
     answers: (h) => [
       { label: "Open the ballroom, free soup", sub: "They won't forget it", ...cost(h, 0.12), run: () => { lose(h, 0.12); rate(h.s, h.c.ref, 0.2); const x = later(h, 0.02, 11); return yes("The best night of the year", `Somebody found a piano. ${x} more a week for 11 weeks, because everybody tells it at home.`); } },
       { label: "Normal price", sub: `Every bed is sold: ${m(h, 0.07)} extra`, run: () => yes("Every bed is sold", `${win(h, 0.07)} extra, also for the bath tubs.`) },
@@ -238,7 +238,7 @@ export const CALLS: Record<string, CallDef> = {
   statue: {
     of: "sports", icon: "camera", tone: "rose", title: "Your star, at four in the morning", who: "The coach", job: "Sports", role: "manager", quiet: 0,
     texts: ["{name}. On the statue in front of the town hall, in the shirt of the club, singing. The film has four million views.", "It is {name}, and yes, that is a police horse. Everybody has seen it. My mother has seen it."],
-    when: (s) => { const c = biggest(Object.values(s.clubs ?? {}).filter((x) => x.since !== undefined && (x.squad?.length ?? 0) > 0), (x) => x.fans * x.size), p = c && biggest(c.squad!, (x) => x.lvl); return c && p ? { ...caller(c.chair, "Chair of the club", "director"), city: c.city, ref: c.id, name: p.name } : null; },
+    when: (s) => { const c = biggest(Object.values(s.clubs ?? {}).filter((x) => x.since !== undefined && (x.squad?.length ?? 0) > 0), (x) => x.fans * x.size), p = c && biggest(c.squad!, (x) => x.lvl); return c && p ? { ...caller(c.chair, "Club Director", "director"), city: c.city, ref: c.id, name: p.name } : null; },
     answers: (h) => { const c = h.s.clubs?.[h.c.ref!], fans = (x: number) => { if (c) c.fans = clamp(c.fans + x, 0.05, 1); }; return [
       { label: "On the bench, and say sorry", sub: `Fewer shirts: ${m(h, 0.32)}. Fans respect it`, run: () => { const x = lose(h, 0.32); fans(0.02); return so("A sad face on TV", `It cost ${x} of shirts. The fans think you did the right thing.`); } },
       { label: "Laugh about it", sub: "55% that the city laughs along", run: () => lucky(h, 0.55, () => { fans(0.03); return yes("The song is number one now", `${win(h, 0.4)} of shirts with the horse on it.`); }, () => { fans(-0.05); return no("The horse was called Princess", `And everybody loved her. A sponsor leaves: ${lose(h, 0.6)}.`); }) },
@@ -247,7 +247,7 @@ export const CALLS: Record<string, CallDef> = {
   wrong_key: {
     of: "group", icon: "exchange", tone: "blue", title: "Our trader pressed the wrong key", who: "The trading desk", job: "Head office", role: "cfo", quiet: 0,
     texts: ["We wanted 40 chickens for the canteen. We own 40 million, frozen, and the price is falling.", "He wanted to buy a little sugar. We now have all of it. All the sugar."],
-    when: (s) => (listedStakes(s).length || activeFunds(s).length ? caller(s.executives?.cfo, "Finance chief", "cfo") : null),
+    when: (s) => (listedStakes(s).length || activeFunds(s).length ? caller(s.executives?.cfo, "Chief Financial Officer", "cfo") : null),
     answers: (h) => [
       { label: "Sell it right away", sub: `You lose ${m(h, 0.1)}`, run: () => so("Gone within the hour", `It cost ${lose(h, 0.1)}. The canteen has soup today.`) },
       { label: "Wait until noon", sub: `50% that the price turns: + ${m(h, 0.13)} or − ${m(h, 0.34)}`, run: () => lucky(h, 0.5, () => yes("It turned at eleven", `You sold at noon with a profit of ${win(h, 0.13)}. The trader wants a raise.`), () => no("It did not turn", `At noon it was half the price: ${lose(h, 0.34)}. The trader sits outside, with a box of plants.`)) },
@@ -257,7 +257,7 @@ export const CALLS: Record<string, CallDef> = {
   mascot: {
     of: "sports", icon: "trophy", tone: "gold", title: "The mascot bit the referee", who: "The coach", job: "Sports", role: "manager", quiet: 0,
     texts: ["In the last minute. The head came off, and it turns out there has been a dentist inside all these years.", "It was a small bite, they say. The referee shows it to everybody, also to the cameras."],
-    when: (s) => { const c = topClub(s); return c ? { ...caller(c.chair, "Chair of the club", "director"), city: c.city, ref: c.id } : null; },
+    when: (s) => { const c = topClub(s); return c ? { ...caller(c.chair, "Club Director", "director"), city: c.city, ref: c.id } : null; },
     answers: (h) => [
       { label: "Pay the fine and say sorry", sub: `The league asks ${m(h, 0.3)}`, run: () => so("A sorry with flowers", `It cost ${lose(h, 0.3)}. The referee kept the flowers and threw away the card.`) },
       { label: "Make them friends again, on TV", sub: "60% that people love it", ...cost(h, 0.1), run: () => { lose(h, 0.1); return lucky(h, 0.6, () => { fansOf(h, 0.03); return yes("They dance together at half time", `${win(h, 0.35)} of toys with little teeth.`); }, () => no("It happened again", `Live. The fine is double now: ${lose(h, 0.55)}.`)); } },
@@ -287,7 +287,7 @@ export const CALLS: Record<string, CallDef> = {
   bus_wrong: {
     of: "sports", icon: "map", tone: "blue", title: "The team is in the wrong city", who: "The coach", job: "Sports", role: "manager", quiet: 1,
     texts: ["Same name, other country. It is a nice town. There is one goat, and no stadium.", "The bus driver followed his telephone. We start in five hours, and we are looking at a lake."],
-    when: (s) => { const c = topClub(s); return c ? { ...caller(c.chair, "Chair of the club", "director"), city: c.city, ref: c.id } : null; },
+    when: (s) => { const c = topClub(s); return c ? { ...caller(c.chair, "Club Director", "director"), city: c.city, ref: c.id } : null; },
     answers: (h) => [
       { label: "Two helicopters", sub: "They will be there", ...cost(h, 0.3), run: () => { lose(h, 0.3); return so("They landed on the centre spot", "The whole stadium stood up. The other team asked where your helicopters were."); } },
       { label: "Let the boys of 16 play", sub: "50% that they lose with honour, or better", run: () => lucky(h, 0.5, () => { fansOf(h, 0.05); return yes("A boy of 16 scored twice", `His mother drove the bus home. ${win(h, 0.2)} of shirts with his name.`); }, () => { fansOf(h, -0.03); return no("Nine to nothing", `They tried. The people with the dear seats want their money back: ${lose(h, 0.55)}.`); }) },
@@ -347,7 +347,7 @@ export const CALLS: Record<string, CallDef> = {
   inspector: {
     of: "hotels", icon: "star", tone: "violet", title: "One star less, says the letter", who: "The front desk", job: "Hotel", role: "staff", quiet: 0,
     texts: ["The people who give the stars were here for two nights. {name} loses one, because of a pillow.", "\"The view was good, the soup was cold, the lift told me a joke.\" They want to take a star from {name}."],
-    when: (s) => { const x = topHotel(s); return x ? { ...caller(x.gm, "Hotel manager", "manager"), city: x.city, ref: x.id, name: x.name } : null; },
+    when: (s) => { const x = topHotel(s); return x ? { ...caller(x.gm, "General Manager", "manager"), city: x.city, ref: x.id, name: x.name } : null; },
     answers: (h) => [
       { label: "Fix it all this week", sub: `Every pillow, every soup: ${m(h, 0.32)}`, run: () => { const x = lose(h, 0.32); rate(h.s, h.c.ref, 0.1); return so("The star stays", `It cost ${x}. The guests sleep better than you do.`); } },
       { label: "Ask them to come back, unseen", sub: "55% that it goes better", run: () => lucky(h, 0.55, () => { rate(h.s, h.c.ref, 0.1); return yes("The same person, another moustache", "They liked it this time. Even the joke of the lift."); }, () => { rate(h.s, h.c.ref, -0.15); return no("They came on the day of the leak", `They wrote it down in capital letters. ${later(h, -0.05, 12)} a week less for 12 weeks.`); }) },
@@ -416,7 +416,7 @@ export const CALLS: Record<string, CallDef> = {
   tax_man: {
     of: "group", icon: "receipt", tone: "blue", title: "The tax man has a question", who: "A man with a small bag", job: "Tax office", role: "director", quiet: 0,
     texts: ["\"It is about a lunch, three years ago. I have been looking at it for eleven months now.\"", "\"You wrote 'boat, for work'. I would like to see the boat. And the work.\""],
-    when: (s) => caller(s.executives?.cfo, "Finance chief", "cfo"),
+    when: (s) => caller(s.executives?.cfo, "Chief Financial Officer", "cfo"),
     answers: (h) => { const p = clamp(0.4 + counselEdge(h.s), 0.35, 0.8); return [
       { label: "Pay what he asks", sub: `${m(h, 0.1)}, and he goes home`, run: () => so("He counted it twice", `${lose(h, 0.1)}. He said thank you, and it sounded real.`) },
       { label: "Show him all the papers", sub: `${Math.round(p * 100)}% that he finds nothing`, run: () => lucky(h, p, () => yes("He found eleven dollars, for you", "You paid too much in spring. He brought them himself, in a small bag."), () => no("He found the other lunch", `And the one after that: ${lose(h, 0.26)}.`)) },

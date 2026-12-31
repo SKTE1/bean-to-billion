@@ -1,3 +1,4 @@
+import { lately } from "./scale";
 import { ownDeal, takeOwn, type OwnDeal } from "./ownwork";
 import { hard } from "./crisisdata";
 import { cents, type Cents } from "./money";
@@ -10,7 +11,7 @@ import { airportWeek, airportWorth, applyAirport, ownAirport, runAirports, type 
 import { answerAir, moodPull, runAirAsks, type AirAsk, type AirMood } from "./airasks";
 import { growAir, wishAir } from "./airplan";
 import { knownAfter, noFlyers, setParts, sulk, WAIT_PAY } from "./airless";
-import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
+import { FIND_WEEKS, grown, bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import { USUAL_OIL, oilPrice, oilYear } from "./energydata";
 import { faresX, feel, flyersX } from "./links";
 import { planeStays } from "./megadata";
@@ -229,7 +230,8 @@ export function airBlocked(s: GameState, coValue: Cents): string | null {
   if (s.air) return "You already have an airline.";
   return coValue < AIR_MIN_VALUE ? `Your company must be worth ${fmtM(AIR_MIN_VALUE)} first.` : null;
 }
-export const airBosses = (s: GameState): Boss[] => bossChoices(s, "air", (k) => 6_000 + 34_000 * k * k, s.air?.boss ? [s.air.boss.id] : []);
+export const airPay = (s: GameState) => (k: number): number => (12_000 + 60_000 * k * k) * grown(lately(s.entities[s.air?.companyId ?? ""]).sales, 15e6);
+export const airBosses = (s: GameState): Boss[] => bossChoices(s, "air", airPay(s), s.air?.boss ? [s.air.boss.id] : []);
 export const airStory = (s: GameState, headline: string, body: string, importance: number) => ({ headline, body, company: airCo(s)?.name ?? "", logo: { icon: "✈️", color: s.air ? liveryOf(s.air).a : "#1f6f8b" }, tag: "Airline", badge: "you" as const, section: "coffee" as const, importance, kind: "other" as const });
 
 function takeSlots(s: GameState, a: AirState, e: Entity, x: ReturnType<typeof slotsFor>): void {
@@ -353,8 +355,8 @@ export function applyAir(s: GameState, d: AirDecision, coValue: Cents, make: Mak
     case "hireAirBoss": {
       const b = airBosses(s).find((x) => x.id === d.bossId);
       if (!b) return "This candidate took another job.";
-      if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
-      expense(e, "fees", b.salaryWeek * 4); a.boss = { ...b, since: s.week };
+      if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
+      expense(e, "fees", b.salaryWeek * FIND_WEEKS); a.boss = { ...b, since: s.week };
       for (const r of a.routes) if (!r.mine) r.price = bossPrice(s, r);
       say(`🤝 ${b.name} runs ${e.name} from now on.`, "good");
       return null;

@@ -52,7 +52,7 @@ export function tickPoaching(state: GameState, rng: Rng, say: (t: string, tone: 
       raise: Math.round(rng.range(0.12, 0.25) * 100) / 100, weeksLeft: 2,
     };
     state.poachOffers.push(offer);
-    say(`📨 ${chain.name} offered ${m.name} (manager of ${shop.name}) a job at +${Math.round(offer.raise * 100)}% pay. Match it or lose them.`, "bad");
+    say(`📨 ${chain.name} offered ${m.name} (Café Manager of ${shop.name}) a job at +${Math.round(offer.raise * 100)}% pay. Match it or lose them.`, "bad");
   }
 }
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import {
+import { JOBS,
   CITIES, FARES, ISLE_STYLES, MEGA, MEGA_BUILDERS, MEGA_KINDS, MEGA_MIN_VALUE, PLACE, bidsFor, billOf, groupMoney, inWork, isleWeek, megaAskWhere, megaBill, megaBlocked, megaBosses, megaCo, megaDream, megaGuests, megaMoment, megaWorth, onSale, openParts, partDef, partPlan, partsLeft, projectOf, railPairs, railWeek, valuation, weeklySurplus, weeksLeft,
   type Builder, type CityId, type Fare, type GameState, type IsleStyle, type MegaKind, type MegaPart, type MegaProject,
 } from "@b2b/engine";
@@ -41,7 +41,7 @@ function Plans() {
       {why && <NeedsCard needs={[{ label: "Worth of your company", have: worth, want: MEGA_MIN_VALUE * 100, show: usdShort }]}>Ministers and banks only listen to somebody very large.</NeedsCard>}
       {kinds.map((k) => <Plan key={k} kind={k} onClick={() => open({ kind: "mega", project: k })} />)}
       {!m && <p className="small muted">You pay a tenth on the first day, and the rest week by week while they build. Every part opens and earns by itself, so you can stop after one.</p>}
-      {m && <BossCard boss={m.boss} role="Leads the works" does={["Bad surprises get smaller", "Rockets come home more often", "Answers when something comes up and you don't"]} choices={megaBosses(game)} onHire={(bossId) => act({ type: "hireMegaBoss", bossId })} onFire={() => act({ type: "fireMegaBoss" })} />}
+      {m && <BossCard boss={m.boss} job={JOBS.mega} does={["Bad surprises get smaller", "Rockets come home more often", "Answers when something comes up and you don't"]} choices={megaBosses(game)} onHire={(bossId) => act({ type: "hireMegaBoss", bossId })} onFire={() => act({ type: "fireMegaBoss" })} />}
       {m && (onSale(game, "mega") || bidsFor(game, "mega").length > 0 || started.some((k) => openParts(projectOf(game, k)).length > 0)) && <SaleCard kind="mega" />}</section>
     </PlaceFrame>
   );

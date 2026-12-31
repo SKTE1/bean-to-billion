@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { closeness, emptyQuarters, placesIn, leastGain, HURDLE_WEEKS, ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState } from "../src";
+import { GROWTH_FIND, closeness, emptyQuarters, placesIn, leastGain, HURDLE_WEEKS, ACCOUNTS, GOALS, GROWTH_TIERS, MANY_PLACES, applyInstant, bestRefit, maxSeats, profitWith, refitCost, tickGrowth, growthMissChance, type GrowthTier, currentChapter, forecastShop, migrateState, groupMoney, growthReach, growthWeeklyCost, valuation, inboxItems, newGame, resolveWeek, type GameState } from "../src";
 import { play } from "./helpers";
 
 const sum = (s: GameState) => Object.values(s.entities).reduce((a, e) => a + ACCOUNTS.reduce((b, k) => b + e.ledger[k], 0), 0);
+
+/** Enough saved to find a good advisor: from the first $60K that is no longer possible. */
+const saved = (s: GameState): GameState => { const l = s.entities[s.mainCompanyId]!.ledger; l.cash += 100_000_00; l.equity_capital -= 100_000_00; return s; };
 
 describe("growth officer", () => {
   it("is hired for a signing fee, paid weekly, and proposes cafés", () => {
@@ -10,7 +13,7 @@ describe("growth officer", () => {
     const cash = s.entities.co1!.ledger.cash;
     s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "senior" }]).state;
     expect(s.growthOfficer?.tier).toBe("senior");
-    expect(s.entities.co1!.ledger.cash).toBe(cash - growthWeeklyCost(s, "senior") * 2);
+    expect(s.entities.co1!.ledger.cash).toBe(cash - growthWeeklyCost(s, "senior") * GROWTH_FIND);
     // A plan goes away when someone else takes the place, so stop at the first one.
     for (let i = 0; i < 12 && !s.proposals.length; i++) s = resolveWeek(s, []).state;
     expect(s.proposals.length).toBeGreaterThan(0);
@@ -22,7 +25,7 @@ describe("growth officer", () => {
 
   it("approving a proposal signs the lease right away", () => {
     let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
-    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
+    saved(s); s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
     s = resolveWeek(s, []).state;
     s = resolveWeek(s, []).state;
     const p = s.proposals[0]!;
@@ -36,7 +39,7 @@ describe("growth officer", () => {
     const errs = { junior: [] as number[], partner: [] as number[] };
     for (const tier of ["junior", "partner"] as const) {
       for (let seed = 1; seed <= 6; seed++) {
-        let s = newGame({ seed, startCity: "madrid", playerName: "T", companyName: "T" });
+        let s = saved(newGame({ seed, startCity: "madrid", playerName: "T", companyName: "T" }));
         s = applyInstant(s, [{ type: "hireGrowthOfficer", tier }]).state;
         for (let i = 0; i < 5 && s.proposals.length === 0; i++) s = resolveWeek(s, []).state;
         const p = s.proposals[0];
@@ -231,7 +234,7 @@ describe("growth officer across the group", () => {
 
   it("drops a proposal whose unit was leased by someone else", () => {
     let s = newGame({ seed: 7, startCity: "lisbon", playerName: "T", companyName: "T" });
-    s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
+    saved(s); s = applyInstant(s, [{ type: "hireGrowthOfficer", tier: "partner" }]).state;
     s = resolveWeek(s, []).state; s = resolveWeek(s, []).state;
     const p = s.proposals[0]!;
     s.listings = s.listings.filter((l) => l.id !== p.listingId);

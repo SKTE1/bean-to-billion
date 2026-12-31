@@ -222,7 +222,7 @@ export function makeListed(s: GameState, info: CoInfo, o: NewCo): ListedCo {
   c.lastDps = Math.max(0, Math.round(c.lastEps * c.payout));
   const pool = DIRECTOR_POOL.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = rng.int(0, i); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
-  c.directors = [{ id: `${o.id}:ceo`, name: nameFrom(rng.next(), s.startCity, [], { away: 1 }), leaning: "numbers", note: "Chief executive." }];
+  c.directors = [{ id: `${o.id}:ceo`, name: nameFrom(rng.next(), s.startCity, [], { away: 1 }), leaning: "numbers", note: "CEO." }];
   for (const [i, leaning] of pool.slice(0, LISTED_SEATS - 1).entries()) {
     const key = `${s.seed}:${o.id}:${i}`, notes = DIRECTOR_NOTES[leaning].filter((x) => !c.directors.some((d) => d.note === x));
     c.directors.push({ id: `${o.id}:d${i}`, name: nameFor(key, s.startCity, [], { away: 1, apart: c.directors.map((d) => d.name) }), leaning, note: notes[(k + i * 3) % notes.length]! });
@@ -566,8 +566,8 @@ export const LISTED_DECISIONS: Record<string, ListedDef> = {
     pick: () => 2,
   },
   ceo: {
-    title: "The chief executive", blocked: () => null, weight: (c) => (c.quality < 0.4 ? 1.3 : 0.3),
-    question: (c) => `Should ${c.name} replace its chief executive?`, facts: (c) => [marginFact(c), growthFact(c), f$("Last results", c.results.at(-1) ? `${pctSign(c.results.at(-1)!.eps / Math.max(1, c.results.at(-1)!.expected) - 1)} vs forecast` : "—")],
+    title: "The CEO", blocked: () => null, weight: (c) => (c.quality < 0.4 ? 1.3 : 0.3),
+    question: (c) => `Should ${c.name} replace its CEO?`, facts: (c) => [marginFact(c), growthFact(c), f$("Last results", c.results.at(-1) ? `${pctSign(c.results.at(-1)!.eps / Math.max(1, c.results.at(-1)!.expected) - 1)} vs forecast` : "—")],
     options: [["Hire a new one", "A fresh start; costs a quarter of turmoil.", ["growth"], { quality: 0.15, sentiment: -0.02, growth: -0.005 }], ["A coach and a deputy", "A smaller fix.", ["people"], { quality: 0.05 }], ["Keep the current one", "Nothing changes.", ["cash"], {}]],
     pick: () => 2,
   },
@@ -578,9 +578,9 @@ export const LISTED_DECISIONS: Record<string, ListedDef> = {
     pick: () => 1,
   },
   big_pay: {
-    title: "The pay of the boss", blocked: () => null, weight: () => 0.6,
-    question: (c) => `The boss of ${c.name} asks for twice the pay. What now?`, facts: (c) => [marginFact(c), f$("Price vs a year ago", `${pctSign(c.price / (c.history[0] ?? c.price) - 1)}`)],
-    options: [["Yes, but only for good results", "Works harder; owners like the rule.", ["growth", "payout"], { quality: 0.05, sentiment: 0.012 }], ["Yes", "A happy boss, and angry owners.", ["people"], { quality: 0.07, sentiment: -0.04 }], ["No", "The boss looks around a bit more.", ["cash"], { quality: -0.04, sentiment: 0.008 }]],
+    title: "The pay of the CEO", blocked: () => null, weight: () => 0.6,
+    question: (c) => `The CEO of ${c.name} asks for twice the pay. What now?`, facts: (c) => [marginFact(c), f$("Price vs a year ago", `${pctSign(c.price / (c.history[0] ?? c.price) - 1)}`)],
+    options: [["Yes, but only for good results", "Works harder; owners like the rule.", ["growth", "payout"], { quality: 0.05, sentiment: 0.012 }], ["Yes", "A happy CEO, and angry owners.", ["people"], { quality: 0.07, sentiment: -0.04 }], ["No", "The CEO looks around a bit more.", ["cash"], { quality: -0.04, sentiment: 0.008 }]],
     pick: () => 0,
   },
   staff_shares: {

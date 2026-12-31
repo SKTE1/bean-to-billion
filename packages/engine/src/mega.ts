@@ -1,3 +1,4 @@
+import { lately } from "./scale";
 import { feel, trainX } from "./links";
 import { ownDeal, takeOwn, waitsFor, type OwnDeal } from "./ownwork";
 import { hard } from "./crisisdata";
@@ -10,7 +11,7 @@ import { gapOf } from "./economy";
 import { CITIES } from "./data/cities";
 import { MEGA_BUILDERS, CARGO, FARES, FLIGHT, ISLE_STYLES, MEGA, MEGA_KINDS, MEGA_MIN_VALUE, PLACE, isleWeek, partDef, railWeek, type Builder, type Cargo, type Fare, type IsleStyle, type MegaKind, type PartDef } from "./megadata";
 import { answerMega, runMegaAsks, type MegaAsk } from "./megaasks";
-import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
+import { FIND_WEEKS, grown, bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import type { Pnl } from "./energy";
 import { remember } from "./trophies";
 import type { Say } from "./features";
@@ -50,7 +51,8 @@ export const openParts = (p: MegaProject | undefined): string[] => (p?.parts ?? 
 export const inWork = (p: MegaProject | undefined): MegaPart[] => (p?.parts ?? []).filter((q) => q.opened === undefined);
 export const partName = (kind: MegaKind, id: string): string => partDef(kind, id).name;
 export const megaTitle = (p: MegaProject): string => (p.kind === "rail" ? "the railway" : p.kind === "isle" ? `the island of ${CITIES[p.city].name}` : `the spaceport of ${CITIES[p.city].name}`);
-export const megaBosses = (s: GameState): Boss[] => bossChoices(s, "mega", (k) => 9_000 + 46_000 * k * k, s.mega?.boss ? [s.mega.boss.id] : []);
+export const megaPay = (s: GameState) => (k: number): number => (16_000 + 80_000 * k * k) * grown(lately(s.entities[s.mega?.companyId ?? ""]).sales, 20e6);
+export const megaBosses = (s: GameState): Boss[] => bossChoices(s, "mega", megaPay(s), s.mega?.boss ? [s.mega.boss.id] : []);
 export const megaStory = (s: GameState, headline: string, body: string, importance: number, emoji = "🏗️") => ({ headline, body, company: megaCo(s)?.name ?? "", logo: { icon: emoji, color: "#6a5a8c" }, tag: "Megaproject", badge: "you" as const, section: "coffee" as const, importance, kind: "other" as const });
 export const megaBlocked = (s: GameState, coValue: Cents): string | null => (!s.mega && coValue < money(MEGA_MIN_VALUE) ? `Your company must be worth ${fmtM(money(MEGA_MIN_VALUE))} first.` : null);
 
@@ -130,8 +132,8 @@ export function applyMega(s: GameState, d: MegaDecision, coValue: Cents, make: M
     case "hireMegaBoss": {
       const b = megaBosses(s).find((x) => x.id === d.bossId);
       if (!b) return "This candidate took another job.";
-      if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
-      expense(e, "fees", b.salaryWeek * 4); m.boss = { ...b, since: s.week };
+      if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
+      expense(e, "fees", b.salaryWeek * FIND_WEEKS); m.boss = { ...b, since: s.week };
       say(`🤝 ${b.name} leads the works from now on.`, "good");
       return null;
     }

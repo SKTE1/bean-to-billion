@@ -1061,3 +1061,31 @@ Nothing in the game changed; these are only measurements, played by a script.
 | Bankrupt | 0 of 12 | 0 of 12 |
 
 "Also builds" is a simple player: good plans, oil fields, stores and air routes. It buys no companies and leaves politics alone.
+
+## 0.88.0: directors and growth advisors cost more
+
+**Café to group**, the sensible bot, 182 weeks, one game per city, worth in millions. One game each, so partly luck: a dearer advisor also changes when things are bought.
+
+| | Before | Now | Pay of the advisor a week, before and now |
+|---|---|---|---|
+| Lisbon | 8.6 | 9.3 | $1.6K, $2.6K |
+| Paris | 254 | 239 | $6.6K, $14.1K |
+| New York | 2.5 | 0.45 | $1.9K, $2.2K |
+| Osaka | 366 | 323 | $3.3K, $8.2K |
+| Brussels | 204 | 150 | $5.9K, $12.1K |
+| Madrid | 194 | 268 | $4.0K, $8.6K |
+
+Nobody went bankrupt. New York stays a weak start: $0.07M after two years (was $0.21M).
+
+**The first director**, the middle candidate, pay a week against what the first thing in the sector earns.
+
+| | Before | Now |
+|---|---|---|
+| Stores (one chain) | $14K, 14% | $18K, 18% |
+| Air (one route) | $27K, 5% | $49K, 9% |
+| Energy (one plant) | $33K, 4% | $58K, 6% |
+| Industry (one factory) | $33K | $58K, still under 1% of the best factory |
+
+On top comes 16 weeks of pay to find them (was 4).
+
+**A very late game, 53 weeks**: profit $2,706M a week against $2,726M. The yearly raise for 27 directors is $243K a week together. The advisor goes from $7K to about $140K. At that size it is a cost you see, not one that hurts.

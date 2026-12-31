@@ -130,17 +130,17 @@ function ChiefCard() {
     <div className="card"><Head icon="crown" tone="violet">Chief Scientist</Head>
       {sc && <Person name={sc.name} role="scientist" star={sc.star} skill={sc.skill} pay={sc.salaryWeek} />}
       <div className="ai-does">
-        <ul className="yes"><b>{sc ? "Does for you" : "A chief does"}</b>{["Picks the focus", "Sets the price", "Starts trainings", ...(mine.team ? [] : ["Builds the team"]), ...(mine.chips ? [] : ["Rents the chips"]), ...(a.chiefSigns ? ["Signs contracts"] : []), sc ? `${(sc.skill * CHIEF_IDEAS).toFixed(1)} ideas a week` : "Ideas for two"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
+        <ul className="yes"><b>{sc ? "Does for you" : "A Chief Scientist does"}</b>{["Picks the focus", "Sets the price", "Starts trainings", ...(mine.team ? [] : ["Builds the team"]), ...(mine.chips ? [] : ["Rents the chips"]), ...(a.chiefSigns ? ["Signs contracts"] : []), sc ? `${(sc.skill * CHIEF_IDEAS).toFixed(1)} ideas a week` : "Ideas for two"].map((t) => <li key={t}><Icon name="check" size={14} />{t}</li>)}</ul>
         <ul><b>Stays with you</b>{[...(a.chiefSigns ? [] : ["Contracts with companies"]), "Building datacenters", ...(mine.team ? ["Hiring researchers"] : []), ...(mine.chips ? ["Renting chips"] : [])].map((t) => <li key={t}><Icon name="person" size={14} />{t}</li>)}</ul>
       </div>
-      {choose && <p className="small muted">{sc ? `Pick someone new. ${sc.name} goes back to the team.` : "The chair is empty. Who fits best?"}</p>}
+      {choose && <p className="small muted">{sc ? `Pick someone new. ${sc.name} goes back to the team.` : "This job is open. Who fits best?"}</p>}
       {choose && outside.length > 0 && <Compare role="scientist" onHire={name} people={outside.map((c) => ({ id: c.id, name: c.name, skill: c.skill, facts: [[usd0(c.salaryWeek), "a week"]] }))} />}
       {choose && own.length > 0 && <div className="ai-own">
-        <h4>Or your own team, for half more pay</h4>
+        <h4>Or your own team, for 2.5 times the pay</h4>
         {(all ? own : own.slice(0, 3)).map((r) => <div key={r.id} className="pg-slim"><Person name={r.name} role="scientist" star={r.star} skill={r.skill} pay={Math.round(r.salaryWeek * CHIEF_PAY)} /><button className="mini" aria-label={`Make ${r.name} chief`} onClick={() => name(r.id)}>Pick</button></div>)}
         {own.length > 3 && <button className="wr-fold" aria-expanded={all} onClick={() => setAll(!all)}><span>{all ? "Show fewer" : `${own.length - 3} more`}</span><Icon name={all ? "minus" : "plus"} size={17} /></button>}
       </div>}
-      {sc && <div className="pg-two"><SureButton yes="Yes, let go" onYes={() => act({ type: "fireResearcher", researcherId: "scientist" })}>Let go</SureButton><button className="btn small" onClick={() => setSwap(!swap)}>{swap ? "Keep this chief" : "Choose another"}</button></div>}
+      {sc && <div className="pg-two"><SureButton yes="Yes, let go" onYes={() => act({ type: "fireResearcher", researcherId: "scientist" })}>Let go</SureButton><button className="btn small" onClick={() => setSwap(!swap)}>{swap ? "Keep this Chief Scientist" : "Choose another"}</button></div>}
     </div>
   );
 }
