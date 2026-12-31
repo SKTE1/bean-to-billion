@@ -126,7 +126,7 @@ function LeaseDesigner({ listing, onSigned }: { listing: Listing; onSigned: (fit
             <strong>After a year</strong>
             <div className="outlook"><div><b>{forecast.steadyVisitsPerDay}</b><small>guests a day</small></div><div><b className={forecast.steadyProfit >= 0 ? "pos" : "neg"}>{usd0(forecast.steadyProfit)}</b><small>profit a week</small></div><div><b>{forecast.paybackWeek ? `${forecast.paybackWeek} weeks` : "over a year"}</b><small>to earn it back</small></div></div>
             <Sparkline values={forecast.cumulative} />
-            <p className="tiny muted">An estimate before tax, with an average crew and normal prices.{forecast.cannibal > 0 ? ` Your cafés nearby lose ${usd0(forecast.cannibal)} a week to it; that is in the numbers.` : ""}{forecast.managerCost > 0 ? " A store manager is included." : ""}</p>
+            <p className="tiny muted">An estimate before tax, with an average crew and normal prices.{forecast.cannibal > 0 ? ` Your cafés nearby lose ${usd0(forecast.cannibal)} a week to it; that is in the numbers.` : ""}{forecast.managerCost > 0 ? " A Café Manager is included." : ""}</p>
           </div>
           <div className="card costs">
             <strong>What you pay now</strong>

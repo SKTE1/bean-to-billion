@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { MANY_PLACES, emptyQuarters, groupMoney } from "@b2b/engine";
-import { CITIES, CONCEPTS, DECOR, hard, GROWTH_TIERS, MACHINES, MAX_OPEN_PROPOSALS, plansAMonth, changesOf, growthMissChance, growthWeeklyCost, type GrowthTier, type Proposal } from "@b2b/engine";
+import { CITIES, CONCEPTS, DECOR, hard, GROWTH_TIERS, MACHINES, MAX_OPEN_PROPOSALS, GROWTH_PACES, growthFee, paceOf, changesOf, growthMissChance, growthWeeklyCost, type GrowthPace, type GrowthTier, type Proposal } from "@b2b/engine";
 import { useApp, type Place } from "../store";
 import { Art } from "../ui/Art";
 import { Icon, IconTile, type Tone } from "../ui/Icon";
@@ -11,7 +11,7 @@ import { Toggle } from "../components/ShopCards";
 import { TidyCard } from "./office/TidyCard";
 import { brief, KV, Locked, Look, payback, plural, Section, signedShort, Sure, weeks } from "./office/parts";
 
-const TIERS: GrowthTier[] = ["junior", "senior", "partner"];
+const TIERS: GrowthTier[] = ["junior", "senior", "partner"], PACES = Object.keys(GROWTH_PACES).map(Number) as GrowthPace[];
 const SHORT: Record<GrowthTier, string> = { junior: "Junior", senior: "Senior", partner: "Chief" };
 const expLabel = (n: number) => n < 8 ? "New" : n < 52 ? plural(Math.round(n / 4.3), "month") : `${(n / 52).toFixed(1)} years`;
 const oneIn = (miss: number) => `1 in ${Math.max(2, Math.round(1 / Math.max(0.01, miss)))}`;
@@ -26,7 +26,7 @@ export function GrowthDept() {
           <div className="of-look-top"><div><small>{GROWTH_TIERS[go.tier].label}</small><b className="of-big of-name">{go.name}</b></div><Portrait name={go.name} role="executive" size={74} /></div>
           <p>{plans.length >= MAX_OPEN_PROPOSALS ? "The table is full. New plans come when you clear some." : go.tooBig ? "Everything on offer was too big for your money. The search goes on." : hard(game, "dining") < 0.8 ? "Few people go out now, so a new café or restaurant hardly earns anything. More of those plans come when that is over." : "Only brings plans that pay off fast and are big enough for your group. Say “Not now” and it stays away for a year."}</p>
           <div className="of-facts">
-            <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier))}</b><small>a week</small></div>
+            <div><b>{oneIn(growthMissChance(game))}</b><small>plans badly wrong</small></div><div><b>{expLabel(game.week - go.hiredWeek)}</b><small>in the job</small></div><div><b>{usd0(growthWeeklyCost(game, go.tier, paceOf(go)))}</b><small>a week</small></div>
           </div>
         </div>
       ) : <Look tone="green" icon="compass" label="Your growth advisor" value="Nobody yet" note="An advisor looks for new cafés, better machines and rooms for the ones you have, cities and restaurants, and brings you only the plans that pay off fast." />}
@@ -65,18 +65,24 @@ function Room() {
   );
 }
 
-/** The three levels side by side; the button is for the chosen one. */
+/** Two choices: how good the advisor is, and how many plans you want. The button says what the two cost together. */
 function Advisors() {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), go = game.growthOfficer, cash = groupMoney(game);
-  const [t, setT] = useState<GrowthTier>(go?.tier ?? "junior"), cost = growthWeeklyCost(game, t), poor = cash < cost * 2;
+  const [t, setT] = useState<GrowthTier>(go?.tier ?? "junior"), [n, setN] = useState<GrowthPace>(go ? paceOf(go) : 1);
+  const mine = t === go?.tier, same = mine && n === paceOf(go!), cost = growthWeeklyCost(game, t, n), fee = growthFee(game, t, n), poor = cash < fee;
   return (
-    <Section title={go ? "Another advisor?" : "Hire an advisor"} i={2}>
+    <Section title={go ? "Change your advisor" : "Hire an advisor"} i={2}>
       <div className="wr-card of-advisors">
+        <b>How good</b>
         <div className="offers">
-          {TIERS.map((x) => <button key={x} className={`offer ${x === t ? "on" : ""}`} aria-pressed={x === t} onClick={() => setT(x)}><b>{SHORT[x]}</b><span className="offer-amt">{usd0(growthWeeklyCost(game, x))}</span><small>a week</small><small>{x === go?.tier ? "works for you" : `up to ${plansAMonth(x)} plans a month`}</small><small>{oneIn(x === go?.tier ? growthMissChance(game) : GROWTH_TIERS[x].miss)} wrong</small></button>)}
+          {TIERS.map((x) => <button key={x} className={`offer ${x === t ? "on" : ""}`} aria-pressed={x === t} onClick={() => setT(x)}><b>{SHORT[x]}</b><span className="offer-amt">{brief(growthWeeklyCost(game, x, n))}</span><small>a week</small><small>{x === go?.tier ? "works for you" : `${oneIn(GROWTH_TIERS[x].miss)} wrong`}</small></button>)}
+        </div>
+        <b>About how many plans a month</b>
+        <div className="seg">
+          {PACES.map((x) => <button key={x} className={x === n ? "on" : ""} aria-pressed={x === n} onClick={() => setN(x)}>{x}<small>{brief(growthWeeklyCost(game, t, x))}</small></button>)}
         </div>
         <p className="small muted">{GROWTH_TIERS[t].pitch}</p>
-        {t !== go?.tier && <button className="btn primary" disabled={poor} onClick={() => act({ type: "hireGrowthOfficer", tier: t })}>Hire {GROWTH_TIERS[t].label.toLowerCase().replace("chief growth officer", "a Chief Growth Officer").replace(/^(junior|senior)/, "a $1")}<span className="btn-sub">{poor ? `You need ${usd0(cost * 2)} for the start` : `${usd0(cost * 2)} now, then ${usd0(cost)} a week`}</span></button>}
+        {!same && <button className="btn primary" disabled={poor} onClick={() => act({ type: "hireGrowthOfficer", tier: t, pace: n })}>{mine ? `Ask for about ${plural(n, "plan")} a month` : `Hire a ${GROWTH_TIERS[t].label.replace(/^(Junior|Senior) (.*)/, (_, a, b) => `${a.toLowerCase()} ${b}`)}`}<span className="btn-sub">{poor ? `You need ${usd0(fee)} for this` : `${fee ? `${usd0(fee)} now, then ` : ""}${usd0(cost)} a week`}</span></button>}
       </div>
     </Section>
   );

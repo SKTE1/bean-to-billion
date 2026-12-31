@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import {
+import { JOBS,
   BARREL, USUAL_OIL, CARES, CITIES, CITY_POWER, ENERGY_FIRMS, ENERGY_MIN_VALUE, GROUNDS, PLAIN_IMAGE, PLANTS, PLANT_IDS, START_NEED, TAP, bidsFor, blockName, campus, energyBlocked, energyBosses, energyCo, energyGuests, energyMoment, energyRank, energyValue, fieldWeek, groupMoney, imageGoal, layerCost, nextOdds, oilFix, oilNow, oilPrice, onSale, placeOf, plantIdeas, plantPlan, plantsIn, pumpingFields, runs, tapNow, tapPlan, valuation, voteOdds,
   type Block, type CityId, type EnergyState, type GameState, type OilCare, type OilTap,
 } from "@b2b/engine";
@@ -132,7 +132,7 @@ function Company({ a }: { a: EnergyState }) {
         <p className="small muted">{dirty && a.image < PLAIN_IMAGE ? "Oil hurts, and under the ice most of all. Wind and sun make up for it." : dirty ? "Your wind and sun make up for the oil." : "Every wind and sun park helps. Oil and leaks hurt, and people remember them for years."}</p></div>
       <div className="card"><Head icon="shield" tone="blue">Care on the platforms</Head>
         <Picks<OilCare> value={a.care} onPick={(care) => act({ type: "setEnergy", care })} options={(Object.keys(CARES) as OilCare[]).map((id) => ({ id, label: CARES[id].label, sub: CARES[id].cost ? `${CARES[id].cost > 0 ? "+" : "−"}$${Math.abs(CARES[id].cost)} a barrel` : "Usual", subTone: CARES[id].cost < 0 ? "pos" : "" }))} /><p className="small muted">{CARES[a.care].text}.</p></div>
-      <BossCard boss={a.boss} role="Runs your energy company" does={["Fewer leaks on every platform", "Lets a good drill go on when you say nothing", "Answers when something comes up and you don't"]} choices={energyBosses(game)} onHire={(bossId) => act({ type: "hireEnergyBoss", bossId })} onFire={() => act({ type: "fireEnergyBoss" })} />
+      <BossCard boss={a.boss} job={JOBS.energy} does={["Fewer leaks on every platform", "Lets a good drill go on when you say nothing", "Answers when something comes up and you don't"]} choices={energyBosses(game)} onHire={(bossId) => act({ type: "hireEnergyBoss", bossId })} onFire={() => act({ type: "fireEnergyBoss" })} />
       {a.boss && <div className="card lines"><Setting icon="wind" title="Let them build wind and sun" sub={a.grow ? `In the best cities, from what the company earns. ${usdShort(a.kitty ?? 0)} ready` : "In the best cities, from what the company earns. Oil stays yours to decide"}><Toggle on={!!a.grow} onChange={(grow) => act({ type: "setEnergy", grow })} /></Setting></div>}
       <div className="card"><Head icon="link" tone="teal">What it does for the others</Head><Facts rows={[["AI chips on your own power", chips ? homes(chips) : "None yet", chips ? "pos" : ""], ["Fuel for your planes", game.air?.ownFuel ? "15% cheaper" : game.air ? (pumpingFields(a).some((f) => f.rest) ? "Your oil waits" : "Not enough oil yet") : "No planes", game.air?.ownFuel ? "pos" : ""], ["Worth in your group", usdShort(energyValue(game))], ["Best place in the world", a.top ? nth(a.top) : "–"]]} /></div>
       <SaleCard kind="energy" />

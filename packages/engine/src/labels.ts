@@ -5,7 +5,7 @@ import { CITIES } from "./data/cities";
 import { groupMoney, raiseCash } from "./groupCash";
 import { CHAIN_KINDS, chainRefitCost, chainWeek, chainWorth, chains, cityLevel, likedGoal, releaseChain, roomFor, storeCo, type ChainKind, type ChainPrice, type StoreChain } from "./stores";
 import { allStores, fullChains, newOut, openRegions, outCost, outGain, outIn, roomOut, startOut, type StoreRegion } from "./regions";
-import { bossChoices, clamp, fmtM, type Boss } from "./sisters";
+import { FIND_WEEKS, grown, bossChoices, clamp, fmtM, type Boss } from "./sisters";
 import { notLately, noteAsked } from "./moments";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
@@ -208,11 +208,11 @@ export const gripGoal = (s: GameState, l: StoreLabel, more = 0): number => (l.ce
 /** Does it work already? What a store earns a year for every dollar it cost. */
 export const provenYield = (s: GameState, l: StoreLabel): number => { const b = branches(s, l).filter((c) => c.stores > 0); const cost = b.reduce((a, c) => a + storeCost(l.kind, c.city, styleIn(l, c.city)) * c.stores, 0); return cost ? (b.reduce((a, c) => a + chainWeek(s, c, { plain: true }).profit, 0) * 52) / cost : 0; };
 
-const ceoPay = (skill: number) => 2_500 + 13_000 * skill * skill;
+export const ceoPay = (s: GameState, l: StoreLabel) => (k: number): number => (4_000 + 20_000 * k * k) * grown(chains(s).reduce((a, c) => a + (c.label === l.id ? c.history.at(-1)?.sales ?? 0 : 0), 0), 1e6);
 /** Three who want the job, each with a way of their own. */
 export function ceoChoices(s: GameState, l: StoreLabel): Ceo[] {
   const ways: CeoStyle[] = ["grower", "maker", "trader"], turn = Math.floor(s.week / 6) % 3;
-  return bossChoices(s, `ceo:${l.id}`, ceoPay, l.ceo ? [l.ceo.id] : []).map((b) => ({ ...b, style: ways[(Number(b.id.split("-").at(-1)) + turn) % 3]! }));
+  return bossChoices(s, `ceo:${l.id}`, ceoPay(s, l), l.ceo ? [l.ceo.id] : []).map((b) => ({ ...b, style: ways[(Number(b.id.split("-").at(-1)) + turn) % 3]! }));
 }
 
 export function labelBlocked(s: GameState, kind: ChainKind): string | null {
@@ -402,8 +402,8 @@ export function applyLabels(s: GameState, d: LabelDecision, say: Say): string | 
     }
     case "hireCeo": {
       const b = ceoChoices(s, l).find((x) => x.id === d.bossId); if (!b) return "This candidate took another job.";
-      if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
-      letGo(e, l); expense(e, "fees", b.salaryWeek * 4); l.ceo = { ...b, since: s.week };
+      if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
+      letGo(e, l); expense(e, "fees", b.salaryWeek * FIND_WEEKS); l.ceo = { ...b, since: s.week };
       say(`🤝 ${b.name} now runs ${l.name}.`, "good");
       return null;
     }

@@ -14,6 +14,7 @@ export * from "./data/menu";
 export * from "./forecast";
 export * from "./office";
 export * from "./managers";
+export * from "./pay";
 export * from "./rivals";
 export * from "./economy";
 export * from "./moguls";

@@ -1061,3 +1061,40 @@ Nothing in the game changed; these are only measurements, played by a script.
 | Bankrupt | 0 of 12 | 0 of 12 |
 
 "Also builds" is a simple player: good plans, oil fields, stores and air routes. It buys no companies and leaves politics alone.
+
+## 0.88.0: directors and growth advisors cost more
+
+**Café to group**, the sensible bot, 182 weeks, one game per city, worth in millions. One game each, so partly luck: a dearer advisor also changes when things are bought.
+
+| | Before | Now | Pay of the advisor a week, before and now |
+|---|---|---|---|
+| Lisbon | 8.6 | 9.3 | $1.6K, $2.6K |
+| Paris | 254 | 231 | $6.6K, $14.0K |
+| New York | 2.5 | 5.3 | $1.9K, $1.4K |
+| Osaka | 366 | 315 | $3.3K, $8.0K |
+| Brussels | 204 | 199 | $5.9K, $12.4K |
+| Madrid | 194 | 200 | $4.0K, $8.3K |
+
+**When a growth advisor is comfortable**: at most a quarter of the profit, and after the search three weeks of costs are left. The same bot, 18 games in 6 cities, middle game.
+
+| | Week |
+|---|---|
+| Junior, 1 plan a month | 65, with 2 or 3 cafés (from 14 to 141) |
+| Junior, 2 plans a month | about 74 |
+| Senior, 2 plans a month | about 115 |
+| Chief, 4 plans a month | about 150; 5 of 18 games had not got there after 182 weeks |
+
+With this ladder the bot ends higher than without an advisor in 17 of 18 games, so the help is worth its pay.
+
+**The first director**, the middle candidate, pay a week against what the first thing in the sector earns.
+
+| | Before | Now |
+|---|---|---|
+| Stores (one chain) | $14K, 14% | $18K, 18% |
+| Air (one route) | $27K, 5% | $49K, 9% |
+| Energy (one plant) | $33K, 4% | $58K, 6% |
+| Industry (one factory) | $33K | $58K, still under 1% of the best factory |
+
+On top comes 16 weeks of pay to find them (was 4).
+
+**A very late game, 53 weeks**: profit $2,706M a week against $2,726M. The yearly raise for 27 directors is $243K a week together. The advisor goes from $7K to about $140K. At that size it is a cost you see, not one that hurts.

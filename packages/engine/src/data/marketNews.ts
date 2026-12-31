@@ -37,14 +37,14 @@ export const COMPANY_NEWS: readonly NewsDef[] = [
   // ───────────── Any company ─────────────
   { id: "buy_advice", tone: 1, jump: [0.02, 0.05], weight: 1.6, head: "Analysts turn positive on {co}", body: "A big bank now tells its clients to buy the share. It expects better years ahead." },
   { id: "sell_advice", tone: -1, jump: [0.02, 0.05], weight: 1.6, head: "Analysts say: sell {co}", body: "The share has become too expensive for what the company earns, a big bank writes." },
-  { id: "boss_buys", tone: 1, jump: [0.015, 0.04], head: "The boss of {co} buys shares", body: "{boss} puts private savings into the company. People who know a company from inside rarely do that without a reason." },
-  { id: "boss_sells", tone: -1, jump: [0.015, 0.045], head: "The boss of {co} sells shares", body: "{boss} says it is only to buy a house. Investors wonder if there is more to it." },
+  { id: "boss_buys", tone: 1, jump: [0.015, 0.04], head: "The CEO of {co} buys shares", body: "{boss} puts private savings into the company. People who know a company from inside rarely do that without a reason." },
+  { id: "boss_sells", tone: -1, jump: [0.015, 0.045], head: "The CEO of {co} sells shares", body: "{boss} says it is only to buy a house. Investors wonder if there is more to it." },
   { id: "better_year", tone: 1, jump: [0.05, 0.11], bump: { growth: 0.015 }, weight: 1.2, head: "{co} expects a better year", body: "Sales grow faster than the company itself thought, so it raises its forecast." },
   { id: "warning", tone: -1, jump: [0.09, 0.19], bump: { growth: -0.015, margin: -0.008 }, weight: 1.1, head: "{co} warns: profit will be lower", body: "Clients order less and costs go up. The company tells the market now, before the results are out." },
   { id: "saves", tone: 1, jump: [0.025, 0.06], bump: { margin: 0.008 }, head: "{co} saves more than planned", body: "One system instead of eleven, and cheaper buying. It saves {m1-3} a year." },
   { id: "jobs_cut", tone: 1, jump: [0.02, 0.055], bump: { margin: 0.01, growth: -0.008, quality: -0.02 }, head: "{co} cuts {n4-12}% of its jobs", body: "Shareholders like it. The people who work there do not." },
-  { id: "new_boss", tone: 1, jump: [0.02, 0.06], bump: { quality: 0.1 }, newBoss: true, head: "A new boss for {co}", body: "{boss} goes. The new one ran a bigger company and is known for tidy books." },
-  { id: "boss_quits", tone: -1, jump: [0.04, 0.1], bump: { quality: -0.06 }, newBoss: true, head: "The boss of {co} quits overnight", body: "{boss} leaves without a word about why. The board looks for someone new." },
+  { id: "new_boss", tone: 1, jump: [0.02, 0.06], bump: { quality: 0.1 }, newBoss: true, head: "A new CEO for {co}", body: "{boss} goes. The new one ran a bigger company and is known for tidy books." },
+  { id: "boss_quits", tone: -1, jump: [0.04, 0.1], bump: { quality: -0.06 }, newBoss: true, head: "The CEO of {co} quits overnight", body: "{boss} leaves without a word about why. The board looks for someone new." },
   { id: "extra_dividend", tone: 1, jump: [0.01, 0.03], extra: 0.03, need: "cash", weight: 0.7, head: "An extra dividend at {co}", body: "There is more cash in the bank than the company can use, so every shareholder gets some." },
   { id: "buyback", tone: 1, jump: [0.02, 0.045], bump: { buyback: 0.02 }, need: "cash", head: "{co} buys back its own shares", body: "Fewer shares means more profit for each one that is left." },
   { id: "dividend_cut", tone: -1, jump: [0.05, 0.1], bump: { payout: -0.2 }, need: "poor", weight: 2, head: "{co} cuts its dividend", body: "The company wants to keep its cash. Many people held the share just for that dividend." },
@@ -253,7 +253,7 @@ export const ARCS: readonly ArcDef[] = [
   },
   {
     kind: "activist", weight: 0.7, weeks: [4, 9], waits: "Does {co} give in to {activist}?",
-    start: { jump: [0.05, 0.1], head: "{activist} buys into {co} and wants change", body: "\"This company can earn twice as much,\" it writes in an open letter. It wants another boss and fewer meetings." },
+    start: { jump: [0.05, 0.1], head: "{activist} buys into {co} and wants change", body: "\"This company can earn twice as much,\" it writes in an open letter. It wants another CEO and fewer meetings." },
     ends: [
       { chance: 0.55, jump: [0.05, 0.11], bump: { quality: 0.12, margin: 0.01 }, newBoss: true, head: "{co} gives in to {activist}", body: "{boss} leaves. Two units nobody understood are for sale." },
       { chance: 0.45, jump: [-0.1, -0.05], head: "{activist} gives up on {co}", body: "The other shareholders did not go along. It sells its shares again." },

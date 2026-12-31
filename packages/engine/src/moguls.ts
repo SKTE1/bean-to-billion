@@ -1,3 +1,4 @@
+import { JOBS } from "./sisters";
 import { perkOf } from "./aiperks";
 import { aiValue, fillChiefs } from "./ai";
 import { netWorth } from "./boards";
@@ -108,9 +109,9 @@ export function chiefs(s: GameState): Chief[] {
   }
   const a = s.ai, x = a?.scientist, G = s.storeGroup, b = G?.boss;
   if (a && x) out.push({ seat: "scientist", id: x.id, name: x.name, role: "scientist", title: "Chief Scientist", skill: x.skill, pay: x.salaryWeek, weeks: 99, runs: () => aiValue(s), leave: () => { a.scientist = null; fillChiefs(s); }, raise: (k) => { x.salaryWeek = M(x.salaryWeek, k); } });
-  if (G && b) out.push({ seat: "boss", id: b.id, name: b.name, role: "executive", title: "Boss of your stores", skill: b.skill, pay: b.salaryWeek, weeks: s.week - (b.since ?? 0), runs: () => takenOver(s).reduce((a, c) => a + chainWorth(s, c), 0), leave: () => { G.boss = null; }, raise: (k) => { b.salaryWeek = M(b.salaryWeek, k); } });
-  for (const c of myClubs(s)) { const h = c.chair; if (h) out.push({ seat: `club:${c.id}`, id: h.id, name: h.name, role: "executive", title: `Chair of ${c.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), runs: () => clubWorth(s, c), leave: () => { c.chair = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
-  for (const l of labels(s)) { const h = l.ceo; if (h) out.push({ seat: `label:${l.id}`, id: h.id, name: h.name, role: "executive", title: `CEO of ${l.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), runs: () => chains(s).reduce((a, c) => a + (c.label === l.id ? chainWorth(s, c) : 0), 0), leave: () => { l.ceo = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
+  if (G && b) out.push({ seat: "boss", id: b.id, name: b.name, role: "executive", title: JOBS.stores, skill: b.skill, pay: b.salaryWeek, weeks: s.week - (b.since ?? 0), runs: () => takenOver(s).reduce((a, c) => a + chainWorth(s, c), 0), leave: () => { G.boss = null; }, raise: (k) => { b.salaryWeek = M(b.salaryWeek, k); } });
+  for (const c of myClubs(s)) { const h = c.chair; if (h) out.push({ seat: `club:${c.id}`, id: h.id, name: h.name, role: "executive", title: `${JOBS.club} of ${c.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), runs: () => clubWorth(s, c), leave: () => { c.chair = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
+  for (const l of labels(s)) { const h = l.ceo; if (h) out.push({ seat: `label:${l.id}`, id: h.id, name: h.name, role: "executive", title: `${JOBS.label} of ${l.name}`, skill: h.skill, pay: h.salaryWeek, weeks: s.week - (h.since ?? 0), runs: () => chains(s).reduce((a, c) => a + (c.label === l.id ? chainWorth(s, c) : 0), 0), leave: () => { l.ceo = null; }, raise: (k) => { h.salaryWeek = M(h.salaryWeek, k); } }); }
   return out;
 }
 
@@ -126,9 +127,9 @@ export function emptyChairs(s: GameState): EmptyChair[] {
   return (s.moguls?.gone ?? []).filter((g) => s.week - g.week <= 26).flatMap(({ seat }): EmptyChair[] => {
     const [what, id = ""] = seat.split(":"), club = s.clubs?.[id], label = labels(s).find((l) => l.id === id);
     if (what === "scientist") return s.ai && !s.ai.scientist ? [{ seat, title: "Your AI lab has no Chief Scientist", link: { kind: "ai" } }] : [];
-    if (what === "boss") return s.storeGroup && !s.storeGroup.boss ? [{ seat, title: "Your stores have no boss", link: { kind: "stores" } }] : [];
-    if (what === "club") return club?.since !== undefined && !club.chair ? [{ seat, title: `${club.name} has no chair`, link: { kind: "club", clubId: id } }] : [];
-    if (what === "label") return label && !label.ceo ? [{ seat, title: `${label.name} has no CEO`, link: { kind: "label", labelId: id } }] : [];
+    if (what === "boss") return s.storeGroup && !s.storeGroup.boss ? [{ seat, title: "Your stores have no Retail Director", link: { kind: "stores" } }] : [];
+    if (what === "club") return club?.since !== undefined && !club.chair ? [{ seat, title: `${club.name} has no Club Director`, link: { kind: "club", clubId: id } }] : [];
+    if (what === "label") return label && !label.ceo ? [{ seat, title: `${label.name} has no Brand CEO`, link: { kind: "label", labelId: id } }] : [];
     const role = EXEC_ROLES.find((r) => r === seat);
     return role && !s.executives?.[role] ? [{ seat, title: `You have no ${EXEC_INFO[role].title}`, link: { kind: "office", dept: "csuite" } }] : [];
   });
@@ -341,7 +342,7 @@ const KINDS: Record<BattleKind, {
       return { icon: "person", title: b.yours ? `${me} offers ${first} ${fmtM(price)}` : `${m.name} wants ${c.name}`, text: `${c.title}, skill ${Math.round(c.skill * 100)}.${b.yours ? "" : ` ${me} offers ${fmtM(price)} for signing.`}${likes(s, c) > 0.6 ? " Likes it with you, and that helps." : ""}`, quiet: 2, options: bidding(h, {
         more: () => "Offer a bit more", jump: () => "Make a big jump", about: first, price, worth, step: 1.1, total: (p) => p, wins: () => `${first} stays for two years`,
         won: (p, much) => { pay(h, p, "wages"); s.moguls!.loyal[c.id] = s.week + 104; spend(m, worth * 0.1); end(h, much ? "them" : "you", `${c.name} stays with you for ${fmtM(p)}${much ? ", far too much" : ""}`, much ? `${mainOf(s).name} pays a fortune to keep ${c.name}` : `${c.name} stays at ${mainOf(s).name}`); },
-        leave: { label: "Let them go", sub: `An empty chair, and one for ${me}` },
+        leave: { label: "Let them go", sub: `An open job, and one for ${me}` },
         left: (much) => { c.leave(); (s.moguls!.gone ??= []).push({ seat: c.seat, week: s.week }); spend(m, price); end(h, much ? "you" : "them", much ? `${m.name} pays ${fmtM(price)} for ${c.name}, far too much` : `${c.name} now works for ${m.name}`, `${m.name} takes ${c.name} from ${mainOf(s).name}`); },
       }) };
     },

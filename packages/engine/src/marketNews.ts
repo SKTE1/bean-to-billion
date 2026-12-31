@@ -70,7 +70,7 @@ function fill(t: string, s: GameState, c: ListedCo, rng: Rng, known: Record<stri
     }
     switch (key) {
       case "co": return c.name;
-      case "boss": return c.directors[0]?.name ?? "The boss";
+      case "boss": return c.directors[0]?.name ?? "The CEO";
       case "rival": { const peers = all(s).filter((x) => x.sector === c.sector && x !== c); return peers.length ? rng.pick(peers).name : "a rival"; }
       case "city": return rng.pick(Object.values(CITIES)).name;
       case "activist": return rng.pick(ACTIVISTS);
@@ -362,7 +362,7 @@ function endRescue(s: GameState, c: ListedCo, rng: Rng, say: Say): void {
   shock(s, c, jump, { quality: 0.12, margin: LISTED_SECTORS[c.sector].margin * 0.3, ...(fresh ? { issue: 0.25 } : { cashQ: 0.4 }) });
   c.cash = Math.max(c.cash, Math.round(c.revenueQ * 0.3));
   if (!fresh) newBoss(c, rng);
-  tell(s, say, c, `${c.name} is saved`, fresh ? "It sells new shares, so every old one is a smaller part. But the bills are paid." : "The banks give up part of what they are owed. A new boss may try again.", jump, 6, true, { icon: "🎉" });
+  tell(s, say, c, `${c.name} is saved`, fresh ? "It sells new shares, so every old one is a smaller part. But the bills are paid." : "The banks give up part of what they are owed. A new CEO may try again.", jump, 6, true, { icon: "🎉" });
 }
 
 const STARTUP_SECTOR: Record<string, [ListedSector, CoInfo[4]]> = {

@@ -1,4 +1,4 @@
-import { weekToDate } from "@b2b/engine";
+import { FIND_WEEKS, weekToDate } from "@b2b/engine";
 import { useState } from "react";
 import {
   CEO_STYLES, fullChains, CHAIN_KINDS, CHAIN_KIND_IDS, CITIES, CONVERT_WEEKS, DIMS, EXTRAS, FORMULA, KEEP_AN_EYE, LABEL_COLORS, LABEL_WEEKS, PACES, LOCAL_COST, MOST_LOCAL, askCityCost, askText, branchGain, branchIn, branches, ceoAdapts, ceoChoices, ceoChooses, ceoPlan, chainWorth, changeCost, changeCostIn, cityYears, differs, openingCostIn, storesInAYear, styleIn, convertCost, convertGain, firstStoreRange, firstStyle, fitOf, gripLoss,
@@ -82,7 +82,7 @@ export function LabelPlace({ labelId, city: start }: { labelId: string; city?: C
     <PlaceFrame title={l.name} subtitle={`${CHAIN_KINDS[l.kind].label}, your own chain`} icon={CHAIN_LOOK[l.kind].icon} onBack={back} hero={<StoreFront name={l.name} kind={l.kind} color={l.color} formula={formulaOf(l)} />}>
       <Glance tone={CHAIN_LOOK[l.kind].tone} items={[{ label: "Profit last week", value: sales ? usdShort(p) : "–", tone: sales ? goodBad(p) : "", sub: sales ? `of ${usdShort(sales)} sales` : "not open yet" }, { label: "Stores", value: n, sub: n ? `in ${plural(cities, "city", "cities")}` : "being built" }, { label: "Quality", value: `${Math.round(l.grip * 100)}%`, tone: l.grip > 0.75 ? "pos" : l.grip > 0.55 ? "warn-text" : "neg", sub: l.grip > 0.75 ? "as good as the first" : l.grip > 0.55 ? "not every store is good" : "grew too fast" }]} />
       {l.ask && <ChoiceCard ask={askText(game, l, l.ask)} until={l.ask.until} who={l.ceo?.name} onPick={(pick) => act({ type: "answerLabel", labelId: l.id, pick })} />}
-      <Tabs value={tab} onPick={setTab} options={[["store", "The store", heard(game, l)], ["grow", "Growing", l.ceo ? "a CEO" : "just you"], ["cities", "Cities", cities]]} />
+      <Tabs value={tab} onPick={setTab} options={[["store", "The store", heard(game, l)], ["grow", "Growing", l.ceo ? "Brand CEO" : "just you"], ["cities", "Cities", cities]]} />
       {tab === "store" && <StoreTab l={l} start={start} />}{tab === "grow" && <GrowTab l={l} />}{tab === "cities" && <CitiesTab l={l} />}
     </PlaceFrame>
   );
@@ -140,14 +140,14 @@ function LastCard({ l }: { l: StoreLabel }) {
 function CeoCard({ l }: { l: StoreLabel }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), [look, setLook] = useState(false), b = l.ceo, way = (x: Ceo) => <span className="sp-style st-way"><Icon name={WAY_ICON[x.style]} size={15} />&nbsp;{CEO_STYLES[x.style].label}</span>, plan = b && ceoPlan(game, l), n = storesOf(game, l), p = profitOf(branches(game, l));
   return (
-    <div className="card"><Head icon="suit" tone="blue">{b ? "Your CEO" : "Hire a CEO"}</Head>
+    <div className="card"><Head icon="suit" tone="blue">{b ? "Your Brand CEO" : "Hire a Brand CEO"}</Head>
       {b && <><div className="pg-person"><Portrait name={b.name} role="suit" size={46} /><span className="grow"><b>{b.name}</b>{way(b)}<small className="muted">{usdShort(b.salaryWeek)} a week</small></span><Ring value={b.skill * 100} size={38} /></div>
         <p className={`small ${plan!.tone === "pos" ? "pos" : plan!.tone === "warn" ? "warn-text" : "muted"}`}>{plan!.text}.</p>
         <div className="row"><button className="btn small ghost" onClick={() => setLook(!look)}>{look ? "Never mind" : "Other candidates"}</button><SureButton yes={`Yes, pay ${usdShort(b.salaryWeek * 8)}`} onYes={() => act({ type: "fireCeo", labelId: l.id })}>Let go</SureButton></div></>}
-      {!b && <p className="small muted">{n < 1 ? "First your store has to open." : "You can watch three stores yourself. A CEO opens the rest, where you want them and as fast as you want."}</p>}
-      {(!b && n > 0 || look) && ceoChoices(game, l).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{way(x)}<small className="muted">{CEO_STYLES[x.style].text}</small></span><Ring value={x.skill * 100} size={38} />
-        <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireCeo", labelId: l.id, bossId: x.id }); }}>Hire for {usdShort(x.salaryWeek)} a week</button></div></div>)}
-      {!b && n > 0 && p < ceoChoices(game, l)[0]!.salaryWeek && <p className="small warn-text">Your stores earn {usdShort(p)} a week. A CEO costs more than that for now.</p>}
+      {!b && <p className="small muted">{n < 1 ? "First your store has to open." : "You can watch three stores yourself. A Brand CEO opens the rest, where you want them and as fast as you want."}</p>}
+      {(!b && n > 0 || look) && ceoChoices(game, l).map((x) => <div key={x.id} className="pg-person"><Portrait name={x.name} role="suit" size={46} /><span className="grow"><b>{x.name}</b>{way(x)}<small className="muted">{CEO_STYLES[x.style].text}</small><small className="muted">{usdShort(x.salaryWeek * FIND_WEEKS)} to find one · {usdShort(x.salaryWeek)} a week</small></span><Ring value={x.skill * 100} size={38} />
+        <div className="pg-acts"><button className="btn small primary" onClick={() => { setLook(false); act({ type: "hireCeo", labelId: l.id, bossId: x.id }); }}>Hire</button></div></div>)}
+      {!b && n > 0 && p < ceoChoices(game, l)[0]!.salaryWeek && <p className="small warn-text">Your stores earn {usdShort(p)} a week. A Brand CEO costs more than that for now.</p>}
     </div>
   );
 }
@@ -162,7 +162,7 @@ function GrowTab({ l }: { l: StoreLabel }) {
           <Picks<Pace> value={l.pace} onPick={(pace) => set({ pace })} options={(Object.keys(PACES) as Pace[]).map((id) => ({ id, label: PACES[id].label, sub: `${plural(waveOf(game, l, id), "store")} at a time` }))} />
           <Bar label="Quality" value={l.grip} word={`${Math.round(l.grip * 100)}%`} tone={l.grip > 0.75 ? "pos" : l.grip > 0.55 ? "warn-text" : "neg"} />
           <p className="tiny muted">Every round of new stores costs quality, and that costs sales everywhere. It comes back slowly.</p>
-          {year <= n ? <Item icon="up" tone="gold" title={full ? "Its cities are full" : "It does not grow now"} sub={full ? "Open a region outside the city, and it grows on" : !l.grow && !l.extra ? "It gets no money for new stores" : "No city where a new store pays, or too little money"} /> : <Item icon="up" tone="green" title={`About ${year > 20 ? Math.round(year / 5) * 5 : year} stores in a year`} sub={rich ? `There is money enough: ${l.ceo.style === "maker" ? "a CEO who watches the quality opens fewer at a time" : "opening more at a time would cost too much quality"}` : "At this pace, with this money"} />}</div>
+          {year <= n ? <Item icon="up" tone="gold" title={full ? "Its cities are full" : "It does not grow now"} sub={full ? "Open a region outside the city, and it grows on" : !l.grow && !l.extra ? "It gets no money for new stores" : "No city where a new store pays, or too little money"} /> : <Item icon="up" tone="green" title={`About ${year > 20 ? Math.round(year / 5) * 5 : year} stores in a year`} sub={rich ? `There is money enough: ${l.ceo.style === "maker" ? "a Brand CEO who watches the quality opens fewer at a time" : "opening more at a time would cost too much quality"}` : "At this pace, with this money"} />}</div>
         <div className="card"><Head icon="wallet" tone="gold" end={<small className="muted">{usdShort(l.kitty)} ready</small>}>With what money?</Head>
           <Setting title="What the stores earn" sub={l.grow ? "Goes into new stores" : "Goes to your group"}><Seg<"y" | "n"> value={l.grow ? "y" : "n"} onPick={(v) => set({ grow: v === "y" })} options={[["y", "Yes"], ["n", "No"]]} /></Setting>
           <small className="muted">And every week from your group</small>
@@ -174,13 +174,13 @@ function GrowTab({ l }: { l: StoreLabel }) {
   );
 }
 
-/** Without a CEO you open every store yourself. */
+/** Without a Brand CEO you open every store yourself. */
 function MoreStores({ l }: { l: StoreLabel }) {
   const game = useApp((s) => s.game)!, act = useApp((s) => s.act), n = storesOf(game, l), c = branchIn(game, l, l.home) ?? branches(game, l)[0]!, cost = storeCost(l.kind, c.city, l), gain = branchGain(game, l, c.city, 1), full = c.stores >= roomFor(c).most;
   return (
     <div className="card lines"><Item icon="crane" tone="gold" title={c.opening ? "A store is being built" : `Another store in ${CITIES[c.city].name}`} sub={c.opening ? <Works word="Opens" weeksLeft={c.opening.weeksLeft} /> : full ? "No room left in this city" : <>{usdShort(cost)}: <span className={years(cost, gain) <= 5 ? "pos" : years(cost, gain) <= 8 ? "warn-text" : "neg"}>{gain > 0 ? `+${usdShort(gain)} a week, ${yearsBack(years(cost, gain))}` : "does not pay like this"}</span></>}>
       {!c.opening && !full && <button className="btn small" disabled={cost > groupMoney(game)} onClick={() => act({ type: "openLabel", labelId: l.id, city: c.city, n: 1 })}>{cost > groupMoney(game) ? "Too little money" : "Build"}</button>}</Item>
-      {n >= KEEP_AN_EYE && <Item icon="warning" tone="gold" title="This is as much as you can watch" sub="Without a CEO, quality drops with every store more" />}</div>
+      {n >= KEEP_AN_EYE && <Item icon="warning" tone="gold" title="This is as much as you can watch" sub="Without a Brand CEO, quality drops with every store more" />}</div>
   );
 }
 

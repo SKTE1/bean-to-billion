@@ -1,3 +1,5 @@
+import { groupSales } from "./scale";
+import { grown } from "./sisters";
 import { known } from "./people";
 import { WORLD, personName } from "./data/names";
 import { contestedBy } from "./contest";
@@ -22,16 +24,14 @@ import { closeness, emptyQuarters, fullAt, placesIn } from "./lots";
 import { fillSpare, isHotelLand } from "./market";
 import { expense } from "./ledger";
 import { BUILDERS, bestRefit, changesOf, upgradeStands, type ShopUpgrade } from "./refit";
-import type { Account, CityId, Entity, Fitout, GameState, GroupSector, GrowthOfficer, GrowthTier, Listing, NewsItem, Proposal, ProposalKind } from "./types";
+import type { Account, CityId, Entity, Fitout, GameState, GroupSector, GrowthOfficer, GrowthPace, GrowthTier, Listing, NewsItem, Proposal, ProposalKind } from "./types";
 
 export interface GrowthTierDef {
   label: string;
-  /** Weekly salary as a multiple of 40 h of the local barista wage. */
+  /** Weekly salary for one plan a month, as a multiple of 40 h of the local barista wage. */
   wageMult: number;
-  /** The chance of no, one, two or three plans in a week. Every week is drawn anew, so there is no rhythm to count on. */
-  odds: readonly [number, number, number, number];
-  /** After this many weeks without a plan the next one is sure to come (if there is anything good). */
-  patience: number;
+  /** How many plans they bring when you never chose. */
+  pace: GrowthPace;
   /** Everyday error of an estimate (share of the profit scale). */
   error: number;
   /** Chance a plan is badly misjudged (usually too rosy). Falls as the advisor gains experience. */
@@ -43,38 +43,63 @@ export interface GrowthTierDef {
 }
 
 export const GROWTH_TIERS: Record<GrowthTier, GrowthTierDef> = {
-  junior: { label: "Junior scout", wageMult: 2.5, odds: [0.68, 0.21, 0.08, 0.03], patience: 5, error: 0.15, miss: 0.3, slack: 3, scope: "all", pitch: "Cheap. Many quiet weeks, sometimes a few ideas at once, and about one in three is badly off. Double-check the numbers." },
-  senior: { label: "Senior expansion manager", wageMult: 5, odds: [0.54, 0.27, 0.13, 0.06], patience: 4, error: 0.08, miss: 0.12, slack: 1.6, scope: "all", pitch: "Looks at every company and city. One week nothing, another week two plans. Usually right; now and then a dud." },
-  partner: { label: "Chief Growth Officer", wageMult: 9, odds: [0.42, 0.29, 0.18, 0.11], patience: 3, error: 0.03, miss: 0.04, slack: 1.2, scope: "all", pitch: "Finds the most across the whole group: a quiet week, then one plan, then maybe three. Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
+  junior: { label: "Junior scout", wageMult: 1, pace: 2, error: 0.15, miss: 0.3, slack: 3, scope: "all", pitch: "A cheap first help. About one plan in three is badly off, so double-check the numbers." },
+  senior: { label: "Senior expansion manager", wageMult: 3, pace: 3, error: 0.08, miss: 0.12, slack: 1.6, scope: "all", pitch: "Usually right; now and then a dud." },
+  partner: { label: "Chief Growth Officer", wageMult: 5, pace: 4, error: 0.03, miss: 0.04, slack: 1.2, scope: "all", pitch: "Near-exact forecasts and first pick of prime spots. Rarely wrong, but not never." },
 };
 
 /** With this many plans on the table the advisor waits for you. */
 export const MAX_OPEN_PROPOSALS = 4;
-/** Plans an advisor brings in an average month. */
-export const plansAMonth = (t: GrowthTier) => Math.round(GROWTH_TIERS[t].odds.reduce((a, p, n) => a + p * n, 0) * 4.3);
+/** How many plans a month you ask for, apart from how good the advisor is. More work is more pay, but every next plan costs a bit less. */
+export const GROWTH_PACES: Record<GrowthPace, {
+  /** Pay against one plan a month. */
+  pay: number;
+  /** The chance of no, one, two or three plans in a week. Every week is drawn anew, so there is no rhythm to count on. */
+  odds: readonly [number, number, number, number];
+  /** After this many weeks without a plan the next one is sure to come (if there is anything good). */
+  patience: number;
+}> = {
+  1: { pay: 1, odds: [0.82, 0.14, 0.03, 0.01], patience: 8 },
+  2: { pay: 1.8, odds: [0.68, 0.21, 0.08, 0.03], patience: 5 },
+  3: { pay: 2.6, odds: [0.54, 0.27, 0.13, 0.06], patience: 4 },
+  4: { pay: 3.2, odds: [0.42, 0.29, 0.18, 0.11], patience: 3 },
+};
+export const paceOf = (go: Pick<GrowthOfficer, "tier" | "pace">): GrowthPace => go.pace ?? GROWTH_TIERS[go.tier].pace;
 
 export const growthHqCity = (s: GameState): CityId => s.hqCity ?? s.startCity;
 
-export function growthWeeklyCost(state: GameState, tier: GrowthTier): Cents {
+/** Weeks of pay it takes to find one. */
+export const GROWTH_FIND = 8;
+/** Someone who looks around for a bigger group asks for more. */
+export function growthWeeklyCost(state: GameState, tier: GrowthTier, pace: GrowthPace = GROWTH_TIERS[tier].pace): Cents {
   const city = CITIES[growthHqCity(state)];
-  return mulRate(cents(city.baristaWageHourly * 40 * GROWTH_TIERS[tier].wageMult), 1 + city.employerPayrollTax);
+  return mulRate(cents(city.baristaWageHourly * 40 * GROWTH_TIERS[tier].wageMult * GROWTH_PACES[pace].pay * grown(groupSales(state), 2e6)), 1 + city.employerPayrollTax);
 }
 
-/** Hire (or change) the Growth Officer: a signing fee of two weeks' salary, paid now. */
-export function hireGrowthOfficer(state: GameState, company: Entity, tier: GrowthTier): string | null {
-  if (state.growthOfficer?.tier === tier) return "You already have that advisor.";
-  const fee = growthWeeklyCost(state, tier) * 2;
-  if (company.ledger.cash < fee) return "Not enough cash for the signing fee (two weeks' salary).";
-  expense(company, "wages", fee);
+/** What it costs now: the search for somebody new, or the same weeks of the extra pay when your own advisor does more. Less work is free. */
+export function growthFee(state: GameState, tier: GrowthTier, pace: GrowthPace = GROWTH_TIERS[tier].pace): Cents {
+  const go = state.growthOfficer, now = go?.tier === tier ? growthWeeklyCost(state, tier, paceOf(go)) : 0;
+  return Math.max(0, growthWeeklyCost(state, tier, pace) - now) * GROWTH_FIND;
+}
+
+/** Hire a growth advisor, or change how many plans your own one brings. */
+export function hireGrowthOfficer(state: GameState, company: Entity, tier: GrowthTier, pace: GrowthPace = GROWTH_TIERS[tier].pace): string | null {
+  const go = state.growthOfficer;
+  if (!GROWTH_PACES[pace]) return "Choose one to four plans a month.";
+  if (go?.tier === tier && paceOf(go) === pace) return "You already have that advisor.";
+  const fee = growthFee(state, tier, pace);
+  if (company.ledger.cash < fee) return "Not enough cash for the search (eight weeks' salary).";
+  if (fee) expense(company, "wages", fee);
+  if (go?.tier === tier) { go.pace = pace; return null; }
   const rng = Rng.fromSeed(state.seed, `growth:${state.week}:${tier}`);
-  state.growthOfficer = { id: `go${state.nextId++}`, name: personName(rng, growthHqCity(state), known(state), WORLD), tier, hiredWeek: state.week, nextProposalWeek: state.week + 1, quiet: GROWTH_TIERS[tier].patience };
+  state.growthOfficer = { id: `go${state.nextId++}`, name: personName(rng, growthHqCity(state), known(state), WORLD), tier, pace, hiredWeek: state.week, nextProposalWeek: state.week + 1, quiet: GROWTH_PACES[pace].patience };
   state.proposals = [];
   return null;
 }
 
 export function payGrowthOfficer(state: GameState, company: Entity, weekPnl: Partial<Record<Account, Cents>>): void {
   if (!state.growthOfficer) return;
-  expense(company, "wages", growthWeeklyCost(state, state.growthOfficer.tier), weekPnl);
+  expense(company, "wages", growthWeeklyCost(state, state.growthOfficer.tier, paceOf(state.growthOfficer)), weekPnl);
 }
 
 /** The officer's standard fit-out for a site, following the chain's bean standard. */
@@ -295,7 +320,7 @@ function scout(state: GameState, go: GrowthOfficer, equity: Cents, /** Only what
     const f = chainForecast(state, c), upfront = f.total + f.fix;
     out.push({ kind: "chain", key: c.id, trueWeekly: f.later, upfront, scale: Math.max(Math.abs(f.later), Math.round(upfront * 0.0006)),
       p: { kind: "chain", listingId: "", chainId: c.id, city: c.city, fitout: proposalFitout(state, state.listings[0] ?? ({ sizeM2: 60 } as Listing), go.tier), payerId: storesCo.id,
-        title: `Take over ${c.name}`, estVisitsPerDay: 0, note: `${CHAIN_KINDS[c.kind].label}: ${c.stores} stores, and the owner wants to sell; earns this once the stores are fresh and a good boss runs them` } });
+        title: `Take over ${c.name}`, estVisitsPerDay: 0, note: `${CHAIN_KINDS[c.kind].label}: ${c.stores} stores, and the owner wants to sell; earns this once the stores are fresh and a good Retail Director runs them` } });
   }
   // Hotels on land, if you run a hotel company.
   const hotelsCo = hotelCo(state);
@@ -418,8 +443,8 @@ function sectorIdeas(state: GameState): Omit<Proposal, "id" | "week" | "confiden
     ["dining", !state.dining && !diningBlocked(state, v), "Start a restaurant group", "Your cafés have proven the brand; a restaurant group can use bigger units in the same streets.", START_NEED.dining],
     ["property", !state.property && !propertyBlocked(state, v), "Start a property company", "Own the buildings your cafés rent, and earn rent from offices and flats.", START_NEED.property],
     ["hotels", !state.hotelGroup && !hotelsBlocked(state, v), "Start a hotel group", "Build hotels on land in tourist and business districts.", START_NEED.hotels],
-    ["stores", !state.storeGroup && !storesBlocked(state, v), "Take over chains of stores", "Whole chains of supermarkets, beauty or home stores, with a boss who runs them.", START_NEED.stores],
-    ["sports", !state.sportGroup && !sportsBlocked(state, v), "Take over a sports club", "Full stands, a title now and then, and a name the whole city knows. A chair runs it day to day.", START_NEED.sports],
+    ["stores", !state.storeGroup && !storesBlocked(state, v), "Take over chains of stores", "Whole chains of supermarkets, beauty or home stores, with a Retail Director who runs them.", START_NEED.stores],
+    ["sports", !state.sportGroup && !sportsBlocked(state, v), "Take over a sports club", "Full stands, a title now and then, and a name the whole city knows. A Club Director runs it day to day.", START_NEED.sports],
     ["air", !state.air && !airBlocked(state, v), "Start an airline", "Draw routes between your cities, and one day buy the airport too. It costs a fortune and can go wrong, but the whole world sees your name.", START_NEED.air],
     ["energy", !state.energy && !energyBlocked(state, v), "Start an energy company", "Drill for oil, which is a gamble, or build wind and sun, which is not. Your AI chips and your planes can run on it.", START_NEED.energy],
     ["industry", !state.industry && !industryBlocked(state, v) && [state.ai, state.air, state.storeGroup, state.hotelGroup].filter(Boolean).length > 1, "Build your own factories", "Your companies buy chips, planes, steel and soap from others. What you make yourself costs less and is there sooner, but everything hangs together then.", START_NEED.industry],
@@ -484,7 +509,7 @@ export function askQuarter(state: GameState, districtId: string): string | null 
 
 /** How many plans this week: nothing, one, two or three. */
 function plansThisWeek(state: GameState, go: GrowthOfficer): number {
-  const { odds, patience } = GROWTH_TIERS[go.tier];
+  const { odds, patience } = GROWTH_PACES[paceOf(go)];
   let r = Rng.fromSeed(state.seed, `plans:${go.id}:${state.week}`).next(), n = 0;
   while (n < odds.length - 1 && r >= odds[n]!) r -= odds[n++]!;
   return n || ((go.quiet ?? 0) >= patience ? 1 : 0);

@@ -1,3 +1,4 @@
+import { lately } from "./scale";
 import { cents, type Cents } from "./money";
 import { Rng } from "./rng";
 import { expense } from "./ledger";
@@ -5,7 +6,7 @@ import { BARREL, ENERGY_FIRMS, GROUNDS, PLAIN_IMAGE, PLANTS, TAP, oilPrice, oilY
 import { answerEnergy, runEnergyAsks, type EnergyAsk } from "./energyasks";
 import { applyOil, blockWorth, fieldWeek, offerBlock, runOil, type Block, type OilCare, CARES, type OilDecision } from "./oil";
 import { applyPlants, feedChips, plantIdeas, plantWorth, runPlants, type Plant, type PlantDecision, type Vote } from "./plants";
-import { bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
+import { FIND_WEEKS, grown, bossChoices, clamp, fmtM, foundSister, sisterUpstream, sisterValue, type Boss, type MakeEntity } from "./sisters";
 import { OWN_FUEL } from "./air";
 import type { Say } from "./features";
 import type { Account, CityId, Entity, GameState } from "./types";
@@ -76,7 +77,8 @@ export function energyBlocked(s: GameState, coValue: Cents): string | null {
   if (s.energy) return "You already have an energy company.";
   return coValue < ENERGY_MIN_VALUE ? `Your company must be worth ${fmtM(ENERGY_MIN_VALUE)} first.` : null;
 }
-export const energyBosses = (s: GameState): Boss[] => bossChoices(s, "energy", (k) => 7_000 + 38_000 * k * k, s.energy?.boss ? [s.energy.boss.id] : []);
+export const energyPay = (s: GameState) => (k: number): number => (14_000 + 66_000 * k * k) * grown(lately(s.entities[s.energy?.companyId ?? ""]).sales, 15e6);
+export const energyBosses = (s: GameState): Boss[] => bossChoices(s, "energy", energyPay(s), s.energy?.boss ? [s.energy.boss.id] : []);
 export const energyStory = (s: GameState, headline: string, body: string, importance: number) => ({ headline, body, company: energyCo(s)?.name ?? "", logo: { icon: "⚡", color: "#2f7d6b" }, tag: "Energy", badge: "you" as const, section: "coffee" as const, importance, kind: "other" as const });
 
 /** Money in oil against money in sun and wind: where people think you stand. */
@@ -119,8 +121,8 @@ export function applyEnergy(s: GameState, d: EnergyDecision, coValue: Cents, mak
     case "hireEnergyBoss": {
       const b = energyBosses(s).find((x) => x.id === d.bossId);
       if (!b) return "This candidate took another job.";
-      if (e.ledger.cash < b.salaryWeek * 4) return "Not enough cash.";
-      expense(e, "fees", b.salaryWeek * 4); a.boss = { ...b, since: s.week };
+      if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
+      expense(e, "fees", b.salaryWeek * FIND_WEEKS); a.boss = { ...b, since: s.week };
       say(`🤝 ${b.name} runs ${e.name} from now on.`, "good");
       return null;
     }

@@ -1,3 +1,4 @@
+import { reviewPay } from "./pay";
 import { STUCK_LINE } from "./crisisdata";
 import { copyState } from "./copy";
 import { appChips, applyApp } from "./aiapp";
@@ -871,8 +872,9 @@ function carryOut(state: GameState, d: Decision, warn: (t: string) => void, news
       return;
     }
     case "hireGrowthOfficer": {
-      const err = hireGrowthOfficer(state, company, d.tier);
+      const same = state.growthOfficer?.tier === d.tier, err = hireGrowthOfficer(state, company, d.tier, d.pace);
       if (err) return warn(err);
+      if (same) return news(`${state.growthOfficer!.name} now looks for about ${d.pace === 1 ? "one plan" : `${d.pace} plans`} a month.`);
       news(`${state.growthOfficer!.name} joins as your growth advisor. First proposal next week.`, "good");
       return;
     }
@@ -1122,6 +1124,7 @@ export function resolveWeek(prev: GameState, decisions: Decision[]): { state: Ga
   const sportPnl = runClubs(state, (t, tone, x) => news(t, tone, x));
   tickOil(state, (t, tone, x) => news(t, tone, x));
   const airPnl = runAir(state, (t, tone, x) => news(t, tone, x)), energyPnl = runEnergy(state, (t, tone, x) => news(t, tone, x)), megaPnl = runMega(state, (t, tone, x) => news(t, tone, x)), industryPnl = runIndustry(state, (t, tone, x) => news(t, tone, x)), shelves = state.industry?.between ?? 0;
+  reviewPay(state, news);
   hintMega(state, valuation(state).equity, (t, tone, x) => news(t, tone, x));
   const aiPnl = runAiLab(state, rng.demand, (t, tone, x) => news(t, tone, x));
   const aiLicense = applyAiBoost(state, [

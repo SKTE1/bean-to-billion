@@ -186,7 +186,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   if (lq) out.push({ id: `lab:${s.ai!.ask!.week}`, priority: "urgent", icon: "🤖", title: lq.title, text: `${lq.text} ${within(lq.until, s.ai!.scientist?.name)}`, link: { kind: "ai" } });
   const shop = s.ai?.shop, kind = shop && CHIPS[shop.gen];
   if (kind && shop.gen && s.week - shop.since <= 6 && ownGpus(s.ai!) >= 2000) out.push({ id: `chips:${shop.gen}`, priority: "opportunity", icon: "🖥️", title: `${kind.name} chips are in the shops`, text: `${kind.speed} times the work of the first chips, for the same power. See what they can do for your lab.`, link: { kind: "ai", tab: "compute" } });
-  for (const l of labels(s)) if (l.ask) { const t = askText(s, l, l.ask), left = l.ask.until - s.week; out.push({ id: `ask:${l.id}`, priority: "urgent", icon: "🛍️", title: `${l.name}: ${t.title}`, text: `${t.text} ${left <= 1 ? "Decide this week" : `Decide within ${left} weeks`}${l.ceo ? ", or your CEO does." : "."}`, link: { kind: "label", labelId: l.id } }); }
+  for (const l of labels(s)) if (l.ask) { const t = askText(s, l, l.ask), left = l.ask.until - s.week; out.push({ id: `ask:${l.id}`, priority: "urgent", icon: "🛍️", title: `${l.name}: ${t.title}`, text: `${t.text} ${left <= 1 ? "Decide this week" : `Decide within ${left} weeks`}${l.ceo ? ", or your Brand CEO does." : "."}`, link: { kind: "label", labelId: l.id } }); }
   // Someone wants to buy one of your companies: the page of that company has the buttons.
   for (const k of GROUP_KINDS) {
     const bids = bidsFor(s, k), e = s.entities[groupCompanyId(s, k) ?? ""], left = Math.max(0, Math.min(...bids.map((b) => b.expires)) - s.week);
@@ -259,7 +259,7 @@ export function inboxItems(s: GameState): InboxItem[] {
   for (const c of s.managerCandidates) {
     if (c.star && s.cities.includes(c.city) && Object.values(s.shops).some((x) => x.city === c.city && x.status === "open" && !x.manager)) {
       const target = Object.values(s.shops).find((x) => x.city === c.city && x.status === "open" && !x.manager)!;
-      out.push({ id: `star:${c.id}`, priority: "opportunity", icon: "⭐", title: `Star manager available: ${c.name}`, text: `${c.bio ?? ""} Only here for ${c.weeksLeft} week${c.weeksLeft === 1 ? "" : "s"}.`, link: { kind: "shop", shopId: target.id } });
+      out.push({ id: `star:${c.id}`, priority: "opportunity", icon: "⭐", title: `Star Café Manager available: ${c.name}`, text: `${c.bio ?? ""} Only here for ${c.weeksLeft} week${c.weeksLeft === 1 ? "" : "s"}.`, link: { kind: "shop", shopId: target.id } });
     }
   }
   if (!hasManyPlaces(s)) for (const l of s.listings) {

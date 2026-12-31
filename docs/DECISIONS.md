@@ -534,6 +534,18 @@ Tried and left alone, because it gives no free money: buying and selling buildin
 - In the hub, startups with shares left stand on top and the tab says how many there are.
 - On the map no sign may cover the red number of another any more (`badgeOn` in `markers.ts`), and from afar a red number no longer pushes the signs around it away. In Lisbon the Funds sign stood over the number of the hub.
 
+## v0.88.0: a chief who handles the contracts, the right titles, and directors as a luxury
+
+**Contracts of the AI lab** (`aiwork.ts`, `yoursToAnswer`). The chief left rescue work and its renewals on the desk. Now they answer everything without consequences for the rest: sign it, or turn it down when the lab can't do it at all. Exclusive and disputed clients (they cost other customers) and work that does not fit in the idle chips or a quarter of the team (it slows down the next model) stay with the player, on purpose. A first version let the chief refuse those too; the player wants to decide them.
+
+**Titles** (`JOBS` in `sisters.ts`). One title per role, after the sector and the tasks. Use `JOBS` and `aJob` in new texts, never "boss", "manager" or "chair" by hand.
+
+**Pay** (`pay.ts`, `grown` in `sisters.ts`). People who run a part of the group are a luxury, not the first thing to buy after a sector opens. Pay follows the sales of what they run, about twice for ten times the sales, as in the real world. Finding one costs `FIND_WEEKS` (16) of pay. `reviewPay` raises everybody once a year, all in one week and one message, at most 1.5 times, never down; so older games move there slowly. Growth advisors follow the sales of the group and cost 8 weeks to find (`GROWTH_FIND`).
+
+**A growth advisor in steps** (`GROWTH_PACES`, `growthFee` in `growth.ts`). Two choices: how good (Junior, Senior, Chief) and about how many plans a month (1 to 4). Every next plan costs a bit less than the one before. Asking your own advisor for more costs eight weeks of the extra pay, so nobody hires small and raises for free; asking for less is free. A first version with only dearer levels put the Junior out of reach until about week 90, too late for a first help. Older games keep the number that was usual for the level.
+
+**Fix.** The price of a director is now known before the purchase (`priceOf`), so candidates no longer change while you hire one. Before, the money of the group was lent to the company for a moment, which made it look richer.
+
 ## v0.87.0: details that hang together, names that fit the city, and twice as many questions
 
 **One price reaches everybody** (`links.ts`). Oil already moved what an airline pays for fuel. Now it also moves the tickets and passengers of all airlines, trains (more people take them when flying is dear), beans, goods in the stores, what factories need, and power for halls, hotels and clubs. Your own power plant keeps power in its city from getting dearer than usual, for all your companies there. The economy moves factories, the AI lab, startups, sponsors and wages; the interest of a country moves what its buildings and hotels fetch.

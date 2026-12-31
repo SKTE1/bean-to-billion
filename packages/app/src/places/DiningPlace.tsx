@@ -80,7 +80,7 @@ export function DiningPlace() {
         {spots.length > 0 && <p className="tiny muted">Rent is per week. For another city, tap a space to rent on its map.</p>}
       </section>}
       {tab === "money" && <section className="stack">
-        <CrewCard duties={{ coo: "Upgrades kitchens", cmo: "Sets prices and marketing", chro: "Hires managers and chefs" }} />
+        <CrewCard duties={{ coo: "Upgrades kitchens", cmo: "Sets prices and marketing", chro: "Hires Restaurant Managers and chefs" }} />
       </section>}
     </PlaceFrame>
   );
@@ -172,7 +172,7 @@ function RestaurantOverview({ r, go }: { r: Restaurant; go: (t: RTab) => void })
       <Alerts list={[
         !r.chef && who("chef") === "you" && { icon: "chef", tone: "neg", title: "No head chef", sub: "The cooks improvise and the food suffers", go: () => go("team") },
         !!h && h.lostCovers > 20 && { icon: "door", tone: "gold", title: `${h.lostCovers} guests turned away`, sub: "The room is full: raise prices or open more days", go: () => go("menu") },
-        r.status === "fitting_out" && !r.gm && { icon: "suit", tone: "blue", title: "Hire a manager before you open", sub: "They find the chef and run the days", go: () => go("team") }]} />
+        r.status === "fitting_out" && !r.gm && { icon: "suit", tone: "blue", title: "Hire a Restaurant Manager before you open", sub: "They find the chef and run the days", go: () => go("team") }]} />
       {r.history.length > 2 && <div className="card"><strong>Profit a week</strong><LineChart height={140} from={0} series={[{ name: "Profit", color: "var(--teal)", points: r.history.slice(-52).map((x) => [x.week, x.profit] as const) }]} format={usdShort} label={weekToDate} /></div>}
       <div className="card"><strong>Why guests come</strong>
         <Bar label="Food" value={q} word={`${Math.round(q * 100)}`} /><Bar label="Atmosphere" value={DECORS[r.decor].ambiance} word={`${Math.round(DECORS[r.decor].ambiance * 100)}`} color="var(--violet)" /><Bar label="Known" value={r.awareness} word={pct(r.awareness)} color="var(--blue)" />
@@ -181,7 +181,7 @@ function RestaurantOverview({ r, go }: { r: Restaurant; go: (t: RTab) => void })
       </div>
       <h3>Who runs it</h3>
       <div className="card lines">{people.map(({ w, duties }) => <Item key={w} pic={<Portrait name={w === "you" ? game.playerName : name(w)} look={w === "you" ? game.avatar : undefined} role={w === "you" ? "player" : w} size={42} />} title={name(w)} sub={`Decides ${duties.join(", ")}`} right={w === "you" || w === "manager" ? undefined : <span className="badge quiet">{w.toUpperCase()}</span>} />)}
-        {!r.gm && <Item icon="plus" tone="muted" title="Hire a manager" sub="Picks the chef, sets the team and the hours" onClick={() => go("team")} />}</div>
+        {!r.gm && <Item icon="plus" tone="muted" title="Hire a Restaurant Manager" sub="Picks the chef, sets the team and the hours" onClick={() => go("team")} />}</div>
     </section>
   );
 }

@@ -6,7 +6,7 @@ import { expense } from "./ledger";
 import type { Cents } from "./money";
 import { KINDS, MODULES, TIERS, buildings, potentialRentWeek, propertyCo, renovate, renovationCost, targetOccupancy, yearlyCosts, type Building, type BuildingTier, type ModuleId } from "./property";
 import { Rng } from "./rng";
-import { bossChoices, clamp, fmtM, type Boss } from "./sisters";
+import { FIND_WEEKS, bossChoices, clamp, fmtM, type Boss } from "./sisters";
 import type { Account, Entity, GameState, NewsItem } from "./types";
 
 /**
@@ -97,7 +97,7 @@ export const careHands = (skill: number, places = 0) => 1 + Math.floor(skill * 5
 const sites = (s: GameState, of: CareOf) => (of === "hotels" ? hotels(s).filter((h) => h.status === "open").length : buildings(s).filter((b) => b.status === "let" && b.kind !== "retail").length);
 /** Jobs the head of upgrades can have going at once here. */
 export const careTeam = (s: GameState, of: CareOf): number => careHands(careOf(s, of).boss?.skill ?? 0, sites(s, of));
-const carePay = (s: GameState, of: CareOf) => (skill: number) => (1_800 + 5_200 * skill * skill) * (1 + 0.03 * Math.min(40, sites(s, of)));
+export const carePay = (s: GameState, of: CareOf) => (skill: number) => (3_000 + 8_500 * skill * skill) * (1 + 0.03 * Math.min(40, sites(s, of)));
 export const careChoices = (s: GameState, of: CareOf): Boss[] => { const b = careOf(s, of).boss; return bossChoices(s, `care:${of}`, carePay(s, of), b ? [b.id] : []); };
 
 export function applyCare(s: GameState, d: CareDecision, say: Say): string | null {
@@ -112,7 +112,9 @@ export function applyCare(s: GameState, d: CareDecision, say: Say): string | nul
   }
   const b = careChoices(s, d.of).find((x) => x.id === d.bossId);
   if (!b) return "That person has taken another job.";
+  if (e.ledger.cash < b.salaryWeek * FIND_WEEKS) return "Not enough cash.";
   if (c.boss) expense(e, "wages", c.boss.salaryWeek * 8);
+  expense(e, "fees", b.salaryWeek * FIND_WEEKS);
   c.boss = { ...b, since: s.week }; say(`🤝 ${b.name} looks after the upgrades of ${e.name} from now on.`, "good");
   return null;
 }

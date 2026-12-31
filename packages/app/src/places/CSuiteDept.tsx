@@ -20,10 +20,10 @@ export function CSuiteDept() {
 
   return (
     <section className="stack">
-      <Look tone="violet" icon="suit" label="Chairs filled" value={<>{filled.length} <small>of {EXEC_ROLES.length}</small></>} note={payroll > 0 ? `Together they earn ${usd0(payroll)} a week.` : "Chiefs do daily work for you in every café. The better they are, the better they judge."} />
+      <Look tone="violet" icon="suit" label="Jobs filled" value={<>{filled.length} <small>of {EXEC_ROLES.length}</small></>} note={payroll > 0 ? `Together they earn ${usd0(payroll)} a week.` : "Chiefs do daily work for you in every café. The better they are, the better they judge."} />
       {locked && <Locked text={locked} action={locked.includes("office") ? "See floors" : undefined} onClick={() => open({ kind: "office", dept: "floors" })} />}
 
-      <div className="of-chairs" role="tablist" aria-label="Chairs">
+      <div className="of-chairs" role="tablist" aria-label="Jobs">
         {EXEC_ROLES.map((r) => { const e = game.executives?.[r], n = game.execCandidates.filter((c) => c.role === r).length; return (
           <button key={r} role="tab" aria-selected={r === role} className={r === role ? "on" : ""} onClick={() => setRole(r)}>
             {e ? <Portrait name={e.name} role={r} size={50} /> : <span className="of-empty-chair"><Icon name={EXEC_INFO[r].icon} size={24} /></span>}

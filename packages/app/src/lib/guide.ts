@@ -83,7 +83,7 @@ export const PART_HOW: Record<PartId, How> = {
   dining: [["chef", "Pick the kitchen, the menu and a head chef"], ["star", "Good food brings stars, and stars bring guests"], ["clock", "Lunch or dinner: every street has its own crowd"]],
   hub: [["search", "Look at the team and the idea before you buy"], ["vote", "With a big enough share you have a say in the board"], ["warning", "Most stay small. One good one pays for all"]],
   property: [["land", "Buy land and build, or buy a building with people in it"], ["coins", "Rent comes in every week"], ["hammer", "Fix up what is old, and ask more"]],
-  stores: [["cart", "Buy a chain that is there, or start a brand"], ["person", "A boss runs it, and you choose the plan"], ["swords", "Another chain fights back"]],
+  stores: [["cart", "Buy a chain that is there, or start a brand"], ["person", "A Retail Director runs it, and you choose the plan"], ["swords", "Another chain fights back"]],
   funds: [["handshake", "Investors trust you with their money"], ["percent", "You get a fee for it, and more when it grows"], ["warning", "Do badly, and they leave"]],
   hotels: [["ruler", "Choose the stars, the rooms and what is in it"], ["bed", "Set the price, or let somebody do it"], ["sun", "Busy in summer, quiet in winter"]],
   sports: [["ticket", "Tickets, sponsors and prizes bring money in"], ["team", "Choose your own stars, within a limit for wages"], ["trophy", "Win, and you go up"]],

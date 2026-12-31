@@ -74,7 +74,7 @@ export function TeamCard({ shop }: { shop: Shop }) {
         </div>
       ))}
 
-      <p className="tiny muted">{hirer === "you" ? "You do the hiring. Later a manager can do it for you." : <>Hiring is done by <b>{WHO[hirer]}</b>.{gap > 0 ? ` ${gap}h open, filled at the start of next week.` : ""}</>}</p>
+      <p className="tiny muted">{hirer === "you" ? "You do the hiring. Later a Café Manager can do it for you." : <>Hiring is done by <b>{WHO[hirer]}</b>.{gap > 0 ? ` ${gap}h open, filled at the start of next week.` : ""}</>}</p>
       {plan.length > 0 && (
         <button className="btn primary" onClick={() => hire(...plan)}>Hire {plan.length} to cover {gap}h<span className="btn-sub">best-value applicants right now</span></button>
       )}
@@ -110,7 +110,7 @@ export function ManagerCard({ shop }: { shop: Shop }) {
   if (m) {
     return (
       <div className="card manager">
-        <div className="row between"><span className="card-head"><Icon name="suit" size={17} />{m.name}</span><span className="tiny muted">store manager · skill {Math.round(m.skill * 100)}</span></div>
+        <div className="row between"><span className="card-head"><Icon name="suit" size={17} />{m.name}</span><span className="tiny muted">Café Manager · skill {Math.round(m.skill * 100)}</span></div>
         <div className="row between small"><span className="muted">Salary</span><span>{usd0(Math.round(m.hourlyWage * 40 * payroll))}/wk incl. charges</span></div>
         <p className="tiny muted">Runs pricing, stock, staffing and small decisions; works 20 h behind the bar.</p>
         <div className="row between small"><span>Follow chain standards</span><Toggle on={follow} onChange={(v) => queue({ type: "setFollowTemplate", shopId: shop.id, on: v })} /></div>
@@ -122,8 +122,8 @@ export function ManagerCard({ shop }: { shop: Shop }) {
   return (
     <div className="card">
       <div className="row between"><span className="card-head"><Icon name="suit" size={17} />No manager</span><span className="tiny muted">you run this café yourself</span></div>
-      <p className="tiny muted">A store manager takes over pricing, stock, staffing and small decisions, and applies your chain standards — so you can focus on growth.</p>
-      {hiring ? <span className="small">Manager hired — starts next week.</span> : (
+      <p className="tiny muted">A Café Manager takes over pricing, stock, staffing and small decisions, and applies your chain standards — so you can focus on growth.</p>
+      {hiring ? <span className="small">Café Manager hired — starts next week.</span> : (
         <>
           <button className="btn ghost" onClick={() => setOpen(!open)}>{open ? "Hide candidates" : `See ${candidates.length} manager candidates`}</button>
           {open && candidates.map((c) => (

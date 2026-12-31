@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import {
+import { JOBS,
   AIRLINES, BARREL, USUAL_OIL, AIRPORTS, AIR_MIN_VALUE, AIR_PAY, AIR_STYLES, CITIES, CRISES, LIVERIES, PLANES, PLANE_IDS, START_NEED, airBlocked, airBosses, airChoice, airCo, airMoment, airMoods, airValue, airportLast, airportName, airportWorth, auctionOpen, bidsFor, crisisNow, flies, flyLess, foeName, fuelFix, fuelNow, groupMoney, hangar, hard, kmBetween, liveryOf, noFlyers, onSale, planePrice, planeWorth, planesOn, routeIdeas, routeName, styleAhead, ticketNow, usedLeft, valuation, waiting, worldPax, worldRank, worthLess,
   type AirPay, type AirState, type AirStyle, type CityId, type GameState, type PlaneHow, type PlaneId, type Route, type RouteIdea,
 } from "@b2b/engine";
@@ -196,7 +196,7 @@ function Company({ a }: { a: AirState }) {
         <Picks<AirPay> value={a.pay} onPick={(pay) => act({ type: "setAir", pay })} options={(Object.keys(AIR_PAY) as AirPay[]).map((id) => ({ id, label: AIR_PAY[id].label, sub: id === "low" ? "−10%" : id === "good" ? "+13%" : "Usual" }))} />
         {moods.length > 0 && <Facts rows={moods.map((m) => [m.what, `${m.x > 0 ? "+" : "−"}${Math.round(Math.abs(m.x) * 100)}% passengers, ${plural(m.until - game.week, "week")}`, goodBad(m.x)])} />}
       </div>
-      <BossCard boss={a.boss} role="Runs your airline" does={["Sets the price of every ticket", "Keeps the costs down", "Keeps planes on the ground when nobody flies", "Answers when something comes up and you don't"]} choices={airBosses(game)} onHire={(bossId) => act({ type: "hireAirBoss", bossId })} onFire={() => act({ type: "fireAirBoss" })} />
+      <BossCard boss={a.boss} job={JOBS.air} does={["Sets the price of every ticket", "Keeps the costs down", "Keeps planes on the ground when nobody flies", "Answers when something comes up and you don't"]} choices={airBosses(game)} onHire={(bossId) => act({ type: "hireAirBoss", bossId })} onFire={() => act({ type: "fireAirBoss" })} />
       {a.boss && <div className="card lines"><Setting icon="plane" title="Let them buy planes" sub={a.grow ? `For routes that are full, from what the airline earns. ${usdShort(a.kitty ?? 0)} ready` : "For routes that are full, from what the airline earns. New routes you draw yourself"}><Toggle on={!!a.grow} onChange={(grow) => act({ type: "setAir", grow })} /></Setting></div>}
       <div className="card"><Head icon="palette" tone="rose">Your colours</Head>
         <div className="air-pic plain"><PlaneArt type="merlin" livery={a.livery} /></div>

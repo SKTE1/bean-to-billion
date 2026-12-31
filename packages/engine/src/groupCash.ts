@@ -1,3 +1,5 @@
+import { ceoChoices, labels } from "./labels";
+import { careChoices, careOf } from "./upkeep";
 import { mulRate, type Cents } from "./money";
 import type { Decision, Entity, GameState, GroupSector } from "./types";
 import { REFINANCE_FEE } from "./finance";
@@ -8,13 +10,13 @@ import { fundProperty, propertyWeeklyCosts, securedDebt } from "./property";
 import { fundHotels, hotelWeeklyCosts } from "./hotel";
 import { aiWeeklyCosts, fundAi } from "./ai";
 import { packageTotal } from "./brokers";
-import { fundSister } from "./sisters";
-import { storeCo } from "./stores";
-import { sportCo } from "./clubs";
-import { airCo } from "./air";
-import { energyCo } from "./energy";
-import { industryCo } from "./industry";
-import { megaBill, megaCo } from "./mega";
+import { FIND_WEEKS, fundSister, type Boss } from "./sisters";
+import { storeBosses, storeCo } from "./stores";
+import { chairChoices, sportCo } from "./clubs";
+import { airBosses, airCo } from "./air";
+import { energyBosses, energyCo } from "./energy";
+import { industryBosses, industryCo } from "./industry";
+import { megaBill, megaBosses, megaCo } from "./mega";
 import { buyoutPrice } from "./ownership";
 import { launchQuote } from "./funds";
 import { buyBackQuote, buyRestQuote } from "./ipo";
@@ -171,11 +173,21 @@ function buyerOf(s: GameState, d: Decision): string | undefined {
   }
 }
 
+const found = (s: GameState, e: Entity | null | undefined, list: Boss[], id: string, old: Boss | null | undefined): [string, Cents] | null => { const b = list.find((x) => x.id === id); return e && b ? [e.id, b.salaryWeek * FIND_WEEKS + (old?.salaryWeek ?? 0) * 8] : null; };
 /** Payer and price where the price is known beforehand. Some depend on the value of the company, so its books must be the real ones. */
 function priceOf(s: GameState, d: Decision): [payer: string, amount: Cents] | null {
   const main = s.entities[s.mainCompanyId]!;
   switch (d.type) {
     case "foundDining": case "foundProperty": case "foundHotels": case "foundAi": return [main.id, d.capital ?? 0];
+    // Who runs a part of the group: the search, and what the one before still gets. Known beforehand, so nobody looks richer while they hire.
+    case "hireStoreBoss": return found(s, storeCo(s), storeBosses(s), d.bossId, null);
+    case "hireAirBoss": return found(s, airCo(s), airBosses(s), d.bossId, null);
+    case "hireEnergyBoss": return found(s, energyCo(s), energyBosses(s), d.bossId, null);
+    case "hireIndustryBoss": return found(s, industryCo(s), industryBosses(s), d.bossId, null);
+    case "hireMegaBoss": return found(s, megaCo(s), megaBosses(s), d.bossId, null);
+    case "hireChair": { const c = s.clubs?.[d.clubId]; return c ? found(s, sportCo(s), chairChoices(s, c), d.bossId, null) : null; }
+    case "hireCeo": { const l = labels(s).find((x) => x.id === d.labelId); return l ? found(s, storeCo(s), ceoChoices(s, l), d.bossId, l.ceo) : null; }
+    case "hireCare": return found(s, s.entities[(d.of === "hotels" ? s.hotelGroup : s.property)?.companyId ?? ""], careChoices(s, d.of), d.bossId, careOf(s, d.of).boss);
     case "tradeShares": return d.trade.side === "buy" ? [main.id, d.trade.amount] : null;
     case "repayLoan": return [main.id, Math.min(d.amount, main.loans.find((l) => l.id === d.loanId)?.balance ?? 0)];
     case "refinanceLoan": return [main.id, mulRate(main.loans.find((l) => l.id === d.loanId)?.balance ?? 0, REFINANCE_FEE)];

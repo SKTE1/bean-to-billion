@@ -56,7 +56,7 @@ export const GOALS: GoalDef[] = [
   { id: "cash_100k", chapter: 1, title: "$100k in the bank", hint: "Cash on hand of the company.", progress: (s) => upTo(co(s).ledger.cash / 100, 100_000) },
   { id: "rating_bb", chapter: 1, title: "Credit rating BB", hint: "See the bank's scorecard.", progress: (s) => yes(ratingAtLeast(s, "BB")), go: { kind: "bank" } },
   { id: "two_cafes", chapter: 2, title: "Run 2 cafés", hint: "Keep a cash buffer for the fit-out weeks.", progress: (s) => upTo(anyShops(s), 2) },
-  { id: "manager", chapter: 2, title: "Hire a store manager", hint: "Managers run a café for you.", progress: (s) => yes(Object.values(s.shops).some((x) => x.manager)) },
+  { id: "manager", chapter: 2, title: "Hire a Café Manager", hint: "They run a café for you.", progress: (s) => yes(Object.values(s.shops).some((x) => x.manager)) },
   { id: "second_city", chapter: 2, title: "Enter a second city", hint: "Tap the city pill at the bottom.", progress: (s) => upTo(s.cities.length, 2) },
   { id: "share_5", chapter: 2, title: "5% market share in a city", hint: "Rivals tab in the office.", progress: (s) => upTo(Math.round(bestShare(s) * 1000) / 10, 5), go: { kind: "office", dept: "market" } },
   { id: "five_cafes", chapter: 2, title: "Run 5 cafés", hint: "A Growth Officer finds locations for you.", progress: (s) => upTo(anyShops(s), 5), go: { kind: "office", dept: "growth" } },

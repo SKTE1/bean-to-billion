@@ -580,9 +580,9 @@ export const STARTUP_DECISIONS: Record<string, StartupDef> = {
     pick: (st) => (st.market < 30 ? 0 : st.traction < 35 ? 1 : 2),
   },
   star_cto: {
-    title: "A star technical chief", meter: "team", facts: ["team", "product", "runway"],
+    title: "A star Chief Technology Officer", meter: "team", facts: ["team", "product", "runway"],
     blocked: () => null, weight: (_s, st) => (st.product < 50 ? 1.2 : 0.5),
-    question: (st) => `Should ${st.name} hire a star technical chief?`,
+    question: (st) => `Should ${st.name} hire a star Chief Technology Officer?`,
     options: [["Hire the star", "Team and product up; 1% in shares and a bigger burn.", ["growth", "people"], { team: 10, product: 8, burn: 0.12, dilute: 0.01 }], ["Promote from inside", "A smaller lift, the team likes it.", ["people", "cash"], { team: 5, product: 3 }], ["No hire", "Saves money.", ["cash"], { team: -2 }]],
     pick: (st) => (runwayWeeks(st) > 40 ? 0 : 1),
   },

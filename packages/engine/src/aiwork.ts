@@ -51,8 +51,10 @@ const PUBLIC: readonly (readonly [name: string, wish: string])[] = [
 const DOUBTFUL: readonly (readonly [name: string, trade: string, wish: string])[] = [
   ["Ironwatch Systems", "Defence", "tells a drone where to look"], ["Clearview Credit", "Loans", "decides who gets a loan"], ["Glasshouse Offices", "Offices", "sees how hard everybody works"], ["Nightowl Casinos", "Games of chance", "knows when a player is about to stop"], ["Faceline Security", "Cameras", "knows every face in the street"], ["Loudhailer Media", "Advertising", "writes a thousand opinions an hour"],
 ];
-/** The chief leaves these to you: they change more than the money. */
-const YOURS: WorkKind[] = ["exclusive", "doubt", "rescue"];
+/** These stay with you, also when the chief handles the contracts: they cost you other customers. */
+const YOURS: WorkKind[] = ["exclusive", "doubt"];
+/** Does this offer wait for you while the chief handles the rest? Work with a catch, and work that would slow down the next model. */
+export const yoursToAnswer = (s: GameState, d: EnterpriseDeal): boolean => !s.ai?.scientist || !s.ai.chiefSigns || (!workBlocked(s, d) && (YOURS.includes(kindOf(d)) || !spare(s, d)));
 /** Who has the lab for themselves now. */
 export const exclusiveNow = (a: AiState): EnterpriseDeal | undefined => a.deals.find((d) => d.status === "active" && d.kind === "exclusive");
 const WARY = 0.03;
@@ -187,7 +189,12 @@ export function runWork(s: GameState, a: AiState, e: Entity, pnl: Pnl, say: Say)
     const d = newOffer(s, a, room, rng);
     if (d) { a.deals.push(d); if (d.safe && m.safety < 1) a.safeAsked = s.week; say(d.kind === "tender" ? `📨 ${d.client} looks for an AI lab. Make a bid?` : d.kind === "rescue" ? `🚨 ${d.client} needs a new AI lab now. Can you help?` : d.kind === "exclusive" ? `📨 ${d.client} wants ${e.name} for itself.` : d.kind === "custom" ? `📨 ${d.client} wants an AI of its own.` : `📨 ${d.client} wants to work with ${e.name}.`, "good"); }
   }
-  if (a.scientist && a.chiefSigns) for (const d of a.deals.filter((x) => x.status === "offer" && !YOURS.includes(kindOf(x)))) if (!workBlocked(s, d) && spare(s, d)) { if (d.kind === "tender") { d.status = "bid"; d.price = "fair"; d.verdict = s.week + 3; } else sign(e, d, say, a.scientist.name); }
+  // The chief handles what has no consequences for the rest: signs it, or says no when the lab can't do it at all.
+  if (a.scientist && a.chiefSigns) for (const d of a.deals.filter((x) => x.status === "offer" && !yoursToAnswer(s, x))) {
+    if (workBlocked(s, d)) { d.status = "done"; say(`✋ ${a.scientist.name} says no to ${d.client}: the lab can't do it now.`, "neutral"); }
+    else if (d.kind === "tender" && !d.again) { d.status = "bid"; d.price = "fair"; d.verdict = s.week + 3; }
+    else sign(e, d, say, a.scientist.name);
+  }
   return { weekly, once };
 }
 /** Customers who stay away because of work people talk about. */

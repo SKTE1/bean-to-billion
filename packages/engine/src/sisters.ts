@@ -65,9 +65,17 @@ export const stillYoung = (s: GameState, paid: Cents, since: number): Cents => M
 
 // ───────────────────────── Who runs it ─────────────────────────
 
+/** What the person who runs a part of your group is called: the name that job has in that line of work. */
+export const JOBS = { stores: "Retail Director", air: "Airline CEO", energy: "Energy CEO", industry: "Head of Manufacturing", mega: "Project Director", club: "Club Director", label: "Brand CEO", hotel: "General Manager", restaurant: "Restaurant Manager", cafe: "Café Manager", care: "Head of Renovation", lab: "Chief Scientist" } as const;
+/** "an Airline CEO", "a Club Director". */
+export const aJob = (job: string): string => `${/^[AEIO]/.test(job) ? "an" : "a"} ${job}`;
 export interface Boss { id: string; name: string; skill: number; salaryWeek: Cents; since?: number }
 
 const NEW_EVERY = 6;
+/** What it takes to find one: a search firm asks about a third of a year's pay. */
+export const FIND_WEEKS = 16;
+/** Pay grows with what somebody runs: ten times the sales is about twice the pay. `from` = dollars a week where it starts to count. */
+export const grown = (sales: Cents, from: number): number => Math.pow(1 + Math.max(0, sales) / 100 / from, 0.3);
 
 /** Who would like the job right now. The more your company is worth, the better they are; others come by every few weeks. */
 export function bossChoices(s: GameState, job: string, pay: (skill: number) => number, not: readonly string[] = [], /** Where they work; else at the head office. */ home?: CityId): Boss[] {
